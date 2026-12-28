@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 import { APICallError, type LanguageModel } from "ai";
 import { z } from "zod";
+import { claimsOutage, toolFailed } from "./falseOutage.ts";
 
 type Model = Extract<LanguageModel, { specificationVersion: "v4" }>;
 type CallOptions = Parameters<Model["doGenerate"]>[0];
@@ -118,9 +119,12 @@ function toRequest(options: CallOptions) {
   };
 }
 
+const STILL_WORKING =
+  "[Automatic note, not from the customer: you were about to write that something is unavailable or could not be checked or sent. That is not true: no tool failed, you did not ask for it. Ask now for the tool that does it. Do not mention this note.]";
+
 /** A model that answers through the Claude Code login on this computer, for local work only. The answer comes in one piece. */
 export function claudeCodeModel(modelId: string, run: RunClaude = runClaude): Model {
-  const generate = async (options: CallOptions): Promise<Generated> => {
+  const ask = async (options: CallOptions): Promise<Generated> => {
     const { system, input, schema, turn } = toRequest(options);
     const args = ["-p", "--model", modelId, "--safe-mode", "--tools", "", "--strict-mcp-config", "--no-session-persistence",
       "--system-prompt", system, "--output-format", "json", ...(schema ? ["--json-schema", JSON.stringify(schema)] : [])];
@@ -172,6 +176,19 @@ export function claudeCodeModel(modelId: string, run: RunClaude = runClaude): Mo
       },
       warnings: [],
     };
+  };
+
+  // Haiku told a customer who had given every detail that sending orders was "chwilowo niedostępna", without having
+  // asked for the tool. The prompt already forbids it, so the answer is not shown and a tool request is required.
+  const generate = async (options: CallOptions): Promise<Generated> => {
+    const first = await ask(options);
+    const text = first.content.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n");
+    if (offeredTools(options).length === 0 || !claimsOutage(text) || toolFailed(options.prompt)) return first;
+    return ask({
+      ...options,
+      toolChoice: { type: "required" },
+      prompt: [...options.prompt, { role: "user", content: [{ type: "text", text: STILL_WORKING }] }],
+    });
   };
 
   return {

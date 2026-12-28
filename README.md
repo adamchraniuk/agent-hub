@@ -12,7 +12,7 @@ An AI ordering assistant for a B2B office-supplies wholesaler. Customers write i
 - **Nothing is sent without the customer.** An order request needs a click on a confirmation card. Before the card appears, code checks the call against what the customer really wrote: address, e-mail, quantities, company.
 - **Customer data needs proof.** Past orders are shown only for the account whose registered e-mail the customer gave.
 - **Quality is measured.** There are 106 test scenarios, 103 of them played as conversations against the real model, and a judge model checks recorded chats against 19 written rules. A person can overrule the judge, and the app shows how often the two agree.
-- **Model faults are handled in code.** Examples: an empty answer is asked for again, and add-ons are always looked up after an order.
+- **Model faults are handled in code.** Examples: an empty answer is asked for again, a made-up outage is not shown (on a Claude subscription), and add-ons are always looked up after an order.
 
 Latest full run: **200 of 206 plays passed** on Claude Haiku, two plays per scenario. The scenarios were also used to improve the assistant, so this is a regression score, not a measure on unseen conversations.
 
