@@ -1,0 +1,17 @@
+{
+  "name": "ai-call-assistant-api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun --env-file=../.env --watch src/server.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.0",
+    "@ai-sdk/google": "^4.0.0",
+    "@ai-sdk/openai": "^4.0.0",
+    "@ai-sdk/xai": "^4.0.0",
+    "ai": "^7.0.0",
+    "zod": "^4.0.0"
+  }
+}

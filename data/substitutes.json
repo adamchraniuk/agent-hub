@@ -1,0 +1,83 @@
+{
+  "PAP-A4-080": [
+    "PAP-A4-R80",
+    "PAP-A4-090"
+  ],
+  "PAP-A4-090": [
+    "PAP-A4-080"
+  ],
+  "PAP-A4-R80": [
+    "PAP-A4-080"
+  ],
+  "PAP-A3-080": [],
+  "PAP-A4-160": [],
+  "PAP-A4-COL": [],
+  "PAP-A4-PHO": [],
+  "PAP-NB-A5": [],
+  "PAP-NB-A4": [],
+  "PAP-STK-76": [],
+  "PAP-FLP-20": [],
+  "WRI-BP-BLU": [
+    "WRI-GEL-BLU"
+  ],
+  "WRI-BP-BLK": [],
+  "WRI-GEL-BLU": [
+    "WRI-BP-BLU"
+  ],
+  "WRI-PCL-HB": [],
+  "WRI-MP-05": [],
+  "WRI-HL-YEL": [],
+  "WRI-HL-MIX": [],
+  "WRI-PM-BLK": [],
+  "WRI-WB-MIX": [],
+  "WRI-COR-TP": [],
+  "FIL-LA-A475": [],
+  "FIL-LA-A450": [],
+  "FIL-RB-A4": [],
+  "FIL-PP-100": [],
+  "FIL-SF-A4": [],
+  "FIL-DV-A4": [],
+  "FIL-AB-080": [],
+  "FIL-CF-A4": [],
+  "FIL-DW-A4": [],
+  "TON-LJ-BLK": [
+    "TON-LJ-BLX"
+  ],
+  "TON-LJ-BLX": [
+    "TON-LJ-BLK"
+  ],
+  "TON-LJ-CYN": [],
+  "TON-LJ-MAG": [],
+  "TON-LJ-YEL": [],
+  "TON-DR-STD": [],
+  "INK-IJ-BLK": [],
+  "INK-IJ-COL": [],
+  "INK-BT-BLK": [],
+  "ENV-C6-WHT": [],
+  "ENV-DL-WHT": [],
+  "ENV-DL-WIN": [],
+  "ENV-C5-WHT": [],
+  "ENV-C4-BRN": [],
+  "ENV-BUB-A4": [],
+  "ENV-BOX-M": [],
+  "ENV-TAPE-48": [],
+  "ENV-LBL-A4": [],
+  "DSK-STP-25": [],
+  "DSK-STA-246": [],
+  "DSK-PCH-30": [],
+  "DSK-CLP-33": [],
+  "DSK-BND-32": [],
+  "DSK-TPD-19": [],
+  "DSK-TAP-19": [],
+  "DSK-SCS-21": [],
+  "DSK-ORG-MSH": [],
+  "DSK-TRY-A4": [],
+  "EQP-SHR-CC": [],
+  "EQP-LAM-A4": [],
+  "EQP-LMP-A4": [],
+  "EQP-CAL-12": [],
+  "EQP-LBL-TH": [],
+  "EQP-WB-9060": [],
+  "EQP-BND-CMB": [],
+  "EQP-TRM-A4": []
+}

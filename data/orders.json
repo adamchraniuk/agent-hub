@@ -1,0 +1,3827 @@
+[
+  {
+    "id": "ORD-10001",
+    "customerId": "CUS-0022",
+    "placedAt": "2026-06-15T11:49:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "TON-DR-STD",
+        "name": "Laser printer drum unit",
+        "quantity": 2,
+        "unitPrice": 249
+      }
+    ],
+    "total": 498
+  },
+  {
+    "id": "ORD-10002",
+    "customerId": "CUS-0016",
+    "placedAt": "2026-06-22T08:26:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "ENV-DL-WHT",
+        "name": "Envelope DL, white, self-seal",
+        "quantity": 4,
+        "unitPrice": 58
+      },
+      {
+        "sku": "PAP-NB-A5",
+        "name": "Notebook A5, squared, 80 sheets",
+        "quantity": 33,
+        "unitPrice": 6.9
+      },
+      {
+        "sku": "PAP-A4-COL",
+        "name": "Coloured paper A4 80 g, pastel mix",
+        "quantity": 36,
+        "unitPrice": 32
+      },
+      {
+        "sku": "ENV-C5-WHT",
+        "name": "Envelope C5, white, peel and seal",
+        "quantity": 4,
+        "unitPrice": 49
+      },
+      {
+        "sku": "PAP-A4-160",
+        "name": "Card stock A4 160 g, white",
+        "quantity": 6,
+        "unitPrice": 29.9
+      },
+      {
+        "sku": "WRI-GEL-BLU",
+        "name": "Gel pen 0.5 mm, blue",
+        "quantity": 3,
+        "unitPrice": 28.8
+      }
+    ],
+    "total": 2073.5
+  },
+  {
+    "id": "ORD-10003",
+    "customerId": "CUS-0022",
+    "placedAt": "2026-06-22T09:28:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "ENV-LBL-A4",
+        "name": "Address labels A4, 24 per sheet",
+        "quantity": 34,
+        "unitPrice": 36.9
+      }
+    ],
+    "total": 1254.6
+  },
+  {
+    "id": "ORD-10004",
+    "customerId": "CUS-0022",
+    "placedAt": "2026-06-23T09:50:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "ENV-C5-WHT",
+        "name": "Envelope C5, white, peel and seal",
+        "quantity": 7,
+        "unitPrice": 49
+      },
+      {
+        "sku": "WRI-HL-MIX",
+        "name": "Highlighter, 4 colours",
+        "quantity": 3,
+        "unitPrice": 9.4
+      },
+      {
+        "sku": "DSK-BND-32",
+        "name": "Binder clips 32 mm",
+        "quantity": 39,
+        "unitPrice": 6.4
+      },
+      {
+        "sku": "WRI-GEL-BLU",
+        "name": "Gel pen 0.5 mm, blue",
+        "quantity": 2,
+        "unitPrice": 28.8
+      }
+    ],
+    "total": 678.4
+  },
+  {
+    "id": "ORD-10005",
+    "customerId": "CUS-0003",
+    "placedAt": "2026-06-25T15:14:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "FIL-PP-100",
+        "name": "Punched pockets A4, clear",
+        "quantity": 16,
+        "unitPrice": 11.9
+      },
+      {
+        "sku": "WRI-MP-05",
+        "name": "Mechanical pencil 0.5 mm",
+        "quantity": 18,
+        "unitPrice": 4.9
+      },
+      {
+        "sku": "WRI-GEL-BLU",
+        "name": "Gel pen 0.5 mm, blue",
+        "quantity": 8,
+        "unitPrice": 28.8
+      }
+    ],
+    "total": 509
+  },
+  {
+    "id": "ORD-10006",
+    "customerId": "CUS-0001",
+    "placedAt": "2026-06-29T08:29:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "ENV-C5-WHT",
+        "name": "Envelope C5, white, peel and seal",
+        "quantity": 3,
+        "unitPrice": 49
+      },
+      {
+        "sku": "WRI-BP-BLK",
+        "name": "Ballpoint pen, black",
+        "quantity": 37,
+        "unitPrice": 39
+      },
+      {
+        "sku": "FIL-DV-A4",
+        "name": "Dividers A4, 10 tabs, cardboard",
+        "quantity": 38,
+        "unitPrice": 4.6
+      },
+      {
+        "sku": "FIL-PP-100",
+        "name": "Punched pockets A4, clear",
+        "quantity": 12,
+        "unitPrice": 11.9
+      }
+    ],
+    "total": 1907.6
+  },
+  {
+    "id": "ORD-10007",
+    "customerId": "CUS-0003",
+    "placedAt": "2026-06-29T11:33:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "WRI-COR-TP",
+        "name": "Correction tape 5 mm x 8 m",
+        "quantity": 17,
+        "unitPrice": 5.2
+      },
+      {
+        "sku": "ENV-C6-WHT",
+        "name": "Envelope C6, white, self-seal",
+        "quantity": 4,
+        "unitPrice": 52
+      },
+      {
+        "sku": "EQP-CAL-12",
+        "name": "Desktop calculator, 12 digits",
+        "quantity": 8,
+        "unitPrice": 49.9
+      },
+      {
+        "sku": "PAP-STK-76",
+        "name": "Sticky notes 76 x 76 mm, yellow",
+        "quantity": 15,
+        "unitPrice": 14.9
+      },
+      {
+        "sku": "PAP-A4-160",
+        "name": "Card stock A4 160 g, white",
+        "quantity": 12,
+        "unitPrice": 29.9
+      },
+      {
+        "sku": "PAP-A4-080",
+        "name": "Copy paper A4 80 g, white",
+        "quantity": 27,
+        "unitPrice": 18.9
+      }
+    ],
+    "total": 1788.2
+  },
+  {
+    "id": "ORD-10008",
+    "customerId": "CUS-0003",
+    "placedAt": "2026-06-30T09:42:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "PAP-A4-160",
+        "name": "Card stock A4 160 g, white",
+        "quantity": 14,
+        "unitPrice": 29.9
+      },
+      {
+        "sku": "PAP-A4-COL",
+        "name": "Coloured paper A4 80 g, pastel mix",
+        "quantity": 38,
+        "unitPrice": 32
+      },
+      {
+        "sku": "TON-LJ-YEL",
+        "name": "Laser toner cartridge, yellow",
+        "quantity": 2,
+        "unitPrice": 219
+      }
+    ],
+    "total": 2072.6
+  },
+  {
+    "id": "ORD-10009",
+    "customerId": "CUS-0003",
+    "placedAt": "2026-06-30T16:11:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "DSK-PCH-30",
+        "name": "Hole punch, 2 holes, up to 30 sheets",
+        "quantity": 40,
+        "unitPrice": 27.5
+      }
+    ],
+    "total": 1100
+  },
+  {
+    "id": "ORD-10010",
+    "customerId": "CUS-0020",
+    "placedAt": "2026-07-01T08:11:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "WRI-BP-BLU",
+        "name": "Ballpoint pen, blue",
+        "quantity": 13,
+        "unitPrice": 39
+      },
+      {
+        "sku": "EQP-WB-9060",
+        "name": "Whiteboard 90 x 60 cm, magnetic",
+        "quantity": 6,
+        "unitPrice": 119
+      },
+      {
+        "sku": "DSK-TAP-19",
+        "name": "Adhesive tape 19 mm x 33 m",
+        "quantity": 32,
+        "unitPrice": 12.8
+      },
+      {
+        "sku": "PAP-FLP-20",
+        "name": "Flipchart pad 65 x 100 cm, plain",
+        "quantity": 39,
+        "unitPrice": 21.5
+      },
+      {
+        "sku": "ENV-C6-WHT",
+        "name": "Envelope C6, white, self-seal",
+        "quantity": 7,
+        "unitPrice": 52
+      }
+    ],
+    "total": 2833.1
+  },
+  {
+    "id": "ORD-10011",
+    "customerId": "CUS-0015",
+    "placedAt": "2026-07-03T08:32:00.000Z",
+    "status": "cancelled",
+    "lines": [
+      {
+        "sku": "WRI-COR-TP",
+        "name": "Correction tape 5 mm x 8 m",
+        "quantity": 11,
+        "unitPrice": 5.2
+      },
+      {
+        "sku": "PAP-A4-090",
+        "name": "Copy paper A4 90 g, premium white",
+        "quantity": 40,
+        "unitPrice": 24.5
+      },
+      {
+        "sku": "INK-IJ-COL",
+        "name": "Inkjet ink cartridge, tri-colour",
+        "quantity": 8,
+        "unitPrice": 79.9
+      },
+      {
+        "sku": "WRI-BP-BLU",
+        "name": "Ballpoint pen, blue",
+        "quantity": 29,
+        "unitPrice": 39
+      },
+      {
+        "sku": "FIL-LA-A450",
+        "name": "Lever arch file A4, 50 mm, black",
+        "quantity": 16,
+        "unitPrice": 8.5
+      },
+      {
+        "sku": "DSK-PCH-30",
+        "name": "Hole punch, 2 holes, up to 30 sheets",
+        "quantity": 12,
+        "unitPrice": 27.5
+      }
+    ],
+    "total": 3273.4
+  },
+  {
+    "id": "ORD-10012",
+    "customerId": "CUS-0012",
+    "placedAt": "2026-07-03T08:52:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "WRI-HL-YEL",
+        "name": "Highlighter, yellow",
+        "quantity": 19,
+        "unitPrice": 19.9
+      },
+      {
+        "sku": "INK-IJ-BLK",
+        "name": "Inkjet ink cartridge, black",
+        "quantity": 2,
+        "unitPrice": 64.9
+      }
+    ],
+    "total": 507.9
+  },
+  {
+    "id": "ORD-10013",
+    "customerId": "CUS-0001",
+    "placedAt": "2026-07-03T11:41:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "ENV-DL-WHT",
+        "name": "Envelope DL, white, self-seal",
+        "quantity": 5,
+        "unitPrice": 58
+      },
+      {
+        "sku": "WRI-MP-05",
+        "name": "Mechanical pencil 0.5 mm",
+        "quantity": 29,
+        "unitPrice": 4.9
+      },
+      {
+        "sku": "PAP-A4-COL",
+        "name": "Coloured paper A4 80 g, pastel mix",
+        "quantity": 6,
+        "unitPrice": 32
+      },
+      {
+        "sku": "FIL-DW-A4",
+        "name": "Document wallet A4 with elastic band",
+        "quantity": 8,
+        "unitPrice": 3.4
+      }
+    ],
+    "total": 651.3
+  },
+  {
+    "id": "ORD-10014",
+    "customerId": "CUS-0017",
+    "placedAt": "2026-07-03T11:59:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "WRI-COR-TP",
+        "name": "Correction tape 5 mm x 8 m",
+        "quantity": 9,
+        "unitPrice": 5.2
+      },
+      {
+        "sku": "DSK-TPD-19",
+        "name": "Tape dispenser, desktop",
+        "quantity": 35,
+        "unitPrice": 16.9
+      },
+      {
+        "sku": "DSK-CLP-33",
+        "name": "Paper clips 33 mm",
+        "quantity": 14,
+        "unitPrice": 7.9
+      },
+      {
+        "sku": "DSK-BND-32",
+        "name": "Binder clips 32 mm",
+        "quantity": 4,
+        "unitPrice": 6.4
+      }
+    ],
+    "total": 774.5
+  },
+  {
+    "id": "ORD-10015",
+    "customerId": "CUS-0022",
+    "placedAt": "2026-07-03T13:33:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "FIL-DV-A4",
+        "name": "Dividers A4, 10 tabs, cardboard",
+        "quantity": 31,
+        "unitPrice": 4.6
+      },
+      {
+        "sku": "WRI-PCL-HB",
+        "name": "Pencil HB with eraser",
+        "quantity": 17,
+        "unitPrice": 9.6
+      },
+      {
+        "sku": "DSK-TRY-A4",
+        "name": "Letter tray A4, stackable, smoke",
+        "quantity": 18,
+        "unitPrice": 13.5
+      },
+      {
+        "sku": "TON-LJ-BLK",
+        "name": "Laser toner cartridge, black, standard yield",
+        "quantity": 2,
+        "unitPrice": 189
+      },
+      {
+        "sku": "TON-DR-STD",
+        "name": "Laser printer drum unit",
+        "quantity": 1,
+        "unitPrice": 249
+      },
+      {
+        "sku": "DSK-STA-246",
+        "name": "Staples 24/6",
+        "quantity": 5,
+        "unitPrice": 8.9
+      }
+    ],
+    "total": 1220.3
+  },
+  {
+    "id": "ORD-10016",
+    "customerId": "CUS-0007",
+    "placedAt": "2026-07-03T16:24:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "PAP-NB-A5",
+        "name": "Notebook A5, squared, 80 sheets",
+        "quantity": 36,
+        "unitPrice": 6.9
+      },
+      {
+        "sku": "ENV-BOX-M",
+        "name": "Shipping box 30 x 20 x 15 cm",
+        "quantity": 5,
+        "unitPrice": 44
+      },
+      {
+        "sku": "ENV-C6-WHT",
+        "name": "Envelope C6, white, self-seal",
+        "quantity": 7,
+        "unitPrice": 52
+      },
+      {
+        "sku": "TON-LJ-MAG",
+        "name": "Laser toner cartridge, magenta",
+        "quantity": 1,
+        "unitPrice": 219
+      },
+      {
+        "sku": "WRI-HL-YEL",
+        "name": "Highlighter, yellow",
+        "quantity": 34,
+        "unitPrice": 19.9
+      },
+      {
+        "sku": "EQP-LBL-TH",
+        "name": "Label printer, thermal",
+        "quantity": 2,
+        "unitPrice": 349
+      }
+    ],
+    "total": 2426
+  },
+  {
+    "id": "ORD-10017",
+    "customerId": "CUS-0012",
+    "placedAt": "2026-07-10T16:08:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "WRI-BP-BLU",
+        "name": "Ballpoint pen, blue",
+        "quantity": 25,
+        "unitPrice": 39
+      },
+      {
+        "sku": "ENV-C6-WHT",
+        "name": "Envelope C6, white, self-seal",
+        "quantity": 7,
+        "unitPrice": 52
+      },
+      {
+        "sku": "TON-LJ-YEL",
+        "name": "Laser toner cartridge, yellow",
+        "quantity": 1,
+        "unitPrice": 219
+      },
+      {
+        "sku": "TON-LJ-BLX",
+        "name": "Laser toner cartridge, black, high yield",
+        "quantity": 2,
+        "unitPrice": 289
+      },
+      {
+        "sku": "EQP-LMP-A4",
+        "name": "Laminating pouches A4, 80 micron",
+        "quantity": 31,
+        "unitPrice": 32.9
+      },
+      {
+        "sku": "ENV-DL-WHT",
+        "name": "Envelope DL, white, self-seal",
+        "quantity": 8,
+        "unitPrice": 58
+      }
+    ],
+    "total": 3619.9
+  },
+  {
+    "id": "ORD-10018",
+    "customerId": "CUS-0003",
+    "placedAt": "2026-07-10T16:09:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "DSK-CLP-33",
+        "name": "Paper clips 33 mm",
+        "quantity": 19,
+        "unitPrice": 7.9
+      },
+      {
+        "sku": "DSK-STP-25",
+        "name": "Stapler, up to 25 sheets",
+        "quantity": 30,
+        "unitPrice": 21.9
+      },
+      {
+        "sku": "INK-IJ-BLK",
+        "name": "Inkjet ink cartridge, black",
+        "quantity": 6,
+        "unitPrice": 64.9
+      },
+      {
+        "sku": "INK-IJ-COL",
+        "name": "Inkjet ink cartridge, tri-colour",
+        "quantity": 6,
+        "unitPrice": 79.9
+      }
+    ],
+    "total": 1675.9
+  },
+  {
+    "id": "ORD-10019",
+    "customerId": "CUS-0016",
+    "placedAt": "2026-07-15T07:14:00.000Z",
+    "status": "cancelled",
+    "lines": [
+      {
+        "sku": "EQP-LAM-A4",
+        "name": "Laminator A4",
+        "quantity": 3,
+        "unitPrice": 189
+      }
+    ],
+    "total": 567
+  },
+  {
+    "id": "ORD-10020",
+    "customerId": "CUS-0017",
+    "placedAt": "2026-07-15T12:10:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "INK-IJ-BLK",
+        "name": "Inkjet ink cartridge, black",
+        "quantity": 6,
+        "unitPrice": 64.9
+      },
+      {
+        "sku": "FIL-DW-A4",
+        "name": "Document wallet A4 with elastic band",
+        "quantity": 34,
+        "unitPrice": 3.4
+      },
+      {
+        "sku": "PAP-A3-080",
+        "name": "Copy paper A3 80 g, white",
+        "quantity": 39,
+        "unitPrice": 38.9
+      },
+      {
+        "sku": "EQP-LMP-A4",
+        "name": "Laminating pouches A4, 80 micron",
+        "quantity": 21,
+        "unitPrice": 32.9
+      },
+      {
+        "sku": "WRI-COR-TP",
+        "name": "Correction tape 5 mm x 8 m",
+        "quantity": 26,
+        "unitPrice": 5.2
+      }
+    ],
+    "total": 2848.2
+  },
+  {
+    "id": "ORD-10021",
+    "customerId": "CUS-0010",
+    "placedAt": "2026-07-17T08:03:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "EQP-WB-9060",
+        "name": "Whiteboard 90 x 60 cm, magnetic",
+        "quantity": 4,
+        "unitPrice": 119
+      },
+      {
+        "sku": "PAP-NB-A5",
+        "name": "Notebook A5, squared, 80 sheets",
+        "quantity": 6,
+        "unitPrice": 6.9
+      },
+      {
+        "sku": "TON-DR-STD",
+        "name": "Laser printer drum unit",
+        "quantity": 1,
+        "unitPrice": 249
+      },
+      {
+        "sku": "ENV-C5-WHT",
+        "name": "Envelope C5, white, peel and seal",
+        "quantity": 8,
+        "unitPrice": 49
+      },
+      {
+        "sku": "DSK-BND-32",
+        "name": "Binder clips 32 mm",
+        "quantity": 30,
+        "unitPrice": 6.4
+      }
+    ],
+    "total": 1350.4
+  },
+  {
+    "id": "ORD-10022",
+    "customerId": "CUS-0004",
+    "placedAt": "2026-07-23T12:14:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "DSK-BND-32",
+        "name": "Binder clips 32 mm",
+        "quantity": 37,
+        "unitPrice": 6.4
+      },
+      {
+        "sku": "INK-IJ-BLK",
+        "name": "Inkjet ink cartridge, black",
+        "quantity": 8,
+        "unitPrice": 64.9
+      },
+      {
+        "sku": "ENV-LBL-A4",
+        "name": "Address labels A4, 24 per sheet",
+        "quantity": 9,
+        "unitPrice": 36.9
+      },
+      {
+        "sku": "TON-LJ-BLK",
+        "name": "Laser toner cartridge, black, standard yield",
+        "quantity": 1,
+        "unitPrice": 189
+      },
+      {
+        "sku": "WRI-BP-BLK",
+        "name": "Ballpoint pen, black",
+        "quantity": 5,
+        "unitPrice": 39
+      },
+      {
+        "sku": "PAP-FLP-20",
+        "name": "Flipchart pad 65 x 100 cm, plain",
+        "quantity": 28,
+        "unitPrice": 21.5
+      }
+    ],
+    "total": 2074.1
+  },
+  {
+    "id": "ORD-10023",
+    "customerId": "CUS-0022",
+    "placedAt": "2026-07-27T16:06:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "FIL-AB-080",
+        "name": "Archive box 80 mm, cardboard",
+        "quantity": 11,
+        "unitPrice": 3.9
+      },
+      {
+        "sku": "TON-LJ-BLX",
+        "name": "Laser toner cartridge, black, high yield",
+        "quantity": 2,
+        "unitPrice": 289
+      },
+      {
+        "sku": "WRI-GEL-BLU",
+        "name": "Gel pen 0.5 mm, blue",
+        "quantity": 17,
+        "unitPrice": 28.8
+      },
+      {
+        "sku": "EQP-TRM-A4",
+        "name": "Paper trimmer A4, guillotine",
+        "quantity": 1,
+        "unitPrice": 159
+      }
+    ],
+    "total": 1269.5
+  },
+  {
+    "id": "ORD-10024",
+    "customerId": "CUS-0003",
+    "placedAt": "2026-07-27T16:24:00.000Z",
+    "status": "cancelled",
+    "lines": [
+      {
+        "sku": "ENV-DL-WIN",
+        "name": "Envelope DL with window, white",
+        "quantity": 8,
+        "unitPrice": 64
+      },
+      {
+        "sku": "FIL-CF-A4",
+        "name": "Cut flush folder A4, clear",
+        "quantity": 3,
+        "unitPrice": 24.9
+      },
+      {
+        "sku": "WRI-PM-BLK",
+        "name": "Permanent marker, black, round tip",
+        "quantity": 20,
+        "unitPrice": 24
+      },
+      {
+        "sku": "INK-IJ-BLK",
+        "name": "Inkjet ink cartridge, black",
+        "quantity": 6,
+        "unitPrice": 64.9
+      },
+      {
+        "sku": "WRI-BP-BLU",
+        "name": "Ballpoint pen, blue",
+        "quantity": 6,
+        "unitPrice": 39
+      },
+      {
+        "sku": "DSK-TRY-A4",
+        "name": "Letter tray A4, stackable, smoke",
+        "quantity": 37,
+        "unitPrice": 13.5
+      }
+    ],
+    "total": 2189.6
+  },
+  {
+    "id": "ORD-10025",
+    "customerId": "CUS-0003",
+    "placedAt": "2026-07-28T07:46:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "EQP-LAM-A4",
+        "name": "Laminator A4",
+        "quantity": 1,
+        "unitPrice": 189
+      },
+      {
+        "sku": "DSK-STA-246",
+        "name": "Staples 24/6",
+        "quantity": 15,
+        "unitPrice": 8.9
+      },
+      {
+        "sku": "ENV-BOX-M",
+        "name": "Shipping box 30 x 20 x 15 cm",
+        "quantity": 3,
+        "unitPrice": 44
+      },
+      {
+        "sku": "DSK-TPD-19",
+        "name": "Tape dispenser, desktop",
+        "quantity": 13,
+        "unitPrice": 16.9
+      },
+      {
+        "sku": "EQP-SHR-CC",
+        "name": "Paper shredder, cross-cut, 10 sheets",
+        "quantity": 1,
+        "unitPrice": 489
+      }
+    ],
+    "total": 1163.2
+  },
+  {
+    "id": "ORD-10026",
+    "customerId": "CUS-0012",
+    "placedAt": "2026-07-31T07:52:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "DSK-TRY-A4",
+        "name": "Letter tray A4, stackable, smoke",
+        "quantity": 3,
+        "unitPrice": 13.5
+      },
+      {
+        "sku": "ENV-LBL-A4",
+        "name": "Address labels A4, 24 per sheet",
+        "quantity": 17,
+        "unitPrice": 36.9
+      },
+      {
+        "sku": "PAP-FLP-20",
+        "name": "Flipchart pad 65 x 100 cm, plain",
+        "quantity": 19,
+        "unitPrice": 21.5
+      }
+    ],
+    "total": 1076.3
+  },
+  {
+    "id": "ORD-10027",
+    "customerId": "CUS-0012",
+    "placedAt": "2026-07-31T10:02:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "PAP-FLP-20",
+        "name": "Flipchart pad 65 x 100 cm, plain",
+        "quantity": 30,
+        "unitPrice": 21.5
+      },
+      {
+        "sku": "ENV-LBL-A4",
+        "name": "Address labels A4, 24 per sheet",
+        "quantity": 16,
+        "unitPrice": 36.9
+      }
+    ],
+    "total": 1235.4
+  },
+  {
+    "id": "ORD-10028",
+    "customerId": "CUS-0022",
+    "placedAt": "2026-07-31T15:22:00.000Z",
+    "status": "cancelled",
+    "lines": [
+      {
+        "sku": "DSK-ORG-MSH",
+        "name": "Desk organiser, metal mesh, black",
+        "quantity": 10,
+        "unitPrice": 34
+      },
+      {
+        "sku": "DSK-PCH-30",
+        "name": "Hole punch, 2 holes, up to 30 sheets",
+        "quantity": 15,
+        "unitPrice": 27.5
+      },
+      {
+        "sku": "PAP-A4-160",
+        "name": "Card stock A4 160 g, white",
+        "quantity": 11,
+        "unitPrice": 29.9
+      },
+      {
+        "sku": "TON-LJ-BLX",
+        "name": "Laser toner cartridge, black, high yield",
+        "quantity": 1,
+        "unitPrice": 289
+      }
+    ],
+    "total": 1370.4
+  },
+  {
+    "id": "ORD-10029",
+    "customerId": "CUS-0012",
+    "placedAt": "2026-07-31T16:28:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "ENV-DL-WHT",
+        "name": "Envelope DL, white, self-seal",
+        "quantity": 2,
+        "unitPrice": 58
+      },
+      {
+        "sku": "FIL-DV-A4",
+        "name": "Dividers A4, 10 tabs, cardboard",
+        "quantity": 2,
+        "unitPrice": 4.6
+      }
+    ],
+    "total": 125.2
+  },
+  {
+    "id": "ORD-10030",
+    "customerId": "CUS-0020",
+    "placedAt": "2026-08-05T09:25:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "EQP-WB-9060",
+        "name": "Whiteboard 90 x 60 cm, magnetic",
+        "quantity": 6,
+        "unitPrice": 119
+      }
+    ],
+    "total": 714
+  },
+  {
+    "id": "ORD-10031",
+    "customerId": "CUS-0020",
+    "placedAt": "2026-08-06T12:30:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "PAP-NB-A4",
+        "name": "Notebook A4, lined, 96 sheets",
+        "quantity": 19,
+        "unitPrice": 9.8
+      },
+      {
+        "sku": "INK-BT-BLK",
+        "name": "Ink bottle 70 ml, black",
+        "quantity": 40,
+        "unitPrice": 32
+      },
+      {
+        "sku": "DSK-SCS-21",
+        "name": "Scissors 21 cm",
+        "quantity": 14,
+        "unitPrice": 11.9
+      },
+      {
+        "sku": "EQP-LAM-A4",
+        "name": "Laminator A4",
+        "quantity": 1,
+        "unitPrice": 189
+      }
+    ],
+    "total": 1821.8
+  },
+  {
+    "id": "ORD-10032",
+    "customerId": "CUS-0019",
+    "placedAt": "2026-08-07T09:07:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "ENV-C6-WHT",
+        "name": "Envelope C6, white, self-seal",
+        "quantity": 8,
+        "unitPrice": 52
+      },
+      {
+        "sku": "EQP-TRM-A4",
+        "name": "Paper trimmer A4, guillotine",
+        "quantity": 3,
+        "unitPrice": 159
+      },
+      {
+        "sku": "PAP-FLP-20",
+        "name": "Flipchart pad 65 x 100 cm, plain",
+        "quantity": 21,
+        "unitPrice": 21.5
+      },
+      {
+        "sku": "WRI-BP-BLU",
+        "name": "Ballpoint pen, blue",
+        "quantity": 5,
+        "unitPrice": 39
+      },
+      {
+        "sku": "ENV-C4-BRN",
+        "name": "Envelope C4, brown, peel and seal",
+        "quantity": 8,
+        "unitPrice": 46
+      }
+    ],
+    "total": 1907.5
+  },
+  {
+    "id": "ORD-10033",
+    "customerId": "CUS-0022",
+    "placedAt": "2026-08-12T13:49:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "TON-LJ-CYN",
+        "name": "Laser toner cartridge, cyan",
+        "quantity": 2,
+        "unitPrice": 219
+      },
+      {
+        "sku": "ENV-C5-WHT",
+        "name": "Envelope C5, white, peel and seal",
+        "quantity": 9,
+        "unitPrice": 49
+      },
+      {
+        "sku": "ENV-DL-WIN",
+        "name": "Envelope DL with window, white",
+        "quantity": 6,
+        "unitPrice": 64
+      },
+      {
+        "sku": "FIL-PP-100",
+        "name": "Punched pockets A4, clear",
+        "quantity": 38,
+        "unitPrice": 11.9
+      },
+      {
+        "sku": "EQP-LAM-A4",
+        "name": "Laminator A4",
+        "quantity": 1,
+        "unitPrice": 189
+      }
+    ],
+    "total": 1904.2
+  },
+  {
+    "id": "ORD-10034",
+    "customerId": "CUS-0017",
+    "placedAt": "2026-08-14T14:30:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "PAP-FLP-20",
+        "name": "Flipchart pad 65 x 100 cm, plain",
+        "quantity": 37,
+        "unitPrice": 21.5
+      }
+    ],
+    "total": 795.5
+  },
+  {
+    "id": "ORD-10035",
+    "customerId": "CUS-0019",
+    "placedAt": "2026-08-18T11:56:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "EQP-WB-9060",
+        "name": "Whiteboard 90 x 60 cm, magnetic",
+        "quantity": 7,
+        "unitPrice": 119
+      }
+    ],
+    "total": 833
+  },
+  {
+    "id": "ORD-10036",
+    "customerId": "CUS-0009",
+    "placedAt": "2026-08-19T09:46:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "ENV-BOX-M",
+        "name": "Shipping box 30 x 20 x 15 cm",
+        "quantity": 1,
+        "unitPrice": 44
+      },
+      {
+        "sku": "TON-LJ-BLK",
+        "name": "Laser toner cartridge, black, standard yield",
+        "quantity": 3,
+        "unitPrice": 189
+      }
+    ],
+    "total": 611
+  },
+  {
+    "id": "ORD-10037",
+    "customerId": "CUS-0010",
+    "placedAt": "2026-08-20T16:34:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "PAP-A4-090",
+        "name": "Copy paper A4 90 g, premium white",
+        "quantity": 34,
+        "unitPrice": 24.5
+      },
+      {
+        "sku": "EQP-SHR-CC",
+        "name": "Paper shredder, cross-cut, 10 sheets",
+        "quantity": 3,
+        "unitPrice": 489
+      },
+      {
+        "sku": "ENV-BUB-A4",
+        "name": "Bubble mailer A4",
+        "quantity": 2,
+        "unitPrice": 68
+      },
+      {
+        "sku": "DSK-SCS-21",
+        "name": "Scissors 21 cm",
+        "quantity": 39,
+        "unitPrice": 11.9
+      }
+    ],
+    "total": 2900.1
+  },
+  {
+    "id": "ORD-10038",
+    "customerId": "CUS-0003",
+    "placedAt": "2026-08-21T09:52:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "PAP-A4-PHO",
+        "name": "Photo paper A4 200 g, glossy",
+        "quantity": 19,
+        "unitPrice": 34.9
+      },
+      {
+        "sku": "DSK-ORG-MSH",
+        "name": "Desk organiser, metal mesh, black",
+        "quantity": 19,
+        "unitPrice": 34
+      },
+      {
+        "sku": "ENV-C5-WHT",
+        "name": "Envelope C5, white, peel and seal",
+        "quantity": 2,
+        "unitPrice": 49
+      },
+      {
+        "sku": "DSK-STP-25",
+        "name": "Stapler, up to 25 sheets",
+        "quantity": 6,
+        "unitPrice": 21.9
+      },
+      {
+        "sku": "EQP-TRM-A4",
+        "name": "Paper trimmer A4, guillotine",
+        "quantity": 1,
+        "unitPrice": 159
+      }
+    ],
+    "total": 1697.5
+  },
+  {
+    "id": "ORD-10039",
+    "customerId": "CUS-0001",
+    "placedAt": "2026-08-24T16:23:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "WRI-COR-TP",
+        "name": "Correction tape 5 mm x 8 m",
+        "quantity": 29,
+        "unitPrice": 5.2
+      },
+      {
+        "sku": "DSK-BND-32",
+        "name": "Binder clips 32 mm",
+        "quantity": 30,
+        "unitPrice": 6.4
+      },
+      {
+        "sku": "INK-IJ-COL",
+        "name": "Inkjet ink cartridge, tri-colour",
+        "quantity": 3,
+        "unitPrice": 79.9
+      },
+      {
+        "sku": "WRI-PM-BLK",
+        "name": "Permanent marker, black, round tip",
+        "quantity": 35,
+        "unitPrice": 24
+      },
+      {
+        "sku": "DSK-PCH-30",
+        "name": "Hole punch, 2 holes, up to 30 sheets",
+        "quantity": 26,
+        "unitPrice": 27.5
+      }
+    ],
+    "total": 2137.5
+  },
+  {
+    "id": "ORD-10040",
+    "customerId": "CUS-0012",
+    "placedAt": "2026-08-25T09:59:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "PAP-A4-090",
+        "name": "Copy paper A4 90 g, premium white",
+        "quantity": 20,
+        "unitPrice": 24.5
+      },
+      {
+        "sku": "ENV-C4-BRN",
+        "name": "Envelope C4, brown, peel and seal",
+        "quantity": 7,
+        "unitPrice": 46
+      },
+      {
+        "sku": "WRI-PM-BLK",
+        "name": "Permanent marker, black, round tip",
+        "quantity": 6,
+        "unitPrice": 24
+      },
+      {
+        "sku": "ENV-C5-WHT",
+        "name": "Envelope C5, white, peel and seal",
+        "quantity": 3,
+        "unitPrice": 49
+      },
+      {
+        "sku": "ENV-BUB-A4",
+        "name": "Bubble mailer A4",
+        "quantity": 1,
+        "unitPrice": 68
+      }
+    ],
+    "total": 1171
+  },
+  {
+    "id": "ORD-10041",
+    "customerId": "CUS-0005",
+    "placedAt": "2026-08-25T13:48:00.000Z",
+    "status": "cancelled",
+    "lines": [
+      {
+        "sku": "WRI-HL-MIX",
+        "name": "Highlighter, 4 colours",
+        "quantity": 29,
+        "unitPrice": 9.4
+      },
+      {
+        "sku": "PAP-A4-090",
+        "name": "Copy paper A4 90 g, premium white",
+        "quantity": 39,
+        "unitPrice": 24.5
+      }
+    ],
+    "total": 1228.1
+  },
+  {
+    "id": "ORD-10042",
+    "customerId": "CUS-0024",
+    "placedAt": "2026-08-26T09:33:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "ENV-C4-BRN",
+        "name": "Envelope C4, brown, peel and seal",
+        "quantity": 6,
+        "unitPrice": 46
+      },
+      {
+        "sku": "EQP-SHR-CC",
+        "name": "Paper shredder, cross-cut, 10 sheets",
+        "quantity": 1,
+        "unitPrice": 489
+      },
+      {
+        "sku": "WRI-PM-BLK",
+        "name": "Permanent marker, black, round tip",
+        "quantity": 29,
+        "unitPrice": 24
+      },
+      {
+        "sku": "EQP-LBL-TH",
+        "name": "Label printer, thermal",
+        "quantity": 3,
+        "unitPrice": 349
+      },
+      {
+        "sku": "PAP-FLP-20",
+        "name": "Flipchart pad 65 x 100 cm, plain",
+        "quantity": 5,
+        "unitPrice": 21.5
+      },
+      {
+        "sku": "ENV-BUB-A4",
+        "name": "Bubble mailer A4",
+        "quantity": 10,
+        "unitPrice": 68
+      }
+    ],
+    "total": 3295.5
+  },
+  {
+    "id": "ORD-10043",
+    "customerId": "CUS-0005",
+    "placedAt": "2026-08-26T09:36:00.000Z",
+    "status": "cancelled",
+    "lines": [
+      {
+        "sku": "EQP-SHR-CC",
+        "name": "Paper shredder, cross-cut, 10 sheets",
+        "quantity": 2,
+        "unitPrice": 489
+      },
+      {
+        "sku": "PAP-A4-090",
+        "name": "Copy paper A4 90 g, premium white",
+        "quantity": 19,
+        "unitPrice": 24.5
+      }
+    ],
+    "total": 1443.5
+  },
+  {
+    "id": "ORD-10044",
+    "customerId": "CUS-0022",
+    "placedAt": "2026-08-28T13:23:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "WRI-BP-BLU",
+        "name": "Ballpoint pen, blue",
+        "quantity": 8,
+        "unitPrice": 39
+      },
+      {
+        "sku": "ENV-C4-BRN",
+        "name": "Envelope C4, brown, peel and seal",
+        "quantity": 3,
+        "unitPrice": 46
+      },
+      {
+        "sku": "EQP-BND-CMB",
+        "name": "Comb binding machine A4",
+        "quantity": 1,
+        "unitPrice": 329
+      }
+    ],
+    "total": 779
+  },
+  {
+    "id": "ORD-10045",
+    "customerId": "CUS-0016",
+    "placedAt": "2026-09-01T09:24:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "DSK-BND-32",
+        "name": "Binder clips 32 mm",
+        "quantity": 12,
+        "unitPrice": 6.4
+      },
+      {
+        "sku": "PAP-A3-080",
+        "name": "Copy paper A3 80 g, white",
+        "quantity": 23,
+        "unitPrice": 38.9
+      },
+      {
+        "sku": "EQP-LBL-TH",
+        "name": "Label printer, thermal",
+        "quantity": 2,
+        "unitPrice": 349
+      },
+      {
+        "sku": "WRI-BP-BLK",
+        "name": "Ballpoint pen, black",
+        "quantity": 18,
+        "unitPrice": 39
+      },
+      {
+        "sku": "ENV-LBL-A4",
+        "name": "Address labels A4, 24 per sheet",
+        "quantity": 2,
+        "unitPrice": 36.9
+      }
+    ],
+    "total": 2445.3
+  },
+  {
+    "id": "ORD-10046",
+    "customerId": "CUS-0004",
+    "placedAt": "2026-09-02T14:09:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "ENV-BOX-M",
+        "name": "Shipping box 30 x 20 x 15 cm",
+        "quantity": 7,
+        "unitPrice": 44
+      },
+      {
+        "sku": "PAP-STK-76",
+        "name": "Sticky notes 76 x 76 mm, yellow",
+        "quantity": 35,
+        "unitPrice": 14.9
+      },
+      {
+        "sku": "DSK-CLP-33",
+        "name": "Paper clips 33 mm",
+        "quantity": 19,
+        "unitPrice": 7.9
+      },
+      {
+        "sku": "PAP-FLP-20",
+        "name": "Flipchart pad 65 x 100 cm, plain",
+        "quantity": 17,
+        "unitPrice": 21.5
+      }
+    ],
+    "total": 1345.1
+  },
+  {
+    "id": "ORD-10047",
+    "customerId": "CUS-0004",
+    "placedAt": "2026-09-03T07:50:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "PAP-FLP-20",
+        "name": "Flipchart pad 65 x 100 cm, plain",
+        "quantity": 39,
+        "unitPrice": 21.5
+      },
+      {
+        "sku": "DSK-TPD-19",
+        "name": "Tape dispenser, desktop",
+        "quantity": 2,
+        "unitPrice": 16.9
+      },
+      {
+        "sku": "PAP-A4-PHO",
+        "name": "Photo paper A4 200 g, glossy",
+        "quantity": 37,
+        "unitPrice": 34.9
+      },
+      {
+        "sku": "INK-BT-BLK",
+        "name": "Ink bottle 70 ml, black",
+        "quantity": 29,
+        "unitPrice": 32
+      }
+    ],
+    "total": 3091.6
+  },
+  {
+    "id": "ORD-10048",
+    "customerId": "CUS-0003",
+    "placedAt": "2026-09-07T10:09:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "WRI-COR-TP",
+        "name": "Correction tape 5 mm x 8 m",
+        "quantity": 30,
+        "unitPrice": 5.2
+      }
+    ],
+    "total": 156
+  },
+  {
+    "id": "ORD-10049",
+    "customerId": "CUS-0008",
+    "placedAt": "2026-09-09T09:11:00.000Z",
+    "status": "cancelled",
+    "lines": [
+      {
+        "sku": "PAP-A4-COL",
+        "name": "Coloured paper A4 80 g, pastel mix",
+        "quantity": 16,
+        "unitPrice": 32
+      }
+    ],
+    "total": 512
+  },
+  {
+    "id": "ORD-10050",
+    "customerId": "CUS-0001",
+    "placedAt": "2026-09-09T10:37:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "PAP-A3-080",
+        "name": "Copy paper A3 80 g, white",
+        "quantity": 24,
+        "unitPrice": 38.9
+      },
+      {
+        "sku": "TON-LJ-MAG",
+        "name": "Laser toner cartridge, magenta",
+        "quantity": 2,
+        "unitPrice": 219
+      },
+      {
+        "sku": "ENV-BOX-M",
+        "name": "Shipping box 30 x 20 x 15 cm",
+        "quantity": 8,
+        "unitPrice": 44
+      },
+      {
+        "sku": "ENV-DL-WIN",
+        "name": "Envelope DL with window, white",
+        "quantity": 2,
+        "unitPrice": 64
+      },
+      {
+        "sku": "EQP-CAL-12",
+        "name": "Desktop calculator, 12 digits",
+        "quantity": 9,
+        "unitPrice": 49.9
+      }
+    ],
+    "total": 2300.7
+  },
+  {
+    "id": "ORD-10051",
+    "customerId": "CUS-0008",
+    "placedAt": "2026-09-09T14:39:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "ENV-DL-WIN",
+        "name": "Envelope DL with window, white",
+        "quantity": 9,
+        "unitPrice": 64
+      },
+      {
+        "sku": "PAP-A4-160",
+        "name": "Card stock A4 160 g, white",
+        "quantity": 31,
+        "unitPrice": 29.9
+      },
+      {
+        "sku": "WRI-WB-MIX",
+        "name": "Whiteboard marker, 4 colours",
+        "quantity": 19,
+        "unitPrice": 15.9
+      },
+      {
+        "sku": "DSK-PCH-30",
+        "name": "Hole punch, 2 holes, up to 30 sheets",
+        "quantity": 36,
+        "unitPrice": 27.5
+      },
+      {
+        "sku": "EQP-LAM-A4",
+        "name": "Laminator A4",
+        "quantity": 2,
+        "unitPrice": 189
+      }
+    ],
+    "total": 3173
+  },
+  {
+    "id": "ORD-10052",
+    "customerId": "CUS-0012",
+    "placedAt": "2026-09-10T07:42:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "EQP-BND-CMB",
+        "name": "Comb binding machine A4",
+        "quantity": 2,
+        "unitPrice": 329
+      },
+      {
+        "sku": "DSK-TPD-19",
+        "name": "Tape dispenser, desktop",
+        "quantity": 13,
+        "unitPrice": 16.9
+      },
+      {
+        "sku": "FIL-AB-080",
+        "name": "Archive box 80 mm, cardboard",
+        "quantity": 31,
+        "unitPrice": 3.9
+      },
+      {
+        "sku": "WRI-HL-MIX",
+        "name": "Highlighter, 4 colours",
+        "quantity": 5,
+        "unitPrice": 9.4
+      },
+      {
+        "sku": "ENV-DL-WHT",
+        "name": "Envelope DL, white, self-seal",
+        "quantity": 10,
+        "unitPrice": 58
+      },
+      {
+        "sku": "DSK-CLP-33",
+        "name": "Paper clips 33 mm",
+        "quantity": 24,
+        "unitPrice": 7.9
+      }
+    ],
+    "total": 1815.2
+  },
+  {
+    "id": "ORD-10053",
+    "customerId": "CUS-0012",
+    "placedAt": "2026-09-10T15:05:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "EQP-LAM-A4",
+        "name": "Laminator A4",
+        "quantity": 1,
+        "unitPrice": 189
+      },
+      {
+        "sku": "ENV-TAPE-48",
+        "name": "Packing tape 48 mm x 66 m, clear",
+        "quantity": 2,
+        "unitPrice": 23.4
+      },
+      {
+        "sku": "FIL-DV-A4",
+        "name": "Dividers A4, 10 tabs, cardboard",
+        "quantity": 28,
+        "unitPrice": 4.6
+      },
+      {
+        "sku": "ENV-DL-WIN",
+        "name": "Envelope DL with window, white",
+        "quantity": 9,
+        "unitPrice": 64
+      },
+      {
+        "sku": "ENV-LBL-A4",
+        "name": "Address labels A4, 24 per sheet",
+        "quantity": 30,
+        "unitPrice": 36.9
+      }
+    ],
+    "total": 2047.6
+  },
+  {
+    "id": "ORD-10054",
+    "customerId": "CUS-0003",
+    "placedAt": "2026-09-11T10:38:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "TON-LJ-YEL",
+        "name": "Laser toner cartridge, yellow",
+        "quantity": 2,
+        "unitPrice": 219
+      },
+      {
+        "sku": "DSK-PCH-30",
+        "name": "Hole punch, 2 holes, up to 30 sheets",
+        "quantity": 40,
+        "unitPrice": 27.5
+      }
+    ],
+    "total": 1538
+  },
+  {
+    "id": "ORD-10055",
+    "customerId": "CUS-0008",
+    "placedAt": "2026-09-15T08:13:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "FIL-SF-A4",
+        "name": "Suspension file A4, green",
+        "quantity": 9,
+        "unitPrice": 54
+      },
+      {
+        "sku": "EQP-LAM-A4",
+        "name": "Laminator A4",
+        "quantity": 2,
+        "unitPrice": 189
+      },
+      {
+        "sku": "PAP-A4-090",
+        "name": "Copy paper A4 90 g, premium white",
+        "quantity": 14,
+        "unitPrice": 24.5
+      },
+      {
+        "sku": "TON-LJ-BLK",
+        "name": "Laser toner cartridge, black, standard yield",
+        "quantity": 3,
+        "unitPrice": 189
+      }
+    ],
+    "total": 1774
+  },
+  {
+    "id": "ORD-10056",
+    "customerId": "CUS-0011",
+    "placedAt": "2026-09-18T07:28:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "PAP-A4-COL",
+        "name": "Coloured paper A4 80 g, pastel mix",
+        "quantity": 5,
+        "unitPrice": 32
+      },
+      {
+        "sku": "ENV-TAPE-48",
+        "name": "Packing tape 48 mm x 66 m, clear",
+        "quantity": 4,
+        "unitPrice": 23.4
+      },
+      {
+        "sku": "FIL-CF-A4",
+        "name": "Cut flush folder A4, clear",
+        "quantity": 20,
+        "unitPrice": 24.9
+      }
+    ],
+    "total": 751.6
+  },
+  {
+    "id": "ORD-10057",
+    "customerId": "CUS-0005",
+    "placedAt": "2026-09-18T15:19:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "FIL-CF-A4",
+        "name": "Cut flush folder A4, clear",
+        "quantity": 27,
+        "unitPrice": 24.9
+      },
+      {
+        "sku": "FIL-DW-A4",
+        "name": "Document wallet A4 with elastic band",
+        "quantity": 29,
+        "unitPrice": 3.4
+      },
+      {
+        "sku": "WRI-COR-TP",
+        "name": "Correction tape 5 mm x 8 m",
+        "quantity": 18,
+        "unitPrice": 5.2
+      },
+      {
+        "sku": "FIL-SF-A4",
+        "name": "Suspension file A4, green",
+        "quantity": 8,
+        "unitPrice": 54
+      },
+      {
+        "sku": "ENV-DL-WIN",
+        "name": "Envelope DL with window, white",
+        "quantity": 5,
+        "unitPrice": 64
+      }
+    ],
+    "total": 1616.5
+  },
+  {
+    "id": "ORD-10058",
+    "customerId": "CUS-0019",
+    "placedAt": "2026-09-22T13:04:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "WRI-COR-TP",
+        "name": "Correction tape 5 mm x 8 m",
+        "quantity": 14,
+        "unitPrice": 5.2
+      },
+      {
+        "sku": "WRI-GEL-BLU",
+        "name": "Gel pen 0.5 mm, blue",
+        "quantity": 6,
+        "unitPrice": 28.8
+      },
+      {
+        "sku": "FIL-AB-080",
+        "name": "Archive box 80 mm, cardboard",
+        "quantity": 27,
+        "unitPrice": 3.9
+      },
+      {
+        "sku": "PAP-A4-PHO",
+        "name": "Photo paper A4 200 g, glossy",
+        "quantity": 14,
+        "unitPrice": 34.9
+      },
+      {
+        "sku": "TON-LJ-BLX",
+        "name": "Laser toner cartridge, black, high yield",
+        "quantity": 3,
+        "unitPrice": 289
+      }
+    ],
+    "total": 1706.5
+  },
+  {
+    "id": "ORD-10059",
+    "customerId": "CUS-0007",
+    "placedAt": "2026-09-23T13:49:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "TON-LJ-MAG",
+        "name": "Laser toner cartridge, magenta",
+        "quantity": 1,
+        "unitPrice": 219
+      },
+      {
+        "sku": "EQP-CAL-12",
+        "name": "Desktop calculator, 12 digits",
+        "quantity": 2,
+        "unitPrice": 49.9
+      },
+      {
+        "sku": "ENV-C5-WHT",
+        "name": "Envelope C5, white, peel and seal",
+        "quantity": 5,
+        "unitPrice": 49
+      },
+      {
+        "sku": "ENV-BOX-M",
+        "name": "Shipping box 30 x 20 x 15 cm",
+        "quantity": 2,
+        "unitPrice": 44
+      },
+      {
+        "sku": "DSK-TPD-19",
+        "name": "Tape dispenser, desktop",
+        "quantity": 4,
+        "unitPrice": 16.9
+      }
+    ],
+    "total": 719.4
+  },
+  {
+    "id": "ORD-10060",
+    "customerId": "CUS-0003",
+    "placedAt": "2026-09-25T10:21:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "EQP-SHR-CC",
+        "name": "Paper shredder, cross-cut, 10 sheets",
+        "quantity": 3,
+        "unitPrice": 489
+      },
+      {
+        "sku": "WRI-BP-BLK",
+        "name": "Ballpoint pen, black",
+        "quantity": 28,
+        "unitPrice": 39
+      }
+    ],
+    "total": 2559
+  },
+  {
+    "id": "ORD-10061",
+    "customerId": "CUS-0022",
+    "placedAt": "2026-09-25T10:21:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "DSK-TRY-A4",
+        "name": "Letter tray A4, stackable, smoke",
+        "quantity": 12,
+        "unitPrice": 13.5
+      }
+    ],
+    "total": 162
+  },
+  {
+    "id": "ORD-10062",
+    "customerId": "CUS-0015",
+    "placedAt": "2026-09-25T14:56:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "TON-LJ-CYN",
+        "name": "Laser toner cartridge, cyan",
+        "quantity": 3,
+        "unitPrice": 219
+      },
+      {
+        "sku": "WRI-COR-TP",
+        "name": "Correction tape 5 mm x 8 m",
+        "quantity": 33,
+        "unitPrice": 5.2
+      }
+    ],
+    "total": 828.6
+  },
+  {
+    "id": "ORD-10063",
+    "customerId": "CUS-0003",
+    "placedAt": "2026-09-25T15:20:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "PAP-A3-080",
+        "name": "Copy paper A3 80 g, white",
+        "quantity": 25,
+        "unitPrice": 38.9
+      },
+      {
+        "sku": "FIL-LA-A450",
+        "name": "Lever arch file A4, 50 mm, black",
+        "quantity": 30,
+        "unitPrice": 8.5
+      },
+      {
+        "sku": "ENV-C5-WHT",
+        "name": "Envelope C5, white, peel and seal",
+        "quantity": 8,
+        "unitPrice": 49
+      },
+      {
+        "sku": "WRI-PM-BLK",
+        "name": "Permanent marker, black, round tip",
+        "quantity": 34,
+        "unitPrice": 24
+      }
+    ],
+    "total": 2435.5
+  },
+  {
+    "id": "ORD-10064",
+    "customerId": "CUS-0003",
+    "placedAt": "2026-09-28T10:48:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "FIL-DW-A4",
+        "name": "Document wallet A4 with elastic band",
+        "quantity": 6,
+        "unitPrice": 3.4
+      },
+      {
+        "sku": "FIL-PP-100",
+        "name": "Punched pockets A4, clear",
+        "quantity": 18,
+        "unitPrice": 11.9
+      },
+      {
+        "sku": "DSK-SCS-21",
+        "name": "Scissors 21 cm",
+        "quantity": 22,
+        "unitPrice": 11.9
+      },
+      {
+        "sku": "WRI-HL-MIX",
+        "name": "Highlighter, 4 colours",
+        "quantity": 31,
+        "unitPrice": 9.4
+      },
+      {
+        "sku": "DSK-TRY-A4",
+        "name": "Letter tray A4, stackable, smoke",
+        "quantity": 13,
+        "unitPrice": 13.5
+      }
+    ],
+    "total": 963.3
+  },
+  {
+    "id": "ORD-10065",
+    "customerId": "CUS-0019",
+    "placedAt": "2026-09-28T15:46:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "PAP-STK-76",
+        "name": "Sticky notes 76 x 76 mm, yellow",
+        "quantity": 22,
+        "unitPrice": 14.9
+      },
+      {
+        "sku": "EQP-SHR-CC",
+        "name": "Paper shredder, cross-cut, 10 sheets",
+        "quantity": 1,
+        "unitPrice": 489
+      },
+      {
+        "sku": "DSK-PCH-30",
+        "name": "Hole punch, 2 holes, up to 30 sheets",
+        "quantity": 21,
+        "unitPrice": 27.5
+      }
+    ],
+    "total": 1394.3
+  },
+  {
+    "id": "ORD-10066",
+    "customerId": "CUS-0008",
+    "placedAt": "2026-09-29T13:42:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "EQP-LAM-A4",
+        "name": "Laminator A4",
+        "quantity": 1,
+        "unitPrice": 189
+      },
+      {
+        "sku": "ENV-C5-WHT",
+        "name": "Envelope C5, white, peel and seal",
+        "quantity": 8,
+        "unitPrice": 49
+      }
+    ],
+    "total": 581
+  },
+  {
+    "id": "ORD-10067",
+    "customerId": "CUS-0012",
+    "placedAt": "2026-09-30T12:18:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "FIL-CF-A4",
+        "name": "Cut flush folder A4, clear",
+        "quantity": 35,
+        "unitPrice": 24.9
+      }
+    ],
+    "total": 871.5
+  },
+  {
+    "id": "ORD-10068",
+    "customerId": "CUS-0003",
+    "placedAt": "2026-09-30T16:19:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "WRI-MP-05",
+        "name": "Mechanical pencil 0.5 mm",
+        "quantity": 8,
+        "unitPrice": 4.9
+      },
+      {
+        "sku": "PAP-A4-160",
+        "name": "Card stock A4 160 g, white",
+        "quantity": 2,
+        "unitPrice": 29.9
+      },
+      {
+        "sku": "ENV-DL-WHT",
+        "name": "Envelope DL, white, self-seal",
+        "quantity": 10,
+        "unitPrice": 58
+      }
+    ],
+    "total": 679
+  },
+  {
+    "id": "ORD-10069",
+    "customerId": "CUS-0018",
+    "placedAt": "2026-10-02T12:36:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "PAP-NB-A5",
+        "name": "Notebook A5, squared, 80 sheets",
+        "quantity": 9,
+        "unitPrice": 6.9
+      },
+      {
+        "sku": "PAP-NB-A4",
+        "name": "Notebook A4, lined, 96 sheets",
+        "quantity": 20,
+        "unitPrice": 9.8
+      },
+      {
+        "sku": "ENV-LBL-A4",
+        "name": "Address labels A4, 24 per sheet",
+        "quantity": 23,
+        "unitPrice": 36.9
+      },
+      {
+        "sku": "EQP-CAL-12",
+        "name": "Desktop calculator, 12 digits",
+        "quantity": 9,
+        "unitPrice": 49.9
+      },
+      {
+        "sku": "DSK-STP-25",
+        "name": "Stapler, up to 25 sheets",
+        "quantity": 23,
+        "unitPrice": 21.9
+      }
+    ],
+    "total": 2059.6
+  },
+  {
+    "id": "ORD-10070",
+    "customerId": "CUS-0012",
+    "placedAt": "2026-10-05T09:23:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "ENV-C5-WHT",
+        "name": "Envelope C5, white, peel and seal",
+        "quantity": 9,
+        "unitPrice": 49
+      },
+      {
+        "sku": "FIL-DW-A4",
+        "name": "Document wallet A4 with elastic band",
+        "quantity": 10,
+        "unitPrice": 3.4
+      },
+      {
+        "sku": "FIL-LA-A450",
+        "name": "Lever arch file A4, 50 mm, black",
+        "quantity": 30,
+        "unitPrice": 8.5
+      },
+      {
+        "sku": "PAP-STK-76",
+        "name": "Sticky notes 76 x 76 mm, yellow",
+        "quantity": 24,
+        "unitPrice": 14.9
+      },
+      {
+        "sku": "WRI-BP-BLK",
+        "name": "Ballpoint pen, black",
+        "quantity": 5,
+        "unitPrice": 39
+      },
+      {
+        "sku": "DSK-PCH-30",
+        "name": "Hole punch, 2 holes, up to 30 sheets",
+        "quantity": 30,
+        "unitPrice": 27.5
+      }
+    ],
+    "total": 2107.6
+  },
+  {
+    "id": "ORD-10071",
+    "customerId": "CUS-0009",
+    "placedAt": "2026-10-06T15:22:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "FIL-LA-A475",
+        "name": "Lever arch file A4, 75 mm, blue",
+        "quantity": 37,
+        "unitPrice": 8.9
+      }
+    ],
+    "total": 329.3
+  },
+  {
+    "id": "ORD-10072",
+    "customerId": "CUS-0006",
+    "placedAt": "2026-10-08T10:25:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "FIL-LA-A450",
+        "name": "Lever arch file A4, 50 mm, black",
+        "quantity": 40,
+        "unitPrice": 8.5
+      },
+      {
+        "sku": "PAP-NB-A5",
+        "name": "Notebook A5, squared, 80 sheets",
+        "quantity": 26,
+        "unitPrice": 6.9
+      },
+      {
+        "sku": "FIL-LA-A475",
+        "name": "Lever arch file A4, 75 mm, blue",
+        "quantity": 4,
+        "unitPrice": 8.9
+      },
+      {
+        "sku": "DSK-TRY-A4",
+        "name": "Letter tray A4, stackable, smoke",
+        "quantity": 24,
+        "unitPrice": 13.5
+      },
+      {
+        "sku": "EQP-LMP-A4",
+        "name": "Laminating pouches A4, 80 micron",
+        "quantity": 35,
+        "unitPrice": 32.9
+      },
+      {
+        "sku": "EQP-WB-9060",
+        "name": "Whiteboard 90 x 60 cm, magnetic",
+        "quantity": 5,
+        "unitPrice": 119
+      }
+    ],
+    "total": 2625.5
+  },
+  {
+    "id": "ORD-10073",
+    "customerId": "CUS-0011",
+    "placedAt": "2026-10-09T07:51:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "PAP-FLP-20",
+        "name": "Flipchart pad 65 x 100 cm, plain",
+        "quantity": 24,
+        "unitPrice": 21.5
+      },
+      {
+        "sku": "ENV-TAPE-48",
+        "name": "Packing tape 48 mm x 66 m, clear",
+        "quantity": 32,
+        "unitPrice": 23.4
+      },
+      {
+        "sku": "FIL-SF-A4",
+        "name": "Suspension file A4, green",
+        "quantity": 10,
+        "unitPrice": 54
+      },
+      {
+        "sku": "WRI-MP-05",
+        "name": "Mechanical pencil 0.5 mm",
+        "quantity": 26,
+        "unitPrice": 4.9
+      },
+      {
+        "sku": "EQP-WB-9060",
+        "name": "Whiteboard 90 x 60 cm, magnetic",
+        "quantity": 6,
+        "unitPrice": 119
+      }
+    ],
+    "total": 2646.2
+  },
+  {
+    "id": "ORD-10074",
+    "customerId": "CUS-0006",
+    "placedAt": "2026-10-09T08:26:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "TON-DR-STD",
+        "name": "Laser printer drum unit",
+        "quantity": 1,
+        "unitPrice": 249
+      },
+      {
+        "sku": "EQP-LAM-A4",
+        "name": "Laminator A4",
+        "quantity": 1,
+        "unitPrice": 189
+      },
+      {
+        "sku": "WRI-GEL-BLU",
+        "name": "Gel pen 0.5 mm, blue",
+        "quantity": 4,
+        "unitPrice": 28.8
+      }
+    ],
+    "total": 553.2
+  },
+  {
+    "id": "ORD-10075",
+    "customerId": "CUS-0019",
+    "placedAt": "2026-10-09T08:49:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "PAP-A4-R80",
+        "name": "Recycled copy paper A4 80 g",
+        "quantity": 11,
+        "unitPrice": 20.4
+      },
+      {
+        "sku": "PAP-STK-76",
+        "name": "Sticky notes 76 x 76 mm, yellow",
+        "quantity": 35,
+        "unitPrice": 14.9
+      },
+      {
+        "sku": "WRI-WB-MIX",
+        "name": "Whiteboard marker, 4 colours",
+        "quantity": 8,
+        "unitPrice": 15.9
+      },
+      {
+        "sku": "TON-LJ-CYN",
+        "name": "Laser toner cartridge, cyan",
+        "quantity": 2,
+        "unitPrice": 219
+      },
+      {
+        "sku": "TON-LJ-MAG",
+        "name": "Laser toner cartridge, magenta",
+        "quantity": 1,
+        "unitPrice": 219
+      },
+      {
+        "sku": "TON-LJ-BLX",
+        "name": "Laser toner cartridge, black, high yield",
+        "quantity": 2,
+        "unitPrice": 289
+      }
+    ],
+    "total": 2108.1
+  },
+  {
+    "id": "ORD-10076",
+    "customerId": "CUS-0001",
+    "placedAt": "2026-10-09T13:19:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "EQP-WB-9060",
+        "name": "Whiteboard 90 x 60 cm, magnetic",
+        "quantity": 5,
+        "unitPrice": 119
+      },
+      {
+        "sku": "PAP-A4-PHO",
+        "name": "Photo paper A4 200 g, glossy",
+        "quantity": 35,
+        "unitPrice": 34.9
+      },
+      {
+        "sku": "ENV-TAPE-48",
+        "name": "Packing tape 48 mm x 66 m, clear",
+        "quantity": 40,
+        "unitPrice": 23.4
+      },
+      {
+        "sku": "DSK-STP-25",
+        "name": "Stapler, up to 25 sheets",
+        "quantity": 12,
+        "unitPrice": 21.9
+      },
+      {
+        "sku": "TON-LJ-CYN",
+        "name": "Laser toner cartridge, cyan",
+        "quantity": 2,
+        "unitPrice": 219
+      }
+    ],
+    "total": 3453.3
+  },
+  {
+    "id": "ORD-10077",
+    "customerId": "CUS-0010",
+    "placedAt": "2026-10-12T07:29:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "EQP-WB-9060",
+        "name": "Whiteboard 90 x 60 cm, magnetic",
+        "quantity": 5,
+        "unitPrice": 119
+      }
+    ],
+    "total": 595
+  },
+  {
+    "id": "ORD-10078",
+    "customerId": "CUS-0019",
+    "placedAt": "2026-10-16T10:29:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "PAP-NB-A4",
+        "name": "Notebook A4, lined, 96 sheets",
+        "quantity": 24,
+        "unitPrice": 9.8
+      },
+      {
+        "sku": "WRI-COR-TP",
+        "name": "Correction tape 5 mm x 8 m",
+        "quantity": 16,
+        "unitPrice": 5.2
+      },
+      {
+        "sku": "DSK-ORG-MSH",
+        "name": "Desk organiser, metal mesh, black",
+        "quantity": 28,
+        "unitPrice": 34
+      },
+      {
+        "sku": "FIL-PP-100",
+        "name": "Punched pockets A4, clear",
+        "quantity": 8,
+        "unitPrice": 11.9
+      },
+      {
+        "sku": "FIL-LA-A450",
+        "name": "Lever arch file A4, 50 mm, black",
+        "quantity": 24,
+        "unitPrice": 8.5
+      },
+      {
+        "sku": "TON-LJ-YEL",
+        "name": "Laser toner cartridge, yellow",
+        "quantity": 3,
+        "unitPrice": 219
+      }
+    ],
+    "total": 2226.6
+  },
+  {
+    "id": "ORD-10079",
+    "customerId": "CUS-0016",
+    "placedAt": "2026-10-16T16:20:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "PAP-A4-PHO",
+        "name": "Photo paper A4 200 g, glossy",
+        "quantity": 21,
+        "unitPrice": 34.9
+      }
+    ],
+    "total": 732.9
+  },
+  {
+    "id": "ORD-10080",
+    "customerId": "CUS-0023",
+    "placedAt": "2026-10-19T08:11:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "ENV-C6-WHT",
+        "name": "Envelope C6, white, self-seal",
+        "quantity": 5,
+        "unitPrice": 52
+      },
+      {
+        "sku": "PAP-A4-090",
+        "name": "Copy paper A4 90 g, premium white",
+        "quantity": 19,
+        "unitPrice": 24.5
+      },
+      {
+        "sku": "FIL-CF-A4",
+        "name": "Cut flush folder A4, clear",
+        "quantity": 18,
+        "unitPrice": 24.9
+      },
+      {
+        "sku": "EQP-TRM-A4",
+        "name": "Paper trimmer A4, guillotine",
+        "quantity": 3,
+        "unitPrice": 159
+      },
+      {
+        "sku": "TON-LJ-CYN",
+        "name": "Laser toner cartridge, cyan",
+        "quantity": 1,
+        "unitPrice": 219
+      }
+    ],
+    "total": 1869.7
+  },
+  {
+    "id": "ORD-10081",
+    "customerId": "CUS-0018",
+    "placedAt": "2026-10-19T09:17:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "FIL-DW-A4",
+        "name": "Document wallet A4 with elastic band",
+        "quantity": 35,
+        "unitPrice": 3.4
+      },
+      {
+        "sku": "WRI-MP-05",
+        "name": "Mechanical pencil 0.5 mm",
+        "quantity": 13,
+        "unitPrice": 4.9
+      },
+      {
+        "sku": "EQP-BND-CMB",
+        "name": "Comb binding machine A4",
+        "quantity": 2,
+        "unitPrice": 329
+      },
+      {
+        "sku": "FIL-LA-A450",
+        "name": "Lever arch file A4, 50 mm, black",
+        "quantity": 9,
+        "unitPrice": 8.5
+      }
+    ],
+    "total": 917.2
+  },
+  {
+    "id": "ORD-10082",
+    "customerId": "CUS-0003",
+    "placedAt": "2026-10-19T13:53:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "EQP-WB-9060",
+        "name": "Whiteboard 90 x 60 cm, magnetic",
+        "quantity": 2,
+        "unitPrice": 119
+      },
+      {
+        "sku": "PAP-NB-A5",
+        "name": "Notebook A5, squared, 80 sheets",
+        "quantity": 40,
+        "unitPrice": 6.9
+      },
+      {
+        "sku": "DSK-ORG-MSH",
+        "name": "Desk organiser, metal mesh, black",
+        "quantity": 5,
+        "unitPrice": 34
+      },
+      {
+        "sku": "EQP-LAM-A4",
+        "name": "Laminator A4",
+        "quantity": 1,
+        "unitPrice": 189
+      }
+    ],
+    "total": 873
+  },
+  {
+    "id": "ORD-10083",
+    "customerId": "CUS-0007",
+    "placedAt": "2026-10-20T15:36:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "DSK-STA-246",
+        "name": "Staples 24/6",
+        "quantity": 6,
+        "unitPrice": 8.9
+      },
+      {
+        "sku": "PAP-A3-080",
+        "name": "Copy paper A3 80 g, white",
+        "quantity": 25,
+        "unitPrice": 38.9
+      },
+      {
+        "sku": "TON-LJ-MAG",
+        "name": "Laser toner cartridge, magenta",
+        "quantity": 1,
+        "unitPrice": 219
+      },
+      {
+        "sku": "DSK-TAP-19",
+        "name": "Adhesive tape 19 mm x 33 m",
+        "quantity": 11,
+        "unitPrice": 12.8
+      }
+    ],
+    "total": 1385.7
+  },
+  {
+    "id": "ORD-10084",
+    "customerId": "CUS-0019",
+    "placedAt": "2026-10-23T11:32:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "EQP-LMP-A4",
+        "name": "Laminating pouches A4, 80 micron",
+        "quantity": 2,
+        "unitPrice": 32.9
+      },
+      {
+        "sku": "TON-LJ-MAG",
+        "name": "Laser toner cartridge, magenta",
+        "quantity": 1,
+        "unitPrice": 219
+      },
+      {
+        "sku": "WRI-HL-YEL",
+        "name": "Highlighter, yellow",
+        "quantity": 22,
+        "unitPrice": 19.9
+      },
+      {
+        "sku": "INK-IJ-COL",
+        "name": "Inkjet ink cartridge, tri-colour",
+        "quantity": 10,
+        "unitPrice": 79.9
+      }
+    ],
+    "total": 1521.6
+  },
+  {
+    "id": "ORD-10085",
+    "customerId": "CUS-0019",
+    "placedAt": "2026-10-26T16:03:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "WRI-HL-YEL",
+        "name": "Highlighter, yellow",
+        "quantity": 40,
+        "unitPrice": 19.9
+      },
+      {
+        "sku": "ENV-LBL-A4",
+        "name": "Address labels A4, 24 per sheet",
+        "quantity": 7,
+        "unitPrice": 36.9
+      },
+      {
+        "sku": "TON-LJ-MAG",
+        "name": "Laser toner cartridge, magenta",
+        "quantity": 3,
+        "unitPrice": 219
+      },
+      {
+        "sku": "ENV-C6-WHT",
+        "name": "Envelope C6, white, self-seal",
+        "quantity": 2,
+        "unitPrice": 52
+      },
+      {
+        "sku": "FIL-SF-A4",
+        "name": "Suspension file A4, green",
+        "quantity": 9,
+        "unitPrice": 54
+      }
+    ],
+    "total": 2301.3
+  },
+  {
+    "id": "ORD-10086",
+    "customerId": "CUS-0006",
+    "placedAt": "2026-10-28T08:52:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "WRI-WB-MIX",
+        "name": "Whiteboard marker, 4 colours",
+        "quantity": 13,
+        "unitPrice": 15.9
+      },
+      {
+        "sku": "TON-DR-STD",
+        "name": "Laser printer drum unit",
+        "quantity": 3,
+        "unitPrice": 249
+      },
+      {
+        "sku": "PAP-A4-COL",
+        "name": "Coloured paper A4 80 g, pastel mix",
+        "quantity": 17,
+        "unitPrice": 32
+      },
+      {
+        "sku": "ENV-C5-WHT",
+        "name": "Envelope C5, white, peel and seal",
+        "quantity": 3,
+        "unitPrice": 49
+      }
+    ],
+    "total": 1644.7
+  },
+  {
+    "id": "ORD-10087",
+    "customerId": "CUS-0001",
+    "placedAt": "2026-10-30T14:24:00.000Z",
+    "status": "cancelled",
+    "lines": [
+      {
+        "sku": "DSK-STA-246",
+        "name": "Staples 24/6",
+        "quantity": 29,
+        "unitPrice": 8.9
+      }
+    ],
+    "total": 258.1
+  },
+  {
+    "id": "ORD-10088",
+    "customerId": "CUS-0008",
+    "placedAt": "2026-11-03T13:33:00.000Z",
+    "status": "cancelled",
+    "lines": [
+      {
+        "sku": "PAP-A4-COL",
+        "name": "Coloured paper A4 80 g, pastel mix",
+        "quantity": 25,
+        "unitPrice": 32
+      }
+    ],
+    "total": 800
+  },
+  {
+    "id": "ORD-10089",
+    "customerId": "CUS-0011",
+    "placedAt": "2026-11-06T08:55:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "WRI-PM-BLK",
+        "name": "Permanent marker, black, round tip",
+        "quantity": 14,
+        "unitPrice": 24
+      },
+      {
+        "sku": "TON-LJ-BLX",
+        "name": "Laser toner cartridge, black, high yield",
+        "quantity": 2,
+        "unitPrice": 289
+      },
+      {
+        "sku": "INK-IJ-COL",
+        "name": "Inkjet ink cartridge, tri-colour",
+        "quantity": 5,
+        "unitPrice": 79.9
+      },
+      {
+        "sku": "ENV-BUB-A4",
+        "name": "Bubble mailer A4",
+        "quantity": 5,
+        "unitPrice": 68
+      }
+    ],
+    "total": 1653.5
+  },
+  {
+    "id": "ORD-10090",
+    "customerId": "CUS-0008",
+    "placedAt": "2026-11-13T07:39:00.000Z",
+    "status": "cancelled",
+    "lines": [
+      {
+        "sku": "TON-LJ-MAG",
+        "name": "Laser toner cartridge, magenta",
+        "quantity": 2,
+        "unitPrice": 219
+      },
+      {
+        "sku": "EQP-SHR-CC",
+        "name": "Paper shredder, cross-cut, 10 sheets",
+        "quantity": 3,
+        "unitPrice": 489
+      },
+      {
+        "sku": "DSK-TRY-A4",
+        "name": "Letter tray A4, stackable, smoke",
+        "quantity": 14,
+        "unitPrice": 13.5
+      },
+      {
+        "sku": "PAP-A4-R80",
+        "name": "Recycled copy paper A4 80 g",
+        "quantity": 13,
+        "unitPrice": 20.4
+      },
+      {
+        "sku": "ENV-TAPE-48",
+        "name": "Packing tape 48 mm x 66 m, clear",
+        "quantity": 17,
+        "unitPrice": 23.4
+      },
+      {
+        "sku": "FIL-DW-A4",
+        "name": "Document wallet A4 with elastic band",
+        "quantity": 22,
+        "unitPrice": 3.4
+      }
+    ],
+    "total": 2831.8
+  },
+  {
+    "id": "ORD-10091",
+    "customerId": "CUS-0020",
+    "placedAt": "2026-11-13T11:14:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "TON-LJ-YEL",
+        "name": "Laser toner cartridge, yellow",
+        "quantity": 3,
+        "unitPrice": 219
+      },
+      {
+        "sku": "WRI-MP-05",
+        "name": "Mechanical pencil 0.5 mm",
+        "quantity": 17,
+        "unitPrice": 4.9
+      },
+      {
+        "sku": "TON-LJ-MAG",
+        "name": "Laser toner cartridge, magenta",
+        "quantity": 2,
+        "unitPrice": 219
+      },
+      {
+        "sku": "WRI-BP-BLU",
+        "name": "Ballpoint pen, blue",
+        "quantity": 28,
+        "unitPrice": 39
+      },
+      {
+        "sku": "TON-LJ-CYN",
+        "name": "Laser toner cartridge, cyan",
+        "quantity": 1,
+        "unitPrice": 219
+      }
+    ],
+    "total": 2489.3
+  },
+  {
+    "id": "ORD-10092",
+    "customerId": "CUS-0003",
+    "placedAt": "2026-11-13T13:45:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "INK-BT-BLK",
+        "name": "Ink bottle 70 ml, black",
+        "quantity": 20,
+        "unitPrice": 32
+      },
+      {
+        "sku": "FIL-RB-A4",
+        "name": "Ring binder A4, 2 rings, 25 mm",
+        "quantity": 6,
+        "unitPrice": 7.2
+      },
+      {
+        "sku": "FIL-AB-080",
+        "name": "Archive box 80 mm, cardboard",
+        "quantity": 23,
+        "unitPrice": 3.9
+      },
+      {
+        "sku": "DSK-CLP-33",
+        "name": "Paper clips 33 mm",
+        "quantity": 11,
+        "unitPrice": 7.9
+      },
+      {
+        "sku": "ENV-C5-WHT",
+        "name": "Envelope C5, white, peel and seal",
+        "quantity": 4,
+        "unitPrice": 49
+      }
+    ],
+    "total": 1055.8
+  },
+  {
+    "id": "ORD-10093",
+    "customerId": "CUS-0005",
+    "placedAt": "2026-11-13T15:52:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "FIL-SF-A4",
+        "name": "Suspension file A4, green",
+        "quantity": 3,
+        "unitPrice": 54
+      },
+      {
+        "sku": "FIL-DV-A4",
+        "name": "Dividers A4, 10 tabs, cardboard",
+        "quantity": 28,
+        "unitPrice": 4.6
+      },
+      {
+        "sku": "DSK-SCS-21",
+        "name": "Scissors 21 cm",
+        "quantity": 8,
+        "unitPrice": 11.9
+      },
+      {
+        "sku": "FIL-PP-100",
+        "name": "Punched pockets A4, clear",
+        "quantity": 24,
+        "unitPrice": 11.9
+      },
+      {
+        "sku": "ENV-LBL-A4",
+        "name": "Address labels A4, 24 per sheet",
+        "quantity": 17,
+        "unitPrice": 36.9
+      }
+    ],
+    "total": 1298.9
+  },
+  {
+    "id": "ORD-10094",
+    "customerId": "CUS-0023",
+    "placedAt": "2026-11-16T12:42:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "PAP-A4-080",
+        "name": "Copy paper A4 80 g, white",
+        "quantity": 13,
+        "unitPrice": 18.9
+      },
+      {
+        "sku": "EQP-WB-9060",
+        "name": "Whiteboard 90 x 60 cm, magnetic",
+        "quantity": 2,
+        "unitPrice": 119
+      },
+      {
+        "sku": "FIL-DW-A4",
+        "name": "Document wallet A4 with elastic band",
+        "quantity": 26,
+        "unitPrice": 3.4
+      },
+      {
+        "sku": "WRI-BP-BLU",
+        "name": "Ballpoint pen, blue",
+        "quantity": 23,
+        "unitPrice": 39
+      }
+    ],
+    "total": 1469.1
+  },
+  {
+    "id": "ORD-10095",
+    "customerId": "CUS-0003",
+    "placedAt": "2026-11-17T10:08:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "TON-LJ-BLX",
+        "name": "Laser toner cartridge, black, high yield",
+        "quantity": 1,
+        "unitPrice": 289
+      },
+      {
+        "sku": "INK-IJ-BLK",
+        "name": "Inkjet ink cartridge, black",
+        "quantity": 4,
+        "unitPrice": 64.9
+      },
+      {
+        "sku": "ENV-C6-WHT",
+        "name": "Envelope C6, white, self-seal",
+        "quantity": 7,
+        "unitPrice": 52
+      },
+      {
+        "sku": "DSK-SCS-21",
+        "name": "Scissors 21 cm",
+        "quantity": 25,
+        "unitPrice": 11.9
+      },
+      {
+        "sku": "WRI-MP-05",
+        "name": "Mechanical pencil 0.5 mm",
+        "quantity": 21,
+        "unitPrice": 4.9
+      }
+    ],
+    "total": 1313
+  },
+  {
+    "id": "ORD-10096",
+    "customerId": "CUS-0018",
+    "placedAt": "2026-11-18T14:04:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "EQP-CAL-12",
+        "name": "Desktop calculator, 12 digits",
+        "quantity": 4,
+        "unitPrice": 49.9
+      },
+      {
+        "sku": "TON-LJ-BLK",
+        "name": "Laser toner cartridge, black, standard yield",
+        "quantity": 2,
+        "unitPrice": 189
+      },
+      {
+        "sku": "ENV-LBL-A4",
+        "name": "Address labels A4, 24 per sheet",
+        "quantity": 28,
+        "unitPrice": 36.9
+      },
+      {
+        "sku": "DSK-PCH-30",
+        "name": "Hole punch, 2 holes, up to 30 sheets",
+        "quantity": 33,
+        "unitPrice": 27.5
+      },
+      {
+        "sku": "INK-IJ-COL",
+        "name": "Inkjet ink cartridge, tri-colour",
+        "quantity": 7,
+        "unitPrice": 79.9
+      }
+    ],
+    "total": 3077.6
+  },
+  {
+    "id": "ORD-10097",
+    "customerId": "CUS-0010",
+    "placedAt": "2026-11-18T15:28:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "PAP-A4-080",
+        "name": "Copy paper A4 80 g, white",
+        "quantity": 21,
+        "unitPrice": 18.9
+      },
+      {
+        "sku": "ENV-C6-WHT",
+        "name": "Envelope C6, white, self-seal",
+        "quantity": 9,
+        "unitPrice": 52
+      },
+      {
+        "sku": "DSK-CLP-33",
+        "name": "Paper clips 33 mm",
+        "quantity": 22,
+        "unitPrice": 7.9
+      },
+      {
+        "sku": "FIL-LA-A450",
+        "name": "Lever arch file A4, 50 mm, black",
+        "quantity": 9,
+        "unitPrice": 8.5
+      },
+      {
+        "sku": "ENV-C5-WHT",
+        "name": "Envelope C5, white, peel and seal",
+        "quantity": 8,
+        "unitPrice": 49
+      },
+      {
+        "sku": "INK-IJ-BLK",
+        "name": "Inkjet ink cartridge, black",
+        "quantity": 6,
+        "unitPrice": 64.9
+      }
+    ],
+    "total": 1896.6
+  },
+  {
+    "id": "ORD-10098",
+    "customerId": "CUS-0014",
+    "placedAt": "2026-11-20T13:28:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "FIL-DW-A4",
+        "name": "Document wallet A4 with elastic band",
+        "quantity": 12,
+        "unitPrice": 3.4
+      },
+      {
+        "sku": "WRI-PM-BLK",
+        "name": "Permanent marker, black, round tip",
+        "quantity": 23,
+        "unitPrice": 24
+      },
+      {
+        "sku": "DSK-TPD-19",
+        "name": "Tape dispenser, desktop",
+        "quantity": 18,
+        "unitPrice": 16.9
+      },
+      {
+        "sku": "EQP-CAL-12",
+        "name": "Desktop calculator, 12 digits",
+        "quantity": 2,
+        "unitPrice": 49.9
+      },
+      {
+        "sku": "ENV-C6-WHT",
+        "name": "Envelope C6, white, self-seal",
+        "quantity": 1,
+        "unitPrice": 52
+      }
+    ],
+    "total": 1048.8
+  },
+  {
+    "id": "ORD-10099",
+    "customerId": "CUS-0018",
+    "placedAt": "2026-11-20T14:57:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "INK-IJ-BLK",
+        "name": "Inkjet ink cartridge, black",
+        "quantity": 7,
+        "unitPrice": 64.9
+      },
+      {
+        "sku": "TON-LJ-BLK",
+        "name": "Laser toner cartridge, black, standard yield",
+        "quantity": 3,
+        "unitPrice": 189
+      },
+      {
+        "sku": "WRI-WB-MIX",
+        "name": "Whiteboard marker, 4 colours",
+        "quantity": 12,
+        "unitPrice": 15.9
+      },
+      {
+        "sku": "PAP-A4-R80",
+        "name": "Recycled copy paper A4 80 g",
+        "quantity": 24,
+        "unitPrice": 20.4
+      },
+      {
+        "sku": "EQP-CAL-12",
+        "name": "Desktop calculator, 12 digits",
+        "quantity": 4,
+        "unitPrice": 49.9
+      }
+    ],
+    "total": 1901.3
+  },
+  {
+    "id": "ORD-10100",
+    "customerId": "CUS-0004",
+    "placedAt": "2026-11-23T09:27:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "WRI-BP-BLU",
+        "name": "Ballpoint pen, blue",
+        "quantity": 26,
+        "unitPrice": 39
+      },
+      {
+        "sku": "EQP-CAL-12",
+        "name": "Desktop calculator, 12 digits",
+        "quantity": 2,
+        "unitPrice": 49.9
+      },
+      {
+        "sku": "DSK-TPD-19",
+        "name": "Tape dispenser, desktop",
+        "quantity": 24,
+        "unitPrice": 16.9
+      }
+    ],
+    "total": 1519.4
+  },
+  {
+    "id": "ORD-10101",
+    "customerId": "CUS-0024",
+    "placedAt": "2026-11-23T13:55:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "FIL-DW-A4",
+        "name": "Document wallet A4 with elastic band",
+        "quantity": 20,
+        "unitPrice": 3.4
+      },
+      {
+        "sku": "PAP-NB-A4",
+        "name": "Notebook A4, lined, 96 sheets",
+        "quantity": 15,
+        "unitPrice": 9.8
+      },
+      {
+        "sku": "DSK-PCH-30",
+        "name": "Hole punch, 2 holes, up to 30 sheets",
+        "quantity": 22,
+        "unitPrice": 27.5
+      },
+      {
+        "sku": "ENV-TAPE-48",
+        "name": "Packing tape 48 mm x 66 m, clear",
+        "quantity": 17,
+        "unitPrice": 23.4
+      },
+      {
+        "sku": "ENV-BUB-A4",
+        "name": "Bubble mailer A4",
+        "quantity": 1,
+        "unitPrice": 68
+      }
+    ],
+    "total": 1285.8
+  },
+  {
+    "id": "ORD-10102",
+    "customerId": "CUS-0003",
+    "placedAt": "2026-11-27T08:48:00.000Z",
+    "status": "cancelled",
+    "lines": [
+      {
+        "sku": "FIL-DV-A4",
+        "name": "Dividers A4, 10 tabs, cardboard",
+        "quantity": 8,
+        "unitPrice": 4.6
+      }
+    ],
+    "total": 36.8
+  },
+  {
+    "id": "ORD-10103",
+    "customerId": "CUS-0019",
+    "placedAt": "2026-12-04T07:58:00.000Z",
+    "status": "cancelled",
+    "lines": [
+      {
+        "sku": "EQP-BND-CMB",
+        "name": "Comb binding machine A4",
+        "quantity": 1,
+        "unitPrice": 329
+      },
+      {
+        "sku": "DSK-PCH-30",
+        "name": "Hole punch, 2 holes, up to 30 sheets",
+        "quantity": 9,
+        "unitPrice": 27.5
+      },
+      {
+        "sku": "EQP-SHR-CC",
+        "name": "Paper shredder, cross-cut, 10 sheets",
+        "quantity": 3,
+        "unitPrice": 489
+      },
+      {
+        "sku": "PAP-NB-A5",
+        "name": "Notebook A5, squared, 80 sheets",
+        "quantity": 33,
+        "unitPrice": 6.9
+      },
+      {
+        "sku": "DSK-STP-25",
+        "name": "Stapler, up to 25 sheets",
+        "quantity": 39,
+        "unitPrice": 21.9
+      },
+      {
+        "sku": "ENV-BOX-M",
+        "name": "Shipping box 30 x 20 x 15 cm",
+        "quantity": 4,
+        "unitPrice": 44
+      }
+    ],
+    "total": 3301.3
+  },
+  {
+    "id": "ORD-10104",
+    "customerId": "CUS-0004",
+    "placedAt": "2026-12-04T08:02:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "ENV-DL-WIN",
+        "name": "Envelope DL with window, white",
+        "quantity": 5,
+        "unitPrice": 64
+      },
+      {
+        "sku": "WRI-BP-BLK",
+        "name": "Ballpoint pen, black",
+        "quantity": 28,
+        "unitPrice": 39
+      },
+      {
+        "sku": "WRI-BP-BLU",
+        "name": "Ballpoint pen, blue",
+        "quantity": 38,
+        "unitPrice": 39
+      },
+      {
+        "sku": "WRI-WB-MIX",
+        "name": "Whiteboard marker, 4 colours",
+        "quantity": 6,
+        "unitPrice": 15.9
+      }
+    ],
+    "total": 2989.4
+  },
+  {
+    "id": "ORD-10105",
+    "customerId": "CUS-0014",
+    "placedAt": "2026-12-04T08:40:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "ENV-LBL-A4",
+        "name": "Address labels A4, 24 per sheet",
+        "quantity": 37,
+        "unitPrice": 36.9
+      }
+    ],
+    "total": 1365.3
+  },
+  {
+    "id": "ORD-10106",
+    "customerId": "CUS-0011",
+    "placedAt": "2026-12-04T09:33:00.000Z",
+    "status": "shipped",
+    "lines": [
+      {
+        "sku": "WRI-HL-YEL",
+        "name": "Highlighter, yellow",
+        "quantity": 23,
+        "unitPrice": 19.9
+      },
+      {
+        "sku": "TON-LJ-BLX",
+        "name": "Laser toner cartridge, black, high yield",
+        "quantity": 2,
+        "unitPrice": 289
+      },
+      {
+        "sku": "WRI-BP-BLU",
+        "name": "Ballpoint pen, blue",
+        "quantity": 3,
+        "unitPrice": 39
+      },
+      {
+        "sku": "FIL-SF-A4",
+        "name": "Suspension file A4, green",
+        "quantity": 6,
+        "unitPrice": 54
+      },
+      {
+        "sku": "FIL-CF-A4",
+        "name": "Cut flush folder A4, clear",
+        "quantity": 29,
+        "unitPrice": 24.9
+      },
+      {
+        "sku": "DSK-CLP-33",
+        "name": "Paper clips 33 mm",
+        "quantity": 11,
+        "unitPrice": 7.9
+      }
+    ],
+    "total": 2285.7
+  },
+  {
+    "id": "ORD-10107",
+    "customerId": "CUS-0004",
+    "placedAt": "2026-12-07T13:03:00.000Z",
+    "status": "shipped",
+    "lines": [
+      {
+        "sku": "PAP-STK-76",
+        "name": "Sticky notes 76 x 76 mm, yellow",
+        "quantity": 22,
+        "unitPrice": 14.9
+      }
+    ],
+    "total": 327.8
+  },
+  {
+    "id": "ORD-10108",
+    "customerId": "CUS-0019",
+    "placedAt": "2026-12-08T07:09:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "PAP-A4-090",
+        "name": "Copy paper A4 90 g, premium white",
+        "quantity": 26,
+        "unitPrice": 24.5
+      },
+      {
+        "sku": "FIL-AB-080",
+        "name": "Archive box 80 mm, cardboard",
+        "quantity": 19,
+        "unitPrice": 3.9
+      },
+      {
+        "sku": "EQP-CAL-12",
+        "name": "Desktop calculator, 12 digits",
+        "quantity": 2,
+        "unitPrice": 49.9
+      }
+    ],
+    "total": 810.9
+  },
+  {
+    "id": "ORD-10109",
+    "customerId": "CUS-0005",
+    "placedAt": "2026-12-09T07:12:00.000Z",
+    "status": "delivered",
+    "lines": [
+      {
+        "sku": "PAP-FLP-20",
+        "name": "Flipchart pad 65 x 100 cm, plain",
+        "quantity": 32,
+        "unitPrice": 21.5
+      },
+      {
+        "sku": "WRI-HL-YEL",
+        "name": "Highlighter, yellow",
+        "quantity": 17,
+        "unitPrice": 19.9
+      },
+      {
+        "sku": "DSK-STP-25",
+        "name": "Stapler, up to 25 sheets",
+        "quantity": 23,
+        "unitPrice": 21.9
+      },
+      {
+        "sku": "TON-LJ-BLK",
+        "name": "Laser toner cartridge, black, standard yield",
+        "quantity": 2,
+        "unitPrice": 189
+      }
+    ],
+    "total": 1908
+  },
+  {
+    "id": "ORD-10110",
+    "customerId": "CUS-0011",
+    "placedAt": "2026-12-10T09:53:00.000Z",
+    "status": "packed",
+    "lines": [
+      {
+        "sku": "EQP-WB-9060",
+        "name": "Whiteboard 90 x 60 cm, magnetic",
+        "quantity": 8,
+        "unitPrice": 119
+      },
+      {
+        "sku": "EQP-LBL-TH",
+        "name": "Label printer, thermal",
+        "quantity": 2,
+        "unitPrice": 349
+      },
+      {
+        "sku": "ENV-C5-WHT",
+        "name": "Envelope C5, white, peel and seal",
+        "quantity": 3,
+        "unitPrice": 49
+      }
+    ],
+    "total": 1797
+  },
+  {
+    "id": "ORD-10111",
+    "customerId": "CUS-0007",
+    "placedAt": "2026-12-10T16:25:00.000Z",
+    "status": "packed",
+    "lines": [
+      {
+        "sku": "WRI-GEL-BLU",
+        "name": "Gel pen 0.5 mm, blue",
+        "quantity": 15,
+        "unitPrice": 28.8
+      },
+      {
+        "sku": "INK-IJ-COL",
+        "name": "Inkjet ink cartridge, tri-colour",
+        "quantity": 1,
+        "unitPrice": 79.9
+      },
+      {
+        "sku": "DSK-SCS-21",
+        "name": "Scissors 21 cm",
+        "quantity": 33,
+        "unitPrice": 11.9
+      },
+      {
+        "sku": "TON-LJ-MAG",
+        "name": "Laser toner cartridge, magenta",
+        "quantity": 2,
+        "unitPrice": 219
+      },
+      {
+        "sku": "WRI-COR-TP",
+        "name": "Correction tape 5 mm x 8 m",
+        "quantity": 11,
+        "unitPrice": 5.2
+      }
+    ],
+    "total": 1399.8
+  },
+  {
+    "id": "ORD-10112",
+    "customerId": "CUS-0017",
+    "placedAt": "2026-12-10T16:55:00.000Z",
+    "status": "processing",
+    "lines": [
+      {
+        "sku": "WRI-GEL-BLU",
+        "name": "Gel pen 0.5 mm, blue",
+        "quantity": 17,
+        "unitPrice": 28.8
+      },
+      {
+        "sku": "FIL-CF-A4",
+        "name": "Cut flush folder A4, clear",
+        "quantity": 38,
+        "unitPrice": 24.9
+      },
+      {
+        "sku": "TON-LJ-MAG",
+        "name": "Laser toner cartridge, magenta",
+        "quantity": 3,
+        "unitPrice": 219
+      },
+      {
+        "sku": "PAP-FLP-20",
+        "name": "Flipchart pad 65 x 100 cm, plain",
+        "quantity": 17,
+        "unitPrice": 21.5
+      },
+      {
+        "sku": "EQP-SHR-CC",
+        "name": "Paper shredder, cross-cut, 10 sheets",
+        "quantity": 1,
+        "unitPrice": 489
+      },
+      {
+        "sku": "TON-LJ-CYN",
+        "name": "Laser toner cartridge, cyan",
+        "quantity": 3,
+        "unitPrice": 219
+      }
+    ],
+    "total": 3604.3
+  },
+  {
+    "id": "ORD-10113",
+    "customerId": "CUS-0012",
+    "placedAt": "2026-12-11T07:37:00.000Z",
+    "status": "packed",
+    "lines": [
+      {
+        "sku": "PAP-A4-COL",
+        "name": "Coloured paper A4 80 g, pastel mix",
+        "quantity": 19,
+        "unitPrice": 32
+      }
+    ],
+    "total": 608
+  },
+  {
+    "id": "ORD-10114",
+    "customerId": "CUS-0003",
+    "placedAt": "2026-12-11T07:50:00.000Z",
+    "status": "processing",
+    "lines": [
+      {
+        "sku": "FIL-AB-080",
+        "name": "Archive box 80 mm, cardboard",
+        "quantity": 27,
+        "unitPrice": 3.9
+      }
+    ],
+    "total": 105.3
+  },
+  {
+    "id": "ORD-10115",
+    "customerId": "CUS-0003",
+    "placedAt": "2026-12-11T09:02:00.000Z",
+    "status": "shipped",
+    "lines": [
+      {
+        "sku": "FIL-PP-100",
+        "name": "Punched pockets A4, clear",
+        "quantity": 32,
+        "unitPrice": 11.9
+      }
+    ],
+    "total": 380.8
+  },
+  {
+    "id": "ORD-10116",
+    "customerId": "CUS-0024",
+    "placedAt": "2026-12-11T09:17:00.000Z",
+    "status": "processing",
+    "lines": [
+      {
+        "sku": "EQP-SHR-CC",
+        "name": "Paper shredder, cross-cut, 10 sheets",
+        "quantity": 1,
+        "unitPrice": 489
+      },
+      {
+        "sku": "FIL-DW-A4",
+        "name": "Document wallet A4 with elastic band",
+        "quantity": 19,
+        "unitPrice": 3.4
+      },
+      {
+        "sku": "WRI-PCL-HB",
+        "name": "Pencil HB with eraser",
+        "quantity": 31,
+        "unitPrice": 9.6
+      },
+      {
+        "sku": "EQP-CAL-12",
+        "name": "Desktop calculator, 12 digits",
+        "quantity": 1,
+        "unitPrice": 49.9
+      }
+    ],
+    "total": 901.1
+  },
+  {
+    "id": "ORD-10117",
+    "customerId": "CUS-0017",
+    "placedAt": "2026-12-11T09:50:00.000Z",
+    "status": "processing",
+    "lines": [
+      {
+        "sku": "ENV-BOX-M",
+        "name": "Shipping box 30 x 20 x 15 cm",
+        "quantity": 1,
+        "unitPrice": 44
+      }
+    ],
+    "total": 44
+  },
+  {
+    "id": "ORD-10118",
+    "customerId": "CUS-0014",
+    "placedAt": "2026-12-11T13:57:00.000Z",
+    "status": "packed",
+    "lines": [
+      {
+        "sku": "DSK-TPD-19",
+        "name": "Tape dispenser, desktop",
+        "quantity": 21,
+        "unitPrice": 16.9
+      },
+      {
+        "sku": "TON-DR-STD",
+        "name": "Laser printer drum unit",
+        "quantity": 2,
+        "unitPrice": 249
+      }
+    ],
+    "total": 852.9
+  },
+  {
+    "id": "ORD-10119",
+    "customerId": "CUS-0020",
+    "placedAt": "2026-12-11T15:48:00.000Z",
+    "status": "shipped",
+    "lines": [
+      {
+        "sku": "EQP-LMP-A4",
+        "name": "Laminating pouches A4, 80 micron",
+        "quantity": 20,
+        "unitPrice": 32.9
+      },
+      {
+        "sku": "WRI-MP-05",
+        "name": "Mechanical pencil 0.5 mm",
+        "quantity": 22,
+        "unitPrice": 4.9
+      },
+      {
+        "sku": "PAP-NB-A4",
+        "name": "Notebook A4, lined, 96 sheets",
+        "quantity": 18,
+        "unitPrice": 9.8
+      },
+      {
+        "sku": "ENV-BUB-A4",
+        "name": "Bubble mailer A4",
+        "quantity": 4,
+        "unitPrice": 68
+      },
+      {
+        "sku": "WRI-HL-YEL",
+        "name": "Highlighter, yellow",
+        "quantity": 37,
+        "unitPrice": 19.9
+      }
+    ],
+    "total": 1950.5
+  },
+  {
+    "id": "ORD-10120",
+    "customerId": "CUS-0017",
+    "placedAt": "2026-12-14T10:53:00.000Z",
+    "status": "processing",
+    "lines": [
+      {
+        "sku": "EQP-CAL-12",
+        "name": "Desktop calculator, 12 digits",
+        "quantity": 7,
+        "unitPrice": 49.9
+      },
+      {
+        "sku": "EQP-TRM-A4",
+        "name": "Paper trimmer A4, guillotine",
+        "quantity": 1,
+        "unitPrice": 159
+      },
+      {
+        "sku": "INK-BT-BLK",
+        "name": "Ink bottle 70 ml, black",
+        "quantity": 11,
+        "unitPrice": 32
+      }
+    ],
+    "total": 860.3
+  },
+  {
+    "id": "ORD-10121",
+    "customerId": "CUS-0000",
+    "placedAt": "2026-12-14T11:30:00.000Z",
+    "status": "shipped",
+    "lines": [
+      {
+        "sku": "PAP-A4-080",
+        "name": "Copy paper A4 80 g, white",
+        "quantity": 20,
+        "unitPrice": 18.9
+      },
+      {
+        "sku": "TON-LJ-BLX",
+        "name": "Laser toner cartridge, black, high yield",
+        "quantity": 2,
+        "unitPrice": 289
+      }
+    ],
+    "total": 956
+  },
+  {
+    "id": "ORD-10122",
+    "customerId": "CUS-0000",
+    "placedAt": "2026-12-14T12:15:00.000Z",
+    "status": "packed",
+    "lines": [
+      {
+        "sku": "WRI-PM-BLK",
+        "name": "Permanent marker, black, round tip",
+        "quantity": 3,
+        "unitPrice": 24
+      },
+      {
+        "sku": "FIL-LA-A450",
+        "name": "Lever arch file A4, 50 mm, black",
+        "quantity": 12,
+        "unitPrice": 8.5
+      },
+      {
+        "sku": "EQP-CAL-12",
+        "name": "Desktop calculator, 12 digits",
+        "quantity": 1,
+        "unitPrice": 49.9
+      }
+    ],
+    "total": 223.9
+  },
+  {
+    "id": "ORD-10123",
+    "customerId": "CUS-0000",
+    "placedAt": "2026-12-14T14:40:00.000Z",
+    "status": "processing",
+    "lines": [
+      {
+        "sku": "ENV-C4-BRN",
+        "name": "Envelope C4, brown, peel and seal",
+        "quantity": 5,
+        "unitPrice": 46
+      }
+    ],
+    "total": 230
+  }
+]
