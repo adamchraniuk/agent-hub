@@ -22,7 +22,9 @@ Latest full run: **200 of 206 plays passed** on Claude Haiku, two plays per scen
 |---|---|
 | ![Quality](docs/images/quality.png) | ![Flow](docs/images/flow.png) |
 
-There are also **Back office**, where staff accept or reject requests, and **Scenarios**, where test conversations are edited and run.
+| Back office: staff accept or reject requests | Scenarios: test conversations are edited and run |
+|---|---|
+| ![Back office](docs/images/back-office.png) | ![Scenarios](docs/images/scenarios.png) |
 
 ## Run
 
@@ -63,3 +65,7 @@ bun run eval:agent     # plays every scenario on CHAT_MODEL; uses its quota
 [Reference](docs/REFERENCE.md): tools, rules, scenarios, evaluations and limits.
 
 Stack: Bun, TypeScript, Vercel AI SDK, Vue 3, SQLite.
+
+## License
+
+[MIT](LICENSE)
