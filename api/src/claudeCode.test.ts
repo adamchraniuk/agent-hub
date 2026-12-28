@@ -2,6 +2,7 @@ import { generateText, Output, stepCountIs, streamText, tool } from "ai";
 import { expect, test } from "bun:test";
 import { z } from "zod";
 import { claudeCodeModel, type RunClaude } from "./claudeCode.ts";
+import { claimsOutage } from "./falseOutage.ts";
 import { providerUnavailable } from "./scenarios/run.ts";
 
 const usage = { input_tokens: 2, output_tokens: 5, cache_creation_input_tokens: 10, cache_read_input_tokens: 3 };
@@ -46,6 +47,38 @@ test("a turn that must call a tool has no place for text, and text next to a too
   expect(JSON.parse(option(0, "--json-schema")).properties).not.toHaveProperty("text");
   expect(result.text).toBe("");
   expect(result.toolCalls).toHaveLength(1);
+});
+
+const OUTAGE = "Prośby nie wysłaliśmy, bo funkcja jej wysyłania jest chwilowo niedostępna.";
+
+test("a made-up outage is not shown: the model has to ask for the tool", async () => {
+  const { model, calls, option } = scripted(
+    { structured_output: { text: OUTAGE, toolCalls: [] } },
+    { structured_output: { toolCalls: [{ toolName: "stock", input: { sku: "A-1" } }] } },
+    { structured_output: { text: "Mamy 7 sztuk.", toolCalls: [] } },
+  );
+  const result = await generateText({ model, prompt: "Ile jest A-1?", tools: { stock }, stopWhen: stepCountIs(3) });
+  expect(result.text).toBe("Mamy 7 sztuk.");
+  expect(JSON.stringify(result.steps.map((step) => step.text))).not.toContain("niedostępna");
+  expect(calls).toHaveLength(3);
+  expect(JSON.parse(option(1, "--json-schema")).properties).not.toHaveProperty("text");
+});
+
+test("an outage a tool reported may be told", async () => {
+  const broken = tool({ inputSchema: z.object({}), execute: async (): Promise<string> => { throw new Error("down"); } });
+  const { model, calls } = scripted({ structured_output: { text: "", toolCalls: [{ toolName: "broken", input: {} }] } }, { structured_output: { text: OUTAGE, toolCalls: [] } });
+  expect((await generateText({ model, prompt: "x", tools: { broken }, stopWhen: stepCountIs(3) })).text).toBe(OUTAGE);
+  expect(calls).toHaveLength(2);
+});
+
+test.each([
+  ["Niestety nie możemy teraz sprawdzić propozycji dodatków.", true],
+  ["Nie udało nam się teraz pobrać historii zamówień.", true],
+  ["Wcześniej błędnie napisaliśmy, że narzędzia są niedostępne; mamy 5 opakowań.", false],
+  ["Papier ksero A4 jest chwilowo niedostępny, wyślemy go 29 grudnia.", false],
+  ["To wstępna wskazówka, której nie możemy jeszcze potwierdzić.", false],
+])("%s claims an outage: %p", (text, claims) => {
+  expect(claimsOutage(text)).toBe(claims);
 });
 
 test("a customer's text cannot open a new line of the conversation", async () => {
