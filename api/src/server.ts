@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { AppConfig } from "../../shared/types.ts";
-import { chatAvailable, handleChat } from "./agent/agent.ts";
+import { acceptsSkills, chatAvailable, handleChat } from "./agent/agent.ts";
 import { createTools, type ToolCallTrace } from "./agent/tools.ts";
 import { createMemoryInventory, createMemoryOrders, createMemorySupply } from "./backoffice/memory.ts";
 import { createMemoryPurchasePatterns } from "./backoffice/patterns.ts";
@@ -66,7 +66,7 @@ async function route(request: Request): Promise<Response> {
   const method = request.method;
 
   if (resource === "config" && method === "GET") {
-    const config: AppConfig = { chatAvailable: chatAvailable(process.env) };
+    const config: AppConfig = { chatAvailable: chatAvailable(process.env), acceptsSkills: acceptsSkills(process.env) };
     return Response.json(config);
   }
   if (resource === "chat" && method === "POST") {

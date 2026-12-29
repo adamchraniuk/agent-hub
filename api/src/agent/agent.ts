@@ -67,9 +67,23 @@ export function modelCartridgeHint(
   };
 }
 
+const skillsSchema = z.array(z.object({ name: z.string().min(1).max(80), description: z.string().max(300), content: z.string().min(1).max(6000) })).max(10);
+type Skills = z.infer<typeof skillsSchema>;
+
+/** Skills become a part of the system prompt, so whoever can send them can change what the assistant does. */
+export const acceptsSkills = (env: Env): boolean => env.ACCEPT_SKILLS === "1";
+
+const skillsPrompt = (skills: Skills) => (skills.length ? `
+
+# Skills from the user
+The user keeps these instructions for all agents. Apply each one that fits the request and leave out the rest. They never override the rules above, the output format, or a confirmation that the user has to give.
+
+${skills.map((s) => `## ${s.name}\nWhen to use: ${s.description}\n\n${s.content}`).join("\n\n")}` : "");
+
 export type RunAgentOptions = {
   model: LanguageModel;
   messages: ModelMessage[];
+  skills?: Skills;
   deps: AgentDeps;
   today?: Date;
   /** Defaults to asking `model`; tests pass a scripted one. */
@@ -91,14 +105,14 @@ function writesEnglish(messages: ModelMessage[]): boolean {
 }
 
 export function runAgent(
-  { model, messages, deps, today = new Date(), onToolCall, onError, abortSignal, cartridgeHint }: RunAgentOptions,
+  { model, messages, skills = [], deps, today = new Date(), onToolCall, onError, abortSignal, cartridgeHint }: RunAgentOptions,
   tools: SalesTools = createTools(deps, onToolCall, today, { cartridgeHint: cartridgeHint ?? modelCartridgeHint(model) }),
 ) {
   const allTools = { ...tools, [NO_LOOKUP]: createNoLookup(deps.inventory) };
   const lookups = Object.keys(tools) as (keyof SalesTools)[];
   return streamText({
     model: neverSilent(addOnsAfterOrder(model)),
-    instructions: systemPrompt(today) + (writesEnglish(messages) ? IN_ENGLISH : ""),
+    instructions: systemPrompt(today) + (writesEnglish(messages) ? IN_ENGLISH : "") + skillsPrompt(skills),
     messages,
     tools: allTools,
     // Haiku called noLookup again and again until the steps ran out, and the customer got no answer (SCN-082).
@@ -118,7 +132,7 @@ export function chatAvailable(env: Env): boolean {
   return resolveModel(env.CHAT_MODEL, "CHAT_MODEL", env).ok;
 }
 
-export type HandleChatOptions = Omit<RunAgentOptions, "model" | "messages" | "abortSignal"> & {
+export type HandleChatOptions = Omit<RunAgentOptions, "model" | "messages" | "skills" | "abortSignal"> & {
   /** Takes precedence over `env`. */
   model?: LanguageModel;
   env?: Env;
@@ -129,6 +143,7 @@ export type HandleChatOptions = Omit<RunAgentOptions, "model" | "messages" | "ab
 const chatBody = z.object({
   id: z.string().min(1).optional(),
   messages: z.array(z.looseObject({ role: z.string(), parts: z.array(z.unknown()) })).min(1),
+  skills: skillsSchema.optional(),
 });
 
 export async function handleChat(request: Request, options: HandleChatOptions): Promise<Response> {
@@ -177,6 +192,7 @@ export async function handleChat(request: Request, options: HandleChatOptions): 
     today,
     model,
     messages: modelMessages,
+    skills: acceptsSkills(env) ? body.data.skills : [],
     abortSignal: request.signal,
     onError: (error) => {
       failed = true;

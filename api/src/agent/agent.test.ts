@@ -880,3 +880,16 @@ test("noLookup is offered only in the first step, and the last step can only ans
   expect(model.doStreamCalls.at(-1)?.toolChoice?.type).toBe("none");
   expect(turnsFromMessages(chat.messages).at(-1)).toMatchObject({ speaker: "assistant", text: "Mamy segregatory." });
 });
+
+test("skills reach the system prompt only when this server was told to accept them", async () => {
+  const skills = [{ id: "brutto", version: 1, name: "Brutto", description: "ceny", content: "Podawaj też cenę brutto." }];
+  const systemWith = async (env: Record<string, string>) => {
+    const model = scriptedModel([says("Dzień dobry.")]);
+    const request = new Request("http://localhost/api/chat", { method: "POST", body: JSON.stringify({ messages: [customerSays("Dzień dobry")], skills }) });
+    await (await handleChat(request, { deps: createDeps(), model, env })).text();
+    return JSON.stringify(model.doStreamCalls[0]!.prompt.filter(({ role }) => role === "system"));
+  };
+
+  expect(await systemWith({})).not.toContain("Podawaj też cenę brutto.");
+  expect(await systemWith({ ACCEPT_SKILLS: "1" })).toContain("Podawaj też cenę brutto.");
+});
