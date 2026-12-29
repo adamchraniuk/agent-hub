@@ -25,7 +25,7 @@ export async function startServer({ folder, port, password, fast, onLost }: Serv
   const server = new EmbeddedPostgres({
     databaseDir: folder, port, user: NAME, password, persistent: true, authMethod: "scram-sha-256", autoRehydrateSymlinks: true,
     initdbFlags: ["--encoding=UTF8", "--locale=C"],
-    postgresFlags: ["-c", "listen_addresses=127.0.0.1", "-c", "unix_socket_directories=", ...(fast ? ["-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off", "-c", "max_connections=300"] : [])],
+    postgresFlags: ["-c", "listen_addresses=127.0.0.1", "-c", "unix_socket_directories=", "-c", `max_connections=${fast ? 300 : 200}`, ...(fast ? ["-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off"] : [])],
     onLog: (message) => void said.push(...String(message).split("\n").filter((line) => /FATAL|ERROR|PANIC/.test(line))),
     onError: (message) => void said.push(String(message)),
   });
@@ -72,6 +72,7 @@ export function localAddress(): string {
 
 export const dataFolder = () => process.env.DATABASE_DIR?.trim() || join(rootFolder(), ".local", "postgres");
 
+/** Throws when the database is there but refuses the password: waiting would not help. */
 export async function answers(url: string): Promise<boolean> {
   const client = new pg.Client({ connectionString: url, connectionTimeoutMillis: 1000 });
   client.on("error", () => {});
@@ -79,7 +80,8 @@ export async function answers(url: string): Promise<boolean> {
     await client.connect();
     await client.query("SELECT 1");
     return true;
-  } catch {
+  } catch (error) {
+    if ((error as { code?: string }).code === "28P01") throw new Error(`Baza pod adresem ${new URL(url).host} odrzuca hasło. Hasło ustala się przed pierwszym startem bazy; późniejsza zmiana w ustawieniach jej nie dotyczy.`);
     return false;
   } finally {
     await client.end().catch(() => {});

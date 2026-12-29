@@ -26,11 +26,13 @@ flowchart LR
   Worker -- which agent? --> Router
   Worker --> Agents[Four agents]
   Agents -- steps, cards, text --> Worker
+  Agents -- plots, orders --> DB
   Worker -- live progress --> You
 ```
 
 - **The model decides, code checks.** Prices, stock, building rules and sums are calculated in code, not by the model.
 - **Work goes on without you.** Close the page and come back: the answer is there. Two matters in one message go to two agents at once.
+- **One database.** Accounts, conversations, tasks, plots and orders are in one Postgres.
 - **One login.** Guests chat, users also write their own skills for the agents, admins see everything.
 - **Polish or English.** You choose the language of the screen, and an agent answers in the language of your message.
 

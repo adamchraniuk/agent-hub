@@ -17,7 +17,7 @@ One command starts the database (Postgres), the login service, the queue (Redis)
 
 ### With Docker
 
-One command builds and starts everything: the login, Redis, the worker, the hub, all agents and their pages. Only [Docker](https://www.docker.com) is needed.
+One command builds and starts everything: Postgres, the login, Redis, the worker, the hub, all agents and their pages. Only [Docker](https://www.docker.com) is needed.
 
 ```sh
 cp .env.example .env    # choose a model; the Claude subscription needs a token from "claude setup-token"
@@ -28,7 +28,7 @@ docker compose exec agent-hub bun run --cwd apps/auth admin you@example.com   # 
 - The addresses are the same as without Docker, so stop one before you start the other. The hub is at http://127.0.0.1:3040, Northdesk's panel at http://127.0.0.1:5176.
 - Only this computer can open them, because `compose.yaml` gives the ports only to `127.0.0.1`. Do not remove that part: inside the container the apps check only the `Host` header, which stops web pages but not a program that writes its own. Such a program in the same Docker network can reach them, so do not add other containers to it besides the database.
 - Postgres has a container of its own. All apps run in one, because the browser and the apps must know each other by one address, `127.0.0.1`.
-- Accounts, conversations, projects and orders are kept in the volume `agent-hub_database`, the keys and the queue in `agent-hub_data`. `docker compose down` keeps them, `docker compose down -v` deletes them. Data made without Docker, in the `.local` folders, is not copied.
+- Accounts, conversations, projects and orders are kept in the volume `agent-hub_database`, the keys and the queue in `agent-hub_data`. `docker compose down` keeps them, `docker compose down -v` deletes them. Data made without Docker, in the `.local` folders, is not copied, and neither is data from versions up to 29 December 2026, which used SQLite.
 - Without `MODEL` the system starts too. Keywords choose the agent, and pc-builder and the plot agent give prepared demo answers. Northdesk and the translations need a model.
 - `docker compose logs -f` shows what each part does.
 

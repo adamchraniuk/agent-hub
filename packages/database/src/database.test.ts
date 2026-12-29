@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
-import { type Database, json, openDatabase } from "./index";
+import { type Database, DatabaseUnavailable, isDatabaseFailure, json, openDatabase } from "./index";
+import { answers } from "./server";
 import { testDatabase } from "./testing";
 
 const opened: Database[] = [];
@@ -71,4 +72,36 @@ test("a database that was down at first is used once it is up", async () => {
   await expect(late.all("SELECT 1")).rejects.toThrow("does not exist");
   await admin.run(`CREATE DATABASE ${name}_late`);
   expect(await late.all("SELECT * FROM notes")).toEqual([]);
+});
+
+test("a text cut in the middle of an emoji is saved without the broken half", async () => {
+  const db = open(await testDatabase(), [NOTES]);
+  await db.run("INSERT INTO notes (text, data) VALUES ($1, $2)", ["ab😀".slice(0, 3), json({ cut: "ab😀".slice(0, 3), whole: "😀" })]);
+  expect(await db.one("SELECT text, data FROM notes")).toEqual({ text: "ab", data: { cut: "ab", whole: "😀" } });
+});
+
+test("an app can tell the database's own errors from others, also when it does not answer", async () => {
+  const away = await open("postgres://a:b@127.0.0.1:1/x", [NOTES]).all("SELECT 1").catch((error: unknown) => error);
+  expect(away).toBeInstanceOf(DatabaseUnavailable);
+  const db = open(await testDatabase(), [NOTES]);
+  expect(isDatabaseFailure(await db.all("SELECT oops").catch((error: unknown) => error))).toBe(true);
+  const own = new Error("mine");
+  expect(await db.together(async () => { throw own; }).catch((error: unknown) => error)).toBe(own);
+});
+
+test("a wrong password is an error of its own, because waiting does not help", async () => {
+  const url = new URL(await testDatabase());
+  expect(await answers(url.href)).toBe(true);
+  url.password = "wrong";
+  await expect(answers(url.href)).rejects.toThrow("odrzuca hasło");
+  expect(await answers("postgres://a:b@127.0.0.1:1/x")).toBe(false);
+});
+
+test("a password with signs of an address works when it comes apart from it", async () => {
+  const url = new URL(await testDatabase());
+  const password = "a#b/c?d%41";
+  await open(url.href, []).run(`DO $$ BEGIN CREATE ROLE odd LOGIN PASSWORD '${password}'; EXCEPTION WHEN duplicate_object THEN NULL; END $$`);
+  url.username = "odd"; url.password = "";
+  process.env.PGPASSWORD = password;
+  try { expect(await answers(url.href)).toBe(true); } finally { delete process.env.PGPASSWORD; }
 });

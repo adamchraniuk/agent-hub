@@ -17,7 +17,7 @@ pc-builder and writing-assistant keep nothing. Tasks that wait are in Redis; a f
 
 ## Look inside
 
-Any Postgres program opens the address from `.local/database.url` (`cat .local/database.url`). With Docker it is `postgres://agent_hub:agent_hub@127.0.0.1:5491/agent_hub`, or with your `DATABASE_PASSWORD`.
+Any Postgres program opens the address from `.local/database.url` (`cat .local/database.url`). With Docker the database has no port on the computer; `docker compose exec database psql -U agent_hub` opens it.
 
 ## In an app
 

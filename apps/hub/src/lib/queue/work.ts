@@ -16,11 +16,12 @@ import { SHUTDOWN } from "./words";
 
 const BEAT_MS = 3000;
 const DESK_AT_ONCE = 2;
+const TIDY_MS = 10_000;
 const cardFirst = () => say("Ten agent czeka na Twoją decyzję na karcie powyżej. Zdecyduj na niej, a potem wyślij tę wiadomość ponownie.", "This agent waits for your decision on the card above. Decide on it, and then send this message again.");
 const status = (text: string) => ({ type: "data-status", data: { text }, transient: true }) as UIMessageChunk;
 
 /** Does the tasks. Only one worker may run at a time: at the start it closes everything that an earlier one left behind. */
-export async function startWorker(store: HubStore, { concurrency = 2, choose = route, person = actingFor, hubCall }: { concurrency?: number; person?: typeof actingFor; hubCall?: ModelCall; choose?: (...args: Parameters<typeof route>) => Promise<Matter[]> } = {}) {
+export async function startWorker(store: HubStore, { concurrency = 2, choose = route, person = actingFor, hubCall, tidyMs = TIDY_MS }: { concurrency?: number; tidyMs?: number; person?: typeof actingFor; hubCall?: ModelCall; choose?: (...args: Parameters<typeof route>) => Promise<Matter[]> } = {}) {
   const redis = connect({ patient: true });
   const listener = connect({ patient: true, listens: true });
   const tasks = new Tasks(store, redis);
@@ -59,6 +60,9 @@ export async function startWorker(store: HubStore, { concurrency = 2, choose = r
     return mine;
   }
 
+  /** By the user. A task that only loses its worker stays in the queue for the next one. */
+  const stopped = (signal: AbortSignal) => signal.aborted && signal.reason !== SHUTDOWN;
+
   /** Returns the task when it has to go to the queue of the agents. */
   async function work(run: RunRecord, signal: AbortSignal): Promise<RunRecord | void> {
     let mine = run;
@@ -73,10 +77,12 @@ export async function startWorker(store: HubStore, { concurrency = 2, choose = r
       if (mine.agentId !== "hub") {
         const waiting: RunRecord = { ...mine, status: "queued" };
         await store.saveRun(waiting);
+        if (stopped(signal)) return void (await tasks.drop(waiting));
         return waiting;
       }
     }
     const entry = mine.agentId === "hub" ? "go" : await store.enter(mine);
+    if (entry === "park" && stopped(signal)) return void (await tasks.drop(mine));
     if (entry === "park") return log.append(mine.id, status(say("Czeka, aż ten agent skończy poprzednią sprawę.", "Waits until this agent finishes the previous matter.")));
     const messages = await store.messages(mine.conversationId);
     if (!messages) return;
@@ -122,25 +128,50 @@ export async function startWorker(store: HubStore, { concurrency = 2, choose = r
 
   /** Stop may arrive just after the task went back to a queue, and the task may leave the queue while we look. */
   const stop = async (runId: string) => {
-    const run = await store.run(runId);
-    if (run?.status !== "queued" || !(await tasks.drop(run))) running.get(runId)?.();
+    const waits = async () => { const run = await store.run(runId); return run?.status === "queued" && (await tasks.drop(run)); };
+    if (await waits()) return;
+    running.get(runId)?.();
+    await waits();
   };
   listener.on("message", (_channel, runId) => void stop(runId).catch((error: Error) => console.error("Stop:", error.message)));
-  await listener.subscribe(CANCEL);
 
-  for (const run of await store.active()) if (run.status === "running") { await settle(store, log, run, "interrupted"); await over(run); }
-  // A task written down just before a crash may never have reached the queue.
-  const known = await tasks.waiting();
-  for (const run of await store.active()) {
-    if (known.has(run.id)) continue;
-    if (await store.parked(run.id)) await tasks.next(run.conversationId);
-    else if (await store.drop(run.id)) { await settle(store, log, run, "interrupted"); await over(run); }
+  let missing = new Set<string>();
+  /** Closes the tasks that nobody works on: after a crash of the worker, or when the database was away as a task began or ended. */
+  async function tidy(starting: boolean): Promise<void> {
+    const seen = new Set<string>();
+    // A task on its way between the database and the queue is missing for a moment, so it has to be missed twice.
+    const lost = (run: RunRecord) => { seen.add(run.id); return missing.has(run.id); };
+    const close = async (run: RunRecord) => { await settle(store, log, run, "interrupted"); await over(run); };
+    for (const run of await store.active()) if (run.status === "running" && !running.has(run.id) && (lost(run) || starting)) await close(run);
+    // Read again: the ones that have just ended let in those that waited for them.
+    const known = await tasks.waiting();
+    for (const run of await store.active()) {
+      if (run.status !== "queued" || running.has(run.id) || known.has(run.id)) continue;
+      if (await store.parked(run.id)) await tasks.next(run.conversationId);
+      else if (lost(run) && (await store.drop(run.id))) await close(run);
+    }
+    missing = seen;
+  }
+  let tidying: Promise<void> | undefined;
+  try {
+    await listener.subscribe(CANCEL);
+    await tidy(true);
+  } catch (error) {
+    clearInterval(beat);
+    await Promise.all(workers.map((worker) => worker.close()));
+    await redis.del(ALIVE).catch(() => {});
+    await tasks.close();
+    listener.disconnect();
+    throw error;
   }
   for (const worker of workers) void worker.run();
+  const tidier = setInterval(() => void (tidying ??= tidy(false).catch((error: Error) => console.error("Tidy:", error.message)).finally(() => { tidying = undefined; })), tidyMs);
 
   return {
     async close() {
       clearInterval(beat);
+      clearInterval(tidier);
+      await tidying;
       for (const worker of workers) worker.cancelAllJobs(SHUTDOWN);
       await Promise.all(workers.map((worker) => worker.close()));
       await redis.del(ALIVE).catch(() => {});

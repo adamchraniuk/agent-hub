@@ -11,10 +11,13 @@ In this folder:
 ```sh
 bun install
 cp .env.example .env      # choose a model, see below
+bun run --cwd ../.. database                  # the shared Postgres, in its own terminal (the hub starts it too)
+bun run --cwd ../auth admin you@example.com   # once: the first account
+bun run --cwd ../auth start                   # the login, in its own terminal (the hub starts it too)
 bun run dev               # http://127.0.0.1:3020
 ```
 
-The page needs an account of the [system's login](../auth), which runs beside it: `bun run --cwd ../auth start`. Its README says how to make the first account. Each person has their own project of a plot. The data of the plot itself is public and shared.
+The page needs an account of the [system's login](../auth). Each person has their own project of a plot. The data of the plot itself is public and shared.
 
 `MODEL=claude-code:opus`, the default, uses the Claude Code login on this computer. It needs no key, counts towards the limits of your subscription, and is only for your own local work: an app that serves other people needs an API key. `anthropic:<model>`, `google:<model>`, `openai:<model>` and `xai:<model>` use the key of that provider. The setting comes from [agent-models](../../packages/agent-models), shared with the other apps of this repository.
 

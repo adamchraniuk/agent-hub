@@ -24,7 +24,7 @@ bun run eval --rpm 12     # paced, for free API tiers (Gemini free tier allows 1
 
 `TRANSLATE_MODEL=claude-code:haiku`, the default, uses the Claude Code login on this computer instead of an API key. It counts towards the limits of your subscription, and is only for your own local work: an app that serves other people needs an API key. `anthropic:<model>`, `google:<model>`, `openai:<model>` and `xai:<model>` use the key of that provider. The setting comes from [agent-models](../../packages/agent-models), shared with the other apps of this repository. The evals take the same values: `bun run eval --model claude-code:opus`.
 
-The extension works for people with an account of the [system's login](../auth), which runs beside the server: `bun run --cwd ../auth start`. Its README says how to make the first account. Without a session the bubble shows a link to the login page. The browser keeps one session for the extension, the hub and the other agents.
+The extension works for people with an account of the [system's login](../auth), which runs beside the server and keeps the accounts in the shared database: `bun run --cwd ../.. database` and `bun run --cwd ../auth start`, each in its own terminal. Its README says how to make the first account. Without a session the bubble shows a link to the login page. The browser keeps one session for the extension, the hub and the other agents.
 
 Load the extension: open `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and select the `extension/` folder. Copy the extension id into `EXTENSION_ID` in `.env` and restart the server; from then on the server answers only that extension.
 

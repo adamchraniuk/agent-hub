@@ -32,7 +32,7 @@ cp .env.example .env   # choose a model, see below
 bun run dev            # http://127.0.0.1:3030
 ```
 
-The page needs an account of the [system's login](../auth), which runs beside it: `bun run --cwd ../auth start`. Its README says how to make the first account.
+The page needs an account of the [system's login](../auth), which runs beside it and keeps the accounts in the shared database: `bun run --cwd ../.. database` and `bun run --cwd ../auth start`, each in its own terminal. Its README says how to make the first account.
 
 | Option | `MODEL` | What you need |
 |---|---|---|

@@ -25,6 +25,12 @@ export interface DatabaseOptions {
   connections?: number;
 }
 
+/** The database cannot be reached, or the connection broke in the middle. The reason is in `cause`. */
+export class DatabaseUnavailable extends Error {}
+const failure = (error: unknown) => (error instanceof pg.DatabaseError || error instanceof DatabaseUnavailable ? error : new DatabaseUnavailable("The database does not answer.", { cause: error }));
+/** For an app that shows messages of errors: those of the database are not for its users. */
+export const isDatabaseFailure = (error: unknown): boolean => error instanceof DatabaseUnavailable || error instanceof pg.DatabaseError;
+
 const { TIMESTAMPTZ, INT8 } = pg.types.builtins;
 const CONNECT_MS = 5000;
 /** A thousand people come to a few programs, and Postgres accepts about a hundred connections. */
@@ -48,17 +54,19 @@ export function connections(schema: string, { url = databaseUrl(), max = CONNECT
   const pool = new pg.Pool({ connectionString: url, max, connectionTimeoutMillis: CONNECT_MS, application_name: schema, options: `-c search_path=${quoted(schema)}`, ...rest });
   // Without a listener a restart of Postgres would end the whole program. The next query opens a new connection.
   pool.on("error", (error) => console.error(`Database (${schema}):`, error.message));
+  // The same for a connection that breaks while somebody uses it: the query itself reports the error.
+  pool.on("connect", (client) => void client.on("error", () => {}));
   return pool;
 }
 
-/** Postgres stores no NUL character, and a pasted text may hold one. */
-const NUL = /\u0000/g;
-const clean = (value: unknown) => (typeof value === "string" ? value.replace(NUL, "") : value);
+/** Postgres refuses the NUL character, which a pasted text may hold, and half of an emoji, which is left when a text is cut. */
+const REFUSED = /[\u0000\p{Surrogate}]/gu;
+const clean = (value: unknown) => (typeof value === "string" ? value.replace(REFUSED, "") : value);
 /** A value for a json or jsonb column. */
 export const json = (value: unknown): string => JSON.stringify(value, (_key, inner: unknown) => clean(inner));
 
 const queries = (on: Pick<pg.ClientBase, "query">): Queries => {
-  const ask = (sql: string, values: unknown[] = []) => on.query(sql, values.map(clean));
+  const ask = (sql: string, values: unknown[] = []) => on.query(sql, values.map(clean)).catch((error: unknown) => { throw failure(error); });
   return {
     all: async <Row>(sql: string, values?: unknown[]) => (await ask(sql, values)).rows as Row[],
     one: async <Row>(sql: string, values?: unknown[]) => (await ask(sql, values)).rows[0] as Row | undefined,
@@ -67,12 +75,12 @@ const queries = (on: Pick<pg.ClientBase, "query">): Queries => {
 };
 
 async function transaction<T>(pool: pg.Pool, begin: string, work: (client: pg.PoolClient) => Promise<T>): Promise<T> {
-  const client = await pool.connect();
+  const client = await pool.connect().catch((error: unknown) => { throw failure(error); });
   let broken: Error | undefined;
   try {
-    await client.query(begin);
+    await client.query(begin).catch((error: unknown) => { throw failure(error); });
     const result = await work(client);
-    await client.query("COMMIT");
+    await client.query("COMMIT").catch((error: unknown) => { throw failure(error); });
     return result;
   } catch (error) {
     await client.query("ROLLBACK").catch((cause: Error) => { broken = cause; });
@@ -103,14 +111,15 @@ export function openDatabase({ schema, migrations, url, connections: max }: Data
   let opened: Promise<pg.Pool> | undefined;
   const pool = () => {
     opened ??= (async () => {
-      const fresh = connections(schema, { url, max, types });
+      let fresh: pg.Pool | undefined;
       try {
+        fresh = connections(schema, { url, max, types });
         await migrate(fresh, schema, migrations);
         return fresh;
       } catch (error) {
         opened = undefined;
-        await fresh.end();
-        throw error;
+        await fresh?.end();
+        throw failure(error);
       }
     })();
     return opened;

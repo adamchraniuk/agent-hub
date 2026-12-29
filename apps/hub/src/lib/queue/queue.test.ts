@@ -346,3 +346,67 @@ test("deleting a conversation while two agents work leaves nothing behind", asyn
   expect(await store.run(runId)).toBeNull();
   expect(agents.stats().bodies).toHaveLength(1);
 });
+
+test("an answer cut in the middle of an emoji still ends its task", async () => {
+  await work();
+  const id = fresh();
+  const runId = await ask(id, "papier");
+  await ends(runId, "ok");
+  const run = (await store.run(runId))!;
+  await store.finish({ ...run, result: `${"x".repeat(599)}😀`.slice(0, 600) }, await last(id));
+  expect((await store.run(runId))!.result).toBe("x".repeat(599));
+});
+
+/** The same store, whose given method fails once, as when the database goes away for a moment. */
+const failingOnce = (method: "finish" | "claim") => {
+  const flaky = new HubStore(db);
+  const real = flaky[method].bind(flaky) as (...args: unknown[]) => Promise<unknown>;
+  let failed = false;
+  Object.assign(flaky, { [method]: async (...args: unknown[]) => { if (!failed) { failed = true; throw new Error("the database is away"); } return real(...args); } });
+  return flaky;
+};
+
+test("a task whose end or start could not be saved is closed without a restart, and the conversation goes on", async () => {
+  for (const method of ["finish", "claim"] as const) {
+    const worker = await startWorker(failingOnce(method), { tidyMs: 100 });
+    open.push(worker);
+    const id = fresh();
+    const lost = await ask(id, "papier");
+    await ends(lost, "interrupted");
+    expect(said(await last(id))).not.toBe("");
+    const next = await ask(id, "toner");
+    await ends(next, "ok");
+    await worker.close();
+    open.pop();
+  }
+});
+
+test("tidying leaves the work in progress alone", async () => {
+  await work({ tidyMs: 20, concurrency: 1 });
+  const runs = await Promise.all(Array.from({ length: 6 }, () => ask(fresh(), "papier")));
+  for (const runId of runs) await ends(runId, "ok");
+});
+
+test("a Stop that comes while the chosen agent is being saved ends the task, and the agent never hears of it", async () => {
+  const slow = new HubStore(db);
+  const save = slow.saveRun.bind(slow);
+  let stopped: Promise<unknown> | undefined;
+  slow.saveRun = async (run) => {
+    if (run.status === "queued" && !stopped) { stopped = tasks.stop(run.id); await stopped; await Bun.sleep(100); }
+    await save(run);
+  };
+  open.push(await startWorker(slow));
+  const id = fresh();
+  const runId = await ask(id, "papier");
+  await ends(runId, "aborted");
+  await Bun.sleep(200);
+  expect((await store.run(runId))!.status).toBe("aborted");
+  expect(agents.stats().bodies).toEqual([]);
+});
+
+test("a worker that cannot reach the database gives its place back at once", async () => {
+  const away = new HubStore(db);
+  away.active = async () => { throw new Error("the database is away"); };
+  await expect(startWorker(away)).rejects.toThrow("away");
+  await work();
+});

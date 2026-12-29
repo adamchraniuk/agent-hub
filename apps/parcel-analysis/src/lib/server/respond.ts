@@ -1,4 +1,5 @@
 import { AccessRefused, type Identity, type Needed } from "auth-client";
+import { isDatabaseFailure } from "database";
 import { languageOf, say } from "language";
 import { inLanguage } from "language/server";
 import { z } from "zod";
@@ -48,6 +49,7 @@ function explain(error: unknown): { status: number; shown: string } {
           : error instanceof ModelUnavailable ? 503
             : 502;
   if (status === 502) console.error(error);
+  if (isDatabaseFailure(error)) return { status: 503, shown: say("Nie udało się zapisać ani odczytać danych. Spróbuj ponownie za chwilę.", "The data could not be saved or read. Try again in a moment.") };
   const shown = status === 404 ? say(`Nie znaleziono działki. ${message}`, `The plot was not found. ${message}`) : status === 502 && !(error instanceof ModelFailure) ? say(`Usługa zewnętrzna zawiodła: ${message.slice(0, 200)}`, `An outside service failed: ${message.slice(0, 200)}`) : message;
   return { status, shown };
 }

@@ -19,7 +19,9 @@ services:
       - "127.0.0.1:3010:3010" # writing-assistant, for the extension
     # The values come from .env beside this file.
     environment:
-      DATABASE_URL: postgres://agent_hub:${DATABASE_PASSWORD:-agent_hub}@database:5432/agent_hub
+      DATABASE_URL: postgres://agent_hub@database:5432/agent_hub
+      # Apart from the address, because a password may hold signs that mean something in an address.
+      PGPASSWORD: ${DATABASE_PASSWORD:-agent_hub}
       MODEL: ${MODEL:-}
       CLAUDE_CODE_OAUTH_TOKEN: ${CLAUDE_CODE_OAUTH_TOKEN:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
@@ -38,9 +40,8 @@ services:
       POSTGRES_PASSWORD: ${DATABASE_PASSWORD:-agent_hub}
       POSTGRES_DB: agent_hub
       POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
-    # For a database program on this computer. The port differs from that of "bun run start", so the two never mix.
-    ports:
-      - "127.0.0.1:5491:5432"
+    command: ["postgres", "-c", "max_connections=200"]
+    # No port on this computer: the default password is known to everybody. To look inside: docker compose exec database psql -U agent_hub
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "agent_hub", "-h", "127.0.0.1"]
       interval: 3s

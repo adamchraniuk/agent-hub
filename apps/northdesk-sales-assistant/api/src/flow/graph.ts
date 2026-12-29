@@ -151,7 +151,7 @@ const FIXED_NODES: GraphNode[] = [
   {
     id: "customer",
     label: "Customer",
-    sub: "writes in Polish",
+    sub: "Polish or English",
     kind: "actor",
     x: COLUMN[0],
     y: 70,

@@ -21,7 +21,7 @@ docker compose version && docker info --format '{{.ServerVersion}}'
 
 - No project folder yet: `git clone https://github.com/adamchraniuk/agent-hub.git && cd agent-hub`
 - `docker info` fails: Docker is not installed or not running. Ask the person to install or start [Docker Desktop](https://www.docker.com), or use the way [without Docker](#without-docker).
-- These ports must be free: 3010, 3020, 3030, 3040, 3050, 5176 and 5491. `lsof -nP -iTCP:3040 -sTCP:LISTEN` (macOS), `sudo ss -ltnp 'sport = :3040'` (Linux) or `netstat -ano | findstr :3040` (Windows) shows who has one. If one is taken, tell the person by which program and ask. The ports cannot be changed. If it is Agent Hub itself, it already runs: go to step 4.
+- These ports must be free: 3010, 3020, 3030, 3040, 3050, 5176. `lsof -nP -iTCP:3040 -sTCP:LISTEN` (macOS), `sudo ss -ltnp 'sport = :3040'` (Linux) or `netstat -ano | findstr :3040` (Windows) shows who has one. If one is taken, tell the person by which program and ask. The ports cannot be changed. If it is Agent Hub itself, it already runs: go to step 4.
 
 ## 2. Choose the model
 
@@ -100,9 +100,10 @@ In a few sentences, in their language:
 | `no space left on device` (`ENOSPC`) | Docker's own disk is full, even when the computer has space. The build needs about 5 GB free. Show the person `docker system df` and ask what may go. `docker builder prune` removes only the build cache. Do not remove images or volumes of other projects. |
 | An agent answers that the model is not available, or gives no answer | Check `MODEL` and its secret in `.env`, then `docker compose up -d`. A subscription may also have reached its limit. |
 | The browser shows a signed-out page under `localhost` | Use `http://127.0.0.1:3040`. The login works only for that address. |
+| The logs say that the database refuses the password (`odrzuca hasło`) | `DATABASE_PASSWORD` was changed after the first start. Put the old one back, or give the database the new one: the person runs `docker compose exec database psql -U agent_hub -c "\password"` and then `docker compose up -d`. |
 | You changed `.env` and nothing changed | `docker compose up -d`; `restart` does not read `.env` again. |
 
-To update: `git pull && docker compose up -d --build`.
+To update: `git pull && docker compose up -d --build`. Versions up to 29 December 2026 kept the data in SQLite files, and the new one does not read them: if the person has such data, ask before you update.
 
 ## Without Docker
 
