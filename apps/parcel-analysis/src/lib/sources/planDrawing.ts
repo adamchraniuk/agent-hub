@@ -52,26 +52,38 @@ class PublicClient extends BaseClient {
     // Some servers refuse a part that goes past the end of the file.
     const to = Math.min(last, this.length - 1);
     if (this.whole) return this.part(this.whole, from, to);
-    if (++this.asked > MAX_REQUESTS || this.bytes > MAX_BYTES) throw new BadDrawing("size");
-    const once = () => this.get(this.url, { headers: { range: `bytes=${from}-${to}` }, maxBytes: MAX_PART, signal: this.signal });
+    const range = { range: `bytes=${from}-${to}` };
+    const once = async () => {
+      if (++this.asked > MAX_REQUESTS || this.bytes > MAX_BYTES) throw new BadDrawing("size");
+      let seen = 0;
+      const answer = await this.get(this.url, { headers: range, maxBytes: MAX_PART, signal: this.signal, onBytes: (count) => { seen += count; this.bytes += count; } });
+      this.bytes += answer.body.length - seen;
+      return answer;
+    };
     const answer = await once().catch(async (error: unknown) => {
-      if (error instanceof NotPublic) throw error;
+      if (error instanceof NotPublic || error instanceof BadDrawing) throw error;
       await new Promise((next) => setTimeout(next, 400));
       this.signal.throwIfAborted();
       return once();
     });
-    this.bytes += answer.body.length;
+    if (answer.status !== 200 && answer.status !== 206) return new Part(answer);
+    const { body } = answer;
+    const said = answer.headers["content-range"];
+    const [start, end, total] = (/^bytes (\d+)-(\d+)\/(\d+|\*)$/.exec(said ?? "") ?? []).slice(1).map(Number) as [number, number, number];
+    const asked = to - from + 1;
     // Some servers send the whole file each time, and a few of them say that it is the part.
-    if (answer.status === 200 || (answer.status === 206 && !answer.headers["content-range"] && answer.body.length !== to - from + 1)) {
-      this.whole = answer.body;
-      return this.part(this.whole, from, to);
+    if (answer.status === 200 || (said ? start === 0 && end === total - 1 && body.length === total : body.length > asked || (from === 0 && body.length < asked))) {
+      if (!/^(?:II[*+]\0|MM\0[*+])/.test(Buffer.from(body.subarray(0, 4)).toString("latin1"))) throw new BadDrawing("range");
+      this.whole = body;
+      return this.part(body, from, to);
     }
-    this.length = Number(/\/(\d+)$/.exec(answer.headers["content-range"] ?? "")?.[1] ?? Infinity);
-    return new Part(answer);
+    if (said && (start !== from || body.length !== end - start + 1 || (end !== to && end !== total - 1) || end > to)) throw new BadDrawing("range");
+    if (total) this.length = total;
+    return this.part(body, 0, body.length, from, total || Infinity);
   }
-  private part(file: Uint8Array, from: number, to: number) {
+  private part(file: Uint8Array, from: number, to: number, start = from, total = file.length) {
     const body = file.subarray(from, to + 1);
-    return new Part({ status: 206, body, headers: { "content-type": "image/tiff", "content-range": `bytes ${from}-${from + body.length - 1}/${file.length}` } });
+    return new Part({ status: 206, body, headers: { "content-type": "image/tiff", "content-range": `bytes ${start}-${start + body.length - 1}/${total === Infinity ? "*" : total}` } });
   }
 }
 const OUTLINE = [255, 0, 255] as const;

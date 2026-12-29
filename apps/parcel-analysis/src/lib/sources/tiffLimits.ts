@@ -91,7 +91,14 @@ class Deflate extends BaseDecoder {
     return inTurn(async () => {
       const most = sizeOf(this.parameters) + 1024;
       const out = await unzip(new Uint8Array(buffer), { maxOutputLength: most, chunkSize: most });
-      return out.byteOffset === 0 ? out.buffer : out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength);
+      // Node leaves old memory of the server after the unpacked bytes, and a short tile would show it in the picture.
+      if (out.byteOffset === 0 && out.buffer.byteLength === most) {
+        new Uint8Array(out.buffer).fill(0, out.byteLength);
+        return out.buffer;
+      }
+      const whole = new Uint8Array(most);
+      whole.set(out);
+      return whole.buffer;
     });
   }
 }
