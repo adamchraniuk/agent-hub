@@ -16,7 +16,7 @@ const graph: AgentGraph = define({
     { id: "you", label: "You", kind: "actor", x: 108, y: 60 },
     { id: "api", label: "/api", sub: "chat", kind: "route", x: 324, y: 60 },
     { id: "tool", label: "order", kind: "tool", x: 544, y: 60, needsApproval: true },
-    { id: "db", label: "db", sub: "SQLite", kind: "storage", x: 760, y: 60 },
+    { id: "db", label: "db", sub: "Postgres", kind: "storage", x: 760, y: 60 },
     { id: "log", label: "log", kind: "state", x: 760, y: 180 },
   ],
   edges: [["you", "api", "message"], ["api", "tool", "call"], ["api", "db", "read", "rare", 200], ["db", "log"]],

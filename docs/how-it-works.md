@@ -9,11 +9,11 @@ You need [Bun](https://bun.sh) and [Claude Code](https://code.claude.com) instal
 ```sh
 bun install
 bun run build
-bun run --cwd apps/auth admin you@example.com   # once: the first account
 bun run start      # http://127.0.0.1:3040, Ctrl+C stops everything it started
+bun run --cwd apps/auth admin you@example.com   # once, in another terminal while it runs: the first account
 ```
 
-One command starts the login service, the queue (Redis), the worker, the hub and the agents that are not running yet. `bun run dev` does the same in development mode, `--no-agents` leaves the agents out. Docker is not needed for this: the first start builds Redis from source in `node_modules` (needs `make` and a C compiler). `REDIS_URL` points to a Redis of your own. Each app has its own settings: see `.env.example` in its folder. Without a `.env` the agents use the Claude Code login; only the Northdesk chat needs `CHAT_MODEL` set first.
+One command starts the database (Postgres), the login service, the queue (Redis), the worker, the hub and the agents that are not running yet. `bun run dev` does the same in development mode, `--no-agents` leaves the agents out. Docker is not needed for this: Postgres comes from npm, and the first start builds Redis from source in `node_modules` (needs `make` and a C compiler). `DATABASE_URL` and `REDIS_URL` point to ones of your own. Each app has its own settings: see `.env.example` in its folder. Without a `.env` the agents use the Claude Code login; only the Northdesk chat needs `CHAT_MODEL` set first.
 
 ### With Docker
 
@@ -26,9 +26,9 @@ docker compose exec agent-hub bun run --cwd apps/auth admin you@example.com   # 
 ```
 
 - The addresses are the same as without Docker, so stop one before you start the other. The hub is at http://127.0.0.1:3040, Northdesk's panel at http://127.0.0.1:5176.
-- Only this computer can open them, because `compose.yaml` gives the ports only to `127.0.0.1`. Do not remove that part: inside the container the apps check only the `Host` header, which stops web pages but not a program that writes its own. Such a program in the same Docker network can reach them, so do not add other containers to it.
-- All apps run in one container, because the browser and the apps must know each other by one address, `127.0.0.1`.
-- Accounts, conversations and projects are kept in the volume `agent-hub_data`. `docker compose down` keeps it, `docker compose down -v` deletes it. Data made without Docker, in the `.local` folders, is not copied.
+- Only this computer can open them, because `compose.yaml` gives the ports only to `127.0.0.1`. Do not remove that part: inside the container the apps check only the `Host` header, which stops web pages but not a program that writes its own. Such a program in the same Docker network can reach them, so do not add other containers to it besides the database.
+- Postgres has a container of its own. All apps run in one, because the browser and the apps must know each other by one address, `127.0.0.1`.
+- Accounts, conversations, projects and orders are kept in the volume `agent-hub_database`, the keys and the queue in `agent-hub_data`. `docker compose down` keeps them, `docker compose down -v` deletes them. Data made without Docker, in the `.local` folders, is not copied.
 - Without `MODEL` the system starts too. Keywords choose the agent, and pc-builder and the plot agent give prepared demo answers. Northdesk and the translations need a model.
 - `docker compose logs -f` shows what each part does.
 
@@ -63,7 +63,7 @@ The agents' own pages and the Chrome extension work for accounts. Guests reach t
 ```mermaid
 flowchart LR
   Page -- message --> Hub
-  Hub -- 1. writes it down --> DB[(SQLite)]
+  Hub -- 1. writes it down --> DB[(Postgres)]
   Hub -- 2. queues it --> Redis[(Redis, BullMQ)]
   Redis --> Worker
   Worker -- 3. which agent? --> Router
@@ -98,14 +98,14 @@ An agent needs two addresses, `GET /api/agent` and `POST /api/agent/chat`, and a
 
 ## Where data is kept
 
-Today every app has its own SQLite file. The next step is one Postgres for the whole system, planned for running it on another machine.
+One Postgres holds everything that people make: accounts, conversations, the task log with the marks, skills, plot projects and orders. Each app has its own schema in it, listed in [packages/database](../packages/database), which also says how to look inside. Tasks that wait are in Redis, and a finished one stays in the table `hub.runs`.
 
-Conversations with their owners, the task log and the marks are in `apps/hub/.local/hub.sqlite`, and test cases in `apps/hub/.local/cases`, both outside git. Deleting a conversation deletes its runs, but not the test cases made from it. The agents save on their side what they always save.
+On this computer the data is in `.local/postgres`, outside git. Deleting a conversation deletes its messages and runs, but not the test cases made from it: those are files in `apps/hub/.local/cases`.
 
 ## Checks
 
 ```sh
-bun run test        # every app and package; no model, but a real Redis and worker
+bun run test        # every app and package; no model, but a real Postgres, Redis and worker
 bun run typecheck
 bun run build
 bun run test:e2e    # after the build: every app in a real browser, with a fake model
@@ -115,4 +115,4 @@ The browser tests need Chromium once: `bunx playwright install chromium` in `app
 
 GitHub Actions runs all of this on every push, the browser tests of each app in a job of its own. When one fails, its screenshots and Playwright traces (writing-assistant has only screenshots) are kept with the run for 7 days; `bunx playwright show-trace trace.zip` opens a trace.
 
-In the folder of an app: `bun run eval` for runs on a real model. One agent alone starts with `bun run dev` in its folder.
+In the folder of an app: `bun run eval` for runs on a real model. One agent alone starts with `bun run dev` in its folder; it needs the login service and, except pc-builder and writing-assistant, the database (`bun run database`).

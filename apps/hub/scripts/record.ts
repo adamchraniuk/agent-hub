@@ -1,6 +1,6 @@
 /**
  * Records answers of running agents for the tests. Start `pc-builder` and `parcel-analysis` with MODEL=fake:demo and an
- * empty DB_PATH, and `writing-assistant` with any model, set their addresses as in .env.example, then run this file.
+ * empty DATABASE_URL, and `writing-assistant` with any model, set their addresses as in .env.example, then run this file.
  */
 import { config } from "../src/lib/config";
 

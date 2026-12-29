@@ -1,6 +1,6 @@
 # auth
 
-One login for the hub and every agent. NestJS on [Better Auth](https://better-auth.com), with accounts in SQLite. Port 3050.
+One login for the hub and every agent. NestJS on [Better Auth](https://better-auth.com), with accounts in the [Postgres](../../packages/database) of the whole system. Port 3050.
 
 ## The first admin
 
@@ -8,7 +8,7 @@ One login for the hub and every agent. NestJS on [Better Auth](https://better-au
 bun run --cwd apps/auth admin you@example.com
 ```
 
-The command asks for the password. For an account that exists it sets a new password and gives the admin role, so it also helps when the password is lost. Nobody can register alone: the other accounts are made by an admin, at `/accounts`. There an admin also changes a role, blocks an account, and sets a new password.
+The database has to run: start the system first, or only the database with `bun run database`. The command asks for the password. For an account that exists it sets a new password and gives the admin role, so it also helps when the password is lost. Nobody can register alone: the other accounts are made by an admin, at `/accounts`. There an admin also changes a role, blocks an account, and sets a new password.
 
 ## Roles
 
@@ -56,14 +56,14 @@ The apps do this with [auth-client](../../packages/auth-client).
 
 The apps answer only on this computer today. What the login already has for a server: over `https://` the cookie is secure, `AUTH_SECRET` and `AUTH_SERVICE_KEY` replace the files with keys, and `AUTH_IP_HEADER` makes the limits of sign-ins and new guests count for each visitor behind a proxy. The proxy must replace that header, not add to it, because a visitor could otherwise write a new address each time. It must also pass on the public `Host`.
 
-What is missing: apps on subdomains (the cookie and the checks of the origin work for one host), and a database for several copies of the service.
+What is missing: apps on subdomains (the cookie and the checks of the origin work for one host), and one limit of new guests for all copies of the service: today each copy counts its own.
 
-Known limits, to solve together with the move to Postgres:
+Known limits:
 
 - `AUTH_URL` is four things at once: where the apps call the service, who signs the tokens, the name of the cookie, and where people are sent. A server needs an inner and a public address.
 - All apps accept the same tokens (one audience), so a token for one agent also works at another.
 - The apps get the session cookie itself, so each of them has to be trusted with it.
-- The conversations and plots of a removed guest stay in the databases of the hub and the plot agent, where nobody can reach them.
+- The conversations and plots of a removed guest stay in the tables of the hub and the plot agent, where nobody can reach them.
 - What a guest made is handed over by a check at every request, not once at the sign-in.
 
-`bun run test` runs the whole service over HTTP with a database in memory.
+`bun run test` runs the whole service over HTTP with an empty database.

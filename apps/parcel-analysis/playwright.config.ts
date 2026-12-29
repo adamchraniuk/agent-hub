@@ -3,7 +3,7 @@ import { defineConfig } from "@playwright/test";
 import { AUTH_PORT, STATE } from "./e2e/setup";
 
 const port = 3021;
-const DATABASE_URL = "postgres://agent_hub:test@127.0.0.1:3022/agent_hub";
+const DATABASE_URL = "postgres://agent_hub:test@127.0.0.1:3029/agent_hub";
 export default defineConfig({
   testDir: "e2e",
   globalSetup: "./e2e/setup.ts",
@@ -16,7 +16,7 @@ export default defineConfig({
   use: { locale: "pl-PL", storageState: STATE, screenshot: "only-on-failure", trace: "retain-on-failure", baseURL: `http://127.0.0.1:${port}`, actionTimeout: 5_000, viewport: { width: 1440, height: 900 } },
   webServer: [{
     command: "rm -rf test-results/postgres && bun ../../packages/database/src/serve.ts",
-    port: 3022,
+    port: 3029,
     env: { DATABASE_URL, DATABASE_DIR: resolve("test-results/postgres") },
     gracefulShutdown: { signal: "SIGTERM", timeout: 8000 },
     reuseExistingServer: false,

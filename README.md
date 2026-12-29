@@ -20,7 +20,7 @@ Each agent is an app of its own and works without the hub.
 ```mermaid
 flowchart LR
   You -- message --> Hub
-  Hub --> DB[(SQLite)]
+  Hub --> DB[(Postgres)]
   Hub --> Queue[(Redis queue)]
   Queue --> Worker
   Worker -- which agent? --> Router
@@ -60,7 +60,7 @@ It is a local tool: only your computer can open it. To run it without Docker, se
 
 ## What it is built with
 
-Bun, TypeScript, Next.js, NestJS, Vue, AI SDK, BullMQ on Redis, SQLite (Postgres is the next step), Better Auth.
+Bun, TypeScript, Next.js, NestJS, Vue, AI SDK, BullMQ on Redis, Postgres, Better Auth.
 
 ```
 apps/hub                        chat, router, queue, skills         :3040
@@ -69,7 +69,7 @@ apps/parcel-analysis            plots of land                       :3020
 apps/northdesk-sales-assistant  office supplies                     :3006, panel :5176
 apps/pc-builder                 PC builder                          :3030
 apps/writing-assistant          translation, Chrome extension       :3010
-packages/                       login check, graphs, languages, models: shared by the apps
+packages/                       database, login check, graphs, languages, models: shared by the apps
 ```
 
 `bun run test`, `bun run typecheck` and `bun run test:e2e` check everything, and so does GitHub Actions on every push.
