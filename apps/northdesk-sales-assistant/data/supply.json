@@ -1,0 +1,398 @@
+[
+  {
+    "sku": "PAP-A4-080",
+    "orderable": true,
+    "leadTimeDays": 3,
+    "orderMultiple": 5
+  },
+  {
+    "sku": "PAP-A4-090",
+    "orderable": true,
+    "leadTimeDays": 2,
+    "orderMultiple": 5
+  },
+  {
+    "sku": "PAP-A4-R80",
+    "orderable": true,
+    "leadTimeDays": 5,
+    "orderMultiple": 5
+  },
+  {
+    "sku": "PAP-A3-080",
+    "orderable": true,
+    "leadTimeDays": 3,
+    "orderMultiple": 5
+  },
+  {
+    "sku": "PAP-A4-160",
+    "orderable": true,
+    "leadTimeDays": 3,
+    "orderMultiple": 10
+  },
+  {
+    "sku": "PAP-A4-COL",
+    "orderable": false,
+    "leadTimeDays": 3,
+    "orderMultiple": 5
+  },
+  {
+    "sku": "PAP-A4-PHO",
+    "orderable": true,
+    "leadTimeDays": 3,
+    "orderMultiple": 20
+  },
+  {
+    "sku": "PAP-NB-A5",
+    "orderable": true,
+    "leadTimeDays": 4,
+    "orderMultiple": 20
+  },
+  {
+    "sku": "PAP-NB-A4",
+    "orderable": true,
+    "leadTimeDays": 3,
+    "orderMultiple": 10
+  },
+  {
+    "sku": "PAP-STK-76",
+    "orderable": true,
+    "leadTimeDays": 4,
+    "orderMultiple": 5
+  },
+  {
+    "sku": "PAP-FLP-20",
+    "orderable": true,
+    "leadTimeDays": 6,
+    "orderMultiple": 10
+  },
+  {
+    "sku": "WRI-BP-BLU",
+    "orderable": true,
+    "leadTimeDays": 2,
+    "orderMultiple": 20
+  },
+  {
+    "sku": "WRI-BP-BLK",
+    "orderable": true,
+    "leadTimeDays": 7,
+    "orderMultiple": 10
+  },
+  {
+    "sku": "WRI-GEL-BLU",
+    "orderable": false,
+    "leadTimeDays": 5,
+    "orderMultiple": 10
+  },
+  {
+    "sku": "WRI-PCL-HB",
+    "orderable": true,
+    "leadTimeDays": 6,
+    "orderMultiple": 10
+  },
+  {
+    "sku": "WRI-MP-05",
+    "orderable": true,
+    "leadTimeDays": 2,
+    "orderMultiple": 5
+  },
+  {
+    "sku": "WRI-HL-YEL",
+    "orderable": true,
+    "leadTimeDays": 4,
+    "orderMultiple": 5
+  },
+  {
+    "sku": "WRI-HL-MIX",
+    "orderable": true,
+    "leadTimeDays": 7,
+    "orderMultiple": 10
+  },
+  {
+    "sku": "WRI-PM-BLK",
+    "orderable": true,
+    "leadTimeDays": 6,
+    "orderMultiple": 10
+  },
+  {
+    "sku": "WRI-WB-MIX",
+    "orderable": true,
+    "leadTimeDays": 6,
+    "orderMultiple": 10
+  },
+  {
+    "sku": "WRI-COR-TP",
+    "orderable": true,
+    "leadTimeDays": 2,
+    "orderMultiple": 10
+  },
+  {
+    "sku": "FIL-LA-A475",
+    "orderable": true,
+    "leadTimeDays": 4,
+    "orderMultiple": 10
+  },
+  {
+    "sku": "FIL-LA-A450",
+    "orderable": true,
+    "leadTimeDays": 3,
+    "orderMultiple": 5
+  },
+  {
+    "sku": "FIL-RB-A4",
+    "orderable": true,
+    "leadTimeDays": 4,
+    "orderMultiple": 5
+  },
+  {
+    "sku": "FIL-PP-100",
+    "orderable": true,
+    "leadTimeDays": 5,
+    "orderMultiple": 5
+  },
+  {
+    "sku": "FIL-SF-A4",
+    "orderable": false,
+    "leadTimeDays": 2,
+    "orderMultiple": 10
+  },
+  {
+    "sku": "FIL-DV-A4",
+    "orderable": true,
+    "leadTimeDays": 6,
+    "orderMultiple": 5
+  },
+  {
+    "sku": "FIL-AB-080",
+    "orderable": true,
+    "leadTimeDays": 2,
+    "orderMultiple": 20
+  },
+  {
+    "sku": "FIL-CF-A4",
+    "orderable": true,
+    "leadTimeDays": 5,
+    "orderMultiple": 10
+  },
+  {
+    "sku": "FIL-DW-A4",
+    "orderable": true,
+    "leadTimeDays": 4,
+    "orderMultiple": 10
+  },
+  {
+    "sku": "TON-LJ-BLK",
+    "orderable": true,
+    "leadTimeDays": 6,
+    "orderMultiple": 1
+  },
+  {
+    "sku": "TON-LJ-BLX",
+    "orderable": true,
+    "leadTimeDays": 5,
+    "orderMultiple": 1
+  },
+  {
+    "sku": "TON-LJ-CYN",
+    "orderable": true,
+    "leadTimeDays": 7,
+    "orderMultiple": 1
+  },
+  {
+    "sku": "TON-LJ-MAG",
+    "orderable": true,
+    "leadTimeDays": 6,
+    "orderMultiple": 1
+  },
+  {
+    "sku": "TON-LJ-YEL",
+    "orderable": true,
+    "leadTimeDays": 5,
+    "orderMultiple": 1
+  },
+  {
+    "sku": "TON-DR-STD",
+    "orderable": true,
+    "leadTimeDays": 8,
+    "orderMultiple": 1
+  },
+  {
+    "sku": "INK-IJ-BLK",
+    "orderable": true,
+    "leadTimeDays": 4,
+    "orderMultiple": 10
+  },
+  {
+    "sku": "INK-IJ-COL",
+    "orderable": true,
+    "leadTimeDays": 6,
+    "orderMultiple": 10
+  },
+  {
+    "sku": "INK-BT-BLK",
+    "orderable": true,
+    "leadTimeDays": 7,
+    "orderMultiple": 5
+  },
+  {
+    "sku": "ENV-C6-WHT",
+    "orderable": true,
+    "leadTimeDays": 7,
+    "orderMultiple": 20
+  },
+  {
+    "sku": "ENV-DL-WHT",
+    "orderable": true,
+    "leadTimeDays": 6,
+    "orderMultiple": 10
+  },
+  {
+    "sku": "ENV-DL-WIN",
+    "orderable": true,
+    "leadTimeDays": 6,
+    "orderMultiple": 20
+  },
+  {
+    "sku": "ENV-C5-WHT",
+    "orderable": true,
+    "leadTimeDays": 2,
+    "orderMultiple": 10
+  },
+  {
+    "sku": "ENV-C4-BRN",
+    "orderable": true,
+    "leadTimeDays": 3,
+    "orderMultiple": 10
+  },
+  {
+    "sku": "ENV-BUB-A4",
+    "orderable": true,
+    "leadTimeDays": 2,
+    "orderMultiple": 10
+  },
+  {
+    "sku": "ENV-BOX-M",
+    "orderable": true,
+    "leadTimeDays": 7,
+    "orderMultiple": 5
+  },
+  {
+    "sku": "ENV-TAPE-48",
+    "orderable": true,
+    "leadTimeDays": 3,
+    "orderMultiple": 20
+  },
+  {
+    "sku": "ENV-LBL-A4",
+    "orderable": true,
+    "leadTimeDays": 3,
+    "orderMultiple": 5
+  },
+  {
+    "sku": "DSK-STP-25",
+    "orderable": true,
+    "leadTimeDays": 5,
+    "orderMultiple": 5
+  },
+  {
+    "sku": "DSK-STA-246",
+    "orderable": true,
+    "leadTimeDays": 5,
+    "orderMultiple": 20
+  },
+  {
+    "sku": "DSK-PCH-30",
+    "orderable": true,
+    "leadTimeDays": 6,
+    "orderMultiple": 10
+  },
+  {
+    "sku": "DSK-CLP-33",
+    "orderable": true,
+    "leadTimeDays": 5,
+    "orderMultiple": 10
+  },
+  {
+    "sku": "DSK-BND-32",
+    "orderable": true,
+    "leadTimeDays": 6,
+    "orderMultiple": 20
+  },
+  {
+    "sku": "DSK-TPD-19",
+    "orderable": true,
+    "leadTimeDays": 2,
+    "orderMultiple": 10
+  },
+  {
+    "sku": "DSK-TAP-19",
+    "orderable": true,
+    "leadTimeDays": 4,
+    "orderMultiple": 5
+  },
+  {
+    "sku": "DSK-SCS-21",
+    "orderable": true,
+    "leadTimeDays": 4,
+    "orderMultiple": 5
+  },
+  {
+    "sku": "DSK-ORG-MSH",
+    "orderable": false,
+    "leadTimeDays": 7,
+    "orderMultiple": 10
+  },
+  {
+    "sku": "DSK-TRY-A4",
+    "orderable": true,
+    "leadTimeDays": 4,
+    "orderMultiple": 5
+  },
+  {
+    "sku": "EQP-SHR-CC",
+    "orderable": true,
+    "leadTimeDays": 7,
+    "orderMultiple": 1
+  },
+  {
+    "sku": "EQP-LAM-A4",
+    "orderable": true,
+    "leadTimeDays": 5,
+    "orderMultiple": 1
+  },
+  {
+    "sku": "EQP-LMP-A4",
+    "orderable": true,
+    "leadTimeDays": 2,
+    "orderMultiple": 10
+  },
+  {
+    "sku": "EQP-CAL-12",
+    "orderable": true,
+    "leadTimeDays": 5,
+    "orderMultiple": 10
+  },
+  {
+    "sku": "EQP-LBL-TH",
+    "orderable": true,
+    "leadTimeDays": 8,
+    "orderMultiple": 1
+  },
+  {
+    "sku": "EQP-WB-9060",
+    "orderable": true,
+    "leadTimeDays": 5,
+    "orderMultiple": 1
+  },
+  {
+    "sku": "EQP-BND-CMB",
+    "orderable": false,
+    "leadTimeDays": 10,
+    "orderMultiple": 1
+  },
+  {
+    "sku": "EQP-TRM-A4",
+    "orderable": true,
+    "leadTimeDays": 7,
+    "orderMultiple": 1
+  }
+]

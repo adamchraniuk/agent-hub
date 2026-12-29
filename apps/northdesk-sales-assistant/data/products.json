@@ -1,0 +1,1163 @@
+[
+  {
+    "sku": "PAP-A4-080",
+    "name": "Copy paper A4 80 g, white",
+    "namePl": "Papier ksero A4 80 g, biały",
+    "keywords": [
+      "papier a4",
+      "kartki a4",
+      "a4 copy paper",
+      "papier ksero",
+      "papier do drukarki",
+      "kartki",
+      "copy paper",
+      "printer paper",
+      "paper"
+    ],
+    "category": "Paper",
+    "unit": "ream of 500",
+    "unitPl": "ryza (500 ark.)",
+    "unitPrice": 18.9,
+    "consumable": true
+  },
+  {
+    "sku": "PAP-A4-090",
+    "name": "Copy paper A4 90 g, premium white",
+    "namePl": "Papier ksero A4 90 g, biały premium",
+    "keywords": [
+      "papier ksero",
+      "papier premium",
+      "papier gruby",
+      "papier do drukarki",
+      "kartki",
+      "copy paper",
+      "premium paper",
+      "paper"
+    ],
+    "category": "Paper",
+    "unit": "ream of 500",
+    "unitPl": "ryza (500 ark.)",
+    "unitPrice": 24.5,
+    "consumable": true
+  },
+  {
+    "sku": "PAP-A4-R80",
+    "name": "Recycled copy paper A4 80 g",
+    "namePl": "Papier ksero z recyklingu A4 80 g",
+    "keywords": [
+      "papier ksero",
+      "papier z recyklingu",
+      "papier ekologiczny",
+      "papier eko",
+      "papier makulaturowy",
+      "papier do drukarki",
+      "kartki",
+      "copy paper",
+      "recycled paper",
+      "paper"
+    ],
+    "category": "Paper",
+    "unit": "ream of 500",
+    "unitPl": "ryza (500 ark.)",
+    "unitPrice": 20.4,
+    "consumable": true
+  },
+  {
+    "sku": "PAP-A3-080",
+    "name": "Copy paper A3 80 g, white",
+    "namePl": "Papier ksero A3 80 g, biały",
+    "keywords": [
+      "papier ksero",
+      "papier a3",
+      "papier do drukarki",
+      "kartki",
+      "copy paper",
+      "a3 copy paper",
+      "paper"
+    ],
+    "category": "Paper",
+    "unit": "ream of 500",
+    "unitPl": "ryza (500 ark.)",
+    "unitPrice": 38.9,
+    "consumable": true
+  },
+  {
+    "sku": "PAP-A4-160",
+    "name": "Card stock A4 160 g, white",
+    "namePl": "Karton A4 160 g, biały",
+    "keywords": [
+      "karton",
+      "brystol",
+      "papier gruby",
+      "card stock",
+      "cardstock"
+    ],
+    "category": "Paper",
+    "unit": "pack of 250",
+    "unitPl": "opakowanie (250 ark.)",
+    "unitPrice": 29.9,
+    "consumable": true
+  },
+  {
+    "sku": "PAP-A4-COL",
+    "name": "Coloured paper A4 80 g, pastel mix",
+    "namePl": "Papier kolorowy A4 80 g, mix pastelowy",
+    "keywords": [
+      "papier kolorowy",
+      "kartki kolorowe",
+      "papier pastelowy",
+      "kartki",
+      "coloured paper",
+      "colored paper",
+      "paper"
+    ],
+    "category": "Paper",
+    "unit": "ream of 500",
+    "unitPl": "ryza (500 ark.)",
+    "unitPrice": 32,
+    "consumable": true
+  },
+  {
+    "sku": "PAP-A4-PHO",
+    "name": "Photo paper A4 200 g, glossy",
+    "namePl": "Papier fotograficzny A4 200 g, błyszczący",
+    "keywords": [
+      "papier fotograficzny",
+      "papier foto",
+      "papier do zdjęć",
+      "photo paper",
+      "glossy paper",
+      "paper"
+    ],
+    "category": "Paper",
+    "unit": "pack of 50",
+    "unitPl": "opakowanie (50 ark.)",
+    "unitPrice": 34.9,
+    "consumable": true
+  },
+  {
+    "sku": "PAP-NB-A5",
+    "name": "Notebook A5, squared, 80 sheets",
+    "namePl": "Zeszyt A5 w kratkę, 80 kartek",
+    "keywords": [
+      "zeszyt w kratkę",
+      "notes",
+      "notebook",
+      "exercise book",
+      "brulion w kratkę",
+      "brulion"
+    ],
+    "category": "Paper",
+    "unit": "piece",
+    "unitPl": "szt.",
+    "unitPrice": 6.9,
+    "consumable": true
+  },
+  {
+    "sku": "PAP-NB-A4",
+    "name": "Notebook A4, lined, 96 sheets",
+    "namePl": "Zeszyt A4 w linie, 96 kartek",
+    "keywords": [
+      "zeszyt w linie",
+      "notes",
+      "notebook",
+      "lined notebook",
+      "brulion w linie",
+      "brulion"
+    ],
+    "category": "Paper",
+    "unit": "piece",
+    "unitPl": "szt.",
+    "unitPrice": 9.8,
+    "consumable": true
+  },
+  {
+    "sku": "PAP-STK-76",
+    "name": "Sticky notes 76 x 76 mm, yellow",
+    "namePl": "Karteczki samoprzylepne 76 x 76 mm, żółte",
+    "keywords": [
+      "karteczki samoprzylepne",
+      "notes samoprzylepny",
+      "żółte karteczki",
+      "postit",
+      "sticky notes"
+    ],
+    "category": "Paper",
+    "unit": "pack of 12 pads",
+    "unitPl": "opakowanie (12 bloczków)",
+    "unitPrice": 14.9,
+    "consumable": true
+  },
+  {
+    "sku": "PAP-FLP-20",
+    "name": "Flipchart pad 65 x 100 cm, plain",
+    "namePl": "Blok do flipchartu 65 x 100 cm, gładki",
+    "keywords": [
+      "flipchart",
+      "papier do flipchartu",
+      "blok flipchart",
+      "flipchart pad"
+    ],
+    "category": "Paper",
+    "unit": "pad of 20 sheets",
+    "unitPl": "blok (20 ark.)",
+    "unitPrice": 21.5,
+    "consumable": true
+  },
+  {
+    "sku": "WRI-BP-BLU",
+    "name": "Ballpoint pen, blue",
+    "namePl": "Długopis, niebieski",
+    "keywords": [
+      "długopis niebieski",
+      "niebieski długopis",
+      "blue pen",
+      "ballpoint pen",
+      "pen"
+    ],
+    "category": "Writing",
+    "unit": "box of 50",
+    "unitPl": "pudełko (50 szt.)",
+    "unitPrice": 39,
+    "consumable": true
+  },
+  {
+    "sku": "WRI-BP-BLK",
+    "name": "Ballpoint pen, black",
+    "namePl": "Długopis, czarny",
+    "keywords": [
+      "długopis czarny",
+      "czarny długopis",
+      "black pen",
+      "ballpoint pen",
+      "pen"
+    ],
+    "category": "Writing",
+    "unit": "box of 50",
+    "unitPl": "pudełko (50 szt.)",
+    "unitPrice": 39,
+    "consumable": true
+  },
+  {
+    "sku": "WRI-GEL-BLU",
+    "name": "Gel pen 0.5 mm, blue",
+    "namePl": "Długopis żelowy 0,5 mm, niebieski",
+    "keywords": [
+      "długopis żelowy",
+      "żelopis",
+      "gel pen",
+      "pen"
+    ],
+    "category": "Writing",
+    "unit": "box of 12",
+    "unitPl": "pudełko (12 szt.)",
+    "unitPrice": 28.8,
+    "consumable": true
+  },
+  {
+    "sku": "WRI-PCL-HB",
+    "name": "Pencil HB with eraser",
+    "namePl": "Ołówek HB z gumką",
+    "keywords": [
+      "ołówek drewniany",
+      "ołówek hb",
+      "pencil"
+    ],
+    "category": "Writing",
+    "unit": "box of 12",
+    "unitPl": "pudełko (12 szt.)",
+    "unitPrice": 9.6,
+    "consumable": true
+  },
+  {
+    "sku": "WRI-MP-05",
+    "name": "Mechanical pencil 0.5 mm",
+    "namePl": "Ołówek automatyczny 0,5 mm",
+    "keywords": [
+      "ołówek automatyczny",
+      "ołówek mechaniczny",
+      "mechanical pencil",
+      "pencil"
+    ],
+    "category": "Writing",
+    "unit": "piece",
+    "unitPl": "szt.",
+    "unitPrice": 4.9,
+    "consumable": true
+  },
+  {
+    "sku": "WRI-HL-YEL",
+    "name": "Highlighter, yellow",
+    "namePl": "Zakreślacz, żółty",
+    "keywords": [
+      "zakreślacz żółty",
+      "marker fluorescencyjny",
+      "highlighter",
+      "podkreślacz żółty",
+      "podkreślacz"
+    ],
+    "category": "Writing",
+    "unit": "box of 10",
+    "unitPl": "pudełko (10 szt.)",
+    "unitPrice": 19.9,
+    "consumable": true
+  },
+  {
+    "sku": "WRI-HL-MIX",
+    "name": "Highlighter, 4 colours",
+    "namePl": "Zakreślacze, 4 kolory",
+    "keywords": [
+      "zestaw zakreślaczy",
+      "zakreślacze kolorowe",
+      "highlighter",
+      "podkreślacze kolorowe",
+      "podkreślacz"
+    ],
+    "category": "Writing",
+    "unit": "set of 4",
+    "unitPl": "zestaw (4 szt.)",
+    "unitPrice": 9.4,
+    "consumable": true
+  },
+  {
+    "sku": "WRI-PM-BLK",
+    "name": "Permanent marker, black, round tip",
+    "namePl": "Marker permanentny, czarny, okrągła końcówka",
+    "keywords": [
+      "marker",
+      "marker wodoodporny",
+      "pisak",
+      "permanent marker"
+    ],
+    "category": "Writing",
+    "unit": "box of 10",
+    "unitPl": "pudełko (10 szt.)",
+    "unitPrice": 24,
+    "consumable": true
+  },
+  {
+    "sku": "WRI-WB-MIX",
+    "name": "Whiteboard marker, 4 colours",
+    "namePl": "Markery do tablic suchościeralnych, 4 kolory",
+    "keywords": [
+      "marker do tablicy",
+      "marker suchościeralny",
+      "pisak do tablicy",
+      "whiteboard marker",
+      "marker",
+      "marker do białej tablicy"
+    ],
+    "category": "Writing",
+    "unit": "set of 4",
+    "unitPl": "zestaw (4 szt.)",
+    "unitPrice": 15.9,
+    "consumable": true
+  },
+  {
+    "sku": "WRI-COR-TP",
+    "name": "Correction tape 5 mm x 8 m",
+    "namePl": "Korektor w taśmie 5 mm x 8 m",
+    "keywords": [
+      "taśma korekcyjna",
+      "myszka",
+      "myszka do korekty",
+      "correction tape",
+      "korektor w myszce"
+    ],
+    "category": "Writing",
+    "unit": "piece",
+    "unitPl": "szt.",
+    "unitPrice": 5.2,
+    "consumable": true
+  },
+  {
+    "sku": "FIL-LA-A475",
+    "name": "Lever arch file A4, 75 mm, blue",
+    "namePl": "Segregator A4 75 mm, niebieski",
+    "keywords": [
+      "segregator szeroki",
+      "segregator 7,5 cm",
+      "lever arch file",
+      "binder",
+      "segregator dźwigniowy"
+    ],
+    "category": "Filing",
+    "unit": "piece",
+    "unitPl": "szt.",
+    "unitPrice": 8.9,
+    "consumable": true
+  },
+  {
+    "sku": "FIL-LA-A450",
+    "name": "Lever arch file A4, 50 mm, black",
+    "namePl": "Segregator A4 50 mm, czarny",
+    "keywords": [
+      "segregator wąski",
+      "segregator 5 cm",
+      "lever arch file",
+      "binder",
+      "segregator dźwigniowy"
+    ],
+    "category": "Filing",
+    "unit": "piece",
+    "unitPl": "szt.",
+    "unitPrice": 8.5,
+    "consumable": true
+  },
+  {
+    "sku": "FIL-RB-A4",
+    "name": "Ring binder A4, 2 rings, 25 mm",
+    "namePl": "Segregator ringowy A4, 2 ringi, 25 mm",
+    "keywords": [
+      "segregator ringowy",
+      "teczka ringowa",
+      "ring binder",
+      "binder"
+    ],
+    "category": "Filing",
+    "unit": "piece",
+    "unitPl": "szt.",
+    "unitPrice": 7.2,
+    "consumable": true
+  },
+  {
+    "sku": "FIL-PP-100",
+    "name": "Punched pockets A4, clear",
+    "namePl": "Koszulki na dokumenty A4, przezroczyste",
+    "keywords": [
+      "koszulka",
+      "koszulki na dokumenty",
+      "foliówki",
+      "punched pockets",
+      "sheet protectors",
+      "koszulki groszkowe",
+      "koszulki krystaliczne"
+    ],
+    "category": "Filing",
+    "unit": "pack of 100",
+    "unitPl": "opakowanie (100 szt.)",
+    "unitPrice": 11.9,
+    "consumable": true
+  },
+  {
+    "sku": "FIL-SF-A4",
+    "name": "Suspension file A4, green",
+    "namePl": "Teczki zawieszkowe A4, zielone",
+    "keywords": [
+      "teczka zawieszkowa",
+      "teczka",
+      "zawieszki",
+      "suspension file",
+      "hanging file",
+      "teczka wisząca"
+    ],
+    "category": "Filing",
+    "unit": "box of 25",
+    "unitPl": "pudełko (25 szt.)",
+    "unitPrice": 54,
+    "consumable": true
+  },
+  {
+    "sku": "FIL-DV-A4",
+    "name": "Dividers A4, 10 tabs, cardboard",
+    "namePl": "Przekładki A4 kartonowe, 10 zakładek",
+    "keywords": [
+      "separatory",
+      "dividers",
+      "index tabs",
+      "przekładki do segregatora"
+    ],
+    "category": "Filing",
+    "unit": "set",
+    "unitPl": "komplet",
+    "unitPrice": 4.6,
+    "consumable": true
+  },
+  {
+    "sku": "FIL-AB-080",
+    "name": "Archive box 80 mm, cardboard",
+    "namePl": "Pudło archiwizacyjne 80 mm, tekturowe",
+    "keywords": [
+      "pudło archiwizacyjne",
+      "karton archiwizacyjny",
+      "archive box",
+      "karton do archiwizacji",
+      "pudło na dokumenty"
+    ],
+    "category": "Filing",
+    "unit": "piece",
+    "unitPl": "szt.",
+    "unitPrice": 3.9,
+    "consumable": true
+  },
+  {
+    "sku": "FIL-CF-A4",
+    "name": "Cut flush folder A4, clear",
+    "namePl": "Ofertówki A4, przezroczyste",
+    "keywords": [
+      "ofertówka",
+      "obwoluta",
+      "teczka przezroczysta",
+      "cut flush folder",
+      "folder",
+      "teczka typu l"
+    ],
+    "category": "Filing",
+    "unit": "pack of 100",
+    "unitPl": "opakowanie (100 szt.)",
+    "unitPrice": 24.9,
+    "consumable": true
+  },
+  {
+    "sku": "FIL-DW-A4",
+    "name": "Document wallet A4 with elastic band",
+    "namePl": "Teczka A4 z gumką",
+    "keywords": [
+      "teczka z gumką",
+      "teczka na dokumenty",
+      "document wallet",
+      "teczuszka z gumką"
+    ],
+    "category": "Filing",
+    "unit": "piece",
+    "unitPl": "szt.",
+    "unitPrice": 3.4,
+    "consumable": true
+  },
+  {
+    "sku": "TON-LJ-BLK",
+    "name": "Laser toner cartridge, black, standard yield",
+    "namePl": "Toner laserowy, czarny, standardowa wydajność",
+    "keywords": [
+      "toner czarny",
+      "toner standardowy",
+      "kartridż",
+      "black toner",
+      "laser toner",
+      "toner"
+    ],
+    "category": "Toner and ink",
+    "unit": "piece",
+    "unitPl": "szt.",
+    "unitPrice": 189,
+    "cartridgeCode": "TN-2410",
+    "cartridgeType": "compatible",
+    "fitsDevice": {
+      "kind": "printer",
+      "code": "TN-2410"
+    },
+    "consumable": true
+  },
+  {
+    "sku": "TON-LJ-BLX",
+    "name": "Laser toner cartridge, black, high yield",
+    "namePl": "Toner laserowy, czarny, wysoka wydajność",
+    "keywords": [
+      "toner czarny",
+      "toner wysokowydajny",
+      "toner xl",
+      "kartridż",
+      "black toner",
+      "high yield toner",
+      "toner"
+    ],
+    "category": "Toner and ink",
+    "unit": "piece",
+    "unitPl": "szt.",
+    "unitPrice": 289,
+    "cartridgeCode": "TN-2420",
+    "cartridgeType": "compatible",
+    "fitsDevice": {
+      "kind": "printer",
+      "code": "TN-2420"
+    },
+    "consumable": true
+  },
+  {
+    "sku": "TON-LJ-CYN",
+    "name": "Laser toner cartridge, cyan",
+    "namePl": "Toner laserowy, błękitny (cyan)",
+    "keywords": [
+      "toner cyan",
+      "toner niebieski",
+      "toner kolorowy",
+      "cyan toner",
+      "toner"
+    ],
+    "category": "Toner and ink",
+    "unit": "piece",
+    "unitPl": "szt.",
+    "unitPrice": 219,
+    "cartridgeCode": "TN-243C",
+    "cartridgeType": "compatible",
+    "fitsDevice": {
+      "kind": "printer",
+      "code": "TN-243C"
+    },
+    "consumable": true
+  },
+  {
+    "sku": "TON-LJ-MAG",
+    "name": "Laser toner cartridge, magenta",
+    "namePl": "Toner laserowy, purpurowy (magenta)",
+    "keywords": [
+      "toner magenta",
+      "toner czerwony",
+      "toner różowy",
+      "toner kolorowy",
+      "magenta toner",
+      "toner"
+    ],
+    "category": "Toner and ink",
+    "unit": "piece",
+    "unitPl": "szt.",
+    "unitPrice": 219,
+    "cartridgeCode": "TN-243M",
+    "cartridgeType": "compatible",
+    "fitsDevice": {
+      "kind": "printer",
+      "code": "TN-243M"
+    },
+    "consumable": true
+  },
+  {
+    "sku": "TON-LJ-YEL",
+    "name": "Laser toner cartridge, yellow",
+    "namePl": "Toner laserowy, żółty",
+    "keywords": [
+      "toner żółty",
+      "toner kolorowy",
+      "yellow toner",
+      "toner"
+    ],
+    "category": "Toner and ink",
+    "unit": "piece",
+    "unitPl": "szt.",
+    "unitPrice": 219,
+    "cartridgeCode": "TN-243Y",
+    "cartridgeType": "compatible",
+    "fitsDevice": {
+      "kind": "printer",
+      "code": "TN-243Y"
+    },
+    "consumable": true
+  },
+  {
+    "sku": "TON-DR-STD",
+    "name": "Laser printer drum unit",
+    "namePl": "Bęben do drukarki laserowej",
+    "keywords": [
+      "bębna",
+      "bęben światłoczuły",
+      "zespół bębna",
+      "drum unit",
+      "drum"
+    ],
+    "category": "Toner and ink",
+    "unit": "piece",
+    "unitPl": "szt.",
+    "unitPrice": 249,
+    "cartridgeCode": "DR-2400",
+    "cartridgeType": "compatible",
+    "fitsDevice": {
+      "kind": "printer",
+      "code": "DR-2400"
+    },
+    "consumable": true
+  },
+  {
+    "sku": "INK-IJ-BLK",
+    "name": "Inkjet ink cartridge, black",
+    "namePl": "Tusz do drukarki atramentowej, czarny",
+    "keywords": [
+      "tusz czarny",
+      "kartridż",
+      "wkład atramentowy",
+      "ink cartridge",
+      "ink"
+    ],
+    "category": "Toner and ink",
+    "unit": "piece",
+    "unitPl": "szt.",
+    "unitPrice": 64.9,
+    "cartridgeCode": "PG-545",
+    "cartridgeType": "compatible",
+    "fitsDevice": {
+      "kind": "printer",
+      "code": "PG-545"
+    },
+    "consumable": true
+  },
+  {
+    "sku": "INK-IJ-COL",
+    "name": "Inkjet ink cartridge, tri-colour",
+    "namePl": "Tusz do drukarki atramentowej, trójkolorowy",
+    "keywords": [
+      "tusz kolorowy",
+      "tusz trójkolorowy",
+      "kartridż",
+      "wkład atramentowy",
+      "ink cartridge",
+      "ink"
+    ],
+    "category": "Toner and ink",
+    "unit": "piece",
+    "unitPl": "szt.",
+    "unitPrice": 79.9,
+    "cartridgeCode": "CL-546",
+    "cartridgeType": "compatible",
+    "fitsDevice": {
+      "kind": "printer",
+      "code": "CL-546"
+    },
+    "consumable": true
+  },
+  {
+    "sku": "INK-BT-BLK",
+    "name": "Ink bottle 70 ml, black",
+    "namePl": "Atrament w butelce 70 ml, czarny",
+    "keywords": [
+      "tusz w butelce",
+      "butelka tuszu",
+      "ink bottle",
+      "refill"
+    ],
+    "category": "Toner and ink",
+    "unit": "piece",
+    "unitPl": "szt.",
+    "unitPrice": 32,
+    "cartridgeCode": "T6641",
+    "cartridgeType": "compatible",
+    "fitsDevice": {
+      "kind": "printer",
+      "code": "T6641"
+    },
+    "consumable": true
+  },
+  {
+    "sku": "ENV-C6-WHT",
+    "name": "Envelope C6, white, self-seal",
+    "namePl": "Koperty C6, białe, samoklejące",
+    "keywords": [
+      "koperta",
+      "envelope"
+    ],
+    "category": "Envelopes and mailing",
+    "unit": "box of 1000",
+    "unitPl": "karton (1000 szt.)",
+    "unitPrice": 52,
+    "consumable": true
+  },
+  {
+    "sku": "ENV-DL-WHT",
+    "name": "Envelope DL, white, self-seal",
+    "namePl": "Koperty DL, białe, samoklejące",
+    "keywords": [
+      "koperta",
+      "koperta podłużna",
+      "envelope"
+    ],
+    "category": "Envelopes and mailing",
+    "unit": "box of 1000",
+    "unitPl": "karton (1000 szt.)",
+    "unitPrice": 58,
+    "consumable": true
+  },
+  {
+    "sku": "ENV-DL-WIN",
+    "name": "Envelope DL with window, white",
+    "namePl": "Koperty DL z okienkiem, białe",
+    "keywords": [
+      "koperta",
+      "koperta z okienkiem",
+      "window envelope",
+      "envelope"
+    ],
+    "category": "Envelopes and mailing",
+    "unit": "box of 1000",
+    "unitPl": "karton (1000 szt.)",
+    "unitPrice": 64,
+    "consumable": true
+  },
+  {
+    "sku": "ENV-C5-WHT",
+    "name": "Envelope C5, white, peel and seal",
+    "namePl": "Koperty C5, białe, z paskiem",
+    "keywords": [
+      "koperta",
+      "koperty a5",
+      "envelope"
+    ],
+    "category": "Envelopes and mailing",
+    "unit": "box of 500",
+    "unitPl": "karton (500 szt.)",
+    "unitPrice": 49,
+    "consumable": true
+  },
+  {
+    "sku": "ENV-C4-BRN",
+    "name": "Envelope C4, brown, peel and seal",
+    "namePl": "Koperty C4, brązowe, z paskiem",
+    "keywords": [
+      "koperta",
+      "koperty a4",
+      "szara koperta",
+      "koperta szara",
+      "envelope"
+    ],
+    "category": "Envelopes and mailing",
+    "unit": "box of 250",
+    "unitPl": "karton (250 szt.)",
+    "unitPrice": 46,
+    "consumable": true
+  },
+  {
+    "sku": "ENV-BUB-A4",
+    "name": "Bubble mailer A4",
+    "namePl": "Koperty bąbelkowe A4",
+    "keywords": [
+      "koperta bąbelkowa",
+      "koperta z folią bąbelkową",
+      "koperta",
+      "bubble mailer",
+      "padded envelope",
+      "envelope",
+      "koperta powietrzna",
+      "koperta ochronna"
+    ],
+    "category": "Envelopes and mailing",
+    "unit": "box of 100",
+    "unitPl": "karton (100 szt.)",
+    "unitPrice": 68,
+    "consumable": true
+  },
+  {
+    "sku": "ENV-BOX-M",
+    "name": "Shipping box 30 x 20 x 15 cm",
+    "namePl": "Karton wysyłkowy 30 x 20 x 15 cm",
+    "keywords": [
+      "karton do wysyłki",
+      "pudło",
+      "pudło kartonowe",
+      "shipping box",
+      "cardboard box"
+    ],
+    "category": "Envelopes and mailing",
+    "unit": "bundle of 20",
+    "unitPl": "paczka (20 szt.)",
+    "unitPrice": 44,
+    "consumable": true
+  },
+  {
+    "sku": "ENV-TAPE-48",
+    "name": "Packing tape 48 mm x 66 m, clear",
+    "namePl": "Taśma pakowa 48 mm x 66 m, przezroczysta",
+    "keywords": [
+      "taśma pakowa",
+      "taśma do pakowania",
+      "packing tape",
+      "parcel tape",
+      "taśma do kartonów"
+    ],
+    "category": "Envelopes and mailing",
+    "unit": "pack of 6",
+    "unitPl": "opakowanie (6 rolek)",
+    "unitPrice": 23.4,
+    "consumable": true
+  },
+  {
+    "sku": "ENV-LBL-A4",
+    "name": "Address labels A4, 24 per sheet",
+    "namePl": "Etykiety adresowe A4, 24 na arkuszu",
+    "keywords": [
+      "etykiety adresowe",
+      "etykiety samoprzylepne",
+      "naklejki",
+      "address labels",
+      "labels",
+      "nalepki adresowe",
+      "nalepki",
+      "etykietki"
+    ],
+    "category": "Envelopes and mailing",
+    "unit": "pack of 100 sheets",
+    "unitPl": "opakowanie (100 ark.)",
+    "unitPrice": 36.9,
+    "consumable": true
+  },
+  {
+    "sku": "DSK-STP-25",
+    "name": "Stapler, up to 25 sheets",
+    "namePl": "Zszywacz do 25 kartek",
+    "keywords": [
+      "stapler"
+    ],
+    "category": "Desk accessories",
+    "unit": "piece",
+    "unitPl": "szt.",
+    "unitPrice": 21.9
+  },
+  {
+    "sku": "DSK-STA-246",
+    "name": "Staples 24/6",
+    "namePl": "Zszywki 24/6",
+    "keywords": [
+      "staples"
+    ],
+    "category": "Desk accessories",
+    "unit": "box of 10 x 1000",
+    "unitPl": "opakowanie (10 x 1000 szt.)",
+    "unitPrice": 8.9,
+    "fitsDevice": {
+      "kind": "stapler",
+      "code": "24/6"
+    },
+    "consumable": true
+  },
+  {
+    "sku": "DSK-PCH-30",
+    "name": "Hole punch, 2 holes, up to 30 sheets",
+    "namePl": "Dziurkacz do 30 kartek",
+    "keywords": [
+      "hole punch",
+      "puncher",
+      "dziurkarka",
+      "perforator"
+    ],
+    "category": "Desk accessories",
+    "unit": "piece",
+    "unitPl": "szt.",
+    "unitPrice": 27.5
+  },
+  {
+    "sku": "DSK-CLP-33",
+    "name": "Paper clips 33 mm",
+    "namePl": "Spinacze biurowe 33 mm",
+    "keywords": [
+      "spinacz",
+      "paper clips",
+      "clips",
+      "spinacze do papieru"
+    ],
+    "category": "Desk accessories",
+    "unit": "box of 10 x 100",
+    "unitPl": "opakowanie (10 x 100 szt.)",
+    "unitPrice": 7.9,
+    "consumable": true
+  },
+  {
+    "sku": "DSK-BND-32",
+    "name": "Binder clips 32 mm",
+    "namePl": "Klipsy biurowe 32 mm",
+    "keywords": [
+      "klips",
+      "binder clips",
+      "clips",
+      "klipy",
+      "klamerki"
+    ],
+    "category": "Desk accessories",
+    "unit": "box of 12",
+    "unitPl": "pudełko (12 szt.)",
+    "unitPrice": 6.4,
+    "consumable": true
+  },
+  {
+    "sku": "DSK-TPD-19",
+    "name": "Tape dispenser, desktop",
+    "namePl": "Podajnik do taśmy klejącej, biurkowy",
+    "keywords": [
+      "podajnik do taśmy",
+      "tape dispenser",
+      "dyspenser do taśmy"
+    ],
+    "category": "Desk accessories",
+    "unit": "piece",
+    "unitPl": "szt.",
+    "unitPrice": 16.9
+  },
+  {
+    "sku": "DSK-TAP-19",
+    "name": "Adhesive tape 19 mm x 33 m",
+    "namePl": "Taśma klejąca biurowa 19 mm x 33 m",
+    "keywords": [
+      "taśma klejąca",
+      "scotch",
+      "adhesive tape",
+      "sticky tape",
+      "tape"
+    ],
+    "category": "Desk accessories",
+    "unit": "pack of 8",
+    "unitPl": "opakowanie (8 rolek)",
+    "unitPrice": 12.8,
+    "consumable": true
+  },
+  {
+    "sku": "DSK-SCS-21",
+    "name": "Scissors 21 cm",
+    "namePl": "Nożyczki 21 cm",
+    "keywords": [
+      "nożyce",
+      "scissors"
+    ],
+    "category": "Desk accessories",
+    "unit": "piece",
+    "unitPl": "szt.",
+    "unitPrice": 11.9
+  },
+  {
+    "sku": "DSK-ORG-MSH",
+    "name": "Desk organiser, metal mesh, black",
+    "namePl": "Organizer na biurko, metalowa siatka, czarny",
+    "keywords": [
+      "przybornik",
+      "przybornik na biurko",
+      "desk organiser",
+      "desk organizer",
+      "pojemnik na długopisy"
+    ],
+    "category": "Desk accessories",
+    "unit": "piece",
+    "unitPl": "szt.",
+    "unitPrice": 34
+  },
+  {
+    "sku": "DSK-TRY-A4",
+    "name": "Letter tray A4, stackable, smoke",
+    "namePl": "Półka na dokumenty A4, dymiona",
+    "keywords": [
+      "półka na dokumenty",
+      "tacka na dokumenty",
+      "szufladka",
+      "letter tray",
+      "kuweta na dokumenty",
+      "korytko na dokumenty"
+    ],
+    "category": "Desk accessories",
+    "unit": "piece",
+    "unitPl": "szt.",
+    "unitPrice": 13.5
+  },
+  {
+    "sku": "EQP-SHR-CC",
+    "name": "Paper shredder, cross-cut, 10 sheets",
+    "namePl": "Niszczarka dokumentów, ścinki, 10 kartek",
+    "keywords": [
+      "niszczarka dokumentów",
+      "shredder",
+      "paper shredder",
+      "szreder",
+      "shreder"
+    ],
+    "category": "Office equipment",
+    "unit": "piece",
+    "unitPl": "szt.",
+    "unitPrice": 489
+  },
+  {
+    "sku": "EQP-LAM-A4",
+    "name": "Laminator A4",
+    "namePl": "Laminator A4",
+    "keywords": [
+      "laminarka",
+      "maszyna do laminowania"
+    ],
+    "category": "Office equipment",
+    "unit": "piece",
+    "unitPl": "szt.",
+    "unitPrice": 189
+  },
+  {
+    "sku": "EQP-LMP-A4",
+    "name": "Laminating pouches A4, 80 micron",
+    "namePl": "Folia do laminowania A4, 80 mikronów",
+    "keywords": [
+      "folia do laminowania",
+      "folia do laminatora",
+      "folia laminacyjna",
+      "koszulki do laminowania",
+      "laminating pouches"
+    ],
+    "category": "Office equipment",
+    "unit": "pack of 100",
+    "unitPl": "opakowanie (100 szt.)",
+    "unitPrice": 32.9,
+    "fitsDevice": {
+      "kind": "laminator",
+      "code": "A4 80 mic"
+    },
+    "consumable": true
+  },
+  {
+    "sku": "EQP-CAL-12",
+    "name": "Desktop calculator, 12 digits",
+    "namePl": "Kalkulator biurowy, 12 cyfr",
+    "keywords": [
+      "calculator"
+    ],
+    "category": "Office equipment",
+    "unit": "piece",
+    "unitPl": "szt.",
+    "unitPrice": 49.9
+  },
+  {
+    "sku": "EQP-LBL-TH",
+    "name": "Label printer, thermal",
+    "namePl": "Drukarka etykiet, termiczna",
+    "keywords": [
+      "drukarka etykiet",
+      "etykieciarka",
+      "label printer"
+    ],
+    "category": "Office equipment",
+    "unit": "piece",
+    "unitPl": "szt.",
+    "unitPrice": 349
+  },
+  {
+    "sku": "EQP-WB-9060",
+    "name": "Whiteboard 90 x 60 cm, magnetic",
+    "namePl": "Tablica suchościeralna magnetyczna 90 x 60 cm",
+    "keywords": [
+      "tablica suchościeralna",
+      "tablica magnetyczna",
+      "biała tablica",
+      "whiteboard"
+    ],
+    "category": "Office equipment",
+    "unit": "piece",
+    "unitPl": "szt.",
+    "unitPrice": 119
+  },
+  {
+    "sku": "EQP-BND-CMB",
+    "name": "Comb binding machine A4",
+    "namePl": "Bindownica grzbietowa A4",
+    "keywords": [
+      "maszyna do bindowania",
+      "binding machine",
+      "comb binder"
+    ],
+    "category": "Office equipment",
+    "unit": "piece",
+    "unitPl": "szt.",
+    "unitPrice": 329
+  },
+  {
+    "sku": "EQP-TRM-A4",
+    "name": "Paper trimmer A4, guillotine",
+    "namePl": "Gilotyna biurowa A4",
+    "keywords": [
+      "trymer",
+      "obcinarka",
+      "paper trimmer",
+      "guillotine",
+      "przycinarka"
+    ],
+    "category": "Office equipment",
+    "unit": "piece",
+    "unitPl": "szt.",
+    "unitPrice": 159
+  }
+]

@@ -1,0 +1,708 @@
+[
+  {
+    "brand": "Brother",
+    "device": "Brother HL-L2310D",
+    "cartridges": {
+      "toner": [
+        "TN-2410",
+        "TN-2420"
+      ],
+      "drum": [
+        "DR-2400"
+      ]
+    }
+  },
+  {
+    "brand": "Brother",
+    "device": "Brother HL-L2350DW",
+    "cartridges": {
+      "toner": [
+        "TN-2410",
+        "TN-2420"
+      ],
+      "drum": [
+        "DR-2400"
+      ]
+    }
+  },
+  {
+    "brand": "Brother",
+    "device": "Brother HL-L2370DN",
+    "cartridges": {
+      "toner": [
+        "TN-2410",
+        "TN-2420"
+      ],
+      "drum": [
+        "DR-2400"
+      ]
+    }
+  },
+  {
+    "brand": "Brother",
+    "device": "Brother HL-L2375DW",
+    "cartridges": {
+      "toner": [
+        "TN-2410",
+        "TN-2420"
+      ],
+      "drum": [
+        "DR-2400"
+      ]
+    }
+  },
+  {
+    "brand": "Brother",
+    "device": "Brother DCP-L2510D",
+    "cartridges": {
+      "toner": [
+        "TN-2410",
+        "TN-2420"
+      ],
+      "drum": [
+        "DR-2400"
+      ]
+    }
+  },
+  {
+    "brand": "Brother",
+    "device": "Brother DCP-L2530DW",
+    "cartridges": {
+      "toner": [
+        "TN-2410",
+        "TN-2420"
+      ],
+      "drum": [
+        "DR-2400"
+      ]
+    }
+  },
+  {
+    "brand": "Brother",
+    "device": "Brother DCP-L2550DN",
+    "cartridges": {
+      "toner": [
+        "TN-2410",
+        "TN-2420"
+      ],
+      "drum": [
+        "DR-2400"
+      ]
+    }
+  },
+  {
+    "brand": "Brother",
+    "device": "Brother MFC-L2710DN",
+    "cartridges": {
+      "toner": [
+        "TN-2410",
+        "TN-2420"
+      ],
+      "drum": [
+        "DR-2400"
+      ]
+    }
+  },
+  {
+    "brand": "Brother",
+    "device": "Brother MFC-L2710DW",
+    "cartridges": {
+      "toner": [
+        "TN-2410",
+        "TN-2420"
+      ],
+      "drum": [
+        "DR-2400"
+      ]
+    }
+  },
+  {
+    "brand": "Brother",
+    "device": "Brother MFC-L2730DW",
+    "cartridges": {
+      "toner": [
+        "TN-2410",
+        "TN-2420"
+      ],
+      "drum": [
+        "DR-2400"
+      ]
+    }
+  },
+  {
+    "brand": "Brother",
+    "device": "Brother MFC-L2750DW",
+    "cartridges": {
+      "toner": [
+        "TN-2410",
+        "TN-2420"
+      ],
+      "drum": [
+        "DR-2400"
+      ]
+    }
+  },
+  {
+    "brand": "Brother",
+    "device": "Brother HL-L3210CW",
+    "cartridges": {
+      "toner": [
+        "TN-243BK",
+        "TN-243C",
+        "TN-243M",
+        "TN-243Y",
+        "TN-247BK",
+        "TN-247C",
+        "TN-247M",
+        "TN-247Y"
+      ],
+      "drum": [
+        "DR-243CL"
+      ]
+    }
+  },
+  {
+    "brand": "Brother",
+    "device": "Brother HL-L3230CDW",
+    "cartridges": {
+      "toner": [
+        "TN-243BK",
+        "TN-243C",
+        "TN-243M",
+        "TN-243Y",
+        "TN-247BK",
+        "TN-247C",
+        "TN-247M",
+        "TN-247Y"
+      ],
+      "drum": [
+        "DR-243CL"
+      ]
+    }
+  },
+  {
+    "brand": "Brother",
+    "device": "Brother HL-L3270CDW",
+    "cartridges": {
+      "toner": [
+        "TN-243BK",
+        "TN-243C",
+        "TN-243M",
+        "TN-243Y",
+        "TN-247BK",
+        "TN-247C",
+        "TN-247M",
+        "TN-247Y"
+      ],
+      "drum": [
+        "DR-243CL"
+      ]
+    }
+  },
+  {
+    "brand": "Brother",
+    "device": "Brother DCP-L3510CDW",
+    "cartridges": {
+      "toner": [
+        "TN-243BK",
+        "TN-243C",
+        "TN-243M",
+        "TN-243Y",
+        "TN-247BK",
+        "TN-247C",
+        "TN-247M",
+        "TN-247Y"
+      ],
+      "drum": [
+        "DR-243CL"
+      ]
+    }
+  },
+  {
+    "brand": "Brother",
+    "device": "Brother DCP-L3550CDW",
+    "cartridges": {
+      "toner": [
+        "TN-243BK",
+        "TN-243C",
+        "TN-243M",
+        "TN-243Y",
+        "TN-247BK",
+        "TN-247C",
+        "TN-247M",
+        "TN-247Y"
+      ],
+      "drum": [
+        "DR-243CL"
+      ]
+    }
+  },
+  {
+    "brand": "Brother",
+    "device": "Brother MFC-L3710CW",
+    "cartridges": {
+      "toner": [
+        "TN-243BK",
+        "TN-243C",
+        "TN-243M",
+        "TN-243Y",
+        "TN-247BK",
+        "TN-247C",
+        "TN-247M",
+        "TN-247Y"
+      ],
+      "drum": [
+        "DR-243CL"
+      ]
+    }
+  },
+  {
+    "brand": "Brother",
+    "device": "Brother MFC-L3730CDN",
+    "cartridges": {
+      "toner": [
+        "TN-243BK",
+        "TN-243C",
+        "TN-243M",
+        "TN-243Y",
+        "TN-247BK",
+        "TN-247C",
+        "TN-247M",
+        "TN-247Y"
+      ],
+      "drum": [
+        "DR-243CL"
+      ]
+    }
+  },
+  {
+    "brand": "Brother",
+    "device": "Brother MFC-L3750CDW",
+    "cartridges": {
+      "toner": [
+        "TN-243BK",
+        "TN-243C",
+        "TN-243M",
+        "TN-243Y",
+        "TN-247BK",
+        "TN-247C",
+        "TN-247M",
+        "TN-247Y"
+      ],
+      "drum": [
+        "DR-243CL"
+      ]
+    }
+  },
+  {
+    "brand": "Brother",
+    "device": "Brother MFC-L3770CDW",
+    "cartridges": {
+      "toner": [
+        "TN-243BK",
+        "TN-243C",
+        "TN-243M",
+        "TN-243Y",
+        "TN-247BK",
+        "TN-247C",
+        "TN-247M",
+        "TN-247Y"
+      ],
+      "drum": [
+        "DR-243CL"
+      ]
+    }
+  },
+  {
+    "brand": "Canon",
+    "device": "Canon PIXMA iP2850",
+    "cartridges": {
+      "ink": [
+        "PG-545",
+        "PG-545XL",
+        "CL-546",
+        "CL-546XL"
+      ]
+    }
+  },
+  {
+    "brand": "Canon",
+    "device": "Canon PIXMA MG2450",
+    "cartridges": {
+      "ink": [
+        "PG-545",
+        "PG-545XL",
+        "CL-546",
+        "CL-546XL"
+      ]
+    }
+  },
+  {
+    "brand": "Canon",
+    "device": "Canon PIXMA MG2550S",
+    "cartridges": {
+      "ink": [
+        "PG-545",
+        "PG-545XL",
+        "CL-546",
+        "CL-546XL"
+      ]
+    }
+  },
+  {
+    "brand": "Canon",
+    "device": "Canon PIXMA MG2950",
+    "cartridges": {
+      "ink": [
+        "PG-545",
+        "PG-545XL",
+        "CL-546",
+        "CL-546XL"
+      ]
+    }
+  },
+  {
+    "brand": "Canon",
+    "device": "Canon PIXMA MG3050",
+    "cartridges": {
+      "ink": [
+        "PG-545",
+        "PG-545XL",
+        "CL-546",
+        "CL-546XL"
+      ]
+    }
+  },
+  {
+    "brand": "Canon",
+    "device": "Canon PIXMA TS3150",
+    "cartridges": {
+      "ink": [
+        "PG-545",
+        "PG-545XL",
+        "CL-546",
+        "CL-546XL"
+      ]
+    }
+  },
+  {
+    "brand": "Canon",
+    "device": "Canon PIXMA TS3350",
+    "cartridges": {
+      "ink": [
+        "PG-545",
+        "PG-545XL",
+        "CL-546",
+        "CL-546XL"
+      ]
+    }
+  },
+  {
+    "brand": "Canon",
+    "device": "Canon PIXMA TR4550",
+    "cartridges": {
+      "ink": [
+        "PG-545",
+        "PG-545XL",
+        "CL-546",
+        "CL-546XL"
+      ]
+    }
+  },
+  {
+    "brand": "Canon",
+    "device": "Canon PIXMA TR4650",
+    "cartridges": {
+      "ink": [
+        "PG-545",
+        "PG-545XL",
+        "CL-546",
+        "CL-546XL"
+      ]
+    }
+  },
+  {
+    "brand": "Epson",
+    "device": "Epson L110",
+    "cartridges": {
+      "ink": [
+        "T6641",
+        "T6642",
+        "T6643",
+        "T6644"
+      ]
+    }
+  },
+  {
+    "brand": "Epson",
+    "device": "Epson L210",
+    "cartridges": {
+      "ink": [
+        "T6641",
+        "T6642",
+        "T6643",
+        "T6644"
+      ]
+    }
+  },
+  {
+    "brand": "Epson",
+    "device": "Epson L300",
+    "cartridges": {
+      "ink": [
+        "T6641",
+        "T6642",
+        "T6643",
+        "T6644"
+      ]
+    }
+  },
+  {
+    "brand": "Epson",
+    "device": "Epson L355",
+    "cartridges": {
+      "ink": [
+        "T6641",
+        "T6642",
+        "T6643",
+        "T6644"
+      ]
+    }
+  },
+  {
+    "brand": "Epson",
+    "device": "Epson L365",
+    "cartridges": {
+      "ink": [
+        "T6641",
+        "T6642",
+        "T6643",
+        "T6644"
+      ]
+    }
+  },
+  {
+    "brand": "Epson",
+    "device": "Epson L382",
+    "cartridges": {
+      "ink": [
+        "T6641",
+        "T6642",
+        "T6643",
+        "T6644"
+      ]
+    }
+  },
+  {
+    "brand": "Epson",
+    "device": "Epson L555",
+    "cartridges": {
+      "ink": [
+        "T6641",
+        "T6642",
+        "T6643",
+        "T6644"
+      ]
+    }
+  },
+  {
+    "brand": "Epson",
+    "device": "Epson L565",
+    "cartridges": {
+      "ink": [
+        "T6641",
+        "T6642",
+        "T6643",
+        "T6644"
+      ]
+    }
+  },
+  {
+    "brand": "HP",
+    "device": "HP LaserJet Pro M404n",
+    "cartridges": {
+      "toner": [
+        "CF259A",
+        "CF259X"
+      ]
+    }
+  },
+  {
+    "brand": "HP",
+    "device": "HP LaserJet Pro M404dn",
+    "cartridges": {
+      "toner": [
+        "CF259A",
+        "CF259X"
+      ]
+    }
+  },
+  {
+    "brand": "HP",
+    "device": "HP LaserJet Pro M404dw",
+    "cartridges": {
+      "toner": [
+        "CF259A",
+        "CF259X"
+      ]
+    }
+  },
+  {
+    "brand": "HP",
+    "device": "HP LaserJet Pro MFP M428dw",
+    "cartridges": {
+      "toner": [
+        "CF259A",
+        "CF259X"
+      ]
+    }
+  },
+  {
+    "brand": "HP",
+    "device": "HP LaserJet Pro MFP M428fdn",
+    "cartridges": {
+      "toner": [
+        "CF259A",
+        "CF259X"
+      ]
+    }
+  },
+  {
+    "brand": "HP",
+    "device": "HP LaserJet Pro MFP M428fdw",
+    "cartridges": {
+      "toner": [
+        "CF259A",
+        "CF259X"
+      ]
+    }
+  },
+  {
+    "brand": "HP",
+    "device": "HP LaserJet Pro M15a",
+    "cartridges": {
+      "toner": [
+        "CF244A"
+      ]
+    }
+  },
+  {
+    "brand": "HP",
+    "device": "HP LaserJet Pro M15w",
+    "cartridges": {
+      "toner": [
+        "CF244A"
+      ]
+    }
+  },
+  {
+    "brand": "HP",
+    "device": "HP LaserJet Pro MFP M28a",
+    "cartridges": {
+      "toner": [
+        "CF244A"
+      ]
+    }
+  },
+  {
+    "brand": "HP",
+    "device": "HP LaserJet Pro MFP M28w",
+    "cartridges": {
+      "toner": [
+        "CF244A"
+      ]
+    }
+  },
+  {
+    "brand": "Kyocera",
+    "device": "Kyocera ECOSYS P2040dn",
+    "cartridges": {
+      "toner": [
+        "TK-1160"
+      ]
+    }
+  },
+  {
+    "brand": "Kyocera",
+    "device": "Kyocera ECOSYS P2040dw",
+    "cartridges": {
+      "toner": [
+        "TK-1160"
+      ]
+    }
+  },
+  {
+    "brand": "Kyocera",
+    "device": "Kyocera ECOSYS M2040dn",
+    "cartridges": {
+      "toner": [
+        "TK-1170"
+      ]
+    }
+  },
+  {
+    "brand": "Kyocera",
+    "device": "Kyocera ECOSYS M2540dn",
+    "cartridges": {
+      "toner": [
+        "TK-1170"
+      ]
+    }
+  },
+  {
+    "brand": "Kyocera",
+    "device": "Kyocera ECOSYS M2640idw",
+    "cartridges": {
+      "toner": [
+        "TK-1170"
+      ]
+    }
+  },
+  {
+    "brand": "Northdesk",
+    "device": "Zszywacz do 25 kartek",
+    "deviceKind": "stapler",
+    "sku": "DSK-STP-25",
+    "cartridges": {
+      "staples": [
+        "24/6",
+        "26/6"
+      ]
+    }
+  },
+  {
+    "brand": "Northdesk",
+    "device": "Laminator A4",
+    "deviceKind": "laminator",
+    "sku": "EQP-LAM-A4",
+    "cartridges": {
+      "pouches": [
+        "A4 80 mic",
+        "A4 100 mic",
+        "A4 125 mic"
+      ]
+    }
+  },
+  {
+    "brand": "Northdesk",
+    "device": "Bindownica grzbietowa A4",
+    "deviceKind": "binding_machine",
+    "sku": "EQP-BND-CMB",
+    "cartridges": {
+      "binding_combs": [
+        "grzbiety A4 21 ringów"
+      ]
+    }
+  },
+  {
+    "brand": "Northdesk",
+    "device": "Drukarka etykiet, termiczna",
+    "deviceKind": "label_printer",
+    "sku": "EQP-LBL-TH",
+    "cartridges": {
+      "labels": [
+        "etykiety termiczne w rolce"
+      ]
+    }
+  }
+]

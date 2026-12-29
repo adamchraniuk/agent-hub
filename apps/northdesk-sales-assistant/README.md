@@ -1,0 +1,71 @@
+# Northdesk sales assistant
+
+An AI ordering assistant for a B2B office-supplies wholesaler. Customers write in Polish to find products, check stock, prices and delivery dates, and send order requests that staff then confirm.
+
+"Northdesk", its customers, orders and conversations are fictional.
+
+![The chat after an order request was sent](docs/images/chat.png)
+
+## What is interesting here
+
+- **Business rules live in code, not in the prompt.** Tools calculate prices, VAT, stock and dates. The model talks to the customer and picks the tools.
+- **Nothing is sent without the customer.** An order request needs a click on a confirmation card. Before the card appears, code checks the call against what the customer really wrote: address, e-mail, quantities, company.
+- **Customer data needs proof.** Past orders are shown only for the account whose registered e-mail the customer gave.
+- **Quality is measured.** There are 106 test scenarios, 103 of them played as conversations against the real model, and a judge model checks recorded chats against 19 written rules. A person can overrule the judge, and the app shows how often the two agree.
+- **Model faults are handled in code.** Examples: an empty answer is asked for again, a made-up outage is not shown (on a Claude subscription), and add-ons are always looked up after an order.
+
+Latest full run: **200 of 206 plays passed** on Claude Haiku, two plays per scenario. The scenarios were also used to improve the assistant, so this is a regression score, not a measure on unseen conversations.
+
+## Views
+
+| Quality: a judge checks chats against the rules | Flow: replay of a saved chat |
+|---|---|
+| ![Quality](docs/images/quality.png) | ![Flow](docs/images/flow.png) |
+
+| Back office: staff accept or reject requests | Scenarios: test conversations are edited and run |
+|---|---|
+| ![Back office](docs/images/back-office.png) | ![Scenarios](docs/images/scenarios.png) |
+
+## Run
+
+You need [Bun](https://bun.sh).
+
+```sh
+bun install
+cp .env.example .env   # choose a model, see below
+bun run dev            # panel on http://localhost:5176, API on :3006
+```
+
+Pick one way to run the chat in `.env`:
+
+| Option | `CHAT_MODEL` | What you need |
+|---|---|---|
+| Your Claude subscription | `claude-code:haiku` (or `sonnet`, `opus`) | [Claude Code](https://code.claude.com) installed and logged in; no API key |
+| Google | `google:gemini-3.5-flash-lite` | `GOOGLE_GENERATIVE_AI_API_KEY` |
+| Anthropic | `anthropic:claude-haiku-5-5` | `ANTHROPIC_API_KEY` |
+| OpenAI | `openai:<model id>` | `OPENAI_API_KEY` |
+| xAI | `xai:grok-4.7` | `XAI_API_KEY` |
+
+The subscription option is for your own local use and counts towards your plan's limits. An app that serves other people needs an API key.
+
+Without a model, everything except the chat and the judges works.
+
+This is a local demo: the back office has no login, so do not put it on the internet as it is.
+
+## Test
+
+```sh
+bun test               # unit and integration tests, no model needed
+bun run scenarios      # tool checks of the scenarios, no model needed
+bun run eval:agent     # plays every scenario on CHAT_MODEL; uses its quota
+```
+
+## More
+
+[Reference](docs/REFERENCE.md): tools, rules, scenarios, evaluations and limits.
+
+Stack: Bun, TypeScript, NestJS, Vercel AI SDK, Vue 3, SQLite.
+
+## License
+
+[MIT](LICENSE)

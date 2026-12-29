@@ -1,0 +1,454 @@
+[
+  {
+    "sku": "PAP-A4-080",
+    "onHand": 120,
+    "reserved": 180,
+    "lastCountedAt": "2026-11-30",
+    "restock": {
+      "date": "2026-12-17",
+      "quantity": 1200
+    }
+  },
+  {
+    "sku": "PAP-A4-090",
+    "onHand": 0,
+    "reserved": 0,
+    "lastCountedAt": "2026-10-26",
+    "restock": {
+      "date": "2026-12-18",
+      "quantity": 400
+    }
+  },
+  {
+    "sku": "PAP-A4-R80",
+    "onHand": 700,
+    "reserved": 93,
+    "lastCountedAt": "2026-11-09",
+    "restock": {
+      "date": "2027-01-06",
+      "quantity": 200
+    }
+  },
+  {
+    "sku": "PAP-A3-080",
+    "onHand": 526,
+    "reserved": 48,
+    "lastCountedAt": "2026-10-07"
+  },
+  {
+    "sku": "PAP-A4-160",
+    "onHand": 111,
+    "reserved": 3,
+    "lastCountedAt": "2026-10-26"
+  },
+  {
+    "sku": "PAP-A4-COL",
+    "onHand": 81,
+    "reserved": 0,
+    "lastCountedAt": "2026-10-11"
+  },
+  {
+    "sku": "PAP-A4-PHO",
+    "onHand": 430,
+    "reserved": 110,
+    "lastCountedAt": "2026-11-30",
+    "restock": {
+      "date": "2027-01-02",
+      "quantity": 400
+    }
+  },
+  {
+    "sku": "PAP-NB-A5",
+    "onHand": 414,
+    "reserved": 8,
+    "lastCountedAt": "2026-11-07"
+  },
+  {
+    "sku": "PAP-NB-A4",
+    "onHand": 401,
+    "reserved": 0,
+    "lastCountedAt": "2026-10-12"
+  },
+  {
+    "sku": "PAP-STK-76",
+    "onHand": 594,
+    "reserved": 167,
+    "lastCountedAt": "2026-11-01"
+  },
+  {
+    "sku": "PAP-FLP-20",
+    "onHand": 368,
+    "reserved": 84,
+    "lastCountedAt": "2026-10-12"
+  },
+  {
+    "sku": "WRI-BP-BLU",
+    "onHand": 77,
+    "reserved": 4,
+    "lastCountedAt": "2026-12-07"
+  },
+  {
+    "sku": "WRI-BP-BLK",
+    "onHand": 446,
+    "reserved": 4,
+    "lastCountedAt": "2026-12-04"
+  },
+  {
+    "sku": "WRI-GEL-BLU",
+    "onHand": 0,
+    "reserved": 0,
+    "lastCountedAt": "2026-10-30"
+  },
+  {
+    "sku": "WRI-PCL-HB",
+    "onHand": 493,
+    "reserved": 116,
+    "lastCountedAt": "2026-11-07"
+  },
+  {
+    "sku": "WRI-MP-05",
+    "onHand": 233,
+    "reserved": 58,
+    "lastCountedAt": "2026-11-04",
+    "restock": {
+      "date": "2026-12-18",
+      "quantity": 600
+    }
+  },
+  {
+    "sku": "WRI-HL-YEL",
+    "onHand": 248,
+    "reserved": 0,
+    "lastCountedAt": "2026-10-05"
+  },
+  {
+    "sku": "WRI-HL-MIX",
+    "onHand": 343,
+    "reserved": 0,
+    "lastCountedAt": "2026-10-04"
+  },
+  {
+    "sku": "WRI-PM-BLK",
+    "onHand": 596,
+    "reserved": 0,
+    "lastCountedAt": "2026-11-06"
+  },
+  {
+    "sku": "WRI-WB-MIX",
+    "onHand": 445,
+    "reserved": 94,
+    "lastCountedAt": "2026-11-30"
+  },
+  {
+    "sku": "WRI-COR-TP",
+    "onHand": 160,
+    "reserved": 35,
+    "lastCountedAt": "2026-10-03"
+  },
+  {
+    "sku": "FIL-LA-A475",
+    "onHand": 274,
+    "reserved": 0,
+    "lastCountedAt": "2026-12-07"
+  },
+  {
+    "sku": "FIL-LA-A450",
+    "onHand": 443,
+    "reserved": 62,
+    "lastCountedAt": "2026-10-26"
+  },
+  {
+    "sku": "FIL-RB-A4",
+    "onHand": 262,
+    "reserved": 7,
+    "lastCountedAt": "2026-12-10"
+  },
+  {
+    "sku": "FIL-PP-100",
+    "onHand": 350,
+    "reserved": 0,
+    "lastCountedAt": "2026-10-15"
+  },
+  {
+    "sku": "FIL-SF-A4",
+    "onHand": 5,
+    "reserved": 2,
+    "lastCountedAt": "2026-11-27"
+  },
+  {
+    "sku": "FIL-DV-A4",
+    "onHand": 380,
+    "reserved": 34,
+    "lastCountedAt": "2026-10-11"
+  },
+  {
+    "sku": "FIL-AB-080",
+    "onHand": 382,
+    "reserved": 104,
+    "lastCountedAt": "2026-10-26",
+    "restock": {
+      "date": "2026-12-26",
+      "quantity": 500
+    }
+  },
+  {
+    "sku": "FIL-CF-A4",
+    "onHand": 768,
+    "reserved": 0,
+    "lastCountedAt": "2026-11-12"
+  },
+  {
+    "sku": "FIL-DW-A4",
+    "onHand": 82,
+    "reserved": 0,
+    "lastCountedAt": "2026-11-18",
+    "restock": {
+      "date": "2026-12-25",
+      "quantity": 400
+    }
+  },
+  {
+    "sku": "TON-LJ-BLK",
+    "onHand": 14,
+    "reserved": 4,
+    "lastCountedAt": "2026-11-09"
+  },
+  {
+    "sku": "TON-LJ-BLX",
+    "onHand": 3,
+    "reserved": 1,
+    "lastCountedAt": "2026-11-02"
+  },
+  {
+    "sku": "TON-LJ-CYN",
+    "onHand": 0,
+    "reserved": 0,
+    "lastCountedAt": "2026-10-24",
+    "restock": {
+      "date": "2026-12-22",
+      "quantity": 30
+    }
+  },
+  {
+    "sku": "TON-LJ-MAG",
+    "onHand": 4,
+    "reserved": 6,
+    "lastCountedAt": "2026-10-20",
+    "restock": {
+      "date": "2026-12-22",
+      "quantity": 30
+    }
+  },
+  {
+    "sku": "TON-LJ-YEL",
+    "onHand": 32,
+    "reserved": 8,
+    "lastCountedAt": "2026-11-04"
+  },
+  {
+    "sku": "TON-DR-STD",
+    "onHand": 38,
+    "reserved": 0,
+    "lastCountedAt": "2026-10-11",
+    "restock": {
+      "date": "2026-12-28",
+      "quantity": 30
+    }
+  },
+  {
+    "sku": "INK-IJ-BLK",
+    "onHand": 94,
+    "reserved": 12,
+    "lastCountedAt": "2026-10-19"
+  },
+  {
+    "sku": "INK-IJ-COL",
+    "onHand": 131,
+    "reserved": 6,
+    "lastCountedAt": "2026-11-20",
+    "restock": {
+      "date": "2027-01-03",
+      "quantity": 250
+    }
+  },
+  {
+    "sku": "INK-BT-BLK",
+    "onHand": 362,
+    "reserved": 0,
+    "lastCountedAt": "2026-10-11"
+  },
+  {
+    "sku": "ENV-C6-WHT",
+    "onHand": 672,
+    "reserved": 38,
+    "lastCountedAt": "2026-11-18"
+  },
+  {
+    "sku": "ENV-DL-WHT",
+    "onHand": 780,
+    "reserved": 71,
+    "lastCountedAt": "2026-11-27",
+    "restock": {
+      "date": "2026-12-18",
+      "quantity": 350
+    }
+  },
+  {
+    "sku": "ENV-DL-WIN",
+    "onHand": 167,
+    "reserved": 12,
+    "lastCountedAt": "2026-10-25"
+  },
+  {
+    "sku": "ENV-C5-WHT",
+    "onHand": 0,
+    "reserved": 0,
+    "lastCountedAt": "2026-12-12",
+    "restock": {
+      "date": "2027-01-08",
+      "quantity": 120
+    }
+  },
+  {
+    "sku": "ENV-C4-BRN",
+    "onHand": 64,
+    "reserved": 6,
+    "lastCountedAt": "2026-08-20"
+  },
+  {
+    "sku": "ENV-BUB-A4",
+    "onHand": 53,
+    "reserved": 9,
+    "lastCountedAt": "2026-10-14"
+  },
+  {
+    "sku": "ENV-BOX-M",
+    "onHand": 655,
+    "reserved": 161,
+    "lastCountedAt": "2026-11-13"
+  },
+  {
+    "sku": "ENV-TAPE-48",
+    "onHand": 147,
+    "reserved": 1,
+    "lastCountedAt": "2026-11-30"
+  },
+  {
+    "sku": "ENV-LBL-A4",
+    "onHand": 711,
+    "reserved": 126,
+    "lastCountedAt": "2026-12-07",
+    "restock": {
+      "date": "2026-12-19",
+      "quantity": 450
+    }
+  },
+  {
+    "sku": "DSK-STP-25",
+    "onHand": 107,
+    "reserved": 0,
+    "lastCountedAt": "2026-11-20"
+  },
+  {
+    "sku": "DSK-STA-246",
+    "onHand": 14,
+    "reserved": 30,
+    "lastCountedAt": "2026-10-07"
+  },
+  {
+    "sku": "DSK-PCH-30",
+    "onHand": 262,
+    "reserved": 73,
+    "lastCountedAt": "2026-11-05"
+  },
+  {
+    "sku": "DSK-CLP-33",
+    "onHand": 609,
+    "reserved": 0,
+    "lastCountedAt": "2026-12-09"
+  },
+  {
+    "sku": "DSK-BND-32",
+    "onHand": 774,
+    "reserved": 113,
+    "lastCountedAt": "2026-12-04"
+  },
+  {
+    "sku": "DSK-TPD-19",
+    "onHand": 427,
+    "reserved": 0,
+    "lastCountedAt": "2026-11-10"
+  },
+  {
+    "sku": "DSK-TAP-19",
+    "onHand": 177,
+    "reserved": 34,
+    "lastCountedAt": "2026-11-28"
+  },
+  {
+    "sku": "DSK-SCS-21",
+    "onHand": 767,
+    "reserved": 55,
+    "lastCountedAt": "2026-10-11"
+  },
+  {
+    "sku": "DSK-ORG-MSH",
+    "onHand": 760,
+    "reserved": 0,
+    "lastCountedAt": "2026-10-14"
+  },
+  {
+    "sku": "DSK-TRY-A4",
+    "onHand": 210,
+    "reserved": 24,
+    "lastCountedAt": "2026-09-01"
+  },
+  {
+    "sku": "EQP-SHR-CC",
+    "onHand": 2,
+    "reserved": 0,
+    "lastCountedAt": "2026-11-17"
+  },
+  {
+    "sku": "EQP-LAM-A4",
+    "onHand": 14,
+    "reserved": 0,
+    "lastCountedAt": "2026-11-12"
+  },
+  {
+    "sku": "EQP-LMP-A4",
+    "onHand": 231,
+    "reserved": 3,
+    "lastCountedAt": "2026-11-10"
+  },
+  {
+    "sku": "EQP-CAL-12",
+    "onHand": 53,
+    "reserved": 0,
+    "lastCountedAt": "2026-12-09"
+  },
+  {
+    "sku": "EQP-LBL-TH",
+    "onHand": 15,
+    "reserved": 3,
+    "lastCountedAt": "2026-10-26"
+  },
+  {
+    "sku": "EQP-WB-9060",
+    "onHand": 17,
+    "reserved": 0,
+    "lastCountedAt": "2026-07-03"
+  },
+  {
+    "sku": "EQP-BND-CMB",
+    "onHand": 0,
+    "reserved": 0,
+    "lastCountedAt": "2026-10-27"
+  },
+  {
+    "sku": "EQP-TRM-A4",
+    "onHand": 30,
+    "reserved": 9,
+    "lastCountedAt": "2026-10-02"
+  }
+]
