@@ -1,0 +1,314 @@
+import { readFile } from "node:fs/promises";
+import { expect, type Page, test } from "@playwright/test";
+
+const AGENTS = "http://127.0.0.1:3042";
+const stats = async (page: Page) => (await page.request.get(`${AGENTS}/stats`)).json();
+const say = async (page: Page, text: string) => {
+  await expect(page.getByRole("button", { name: "Wyślij" })).toBeVisible();
+  await page.getByLabel("Wiadomość").fill(text);
+  await page.getByLabel("Wiadomość").press("Enter");
+};
+const answers = (page: Page, agent: string) => page.getByRole("article", { name: agent });
+let problems: string[] = [];
+
+test.beforeEach(async ({ page }) => {
+  await page.request.get(`${AGENTS}/reset`);
+  problems = [];
+  page.on("pageerror", (e) => problems.push(e.message));
+  page.on("console", (m) => { if (m.type() === "error" && !m.text().includes("Failed to load resource")) problems.push(m.text()); });
+  await page.goto("/");
+});
+test.afterEach(() => expect(problems).toEqual([]));
+
+test("one conversation goes through three agents and survives a reload", async ({ page }) => {
+  await say(page, "Potrzebuję 30 ryz papieru A4");
+  await expect(answers(page, "Zamówienia z hurtowni").getByRole("region", { name: "Dostępność" })).toBeVisible();
+  await say(page, "Komputer do gier do 9000 zł");
+  await expect(page.getByTestId("build")).toHaveCount(2);
+  await page.getByRole("button", { name: "Zmieniaj ten zestaw" }).click();
+  await say(page, "Zrób to ciszej");
+  await expect(page.getByText(/Zmieniłem jeden zestaw|nie zmienił żadnej części/)).toBeVisible();
+  expect((await stats(page)).bodies.at(-1).body.selected).toBe("Cichy i z zapasem");
+  await say(page, "Pokaż działkę 206101_1.0002.506/19");
+  await expect(page.frameLocator("iframe").getByRole("heading")).toHaveText("Edytor 206101_1.0002.506/19");
+  await page.reload();
+  await expect(page.getByRole("article")).toHaveCount(8);
+  await expect(page.getByRole("complementary", { name: "Panel działki" })).toBeVisible();
+});
+
+test("a text is corrected on a card, and the graph of the run comes from the agent", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await say(page, "Popraw błędy: Wczoraj poszłem do sklepu po 2 chleby i masło");
+  const card = page.getByRole("region", { name: "Poprawiony tekst" });
+  await expect(card).toContainText("Wczoraj poszedłem do sklepu");
+  await expect(card.locator("del")).toHaveText("poszłem");
+  await card.getByRole("button", { name: "Kopiuj" }).click();
+  await expect(card.getByRole("button", { name: "Skopiowane" })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("Wczoraj poszedłem do sklepu po 2 chleby i masło");
+  await page.getByRole("link", { name: "Przebieg", exact: true }).click();
+  await page.getByRole("link", { name: "Pokaż na grafie" }).click();
+  await page.getByRole("button", { name: /^Poprawianie / }).click();
+  await expect(page.locator(".node.walked").first()).toBeVisible();
+});
+
+test("an order is sent only after the confirmation on the card", async ({ page }) => {
+  await say(page, "Zamawiam ten papier");
+  await page.getByRole("button", { name: "Anuluj" }).click();
+  await expect(page.getByText("nic nie zostało wysłane")).toBeVisible();
+  expect((await stats(page)).orders).toBe(0);
+  await say(page, "Jednak zamawiam");
+  await page.getByRole("button", { name: "Potwierdzam" }).click();
+  await expect(page.getByRole("region", { name: /Prośba o zamówienie OR-/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Potwierdzam" })).toHaveCount(0);
+  expect((await stats(page)).orders).toBe(1);
+});
+
+test("the plot editor in the panel knows when the agent works and says which layout is open", async ({ page }) => {
+  await say(page, "Pokaż działkę 206101_1.0002.506/19");
+  const panel = page.getByRole("complementary", { name: "Panel działki" });
+  const editor = page.frameLocator("iframe");
+  await page.evaluate(() => { const heard: unknown[] = []; Object.assign(window, { heard }); addEventListener("message", (e) => heard.push(e.data.variant)); });
+  await expect(editor.locator("#version")).not.toBeEmpty();
+  const version = await editor.locator("#version").textContent();
+  await say(page, "Odczytaj plan działki");
+  await expect(page.getByText("Odczytałem parametry planu")).toBeVisible();
+  await expect(editor.locator("#version")).not.toHaveText(version!);
+  await page.request.get(`${AGENTS}/parcel/confirm`);
+  await page.getByRole("button", { name: "Ułóż warianty" }).click();
+  await expect(page.getByText("Gotowe warianty")).toBeVisible();
+  await editor.getByRole("button", { name: "Wariant 2" }).click();
+  // The frame is another process, so its message arrives a moment after the click.
+  await expect.poll(() => page.evaluate(() => (window as unknown as { heard: unknown[] }).heard.at(-1))).toBe(1);
+  await say(page, "Przesuń taras wolno");
+  await expect(editor.getByRole("status")).toHaveText("Agent pracuje");
+  await expect.poll(async () => (await stats(page)).bodies.at(-1).body).toMatchObject({ text: "Przesuń taras wolno", selected: 1 });
+  await page.getByRole("button", { name: /^Zatrzymaj/ }).click();
+  await expect(editor.getByRole("status")).toBeEmpty();
+  await expect.poll(async () => (await stats(page)).aborted).toBe(1);
+  await panel.getByRole("button", { name: "Zamknij panel" }).click();
+  await page.getByRole("button", { name: "Otwórz panel" }).first().click();
+  await expect(editor.getByRole("heading")).toBeVisible();
+});
+
+test("Stop ends the agent's work, and the run is saved as stopped", async ({ page }) => {
+  await say(page, "papier wolno");
+  await expect.poll(async () => (await stats(page)).bodies.length).toBe(1);
+  await page.getByRole("button", { name: /^Zatrzymaj/ }).click();
+  await expect.poll(async () => (await stats(page)).aborted).toBe(1);
+  await expect(page.getByText("Zatrzymane. Ta odpowiedź może być niepełna.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Zatrzymane. Ta odpowiedź może być niepełna.")).toBeVisible();
+  await say(page, "Potrzebuję papieru");
+  await expect(page.getByRole("region", { name: "Dostępność" })).toBeVisible();
+  await page.goto("/runs");
+  await expect(page.getByRole("row").nth(2)).toContainText("zatrzymane");
+});
+
+test("the agent goes on after the page is closed, and the page shows its work again", async ({ page }) => {
+  await say(page, "papier wolno");
+  await expect.poll(async () => (await stats(page)).bodies.length).toBe(1);
+  await page.goto("/runs");
+  await expect(page.getByRole("row").nth(1)).toContainText("w toku");
+  expect((await stats(page)).aborted).toBe(0);
+  await page.goto("/");
+  await page.getByRole("button", { name: /^papier wolno agent pracuje/ }).click();
+  await expect(page.getByRole("status")).toContainText("agent pracuje");
+  await page.getByRole("button", { name: /^Zatrzymaj/ }).click();
+  await expect(page.getByText("Zatrzymane. Ta odpowiedź może być niepełna.")).toBeVisible();
+  await expect(page.getByRole("article")).toHaveCount(2);
+});
+
+test("two matters in one message: two blocks, each with its own Stop, and writing goes on", async ({ page }) => {
+  await say(page, "Zamów papier wolno i złóż komputer do gier do 9000 zł");
+  await expect(page.getByRole("article")).toHaveCount(3);
+  await expect(page.getByRole("article").nth(1)).toHaveAccessibleName("Zamówienia z hurtowni");
+  await expect(page.getByRole("article").nth(1)).toContainText("Sprawa: „Zamów papier wolno”");
+  await expect(answers(page, "Składanie komputera").getByTestId("build")).toHaveCount(2);
+  await expect(answers(page, "Zamówienia z hurtowni").getByRole("status")).toContainText("agent pracuje");
+  await say(page, "A macie toner?");
+  await expect(page.getByRole("article").nth(4).getByRole("status")).toContainText("Czeka, aż ten agent skończy");
+  await page.getByRole("button", { name: /^Zatrzymaj/ }).first().click();
+  await expect(page.getByRole("article").nth(1)).toContainText("Zatrzymane.");
+  await expect(page.getByRole("article").nth(4)).toContainText("Mamy ten papier");
+  await expect(page.getByRole("status")).toHaveCount(0);
+});
+
+test("a card waits for a decision while another agent works, and its own agent asks for the decision first", async ({ page }) => {
+  await say(page, "Zamawiam ten papier");
+  await expect(page.getByRole("button", { name: "Potwierdzam" })).toBeVisible();
+  await say(page, "Komputer do gier do 9000 zł");
+  await expect(page.getByTestId("build")).toHaveCount(2);
+  await say(page, "Jeszcze toner do drukarki");
+  await expect(page.getByRole("article").last()).toContainText("czeka na Twoją decyzję");
+  await page.getByRole("button", { name: "Potwierdzam" }).click();
+  await expect(page.getByRole("region", { name: /Prośba o zamówienie OR-/ })).toBeVisible();
+  await page.getByRole("button", { name: "Wyślij ponownie" }).click();
+  await expect(page.getByRole("article").last()).toContainText("Mamy ten papier");
+  expect((await stats(page)).orders).toBe(1);
+});
+
+test("a confirmation stopped halfway is not sent again by itself", async ({ page }) => {
+  await say(page, "Zamawiam ten papier wolno");
+  await page.getByRole("button", { name: "Potwierdzam" }).click();
+  await expect.poll(async () => (await stats(page)).orders).toBe(1);
+  await page.reload();
+  await expect(answers(page, "Zamówienia z hurtowni")).toContainText("Zamówienie…");
+  await page.getByRole("button", { name: /^Zatrzymaj/ }).click();
+  await expect(page.getByText("Zatrzymane.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Zatrzymane.")).toBeVisible();
+  await page.waitForTimeout(500);
+  expect((await stats(page)).orders).toBe(1);
+});
+
+test("the hub answers for itself: its services, and a button that goes straight to the right agent", async ({ page }) => {
+  await say(page, "Witaj, jakie usługi oferujesz?");
+  const hub = answers(page, "Hub");
+  await expect(hub).toContainText("dobiera części do komputera");
+  await expect(hub).not.toContainText("nikt");
+  await hub.getByRole("button", { name: "Potrzebuję 30 ryz papieru A4" }).click();
+  await expect(answers(page, "Zamówienia z hurtowni")).toBeVisible();
+  await hub.getByRole("button", { name: "Zła odpowiedź" }).click();
+  await page.getByLabel("Co było nie tak?").fill("za długo");
+  await page.getByRole("button", { name: "Dodaj do poprawy" }).click();
+  await page.goto("/evals");
+  const row = page.getByRole("region", { name: "Do poprawy" }).getByRole("listitem").filter({ hasText: "jakie usługi" });
+  await row.getByRole("button", { name: "Utwórz przypadek testowy" }).click();
+  await expect(row).toContainText("przypadek zapisany");
+  await row.getByRole("button", { name: "Poprawione" }).click();
+});
+
+test("no agent fits: the user hands the message over, marks the answer and opens the run", async ({ page }) => {
+  await say(page, "Jaka jest jutro pogoda?");
+  await expect(answers(page, "Hub")).toContainText("Tym nikt w zespole się nie zajmuje");
+  expect((await stats(page)).bodies).toHaveLength(0);
+  await answers(page, "Hub").getByText("Zły agent?").click();
+  await answers(page, "Hub").getByRole("button", { name: "Zamówienia z hurtowni" }).click();
+  await expect(answers(page, "Zamówienia z hurtowni")).toBeVisible();
+  await expect(answers(page, "Hub")).toHaveCount(0);
+  await page.getByRole("button", { name: "Zła odpowiedź" }).click();
+  await expect(page.getByRole("button", { name: "Zła odpowiedź" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("link", { name: "Przebieg", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("zła odpowiedź");
+  await page.getByRole("link", { name: "Pokaż na grafie" }).click();
+  await page.getByRole("button", { name: "Tool", exact: true }).click();
+  await expect(page.locator(".node.walked")).toHaveCount(2);
+});
+
+test("agents and scores", async ({ page }) => {
+  await page.goto("/agents");
+  await expect(page.getByRole("region", { name: "Składanie komputera" })).toContainText("działa");
+  await expect(page.getByRole("region", { name: "Tłumaczenie i korekta" })).toContainText("claude-code:haiku");
+  await page.goto("/evals");
+  await expect(page.getByRole("row", { name: /B-1/ })).toContainText("90%");
+});
+
+test("graphs: the recorded example plays to the end, and a box shows its links", async ({ page }) => {
+  await page.goto("/graphs");
+  await page.getByRole("button", { name: "Składanie komputera" }).click();
+  await expect(page.getByLabel("Rozmowa lub przebieg")).toBeVisible();
+  await page.getByLabel("Tempo").selectOption("2");
+  const steps = page.locator(".flow-steps button");
+  const count = await steps.count();
+  await steps.nth(count - 2).click();
+  await expect(page.locator(".flow-count")).toHaveText(`${count - 1} / ${count}`);
+  await page.getByRole("button", { name: "Odtwórz" }).click();
+  await expect(page.locator(".flow-count")).toHaveText(`${count} / ${count}`);
+  await expect(page.getByRole("button", { name: "Od nowa" })).toBeVisible();
+  await page.getByRole("button", { name: /^checkBuild/ }).click();
+  await expect(page.getByRole("region", { name: "checkBuild" })).toContainText("src/lib/rules.ts");
+});
+
+test("a bad answer: the reason goes to the list to fix, and one click makes a test case", async ({ page }) => {
+  await say(page, "Potrzebuję papieru");
+  await page.getByRole("button", { name: "Zła odpowiedź" }).click();
+  await page.getByLabel("Co było nie tak?").fill("nie podał ceny");
+  await page.getByRole("button", { name: "Dodaj do poprawy" }).click();
+  await expect(page.getByLabel("Co było nie tak?")).toHaveCount(0);
+  await page.goto("/evals");
+  const row = page.getByRole("region", { name: "Do poprawy" }).getByRole("listitem").filter({ hasText: "nie podał ceny" });
+  await row.getByRole("button", { name: "Utwórz przypadek testowy" }).click();
+  await expect(row).toContainText("przypadek zapisany");
+  await row.getByRole("button", { name: "Poprawione" }).click();
+  await expect(row).toHaveCount(0);
+  const cases = JSON.parse(await readFile("test-results/cases/northdesk.json", "utf8"));
+  expect(cases.at(-1)).toMatchObject({ text: "Potrzebuję papieru", wrong: "nie podał ceny" });
+});
+
+test("a plot is picked on the map in the panel, and later changed for another one", async ({ page }) => {
+  await say(page, "Zaprojektuj ogród na mojej działce");
+  const panel = page.getByRole("complementary", { name: "Panel działki" });
+  const editor = page.frameLocator("iframe");
+  await expect(panel.getByText("Wybierz działkę")).toBeVisible();
+  await expect(editor.getByRole("heading", { name: /^Mapa/ })).toBeVisible();
+  await expect(editor.locator("#version")).not.toBeEmpty();
+  await editor.getByRole("button", { name: "Wariant 1" }).click();
+  await expect(page.getByText("Działka 206101_1.0002.506/19: 1226 m²")).toBeVisible();
+  await expect(editor.getByRole("heading", { name: "Edytor 206101_1.0002.506/19" })).toBeVisible();
+  await panel.getByRole("button", { name: "Inna działka" }).click();
+  await expect(panel.getByText("Wybierz działkę")).toBeVisible();
+  await panel.getByRole("button", { name: "Zamknij panel" }).click();
+  await page.getByRole("button", { name: "Otwórz mapę" }).click();
+  await expect(panel).toBeVisible();
+});
+
+test("on a phone the list of conversations and the plot open over the chat", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await say(page, "Pokaż działkę 206101_1.0002.506/19");
+  await expect(page.getByRole("complementary", { name: "Panel działki" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Otwórz panel" }).click();
+  await expect(page.frameLocator("iframe").getByRole("heading")).toBeVisible();
+  await page.screenshot({ path: "test-results/phone-plot.png" });
+  await page.getByRole("button", { name: "Zamknij panel" }).click();
+  await page.getByRole("button", { name: "Nowa rozmowa" }).click();
+  await say(page, "Potrzebuję papieru");
+  await expect(page.getByRole("region", { name: "Dostępność" })).toBeVisible();
+  await page.getByRole("button", { name: "Zła odpowiedź" }).click();
+  await page.screenshot({ path: "test-results/phone-chat.png" });
+  await page.getByRole("button", { name: "Rozmowy", exact: true }).click();
+  await page.screenshot({ path: "test-results/phone-list.png" });
+  await page.getByRole("button", { name: /^Pokaż działkę/ }).first().click();
+  await expect(page.getByText("Działka 206101_1.0002.506/19: 1226 m²")).toBeVisible();
+  for (const path of ["/", "/runs", "/evals", "/graphs", "/agents", "/skills", "/skills/new"]) {
+    await page.goto(path);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+});
+
+test("a skill: written once, given to an agent, changed, restored and switched off", async ({ page }) => {
+  await page.getByRole("navigation", { name: "Główna" }).getByRole("link", { name: "Skille" }).click();
+  await page.getByRole("link", { name: "Nowy skill" }).click();
+  await expect(page.getByText("nie przyjmuje skilli")).toHaveCount(1);
+  await page.getByLabel("Nazwa").fill("Ceny z VAT");
+  await page.getByLabel("Kiedy używać").fill("Gdy podajesz cenę");
+  await page.getByLabel("Treść").fill("Podawaj też cenę brutto.");
+  await page.getByRole("button", { name: "Zapisz skill" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Ceny z VAT");
+  await expect(page.getByRole("button", { name: "Zapisz jako v2" })).toBeDisabled();
+
+  await page.goto("/");
+  await say(page, "Potrzebuję papieru");
+  await expect(answers(page, "Zamówienia z hurtowni").getByRole("region", { name: "Dostępność" })).toBeVisible();
+  expect((await stats(page)).bodies.at(-1).body.skills).toMatchObject([{ id: "ceny-z-vat", version: 1 }]);
+
+  await page.goto("/skills/ceny-z-vat");
+  await page.getByLabel("Treść").fill("Podawaj tylko cenę brutto.");
+  await page.getByLabel("Co się zmieniło").fill("bez netto");
+  await page.getByRole("button", { name: "Zapisz jako v2" }).click();
+  const history = page.getByRole("region", { name: "Historia wersji" }).getByRole("listitem");
+  await expect(history).toHaveCount(2);
+  await expect(history.first()).toContainText("bez netto");
+  await expect(history.last()).toContainText("odpowiedzi: 1");
+  await page.screenshot({ path: "test-results/skill.png" });
+  await history.last().getByRole("button", { name: "Przywróć" }).click();
+  await expect(history).toHaveCount(3);
+  await expect(page.getByLabel("Treść")).toHaveValue("Podawaj też cenę brutto.");
+  await page.getByLabel("Włączony").uncheck();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("wyłączony");
+  await page.goto("/skills");
+  await expect(page.getByRole("row", { name: /Ceny z VAT/ })).toContainText("v3");
+  await page.screenshot({ path: "test-results/skills.png" });
+
+  await page.goto("/runs");
+  await page.screenshot({ path: "test-results/runs.png" });
+});

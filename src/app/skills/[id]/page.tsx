@@ -1,0 +1,53 @@
+"use client";
+
+import Link from "next/link";
+import { use, useState } from "react";
+import { api, messageOf, useApi, when } from "@/components/api";
+import { SettingsFields, SkillForm, type SkillSettings, type SkillWords } from "@/components/SkillFields";
+import type { SkillVersion, SkillView } from "@/lib/contract";
+
+const uses = ({ used, bad }: SkillVersion) => (used ? `odpowiedzi: ${used}${bad ? `, w tym złych: ${bad}` : ""}` : "jeszcze nieużyta");
+
+export default function SkillPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
+  const url = `/api/skills/${encodeURIComponent(id)}`;
+  const { data: skill, error, reload, set } = useApi<SkillView>(url);
+  const [problem, setProblem] = useState("");
+  const [busy, setBusy] = useState(false);
+  const publish = async (text: SkillWords) => { await api(url, { method: "POST", body: { base: skill!.version, text } }); reload(); };
+  const act = async (work: () => Promise<unknown>) => {
+    setBusy(true);
+    setProblem("");
+    await work().catch((e) => { setProblem(messageOf(e)); reload(); });
+    setBusy(false);
+  };
+  const settings = (next: SkillSettings) => act(() => { set({ ...skill!, ...next }); return api(url, { method: "PATCH", body: next }); });
+  return (
+    <main className="stack">
+      <p><Link href="/skills">← Skille</Link></p>
+      {(problem || error) && <p className="problem" role="alert">{problem || error}</p>}
+      {skill && (
+        <>
+          <h1 className="heading">{skill.name}<span className="flag">v{skill.version}</span><span className={`flag ${skill.enabled ? "good" : ""}`}>{skill.enabled ? "włączony" : "wyłączony"}</span></h1>
+          <div className="skill">
+            <SkillForm key={skill.version} noted start={skill} action={`Zapisz jako v${skill.version + 1}`} onSave={publish} />
+            <div className="stack-inner">
+              <section className="panel" aria-label="Ustawienia"><h2>Ustawienia</h2><p className="quiet">Działają od razu i nie tworzą wersji.</p>
+                <SettingsFields value={{ enabled: skill.enabled, agents: skill.agents }} disabled={busy} onChange={(next) => void settings(next)} /></section>
+              <section className="panel" aria-label="Historia wersji"><h2>Historia wersji</h2>
+                <ol className="timeline versions">{skill.versions.map((v) => (
+                  <li key={v.version} className={v.version === skill.version ? "" : "past"}>
+                    <div><strong>v{v.version}{v.version === skill.version && " · obecna"}</strong><small>{when(v.createdAt)}</small></div>
+                    {v.note && <p>{v.note}</p>}
+                    <small>{uses(v)}</small>
+                    <details><summary>Pokaż treść</summary><p className="quiet">{v.name}. {v.description}</p><pre>{v.content}</pre></details>
+                    {v.version !== skill.version && <button type="button" disabled={busy} onClick={() => void act(() => publish({ name: v.name, description: v.description, content: v.content, note: `Przywrócona treść v${v.version}` }))}>Przywróć</button>}
+                  </li>
+                ))}</ol></section>
+            </div>
+          </div>
+        </>
+      )}
+    </main>
+  );
+}

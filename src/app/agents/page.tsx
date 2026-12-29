@@ -1,0 +1,35 @@
+"use client";
+
+import { useApi } from "@/components/api";
+import type { AgentStatus } from "@/lib/contract";
+
+interface Row extends AgentStatus {
+  id: string;
+  name: string;
+  url: string;
+  examples: string[];
+}
+
+const stateOf = (a: Row) => (!a.up ? ["bad", "nie działa"] : a.modelReady ? ["good", "działa"] : ["warn", "bez modelu"]);
+
+export default function AgentsPage() {
+  const { data, error, reload } = useApi<{ router: string; agents: Row[] }>("/api/agents");
+  return (
+    <main className="stack">
+      <header className="split"><h1>Agenci</h1><div className="tools">{data && <span className="quiet">Router: <code>{data.router}</code></span>}<button type="button" onClick={reload}>Odśwież</button></div></header>
+      {error && <p className="problem">{error}</p>}
+      {!data && !error && <p className="quiet">Pytam agentów o stan…</p>}
+      <div className="agents">{data?.agents.map((a) => {
+        const [tone, state] = stateOf(a);
+        return (
+          <section key={a.id} className={`panel agent-${a.id}`} aria-label={a.name}>
+            <header><span className="avatar" aria-hidden="true">{a.name[0]}</span><strong>{a.name}</strong><span className={`flag ${tone}`}>{state}</span></header>
+            {a.message && <p className="quiet">{a.message}</p>}
+            <dl className="facts"><dt>Projekt</dt><dd><code>{a.id}</code></dd><dt>Adres</dt><dd><code>{a.url}</code></dd>{a.model && <><dt>Model</dt><dd><code>{a.model}</code></dd></>}</dl>
+            {a.examples.length > 0 && <><h3>Przykłady</h3><ul className="plain">{a.examples.map((e) => <li key={e}>„{e}”</li>)}</ul></>}
+          </section>
+        );
+      })}</div>
+    </main>
+  );
+}

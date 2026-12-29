@@ -1,0 +1,114 @@
+import northdesk from "./recorded/northdesk.json";
+import parcel from "./recorded/parcel.json";
+import pc from "./recorded/pc.json";
+import writing from "./recorded/writing.json";
+
+type Chunk = Record<string, unknown> & { type: string };
+type Part = { type: string; state?: string; toolCallId?: string; text?: string; approval?: { id: string; approved?: boolean } };
+
+const ORDER = "call-order";
+const say = (text: string): Chunk[] => [{ type: "start-step" }, { type: "text-start", id: "t" }, { type: "text-delta", id: "t", delta: text }, { type: "text-end", id: "t" }, { type: "finish-step" }];
+
+/** The agents with recorded answers, so that tests need neither a model nor the real agents. */
+export function startFakeAgents(port = 0) {
+  const fresh = () => ({ orders: 0, aborted: 0, bodies: [] as { path: string; body: any }[], plan: "none" as "none" | "read" | "confirmed", layouts: false });
+  let stats = fresh();
+
+  const chat = (body: { messages: { role: string; parts: Part[] }[] }, signal: AbortSignal) => {
+    const last = body.messages.at(-1)!;
+    const text = last.role === "user" ? last.parts.map((p) => p.text ?? "").join(" ") : "";
+    const answered = last.parts.find((p) => p.state === "approval-responded");
+    let chunks: Chunk[];
+    if (answered) {
+      if (answered.approval?.approved) stats.orders++;
+      const said = JSON.stringify(body.messages);
+      if (/wolno/i.test(said)) chunks = [];
+      else      chunks = [answered.approval?.approved ? { type: "tool-output-available", toolCallId: ORDER, output: northdesk.requestOrder.output } : { type: "tool-output-denied", toolCallId: ORDER }, ...say(answered.approval?.approved ? "Prośba wysłana." : "Dobrze, nic nie wysyłam.")];
+    } else if (/zamawiam/i.test(text)) {
+      chunks = [{ type: "start-step" }, { type: "tool-input-available", toolCallId: ORDER, toolName: "requestOrder", input: northdesk.requestOrder.input }, { type: "tool-approval-request", approvalId: "approval-1", toolCallId: ORDER }, { type: "finish-step" }];
+    } else if (/wolno/i.test(text)) chunks = [];
+    else if (/awaria/i.test(text)) chunks = [{ type: "error", errorText: "The assistant could not finish this answer." }];
+    else chunks = [{ type: "start-step" }, { type: "tool-input-available", toolCallId: "call-stock", toolName: "checkAvailability", input: northdesk.checkAvailability.input }, { type: "tool-output-available", toolCallId: "call-stock", output: northdesk.checkAvailability.output }, { type: "finish-step" }, ...say("Mamy ten papier na zamówienie.")];
+    const said = [{ type: "start", messageId: "from-agent" }, ...chunks, { type: "finish" }].map((c) => `data: ${JSON.stringify(c)}\n\n`).join("");
+    const slow = !chunks.length;
+    const stream = new ReadableStream({
+      start(controller) {
+        const encoder = new TextEncoder();
+        if (!slow) {
+          controller.enqueue(encoder.encode(`${said}data: [DONE]\n\n`));
+          return controller.close();
+        }
+        controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: "start" })}\n\n`));
+        signal.addEventListener("abort", () => { stats.aborted++; }, { once: true });
+      },
+    });
+    return new Response(stream, { headers: { "Content-Type": "text/event-stream" } });
+  };
+
+  const lines = (chunks: Chunk[]) => chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`).join("");
+  /** The common protocol. "wolno" never ends, "usterka" reports an error. */
+  const local = (body: { text: string }, chunks: unknown, signal: AbortSignal) => {
+    const all = chunks as Chunk[];
+    const failed = /usterka/i.test(body.text) ? [...all.slice(0, 2), { type: "error", errorText: "Model nie odpowiedział." }] : all;
+    const stream = new ReadableStream({
+      start(controller) {
+        const encoder = new TextEncoder();
+        if (/\bwolno\b/i.test(body.text)) {
+          controller.enqueue(encoder.encode(lines(all.slice(0, 2))));
+          signal.addEventListener("abort", () => { stats.aborted++; }, { once: true });
+          return;
+        }
+        controller.enqueue(encoder.encode(`${lines(failed)}data: [DONE]\n\n`));
+        controller.close();
+      },
+    });
+    return new Response(stream, { headers: { "Content-Type": "text/event-stream" } });
+  };
+  const pcAnswer = ({ text, last }: { text: string; last: { proposals?: unknown[] } | null }) => {
+    if (last?.proposals) return /\?/.test(text) ? pc.question : pc.change;
+    const budget = Number(/(\d+) zł/.exec(text)?.[1] ?? 0);
+    return !budget ? pc.noBudget : budget < 2000 ? pc.shortage : pc.builds;
+  };
+  const parcelAnswer = ({ text, last }: { text: string; last: object | null }) => {
+    if (/inną działkę/i.test(text) || (!last && !/206101_1/.test(text))) return parcel.which;
+    if (/^Pokaż/.test(text)) return parcel.show;
+    if (/odczytaj/i.test(text) || stats.plan === "none") { stats.plan = "read"; return parcel.zoning; }
+    if (stats.plan === "read") return parcel.unconfirmed;
+    if (!stats.layouts) { stats.layouts = true; return parcel.layouts; }
+    return /ułóż|zaprojektuj/i.test(text) ? parcel.replace : parcel.change;
+  };
+
+  const server = Bun.serve({
+    port, hostname: "127.0.0.1", idleTimeout: 0,
+    async fetch(request) {
+      const { pathname } = new URL(request.url);
+      const body = request.method === "GET" ? null : await request.json().catch(() => null);
+      if (body) stats.bodies.push({ path: pathname, body });
+      switch (pathname) {
+        case "/stats": return Response.json(stats);
+        case "/reset": stats = fresh(); return Response.json({});
+        case "/northdesk/api/config": return Response.json({ chatAvailable: true, acceptsSkills: true });
+        case "/northdesk/api/chat": return chat(body, request.signal);
+        case "/northdesk/api/flow": return Response.json({ width: 600, height: 200, groups: [{ id: "server", label: "Server", x: 20, y: 20, width: 560, height: 160 }], presets: [], nodes: [{ id: "agentLoop", label: "Agent loop", kind: "agent", x: 150, y: 100, description: "Loop", code: [] }, { id: "checkAvailability", label: "checkAvailability", kind: "tool", x: 400, y: 100, description: "Stock", code: ["api/src/tools.ts#L10"], needsApproval: true }], edges: [{ from: "agentLoop", to: "checkAvailability", label: "call" }] });
+        case "/northdesk/api/quality/conversations": return Response.json([{ id: "SC-1", title: "Papier na koniec roku", startedAt: "2026-12-17T10:00:00Z", source: "sample" }]);
+        case "/northdesk/api/scenarios/batches": return Response.json([{ id: "B-1", createdAt: "2026-12-28T10:00:00Z", status: "finished", runs: 10, passed: 9, isBaseline: true, meta: { model: "test", promptHash: "p", toolsHash: "t" } }]);
+        case "/northdesk/api/quality/agreement": return Response.json([]);
+        case "/pc/api/agent": return Response.json({ ...pc.about, skills: true });
+        case "/pc/api/state": return Response.json({ quality: pc.quality });
+        case "/pc/api/agent/chat": return local(body, pcAnswer(body), request.signal);
+        // This one stands for an agent from before the skills.
+        case "/parcel/api/agent": return Response.json(parcel.about);
+        case "/parcel/api/agent/chat": return local(body, parcelAnswer(body), request.signal);
+        case "/parcel/confirm": stats.plan = "confirmed"; return Response.json({});
+        case "/parcel/": case "/": return new Response(Bun.file(new URL("./editor.html", import.meta.url)));
+        case "/writing/api/agent": return Response.json({ ...writing.about, skills: true });
+        case "/writing/api/agent/chat": return local(body, /popraw/i.test(body.text) ? writing.correct : writing.translate, request.signal);
+        default: return pathname.startsWith("/northdesk/api/flow/conversations/CH-") ? Response.json({ conversation: { turns: [] }, steps: [{ title: "Tool", hops: [{ from: "agentLoop", to: "checkAvailability" }] }] }) : Response.json({ error: "Nie ma takiego adresu." }, { status: 404 });
+      }
+    },
+  });
+  const base = `http://127.0.0.1:${server.port}`;
+  return { base, urls: { NORTHDESK_URL: `${base}/northdesk`, PC_BUILDER_URL: `${base}/pc`, PARCEL_URL: `${base}/parcel`, WRITING_URL: `${base}/writing` }, stats: () => stats, reset: () => { stats = fresh(); }, stop: () => server.stop(true) };
+}
+
+if (import.meta.main) startFakeAgents(Number(process.argv[2]));

@@ -1,0 +1,60 @@
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { config } from "./config";
+import type { AgentId, HubMessage, RunRecord } from "./contract";
+import { activeAgent, lastData, textOf, threadOf, untilQuestion } from "./stream/thread";
+
+/** The same shape as `src/lib/router/cases.json`, so `bun run eval` runs these too. */
+export interface RouterCase { id: string; kind: "yours"; text: string; active: AgentId | null; expected: AgentId | "hub" }
+export interface AgentCase {
+  id: string;
+  date: string;
+  text: string;
+  /** What the user and the agent wrote before. */
+  before: { role: string; text: string }[];
+  /** Goes to `POST /api/agent/chat` together with `text`. */
+  last: unknown;
+  selected?: string | number;
+  wrong: string;
+  answer: string;
+}
+
+const CARD = { "pc-builder": "pcBuilds", parcel: "parcel", writing: "text" } as const;
+const folder = () => join(dirname(config.db()), "cases");
+type CaseFile = AgentId | "hub" | "router";
+export const casesFile = (name: CaseFile) => join(/* turbopackIgnore: true */ folder(), `${name}.json`);
+
+export function savedCases<T>(name: CaseFile): T[] {
+  try {
+    return JSON.parse(readFileSync(casesFile(name), "utf8")) as T[];
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw error;
+  }
+}
+
+export function caseFrom(run: RunRecord, messages: HubMessage[]): { name: CaseFile; value: RouterCase | AgentCase } {
+  const question = untilQuestion(messages, run.messageId!);
+  const text = messages.find((m) => m.id === run.messageId)?.metadata?.asked ?? textOf(question.at(-1));
+  const { rightAgent, reason = "" } = run.review ?? {};
+  if (rightAgent) return { name: "router", value: { id: run.id, kind: "yours", text, active: activeAgent(question), expected: rightAgent } };
+  const thread = run.agentId === "hub" ? question : threadOf(messages, run.agentId, run.messageId).slice(0, -1);
+  const before = thread.at(-1)?.role === "user" ? thread.slice(0, -1) : thread;
+  const { pcVariant, parcelVariant } = run.context ?? {};
+  return { name: run.agentId, value: {
+    id: run.id, date: run.startedAt.slice(0, 10), text, before: before.map((m) => ({ role: m.role, text: textOf(m) })),
+    last: run.agentId === "northdesk" || run.agentId === "hub" ? null : (lastData(before, CARD[run.agentId]) ?? null),
+    ...(run.agentId === "pc-builder" && { selected: pcVariant }), ...(run.agentId === "parcel" && { selected: parcelVariant }),
+    wrong: reason, answer: run.result ?? run.error ?? "",
+  } };
+}
+
+/** One case for one answer: a second click replaces it. */
+export function saveCase({ name, value }: ReturnType<typeof caseFrom>): string {
+  const file = casesFile(name);
+  const all = [...savedCases<{ id: string }>(name).filter((c) => c.id !== value.id), value];
+  mkdirSync(folder(), { recursive: true });
+  writeFileSync(`${file}.new`, `${JSON.stringify(all, null, 2)}\n`);
+  renameSync(`${file}.new`, file);
+  return file;
+}

@@ -1,0 +1,15 @@
+import { join, resolve } from "node:path";
+
+const read = (name: string, fallback: string) => process.env[name]?.trim() || fallback;
+
+export const config = {
+  northdesk: () => read("NORTHDESK_URL", "http://localhost:3006"),
+  pcBuilder: () => read("PC_BUILDER_URL", "http://127.0.0.1:3030"),
+  parcel: () => read("PARCEL_URL", "http://127.0.0.1:3020"),
+  writing: () => read("WRITING_URL", "http://127.0.0.1:3010"),
+  router: (): string => read("ROUTER_MODEL", "claude-code:haiku"),
+  hub: (): string => read("HUB_MODEL", config.router()),
+  redis: () => read("REDIS_URL", "redis://127.0.0.1:6390"),
+  db: () => read("HUB_DB", join(".local", "hub.sqlite")),
+  agentFile: (path: string) => resolve(/* turbopackIgnore: true */ read("AGENTS_DIR", ".."), path),
+};

@@ -1,0 +1,29 @@
+import { z } from "zod";
+import { AGENT_IDS } from "@/lib/contract";
+import { NotFound, readBody, respond } from "@/lib/respond";
+import { store } from "@/lib/store/db";
+
+type Params = { params: Promise<{ id: string }> };
+const missing = () => new NotFound("Nie ma takiego przebiegu.");
+
+export const GET = (_: Request, { params }: Params) =>
+  respond(async () => {
+    const run = store().run((await params).id);
+    if (!run) throw missing();
+    return run;
+  });
+
+const body = z.union([
+  z.strictObject({ mark: z.enum(["good", "bad"]).nullable() }),
+  z.strictObject({ mark: z.literal("bad"), reason: z.string().trim().max(300), rightAgent: z.enum([...AGENT_IDS, "hub"]).nullable() }),
+  z.strictObject({ fixed: z.literal(true) }),
+]);
+export const PATCH = (request: Request, { params }: Params) =>
+  respond(async () => {
+    const change = await readBody(request, body);
+    const { id } = await params;
+    if (!("fixed" in change ? store().fixed(id) : store().mark(id, change.mark))) throw missing();
+    // Other words mean another test case.
+    if ("reason" in change) store().review(id, { reason: change.reason || undefined, rightAgent: change.rightAgent ?? undefined, caseAt: undefined });
+    return {};
+  });

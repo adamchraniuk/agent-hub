@@ -1,0 +1,11 @@
+import { z } from "zod";
+import { AGENT_IDS } from "@/lib/contract";
+import { tasks } from "@/lib/queue/shared";
+import { readBody, respond } from "@/lib/respond";
+
+const body = z.object({ agentId: z.enum(AGENT_IDS).optional() });
+export const POST = (request: Request, { params }: { params: Promise<{ id: string }> }) =>
+  respond(async () => {
+    const { agentId } = await readBody(request, body);
+    return { runId: await tasks().again((await params).id, agentId) };
+  });

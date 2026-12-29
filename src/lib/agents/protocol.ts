@@ -1,0 +1,101 @@
+import { parseJsonEventStream, type UIMessageChunk, uiMessageChunkSchema } from "ai";
+import { z } from "zod";
+import type { AgentAdapter, AgentGraph, AgentId, HubData, HubWriter, RunStep, TurnContext } from "../contract";
+import { AGENT_NAMES } from "../contract";
+import { AgentProblem, askAgent, problemFrom, reach } from "../http";
+import { lastData } from "../stream/thread";
+import { writeStatus } from "../stream/write";
+
+const STATUS_MS = 3000;
+const text = z.string();
+const step = z.object({ title: text, detail: text.optional(), path: z.array(text), ms: z.number().nullish(), tone: z.enum(["ok", "error", "denied"]).optional() });
+
+/** What each kind of card must hold. The rest of a card's data is the agent's own and goes back to it unread. */
+const CARDS = {
+  pcBuilds: z.looseObject({
+    summary: text,
+    cards: z.array(z.object({ name: text, total: text, budget: text, lines: z.array(z.object({ kind: text, name: text, reason: text, price: text })), ok: z.boolean(), verdict: text, checks: z.array(z.object({ title: text, detail: text })) })),
+  }),
+  parcel: z.looseObject({ parcelId: text, area: z.number(), zone: text.nullable(), variants: z.number(), zoningRead: z.boolean(), zoningConfirmed: z.boolean() }),
+  map: z.object({ label: text, at: z.tuple([z.number(), z.number()]).nullable(), zoom: z.number() }),
+  text: z.looseObject({ title: text, result: text, changes: z.array(z.object({ before: text, after: text, reason: text, blocked: text })), notes: text, warnings: z.array(text) }),
+  choices: z.array(z.object({ label: text, send: text })),
+};
+type Card = keyof typeof CARDS;
+
+const graph = z.object({
+  width: z.number(), height: z.number(),
+  groups: z.array(z.object({ id: text, label: text, x: z.number(), y: z.number(), width: z.number(), height: z.number() })),
+  nodes: z.array(z.object({ id: text, label: text, sub: text.optional(), kind: z.enum(["actor", "ui", "route", "agent", "model", "tool", "state", "storage", "outside"]), x: z.number(), y: z.number(), what: text.optional(), code: z.array(text).optional() })),
+  edges: z.array(z.object({ from: text, to: text, label: text.optional(), secondary: z.boolean().optional(), via: z.number().optional() })),
+}) satisfies z.ZodType<AgentGraph>;
+const about = z.object({
+  protocol: z.literal(1),
+  model: z.object({ ready: z.boolean(), name: text, message: text }),
+  skills: z.boolean().optional(),
+  graph,
+  example: z.object({ date: text, steps: z.array(step) }).nullable(),
+});
+export type AgentAbout = z.infer<typeof about>;
+export const aboutAgent = (agent: AgentAdapter, signal?: AbortSignal): Promise<AgentAbout> => askAgent(`${agent.url()}/api/agent`, AGENT_NAMES[agent.id], about, { signal });
+
+/** Passes on the agent's answer as it comes. Returns the errors that the agent reported in it. */
+async function passOn(body: ReadableStream<Uint8Array>, name: string, writer: HubWriter, note: (step: RunStep) => void): Promise<string[]> {
+  const failed: string[] = [];
+  let status = "";
+  const chunks = parseJsonEventStream({ stream: body, schema: uiMessageChunkSchema }) as unknown as AsyncIterable<{ success: true; value: UIMessageChunk } | { success: false }>;
+  const unknown = () => new AgentProblem(`Agent „${name}” odpowiedział w nieznanym formacie. Mógł się zmienić od czasu, gdy powstał hub.`);
+  for await (const parsed of chunks) {
+    if (!parsed.success) throw unknown();
+    const chunk = parsed.value;
+    if (chunk.type === "error") failed.push(chunk.errorText);
+    else if (chunk.type === "text-start" || chunk.type === "text-delta" || chunk.type === "text-end") writer.write(chunk);
+    else if (chunk.type === "data-status") {
+      status = z.object({ text }).parse(chunk.data).text;
+      writeStatus(writer, status);
+    } else if (chunk.type === "data-step") {
+      const done = step.safeParse(chunk.data);
+      if (!done.success) throw unknown();
+      note(done.data);
+      if (status) writeStatus(writer, `${status} Ostatni krok: ${done.data.title}.`);
+    } else if (chunk.type.startsWith("data-")) {
+      const { type, id, data } = chunk as { type: `data-${Card}`; id?: string; data: unknown };
+      const card = CARDS[type.slice("data-".length) as Card]?.safeParse(data);
+      if (!card?.success) throw unknown();
+      writer.write({ type, id, data: card.data } as Parameters<HubWriter["write"]>[0]);
+    }
+  }
+  return failed;
+}
+
+interface Local extends Omit<AgentAdapter, "status" | "run"> {
+  id: Exclude<AgentId, "northdesk">;
+  /** The card whose data the agent needs with the next message, because it keeps no conversation. */
+  card: Exclude<keyof typeof CARDS, "choices" | "map"> & keyof HubData;
+  selected?: (context: TurnContext) => string | number | undefined;
+}
+
+/** An agent that speaks the common protocol: `GET /api/agent` and `POST /api/agent/chat`. */
+export function localAgent({ card, selected, ...own }: Local): AgentAdapter {
+  const name = AGENT_NAMES[own.id];
+  const agent: AgentAdapter = {
+    ...own,
+    async status() {
+      const { model, skills } = await aboutAgent(agent, AbortSignal.timeout(STATUS_MS));
+      return { up: true, modelReady: model.ready, skills, model: model.name, message: model.message || undefined };
+    },
+    async run({ thread, text, context, skills, writer, step, signal }) {
+      const response = await reach(`${own.url()}/api/agent/chat`, name, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, last: lastData(thread, card) ?? null, selected: selected?.(context), ...(skills.length && { skills }) }), signal,
+      });
+      if (response.status === 404) throw new AgentProblem(`Agent „${name}” działa w starej wersji, bez czatu dla huba. Zaktualizuj go i uruchom ponownie.`);
+      if (!response.ok || !response.body) throw await problemFrom(response, name);
+      const failed = await passOn(response.body, name, writer, step).catch((error) => {
+        if (signal.aborted || error instanceof AgentProblem) throw error;
+        throw new AgentProblem(`Agent „${name}” przerwał odpowiedź w połowie. Spróbuj ponownie.`, { cause: error });
+      });
+      if (failed.length) throw new AgentProblem(failed.join(" "));
+    },
+  };
+  return agent;
+}

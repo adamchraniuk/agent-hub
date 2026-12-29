@@ -1,0 +1,66 @@
+"use client";
+
+import { generateId } from "ai";
+import { useCallback, useEffect, useState } from "react";
+import { api, messageOf, useApi, when } from "./api";
+import { Chat } from "./Chat";
+
+const POLL_MS = 3000;
+
+export function ChatPage({ parcelAgent }: { parcelAgent: string }) {
+  const list = useApi<{ id: string; title: string; updatedAt: string; active: boolean }[]>("/api/conversations");
+  const [open, setOpen] = useState<{ id: string; exists: boolean } | null>(null);
+  const [error, setError] = useState("");
+  /** Only a narrow screen hides the list. */
+  const [listed, setListed] = useState(false);
+
+  const show = useCallback((next: { id: string; exists: boolean }) => {
+    setOpen(next);
+    setListed(false);
+    history.replaceState(null, "", next.exists ? `/?c=${encodeURIComponent(next.id)}` : "/");
+  }, []);
+  const fresh = useCallback(() => show({ id: generateId(), exists: false }), [show]);
+  useEffect(() => {
+    const id = new URLSearchParams(location.search).get("c");
+    if (id) show({ id, exists: true });
+    else fresh();
+  }, [show, fresh]);
+
+  const working = list.data?.some((c) => c.active);
+  useEffect(() => {
+    if (!working) return;
+    const timer = setInterval(list.reload, POLL_MS);
+    return () => clearInterval(timer);
+  }, [working, list.reload]);
+
+  const remove = async (id: string) => {
+    if (!confirm("Usunąć tę rozmowę i jej przebiegi z huba?")) return;
+    try {
+      await api(`/api/conversations/${encodeURIComponent(id)}`, { method: "DELETE" });
+      if (open?.id === id) fresh();
+      list.reload();
+    } catch (e) {
+      setError(messageOf(e));
+    }
+  };
+  // The address of a new conversation works from its first message, before the answer is ready.
+  const changed = useCallback(() => {
+    list.reload();
+    if (open) history.replaceState(null, "", `/?c=${encodeURIComponent(open.id)}`);
+  }, [list.reload, open]);
+
+  return (
+    <main className="chat-page">
+      <div className="narrow-bar"><button type="button" aria-expanded={listed} onClick={() => setListed(!listed)}>{listed ? "Wróć do rozmowy" : "Rozmowy"}</button>{!listed && <button type="button" onClick={fresh}>Nowa rozmowa</button>}</div>
+      <aside className={`conversations panel ${listed ? "open" : ""}`} aria-label="Rozmowy">
+        <h2>Rozmowy</h2>
+        <button type="button" className="primary" onClick={fresh}>Nowa rozmowa</button>
+        {(error || list.error) && <p className="problem">{error || list.error}</p>}
+        <ul>{list.data?.map((c) => (
+          <li key={c.id}><button type="button" aria-current={c.id === open?.id || undefined} onClick={() => show({ id: c.id, exists: true })}><span>{c.title}</span><small>{c.active ? "agent pracuje…" : when(c.updatedAt)}</small></button><button type="button" className="remove" aria-label={`Usuń rozmowę: ${c.title}`} onClick={() => void remove(c.id)}>✕</button></li>
+        ))}</ul>
+      </aside>
+      {open && <Chat key={open.id} id={open.id} exists={open.exists} parcelAgent={parcelAgent} onChanged={changed} />}
+    </main>
+  );
+}
