@@ -7,9 +7,10 @@ The result: a chat with four AI agents at http://127.0.0.1:3040, only on this co
 ## Before you start
 
 - **Ask the person one thing:** which model should answer? Give the choices from step 2. Decide the rest yourself.
-- **Never ask for a key, a token or a password in the chat.** The person puts them into `.env` or types them in their own terminal. Do not print `.env`.
+- **Never ask for a key, a token or a password in the chat.** The person puts them into `.env` or types them in their own terminal. Do not print `.env` and do not open it with a file tool: change and check it only with the commands below.
 - **Do not stop programs that you did not start**, and do not delete data (`docker compose down -v`, the `.local` folders) without a clear yes.
 - **Do not open it to the network.** Leave every `127.0.0.1` in `compose.yaml` as it is.
+- **The commands are for bash or zsh.** On Windows run them in Git Bash or WSL.
 
 ## 1. Check the computer
 
@@ -20,7 +21,7 @@ docker compose version && docker info --format '{{.ServerVersion}}'
 
 - No project folder yet: `git clone https://github.com/adamchraniuk/agent-hub.git && cd agent-hub`
 - `docker info` fails: Docker is not installed or not running. Ask the person to install or start [Docker Desktop](https://www.docker.com), or use the way [without Docker](#without-docker).
-- These ports must be free: 3010, 3020, 3030, 3040, 3050, 5176. On macOS and Linux, `lsof -nP -iTCP:3040 -sTCP:LISTEN` shows who has one. If one is taken, tell the person by which program and ask. The ports cannot be changed. If it is Agent Hub itself, it already runs: go to step 4.
+- These ports must be free: 3010, 3020, 3030, 3040, 3050, 5176. `lsof -nP -iTCP:3040 -sTCP:LISTEN` (macOS), `sudo ss -ltnp 'sport = :3040'` (Linux) or `netstat -ano | findstr :3040` (Windows) shows who has one. If one is taken, tell the person by which program and ask. The ports cannot be changed. If it is Agent Hub itself, it already runs: go to step 4.
 
 ## 2. Choose the model
 
@@ -28,7 +29,13 @@ docker compose version && docker info --format '{{.ServerVersion}}'
 [ -f .env ] || cp .env.example .env
 ```
 
-Set `MODEL` in `.env`. The secret beside it is for the person to fill in:
+Set `MODEL`, here to `claude-code:haiku`, without reading the file:
+
+```sh
+sed -i.bak 's|^MODEL=.*|MODEL=claude-code:haiku|' .env && rm .env.bak
+```
+
+Then ask the person to open `.env` in their editor and fill in the secret:
 
 | The person has | `MODEL` | The secret in `.env` |
 |---|---|---|
@@ -47,7 +54,7 @@ Check that the secret is there without showing it: `grep -cE '^(CLAUDE_CODE_OAUT
 docker compose up -d --build
 ```
 
-The first build downloads and builds everything, so give it several minutes and do not stop it. Then wait until the state is `healthy`:
+The first build downloads and builds everything and takes several minutes. Run the command in the background, or with the longest time limit that your tool allows. If the tool stopped it, run the same command again: the finished parts are kept. Then wait until the state is `healthy`:
 
 ```sh
 docker inspect --format '{{.State.Health.Status}}' "$(docker compose ps -q agent-hub)"
@@ -82,7 +89,7 @@ In a few sentences, in their language:
 - the address, http://127.0.0.1:3040, and which model answers;
 - the command from step 5, if they have no account yet;
 - one message to try for each agent: "Do you have A4 printer paper?", "Build me an office PC for up to 5000 PLN", "Show me the plot 206101_1.0002.506/19", "Correct: Yesterday I goed to the shop";
-- how to stop it: `docker compose down`. The data stays, and `docker compose up -d` starts it again.
+- how to stop it: `docker compose down`. The data stays, and `docker compose up -d` starts it again. Without Docker it is Ctrl+C in the terminal where it runs.
 
 ## When something is wrong
 
@@ -107,4 +114,4 @@ bun run build
 CHAT_MODEL=claude-code:haiku bun run start    # keeps running; Ctrl+C stops it
 ```
 
-Run the last command in the background or in a terminal of its own. It is ready when http://127.0.0.1:3050/login answers 200 and http://127.0.0.1:3040 answers 307. The first start builds Redis from source and may take a few minutes. The account from step 5 is made with `bun run --cwd apps/auth admin you@example.com`, while the system runs. The file `.env` from step 2 is only for Docker; for another model each app has its own `.env.example`.
+Ask the person to run the last command in a terminal of their own: a program that you start in the background may stop when your session ends. It is ready when http://127.0.0.1:3050/login answers 200 and http://127.0.0.1:3040 answers 307. The first start builds Redis from source and may take a few minutes. The account from step 5 is made with `bun run --cwd apps/auth admin you@example.com`, while the system runs. The file `.env` from step 2 is only for Docker; for another model each app has its own `.env.example`.
