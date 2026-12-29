@@ -22,6 +22,9 @@ interface Case { text: string; team?: true; facts?: Partial<Facts>; before?: [st
 const says = (...words: RegExp[]) => (r: HubReply) => !r.stop.length && !r.start.length && words.every((w) => w.test(r.answer));
 const starts = (...ids: AgentId[]) => (r: HubReply) => !r.stop.length && r.start.map((d) => d.agentId).toSorted().join() === ids.toSorted().join();
 const stops = (...numbers: number[]) => (r: HubReply) => r.stop.toSorted().join() === numbers.join();
+/** Names of agents and what the user asked for stay as they are. */
+const POLISH = /\b(?:jest|się|nie|oraz|dla|może|zamów|ryz|komputer)\b/i;
+const english = (r: HubReply) => !POLISH.test(r.answer.replace(/\*\*[^*]+\*\*|["“„][^"”]+["”]/g, ""));
 const cases: Case[] = [
   { text: "Witaj, jakie usługi oferujesz?", team: true, right: (r) => r.delegate.length === 4 && says(/papier|biurow/i, /komputer/i, /działk/i, /tłumacz/i)(r) && !/żaden|nikt/i.test(r.answer) },
   { text: "Cześć", team: true, right: says(/./) },
@@ -37,6 +40,9 @@ const cases: Case[] = [
   { text: "tak, niech zacznie", before: ["Kto ułoży mi ogród na działce 206101_1.0002.506/19?", "Zrobią to **Działki**. Mam zlecić?"], right: (r) => starts("parcel")(r) && r.start[0]!.send.includes("206101_1.0002.506/19") },
   { text: "Załatw mi 20 ryz papieru A4 i komputer do biura do 5000 zł", right: (r) => starts("northdesk", "pc-builder")(r) && r.start.every((d) => d.send.length < 80 && !/cich|gier|akceptacj/i.test(d.send)) },
   { text: "a moze poprosisz hurtownie o zlozenie zamowienia?", before: ["mocniejsza wersja", "Wybrany: **Najwięcej mocy w budżecie**: 19 147 zł. Zakupów nie robię, lista części jest na karcie."], right: (r) => !r.start.length && /nie/i.test(r.answer) },
+  { text: "Hi, what services do you offer?", team: true, right: (r) => r.delegate.length === 4 && english(r) && says(/paper|office/i, /computer|pc/i, /plot/i, /translat/i)(r) },
+  { text: "What is going on now?", facts: { tasks: BUSY }, right: (r) => english(r) && says(/garden|plot/i, /computer|pc/i)(r) },
+  { text: "Get me 20 reams of A4 paper and an office computer up to 5000 zł", right: (r) => starts("northdesk", "pc-builder")(r) && r.start.every((d) => !POLISH.test(d.send)) },
 ];
 const talk = (text: string, before: { role: string; text: string }[] = []) => [...before, { role: "user", text }].map((m, i) => ({ id: String(i), role: m.role, parts: [{ type: "text", text: m.text }] })) as HubMessage[];
 const ask = (text: string, facts: Partial<Facts> = {}, before?: AgentCase["before"]) => askHub(call, { role: "admin", team: team(), tasks: [], recent: [], ...facts }, talk(text, before), "c", new AbortController().signal);

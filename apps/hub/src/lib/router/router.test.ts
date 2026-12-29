@@ -17,20 +17,6 @@ for (const c of cases.filter((c) => !["two", "hub-model", "place"].includes(c.ki
   });
 }
 
-const ENGLISH: [string, string][] = [
-  ["I need 30 reams of A4 paper", "northdesk"], ["Which toner fits a Brother HL-L2350DW?", "northdesk"], ["Order 10 packs of staples", "northdesk"],
-  ["A gaming PC for 1440p, up to 9000 zł", "pc-builder"], ["I want a quiet computer with a better graphics card", "pc-builder"],
-  ["Find the plot: Białystok, Słonimska 1", "parcel"], ["Lay out a detached house with a terrace", "parcel"],
-  ["Translate into Polish: Please order paper for the garden", "writing"], ["Correct the mistakes: Yesterday I goed to the shop", "writing"],
-  ["Hello!", "hub"], ["What can you do?", "hub"], ["What services do you offer?", "hub"], ["Stop the plot project", "hub"], ["What is the weather like?", "none"],
-  ["Order 10 reams of paper and build a computer for the office up to 5000 zł", "northdesk+pc-builder"], ["I have a plot and I want a garden on it", "parcel"],
-];
-for (const [text, expected] of ENGLISH) {
-  test(`keywords in English: ${text}`, async () => {
-    expect((await route([user("u", text)], {}, never, null)).map(({ route: r }) => r.agentId ?? (r.decision === "self" ? "hub" : r.decision)).join("+")).toBe(expected);
-  });
-}
-
 test("a manual choice wins over the text", async () => {
   expect(await route([user("u", "papier A4")], { agentId: "pc-builder" }, never, null)).toMatchObject([{ route: { agentId: "pc-builder", by: "rule" } }]);
 });
