@@ -50,9 +50,10 @@ docker compose exec agent-hub bun run --cwd apps/auth admin you@example.com   # 
 ```
 
 - The addresses are the same as without Docker, so stop one before you start the other. The hub is at http://127.0.0.1:3040, Northdesk's panel at http://127.0.0.1:5176.
-- Only this computer can open them. All apps run in one container, because the browser and the apps must know each other by one address, `127.0.0.1`.
+- Only this computer can open them, because `compose.yaml` gives the ports only to `127.0.0.1`. Do not remove that part: inside the container the apps check only the `Host` header, which stops web pages but not a program that writes its own. Such a program in the same Docker network can reach them, so do not add other containers to it.
+- All apps run in one container, because the browser and the apps must know each other by one address, `127.0.0.1`.
 - Accounts, conversations and projects are kept in the volume `agent-hub_data`. `docker compose down` keeps it, `docker compose down -v` deletes it. Data made without Docker, in the `.local` folders, is not copied.
-- Without `MODEL` the system starts too, with keywords instead of a router and prepared demo answers.
+- Without `MODEL` the system starts too. Keywords choose the agent, and pc-builder and the plot agent give prepared demo answers. Northdesk and the translations need a model.
 - `docker compose logs -f` shows what each part does.
 
 **It is a local tool.** The hub answers only at `127.0.0.1`. The router uses the Claude Code login on this computer (`claude-code:haiku`), which counts towards your subscription and is only for your own local work. An API key works too, for example `ROUTER_MODEL=anthropic:<model>`; the setting comes from [agent-models](packages/agent-models), shared by every app here but Northdesk. `ROUTER_MODEL=rules` needs no model. `HUB_MODEL` can give the hub's own answers to another model.

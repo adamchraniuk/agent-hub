@@ -1,12 +1,18 @@
-# Private data and keys must never get into an image.
-**/.env
-**/.env.*
-!**/.env.example
-**/.local
-.git
-.claude
+# Only what the image needs gets in: the listed parts, without hidden files, so that no key, note or private data can.
+*
+!apps
+!packages
+!docker
+!package.json
+!bun.lock
+!bunfig.toml
+**/.*
 **/node_modules
-**/.next
 **/dist
 **/test-results
 **/playwright-report
+**/*.log
+**/*.tsbuildinfo
+**/*.sqlite*
+**/*.pem
+**/*.key

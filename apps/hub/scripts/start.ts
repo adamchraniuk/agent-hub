@@ -60,7 +60,10 @@ async function login() {
   run("logowanie", ["bun", "src/main.ts"], { cwd: config.agentFile("auth"), env: { AUTH_URL: address }, onExit: () => void setTimeout(() => void login(), RESTART_MS) });
 }
 
-const worker = () => void run("worker", ["bun", "src/worker.ts"], { onExit: () => void setTimeout(worker, RESTART_MS) });
+let work: ChildProcess | undefined;
+function worker() {
+  work = run("worker", ["bun", "src/worker.ts"], { onExit: () => void setTimeout(worker, RESTART_MS) });
+}
 
 const AGENTS = [["northdesk", "northdesk-sales-assistant", config.northdesk()], ["pc-builder", "pc-builder", config.pcBuilder()], ["działki", "parcel-analysis", config.parcel()], ["tekst", "writing-assistant", config.writing()]] as const;
 async function agents() {
@@ -74,7 +77,7 @@ async function agents() {
 }
 
 /** Only programs started here are closed. The worker goes first, so that it can still write down what it was doing. */
-async function close() {
+async function close(code = 0) {
   if (closing) return;
   closing = true;
   const all = [...running];
@@ -84,15 +87,16 @@ async function close() {
     try { process.kill(-child.pid!, "SIGTERM"); } catch { done(); }
     setTimeout(done, 6000).unref();
   })));
-  await stop(all.filter((c) => !isRedis(c)));
+  await stop(all.filter((c) => c === work));
+  await stop(all.filter((c) => c !== work && !isRedis(c)));
   await stop(all.filter(isRedis));
-  process.exit(0);
+  process.exit(code);
 }
 for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, () => void close());
 
 await login();
 await redis();
 worker();
-run("hub", ["node_modules/.bin/next", dev ? "dev" : "start", "-H", "127.0.0.1", "-p", hubPort], { onExit: () => void close() });
+run("hub", ["node_modules/.bin/next", dev ? "dev" : "start", "-H", "127.0.0.1", "-p", hubPort], { onExit: () => void close(1) });
 if (withAgents) await agents();
 console.log(`\nHub: http://127.0.0.1:${hubPort}\n`);

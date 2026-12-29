@@ -16,8 +16,8 @@ function passOn(address: string, port: number) {
 function models(): Record<string, string> {
   const { MODEL, CLAUDE_CODE_OAUTH_TOKEN } = process.env;
   if (!MODEL) {
-    console.log("Bez modelu: ustaw MODEL w pliku .env. Działają tylko przygotowane odpowiedzi testowe.");
-    return { MODEL: "fake:demo", ROUTER_MODEL: "rules" };
+    console.log("Bez modelu: ustaw MODEL w pliku .env. Przygotowane odpowiedzi mają tylko pc-builder i działki.");
+    return { MODEL: "fake:demo", ROUTER_MODEL: "rules", TRANSLATE_MODEL: "none" };
   }
   if (MODEL.startsWith("claude-code:") && !CLAUDE_CODE_OAUTH_TOKEN) console.log("Brakuje CLAUDE_CODE_OAUTH_TOKEN w pliku .env. Token utworzy polecenie: claude setup-token");
   return { ROUTER_MODEL: MODEL, HUB_MODEL: MODEL, CHAT_MODEL: MODEL, TRANSLATE_MODEL: MODEL };
