@@ -36,6 +36,8 @@ const ENGLISH = new Map(Object.entries({
   "Nie wiadomo, gdzie jest droga": "It is not known where the road is",
   "Plan miejscowy do sprawdzenia w gminie": "Local plan to check with the municipality",
   "Symbol strefy i linie zabudowy": "Zone symbol and building lines",
+  "Strefa i linie zabudowy odczytane z rysunku planu": "Zone and building lines read from the drawing of the plan",
+  "Działka leży w kilku strefach planu": "The plot lies in several zones of the plan",
   "Brak przeznaczenia w danych miasta": "No zone in the city's data",
   "Plan obejmuje część działki": "The plan covers a part of the plot",
   "Linia zabudowy kończy się na działce": "A building line ends on the plot",

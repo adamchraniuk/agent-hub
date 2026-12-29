@@ -127,9 +127,9 @@ export function buildableArea(card: ParcelCard, distance: number, allowed?: stri
   return subtract(planArea(card, allowed), card.edges.filter((e) => !e.road).map((e) => capsule(e.segment, distance)));
 }
 
-/** People type "3 MN" or "3mn" for 3MN. In a symbol with capital letters the small ones mean something else, so they stay. */
+/** People type "3 MN", "3mn" or "3 MN / U". Some towns put the plan before the use, as in "P.W.2207.MN,MW,U". In a symbol with capital letters the small ones mean something else, so they stay. */
 export function zoneLetters(symbol: string): string {
-  const letters = symbol.replace(/^[\d.\s]+/, "").split(/\s/)[0]!;
+  const letters = symbol.trim().replace(/\s*([/,;])\s*/g, "$1").replace(/^.*\d\.(?=.*\p{L})/u, "").replace(/^[\d.\s]+/, "").split(/\s/)[0]!;
   return letters === letters.toLowerCase() ? letters.toUpperCase() : letters;
 }
 
@@ -324,6 +324,8 @@ export function checkLayout(card: ParcelCard, zoning: Zoning, skill: SkillRules,
     const off = buildings.map((b) => ({ b, out: areaOf(subtract([shape(b)], allowed)) })).filter((x) => x.out > 0.05);
     const unknown = !card.localPlan ? say("Nie sprawdzono, czy obowiązuje plan miejscowy.", "It was not checked whether a local plan is in force.")
       : !card.localPlan.zone ? say("Brak przeznaczenia terenu w danych publicznych. Sprawdź rysunek planu.", "Public data does not give the zone. Check the drawing of the plan.")
+        : card.readLines && !card.buildingLines.some((l) => l.read) ? say("Linie zabudowy odczytane przez model są odrzucone. Sprawdź je na rysunku planu.", "The building lines that the model read are left out. Check them on the drawing of the plan.")
+        : card.localPlan.zoneRead ? say("Linie zabudowy odczytał model. Porównaj je z rysunkiem planu.", "The model read the building lines. Compare them with the drawing of the plan.")
         : missing("buildingLines") ? say("Nie pobrano linii zabudowy. Sprawdź rysunek planu.", "The building lines were not loaded. Check the drawing of the plan.")
           : card.openLine ? say("Linia zabudowy kończy się na działce. Sprawdź jej przebieg na rysunku planu.", "A building line ends on the plot. Check its course on the drawing of the plan.") : "";
     add("plan", "building-line", "rysunek planu", "Budynek w obszarze zabudowy", off.length ? "fail" : unknown ? "verify" : "pass",
@@ -397,6 +399,12 @@ export function checkLayout(card: ParcelCard, zoning: Zoning, skill: SkillRules,
 
   skill.rules.forEach((rule, i) => checkCompany(rule, `company-${i}`, elements, buildings, add));
 
+  const share = card.localPlan?.zoneShare;
+  if (share !== undefined) {
+    const mixed = say(`Działka leży w kilku strefach planu, a główna zajmuje ok. ${Math.round(share)}%. Sprawdź na rysunku planu, która obowiązuje w tym miejscu.`, `The plot lies in several zones of the plan, and the main one takes about ${Math.round(share)}%. Check on the drawing of the plan which one applies here.`);
+    for (const r of results) if (r.level === "plan" && (r.status === "pass" || r.id === "zone-use")) Object.assign(r, { status: "verify", detail: `${r.detail} ${mixed}` });
+    if (!results.some((r) => r.id === "zone-use")) add("plan", "zone-use", zoneSource, "Przeznaczenie terenu", "verify", mixed);
+  }
   return { results, metrics, ok: !results.some((r) => r.status === "fail") };
 }
 

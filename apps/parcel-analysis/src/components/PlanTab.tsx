@@ -20,31 +20,37 @@ interface Props {
   message: string;
   busy: boolean;
   zoneSymbol: string;
+  withLines: boolean;
+  onLines: (on: boolean) => void;
   onZone: (symbol: string) => void;
   onRead: () => void;
   onManual: () => void;
   onChange: (z: Zoning) => void;
 }
 
-export function PlanTab({ card, zoning, buildingType, canRead, message, busy, zoneSymbol, onZone, onRead, onManual, onChange }: Props) {
+export function PlanTab({ card, zoning, buildingType, canRead, message, busy, zoneSymbol, onZone, withLines, onLines, onRead, onManual, onChange }: Props) {
   const say = useSay();
   const language = useLanguage();
-  const local = Boolean(card.localPlan?.zone && card.localPlan.documentUrl);
+  const local = Boolean((card.localPlan?.zone || card.localPlan?.drawing) && card.localPlan.documentUrl);
+  const fromDrawing = local && !card.localPlan!.zone;
   const review = zoning !== null && rateNeedsReview(zoning, buildingType);
   return (
     <section>
       <h2>{say("Parametry zabudowy", "Limits for building")}</h2>
-      {local
+      {fromDrawing
+        ? <p>{say("Gmina podaje strefy tego planu tylko na rysunku. Model odczyta z niego symbol strefy i linie zabudowy, a potem limity z uchwały. Kod sprawdza, czy symbol i cytaty są w uchwale. Ty zatwierdzasz wartości.", "The municipality gives the zones of this plan only on a drawing. The model reads the zone symbol and the building lines from it, and then the limits from the resolution. Code checks that the symbol and the quotes are in the resolution. You confirm the values.")}</p>
+        : local
         ? <p>{say(`Model odczytuje uchwałę dla strefy ${card.localPlan!.zone}. Kod sprawdza, czy każdy cytat jest w dokumencie. Ty zatwierdzasz wartości.`, `The model reads the resolution for zone ${card.localPlan!.zone}. Code checks that each quote is in the document. You confirm the values.`)}</p>
         : <p>{card.failed.includes("localPlans") ? say("Nie sprawdzono planów miejscowych.", "Local plans were not checked.") : card.localPlan ? say("Plan obowiązuje, ale do odczytania uchwały potrzebny jest symbol strefy.", "A plan is in force, but reading the resolution needs the zone symbol.") : say("Nie ma uchwały do odczytania.", "There is no resolution to read.")} {say("Wartości z planu ogólnego są punktem wyjścia, a brakujące wpisz jako założenia.", "The values of the general plan are a starting point. Type the missing ones as assumptions.")}</p>}
       {card.localPlan?.zoneByUser && <div className="field">
         <label htmlFor="zone">{say("Symbol strefy z rysunku planu", "Zone symbol from the drawing of the plan")}</label>
-        <input id="zone" maxLength={40} placeholder={say("np. 3MN", "e.g. 3MN")} value={zoneSymbol} onChange={(e) => onZone(e.target.value)} />
-        {card.localPlan.documentUrl && <p><small>{say("Żadna publiczna usługa go tu nie podaje.", "No public service gives it here.")} <a href={card.localPlan.documentUrl} target="_blank" rel="noreferrer">{say("Otwórz uchwałę", "Open the resolution")}</a></small></p>}
+        <input id="zone" maxLength={40} placeholder={card.localPlan.zoneRead ?? say("np. 3MN", "e.g. 3MN")} value={zoneSymbol} onChange={(e) => onZone(e.target.value)} />
+        {card.localPlan.documentUrl && <p><small>{card.localPlan.zoneRead ? say("Odczytał go model. Porównaj go z warstwą „Rysunek planu”, a błędny popraw tutaj.", "The model read it. Compare it with the layer “Drawing of the plan” and correct a wrong one here.") : say("Żadna publiczna usługa go tu nie podaje.", "No public service gives it here.")} <a href={card.localPlan.documentUrl} target="_blank" rel="noreferrer">{say("Otwórz uchwałę", "Open the resolution")}</a></small></p>}
+        {card.readLines && <label><input type="checkbox" checked={withLines} onChange={(e) => onLines(e.target.checked)} /> {say(`Użyj linii zabudowy odczytanych przez model (${card.readLines.lines.length})`, `Use the building lines that the model read (${card.readLines.lines.length})`)}</label>}
       </div>}
       {zoning?.unread && <p className="warn">{zoning.unread}. {say("Wartości przepisz ręcznie.", "Copy the values by hand.")}</p>}
       <div className="row">
-        <button type="button" className={zoning ? "" : "primary"} disabled={busy || (local && !canRead)} onClick={onRead}>{busy ? say("Czytam…", "Reading…") : local ? (zoning ? say("Odczytaj ponownie", "Read again") : say("Odczytaj uchwałę", "Read the resolution")) : say("Wczytaj wartości z planu ogólnego", "Load values from the general plan")}</button>
+        <button type="button" className={zoning ? "" : "primary"} disabled={busy || (local && !canRead)} onClick={onRead}>{busy ? say("Czytam…", "Reading…") : fromDrawing ? say("Odczytaj rysunek i uchwałę", "Read the drawing and the resolution") : local ? (zoning ? say("Odczytaj ponownie", "Read again") : say("Odczytaj uchwałę", "Read the resolution")) : say("Wczytaj wartości z planu ogólnego", "Load values from the general plan")}</button>
         {local && !zoning && <button type="button" onClick={onManual}>{say("Wpisz ręcznie", "Type by hand")}</button>}
       </div>
       {local && !canRead && <p className="warn">{message}</p>}

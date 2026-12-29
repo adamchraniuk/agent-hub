@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import type { Identity } from "auth-client";
 import { type Database, json, openDatabase } from "database";
@@ -55,8 +56,9 @@ export function projectStore(db: Database): ProjectStore {
         const most = mostProjects();
         if (Number(has?.count) >= most) throw new TooManyProjects(say(`Masz już projekty ${most} działek i więcej się nie zmieści. Pracuj na jednej z nich albo poproś administratora o większy limit.`, `You already have projects of ${most} plots, and there is no room for more. Work on one of them or ask the administrator for a higher limit.`));
       }
-      await save(inside, owner, { parcel_id: parcelId, data: project, updated_at: new Date().toISOString() });
-      return project;
+      const saved = { ...project, version: randomUUID() };
+      await save(inside, owner, { parcel_id: parcelId, data: saved, updated_at: new Date().toISOString() });
+      return saved;
     }, { lock: owner }),
     async adopt({ id, role, guests }) {
       const from = [...guests, ...(role === "admin" ? [NOBODY] : [])].filter((owner) => owner !== id);

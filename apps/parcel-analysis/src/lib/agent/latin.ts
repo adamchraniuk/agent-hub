@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CATALOGUE } from "../garden/catalogue";
 import type { ModelCall } from "./model";
 
 const answer = z.object({ plants: z.array(z.object({ name: z.string(), latin: z.string().nullable(), variety: z.string().nullable(), language: z.enum(["pl", "en"]) })) });
@@ -23,6 +24,12 @@ const LATIN = /^[A-Z][a-z-]+(?: [a-z-]+){0,2}$/;
 const tidy = (latin: string) => latin.replace(/\s*(?:×|\bx\b)\s*/g, " ").trim();
 
 export async function latinNames(call: ModelCall, names: string[], signal?: AbortSignal): Promise<Map<string, LatinName>> {
-  const { value } = await call({ system: SYSTEM, schema: answer, signal, prompt: `<plants>\n${names.join("\n")}\n</plants>` });
-  return new Map(value.plants.flatMap((p) => (names.includes(p.name) && p.latin && LATIN.test(tidy(p.latin)) ? [[p.name, { latin: tidy(p.latin), variety: p.variety?.trim() || null, english: p.language === "en" }]] : [])));
+  const known = names.flatMap((name): [string, LatinName][] => {
+    const species = CATALOGUE.find((s) => s.name.pl === name || s.name.en === name);
+    return species ? [[name, { latin: species.latin, variety: null, english: species.name.en === name }]] : [];
+  });
+  const rest = names.filter((name) => !known.some(([n]) => n === name));
+  if (!rest.length) return new Map(known);
+  const { value } = await call({ system: SYSTEM, schema: answer, signal, prompt: `<plants>\n${rest.join("\n")}\n</plants>` });
+  return new Map([...known, ...value.plants.flatMap((p): [string, LatinName][] => (rest.includes(p.name) && p.latin && LATIN.test(tidy(p.latin)) ? [[p.name, { latin: tidy(p.latin), variety: p.variety?.trim() || null, english: p.language === "en" }]] : []))]);
 }

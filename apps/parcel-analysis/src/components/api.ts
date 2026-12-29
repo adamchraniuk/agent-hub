@@ -1,21 +1,33 @@
 import { localeOf, say, spoken } from "language";
 import type { Project, ProjectPatch } from "@/lib/project";
+import type { Moment } from "@/lib/garden/growth";
 import type { Skill } from "@/lib/skills";
 import type { PlantPictures } from "@/lib/server/pictures";
 import type { Located } from "@/lib/locate";
 import type { ParcelCard } from "@/lib/types";
+
+export interface PlanLayer {
+  image: string;
+  box: { minX: number; minY: number; maxX: number; maxY: number };
+}
 
 export interface AppState {
   account: { name: string; url: string };
   parcels: { id: string; title: string; private: boolean }[];
   skills: Skill[];
   model: { ready: boolean; fake: boolean; name: string; message: string };
+  /** Making realistic pictures: set up here, and allowed for this person. */
+  pictures: { ready: boolean; name: string; allowed: boolean };
   team: string[];
+}
+
+export class Refused extends Error {
+  constructor(message: string, readonly status: number) { super(message); }
 }
 
 async function read<T>(response: Response): Promise<T> {
   const data = (await response.json().catch(() => ({ error: say(`Błąd serwera (${response.status}).`, `Server error (${response.status}).`) }))) as T & { error?: string };
-  if (!response.ok) throw new Error(data.error ?? say(`Błąd serwera (${response.status}).`, `Server error (${response.status}).`));
+  if (!response.ok) throw new Refused(data.error ?? say(`Błąd serwera (${response.status}).`, `Server error (${response.status}).`), response.status);
   return data;
 }
 const send = <T,>(method: string, path: string, body: unknown) =>
@@ -25,13 +37,27 @@ export const api = {
   state: () => fetch("/api/state").then((r) => read<AppState>(r)),
   parcel: (id: string, refresh = false) =>
     fetch(`/api/parcel?id=${encodeURIComponent(id)}${refresh ? "&refresh=1" : ""}`).then((r) => read<{ card: ParcelCard; stale: string | null; project: Project }>(r)),
+  drawing: (id: string) => fetch(`/api/drawing?id=${encodeURIComponent(id)}`).then((r) => read<PlanLayer>(r)),
   parcelAt: (lng: number, lat: number) => fetch(`/api/parcel-at?lng=${lng}&lat=${lat}`).then((r) => read<Located["places"][number]>(r)),
   find: (text: string) => fetch(`/api/find?q=${encodeURIComponent(text)}`).then((r) => read<Located>(r)),
-  save: (id: string, patch: ProjectPatch) => send<Project>("PUT", "project", { id, patch }),
-  zoning: (id: string) => send<Project>("POST", "zoning", { id }),
+  save: (id: string, patch: ProjectPatch, version: string) => send<Project>("PUT", "project", { id, patch, version }),
+  /** A link would open the text of a refusal in the place of the editor. */
+  download: async (id: string, variant: number, kind: "dxf" | "pdf") => {
+    const response = await fetch(`/api/export/${kind}?id=${encodeURIComponent(id)}&variant=${variant}`);
+    if (!response.ok) return void (await read(response));
+    const url = URL.createObjectURL(await response.blob());
+    const link = Object.assign(document.createElement("a"), { href: url, download: /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? `plot.${kind}` });
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  },
+  zoning: (id: string, again: boolean) => send<Project>("POST", "zoning", { id, again }),
   pictures: (names: string[]) => send<PlantPictures>("POST", "plant-pictures", { names }),
   suggest: (id: string) => send<Project>("POST", "suggest", { id }),
   layouts: (id: string) => send<Project & { notice: string }>("POST", "layouts", { id }),
+  picture: async (body: { id: string; variant: number; moment: Moment; ratio: string; view: string }, signal: AbortSignal): Promise<Blob> => {
+    const response = await fetch("/api/garden-picture", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
+    return response.ok ? response.blob() : read<Blob>(response);
+  },
   revise: (id: string, variant: number, request: string) => send<Project>("POST", "revise", { id, variant, request }),
 };
 

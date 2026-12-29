@@ -1,10 +1,14 @@
 import type { Both } from "language";
 import { useLanguage, useSay } from "language/react";
 import { checkedByUser } from "@/lib/agent/zoning";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useDeferredValue, useMemo, useState } from "react";
 import { editsSince, editText } from "@/lib/edits";
 import { sizeText } from "@/lib/garden/labels";
 import { plantList } from "@/lib/garden/plants";
+import type { Species } from "@/lib/garden/catalogue";
+import type { Moment } from "@/lib/garden/growth";
+import { wrongLight } from "@/lib/garden/light";
+import { Palette } from "./Palette";
 import { PlantPicture, usePictures } from "./PlantPicture";
 import { GARDEN_NOT_CHECKED } from "@/lib/rules/garden";
 import { PLANT_COLORS } from "./GardenElement";
@@ -12,15 +16,20 @@ import type { Project } from "@/lib/project";
 import { kindName, named, variantName } from "@/lib/names";
 import type { Skill } from "@/lib/skills";
 import { type CheckResult, NOT_CHECKED, type RuleResult } from "@/lib/rules/check";
-import type { LayoutElement, Wall } from "@/lib/types";
+import type { LayoutElement, ParcelCard, Wall } from "@/lib/types";
 import { num } from "./api";
 
 const WALLS: [Wall, Both][] = [["front", { pl: "przód", en: "front" }], ["right", { pl: "prawa", en: "right" }], ["back", { pl: "tył", en: "back" }], ["left", { pl: "lewa", en: "left" }]];
 
 interface Props {
   garden: boolean;
+  card: ParcelCard;
+  moment: Moment | null;
+  armed: Species | null;
+  onArm: (s: Species | null) => void;
+  onPlant: (s: Species, bed: LayoutElement) => void;
+  onCount: (id: string, plant: number, by: number) => void;
   skills: Skill[];
-  parcelId: string;
   project: Project;
   checks: CheckResult[];
   active: number;
@@ -31,17 +40,20 @@ interface Props {
   onSelect: (id: string) => void;
   onMove: (id: string, change: Partial<LayoutElement>) => void;
   onRemove: (id: string) => void;
+  onDownload: (kind: "dxf" | "pdf") => void;
   onUndo: (id: string) => void;
   onRevise: (request: string) => Promise<boolean>;
   onTask: (title: string, about: string) => void;
 }
 
-export function LayoutTab({ garden, skills, parcelId, project, checks, active, selected, busy, ready, onActive, onSelect, onMove, onRemove, onUndo, onRevise, onTask }: Props) {
+export function LayoutTab({ garden, card, moment, armed, onArm, onPlant, onCount, skills, project, checks, active, selected, busy, ready, onActive, onSelect, onMove, onRemove, onDownload, onUndo, onRevise, onTask }: Props) {
   const say = useSay();
   const language = useLanguage();
   const [request, setRequest] = useState("");
   const plants = garden ? plantList(project.variants[active]?.layout.elements ?? []) : [];
   const pictures = usePictures(plants.map((p) => p.name));
+  const placed = useDeferredValue(garden ? project.variants[active]?.layout.elements : undefined);
+  const misplaced = useMemo(() => (placed ? wrongLight(card, placed, moment?.years) : []), [card, placed, moment?.years]);
   const check = checks[active];
   const variant = project.variants[active];
   if (!check || !variant) return <section><h2>{say("Układ", "Layout")}</h2><p>{say("Nie ma jeszcze wariantów. Wypełnij zakładkę „Zamierzenie” i wygeneruj układ.", "There are no variants yet. Fill in the “Brief” tab and make a layout.")}</p></section>;
@@ -98,10 +110,17 @@ export function LayoutTab({ garden, skills, parcelId, project, checks, active, s
         <p>{variant.layout.rationale}</p>
         <p><small>{variant.edited ? say("Zmieniony ręcznie. ", "Changed by hand. ") : ""}{say("Poprawki agenta:", "Corrections by the agent:")} {variant.corrections}.</small></p>
         <div className="row">
-          <a className="button" href={`/api/export/dxf?id=${encodeURIComponent(parcelId)}&variant=${active}`}>{say("Pobierz DXF", "Download DXF")}</a>
-          <a className="button" href={`/api/export/pdf?id=${encodeURIComponent(parcelId)}&variant=${active}`}>{say("Pobierz PDF", "Download PDF")}</a>
+          <button type="button" onClick={() => onDownload("dxf")}>{say("Pobierz DXF", "Download DXF")}</button>
+          <button type="button" onClick={() => onDownload("pdf")}>{say("Pobierz PDF", "Download PDF")}</button>
         </div>
       </section>
+      {garden && <Palette armed={armed} bed={selected && (selected.kind === "bed" || selected.kind === "hedge") ? selected : null} disabled={busy} onArm={onArm} onPlant={onPlant} />}
+      {garden && misplaced.length > 0 && (
+        <section data-testid="light">
+          <h2>{say("Rośliny a słońce", "Plants and sun")}</h2>
+          <ul className="light">{misplaced.map((w) => <li key={`${w.id}-${w.name}`}><button type="button" onClick={() => onSelect(w.id)}>{w.name}, {w.label}</button><small>{w.has === "shade" ? say(`Za ciemno: około ${num(w.hours, 0)} h słońca w czerwcu.`, `Too dark: about ${num(w.hours, 0)} h of sun in June.`) : w.has === "half" ? say(`Półcień, około ${num(w.hours, 0)} h słońca w czerwcu.`, `Half shade, about ${num(w.hours, 0)} h of sun in June.`) : say(`Za dużo słońca: około ${num(w.hours, 0)} h w czerwcu.`, `Too much sun: about ${num(w.hours, 0)} h in June.`)}</small></li>)}</ul>
+        </section>
+      )}
       {garden && (
         <section data-testid="garden-list">
           <h2>{say("Co gdzie stoi", "What stands where")}</h2>
@@ -138,6 +157,7 @@ export function LayoutTab({ garden, skills, parcelId, project, checks, active, s
           <div className="inspector" data-testid="inspector">
             {field("x", say("Położenie X", "Position X"), "m")}{field("y", say("Położenie Y", "Position Y"), "m")}{field("rotation", say("Obrót", "Rotation"), "°")}{field("width", say("Szerokość", "Width"), "m")}{field("depth", say("Głębokość", "Depth"), "m")}
             {selected.kind === "building" && field("height", say("Wysokość", "Height"), "m")}
+            {(selected.kind === "bed" || selected.kind === "hedge") && <ul className="counts">{(selected.plants ?? []).map((p, i) => <li key={`${p.name}-${i}`}><span>{p.name}</span><button type="button" disabled={busy} aria-label={say(`Mniej: ${p.name}`, `Fewer: ${p.name}`)} onClick={() => onCount(selected.id, i, -1)}>−</button><strong>{p.count}</strong><button type="button" disabled={busy || p.count >= 300} aria-label={say(`Więcej: ${p.name}`, `More: ${p.name}`)} onClick={() => onCount(selected.id, i, 1)}>+</button></li>)}</ul>}
             <button type="button" className="remove" disabled={busy} onClick={() => onRemove(selected.id)} title={say("Klawisz Backspace lub Delete", "Backspace or Delete key")}>{say("Usuń element", "Remove the element")}</button>
             {selected.kind === "building" && <fieldset disabled={busy}><legend>{say("Ściany z oknami lub drzwiami", "Walls with windows or doors")}</legend>{WALLS.map(([w, name]) => {
               const on = (selected.openings ?? []).includes(w);

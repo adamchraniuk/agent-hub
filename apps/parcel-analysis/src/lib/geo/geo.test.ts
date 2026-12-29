@@ -25,6 +25,14 @@ describe("shapes with known results", () => {
     expect(r.width * r.depth).toBeLessThanOrEqual(300.01);
   });
 
+  test("a long narrow plot at an angle keeps nearly all of its width", () => {
+    for (const [length, width, turn] of [[200, 6, 30], [150, 4, 47], [300, 12, 12], [90, 5, 80]] as const) {
+      const r = largestRectangle([rectangle(0, 0, length, width, turn)]);
+      expect(r.width * r.depth).toBeGreaterThan(length * width * 0.9);
+      expect(r.width * r.depth).toBeLessThanOrEqual(length * width * 1.001);
+    }
+  });
+
   test("angles do not depend on the direction of the ring", () => {
     expect(interiorAngles([...lShape[0]!].reverse()).toSorted((a, b) => a - b)).toEqual([90, 90, 90, 90, 90, 270]);
   });

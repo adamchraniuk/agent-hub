@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { ENGLISH_STATE, framing, HOST } from "./setup";
+import { ENGLISH_STATE, framing, HOST, ownState } from "./setup";
 
 test.use({ locale: "en-US", storageState: ENGLISH_STATE });
 const RECT = "206101_1.0013.366/46";
@@ -68,18 +68,21 @@ test("the whole path of a plot is in English, and the choice of the person goes 
   await expect(page.getByRole("button", { name: "Więcej zieleni" })).toBeVisible();
 });
 
-test("a garden and its PDF are in English", async ({ page }) => {
-  await page.goto(`/?parcel=${encodeURIComponent(RECT)}`);
-  await tab(page, "Brief");
-  await page.getByRole("radio", { name: /Garden/ }).check();
-  await page.getByRole("button", { name: "Design two garden variants" }).click();
-  await expect(page.getByTestId("garden-list")).toContainText("Plants to buy");
-  await expect(page.getByRole("button", { name: "Natural garden" })).toBeVisible();
-  expect(await leftover(page.locator("body"))).toEqual([]);
-  await page.screenshot({ path: "test-results/en-garden.png" });
-  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "Download PDF" }).click()]);
-  await download.saveAs("test-results/en-garden.pdf");
-  expect((await readFile("test-results/en-garden.pdf")).length).toBeGreaterThan(5000);
+test.describe(() => {
+  test.use({ storageState: ownState(4) });
+  test("a garden and its PDF are in English", async ({ page }) => {
+    await page.goto(`/?parcel=${encodeURIComponent(RECT)}`);
+    await tab(page, "Brief");
+    await page.getByRole("radio", { name: /Garden/ }).check();
+    await page.getByRole("button", { name: "Design two garden variants" }).click();
+    await expect(page.getByTestId("garden-list")).toContainText("Plants to buy");
+    await expect(page.getByRole("button", { name: "Natural garden" })).toBeVisible();
+    expect(await leftover(page.locator("body"))).toEqual([]);
+    await page.screenshot({ path: "test-results/en-garden.png" });
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download PDF" }).click()]);
+    await download.saveAs("test-results/en-garden.pdf");
+    expect((await readFile("test-results/en-garden.pdf")).length).toBeGreaterThan(5000);
+  });
 });
 
 test("the map and the frame in the hub take the language from the same cookie", async ({ page, context, baseURL }) => {
