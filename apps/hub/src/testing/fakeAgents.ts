@@ -24,7 +24,7 @@ export function startFakeAgents(port = 0) {
       const said = JSON.stringify(body.messages);
       if (/wolno/i.test(said)) chunks = [];
       else      chunks = [answered.approval?.approved ? { type: "tool-output-available", toolCallId: ORDER, output: northdesk.requestOrder.output } : { type: "tool-output-denied", toolCallId: ORDER }, ...say(answered.approval?.approved ? "Prośba wysłana." : "Dobrze, nic nie wysyłam.")];
-    } else if (/zamawiam/i.test(text)) {
+    } else if (/zamawiam|i order/i.test(text)) {
       chunks = [{ type: "start-step" }, { type: "tool-input-available", toolCallId: ORDER, toolName: "requestOrder", input: northdesk.requestOrder.input }, { type: "tool-approval-request", approvalId: "approval-1", toolCallId: ORDER }, { type: "finish-step" }];
     } else if (/wolno/i.test(text)) chunks = [];
     else if (/awaria/i.test(text)) chunks = [{ type: "error", errorText: "The assistant could not finish this answer." }];

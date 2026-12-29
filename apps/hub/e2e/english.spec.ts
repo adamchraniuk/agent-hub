@@ -37,3 +37,15 @@ test("the login speaks the same language, and a choice made there counts in the 
   await page.goto("/");
   await expect(page.getByText("Rozmawiasz jako gość.")).toBeVisible();
 });
+
+test("an order is summed up with the English names of the products", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("Message").fill("I need 30 reams of A4 paper");
+  await page.getByLabel("Message").press("Enter");
+  await expect(page.getByRole("region", { name: "Availability" })).toBeVisible();
+  await page.getByLabel("Message").fill("I order this paper");
+  await page.getByLabel("Message").press("Enter");
+  const card = page.getByRole("article").filter({ has: page.getByRole("button", { name: "Confirm" }) });
+  await expect(card).toContainText("Copy paper A4");
+  await expect(card).not.toContainText("Papier ksero");
+});

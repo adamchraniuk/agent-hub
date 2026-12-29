@@ -4,7 +4,7 @@ import { say } from "language";
 import { date, money, piecesLine, productName, quantity, unitLabel } from "./northdeskFormat";
 import { vat } from "@/lib/agents/vendor/northdesk/format";
 import { parseRefusal } from "@/lib/agents/vendor/northdesk/refusal";
-import { collectKnowledge, type OrderSummaryData, previewAmendment, previewDelivery, previewOrder, previewOrderer, salesDocument, type SalesMessage, type SalesPart, summaryFromRequest, type SummaryLine } from "@/lib/agents/vendor/northdesk/salesChat";
+import { collectKnowledge, lineName, type OrderSummaryData, previewAmendment, previewDelivery, previewOrder, previewOrderer, salesDocument, type SalesMessage, type SalesPart, summaryFromRequest, type SummaryLine } from "@/lib/agents/vendor/northdesk/salesChat";
 import type { AvailabilityResult, CatalogueItem, DeliveryAddress, OrderRequest } from "@/lib/agents/vendor/northdesk/types";
 
 type Knowledge = ReturnType<typeof collectKnowledge>;
@@ -72,7 +72,7 @@ function OrderLines({ lines }: { lines: SummaryLine[] }) {
     <ul className="lines">
       {lines.map((line) => (
         <li key={line.sku}>
-          <span><strong>{line.name}</strong>
+          <span><strong>{lineName(line)}</strong>
             <small>{piecesLine(line.quantity, line)}</small>
           </span>
           <span className="money">{line.unitPrice === undefined ? say("cena do potwierdzenia", "price to be confirmed") : money(line.quantity * line.unitPrice)}<small>{count(line.quantity, line)}{line.unitPrice !== undefined && ` × ${money(line.unitPrice)}`}</small></span>
