@@ -149,14 +149,17 @@ test("a conversation that is open on a page closes when its owner is blocked", a
     expect((await reader.read()).done).toBe(false);
     let closed = false;
     const end = reader.read().then(({ done }) => { closed = done; });
-    const pass = async () => {
+    const pass = async (done: () => boolean) => {
       jest.advanceTimersByTime(31_000);
-      for (let i = 0; i < 200 && !closed; i++) await new Promise((done) => setImmediate(done));
+      for (const end = Bun.nanoseconds() + 3e9; !done() && Bun.nanoseconds() < end; ) await new Promise((next) => setImmediate(next));
     };
-    await pass();
+    const asked = () => login.asked.filter((path) => path === "/api/identity/token").length;
+    const before = asked();
+    await pass(() => asked() > before);
+    for (let i = 0; i < 200; i++) await new Promise((next) => setImmediate(next));
     expect(closed).toBe(false);
     login.block("zofia");
-    await pass();
+    await pass(() => closed);
     expect(closed).toBe(true);
     await end;
   } finally {
