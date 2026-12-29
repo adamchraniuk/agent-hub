@@ -11,13 +11,13 @@ import { OLA, signedInAs, signedOut } from "@/testing/people";
 import { DEMO_PARCELS } from "../demo";
 import type { Project } from "../project";
 import { modelStatus } from "./service";
-import { sqliteStore } from "./store";
+import { emptyStore } from "@/testing/store";
 
 const holder = globalThis as { parcelStore?: unknown };
 const before = process.env.MODEL;
-beforeAll(() => {
+beforeAll(async () => {
   signedInAs(OLA);
-  holder.parcelStore = sqliteStore(":memory:");
+  holder.parcelStore = await emptyStore();
   process.env.MODEL = "fake:demo";
 });
 afterAll(() => {

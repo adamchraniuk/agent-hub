@@ -8,8 +8,8 @@ import { store } from "@/lib/store/db";
 
 export const dynamic = "force-dynamic";
 
-function marks(): EvalView {
-  const runs = store().runs({}, 5000).filter((r) => r.mark);
+async function marks(): Promise<EvalView> {
+  const runs = await store().runs({ marked: true }, 5000);
   const rows = [...AGENT_IDS, "hub" as const].flatMap((id) => {
     const mine = runs.filter((r) => r.agentId === id);
     return mine.length ? [{ subject: agentNames(say)[id], passed: mine.filter((r) => r.mark === "good").length, total: mine.length }] : [];
@@ -24,5 +24,5 @@ export const GET = (request: Request) =>
       if (!(error instanceof AgentProblem)) throw error;
       return [{ source: a.id, title: agentNames(say)[a.id], missing: error.message }];
     })));
-    return [marks(), ...views.flat()];
+    return [await marks(), ...views.flat()];
   });

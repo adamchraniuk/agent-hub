@@ -8,10 +8,12 @@ import type {
   RuleOutcome,
   CatalogueItem,
   Conversation,
+  Page,
   RuleVerdict,
 } from "../../shared/types.ts";
 import type { JudgeRunsView } from "../../api/src/eval/rulesTypes.ts";
 import { api } from "./api.ts";
+import { showFirst, showMore } from "./paging.ts";
 import { hasToolView } from "./components/customer/ToolOutput.vue";
 
 export const OUTCOMES: RuleOutcome[] = ["kept", "broken", "not_applicable"];
@@ -31,7 +33,7 @@ export function judgeName(judge: { provider: string; model: string }): string {
 export const quality = reactive({
   config: undefined as QualityConfig | undefined,
   rules: [] as GoldenRule[],
-  conversations: [] as ConversationSummary[],
+  conversations: { items: [], next: undefined } as Page<ConversationSummary>,
   agreement: [] as AgreementRow[],
   judgeRuns: undefined as JudgeRunsView | undefined,
   error: undefined as string | undefined,
@@ -47,7 +49,15 @@ export async function attempt(action: () => Promise<void>): Promise<void> {
 }
 
 export async function refreshConversations() {
-  quality.conversations = await api.quality.conversations();
+  showFirst(quality.conversations, await api.quality.conversations());
+}
+
+export function showMoreConversations() {
+  return attempt(() => showMore(quality.conversations, (after) => api.quality.conversations({ after })));
+}
+
+export function updateSummary(summary: ConversationSummary) {
+  quality.conversations.items = quality.conversations.items.map((item) => (item.id === summary.id ? summary : item));
 }
 
 export async function refreshRules() {

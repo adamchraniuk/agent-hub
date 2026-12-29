@@ -18,7 +18,7 @@ export async function person(request: Pick<Request, "headers">, needed: Role): P
   });
   if (!who) throw new NotSignedIn(say("Zaloguj się albo odśwież stronę.", "Sign in or refresh the page."));
   if (!allows(who, needed)) throw new Forbidden(say("To konto nie ma tu dostępu.", "This account has no access here."));
-  store().adopt(who);
+  await store().adopt(who);
   return who;
 }
 

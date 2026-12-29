@@ -7,6 +7,7 @@ import {
   ServiceUnavailableException,
 } from "@nestjs/common";
 import { say } from "language";
+import { places } from "../core/places.ts";
 import { CHAT_MODEL, CLOCK, type Clock } from "../core/tokens.ts";
 import { CUSTOMERS, PRODUCTS } from "../data.ts";
 import { buildRunMeta } from "../eval/runMeta.ts";
@@ -37,11 +38,11 @@ export class ScenariosService {
     return this.store.create(draft);
   }
 
-  config(): ScenariosConfig {
+  async config(): Promise<ScenariosConfig> {
     return {
       ...(this.model.ok && { model: this.model.spec }),
       defaultToday: DEFAULT_TODAY,
-      categories: [...new Set(this.store.list().map((scenario) => scenario.category))].sort(),
+      categories: [...new Set((await this.store.list()).map((scenario) => scenario.category))].sort(),
       tools: TOOL_NAMES,
       products: PRODUCTS.map(({ sku, namePl, name, category }) => ({ sku, namePl, name, category })),
       customers: CUSTOMERS.map(({ id, company, city }) => ({ id, company, city })),
@@ -59,9 +60,9 @@ export class ScenariosService {
 
   async runAll(): Promise<RunAllSummary> {
     const counts = { pass: 0, fail: 0, none: 0 };
-    const scenarios = this.store.list();
+    const scenarios = await this.store.list();
     for (const scenario of scenarios) {
-      const { status } = this.store.addRun(await runToolChecks(scenario, this.now()));
+      const { status } = await this.store.addRun(await runToolChecks(scenario, this.now()));
       counts[status === "pass" || status === "fail" ? status : "none"] += 1;
     }
     return {
@@ -70,21 +71,22 @@ export class ScenariosService {
       passed: counts.pass,
       failed: counts.fail,
       noChecks: counts.none,
-      summaries: this.store.summaries(),
+      summaries: await this.store.summaries(),
     };
   }
 
-  detail(id: string): ScenarioDetail {
-    const scenario = this.require(id);
-    return { scenario, runs: this.store.runs(scenario.id), history: this.batches.history(scenario.id) };
+  async detail(id: string): Promise<ScenarioDetail> {
+    const scenario = await this.require(id);
+    return { scenario, runs: await this.store.runs(scenario.id), history: await this.batches.history(scenario.id) };
   }
 
-  update(id: string, patch: ScenarioPatch) {
-    return this.store.update(this.require(id).id, patch);
+  async update(id: string, patch: ScenarioPatch) {
+    return this.store.update((await this.require(id)).id, patch);
   }
 
-  remove(id: string) {
-    if (this.store.remove(this.require(id).id) === "seed") {
+  async remove(id: string) {
+    const { id: known } = await this.require(id);
+    if ((await this.store.remove(known)) === "seed") {
       throw new ConflictException(
         say(
           "Scenariusze z repozytorium nie dają się tu usunąć. Oznacz ten jako sporny i dodaj notatkę.",
@@ -96,23 +98,23 @@ export class ScenariosService {
   }
 
   async runTools(id: string) {
-    return this.store.addRun(await runToolChecks(this.require(id), this.now()));
+    return this.store.addRun(await runToolChecks(await this.require(id), this.now()));
   }
 
   async runModel(id: string) {
-    const scenario = this.require(id);
+    const scenario = await this.require(id);
     if (!this.model.ok) {
       throw new ServiceUnavailableException(
         say("Brak modelu czatu. Ustaw w .env CHAT_MODEL i klucz dostawcy.", "No chat model is configured. Set CHAT_MODEL and its provider key in .env."),
       );
     }
     const meta = buildRunMeta(this.model.spec, { now: this.now() });
-    const run = await runWithModel(scenario, this.model.model, this.model.spec, this.now);
+    const run = await runWithModel(scenario, places.model(this.model.model), this.model.spec, this.now);
     return this.store.addRun({ ...run, meta: { ...meta, finishedAt: this.now().toISOString() } });
   }
 
   async importTranscript(id: string, { scenarioId, playedBy, turns }: TranscriptImport) {
-    const scenario = this.require(id);
+    const scenario = await this.require(id);
     if (scenarioId && scenarioId.trim().toUpperCase() !== scenario.id) {
       throw new BadRequestException(
         say(
@@ -125,8 +127,8 @@ export class ScenariosService {
     return this.store.addRun({ ...(await checkTranscript(scenario, turns, playedBy, this.now())), meta });
   }
 
-  private require(id: string): Scenario {
-    const scenario = this.store.get(id);
+  private async require(id: string): Promise<Scenario> {
+    const scenario = await this.store.get(id);
     if (!scenario) throw new NotFoundException(say(`Nie znaleziono: scenariusz ${id}`, `Not found: scenario ${id}`));
     return scenario;
   }

@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { cpSync, mkdtempSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { testDatabase } from "database/testing";
 
 const app = resolve(import.meta.dir, "..");
 
@@ -10,7 +11,7 @@ test("the files of the login page are served also from a copy in a hidden folder
   const probe = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response() });
   const url = `http://127.0.0.1:${probe.port}`;
   await probe.stop(true);
-  const service = Bun.spawn(["bun", "--no-env-file", "src/main.ts"], { cwd: copy, env: { PATH: process.env.PATH, AUTH_URL: url, AUTH_DB: ":memory:", AUTH_SECRET: "a secret for tests, long enough to be one", AUTH_SERVICE_KEY: "key" }, stdout: "ignore", stderr: "ignore" });
+  const service = Bun.spawn(["bun", "--no-env-file", "src/main.ts"], { cwd: copy, env: { PATH: process.env.PATH, AUTH_URL: url, DATABASE_URL: await testDatabase(), AUTH_SECRET: "a secret for tests, long enough to be one", AUTH_SERVICE_KEY: "key" }, stdout: "ignore", stderr: "ignore" });
   try {
     let answer: Response | undefined;
     for (let i = 0; !answer && i < 100; i++) {

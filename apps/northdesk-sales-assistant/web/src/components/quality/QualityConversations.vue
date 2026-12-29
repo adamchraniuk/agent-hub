@@ -8,6 +8,7 @@ import type {
   RuleOutcome,
   RuleVerdict,
 } from "../../../../shared/types.ts";
+import { headOf, summarize } from "../../../../api/src/quality/summary.ts";
 import { api } from "../../api.ts";
 import { parseRefusal } from "../../refusal.ts";
 import { minute } from "../../format.ts";
@@ -21,8 +22,9 @@ import {
   OUTCOME_LABELS,
   OUTCOMES,
   quality,
-  refreshConversations,
+  showMoreConversations,
   toolView,
+  updateSummary,
 } from "../../quality.ts";
 import ToolOutput from "../customer/ToolOutput.vue";
 
@@ -117,6 +119,7 @@ const disagreements = computed(
 
 async function loadDetail(id: string) {
   const loaded = await api.quality.conversation(id);
+  updateSummary(summarize(headOf(loaded.conversation), loaded.evaluations, loaded.labels));
   if (selectedId.value !== id) return;
   detail.value = loaded;
 }
@@ -142,7 +145,7 @@ function evaluate() {
     try {
       const result = await api.quality.evaluate(id, provider.value || undefined);
       if (selectedId.value === id) evaluationId.value = result.id;
-      await Promise.all([loadDetail(id), refreshConversations()]);
+      await loadDetail(id);
     } finally {
       evaluatingId.value = undefined;
     }
@@ -157,7 +160,7 @@ function setLabel(row: Row, value: RuleOutcome) {
   const clears = row.label?.source === "reviewer" && row.label.label === value;
   return attempt(async () => {
     await api.quality.label(id, row.id, clears ? null : value);
-    await Promise.all([loadDetail(id), refreshConversations()]);
+    await loadDetail(id);
   });
 }
 
@@ -166,9 +169,7 @@ function mark(value: "good" | "bad" | null) {
   if (!id) return;
   return attempt(async () => {
     const summary = await api.quality.mark(id, value, value ? note.value.trim() || undefined : undefined);
-    quality.conversations = quality.conversations.map((item) =>
-      item.id === summary.id ? summary : item,
-    );
+    updateSummary(summary);
     if (detail.value?.conversation.id === id) detail.value.conversation.mark = summary.mark;
     if (!value) note.value = "";
   });
@@ -249,9 +250,9 @@ function turnClass(turn: ConversationDetail["conversation"]["turns"][number]) {
   <div class="quality-conversations">
     <section class="panel">
       <h2>{{ say("Rozmowy", "Conversations") }}</h2>
-      <p v-if="quality.conversations.length === 0" class="empty">{{ say("Nie nagrano jeszcze żadnej rozmowy.", "No conversations recorded yet.") }}</p>
+      <p v-if="quality.conversations.items.length === 0" class="empty">{{ say("Nie nagrano jeszcze żadnej rozmowy.", "No conversations recorded yet.") }}</p>
       <ul class="conversation-list">
-        <li v-for="conversation in quality.conversations" :key="conversation.id">
+        <li v-for="conversation in quality.conversations.items" :key="conversation.id">
           <button
             :class="{ active: conversation.id === selectedId }"
             :aria-pressed="conversation.id === selectedId"
@@ -286,6 +287,7 @@ function turnClass(turn: ConversationDetail["conversation"]["turns"][number]) {
           </button>
         </li>
       </ul>
+      <button v-if="quality.conversations.next" type="button" @click="showMoreConversations">{{ say("Pokaż więcej", "Show more") }}</button>
     </section>
 
     <section class="panel">

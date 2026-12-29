@@ -1,9 +1,14 @@
+import { headOf } from "./summary.ts";
+import { newestFirst, type PageQuery } from "../core/page.ts";
+import type { Stored } from "../core/stored.ts";
 import { CUSTOMER_CHATS_ONLY, needsCustomerChatsOnly, toCustomerChatsOnly } from "./migrate.ts";
 import type {
   Conversation,
+  ConversationHead,
   ConversationMark,
   Evaluation,
   GoldenRule,
+  Page,
   RuleLabel,
   RuleOutcome,
 } from "../../../shared/types.ts";
@@ -48,7 +53,9 @@ export type QualitySnapshot = {
 // Seed files carry hand-written timestamps on the minute; an edit in the app stamps the moment it happened.
 const SEED_STAMP = /T\d{2}:\d{2}:00\.000Z$/;
 
-export interface QualityStore {
+export type ConversationQuery = PageQuery & { source?: Conversation["source"] };
+
+export interface QualityWorkspace {
   listRules(): GoldenRule[];
   getRule(ruleId: string): GoldenRule | undefined;
   createRule(rule: NewRule): GoldenRule;
@@ -56,11 +63,15 @@ export interface QualityStore {
   /** Only a draft can be discarded; an active or disabled rule may already have verdicts and labels. */
   discardRule(ruleId: string): "discarded" | "not_found" | "not_draft";
 
-  /** Newest first. */
-  listConversations(): Conversation[];
+  conversationPage(query: ConversationQuery): Page<ConversationHead>;
+  /** Newest first, whole. */
+  markedConversations(): Conversation[];
   getConversation(conversationId: string): Conversation | undefined;
-  /** Replaces a conversation with the same id and keeps its mark and start time. */
-  saveConversation(conversation: Conversation): Conversation;
+  /**
+   * Replaces the owner's conversation with the same id and keeps its mark and start time. Does nothing and returns
+   * undefined when that one is not theirs. `guests`: who the owner was before signing in.
+   */
+  saveConversation(conversation: Conversation, guests?: string[]): Conversation | undefined;
   setMark(conversationId: string, mark: ConversationMark | undefined): Conversation | undefined;
 
   addEvaluation(evaluation: Omit<Evaluation, "id">): Evaluation;
@@ -76,13 +87,17 @@ export interface QualityStore {
   listLabels(conversationId?: string): RuleLabel[];
 }
 
+export type QualityStore = Stored<QualityWorkspace>;
+
+export const byStart = ({ startedAt, id }: Pick<Conversation, "startedAt" | "id">) => ({ at: startedAt, id });
+
 const labelKey = (conversationId: string, ruleId: string) => `${conversationId}\u0000${ruleId}`;
 
 export function createMemoryQualityStore(
   seed: QualitySeed = { rules: [], samples: [] },
   today = () => new Date(),
   snapshot?: QualitySnapshot,
-): QualityStore & { snapshot(): QualitySnapshot } {
+): QualityWorkspace & { snapshot(): QualitySnapshot } {
   if (snapshot && needsCustomerChatsOnly(snapshot)) snapshot = toCustomerChatsOnly(snapshot).snapshot;
   const migrations = snapshot?.migrations ?? [CUSTOMER_CHATS_ONLY];
   const rules = new Map<string, GoldenRule>();
@@ -241,13 +256,18 @@ export function createMemoryQualityStore(
       return "discarded";
     },
 
-    listConversations: () =>
-      structuredClone(
-        [...conversations.values()].sort((a, b) => b.startedAt.localeCompare(a.startedAt)),
-      ),
+    conversationPage({ source, ...page }) {
+      const found = [...conversations.values()].filter((item) => !source || item.source === source);
+      return structuredClone(newestFirst(found.map(headOf), byStart, page));
+    },
+    markedConversations() {
+      const marked = [...conversations.values()].filter((item) => item.mark);
+      return structuredClone(newestFirst(marked, byStart, { limit: marked.length }).items);
+    },
     getConversation: (conversationId) => structuredClone(conversations.get(conversationId)),
-    saveConversation(conversation) {
+    saveConversation(conversation, guests = []) {
       const existing = conversations.get(conversation.id);
+      if (existing && (!existing.owner || ![conversation.owner, ...guests].includes(existing.owner))) return undefined;
       const saved: Conversation = structuredClone(conversation);
       if (existing) {
         saved.startedAt = existing.startedAt;

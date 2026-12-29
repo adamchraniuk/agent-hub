@@ -36,6 +36,7 @@ In this folder:
 ```sh
 bun install
 cp .env.example .env                      # choose a model, see below
+bun run --cwd ../.. database              # the shared Postgres, in its own terminal (the hub starts it too)
 bun run --cwd ../auth admin you@example.com   # once: the first account
 bun run --cwd ../auth start               # the login, in its own terminal (the hub starts it too)
 bun run dev                               # panel on http://127.0.0.1:5176, API on :3006
@@ -70,8 +71,8 @@ The API listens only on this computer (`127.0.0.1`) and answers only the panel a
 ## Test
 
 ```sh
-bun test               # unit and integration tests, no model needed
-bun run scenarios      # tool checks of the scenarios, no model needed
+bun run test           # unit and integration tests, no model needed; they start a Postgres of their own
+bun run scenarios      # tool checks of the scenarios, no model needed; --no-save runs them without the database
 bun run eval:agent     # plays every scenario on CHAT_MODEL; uses its quota
 ```
 
@@ -79,7 +80,7 @@ bun run eval:agent     # plays every scenario on CHAT_MODEL; uses its quota
 
 [Reference](docs/REFERENCE.md): tools, rules, scenarios, evaluations and limits.
 
-Stack: Bun, TypeScript, NestJS, Vercel AI SDK, Vue 3, SQLite.
+Stack: Bun, TypeScript, NestJS, Vercel AI SDK, Vue 3, Postgres.
 
 ## License
 

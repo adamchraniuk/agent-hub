@@ -5,10 +5,10 @@ import type { OrderRequest } from "../../../shared/types.ts";
 import {
   backOffice,
   decideOrderRequest,
-  openOrderRequests,
   openStockRequests,
   requestRecount,
   resolveStockRequest,
+  showMoreDecided,
 } from "../backOffice.ts";
 import { day, minute, plural } from "../format.ts";
 import { money, otherName, productName } from "../localFormat.ts";
@@ -18,13 +18,9 @@ const counts = reactive<Record<string, number | "">>({});
 const filter = ref("");
 const showDecided = ref(false);
 
-const decidedOrders = computed(() =>
-  backOffice.orderRequests
-    .filter((request) => request.status !== "open")
-    .sort((a, b) => (b.decidedAt ?? b.createdAt).localeCompare(a.decidedAt ?? a.createdAt)),
-);
+const decidedOrders = computed(() => backOffice.decidedRequests.items);
 const openOrders = computed(() =>
-  [...openOrderRequests.value].sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+  [...backOffice.orderRequests].sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
 );
 const resolvedStock = computed(() =>
   backOffice.stockRequests
@@ -204,7 +200,7 @@ function submitCount(requestId: string) {
               type="button"
               class="primary"
               :disabled="backOffice.pending.has(request.id)"
-              @click="decideOrderRequest(request.id, 'accepted')"
+              @click="decideOrderRequest(request, 'accepted')"
             >
               {{ say("Przyjmij", "Accept") }}
             </button>
@@ -212,7 +208,7 @@ function submitCount(requestId: string) {
               type="button"
               class="reject"
               :disabled="backOffice.pending.has(request.id)"
-              @click="decideOrderRequest(request.id, 'rejected')"
+              @click="decideOrderRequest(request, 'rejected')"
             >
               {{ say("Odrzuć", "Reject") }}
             </button>
@@ -227,7 +223,7 @@ function submitCount(requestId: string) {
           :aria-expanded="showDecided"
           @click="showDecided = !showDecided"
         >
-          {{ showDecided ? say("Ukryj", "Hide") : say("Pokaż", "Show") }} {{ say("rozpatrzone i wycofane prośby", "decided and cancelled requests") }} ({{ decidedOrders.length }})
+          {{ showDecided ? say("Ukryj", "Hide") : say("Pokaż", "Show") }} {{ say("rozpatrzone i wycofane prośby", "decided and cancelled requests") }} ({{ decidedOrders.length }}{{ backOffice.decidedRequests.next ? "+" : "" }})
         </button>
         <ul v-if="showDecided" class="decided">
           <li v-for="request in decidedOrders" :key="request.id">
@@ -250,6 +246,7 @@ function submitCount(requestId: string) {
             </span>
           </li>
         </ul>
+        <button v-if="showDecided && backOffice.decidedRequests.next" type="button" @click="showMoreDecided">{{ say("Pokaż więcej", "Show more") }}</button>
       </template>
     </section>
 

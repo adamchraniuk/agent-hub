@@ -3,7 +3,7 @@ import { type RouterCase, savedCases } from "../src/lib/cases";
 import known from "../src/lib/router/cases.json";
 import type { HubMessage } from "../src/lib/contract";
 
-type Case = { kind: string; text: string; active: string | null; expected: string };
+type Case = { kind: string; text: string; active: string | null; expected: string; open?: boolean };
 /** The cases of the project and the ones made in the hub from bad answers. */
 const cases: Case[] = [...known, ...savedCases<RouterCase>("router")];
 
@@ -26,7 +26,7 @@ const jobs = cases.flatMap((c) => Array.from({ length: REPEAT }, () => c));
 const results: { c: Case; got: string; by: string; ms: number }[] = [];
 await Promise.all(Array.from({ length: PARALLEL }, async () => {
   for (let c = jobs.shift(); c; c = jobs.shift()) {
-    const found = (await route(talk(c), {}, new AbortController().signal)).map((m) => m.route);
+    const found = (await route(talk(c), { parcelOpen: c.open }, new AbortController().signal)).map((m) => m.route);
     results.push({ c, got: found.map((d) => d.agentId ?? (d.decision === "self" ? "hub" : d.decision)).join("+"), by: found[0]!.by, ms: found[0]!.ms });
   }
 }));

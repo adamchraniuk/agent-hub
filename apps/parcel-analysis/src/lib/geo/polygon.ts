@@ -36,9 +36,23 @@ export type Segment = [Point, Point];
 
 export const segments = (ring: Ring): Segment[] => ring.map((p, i) => [p, ring[(i + 1) % ring.length]!]);
 
+const boxes = new WeakMap<Ring, Box>();
+/** Kept for long rings only, because a road or a boundary is asked about thousands of points. Rings are never changed in place. */
+function boxOf(ring: Ring): Box {
+  let box = boxes.get(ring);
+  if (!box) boxes.set(ring, (box = bounds(ring)));
+  return box;
+}
+
 export function pointInRing(p: Point, ring: Ring): boolean {
+  if (ring.length > 16) {
+    const box = boxOf(ring);
+    if (p[0] < box.minX || p[0] > box.maxX || p[1] < box.minY || p[1] > box.maxY) return false;
+  }
   let inside = false;
-  for (const [a, b] of segments(ring)) {
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i]!;
+    const b = ring[(i + 1) % ring.length]!;
     if (a[1] > p[1] !== b[1] > p[1] && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0]) inside = !inside;
   }
   return inside;
@@ -56,6 +70,22 @@ export function closestOnSegment(p: Point, [a, b]: Segment): Point {
 }
 
 export const pointToSegment = (p: Point, s: Segment) => dist(p, closestOnSegment(p, s));
+
+/** Squares are quick to compare, but they round differently, so whatever is this close gets the exact distance. */
+export const ROUNDING = 1 + 1e-9;
+
+export function distanceToSides(p: Point, sides: Segment[]): number {
+  let best = Infinity;
+  let limit = Infinity;
+  for (const [a, b] of sides) {
+    const x = Math.max(a[0] < b[0] ? a[0] - p[0] : b[0] - p[0], a[0] < b[0] ? p[0] - b[0] : p[0] - a[0], 0);
+    const y = Math.max(a[1] < b[1] ? a[1] - p[1] : b[1] - p[1], a[1] < b[1] ? p[1] - b[1] : p[1] - a[1], 0);
+    if (x * x + y * y > limit) continue;
+    best = Math.min(best, pointToSegment(p, [a, b]));
+    limit = best * best * ROUNDING;
+  }
+  return best;
+}
 
 function cross(o: Point, a: Point, b: Point) {
   return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
@@ -76,10 +106,20 @@ export function segmentDistance(s: Segment, t: Segment): number {
 
 export function polygonDistance(a: Polygon, b: Polygon): number {
   if (pointInPolygon(a[0]![0]!, b) || pointInPolygon(b[0]![0]!, a)) return 0;
+  const boxed = (polygon: Polygon) => polygon.flatMap(segments).map((s) => ({ s, box: bounds(s) }));
+  const others = boxed(b);
   let best = Infinity;
-  for (const s of a.flatMap(segments)) for (const t of b.flatMap(segments)) best = Math.min(best, segmentDistance(s, t));
+  for (const one of boxed(a))
+    for (const other of others) {
+      if (gap(one.box, other.box) > best * ROUNDING) continue;
+      best = Math.min(best, segmentDistance(one.s, other.s));
+      if (best === 0) return 0;
+    }
   return best;
 }
+
+/** The distance between two boxes is never more than between what is in them. */
+export const gap = (a: Box, b: Box) => Math.max(a.minX - b.maxX, b.minX - a.maxX, a.minY - b.maxY, b.minY - a.maxY, 0);
 
 const toMulti = (polygons: Polygon[]): MultiPolygon => polygons as MultiPolygon;
 const fromMulti = (multi: MultiPolygon): Polygon[] =>
@@ -127,6 +167,7 @@ export function capsule([a, b]: Segment, radius: number): Polygon {
   return [[...end(b, angle - Math.PI / 2), ...end(a, angle + Math.PI / 2)]];
 }
 
+export type Box = ReturnType<typeof bounds>;
 export function bounds(points: Point[]) {
   const xs = points.map((p) => p[0]);
   const ys = points.map((p) => p[1]);

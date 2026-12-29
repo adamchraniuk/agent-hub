@@ -1,43 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { createSqliteScenarioStore } from "./sqliteStore.ts";
 import { createMemoryScenarioStore, RUNS_KEPT_PER_MODE } from "./store.ts";
 import type { NewRun } from "./run.ts";
-import type { Scenario, ScenarioDraft } from "./types.ts";
-
-const AT = "2026-12-17T00:00:00.000Z";
-
-function seedScenario(id: string, title = `Seed ${id}`): Scenario {
-  return {
-    id,
-    title,
-    category: "availability",
-    turns: [{ text: "10 ryz papieru A3" }],
-    expectations: { tools: [{ id: "t1", kind: "availability", product: "papier A3", quantity: 10, status: "available" }], conversation: [] },
-    status: "proposed",
-    origin: "seed",
-    note: "",
-    today: "2026-12-17",
-    createdAt: AT,
-    updatedAt: AT,
-  };
-}
-
-const draft: ScenarioDraft = {
-  title: "Koszulki",
-  category: "availability",
-  turns: [{ text: "5 op. koszulek" }],
-  expectations: {
-    tools: [{ kind: "availability", product: "koszulki", quantity: 5, status: "available", suggested: true }],
-    conversation: [{ kind: "language", language: "pl", suggested: true }],
-  },
-};
-
-function run(scenarioId: string, mode: NewRun["mode"], ranAt: string): NewRun {
-  return { scenarioId, mode, playedBy: "test", ranAt, status: "pass", transcript: [], results: [], notes: [] };
-}
+import { AT, draft, run, seedScenario } from "./fixtures.ts";
 
 test("created scenarios get the next id, expectation ids and the 'added' origin", () => {
   const store = createMemoryScenarioStore([seedScenario("SCN-001"), seedScenario("SCN-007")], () => new Date(AT));
@@ -99,36 +63,6 @@ test("a workspace keeps its edits to seed scenarios and gains the seed scenarios
   expect(reopened.get("SCN-002")?.origin).toBe("seed");
 });
 
-test("SQLite: added scenarios, reviews and runs survive a restart; a grown seed is merged in", () => {
-  const folder = mkdtempSync(join(tmpdir(), "scenarios-test-"));
-  const path = join(folder, "scenarios.sqlite");
-  try {
-    const first = createSqliteScenarioStore(path, [seedScenario("SCN-001")]);
-    const added = first.create(draft);
-    first.update("SCN-001", { status: "reviewed" });
-    first.addRun(run(added.id, "tools", AT));
-    first.close();
-
-    const second = createSqliteScenarioStore(path, [seedScenario("SCN-001"), seedScenario("SCN-002")]);
-    try {
-      expect(second.list().map((scenario) => [scenario.id, scenario.origin, scenario.status])).toEqual([
-        ["SCN-001", "seed", "reviewed"],
-        ["SCN-002", "seed", "proposed"],
-        ["SCN-003", "added", "proposed"],
-      ]);
-      expect(added.id).toBe("SCN-002");
-      // The repo's new SCN-002 is someone else's scenario, so this workspace's own moved, runs included.
-      expect(second.runs("SCN-003")).toHaveLength(1);
-      expect(second.get("SCN-003")?.note).toBe("Renumbered from SCN-002: the repo's scenarios now use that id.");
-      expect(second.create(draft).id).toBe("SCN-004");
-    } finally {
-      second.close();
-    }
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
-});
-
 describe("seed updates reach a workspace only where nobody edited the copy", () => {
   const SEED_AT = "2026-12-17T00:00:00.000Z";
   const toolRun = (scenarioId: string): NewRun => ({ ...run(scenarioId, "tools", "2026-12-17T10:00:00.000Z") });
@@ -187,26 +121,5 @@ describe("seed updates reach a workspace only where nobody edited the copy", () 
     const same = createMemoryScenarioStore(v1(), undefined, old);
     expect(same.get("SCN-001")?.status).toBe("reviewed");
     expect(same.summaries().find((item) => item.id === "SCN-001")?.seedChanged).toBeUndefined();
-  });
-
-  test("SQLite: the replacement is written once and survives a reopen", () => {
-    const folder = mkdtempSync(join(tmpdir(), "scenarios-seed-"));
-    const path = join(folder, "scenarios.sqlite");
-    try {
-      createSqliteScenarioStore(path, v1()).close();
-      const second = createSqliteScenarioStore(path, v2());
-      second.update("SCN-002", { note: "mine" });
-      second.close();
-      const third = createSqliteScenarioStore(path, v2().map((item) => ({ ...item, title: `${item.title}+` })));
-      try {
-        expect(third.get("SCN-001")?.title).toBe("Seed SCN-001 (v2)+");
-        expect(third.get("SCN-002")).toMatchObject({ title: "Seed SCN-002 (v2)", note: "mine" });
-        expect(third.summaries().find((item) => item.id === "SCN-002")?.seedChanged).toBe(true);
-      } finally {
-        third.close();
-      }
-    } finally {
-      rmSync(folder, { recursive: true, force: true });
-    }
   });
 });

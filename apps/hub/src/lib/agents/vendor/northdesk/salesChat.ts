@@ -8,7 +8,7 @@ import type {
   DeliveryAddress,
   NewCustomer,
   OrderOption,
-  OrderRequest,
+  ChatOrderRequest,
 } from "./types";
 
 export type SalesMessage = UIMessage<unknown, UIDataTypes, AgentTools>;
@@ -54,7 +54,7 @@ type Knowledge = {
   checks: Map<string, AvailabilityResult>;
   customers: Map<string, CustomerRef>;
   /** The latest state of each order request seen in the conversation. */
-  requests: Map<string, OrderRequest>;
+  requests: Map<string, ChatOrderRequest>;
 };
 
 function remember(knowledge: Knowledge, items: (CatalogueItem | undefined)[] | undefined) {
@@ -201,7 +201,7 @@ function grossTotal(lines: SummaryLine[], perUnitSum: number | undefined, knowle
 }
 
 export function summaryFromRequest(
-  request: OrderRequest,
+  request: ChatOrderRequest,
   catalogue?: Map<string, CatalogueItem>,
 ): OrderSummaryData {
   const allFromStock = request.lines.every((line) => line.toOrder === 0);
@@ -239,7 +239,7 @@ export type AmendmentPreview = {
   /** Only the lines being added. */
   lines: SummaryLine[];
   /** The request as last seen in this conversation; absent when it was sent in another one. */
-  request?: OrderRequest;
+  request?: ChatOrderRequest;
   /** Totals of the whole request with the added lines; absent when a price or the request is not known. */
   total?: number;
   totalGross?: number;

@@ -2,7 +2,7 @@ import { generateId } from "ai";
 import { Queue } from "bullmq";
 import { say, spoken } from "language";
 import type { Redis } from "ioredis";
-import type { AgentId, RunRecord, TalkEvent, TurnContext } from "../contract";
+import { type AgentId, isActive, type RunRecord, type TalkEvent, type TurnContext } from "../contract";
 import { Conflict, NotFound, Unavailable } from "../respond";
 import type { HubStore } from "../store/db";
 import { textOf, untilQuestion } from "../stream/thread";
@@ -67,33 +67,33 @@ export class Tasks {
   async ask({ id, text, context, owner }: { id: string; text: string; context: TurnContext; owner: string }): Promise<string> {
     await this.ready();
     const run = this.create({ conversationId: id, messageId: generateId(), context, request: text });
-    this.store.ask(run, { id: generateId(), role: "user", parts: [{ type: "text", text }] }, text.slice(0, TITLE), owner);
+    await this.store.ask(run, { id: generateId(), role: "user", parts: [{ type: "text", text }] }, text.slice(0, TITLE), owner);
     return this.start(run);
   }
 
   async decide({ conversationId, messageId, approvalId, approved }: { conversationId: string; messageId: string; approvalId: string; approved: boolean }): Promise<string> {
     await this.ready();
-    const agentId = this.store.message(conversationId, messageId)?.metadata?.agentId;
+    const agentId = (await this.store.message(conversationId, messageId))?.metadata?.agentId;
     if (!agentId || agentId === "hub") throw new NotFound(say("Nie ma takiej karty.", "There is no such card."));
     const run = this.create({ conversationId, messageId, agentId, decides: true, request: approved ? say("Potwierdzenie na karcie", "Confirmed on the card") : say("Odmowa na karcie", "Refused on the card"), route: { decision: "stay", agentId, by: "rule", reason: say("Odpowiedź na kartę tego agenta.", "An answer to the card of this agent."), ms: 0 } });
-    this.store.decide(run, approvalId, approved);
+    await this.store.decide(run, approvalId, approved);
     return this.start(run);
   }
 
   /** Writes an answer again: with the same agent, or with the one that the user chose. */
   async again(runId: string, chosen?: AgentId): Promise<string> {
-    const old = this.store.run(runId);
+    const old = await this.store.run(runId);
     if (!old?.messageId) throw new NotFound(say("Tej odpowiedzi nie da się powtórzyć. Wyślij wiadomość jeszcze raz.", "This answer cannot be repeated. Send the message once more."));
     await this.ready();
-    const message = this.store.message(old.conversationId, old.messageId);
-    const question = untilQuestion(this.store.messages(old.conversationId) ?? [], old.messageId).at(-1);
+    const message = await this.store.message(old.conversationId, old.messageId);
+    const question = untilQuestion((await this.store.messages(old.conversationId)) ?? [], old.messageId).at(-1);
     if (!message || !question) throw new Conflict(say("Tej odpowiedzi już nie ma.", "This answer no longer exists."));
     const agentId = chosen ?? (old.agentId === "hub" ? undefined : old.agentId);
     const run = this.create({
       conversationId: old.conversationId, messageId: old.messageId, context: old.context, request: message.metadata?.asked ?? textOf(question),
       ...(agentId && { agentId, route: { decision: agentId === old.agentId ? "stay" as const : "handoff" as const, agentId, by: "rule" as const, reason: chosen ? say("Agent wybrany ręcznie.", "Agent chosen by hand.") : say("Powtórzone na Twoją prośbę.", "Repeated at your request."), ms: 0 } }),
     });
-    this.store.again(run);
+    await this.store.again(run);
     return this.start(run);
   }
 
@@ -103,12 +103,15 @@ export class Tasks {
 
   /** Lets in the tasks that waited for an agent which is free now. */
   async next(conversationId: string): Promise<void> {
-    for (const id of this.store.release(conversationId)) await this.enqueue(this.store.run(id)!);
+    for (const id of await this.store.release(conversationId)) {
+      const run = await this.store.run(id);
+      if (run) await this.enqueue(run);
+    }
   }
 
   /** Ends a task that nobody has begun. False when it is already in work or over. */
   async drop(run: RunRecord): Promise<boolean> {
-    if (!this.store.drop(run.id)) return false;
+    if (!(await this.store.drop(run.id))) return false;
     await settle(this.store, this.log, run, "aborted");
     await this.next(run.conversationId);
     await this.log.changed(run.conversationId);
@@ -118,13 +121,14 @@ export class Tasks {
     if (!(await this.drop(run))) await this.redis.publish(CANCEL, run.id).catch(() => { throw new Unavailable(noRedis()); });
   }
   async stop(runId: string): Promise<boolean> {
-    const run = this.store.active().find((r) => r.id === runId);
-    if (run) await this.halt(run);
-    return !!run;
+    const run = await this.store.run(runId);
+    if (!run || !isActive(run.status)) return false;
+    await this.halt(run);
+    return true;
   }
   async stopAll(conversationId: string): Promise<void> {
     // The newest first, so that stopping one does not let in the next.
-    for (const run of this.store.active(conversationId).toReversed()) await this.halt(run);
+    for (const run of (await this.store.active(conversationId)).toReversed()) await this.halt(run);
   }
 
   async close(): Promise<void> {

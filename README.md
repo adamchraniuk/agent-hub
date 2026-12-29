@@ -20,17 +20,19 @@ Each agent is an app of its own and works without the hub.
 ```mermaid
 flowchart LR
   You -- message --> Hub
-  Hub --> DB[(SQLite)]
+  Hub --> DB[(Postgres)]
   Hub --> Queue[(Redis queue)]
   Queue --> Worker
   Worker -- which agent? --> Router
   Worker --> Agents[Four agents]
   Agents -- steps, cards, text --> Worker
+  Agents -- plots, orders --> DB
   Worker -- live progress --> You
 ```
 
 - **The model decides, code checks.** Prices, stock, building rules and sums are calculated in code, not by the model.
 - **Work goes on without you.** Close the page and come back: the answer is there. Two matters in one message go to two agents at once.
+- **One database.** Accounts, conversations, tasks, plots and orders are in one Postgres.
 - **One login.** Guests chat, users also write their own skills for the agents, admins see everything.
 - **Polish or English.** You choose the language of the screen, and an agent answers in the language of your message.
 
@@ -42,6 +44,14 @@ Every real run can be replayed on the agent's own graph:
 
 You need [Docker](https://www.docker.com) and a model: an API key or a Claude subscription.
 
+**With your AI agent.** Paste this to Claude Code, Codex, Cursor or another agent that can use a terminal:
+
+```
+Run https://github.com/adamchraniuk/agent-hub for me on this computer. Clone it if it is not here, and follow its AGENTS.md step by step.
+```
+
+**By yourself:**
+
 ```sh
 cp .env.example .env            # choose the model here
 docker compose up -d --build    # http://127.0.0.1:3040
@@ -52,7 +62,7 @@ It is a local tool: only your computer can open it. To run it without Docker, se
 
 ## What it is built with
 
-Bun, TypeScript, Next.js, NestJS, Vue, AI SDK, BullMQ on Redis, SQLite (Postgres is the next step), Better Auth.
+Bun, TypeScript, Next.js, NestJS, Vue, AI SDK, BullMQ on Redis, Postgres, Better Auth.
 
 ```
 apps/hub                        chat, router, queue, skills         :3040
@@ -61,7 +71,7 @@ apps/parcel-analysis            plots of land                       :3020
 apps/northdesk-sales-assistant  office supplies                     :3006, panel :5176
 apps/pc-builder                 PC builder                          :3030
 apps/writing-assistant          translation, Chrome extension       :3010
-packages/                       login check, graphs, languages, models: shared by the apps
+packages/                       database, login check, graphs, languages, models: shared by the apps
 ```
 
 `bun run test`, `bun run typecheck` and `bun run test:e2e` check everything, and so does GitHub Actions on every push.

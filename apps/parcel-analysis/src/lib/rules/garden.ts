@@ -4,7 +4,7 @@ import { isAssumed } from "../agent/zoning";
 import { plantsOf } from "../garden/plants";
 import { area, areaOf, capsule, dist, intersect, overlapArea, type Polygon, polygonDistance, segmentDistance, segments, subtract, union } from "../geo/polygon";
 import type { Assumptions, ElementKind, Layout, LayoutElement, ParcelCard, Zoning } from "../types";
-import { type Add, checkCompany, type CheckResult, m, pct, type RuleResult, shapeOf, sqm } from "./check";
+import { type Add, checkCompany, type CheckResult, m, pct, reachable, type RuleResult, shapeOf, sqm } from "./check";
 import type { SkillRules } from "./skillRules";
 
 export const GARDEN_NOT_CHECKED: Both<string[]> = {
@@ -106,15 +106,8 @@ export function checkGarden(card: ParcelCard, zoning: Zoning, skill: SkillRules,
     const roads = card.edges.filter((e) => e.road);
     const access = assumptions.access;
     const lines = access ? [[access, access] as [typeof access, typeof access]] : (roads.length ? roads : card.edges).map((e) => e.segment);
-    const reached = new Set(of("drive", "parking", "carport").filter((d) => segments(shapeOf(d)).some((s) => lines.some((l) => segmentDistance(s, l) <= (access ? 0.6 : 0.3)))));
-    for (let grew = true; grew; ) {
-      grew = false;
-      for (const d of of("drive", "parking", "carport"))
-        if (!reached.has(d) && [...reached].some((r) => polygonDistance(shape(d), shape(r)) <= 0.15)) {
-          reached.add(d);
-          grew = true;
-        }
-    }
+    const forCars = of("drive", "parking", "carport");
+    const reached = reachable(forCars.filter((d) => segments(shapeOf(d)).some((s) => lines.some((l) => segmentDistance(s, l) <= (access ? 0.6 : 0.3)))), forCars, (a, b) => polygonDistance(shape(a), shape(b)) <= 0.15);
     const cut = cars.filter((c) => !reached.has(c));
     const known = access !== null || roads.length > 0;
     add("layout", "access", "geometria", "Auto dojedzie na miejsce", cut.length ? "fail" : known ? "pass" : "verify",

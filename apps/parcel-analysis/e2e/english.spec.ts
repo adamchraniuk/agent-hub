@@ -1,7 +1,6 @@
 import { readFile } from "node:fs/promises";
-import { createServer } from "node:http";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { ENGLISH_STATE } from "./setup";
+import { ENGLISH_STATE, framing, HOST } from "./setup";
 
 test.use({ locale: "en-US", storageState: ENGLISH_STATE });
 const RECT = "206101_1.0013.366/46";
@@ -91,15 +90,11 @@ test("the map and the frame in the hub take the language from the same cookie", 
   await expect(page.getByRole("button", { name: /Wide, by a street/ })).toBeVisible();
   expect(await leftover(page.locator("body"))).toEqual([]);
 
-  const host = createServer((_, answer) => answer.setHeader("Content-Type", "text/html").end(`<iframe style="width:1000px;height:800px" src="${baseURL}/?embed=1&parcel=${encodeURIComponent(NARROW)}"></iframe>`));
-  await new Promise<void>((done) => host.listen(3025, "127.0.0.1", done));
-  try {
-    const editor = page.frameLocator("iframe");
-    await page.goto("http://127.0.0.1:3025/");
-    await expect(editor.getByRole("tab", { name: "Brief" })).toBeVisible();
-    await expect(editor.getByRole("button", { name: "Polski" })).toHaveCount(0);
-    await context.addCookies([{ name: "agent-hub.language", value: "pl", domain: "127.0.0.1", path: "/", sameSite: "Lax" }]);
-    await page.reload();
-    await expect(editor.getByRole("tab", { name: "Zamierzenie" })).toBeVisible();
-  } finally { host.close(); }
+  const editor = page.frameLocator("iframe");
+  await page.goto(HOST + framing(`${baseURL}/?embed=1&parcel=${encodeURIComponent(NARROW)}`));
+  await expect(editor.getByRole("tab", { name: "Brief" })).toBeVisible();
+  await expect(editor.getByRole("button", { name: "Polski" })).toHaveCount(0);
+  await context.addCookies([{ name: "agent-hub.language", value: "pl", domain: "127.0.0.1", path: "/", sameSite: "Lax" }]);
+  await page.reload();
+  await expect(editor.getByRole("tab", { name: "Zamierzenie" })).toBeVisible();
 });

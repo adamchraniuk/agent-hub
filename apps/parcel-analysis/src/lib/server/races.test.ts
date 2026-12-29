@@ -1,16 +1,20 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, spyOn, test } from "bun:test";
-import { existsSync, rmSync, utimesSync } from "node:fs";
+import { existsSync, readdirSync, rmSync, utimesSync } from "node:fs";
 import { join } from "node:path";
 import { GET as dxf } from "@/app/api/export/dxf/route";
 import { GET as pdf } from "@/app/api/export/pdf/route";
+import { POST as layouts } from "@/app/api/layouts/route";
 import { GET as orthophoto } from "@/app/api/orthophoto/route";
 import { PUT as project } from "@/app/api/project/route";
 import * as fake from "@/testing/fakeModel";
+import { inLanguage } from "language/server";
+import { asPerson } from "./owner";
 import { asOla, OLA, signedInAs, signedOut } from "@/testing/people";
 import { ProviderFailure } from "../agent/model";
-import type { Project } from "../project";
+import * as geometry from "../geo/measure";
+import { type Project, projectPatch } from "../project";
 import * as real from "./service";
-import { sqliteStore } from "./store";
+import { emptyStore } from "@/testing/store";
 
 const service = asOla(real);
 const RECT = "206101_1.0013.366/46";
@@ -19,17 +23,19 @@ const LIVE = "206101_1.9999.1";
 const cached = (kind: string) => join(process.cwd(), ".local", "cache", `${LIVE}.${kind}`);
 const removeCached = () => ["json", "jpg", "standard.jpg"].forEach((kind) => rmSync(cached(kind), { force: true }));
 
-const holder = globalThis as { parcelStore?: unknown };
+const holder = globalThis as { parcelStore?: unknown; parcelCards?: unknown; parcelFetches?: unknown };
 const model = process.env.MODEL;
 const answers = { requests: 0, height: "150.1", photo: new Uint8Array() as Uint8Array };
 const network = spyOn(globalThis, "fetch");
-const agent = spyOn(fake, "fakeCall");
 const plain = fake.fakeCall;
+const agent = spyOn(fake, "fakeCall");
 
 beforeAll(() => { signedInAs(OLA); process.env.MODEL = "fake:demo"; });
-beforeEach(() => {
+beforeEach(async () => {
   removeCached();
-  holder.parcelStore = sqliteStore(":memory:");
+  delete holder.parcelCards;
+  delete holder.parcelFetches;
+  holder.parcelStore = await emptyStore();
   Object.assign(answers, { requests: 0, height: "150.1" });
   network.mockImplementation((async (input: unknown) => {
     answers.requests++;
@@ -53,38 +59,45 @@ afterAll(() => {
 });
 
 /** Runs `change` once, while the agent waits for the model. */
-const during = (change: () => void) => agent.mockImplementationOnce((async (request: Parameters<typeof plain>[0]) => {
-  change();
+const during = (change: () => Promise<unknown>) => agent.mockImplementationOnce((async (request: Parameters<typeof plain>[0]) => {
+  await change();
   return plain(request);
 }) as typeof plain);
 const put = (id: string, patch: unknown) =>
   project(new Request("http://localhost/x", { method: "PUT", body: JSON.stringify({ id, patch }), headers: { "Content-Type": "application/json" } }));
 async function ready(): Promise<Project> {
   const { zoning } = await service.readZoning(RECT);
-  service.patchProject(RECT, { zoning: { ...zoning!, confirmed: true } });
+  await service.patchProject(RECT, { zoning: { ...zoning!, confirmed: true } });
   return service.generateLayouts(RECT);
 }
 
 describe("changes while the agent works", () => {
   test("a suggestion of another skill removes the layouts, the same skill keeps them", async () => {
     await ready();
-    service.patchProject(RECT, { brief: { buildingType: "bliźniak", minArea: null, wishes: "" } });
+    await service.patchProject(RECT, { brief: { buildingType: "bliźniak", minArea: null, wishes: "" } });
     expect((await service.suggest(RECT)).variants).toHaveLength(2);
-    service.patchProject(RECT, { brief: { buildingType: "dom", minArea: null, wishes: "" } });
+    await service.patchProject(RECT, { brief: { buildingType: "dom", minArea: null, wishes: "" } });
     expect(await service.suggest(RECT)).toMatchObject({ skillId: "detached-house", variants: [] });
   });
   test("layouts for a skill that is no longer chosen are not stored", async () => {
     await ready();
     during(() => service.patchProject(RECT, { skillId: "detached-house", variants: [] }));
     await expect(service.generateLayouts(RECT)).rejects.toBeInstanceOf(service.LayoutRefused);
-    expect(service.loadProject(RECT)).toMatchObject({ skillId: "detached-house", variants: [] });
+    expect((await service.loadProject(RECT))).toMatchObject({ skillId: "detached-house", variants: [] });
   });
   test("a manual move during a revision is kept", async () => {
     const { variants } = await ready();
     const moved = variants.map((v) => ({ ...v, edited: true, layout: { ...v.layout, elements: v.layout.elements.map((e) => (e.kind === "building" ? { ...e, x: 1.23 } : e)) } }));
     during(() => service.patchProject(RECT, { variants: moved }));
     await expect(service.reviseLayout(RECT, 0, "mniejszy taras")).rejects.toBeInstanceOf(service.LayoutRefused);
-    expect(service.loadProject(RECT).variants).toEqual(moved);
+    expect((await service.loadProject(RECT)).variants).toEqual(moved);
+  });
+  test("a manual move while new layouts are made is kept", async () => {
+    const { variants } = await ready();
+    const moved = variants.map((v) => ({ ...v, edited: true, base: v.layout.elements, layout: { ...v.layout, elements: v.layout.elements.map((e) => (e.kind === "building" ? { ...e, x: 1.23 } : e)) } }));
+    during(() => service.patchProject(RECT, { variants: moved }));
+    await expect(service.generateLayouts(RECT)).rejects.toBeInstanceOf(service.LayoutRefused);
+    expect((await service.loadProject(RECT)).variants).toEqual(moved);
   });
   test("one variant that fails does not take the other one with it", async () => {
     await ready();
@@ -92,8 +105,30 @@ describe("changes while the agent works", () => {
     const result = await service.generateLayouts(RECT);
     expect(result.variants.map((v) => v.layout.name)).toEqual(["Więcej zieleni"]);
     expect(result.notice).toContain("HTTP 529");
-    expect(service.loadProject(RECT)).not.toHaveProperty("notice");
+    expect((await service.loadProject(RECT))).not.toHaveProperty("notice");
   });
+});
+
+test("many who open one plot for the first time ask the registers once", async () => {
+  const quick = network.getMockImplementation()!;
+  network.mockImplementation((async (...args: Parameters<typeof fetch>) => { await Bun.sleep(5); return quick(...args); }) as typeof fetch);
+  await service.loadCard(LIVE);
+  const once = answers.requests;
+  removeCached();
+  answers.requests = 0;
+  const cards = await Promise.all(Array.from({ length: 8 }, () => service.loadCard(LIVE)));
+  expect(new Set(cards.map(({ card }) => card.id))).toEqual(new Set([LIVE]));
+  expect(answers.requests).toBe(once);
+  expect(readdirSync(join(process.cwd(), ".local", "cache")).filter((f) => f.endsWith(".tmp"))).toEqual([]);
+});
+
+test("a person with too many tasks at once gets 429, and the usual few are all done", async () => {
+  await ready();
+  const make = () => layouts(new Request("http://localhost/x", { method: "POST", body: JSON.stringify({ id: RECT }), headers: { "Content-Type": "application/json" } }));
+  const statuses = (await Promise.all(Array.from({ length: 9 }, make))).map((r) => r.status);
+  expect(statuses.filter((s) => s === 429)).toHaveLength(3);
+  expect(statuses.filter((s) => s === 200)).toHaveLength(6);
+  expect((await make()).status).toBe(200);
 });
 
 describe("a parcel with a source that fails", () => {
@@ -114,7 +149,11 @@ describe("a parcel with a source that fails", () => {
     expect(card.failed).toEqual([]);
     expect(stale).toContain("NMT");
   });
-  test("a save needs no public service", async () => {
+  test("a save needs no public service, and a plot that nobody opened has no project", async () => {
+    expect((await put(LIVE, { skillReason: "x" })).status).toBe(404);
+    expect(answers.requests).toBe(0);
+    await service.loadCard(LIVE);
+    answers.requests = 0;
     expect((await put(LIVE, { skillReason: "x" })).status).toBe(200);
     expect(answers.requests).toBe(0);
   });
@@ -159,7 +198,7 @@ test("the PDF says that nobody confirmed the values and which one is not from th
     return (await extractText(await getDocumentProxy(new Uint8Array(await file.arrayBuffer())), { mergePages: true })).text.replace(/\s+/g, " ");
   };
   expect(await text()).not.toContain("nie są zatwierdzone");
-  service.patchProject(RECT, { zoning: { ...zoning!, confirmed: false, values: { ...zoning!.values, maxCoverage: 90 } } });
+  await service.patchProject(RECT, { zoning: { ...zoning!, confirmed: false, values: { ...zoning!.values, maxCoverage: 90 } } });
   const edited = await text();
   expect(edited).toContain("nie są zatwierdzone");
   expect(edited).toContain("Założenie użytkownika 90");
@@ -167,7 +206,7 @@ test("the PDF says that nobody confirmed the values and which one is not from th
 });
 
 test("the parking rate remembers the use it was read for, also after a save", async () => {
-  service.patchProject(RECT, { brief: { buildingType: " sklep ", minArea: null, wishes: "" } });
+  await service.patchProject(RECT, { brief: { buildingType: " sklep ", minArea: null, wishes: "" } });
   const { zoning } = await service.readZoning(RECT);
   expect(zoning?.rateUse).toBe("sklep");
   expect((await (await put(RECT, { zoning: { ...zoning!, confirmed: true } })).json()) as Project).toMatchObject({ zoning: { rateUse: "sklep" } });
@@ -185,7 +224,7 @@ test("the DXF names the assumptions, the broken rules and that it is not a surve
   expect(before.notes).toContain("To nie jest pomiar");
   expect(before.notes).not.toContain("NIESPEŁNIONE");
   expect(before.circles).toBe(0);
-  service.patchProject(RECT, {
+  await service.patchProject(RECT, {
     zoning: { ...zoning!, confirmed: false }, assumptions: { access: [1, 1] },
     variants: variants.map((v) => ({ ...v, layout: { ...v.layout, elements: v.layout.elements.map((e) => (e.kind === "building" ? { ...e, x: 500 } : e)) } })),
   });
@@ -194,4 +233,113 @@ test("the DXF names the assumptions, the broken rules and that it is not a surve
   expect(after.notes).toContain("nie są zatwierdzone");
   expect(after.notes).toContain("założenie użytkownika");
   expect(after.circles).toBe(1);
+});
+
+test("a card is measured once for its data and language", async () => {
+  const measured = spyOn(geometry, "measure");
+  try {
+    const first = await service.loadCard(RECT);
+    expect(await service.loadCard(RECT)).toEqual(first);
+    expect(measured).toHaveBeenCalledTimes(1);
+    const { card } = await inLanguage("en", () => service.loadCard(RECT));
+    expect(card.gaps).not.toEqual(first.card.gaps);
+    expect((await service.loadCard(RECT)).card.gaps).toEqual(first.card.gaps);
+    await service.loadCard(LIVE);
+    answers.height = "151.1";
+    const before = measured.mock.calls.length;
+    await service.loadCard(LIVE, true);
+    expect(measured.mock.calls.length).toBe(before + 1);
+  } finally {
+    measured.mockRestore();
+  }
+});
+
+test("one person cannot make the registers work without end", async () => {
+  await service.loadCard(LIVE);
+  for (let i = 1; i < 20; i++) expect((await service.loadCard(LIVE, true)).stale).toBeNull();
+  answers.requests = 0;
+  expect((await service.loadCard(LIVE, true)).stale).toContain("20 razy");
+  removeCached();
+  await expect(service.loadCard(LIVE)).rejects.toThrow("20 razy");
+  expect(answers.requests).toBe(0);
+  expect((await asPerson("jan", () => real.loadCard(LIVE))).card.id).toBe(LIVE);
+});
+
+test("limits typed while the plan was read stay, and the reading says so", async () => {
+  const { zoning } = await service.readZoning(RECT);
+  const typed = { ...zoning!, values: { ...zoning!.values, maxCoverage: 11 }, confirmed: true };
+  during(() => service.patchProject(RECT, { zoning: typed }));
+  const read = await service.readZoning(RECT);
+  expect(read.zoning).toEqual(typed);
+  expect(read.notice).toContain("zmieniły się");
+  expect((await service.loadProject(RECT)).zoning).toEqual(typed);
+  expect((await service.readZoning(RECT)).notice).toBe("");
+});
+
+test("an outline with too many points is saved with fewer, so that the person can change it", async () => {
+  await ready();
+  await service.patchProject(RECT, { skillId: "garden", variants: [] });
+  const round = (corners: number) => Array.from({ length: corners }, (_, i) => ({ x: 15 + 3 * Math.cos((i / corners) * 6.283), y: 8 + 3 * Math.sin((i / corners) * 6.283) }));
+  agent.mockImplementation((async (request: Parameters<typeof plain>[0]) => {
+    const answer = await plain(request);
+    if (!request.prompt.startsWith("<garden>")) return answer;
+    const value = answer.value as { elements: { shape: string; points: unknown }[] };
+    const [shaped] = value.elements.filter((e) => e.points);
+    return { ...answer, value: { ...value, elements: value.elements.map((e) => (e === shaped ? { ...e, points: round(900) } : e)) } };
+  }) as typeof plain);
+  try {
+    const { variants } = await service.generateLayouts(RECT);
+    expect(variants.length).toBeGreaterThan(0);
+    expect(projectPatch.safeParse({ variants }).success).toBe(true);
+  } finally {
+    agent.mockImplementation(plain);
+  }
+});
+
+test("an export of a garden does not load the photo, and counts as a task", async () => {
+  await service.patchProject(RECT, { skillId: "garden", variants: [] });
+  await service.generateLayouts(RECT);
+  const files = spyOn(await import("node:fs/promises"), "readFile");
+  try {
+    const get = () => dxf(new Request(`http://localhost/x?id=${encodeURIComponent(RECT)}`));
+    expect((await get()).status).toBe(200);
+    expect(files.mock.calls.filter(([path]) => String(path).endsWith(".jpg"))).toEqual([]);
+    expect((await Promise.all(Array.from({ length: 9 }, get))).filter((r) => r.status === 429)).toHaveLength(3);
+  } finally {
+    files.mockRestore();
+  }
+});
+
+test("a suggestion for somebody who left does not ask the model and is not saved", async () => {
+  await service.patchProject(RECT, { brief: { buildingType: "dom", minArea: null, wishes: "" } });
+  agent.mockClear();
+  await expect(service.suggest(RECT, AbortSignal.abort(new Error("left")))).rejects.toThrow("left");
+  expect(agent).not.toHaveBeenCalled();
+  expect((await service.loadProject(RECT)).skillReason).toBe("");
+});
+
+test("what one person typed about a plot is not in the card of another", async () => {
+  const saved = JSON.parse(await Bun.file("fixtures/parcels/206101_1.0002.506-19.json").text());
+  await Bun.write(cached("json"), JSON.stringify({ ...saved, id: LIVE, landUse: [], zones: [], buildingLines: [], unavailable: ["zones", "buildingLines", "landUse"] }));
+  const cardOf = (person: string) => asPerson(person, async () => (await real.loadCard(LIVE)).card);
+  const typed = (person: string, zoneSymbol: string, side: number) => asPerson(person, async () => {
+    const [a, b] = (await real.loadCard(LIVE)).card.edges[side]!.segment;
+    await real.patchProject(LIVE, { zoneSymbol, assumptions: { access: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] } });
+  });
+  const roads = (card: Awaited<ReturnType<typeof cardOf>>) => card.edges.flatMap((e, i) => (e.road ? [i] : []));
+  const untouched = await cardOf("ewa");
+  await typed("ola", "3MN", 2);
+  await typed("jan", "5U", 1);
+  const measured = spyOn(geometry, "measure");
+  try {
+    const [ola, jan, ewa] = [await cardOf("ola"), await cardOf("jan"), await cardOf("ewa")];
+    expect([ola.localPlan?.zone, jan.localPlan?.zone]).toEqual(["3MN", "5U"]);
+    expect([roads(ola), roads(jan), roads(ewa)]).toEqual([[2], [1], []]);
+    expect(ewa).toEqual(untouched);
+    expect(measured).not.toHaveBeenCalled();
+    expect(() => { ola.measurements.area = 1; }).toThrow();
+    expect(() => { ola.gaps.push(ola.gaps[0]!); }).toThrow();
+  } finally {
+    measured.mockRestore();
+  }
 });

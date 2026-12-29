@@ -1,87 +1,105 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
-import { DatabaseSync } from "node:sqlite";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import type { RunRecord } from "../contract";
-import { HubStore } from "./db";
+import type { HubMessage, RunRecord } from "../contract";
+import { emptyStore, hubDatabase } from "../../testing/store";
 
-test("conversations saved by the previous version keep their messages and an open card", () => {
-  const folder = mkdtempSync(join(tmpdir(), "hub-db-"));
-  const path = join(folder, "hub.sqlite");
-  const old = new DatabaseSync(path);
-  old.exec(`CREATE TABLE conversations (id TEXT PRIMARY KEY, title TEXT NOT NULL, updated_at TEXT NOT NULL, messages_json TEXT NOT NULL);
-    CREATE TABLE runs (id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL, agent_id TEXT NOT NULL, started_at TEXT NOT NULL, mark TEXT, record_json TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'ok');
-    CREATE TABLE decisions (key TEXT PRIMARY KEY, run_id TEXT NOT NULL, conversation_id TEXT NOT NULL); PRAGMA user_version = 2;`);
-  const run = { id: "r1", conversationId: "c1", agentId: "northdesk", route: null, status: "waiting", startedAt: "2026-12-29T10:00:00Z", ms: 1, steps: [] };
-  const messages = [{ id: "u", role: "user", parts: [{ type: "text", text: "Zamawiam" }] }, { id: "a", role: "assistant", metadata: { agentId: "northdesk", runId: "r1" }, parts: [{ type: "tool-requestOrder", toolCallId: "t", state: "approval-requested", input: {}, approval: { id: "x" } }] }];
-  old.prepare("INSERT INTO conversations VALUES ('c1', 'T', '2026-12-29', ?)").run(JSON.stringify(messages));
-  old.prepare("INSERT INTO runs VALUES (?, 'c1', 'northdesk', '2026-12-29', 'good', ?, 'waiting')").run("r1", JSON.stringify(run));
-  old.prepare("INSERT INTO runs VALUES (?, 'c1', 'northdesk', '2026-12-29', NULL, ?, 'waiting')").run("lost", JSON.stringify({ ...run, id: "lost" }));
-  old.close();
-  const store = new HubStore(path);
-  expect(store.messages("c1")).toEqual(messages as never);
-  expect(store.run("lost")!.status).toBe("ok");
-  store.decide({ ...run, id: "r2", messageId: "a", decides: true, status: "queued" } as never, "x", true);
-  expect(store.run("r1")).toMatchObject({ status: "ok", mark: "good" });
-  expect(store.active("c1").map((r) => r.id)).toEqual(["r2"]);
-  rmSync(folder, { recursive: true, force: true });
-});
-
-test("a bad answer stays on the list to fix until it is fixed, and a changed mark forgets the reason", () => {
-  const store = new HubStore(":memory:");
+test("a bad answer stays on the list to fix until it is fixed, and a changed mark forgets the reason", async () => {
+  const store = await emptyStore();
   const run = { id: "r1", conversationId: "c1", messageId: "a", agentId: "northdesk", route: null, status: "queued", startedAt: "2026-12-29T10:00:00Z", ms: 1, steps: [] } as never;
-  store.ask(run, { id: "u", role: "user", parts: [{ type: "text", text: "papier" }] }, "T", "ola");
-  store.review("r1", { reason: "za wcześnie" });
-  expect(store.run("r1")!.review).toBeUndefined();
-  store.mark("r1", "bad");
-  store.review("r1", { reason: "pominął ilość" });
-  store.mark("r1", "bad");
-  store.review("r1", { caseAt: "dziś" });
-  expect(store.toFix().map((r) => r.review)).toEqual([{ reason: "pominął ilość", caseAt: "dziś" }]);
-  expect(store.fixed("r1")).toBe(true);
-  expect(store.toFix()).toEqual([]);
-  store.mark("r1", "good");
-  expect(store.run("r1")!.review).toBeUndefined();
-  expect(store.fixed("r1")).toBe(false);
+  await store.ask(run, { id: "u", role: "user", parts: [{ type: "text", text: "papier" }] }, "T", "ola");
+  await store.review("r1", { reason: "za wcześnie" });
+  expect((await store.run("r1"))!.review).toBeUndefined();
+  await store.mark("r1", "bad");
+  await store.review("r1", { reason: "pominął ilość" });
+  await store.mark("r1", "bad");
+  await store.review("r1", { caseAt: "dziś" });
+  expect((await store.toFix()).map((r) => r.review)).toEqual([{ reason: "pominął ilość", caseAt: "dziś" }]);
+  expect(await store.fixed("r1")).toBe(true);
+  expect(await store.toFix()).toEqual([]);
+  await store.mark("r1", "good");
+  expect((await store.run("r1"))!.review).toBeUndefined();
+  expect(await store.fixed("r1")).toBe(false);
 });
 
-test("a conversation belongs to who began it, also when somebody else sends its id", () => {
-  const store = new HubStore(":memory:");
+test("a conversation belongs to who began it, also when somebody else sends its id", async () => {
+  const store = await emptyStore();
   const ask = (id: string, owner: string) => store.ask({ id, conversationId: "c1", messageId: `a${id}`, agentId: "northdesk", route: null, status: "queued", startedAt: "2026-12-29T10:00:00Z", ms: 1, steps: [] }, { id: `q${id}`, role: "user", parts: [] }, "T", owner);
-  ask("r1", "ola");
-  expect(() => ask("r2", "jan")).toThrow("Nie ma takiej rozmowy.");
-  expect(store.messages("c1")).toHaveLength(2);
-  expect([store.conversations("ola").length, store.conversations("jan").length]).toEqual([1, 0]);
-  expect([store.runs({ owner: "ola" }).length, store.runs({ owner: "jan" }).length, store.activeOf("jan").length]).toEqual([1, 0, 0]);
-  expect(() => store.mustOwn("c1", "jan")).toThrow("Nie ma takiej rozmowy.");
-  expect(() => store.mustOwn("c1", "ola")).not.toThrow();
+  await ask("r1", "ola");
+  await expect(ask("r2", "jan")).rejects.toThrow("Nie ma takiej rozmowy.");
+  expect(await store.messages("c1")).toHaveLength(2);
+  expect([(await store.conversations("ola")).length, (await store.conversations("jan")).length]).toEqual([1, 0]);
+  expect([(await store.runs({ owner: "ola" })).length, (await store.runs({ owner: "jan" })).length, (await store.activeOf("jan")).length]).toEqual([1, 0, 0]);
+  await expect(store.mustOwn("c1", "jan")).rejects.toThrow("Nie ma takiej rozmowy.");
+  await store.mustOwn("c1", "ola");
 });
 
-test("a guest's work goes to their account, and what is older than accounts goes to an admin only", () => {
-  const folder = mkdtempSync(join(tmpdir(), "hub-db-"));
-  const path = join(folder, "hub.sqlite");
-  const store = new HubStore(path);
+test("a guest's work goes to their account, and what is older than accounts goes to an admin only", async () => {
+  const store = await emptyStore();
   const ask = (n: string) => store.ask({ id: n, conversationId: n, messageId: `a${n}`, agentId: "hub", route: null, status: "ok", startedAt: "2026-12-29T10:00:00Z", ms: 1, steps: [] }, { id: `q${n}`, role: "user", parts: [] }, "T", "guest-1");
-  ask("new"); ask("old");
-  const raw = new DatabaseSync(path);
-  raw.exec("UPDATE conversations SET owner = NULL WHERE id = 'old'");
-  raw.close();
-  store.adopt({ id: "ola", role: "user", guests: ["guest-1", "guest-2"] });
-  expect([store.ownerOf("new"), store.ownerOf("old")]).toEqual(["ola", null]);
-  store.adopt({ id: "boss", role: "admin", guests: [] });
-  expect([store.ownerOf("new"), store.ownerOf("old")]).toEqual(["ola", "boss"]);
-  rmSync(folder, { recursive: true, force: true });
+  await ask("new"); await ask("old");
+  await (await hubDatabase()).run("UPDATE conversations SET owner = NULL WHERE id = 'old'");
+  await store.adopt({ id: "ola", role: "user", guests: ["guest-1", "guest-2"] });
+  expect([await store.ownerOf("new"), await store.ownerOf("old")]).toEqual(["ola", null]);
+  await store.adopt({ id: "boss", role: "admin", guests: [] });
+  expect([await store.ownerOf("new"), await store.ownerOf("old")]).toEqual(["ola", "boss"]);
 });
 
-test("an answer and the end of its task are saved together or not at all", () => {
-  const store = new HubStore(":memory:");
+const question = (n: string, conversationId = "c1", rest: Partial<RunRecord> = {}): [RunRecord, HubMessage, string, string] => [
+  { id: n, conversationId, messageId: `a${n}`, agentId: "northdesk", route: { decision: "stay", agentId: "northdesk", by: "rule", reason: "", ms: 0 }, status: "queued", startedAt: "2026-12-29T10:00:00Z", ms: 1, steps: [], ...rest },
+  { id: `q${n}`, role: "user", parts: [] }, "T", "ola",
+];
+
+test("messages sent at the same moment to one new conversation all find their own place", async () => {
+  const store = await emptyStore();
+  await Promise.all(Array.from({ length: 12 }, (_, i) => store.ask(...question(`r${i}`))));
+  const messages = (await store.messages("c1"))!;
+  expect(messages).toHaveLength(24);
+  for (let i = 0; i < 24; i += 2) expect([messages[i]!.role, messages[i + 1]!.id]).toEqual(["user", messages[i]!.id.replace("q", "a")]);
+});
+
+test("many clicks on one card make one decision", async () => {
+  const store = await emptyStore();
+  const [run] = question("r1");
+  await store.ask(...question("r1"));
+  const card = { ...(await store.message("c1", "ar1"))!, parts: [{ type: "tool-requestOrder", toolCallId: "t", state: "approval-requested", input: { z: 1, a: 2 }, approval: { id: "x" } }] } as unknown as HubMessage;
+  await store.finish({ ...run, status: "waiting" }, card);
+  const clicks = await Promise.allSettled(Array.from({ length: 10 }, (_, i) => store.decide({ ...run, id: `d${i}`, decides: true }, "x", i % 2 === 0)));
+  expect(clicks.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+  expect(await store.active("c1")).toHaveLength(1);
+  // An agent may sign what it asked for, so the fields keep their order.
+  expect(JSON.stringify((await store.message("c1", "ar1"))!.parts[0])).toContain('"input":{"z":1,"a":2}');
+});
+
+test("of two tasks that ask for the same agent at once only one goes in, and the other follows it", async () => {
+  const store = await emptyStore();
+  const runs = ["r1", "r2"].map((n) => question(n));
+  for (const one of runs) await store.ask(...one);
+  expect(await Promise.all([store.claim("r1"), store.claim("r1"), store.claim("r2")]).then((all) => all.filter(Boolean))).toHaveLength(2);
+  const entries = await Promise.all(runs.map(([run]) => store.enter(run)));
+  expect(entries.filter((e) => e === "go").length).toBeLessThanOrEqual(1);
+  const order: string[] = [];
+  for (let i = 0; i < 4 && order.length < 2; i++) {
+    for (const [run] of runs) if ((await store.run(run.id))!.status === "running") { order.push(run.id); await store.finish({ ...run, status: "ok" }, null); }
+    for (const id of await store.release("c1")) if (await store.claim(id)) await store.enter(runs.find(([run]) => run.id === id)![0]);
+  }
+  expect(order.toSorted()).toEqual(["r1", "r2"]);
+});
+
+test("work in one conversation does not wait for another", async () => {
+  const store = await emptyStore();
+  await store.ask(...question("r1", "busy"));
+  await (await hubDatabase()).together(async () => {
+    expect(await Promise.race([store.ask(...question("r2", "free")).then(() => "done"), Bun.sleep(2000).then(() => "held up")])).toBe("done");
+  }, { lock: "conversation:busy" });
+});
+
+test("an answer and the end of its task are saved together or not at all", async () => {
+  const store = await emptyStore();
   const run = { id: "r1", conversationId: "c1", messageId: "a", agentId: "northdesk", route: null, status: "queued", startedAt: "2026-12-29T10:00:00Z", ms: 1, steps: [] } as never as RunRecord;
-  store.ask(run, { id: "u", role: "user", parts: [{ type: "text", text: "papier" }] }, "T", "ola");
-  const answer = { ...store.message("c1", "a")!, parts: [{ type: "text" as const, text: "Mamy papier." }] };
-  expect(() => store.finish({ ...run, status: "ok", ms: 1n as never }, answer)).toThrow();
-  expect(store.talk("c1")).toMatchObject({ messages: [{ id: "u" }, { id: "a", parts: [] }], runs: [{ id: "r1" }] });
-  store.finish({ ...run, status: "ok" }, answer);
-  expect(store.talk("c1")).toEqual({ messages: [expect.objectContaining({ id: "u" }), answer], runs: [] });
-  expect(store.talk("none")).toBeNull();
+  await store.ask(run, { id: "u", role: "user", parts: [{ type: "text", text: "papier" }] }, "T", "ola");
+  const answer = { ...(await store.message("c1", "a"))!, parts: [{ type: "text" as const, text: "Mamy papier." }] };
+  await expect(store.finish({ ...run, status: "ok", ms: 1n as never }, answer)).rejects.toThrow();
+  expect(await store.talk("c1")).toMatchObject({ messages: [{ id: "u" }, { id: "a", parts: [] }], runs: [{ id: "r1" }] });
+  await store.finish({ ...run, status: "ok" }, answer);
+  expect(await store.talk("c1")).toEqual({ messages: [expect.objectContaining({ id: "u" }), answer], runs: [] });
+  expect(await store.talk("none")).toBeNull();
 });

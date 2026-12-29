@@ -2,7 +2,7 @@
 
 One `MODEL` setting for an AI agent. It runs on the Claude Code login on your computer, or on an API key. The rest of the agent does not know the difference.
 
-The hub and the agents in this repository share it, except Northdesk, whose assistant needs tools and has its own version.
+The hub and the agents in this repository share it. Northdesk's assistant needs tools, so it has its own version of the model and shares only the [queue](#many-people-at-once).
 
 | `MODEL` | Who pays | What you need |
 |---|---|---|
@@ -40,6 +40,24 @@ const { value, usage } = await call({
 | `ModelFailure` | the answer does not fit the schema; `usage` still says what it cost |
 
 Every message is safe to show to a user. Details from the provider stay in `cause`.
+
+## Many people at once
+
+Each call through the Claude Code login starts a program, and each call through a key costs money. `agent-models/places` limits how much of it an app does at once.
+
+```ts
+import { createPlaces, limitsFrom, PlaceRefused } from "agent-models/places";
+
+const places = createPlaces("my-app", limitsFrom(process.env, { calls: 2, people: 10, perPerson: 1 }));
+await places.forPerson(user.id, () => places.run(() => call(request), { signal }));
+```
+
+- `run(work, { signal, waitMs })` waits for one of the places for model calls. `gated(call)` does it for each call of a function, `model(model)` for each call of an AI SDK model, also a streaming one. Work inside `run` takes no second place.
+- `forPerson(id, work)` refuses with `PlaceRefused` when the person has enough work (`"person"`) or too many people do (`"full"`). `enter(id)` is the same for work that ends elsewhere: it gives back a function that counts the person out.
+- Whoever aborts gives the place back, also while waiting. Start a timeout inside `run`, or the wait counts too.
+- `limitsFrom` reads `MAX_MODEL_CALLS`, `MAX_PEOPLE` and `MAX_PER_PERSON`. The state belongs to one process: two processes have two queues.
+
+PC builder, the writing assistant and Northdesk use it. The plot agent has a queue of its own, which also limits the calls of one person.
 
 ## What it takes care of
 

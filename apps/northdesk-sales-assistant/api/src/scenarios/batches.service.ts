@@ -13,9 +13,9 @@ export class BatchesService {
     @Inject(CLOCK) private readonly now: Clock,
   ) {}
 
-  list(): BatchSummary[] {
-    const baseline = this.baseline();
-    return this.store.listBatches().map((batch) => {
+  async list(): Promise<BatchSummary[]> {
+    const [baselineId, baseline, batches] = [await this.baselineId(), await this.baseline(), await this.store.listBatches()];
+    return batches.map((batch) => {
       const tallies = Object.values(batch.scenarios);
       const comparison = baseline && baseline.id !== batch.id ? compareBatches(baseline, batch) : undefined;
       return {
@@ -27,7 +27,7 @@ export class BatchesService {
         scenarioCount: tallies.length,
         runs: tallies.reduce((sum, item) => sum + item.runs, 0),
         passed: tallies.reduce((sum, item) => sum + item.passed, 0),
-        isBaseline: batch.id === this.baselineId(),
+        isBaseline: batch.id === baselineId,
         ...(comparison && {
           comparison: { baselineId: comparison.baselineId, changed: comparison.changed, counts: comparison.counts },
         }),
@@ -35,26 +35,26 @@ export class BatchesService {
     });
   }
 
-  detail(id: string): BatchDetail {
-    const batch = this.require(id);
-    const baseline = this.baseline();
+  async detail(id: string): Promise<BatchDetail> {
+    const batch = await this.require(id);
+    const baseline = await this.baseline();
     return {
       batch,
-      isBaseline: batch.id === this.baselineId(),
-      baselines: this.store.baselines(),
+      isBaseline: batch.id === (await this.baselineId()),
+      baselines: await this.store.baselines(),
       ...(baseline && baseline.id !== batch.id && { comparison: compareBatches(baseline, batch) }),
     };
   }
 
-  setBaseline(id: string) {
-    return this.store.setBaseline(this.require(id).id, this.now().toISOString());
+  async setBaseline(id: string) {
+    return this.store.setBaseline((await this.require(id)).id, this.now().toISOString());
   }
 
   /** The scenario's results in every batch it was part of, newest first, classified against the baseline in force. */
-  history(scenarioId: string): ScenarioHistoryEntry[] {
-    const baselineId = this.baselineId();
-    const reference = this.baseline()?.scenarios[scenarioId];
-    return this.store.listBatches().flatMap((batch) => {
+  async history(scenarioId: string): Promise<ScenarioHistoryEntry[]> {
+    const baselineId = await this.baselineId();
+    const reference = (await this.baseline())?.scenarios[scenarioId];
+    return (await this.store.listBatches()).flatMap((batch) => {
       const entry = batch.scenarios[scenarioId];
       if (!entry) return [];
       const isBaseline = batch.id === baselineId;
@@ -74,17 +74,17 @@ export class BatchesService {
     });
   }
 
-  private baselineId() {
-    return this.store.baselines().at(-1)?.batchId;
+  private async baselineId() {
+    return (await this.store.baselines()).at(-1)?.batchId;
   }
 
-  private baseline() {
-    const id = this.baselineId();
+  private async baseline() {
+    const id = await this.baselineId();
     return id ? this.store.getBatch(id) : undefined;
   }
 
-  private require(id: string) {
-    const batch = this.store.getBatch(id);
+  private async require(id: string) {
+    const batch = await this.store.getBatch(id);
     if (!batch) throw new NotFoundException(say(`Nie znaleziono: seria ${id}`, `Not found: batch ${id}`));
     return batch;
   }

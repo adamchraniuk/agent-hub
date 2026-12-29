@@ -1,5 +1,6 @@
 import { Controller, Get, Param, Query } from "@nestjs/common";
 import { Access } from "auth-client/nest";
+import { type PageOnly, pageOnly } from "../backoffice/schema.ts";
 import { CustomersService } from "./customers.service.ts";
 import { type ListQuery, listQuery } from "./schema.ts";
 
@@ -15,7 +16,7 @@ export class CustomersController {
   }
 
   @Get(":id")
-  detail(@Param("id") id: string) {
-    return this.customers.detail(id);
+  detail(@Param("id") id: string, @Query({ schema: pageOnly }) { after }: PageOnly) {
+    return this.customers.detail(id, after);
   }
 }

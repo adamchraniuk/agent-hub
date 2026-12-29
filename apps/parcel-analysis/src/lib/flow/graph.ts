@@ -24,10 +24,10 @@ export const GRAPH: AgentGraph = define({
     { id: "runLayout", label: "runLayout", sub: "loop with corrections", kind: "agent", x: X[2], y: 550, what: "The model proposes a layout, code checks it, and the errors go back to the model.", code: ["src/lib/agent/layout.ts"] },
     { id: "model", label: "Language model", sub: "MODEL in .env", kind: "model", x: X[3], y: 215, what: "Understands commands, reads the plan and proposes a layout. It does not measure the plot or decide whether a layout follows the rules.", code: ["src/lib/agent/model.ts"] },
     { id: "check", label: "checkLayout", sub: "law, plan, company", kind: "agent", x: X[3], y: 590, what: "Checks a layout against the law, the plan and the company's standards.", code: ["src/lib/rules/check.ts"] },
-    { id: "sources", label: "Geoportal and city", sub: "public registers", kind: "outside", x: X[4], y: 60, what: "Borders, buildings, plans and heights. The agent asks them only when the plot is not saved yet.", code: ["src/lib/sources/fetchParcel.ts"] },
-    { id: "cache", label: "Saved plots", sub: "fixtures, .local/cache", kind: "storage", x: X[4], y: 130, what: "Demo plots and data fetched earlier." },
+    { id: "sources", label: "Geoportal and city", sub: "public registers", kind: "outside", x: X[4], y: 74, what: "Borders, buildings, plans and heights. The agent asks them only when the plot is not saved yet.", code: ["src/lib/sources/fetchParcel.ts"] },
+    { id: "cache", label: "Saved plots", sub: "fixtures, .local/cache", kind: "storage", x: X[4], y: 144, what: "Demo plots and data fetched earlier." },
     { id: "plan", label: "Plan resolution", sub: "text of the PDF", kind: "state", x: X[4], y: 270, what: "The text of the local plan's resolution. After the first download it stays on disk.", code: ["src/lib/sources/resolution.ts"] },
-    { id: "store", label: "projects.sqlite", sub: "the plot's project", kind: "storage", x: X[4], y: 440, what: "Wishes, parameters of the plan and variants of each plot, separate for each person.", code: ["src/lib/server/store.ts"] },
+    { id: "store", label: "Postgres", sub: "schema parcel", kind: "storage", x: X[4], y: 440, what: "Wishes, parameters of the plan and variants of each plot, separate for each person. The database is shared by the whole system.", code: ["src/lib/server/store.ts"] },
     { id: "skills", label: "Skills", sub: "rules and priorities", kind: "state", x: X[4], y: 560, what: "Files with the rules for a house, a semi-detached house, services and a garden.", code: ["skills/garden/SKILL.md"] },
   ],
   edges: [

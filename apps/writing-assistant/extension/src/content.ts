@@ -44,7 +44,7 @@ async function start(action: Action, selectionText: string): Promise<void> {
   const message: RequestMessage = {
     type: "wa:request",
     action,
-    request: { text: anchor.text, segments: anchorSegments(anchor), pageUrl: location.href.slice(0, 2000) },
+    request: { text: anchor.text, segments: anchorSegments(anchor), pageHost: location.hostname },
   };
   let reply: RequestReply;
   try {

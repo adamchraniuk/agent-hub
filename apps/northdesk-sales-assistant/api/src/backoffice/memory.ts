@@ -10,7 +10,23 @@ import type {
 } from "../../../shared/types.ts";
 import { createCatalogueIndex } from "./catalogue.ts";
 import { englishStem, fold } from "./catalogueText.ts";
-import type { Customers, Inventory, OrderRequests, Orders, Substitutes, Supply } from "./types.ts";
+import { inTurn } from "../core/inTurn.ts";
+import { newestFirst } from "../core/page.ts";
+import { stored } from "../core/stored.ts";
+import { isoDay } from "./availability.ts";
+import { alreadySent } from "./orderRequests.ts";
+import type {
+  CustomerBook,
+  Desk,
+  Inventory,
+  OpeningAccount,
+  OrderRequestBook,
+  Orders,
+  Recounts,
+  Stock,
+  Substitutes,
+  Supply,
+} from "./types.ts";
 
 const EXACT_WORD = 2;
 const PARTIAL_WORD = 1;
@@ -49,12 +65,14 @@ function companyWords(text: string): string[] {
     .map(englishStem);
 }
 
+export type MemoryInventory = Stock & Recounts;
+
 export function createMemoryInventory(
   products: Product[],
   stock: StockRecord[],
   today = () => new Date(),
-  { saved = [], onChange }: { saved?: StockRequest[]; onChange?: (requests: StockRequest[]) => void } = {},
-): Inventory {
+  saved: StockRequest[] = [],
+): MemoryInventory {
   const records = new Map(structuredClone(stock).map((record) => [key(record.sku), record]));
   const catalogue = structuredClone(products).map((product) => {
     if (!records.has(key(product.sku))) throw new Error(`No stock record for ${product.sku}`);
@@ -64,7 +82,7 @@ export function createMemoryInventory(
   const requests: StockRequest[] = structuredClone(saved);
   for (const { sku, resolution } of requests) {
     const record = records.get(key(sku));
-    const countedAt = resolution?.resolvedAt.slice(0, 10);
+    const countedAt = resolution && isoDay(new Date(resolution.resolvedAt));
     // A count in data/stock.json made after the saved one replaces it.
     if (!record || !resolution || !countedAt || record.lastCountedAt > countedAt) continue;
     record.onHand = resolution.countedOnHand;
@@ -119,7 +137,6 @@ export function createMemoryInventory(
         createdAt: today().toISOString(),
       };
       requests.push(request);
-      onChange?.(structuredClone(requests));
       return structuredClone(request);
     },
     resolveRequest(requestId, countedOnHand) {
@@ -139,8 +156,7 @@ export function createMemoryInventory(
         resolvedAt: now.toISOString(),
       };
       record.onHand = countedOnHand;
-      record.lastCountedAt = now.toISOString().slice(0, 10);
-      onChange?.(structuredClone(requests));
+      record.lastCountedAt = isoDay(now);
       return structuredClone(request);
     },
   };
@@ -159,7 +175,7 @@ function customerEntry(customer: Customer) {
 
 const CUSTOMER_ID = /^CUS-(\d+)$/;
 
-export function createMemoryCustomers(customers: Customer[]): Customers {
+export function createMemoryCustomers(customers: Customer[]): CustomerBook {
   const entries = structuredClone(customers).map(customerEntry);
   const ids = new Set<string>();
   for (const { customer } of entries) {
@@ -242,8 +258,11 @@ export type RandomBytes = (count: number) => Uint8Array;
 
 const cryptoBytes: RandomBytes = (count) => crypto.getRandomValues(new Uint8Array(count));
 
+export const byCreation = ({ createdAt, id }: OrderRequest) => ({ at: createdAt, id });
+export const byDecision = ({ decidedAt, createdAt, id }: OrderRequest) => ({ at: decidedAt ?? createdAt, id });
+
 // Ids are random, not numbered: a sequential id told anyone the next customer's request number.
-export function createMemoryOrderRequests(randomBytes: RandomBytes = cryptoBytes, initial: OrderRequest[] = []): OrderRequests {
+export function createMemoryOrderRequests(randomBytes: RandomBytes = cryptoBytes, initial: OrderRequest[] = []): OrderRequestBook {
   const requests: OrderRequest[] = structuredClone(initial);
   function newId(): string {
     for (;;) {
@@ -251,27 +270,38 @@ export function createMemoryOrderRequests(randomBytes: RandomBytes = cryptoBytes
       if (!requests.some((request) => request.id === id)) return id;
     }
   }
+  const changed = (request: OrderRequest) => { request.version = (request.version ?? 0) + 1; };
   const find = (id: string) => requests.find((item) => item.id === key(id));
+  const add: OrderRequestBook["add"] = (draft, createdAt) => {
+    const request: OrderRequest = {
+      id: newId(),
+      ...structuredClone(draft),
+      status: "open",
+      createdAt: createdAt.toISOString(),
+    };
+    requests.push(request);
+    return structuredClone(request);
+  };
   return {
     list: () => structuredClone(requests),
+    ofCustomer: (customerId) => structuredClone(requests.filter((request) => key(request.customer.id) === key(customerId))),
+    open: (customerId) =>
+      structuredClone(requests.filter((request) => request.status === "open" && (customerId === undefined || key(request.customer.id) === key(customerId)))),
+    decidedPage: (query) => structuredClone(newestFirst(requests.filter((request) => request.status !== "open"), byDecision, query)),
+    pageOfCustomer: (customerId, query) =>
+      structuredClone(newestFirst(requests.filter((request) => key(request.customer.id) === key(customerId)), byCreation, query)),
     get(id) {
       const found = find(id);
       return found && structuredClone(found);
     },
-    add(draft, createdAt) {
-      const request: OrderRequest = {
-        id: newId(),
-        ...structuredClone(draft),
-        status: "open",
-        createdAt: createdAt.toISOString(),
-      };
-      requests.push(request);
-      return structuredClone(request);
-    },
-    decide(id, decision, decidedAt) {
+    add,
+    send: (draft, createdAt, second) => structuredClone(alreadySent(requests, draft, second)) ?? { request: add(draft, createdAt) },
+    decide(id, decision, decidedAt, seen) {
       const request = find(id);
       if (!request) return { ok: false, reason: "not_found" };
       if (request.status !== "open") return { ok: false, reason: "already_decided" };
+      if (seen !== undefined && seen !== (request.version ?? 0)) return { ok: false, reason: "changed" };
+      changed(request);
       request.status = decision;
       request.decidedAt = decidedAt.toISOString();
       return { ok: true, request: structuredClone(request) };
@@ -281,18 +311,36 @@ export function createMemoryOrderRequests(randomBytes: RandomBytes = cryptoBytes
       if (!request) return { ok: false, reason: "not_found" };
       if (request.status === "cancelled") return { ok: true, request: structuredClone(request) };
       if (request.status !== "open") return { ok: false, reason: "already_decided" };
+      changed(request);
       request.status = "cancelled";
       request.decidedAt = cancelledAt.toISOString();
       return { ok: true, request: structuredClone(request) };
     },
-    amend(id, amendment, amendedAt) {
+    amend(id, change, amendedAt) {
       const request = find(id);
       if (!request) return { ok: false, reason: "not_found" };
       if (request.status !== "open") return { ok: false, reason: "already_decided" };
+      const amendment = change(structuredClone(request));
+      changed(request);
       const at = amendedAt.toISOString();
       Object.assign(request, structuredClone(amendment), { amendedAt: at }, amendment.delivery && { deliveryChangedAt: at });
       if (amendment.delivery) delete request.deliveryFromAccount;
       return { ok: true, request: structuredClone(request) };
     },
   };
+}
+
+type Books = { inventory: MemoryInventory; customers: CustomerBook; orderRequests: OrderRequestBook };
+
+export function inventoryInMemory(inventory: MemoryInventory): Inventory {
+  const { listRequests, requestUpdate, resolveRequest } = stored<Recounts>(inventory);
+  return { products: inventory.list(), stock: async () => inventory, listRequests, requestUpdate, resolveRequest };
+}
+
+/** Stores that live as long as the program: for tests, scenarios and the terminal. */
+export function inMemory<Rest extends object>({ inventory, customers, orderRequests, ...rest }: Books & Rest) {
+  const desk: Desk = { customers: stored(customers), orderRequests: stored(orderRequests) };
+  const oneByOne = inTurn();
+  const openingAccount: OpeningAccount = (work) => oneByOne(() => work(desk));
+  return { ...rest, ...desk, inventory: inventoryInMemory(inventory), openingAccount };
 }

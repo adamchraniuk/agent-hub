@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { DEFAULT_AUTH_URL } from "auth-client";
+import { databaseUrl } from "database";
 
 export interface Settings {
   /** Where people open the service. Its host is the only one for which the browser keeps the cookie. */
@@ -27,7 +28,7 @@ export function readSettings(env: Env = process.env, folder = resolve(import.met
   return {
     url: new URL(env.AUTH_URL?.trim() || DEFAULT_AUTH_URL),
     hubUrl: env.HUB_URL?.trim() || "http://127.0.0.1:3040/",
-    database: env.AUTH_DB?.trim() || join(folder, "auth.sqlite"),
+    database: databaseUrl(env),
     secret: env.AUTH_SECRET?.trim() || ownKey(join(folder, "cookie.key")),
     serviceKey: env.AUTH_SERVICE_KEY?.trim() || ownKey(join(folder, "service.key")),
     signInsPerMinute: 10,

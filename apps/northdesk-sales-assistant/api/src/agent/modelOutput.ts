@@ -1,4 +1,6 @@
-import type { AddOnSuggestion, AgentTools, CatalogueItem, Product } from "../../../shared/types.ts";
+import type { AddOnSuggestion, AgentTools, CatalogueItem, ChatOrderRequest, Product } from "../../../shared/types.ts";
+
+import { isoDay } from "../backoffice/availability.ts";
 
 // The model repeats to the customer whatever numbers it sees, so it gets stock counts only where a customer
 // may hear them: how much is left when that is less than they asked for. The app and Quality keep the full output.
@@ -72,11 +74,15 @@ export function findCompatibleForModel(output: AgentTools["findCompatible"]["out
   });
 }
 
+/** For the model, when the customer's request is not sent because it would be the second one. */
+export const alreadyOpenNote = ({ id, createdAt }: Pick<ChatOrderRequest, "id" | "createdAt">) =>
+  `the same request, ${id}, has been open since ${isoDay(new Date(createdAt))}. Tell the customer that it is already with us, since when, and that nothing new was sent, and ask whether they want a second one just like it. Only after they say yes, call requestOrder again with the same details and secondRequest: true. Offer no add-ons in this answer.`;
+
 export const requestOrderForModel: ForModel<"requestOrder"> = (output) =>
   json({
     ...output,
-    note: [
-      `Sent, but do not write to the customer yet: first call suggestAddOns with ${JSON.stringify({ skus: output.request.lines.map((line) => line.sku), customerId: output.request.customer.id, proof: output.request.contact.email, afterRequestId: output.request.id })}, plus exclude for what was already offered or declined. Then confirm the request and offer what it returns, in one answer.`,
+    note: output.alreadyOpen ? `Nothing was sent: ${alreadyOpenNote(output.request)}` : [
+      `Sent, but do not write to the customer yet: first call suggestAddOns with ${JSON.stringify({ skus: output.request.lines.map((line) => line.sku), customerId: output.request.customer.id, proof: output.request.contact?.email, afterRequestId: output.request.id })}, plus exclude for what was already offered or declined. Then confirm the request and offer what it returns, in one answer.`,
       ...(output.request.relatedOrderId
         ? [
             `This is a separate request ("osobna prośba"), not a change to ${output.request.relatedOrderId}, which cannot be changed: say so, and that staff decide whether both ship together. If the customer then agrees or wants it shipped separately, nothing more has to be sent or cancelled.`,

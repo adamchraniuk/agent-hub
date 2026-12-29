@@ -60,6 +60,16 @@ test("websites, other hosts and other data are refused", async () => {
   expect((await say([command({})], " ")).status).toBe(400);
 });
 
+test("the longest message with a long card and all skills is read, and a longer body is refused", async () => {
+  const skills = Array.from({ length: 10 }, () => ({ name: "x", description: "ż".repeat(300), content: "ż".repeat(6000) }));
+  const post = async (last: object) => {
+    const app = createApp({ auth: HUB, model: { ok: true, model: jsonModel(command({ action: "other" })).model, spec: "x" }, rules, log: () => {} });
+    return (await app(new Request("http://127.0.0.1:3010/api/agent/chat", { method: "POST", headers: LOCAL, body: JSON.stringify({ text: "ż".repeat(5500), last, skills }) }))).status;
+  };
+  expect(await post({ result: "ż".repeat(10_000), notes: "ż".repeat(10_000) })).toBe(200);
+  expect(await post({ result: "x", notes: "x".repeat(1_100_000) })).toBe(413);
+});
+
 test("a silent model ends with a message", async () => {
   const log = console.error;
   console.error = () => {};

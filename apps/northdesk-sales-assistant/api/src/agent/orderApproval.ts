@@ -2,10 +2,12 @@ import type { ModelMessage } from "ai";
 import type { AgentTools, StockItem } from "../../../shared/types.ts";
 import { englishStem, fold } from "../backoffice/catalogueText.ts";
 import { namesCompany, proofMatches } from "../backoffice/identity.ts";
+import { alreadySent } from "../backoffice/orderRequests.ts";
 import { Refusal } from "../backoffice/refusal.ts";
-import type { Inventory } from "../backoffice/types.ts";
+import type { Desk, Stock } from "../backoffice/types.ts";
 import { customerLanguage } from "../scenarios/text.ts";
 import { inHistory, releaseConfirmation, TOOL_APPROVAL, type ApprovalOptions, type ApprovalStatus } from "./approval.ts";
+import { alreadyOpenNote } from "./modelOutput.ts";
 import { createTools, type AgentDeps } from "./tools.ts";
 
 const PACK_WORDS = /\b(opakowa\w*|op|pudel\w*|karton\w*|zestaw\w*|paczk(?!omat)\w*|paczek|komplet\w*|kpl|box(es)?|packs?|packets?|packages?|cartons?|bundles?)\b/;
@@ -26,14 +28,14 @@ function mentionsNumber(text: string, value: number): boolean {
 function unexplainedPack(
   lines: { sku: string; quantity: number }[],
   messages: ModelMessage[],
-  inventory: Pick<Inventory, "get">,
+  stock: Pick<Stock, "get">,
 ): string | undefined {
   const lastFromCustomer = messages.findLastIndex((message) => message.role === "user");
   const customer = fold(messages.filter((message) => message.role === "user").map(textOf).join("\n"));
   const answered = fold(messages.slice(0, lastFromCustomer).filter((message) => message.role === "assistant").map(textOf).join("\n"));
   if (PACK_WORDS.test(customer) || PACK_WORDS.test(answered)) return undefined;
   for (const { sku, quantity } of lines) {
-    const item = inventory.get(sku);
+    const item = stock.get(sku);
     const pieces = item && /\((\d+)/.exec(item.unitPl)?.[1];
     if (!item || !pieces || /^(ryza|blok)\b/.test(item.unitPl)) continue;
     if (mentionsNumber(answered, Number(pieces))) continue;
@@ -60,12 +62,12 @@ function saidSoFar(messages: ModelMessage[]): Said {
 // `customerConfirmed` and `separateCompany` are the model's word for what the customer said, and it has set them
 // before the customer said anything. They count only once the customer has answered a message that named the
 // company, or named that company themselves and then wrote again.
-function unconfirmedCompany(input: AgentTools["requestOrder"]["input"], said: Said, deps: AgentDeps): string | undefined {
+async function unconfirmedCompany(input: AgentTools["requestOrder"]["input"], said: Said, deps: AgentDeps): Promise<string | undefined> {
   const { customerId, customerConfirmed, newCustomer, proof } = input;
   if (newCustomer?.separateCompany && !namesCompany(said.answered, newCustomer.company)) {
     return `Not sent: the customer has not been asked about the account with the name "${newCustomer.company}". Ask whether that company is theirs or another one of the same name, and wait for their answer.`;
   }
-  const account = customerId === undefined ? undefined : deps.customers.get(customerId);
+  const account = customerId === undefined ? undefined : await deps.customers.get(customerId);
   if (!account || !customerConfirmed || proofMatches(account, proof)) return undefined;
   if (namesCompany(said.answered, account.company)) return undefined;
   if (said.answered && namesCompany(said.customer, account.company)) return undefined;
@@ -78,12 +80,12 @@ const GIVEN_UP_EN = `\\bleave out ((the|that|any) )?(\\w+ )?(${CARTRIDGE})|\\ble
 const GIVEN_UP = new RegExp(`${GIVEN_UP_EN}|\\b(bez|without) (\\w+ )?(${CARTRIDGE})|\\b(trudno|rezygnuj\\w*|pomin\\w*|pomij\\w*|nie (trzeba|potrzeb\\w*)|odpusc\\w*|sam\\w* reszt\\w*|skip|never mind|(just|only) the rest)\\b`);
 
 // Asked which printer the toner is for, a customer answered only about pencils, and the card came up without the toner.
-function forgottenCartridge(lines: { sku: string }[], said: Said, inventory: Pick<Inventory, "get">): string | undefined {
+function forgottenCartridge(lines: { sku: string }[], said: Said, stock: Pick<Stock, "get">): string | undefined {
   const asked = new RegExp(`\\b(${CARTRIDGE})\\b`);
   const [customer, lastAnswer, reply] = [fold(said.customer), fold(said.lastAnswer), fold(said.reply)];
   if (!asked.test(customer) || !asked.test(lastAnswer) || !/\bmodel|\bkod|\bcode/.test(lastAnswer)) return undefined;
   if (GIVEN_UP.test(reply) || new RegExp(`\\b(bez|without) (\\w+ )?(${CARTRIDGE})`).test(lastAnswer)) return undefined;
-  if (lines.some((line) => inventory.get(line.sku)?.fitsDevice?.kind === "printer")) return undefined;
+  if (lines.some((line) => stock.get(line.sku)?.fitsDevice?.kind === "printer")) return undefined;
   return "Not sent: the customer also asked for a cartridge, you asked for its printer or code, and they have not answered that or given it up. Ask in one sentence for the printer model or the code, or whether to send the request without the cartridge (\"czy wysłać bez tonera?\"), and wait for their answer.";
 }
 
@@ -167,7 +169,7 @@ function countGiven(item: StockItem, customer: string): "one" | "more" | undefin
 function changedQuantity(
   lines: { sku: string; quantity: number }[],
   said: Said,
-  inventory: Pick<Inventory, "get">,
+  stock: Pick<Stock, "get">,
   delivery?: AgentTools["requestOrder"]["input"]["delivery"],
 ): string | undefined {
   const customer = quantitiesText(said.customer, delivery);
@@ -175,7 +177,7 @@ function changedQuantity(
   const sameAsBefore = SAME_AS_BEFORE.test(customer);
   for (const { sku, quantity } of lines) {
     const word = NUMBER_WORDS[quantity];
-    const item = inventory.get(sku);
+    const item = stock.get(sku);
     const given = item && countGiven(item, customer);
     // One is what a customer means who names a product without a number.
     if ((sameAsBefore && !given) || (quantity === 1 && given !== "more")) continue;
@@ -186,29 +188,42 @@ function changedQuantity(
 }
 
 function withoutWrites(deps: AgentDeps): AgentDeps {
-  return {
-    ...deps,
-    customers: { ...deps.customers, add: (customer) => ({ ...customer, id: "CUS-NEW" }) },
+  const desk: Desk = {
+    customers: { ...deps.customers, add: async (customer) => ({ ...customer, id: "CUS-NEW" }) },
     orderRequests: {
       ...deps.orderRequests,
-      add: (draft, createdAt) => ({ ...draft, id: "OR-NEW", status: "open", createdAt: createdAt.toISOString() }),
-      amend: (id, amendment) => {
-        const request = deps.orderRequests.get(id);
-        return request ? { ok: true, request: { ...request, ...amendment } } : { ok: false, reason: "not_found" };
+      send: async (draft, createdAt) =>
+        alreadySent(await deps.orderRequests.ofCustomer(draft.customer.id), draft) ?? {
+          request: { ...draft, id: "OR-NEW", status: "open", createdAt: createdAt.toISOString() },
+        },
+      amend: async (id, change) => {
+        const request = await deps.orderRequests.get(id);
+        return request ? { ok: true, request: { ...request, ...change(request) } } : { ok: false, reason: "not_found" };
       },
     },
   };
+  return { ...deps, ...desk, openingAccount: (work) => work(desk) };
+}
+
+// `secondRequest` is the model's word for what the customer said, so it counts only once they have written after
+// this chat named the open request.
+function unwantedSecond(input: AgentTools["requestOrder"]["input"], output: AgentTools["requestOrder"]["output"], messages: ModelMessage[]): string | undefined {
+  if (!output.alreadyOpen) return undefined;
+  const reply = messages.findLastIndex((message) => message.role === "user");
+  const told = messages.slice(0, reply).some((message) => message.role !== "user" && JSON.stringify(message.content).includes(output.request.id));
+  return input.secondRequest && told ? undefined : `Not sent: ${alreadyOpenNote(output.request)}`;
 }
 
 /** TOOL_APPROVAL, and then a trial run: the customer never confirms a card for a request the tool would refuse. */
 export function createOrderApproval(deps: AgentDeps, today: Date) {
   const trial = createTools(withoutWrites(deps), undefined, today);
 
-  async function check(
+  async function check<Output>(
     status: ApprovalStatus,
     lines: { sku: string; quantity: number }[],
-    run: () => unknown,
-    assumed: (said: Said) => string | undefined,
+    run: () => Promise<Output>,
+    refused: (output: Output) => string | undefined,
+    assumed: (said: Said, stock: Stock) => string | undefined | Promise<string | undefined>,
     { toolCallId, messages }: ApprovalOptions,
   ): Promise<ApprovalStatus> {
     if (status !== "user-approval" || inHistory(messages, toolCallId)) return status;
@@ -216,23 +231,28 @@ export function createOrderApproval(deps: AgentDeps, today: Date) {
       releaseConfirmation(messages, toolCallId);
       return { type: "denied", reason };
     };
+    let output: Output;
     try {
-      await run();
+      output = await run();
     } catch (error) {
       if (error instanceof Refusal) return deny(`Not sent, ${error.refusal.code}: ${error.refusal.message}`);
       throw error;
     }
-    const guessed = assumed(saidSoFar(messages));
+    const reason = refused(output);
+    if (reason) return deny(reason);
+    const stock = await deps.inventory.stock();
+    const guessed = await assumed(saidSoFar(messages), stock);
     if (guessed) return deny(guessed);
-    const pack = unexplainedPack(lines, messages, deps.inventory);
+    const pack = unexplainedPack(lines, messages, stock);
     return pack ? deny(pack) : status;
   }
 
-  const options = ({ toolCallId, messages }: ApprovalOptions) => ({ toolCallId, messages, context: {} });
+  const tryOut = <Name extends "requestOrder" | "amendOrderRequest">(name: Name, input: AgentTools[Name]["input"], { toolCallId, messages }: ApprovalOptions) =>
+    (trial[name].execute as unknown as (input: unknown, options: object) => Promise<AgentTools[Name]["output"]>)(input, { toolCallId, messages, context: {} });
   return {
     requestOrder: (input: AgentTools["requestOrder"]["input"], call: ApprovalOptions) =>
-      check(TOOL_APPROVAL.requestOrder(input, call), input.lines, () => trial.requestOrder.execute?.(input, options(call)), (said) => unconfirmedCompany(input, said, deps) ?? assumedAddress(input, said) ?? forgottenCartridge(input.lines, said, deps.inventory) ?? changedQuantity(input.lines, said, deps.inventory, input.delivery), call),
+      check(TOOL_APPROVAL.requestOrder(input, call), input.lines, () => tryOut("requestOrder", input, call), (output) => unwantedSecond(input, output, call.messages), async (said, stock) => (await unconfirmedCompany(input, said, deps)) ?? assumedAddress(input, said) ?? forgottenCartridge(input.lines, said, stock) ?? changedQuantity(input.lines, said, stock, input.delivery), call),
     amendOrderRequest: (input: AgentTools["amendOrderRequest"]["input"], call: ApprovalOptions) =>
-      check(TOOL_APPROVAL.amendOrderRequest(input, call), input.lines ?? [], () => trial.amendOrderRequest.execute?.(input, options(call)), (said) => changedQuantity(input.lines ?? [], said, deps.inventory), call),
+      check(TOOL_APPROVAL.amendOrderRequest(input, call), input.lines ?? [], () => tryOut("amendOrderRequest", input, call), () => undefined, (said, stock) => changedQuantity(input.lines ?? [], said, stock), call),
   };
 }

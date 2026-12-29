@@ -13,12 +13,16 @@ const number = (text: string, pattern: RegExp) => { const m = pattern.exec(text)
 const answerIn = (message: string) => sayIn(languageOfText(message) ?? spoken());
 const AMOUNT = /(\d{1,3}(?:,\d{3})+|\d[\d ]{2,6})\s*(?:zł|zl\b|pln\b|zloty\b)/i;
 
+const DIFFERENCE = new RegExp(`${AMOUNT.source}\\s*(więcej|more|mniej|less)`, "i");
+
 /** Answers without a model, for tests and for a look at the app without an account. It reads a few words and picks the cheapest build that works. */
 export const fakeCall: ModelCall = async ({ system, prompt, schema }) => {
   if (prompt.startsWith("<builds>")) {
     const message = /<message>\n([\s\S]*)\n<\/message>/.exec(prompt)![1]!;
     const action = /^(?:bior[eę]|i'll take)\b/i.test(message.replace("ę", "e")) ? "choose" : /\?\s*$/.test(message) ? "question" : /nowy|od nowa|drugi komputer|\bnew (?:computer|pc)|start again|another computer/i.test(message) ? "new" : "change";
-    return schema.parse({ action, budget: number(message, AMOUNT), build: action === "choose" ? message.replace(/^(?:i'll take|\S+)\s+/i, "") : null, answer: action === "question" ? answerIn(message)("Odpowiedź testowa, bez modelu.", "A test answer, without a model.") : null });
+    const difference = number(message, DIFFERENCE);
+    const less = /mniej|less/i.test(DIFFERENCE.exec(message)?.[2] ?? "");
+    return schema.parse({ action, budget: difference === null ? number(message, AMOUNT) : null, budgetChange: difference === null ? null : less ? -difference : difference, build: action === "choose" ? message.replace(/^(?:i'll take|\S+)\s+/i, "") : null, answer: action === "question" ? answerIn(message)("Odpowiedź testowa, bez modelu.", "A test answer, without a model.") : null });
   }
   if (prompt.startsWith("<text>")) {
     const has = (pattern: RegExp) => pattern.test(prompt);

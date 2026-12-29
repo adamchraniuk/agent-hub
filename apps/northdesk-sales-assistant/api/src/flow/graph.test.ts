@@ -13,6 +13,7 @@ import {
   createMemoryOrderRequests,
   createMemoryOrders,
   createMemorySupply,
+  inMemory,
 } from "../backoffice/memory.ts";
 import { createMemoryPurchasePatterns } from "../backoffice/patterns.ts";
 import { CUSTOMERS, ORDER_ARCHIVE, ORDERS, PRODUCTS, QUALITY, STOCK, SUBSTITUTES, SUPPLY } from "../data.ts";
@@ -25,14 +26,14 @@ const PROOF = { customerId: "CUS-0001", proof: "office@cus-0001.example.com" };
 const DELIVERY = { recipient: "Anna Zielny", street: "ul. Lipowa 12/3", postalCode: "15-001", city: "Białystok" };
 
 function repoDeps(): AgentDeps {
-  return {
+  return inMemory({
     inventory: createMemoryInventory(PRODUCTS, STOCK),
     customers: createMemoryCustomers(CUSTOMERS),
     orders: createMemoryOrders(ORDERS),
     patterns: createMemoryPurchasePatterns([...ORDERS, ...ORDER_ARCHIVE]),
     supply: createMemorySupply(SUPPLY, SUBSTITUTES),
     orderRequests: createMemoryOrderRequests(),
-  };
+  });
 }
 
 function recordingTools(touched: Set<ToolDependency>, world: AgentDeps) {
@@ -145,7 +146,7 @@ describe("flow graph", () => {
     expect(graph.edges.find((edge) => edge.from === "requestOrder" && edge.to === "customers")?.label).toBe("reads and writes");
     expect(graph.edges.find((edge) => edge.from === "identifyCustomer" && edge.to === "customers")?.label).toBe("reads");
     for (const id of ["customers", "orderRequests"]) {
-      expect(graph.nodes.find((node) => node.id === id)?.what).toContain("SQLite .local/backoffice.sqlite");
+      expect(graph.nodes.find((node) => node.id === id)?.what).toContain("tored in Postgres");
     }
     expect(graph.groups.find((group) => group.id === "state")?.label).not.toContain("memory");
   });

@@ -24,8 +24,8 @@ export const agents: AgentAdapter[] = [
     },
     description: "Finds any plot of land in Poland by address, coordinates, plot number or on a map, and analyses it: shape, dimensions, local zoning plan. A message that is only an address or a place, with nothing to deliver there, is for it. Lays out a house, a small service building or a garden on it and changes the drawing on request.",
     examples: {
-      pl: ["Znajdź działkę: Białystok, Słonimska 1", "Działka 137, obręb Bacieczki", "Ułóż na działce dom wolnostojący z tarasem", "Przesuń podjazd na drugą stronę"],
-      en: ["Find the plot: Białystok, Słonimska 1", "Plot 137, district Bacieczki", "Lay out a detached house with a terrace on the plot", "Move the driveway to the other side"],
+      pl: ["Znajdź działkę: Szczecin, Jagiellońska 1", "Działka 12, obręb Pogodno 5", "Ułóż na działce dom wolnostojący z tarasem", "Przesuń podjazd na drugą stronę", "Usuń altanę i dodaj więcej kwiatów w ogrodzie"],
+      en: ["Find the plot: Szczecin, Jagiellońska 1", "Plot 12, district Pogodno 5", "Lay out a detached house with a terrace on the plot", "Move the driveway to the other side", "Remove the gazebo and add more flowers to the garden"],
     },
     notFor: ["interior design", "furniture and office supplies"],
     evals: async () => [await markdownEvals("parcel", say("Układy działek i odczyt planu", "Plot layouts and reading of the plan"), "parcel-analysis/evals/results.md")],

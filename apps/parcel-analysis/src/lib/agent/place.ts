@@ -9,7 +9,7 @@ export type PlaceQuery = z.infer<typeof placeSchema>;
 
 const SYSTEM = `A person in Poland writes which plot of land they mean. Copy the place out of the message. You do not search and you do not guess.
 
-- city: town or village, in the nominative and with Polish letters: "w Bialymstoku" is "Białystok".
+- city: town or village, in the nominative and with Polish letters: "w Lodzi" is "Łódź".
 - street: name of the street without "ul.", in the form used in addresses and with Polish letters: "na Lipowej" is "Lipowa". Keep "plac", "aleja" and "osiedle".
   A bare name with a number, such as "Krzewica 12", is a village: put the name in city, not in street. A name with an adjective ending, such as "Lipowa 5", is a street.
 - number: number of the building, such as "5", "12A" or "7/9". Without the number of a flat.

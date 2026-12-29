@@ -1,5 +1,6 @@
 import { say } from "language";
 import { z } from "zod";
+import { cornersOf, crossingsOf, LARGEST, lighter, plantsIn } from "./rules/size";
 import { type Assumptions, type Brief, ELEMENT_KINDS, FURNITURE, type Layout, type LayoutElement, type Zoning } from "./types";
 
 export interface Variant {
@@ -54,19 +55,34 @@ const text = (max: number) => z.string().max(max);
 const limit = z.number().finite().min(0).max(100_000).nullable();
 const wall = z.enum(["front", "right", "back", "left"]);
 
+/** Metres from the corner of the plot. */
+const place = z.number().min(-10_000).max(10_000);
+const part = z.number().min(-1).max(1);
+const tooLarge = { error: () => say("Układ jest zbyt złożony: ma za dużo elementów, narożników, przecięć albo roślin.", "The layout is too complex: it has too many elements, corners, crossings or plants.") };
+
 const elementsSchema: z.ZodType<LayoutElement[]> = z.array(z.object({
     id: text(60).min(1), kind: z.enum(ELEMENT_KINDS), label: text(80),
-    x: z.number().finite(), y: z.number().finite(), width: z.number().positive().max(500), depth: z.number().positive().max(500), rotation: z.number().finite(),
+    x: place, y: place, width: z.number().positive().max(500), depth: z.number().positive().max(500), rotation: z.number().finite(),
     storeys: z.number().int().positive().max(10).optional(), height: z.number().positive().max(100).optional(), dwellings: z.number().int().min(0).max(50).optional(),
-    openings: z.array(wall).optional(), spaces: z.number().int().positive().max(500).optional(),
-    round: z.boolean().optional(), outline: z.array(z.tuple([z.number().finite(), z.number().finite()])).min(3).max(400).optional(), existing: z.boolean().optional(),
+    openings: z.array(wall).max(8).optional(), spaces: z.number().int().positive().max(500).optional(),
+    round: z.boolean().optional(), outline: z.array(z.tuple([part, part])).min(3).max(400).optional(), existing: z.boolean().optional(),
     item: z.enum(FURNITURE).optional(),
     plants: z.array(z.object({ name: text(80), count: z.number().int().positive().max(500), spread: z.number().positive().max(20), height: z.number().positive().max(40) })).max(12).optional(),
-  })).max(80);
+  })).max(LARGEST.elements, tooLarge).refine((all) => cornersOf(all) <= LARGEST.corners && plantsIn(all) <= LARGEST.plants, tooLarge);
 
 export const layoutSchema: z.ZodType<Layout> = z.object({
-  name: text(80), priority: text(400), rationale: text(1500), elements: elementsSchema,
+  name: text(80), priority: text(400), rationale: text(1500),
+  elements: elementsSchema.refine((all) => crossingsOf(all, LARGEST.crossings) <= LARGEST.crossings, tooLarge),
 });
+
+/** The layout as it may be saved, with fewer points in its outlines when it has too many. Null when that is not enough. */
+export function savable(layout: Layout): Layout | null {
+  for (const most of [0, 0.001, 0.002, 0.005, 0.01, 0.02]) {
+    const next = most ? { ...layout, elements: lighter(layout.elements, most) } : layout;
+    if (layoutSchema.safeParse(next).success) return next;
+  }
+  return null;
+}
 
 const quote = { quote: text(3000), page: z.number().int().nullable(), verified: z.boolean() };
 const zoningKey = z.enum(["maxCoverage", "maxFloorAreaRatio", "minGreen", "maxHeight", "parkingPerDwelling", "parkingPer1000"]);
@@ -74,7 +90,7 @@ const zoningKey = z.enum(["maxCoverage", "maxFloorAreaRatio", "minGreen", "maxHe
 /** What the browser may change. */
 export const projectPatch = z.object({
   brief: z.object({ buildingType: text(200), minArea: z.number().positive().max(100_000).nullable(), wishes: text(1500) }),
-  assumptions: z.object({ access: z.tuple([z.number().finite(), z.number().finite()]).nullable() }),
+  assumptions: z.object({ access: z.tuple([place, place]).nullable() }),
   zoning: z.object({
     origin: z.enum(["local-plan", "general-plan", "manual"]),
     quotes: z.array(z.object({ key: zoningKey, value: z.number().nullable(), ...quote })).max(12),

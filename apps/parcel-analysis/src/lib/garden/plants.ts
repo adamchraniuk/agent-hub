@@ -1,4 +1,4 @@
-import { bounds, dist, type Point, pointInPolygon, pointToSegment, type Ring, segments } from "../geo/polygon";
+import { bounds, dist, distanceToSides, type Point, pointInPolygon, type Ring, ROUNDING, segments } from "../geo/polygon";
 import type { LayoutElement, Plant } from "../types";
 import { shapeOf } from "../rules/check";
 
@@ -14,34 +14,64 @@ const CLOSE = 0.85;
 
 const GROUP = 5;
 
+interface Spot {
+  p: Point;
+  edge: number;
+  near: number[];
+}
+
 /** Puts plants at their grown width, in groups of one kind spread over the bed, the widest first. What does not fit is left out. */
 export function placePlants(ring: Ring, plants: Plant[]): PlacedPlant[] {
   const smallest = Math.min(...plants.map((p) => p.spread));
   const b = bounds(ring);
   const step = Math.max(smallest / 3, Math.sqrt(((b.maxX - b.minX) * (b.maxY - b.minY)) / 6000), 0.05);
   const sides = segments(ring);
-  const spots: { p: Point; edge: number }[] = [];
+  const spots: Spot[] = [];
   for (let y = b.minY + step / 2, row = 0; y < b.maxY; y += step * 0.87, row++)
     for (let x = b.minX + step / 2 + (row % 2 ? step / 2 : 0); x < b.maxX; x += step) {
       const p: Point = [x, y];
-      if (pointInPolygon(p, [ring])) spots.push({ p, edge: Math.min(...sides.map((s) => pointToSegment(p, s))) });
+      if (pointInPolygon(p, [ring])) spots.push({ p, edge: distanceToSides(p, sides), near: [] });
     }
   const placed: PlacedPlant[] = [];
+  /** The different radii of the plants placed so far. A spot keeps its distance to the nearest plant of each. */
+  const radii: number[] = [];
+  const put = (at: Point, radius: number, plant: number) => {
+    placed.push({ at, radius, plant });
+    if (!radii.includes(radius)) radii.push(radius);
+    const k = radii.indexOf(radius);
+    for (const s of spots) {
+      const before = s.near[k] ?? Infinity;
+      const [dx, dy] = [at[0] - s.p[0], at[1] - s.p[1]];
+      if (dx * dx + dy * dy <= before * before * ROUNDING) s.near[k] = Math.min(before, dist(at, s.p));
+    }
+  };
+  const room = (s: Spot) => {
+    let least = Infinity;
+    for (let k = 0; k < radii.length; k++) least = Math.min(least, (s.near[k] ?? Infinity) - radii[k]!);
+    return least;
+  };
   const order = plants.map((plant, index) => ({ plant, index })).toSorted((p, q) => q.plant.spread - p.plant.spread);
   for (const { plant, index } of order) {
     const radius = plant.spread / 2;
-    const free = (s: { p: Point; edge: number }) => s.edge >= radius * 0.7 && placed.every((o) => dist(o.at, s.p) >= (o.radius + radius) * CLOSE);
+    const free = (s: Spot) => {
+      if (s.edge < radius * 0.7) return false;
+      for (let k = 0; k < radii.length; k++) if ((s.near[k] ?? Infinity) < (radii[k]! + radius) * CLOSE) return false;
+      return true;
+    };
     let open = spots.filter(free);
     let left = plant.count;
     while (left > 0 && open.length) {
-      const room = (s: { p: Point }) => Math.min(Infinity, ...placed.map((o) => dist(o.at, s.p) - o.radius));
-      const start = placed.length ? open.reduce((best, s) => (room(s) > room(best) ? s : best)).p : open[0]!.p;
-      let group = Math.min(left, GROUP);
-      for (const spot of open.toSorted((p, q) => dist(p.p, start) - dist(q.p, start))) {
-        if (group === 0) break;
-        if (!free(spot)) continue;
-        placed.push({ at: spot.p, radius, plant: index });
-        group--;
+      let start = open[0]!;
+      if (placed.length) for (let i = 1, best = room(start); i < open.length; i++) {
+        const here = room(open[i]!);
+        if (here > best) [start, best] = [open[i]!, here];
+      }
+      const away = open.map((s) => dist(s.p, start.p));
+      for (let group = Math.min(left, GROUP); group > 0; group--) {
+        let next = -1;
+        for (let i = 0; i < open.length; i++) if ((next < 0 || away[i]! < away[next]!) && free(open[i]!)) next = i;
+        if (next < 0) break;
+        put(open[next]!.p, radius, index);
         left--;
       }
       open = open.filter(free);

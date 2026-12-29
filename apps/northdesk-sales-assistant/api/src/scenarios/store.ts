@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto";
+import { isoDay } from "../backoffice/availability.ts";
+import type { Stored } from "../core/stored.ts";
 import { describeConversationExpectation } from "./describe.ts";
 import type { NewRun } from "./run.ts";
 import type {
@@ -69,7 +71,7 @@ function definitionHash(scenario: Scenario): string {
   return hash({ title, category, turns, expectations: confirmed, today, hint, setup });
 }
 
-export interface ScenarioStore {
+export interface ScenarioWorkspace {
   list(): Scenario[];
   get(id: string): Scenario | undefined;
   create(draft: ScenarioDraft): Scenario;
@@ -92,6 +94,8 @@ export interface ScenarioStore {
   /** Oldest first; the last is the baseline in force. */
   baselines(): BaselineMark[];
 }
+
+export type ScenarioStore = Stored<ScenarioWorkspace>;
 
 function key(id: string): string {
   return id.trim().toUpperCase();
@@ -148,7 +152,7 @@ export function createMemoryScenarioStore(
   seed: Scenario[] = [],
   now = () => new Date(),
   snapshot?: ScenarioSnapshot,
-): ScenarioStore & { snapshot(): ScenarioSnapshot } {
+): ScenarioWorkspace & { snapshot(): ScenarioSnapshot } {
   const scenarios = new Map<string, Scenario>();
   for (const scenario of structuredClone(snapshot?.scenarios ?? [])) scenarios.set(key(scenario.id), scenario);
   let runs: ScenarioRun[] = structuredClone(snapshot?.runs ?? []);
@@ -217,7 +221,7 @@ export function createMemoryScenarioStore(
     }
     scenarios.set(id, { ...scenario, origin: "seed" });
     seedApplied[id] = incoming;
-    const replacedAt = now().toISOString().slice(0, 10);
+    const replacedAt = isoDay(now());
     runs = runs.flatMap((run) => {
       if (key(run.scenarioId) !== id) return [run];
       if (run.mode === "tools") return [];

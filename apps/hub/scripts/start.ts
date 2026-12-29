@@ -1,8 +1,9 @@
-/** Starts everything the hub needs with one command: the login service, Redis, the worker, the hub and the agents that are not running yet. */
+/** Starts everything the hub needs with one command: Postgres, the login service, Redis, the worker, the hub and the agents that are not running yet. */
 import { type ChildProcess, spawn } from "node:child_process";
 import { existsSync, mkdirSync } from "node:fs";
 import { connect as dial } from "node:net";
 import { resolve } from "node:path";
+import { answers as databaseAnswers, localAddress } from "database/server";
 import { config } from "../src/lib/config";
 
 const dev = process.argv.includes("--dev");
@@ -11,8 +12,12 @@ const built = process.argv.includes("--built");
 const withAgents = !process.argv.includes("--no-agents");
 const RESTART_MS = 1000;
 const REDIS_WAIT = 50;
+/** The first start also makes the files of the database. */
+const DATABASE_WAIT_MS = 60_000;
 const hubPort = process.env.HUB_PORT ?? "3040";
 const running = new Set<ChildProcess>();
+/** What the others keep their data in, so it closes after them. */
+const stores = new Set<ChildProcess>();
 let closing = false;
 
 function run(name: string, command: string[], options: { cwd?: string; env?: Record<string, string>; onExit?: () => void } = {}): ChildProcess {
@@ -36,6 +41,18 @@ const answers = (address: string) => new Promise<boolean>((done) => {
   socket.setTimeout(1000, () => end(false)).on("connect", () => end(true)).on("error", () => end(false));
 });
 
+async function database() {
+  const address = localAddress();
+  const { host, hostname } = new URL(address);
+  if (await databaseAnswers(address)) return console.log(`[baza] już działa: ${host}`);
+  if (["127.0.0.1", "localhost"].includes(hostname)) {
+    const start = () => void stores.add(run("baza", ["bun", "src/serve.ts"], { cwd: resolve("../../packages/database"), onExit: () => void setTimeout(start, RESTART_MS) }));
+    start();
+  }
+  for (const end = Date.now() + DATABASE_WAIT_MS; Date.now() < end; await new Promise((done) => setTimeout(done, 200))) if (await databaseAnswers(address)) return;
+  throw new Error(`Baza pod adresem ${host} nie odpowiada.`);
+}
+
 async function redis() {
   const address = config.redis();
   if (await answers(address)) return console.log(`[redis] już działa: ${new URL(address).host}`);
@@ -46,7 +63,8 @@ async function redis() {
   const program = await RedisBinary.getPath();
   const folder = resolve(process.env.REDIS_DIR ?? ".local/redis");
   mkdirSync(folder, { recursive: true });
-  run("redis", [program, "--port", port, "--bind", "127.0.0.1", "--dir", folder, "--appendonly", "yes", "--loglevel", "warning"], { onExit: () => void setTimeout(() => void redis(), RESTART_MS) });
+  const server = run("redis", [program, "--port", port, "--bind", "127.0.0.1", "--dir", folder, "--appendonly", "yes", "--loglevel", "warning"], { onExit: () => void setTimeout(() => void redis(), RESTART_MS) });
+  stores.add(server);
   for (let i = 0; i < REDIS_WAIT; i++) {
     if (await answers(address)) return;
     await new Promise((done) => setTimeout(done, 100));
@@ -81,19 +99,22 @@ async function close(code = 0) {
   if (closing) return;
   closing = true;
   const all = [...running];
-  const isRedis = (child: ChildProcess) => child.spawnfile.endsWith("redis-server");
   const stop = (children: ChildProcess[]) => Promise.all(children.map((child) => new Promise<void>((done) => {
     child.once("exit", () => done());
     try { process.kill(-child.pid!, "SIGTERM"); } catch { done(); }
     setTimeout(done, 6000).unref();
   })));
   await stop(all.filter((c) => c === work));
-  await stop(all.filter((c) => c !== work && !isRedis(c)));
-  await stop(all.filter(isRedis));
+  await stop(all.filter((c) => c !== work && !stores.has(c)));
+  await stop(all.filter((c) => stores.has(c)));
   process.exit(code);
 }
 for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, () => void close());
 
+await database().catch(async (error: Error) => {
+  console.error(error.message);
+  await close(1);
+});
 await login();
 await redis();
 worker();

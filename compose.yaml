@@ -6,6 +6,9 @@ services:
     init: true
     restart: unless-stopped
     stop_grace_period: 20s
+    depends_on:
+      database:
+        condition: service_healthy
     # Keep "127.0.0.1:" in each line: it is what lets only this computer in. The apps check only the Host header, which any program can write.
     ports:
       - "127.0.0.1:3040:3040" # hub
@@ -16,6 +19,9 @@ services:
       - "127.0.0.1:3010:3010" # writing-assistant, for the extension
     # The values come from .env beside this file.
     environment:
+      DATABASE_URL: postgres://agent_hub@database:5432/agent_hub
+      # Apart from the address, because a password may hold signs that mean something in an address.
+      PGPASSWORD: ${DATABASE_PASSWORD:-agent_hub}
       MODEL: ${MODEL:-}
       CLAUDE_CODE_OAUTH_TOKEN: ${CLAUDE_CODE_OAUTH_TOKEN:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
@@ -24,7 +30,28 @@ services:
       XAI_API_KEY: ${XAI_API_KEY:-}
       JEV_API_KEY: ${JEV_API_KEY:-}
       EXTENSION_ID: ${EXTENSION_ID:-}
+      TASKS_AT_ONCE: ${TASKS_AT_ONCE:-}
+      DESK_AT_ONCE: ${DESK_AT_ONCE:-}
+      AUTH_IP_HEADER: ${AUTH_IP_HEADER:-}
     volumes:
       - data:/data
+  database:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: agent_hub
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:-agent_hub}
+      POSTGRES_DB: agent_hub
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+    command: ["postgres", "-c", "max_connections=200"]
+    # No port on this computer: the default password is known to everybody. To look inside: docker compose exec database psql -U agent_hub
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "agent_hub", "-h", "127.0.0.1"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+    volumes:
+      - database:/var/lib/postgresql
 volumes:
   data:
+  database:

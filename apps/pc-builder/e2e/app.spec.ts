@@ -1,5 +1,6 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import cases from "../evals/cases.json" with { type: "json" };
+import { test } from "./test";
 
 const problems: string[] = [];
 test.beforeEach(async ({ page }) => {
@@ -70,6 +71,21 @@ test("a budget that is too small shows what is missing", async ({ page }) => {
   await propose(page);
   await expect(page.getByTestId("shortage")).toContainText("Brakuje");
   await expect(page.getByTestId("build")).toHaveCount(0);
+});
+
+test("a budget outside the limits is not changed quietly", async ({ page }) => {
+  await ask(page, "Komputer do gier za 300 zł");
+  await expect(page.locator(".warn")).toContainText("a tu wychodzi 300 zł");
+  const budget = page.getByLabel("Budżet (zł)");
+  await expect(budget).toHaveValue("");
+  await budget.fill("100");
+  await budget.blur();
+  await expect(page.getByRole("alert").filter({ hasText: "a tu wychodzi 100 zł" })).toBeVisible();
+  await expect(budget).toHaveValue("");
+  await budget.fill("20000");
+  await budget.blur();
+  await expect(page.getByText("a tu wychodzi 100 zł")).toHaveCount(0);
+  await expect(budget).toHaveValue("20000");
 });
 
 test("the tab keeps the work after a reload, and one button forgets it", async ({ page }) => {

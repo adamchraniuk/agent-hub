@@ -13,9 +13,9 @@ const password = await ask(`Hasło (co najmniej ${MIN_PASSWORD} znaków): `);
 if (password.length < MIN_PASSWORD) stop("Hasło jest za krótkie.");
 if (process.stdin.isTTY && (await ask("Powtórz hasło: ")) !== password) stop("Hasła się różnią.");
 
-const accounts = await openAccounts(readSettings());
+const accounts = await openAccounts(readSettings()).catch((error: Error) => stop(`${error.message}\nBaza musi działać: uruchom „bun run start” albo samą bazę, „bun run database”.`));
 const done = await makeAdmin(accounts, email.data!, password);
-accounts.close();
+await accounts.close();
 console.log(done === "created" ? `Konto admina ${email.data} jest gotowe.` : `Konto ${email.data} ma nowe hasło i rolę admina.`);
 process.exit(0);
 

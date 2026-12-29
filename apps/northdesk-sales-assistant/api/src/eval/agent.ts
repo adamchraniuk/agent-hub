@@ -1,17 +1,18 @@
 import { mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { openNorthdeskDatabase } from "../core/database.ts";
 import { resolveModel } from "../llm.ts";
+import { openScenarioStore } from "../scenarios/databaseStore.ts";
 import { loadSeedScenarios } from "../scenarios/seed.ts";
-import { createSqliteScenarioStore, scenariosDbPath } from "../scenarios/sqliteStore.ts";
 import { agentCli } from "./agentBatch.ts";
 
 const ROOT = join(import.meta.dir, "../../..");
 
-const store = createSqliteScenarioStore(scenariosDbPath(), loadSeedScenarios());
+const database = openNorthdeskDatabase();
 let code = 0;
 try {
   code = await agentCli(process.argv.slice(2), {
-    store,
+    store: await openScenarioStore(database, loadSeedScenarios()),
     model: () => resolveModel(process.env.CHAT_MODEL, "CHAT_MODEL", process.env),
     write: async (path, text) => {
       const target = join(ROOT, path);
@@ -21,6 +22,6 @@ try {
     log: console.log,
   });
 } finally {
-  store.close();
+  await database.close();
 }
 process.exit(code);

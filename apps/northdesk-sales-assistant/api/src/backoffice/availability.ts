@@ -1,3 +1,4 @@
+import { warsawDay } from "../../../shared/day.ts";
 import type { AvailabilityResult, CatalogueItem, OrderOption, StockItem, SupplyTerms } from "../../../shared/types.ts";
 import { grossTotal, restockShipDate, toCatalogueItem, VAT_RATE, type Resolution } from "./catalogue.ts";
 import { addWorkingDays, nextWorkingDay } from "./workingDays.ts";
@@ -14,9 +15,8 @@ export type AvailabilityContext = {
   today: string;
 };
 
-export function isoDay(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
+/** The day in Poland. */
+export const isoDay = warsawDay;
 
 export function roundUpTo(quantity: number, multiple: number): number {
   return Math.ceil(quantity / Math.max(1, multiple)) * Math.max(1, multiple);

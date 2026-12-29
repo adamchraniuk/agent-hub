@@ -12,5 +12,5 @@ export const POST = (request: Request) =>
   respond(request, async () => {
     const who = await person(request, "user");
     const { text, settings } = await readBody(request, body);
-    return { id: store().skills.create(text, settings, who) };
+    return { id: await store().skills.create(text, settings, who) };
   });

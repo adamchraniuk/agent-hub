@@ -5,9 +5,10 @@ import { acceptsSkills, MAX_MESSAGES, MAX_TEXT_PART_CHARS, runAgent } from "../a
 import { type AgentDeps, createTools } from "../agent/tools.ts";
 import type { CartridgeHint } from "../backoffice/compatibility.ts";
 import { BACKOFFICE } from "../backoffice/tokens.ts";
+import { places } from "../core/places.ts";
 import { CHAT_MODEL, CLOCK, type Clock, ENV, type Env } from "../core/tokens.ts";
 import type { ResolvedModel } from "../llm.ts";
-import type { ChatObserver } from "./observer.ts";
+import type { ChatObserver, ChatOwner } from "./observer.ts";
 import type { ChatBody } from "./schema.ts";
 import { CARTRIDGE_HINT, CHAT_OBSERVER } from "./tokens.ts";
 
@@ -22,12 +23,12 @@ export class ChatService {
     @Inject(CLOCK) private readonly now: Clock,
   ) {}
 
-  async answer({ id, messages, skills }: ChatBody, abortSignal: AbortSignal) {
+  async answer({ id, messages, skills }: ChatBody, who: ChatOwner, abortSignal: AbortSignal) {
     if (!this.chat.ok) throw new ServiceUnavailableException(this.chat.reason());
     refuseOversized(messages);
     // `useChat` sends its chat id; a hand-written client may not, and the first message id is as stable.
     const chatId = id ?? messages[0]?.id;
-    const { model } = this.chat;
+    const model = places.model(this.chat.model);
     const { deps, observer } = this;
     const today = this.now();
     const tools = createTools(deps, observer.onToolCall, today, { cartridgeHint: this.cartridgeHint ?? undefined });
@@ -55,8 +56,8 @@ export class ChatService {
       onError: () => unfinished,
       // Tool errors (unknown SKU, an account that could not be confirmed) are written to be safe to show the customer.
       redactToolErrors: false,
-      onEnd: ({ messages: all, outcome }) => {
-        if (chatId && outcome.status === "completed" && !failed) observer.onConversation({ chatId, messages: all });
+      onEnd: async ({ messages: all, outcome }) => {
+        if (chatId && outcome.status === "completed" && !failed) await observer.onConversation({ chatId, messages: all, who });
       },
     });
   }

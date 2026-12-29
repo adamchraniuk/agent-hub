@@ -12,9 +12,9 @@ const missing = () => new NotFound(say("Nie ma takiego przebiegu.", "There is no
 export const GET = (request: Request, { params }: Params) =>
   respond(request, async () => {
     const who = await person(request, "admin");
-    const run = store().run((await params).id);
+    const run = await store().run((await params).id);
     if (!run) throw missing();
-    return { ...run, mine: store().ownerOf(run.conversationId) === who.id };
+    return { ...run, mine: (await store().ownerOf(run.conversationId)) === who.id };
   });
 
 const body = z.union([
@@ -28,9 +28,9 @@ export const PATCH = (request: Request, { params }: Params) =>
     const change = await readBody(request, body);
     const { id } = await params;
     if ("fixed" in change && who.role !== "admin") throw new Forbidden(say("Listę odpowiedzi do poprawy prowadzi administrator.", "Only an admin keeps the list of answers to fix."));
-    if (who.role !== "admin") mustOwnRun(id, who.id);
-    if (!("fixed" in change ? store().fixed(id) : store().mark(id, change.mark))) throw missing();
+    if (who.role !== "admin") await mustOwnRun(id, who.id);
+    if (!(await ("fixed" in change ? store().fixed(id) : store().mark(id, change.mark)))) throw missing();
     // Other words mean another test case.
-    if ("reason" in change) store().review(id, { reason: change.reason || undefined, rightAgent: change.rightAgent ?? undefined, caseAt: undefined });
+    if ("reason" in change) await store().review(id, { reason: change.reason || undefined, rightAgent: change.rightAgent ?? undefined, caseAt: undefined });
     return {};
   });

@@ -72,7 +72,7 @@ test("a reviewer's label replaces the by-construction one and removing it restor
 
 test("a label on a recorded conversation has nothing to fall back to", () => {
   const { store } = open();
-  store.saveConversation(chat("CH-1", { source: "chat" }));
+  store.saveConversation(chat("CH-1", { owner: "anna", source: "chat" }));
   expect(store.setLabel("CH-1", "GR-001", "kept")?.source).toBe("reviewer");
   expect(store.setLabel("CH-1", "GR-001", null)).toBeNull();
   expect(store.listLabels("CH-1")).toEqual([]);
@@ -89,10 +89,11 @@ test("a label records the rule version current when it was given", () => {
 
 test("saving a conversation again replaces its turns and keeps its mark and start", () => {
   const { store } = open();
-  store.saveConversation(chat("CH-1", { source: "chat", startedAt: "2026-12-16T09:00:00.000Z" }));
+  store.saveConversation(chat("CH-1", { owner: "anna", source: "chat", startedAt: "2026-12-16T09:00:00.000Z" }));
   store.setMark("CH-1", { value: "bad", note: "wrong figure" });
   store.saveConversation(
     chat("CH-1", {
+      owner: "anna",
       source: "chat",
       startedAt: "2026-12-16T09:05:00.000Z",
       turns: [{ type: "message", speaker: "customer", text: "Only this" }],
@@ -103,7 +104,7 @@ test("saving a conversation again replaces its turns and keeps its mark and star
   expect(saved?.startedAt).toBe("2026-12-16T09:00:00.000Z");
   expect(saved?.mark).toEqual({ value: "bad", note: "wrong figure" });
   expect(store.setMark("CH-1", undefined)?.mark).toBeUndefined();
-  expect(store.listConversations().map((conversation) => conversation.id)).toEqual(["CH-1", "SC-P02", "SC-P01"]);
+  expect(store.conversationPage({ limit: 10 }).items.map((conversation) => conversation.id)).toEqual(["CH-1", "SC-P02", "SC-P01"]);
 });
 
 test("what the store returns is a copy", () => {

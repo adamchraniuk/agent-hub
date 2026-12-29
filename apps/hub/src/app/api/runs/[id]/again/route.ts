@@ -9,7 +9,7 @@ const body = z.object({ agentId: z.enum(AGENT_IDS).optional() });
 export const POST = (request: Request, { params }: { params: Promise<{ id: string }> }) =>
   respond(request, async () => {
     const { id } = await params;
-    mustOwnRun(id, (await person(request, "guest")).id);
+    await mustOwnRun(id, (await person(request, "guest")).id);
     const { agentId } = await readBody(request, body);
     return { runId: await tasks().again(id, agentId) };
   });

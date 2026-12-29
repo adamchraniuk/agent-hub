@@ -14,37 +14,38 @@ import { hops, problems } from "agent-graph";
 import { runGraph } from "./graphs";
 import { hubGraph, hubSteps } from "./graphs/hub";
 import { route } from "./router";
-import { HubStore } from "./store/db";
+import type { HubStore } from "./store/db";
+import { emptyStore } from "../testing/store";
 import { threadOf, untilQuestion } from "./stream/thread";
 import { chatRequest, turnStream } from "./turn";
 
 const agents = startFakeAgents();
 Object.assign(process.env, agents.urls, { ROUTER_MODEL: "rules" });
 afterAll(() => agents.stop());
-let store = new HubStore(":memory:");
-beforeEach(() => { agents.reset(); store = new HubStore(":memory:"); });
+let store: HubStore;
+beforeEach(async () => { agents.reset(); store = await emptyStore(); });
 
 const signal = () => new AbortController().signal;
 const create = (rest: Partial<RunRecord>): RunRecord => ({ id: crypto.randomUUID(), conversationId: "c1", messageId: crypto.randomUUID(), agentId: "hub", route: null, status: "queued", startedAt: new Date().toISOString(), ms: 0, steps: [], ...rest });
 /** Does what the worker does with one task, but without the queue. */
 async function perform(run: RunRecord): Promise<HubMessage[]> {
-  expect(store.claim(run.id)).toBe(true);
-  const [first] = run.route ? [{ route: run.route }] : await route(untilQuestion(store.messages("c1")!, run.messageId!), run.context ?? {}, signal());
+  expect(await store.claim(run.id)).toBe(true);
+  const [first] = run.route ? [{ route: run.route }] : await route(untilQuestion((await store.messages("c1"))!, run.messageId!), run.context ?? {}, signal());
   const mine = { ...run, route: first!.route, agentId: first!.route.agentId ?? ("hub" as const) };
-  store.saveRun(mine);
-  store.saveMessage("c1", { ...store.message("c1", run.messageId!)!, metadata: { agentId: mine.agentId, runId: run.id } });
-  for await (const _ of turnStream({ run: mine, messages: store.messages("c1")!, person: asOla }, signal(), store) as unknown as AsyncIterable<unknown>);
-  return store.messages("c1")!;
+  await store.saveRun(mine);
+  await store.saveMessage("c1", { ...(await store.message("c1", run.messageId!))!, metadata: { agentId: mine.agentId, runId: run.id } });
+  for await (const _ of turnStream({ run: mine, messages: (await store.messages("c1"))!, person: asOla }, signal(), store) as unknown as AsyncIterable<unknown>);
+  return (await store.messages("c1"))!;
 }
-function send(said: string, context: TurnContext = {}): Promise<HubMessage[]> {
+async function send(said: string, context: TurnContext = {}): Promise<HubMessage[]> {
   const run = create({ context, request: said });
-  store.ask(run, { id: crypto.randomUUID(), role: "user", parts: [{ type: "text", text: said }] }, "Test", OLA.id);
+  await store.ask(run, { id: crypto.randomUUID(), role: "user", parts: [{ type: "text", text: said }] }, "Test", OLA.id);
   return perform(run);
 }
-function decide(approved: boolean): Promise<HubMessage[]> {
-  const card = store.messages("c1")!.findLast((m) => m.parts.some((p) => "state" in p && p.state === "approval-requested"))!;
+async function decide(approved: boolean): Promise<HubMessage[]> {
+  const card = (await store.messages("c1"))!.findLast((m) => m.parts.some((p) => "state" in p && p.state === "approval-requested"))!;
   const run = create({ messageId: card.id, agentId: "northdesk", decides: true, route: { decision: "stay", agentId: "northdesk", by: "rule", reason: "", ms: 0 } });
-  store.decide(run, "approval-1", approved);
+  await store.decide(run, "approval-1", approved);
   return perform(run);
 }
 const text = (messages: HubMessage[]) => messages.at(-1)!.parts.flatMap((p) => (p.type === "text" ? [p.text] : [])).join(" ");
@@ -55,11 +56,11 @@ test("northdesk: the stream passes through, and the turn is saved", async () => 
   const messages = await send("Potrzebuję papieru");
   expect(find(messages, "tool-checkAvailability").state).toBe("output-available");
   expect(find(messages, "data-route").data).toMatchObject({ agentId: "northdesk", decision: "handoff" });
-  const [run] = store.runs();
+  const [run] = await store.runs();
   expect(run).toMatchObject({ agentId: "northdesk", status: "ok", conversationId: "c1" });
   expect(run!.steps.map((s) => s.title)).toContain("checkAvailability");
   expect(messages.at(-1)!.metadata).toEqual({ agentId: "northdesk", runId: run!.id });
-  expect(store.messages("c1")).toHaveLength(2);
+  expect(await store.messages("c1")).toHaveLength(2);
 });
 
 test("northdesk: an approval runs the tool once, in the same message, and a denial never does", async () => {
@@ -71,7 +72,7 @@ test("northdesk: an approval runs the tool once, in the same message, and a deni
   expect(find(done, "tool-requestOrder").state).toBe("output-available");
   expect(done.at(-1)!.id).toBe(asked.at(-1)!.id);
   expect(agents.stats().orders).toBe(1);
-  expect(() => store.decide(create({ messageId: done.at(-1)!.id }), "approval-1", true)).toThrow("już wysłana");
+  await expect(store.decide(create({ messageId: done.at(-1)!.id }), "approval-1", true)).rejects.toThrow("już wysłana");
   const sent = agents.stats().bodies.at(-1)!.body.messages;
   expect(JSON.stringify(sent)).not.toContain("data-route");
   expect(sent.every((m: object) => !("metadata" in m))).toBe(true);
@@ -91,28 +92,28 @@ test("an error in the stream and an agent that is down are shown and saved", asy
   process.env.NORTHDESK_URL = "http://127.0.0.1:1";
   expect(find(await send("papier"), "data-problem").data.text).toContain("nie odpowiada");
   process.env.NORTHDESK_URL = agents.urls.NORTHDESK_URL;
-  expect(store.runs().map((r) => r.status)).toEqual(["error", "error"]);
+  expect((await store.runs()).map((r) => r.status)).toEqual(["error", "error"]);
 });
 
 test("Stop reaches the agent", async () => {
   const run = create({ agentId: "northdesk", route: { decision: "handoff", agentId: "northdesk", by: "rule", reason: "", ms: 0 } });
-  store.ask(run, { id: "u", role: "user", parts: [{ type: "text", text: "papier wolno" }] }, "Test", OLA.id);
+  await store.ask(run, { id: "u", role: "user", parts: [{ type: "text", text: "papier wolno" }] }, "Test", OLA.id);
   const stop = new AbortController();
-  const read = (async () => { for await (const _ of turnStream({ run, messages: store.messages("c1")!, person: asOla }, stop.signal, store) as unknown as AsyncIterable<unknown>); })();
+  const read = (async () => { for await (const _ of turnStream({ run, messages: (await store.messages("c1"))!, person: asOla }, stop.signal, store) as unknown as AsyncIterable<unknown>); })();
   while (!agents.stats().bodies.length) await Bun.sleep(5);
   await Bun.sleep(20);
   stop.abort();
   await read;
   for (let i = 0; i < 100 && !agents.stats().aborted; i++) await Bun.sleep(10);
   expect(agents.stats().aborted).toBe(1);
-  expect(store.runs()[0]!.status).toBe("aborted");
-  expect(store.messages("c1")!.at(-1)!.metadata).toMatchObject({ agentId: "northdesk", stopped: true });
+  expect((await store.runs())[0]!.status).toBe("aborted");
+  expect((await store.messages("c1"))!.at(-1)!.metadata).toMatchObject({ agentId: "northdesk", stopped: true });
 });
 
 test("an old approval without a result never reaches the agent again", async () => {
   await send("Zamawiam ten papier");
-  const card = store.messages("c1")!.at(-1)!;
-  store.decide(create({ messageId: card.id, agentId: "northdesk" }), "approval-1", true);
+  const card = (await store.messages("c1"))!.at(-1)!;
+  await store.decide(create({ messageId: card.id, agentId: "northdesk" }), "approval-1", true);
   await send("A czy zamówienie na papier wyszło?");
   expect(JSON.stringify(agents.stats().bodies.at(-1)!.body)).not.toContain("approval-responded");
 });
@@ -131,7 +132,7 @@ test("pc-builder: the agent gets back its last card and the chosen build, and it
   expect(cards[0]).toMatchObject({ ok: true, total: expect.stringContaining("zł") });
   messages = await send("Zrób to ciszej", { pcVariant: cards[1].name });
   expect(sent().body).toMatchObject({ text: "Zrób to ciszej", selected: cards[1].name, last: { proposals } });
-  expect(store.runs()[0]!.steps.map((s) => s.title)).toContain("Kod sprawdza zestaw");
+  expect((await store.runs())[0]!.steps.map((s) => s.title)).toContain("Kod sprawdza zestaw");
   expect(messages.at(-1)!.parts.map((p) => p.type)).not.toContain("data-step");
 });
 
@@ -142,7 +143,7 @@ test("parcel: a plot is named once, and the open layout goes with each message",
   expect(messages.at(-1)!.parts.filter((p) => p.type === "data-parcel")).toHaveLength(1);
   await send("Przesuń taras bliżej domu", { parcelVariant: 1 });
   expect(sent().body).toMatchObject({ selected: 1, last: { parcelId: "206101_1.0002.506/19" } });
-  expect(store.runs()[0]!.ref).toBe("206101_1.0002.506/19");
+  expect((await store.runs())[0]!.ref).toBe("206101_1.0002.506/19");
 });
 
 test("writing: the text goes to the agent letter for letter, and the next message can be about its result", async () => {
@@ -169,25 +170,25 @@ test("local agents: an error, a broken answer, an old version and strange data a
   expect(problem(await send("Komputer"))).toContain("nieznanym formacie");
   process.env.PC_BUILDER_URL = agents.urls.PC_BUILDER_URL;
   strange.stop(true);
-  expect(store.runs().every((r) => r.status === "error")).toBe(true);
+  expect((await store.runs()).every((r) => r.status === "error")).toBe(true);
 });
 
 test("marks survive a later save of the conversation, and deleting it removes its runs", async () => {
   await send("papier");
-  const { id } = store.runs()[0]!;
-  expect(store.mark(id, "bad")).toBe(true);
-  expect(store.run(id)!.mark).toBe("bad");
-  store.deleteConversation("c1");
-  expect(store.runs()).toEqual([]);
-  expect(store.messages("c1")).toBeNull();
+  const { id } = (await store.runs())[0]!;
+  expect(await store.mark(id, "bad")).toBe(true);
+  expect((await store.run(id))!.mark).toBe("bad");
+  await store.deleteConversation("c1");
+  expect(await store.runs()).toEqual([]);
+  expect(await store.messages("c1")).toBeNull();
 });
 
-test("the request schema limits what the user can send", () => {
+test("the request schema limits what the user can send", async () => {
   const ok = (text: string) => chatRequest.safeParse({ id: "x", text }).success;
   expect([ok("ok"), ok("  "), ok("x".repeat(4001))]).toEqual([true, false, false]);
 });
 
-test("every graph keeps its boxes on the canvas, and its links join boxes that exist", () => {
+test("every graph keeps its boxes on the canvas, and its links join boxes that exist", async () => {
   expect(problems(hubGraph)).toEqual([]);
   for (const file of hubGraph.nodes.flatMap((n) => n.code ?? [])) expect([file, existsSync(file)]).toEqual([file, true]);
 });
@@ -200,59 +201,59 @@ test("a replay loses no link: every step walks along the graph that the agent se
   agents.stats().plan = "confirmed";
   await send("Ułóż na działce warianty");
   await send("Przesuń taras bliżej domu");
-  const runs = store.runs();
+  const runs = await store.runs();
   expect(new Set(runs.map((r) => r.agentId))).toEqual(new Set(["pc-builder", "parcel", "writing", "hub"]));
   for (const run of runs) {
     if (run.agentId !== "hub" && run.agentId !== "northdesk") {
       expect(run.steps.length).toBeGreaterThan(0);
-      const view = runGraph(store, run.agentId, `run:${run.id}`, await aboutAgent(agentById(run.agentId), BOSS));
+      const view = await runGraph(store, run.agentId, `run:${run.id}`, await aboutAgent(agentById(run.agentId), BOSS));
       expect(view.steps.map((s) => s.hops)).toEqual(run.steps.map((s) => hops(s.path)));
     }
-    expect(runGraph(store, "hub", `run:${run.id}`).steps.map((s) => s.hops)).toEqual(hubSteps(run).map((s) => hops(s.path)));
+    expect((await runGraph(store, "hub", `run:${run.id}`)).steps.map((s) => s.hops)).toEqual(hubSteps(run).map((s) => hops(s.path)));
   }
 });
 
 test("an agent with a recorded example shows it before the first run", async () => {
-  const view = runGraph(store, "pc-builder", null, await aboutAgent(agentById("pc-builder"), BOSS));
+  const view = await runGraph(store, "pc-builder", null, await aboutAgent(agentById("pc-builder"), BOSS));
   expect(view.source).toBe("example");
   expect(view.steps.length).toBeGreaterThan(5);
-  expect(runGraph(store, "parcel", null, await aboutAgent(agentById("parcel"), BOSS))).toMatchObject({ source: "", steps: [] });
+  expect(await runGraph(store, "parcel", null, await aboutAgent(agentById("parcel"), BOSS))).toMatchObject({ source: "", steps: [] });
 });
 
 test("a bad answer becomes a case: for the router when another agent should answer, else for its agent", async () => {
   await send("Komputer do gier do 9000 zł");
   await send("Zrób to ciszej", { pcVariant: "Cichy i z zapasem" });
-  const [run] = store.runs({ agentId: "pc-builder" });
-  const messages = store.messages("c1")!;
-  store.mark(run!.id, "bad");
-  store.review(run!.id, { reason: "nic nie zmienił" });
-  const own = caseFrom(store.run(run!.id)!, messages)!;
+  const [run] = await store.runs({ agentId: "pc-builder" });
+  const messages = (await store.messages("c1"))!;
+  await store.mark(run!.id, "bad");
+  await store.review(run!.id, { reason: "nic nie zmienił" });
+  const own = caseFrom((await store.run(run!.id))!, messages)!;
   expect(own.name).toBe("pc-builder");
   expect(own.value).toMatchObject({ text: "Zrób to ciszej", selected: "Cichy i z zapasem", wrong: "nic nie zmienił", last: { needs: { use: "gaming" } } });
   expect((own.value as AgentCase).before.map((m) => m.role)).toEqual(["user", "assistant"]);
-  store.review(run!.id, { rightAgent: "parcel" });
-  const routed = caseFrom(store.run(run!.id)!, messages)!;
+  await store.review(run!.id, { rightAgent: "parcel" });
+  const routed = caseFrom((await store.run(run!.id))!, messages)!;
   expect(routed).toEqual({ name: "router", value: { id: run!.id, kind: "yours", text: "Zrób to ciszej", active: "pc-builder", expected: "parcel" } });
   const folder = mkdtempSync(join(tmpdir(), "hub-cases-"));
-  process.env.HUB_DB = join(folder, "hub.sqlite");
+  process.env.CASES_DIR = folder;
   saveCase(routed);
   saveCase(routed);
   expect(savedCases<RouterCase>("router")).toEqual([routed.value as RouterCase]);
-  delete process.env.HUB_DB;
+  delete process.env.CASES_DIR;
   rmSync(folder, { recursive: true });
 });
 
 test("an agent gets its skills, the run keeps their versions, and an agent from before the skills works without them", async () => {
   const skill = { name: "Zwięźle", description: "zawsze", content: "Pisz krótko.", note: "" };
-  const id = store.skills.create(skill, { enabled: true, shared: true, agents: ["northdesk", "writing", "parcel"] }, BOSS);
+  const id = await store.skills.create(skill, { enabled: true, shared: true, agents: ["northdesk", "writing", "parcel"] }, BOSS);
   await send("Potrzebuję papieru");
   expect(agents.stats().bodies.at(-1)!.body.skills).toEqual([{ id, version: 1, name: "Zwięźle", description: "zawsze", content: "Pisz krótko." }]);
-  store.skills.publish(id, 1, { ...skill, content: "Pisz jednym zdaniem." }, BOSS);
+  await store.skills.publish(id, 1, { ...skill, content: "Pisz jednym zdaniem." }, BOSS);
   await send("Popraw błędy: Wczoraj poszłem do sklepu", { agentId: "writing" });
   expect(agents.stats().bodies.at(-1)!.body.skills).toMatchObject([{ version: 2, content: "Pisz jednym zdaniem." }]);
   await send("Pokaż działkę 206101_1.0002.506/19", { agentId: "parcel" });
   expect(agents.stats().bodies.at(-1)!.body).not.toHaveProperty("skills");
-  const [parcel, writing, northdesk] = ["parcel", "writing", "northdesk"].map((agentId) => store.runs({ agentId })[0]!);
+  const [parcel, writing, northdesk] = await Promise.all(["parcel", "writing", "northdesk"].map(async (agentId) => (await store.runs({ agentId }))[0]!));
   expect([northdesk!.skills, writing!.skills, parcel!.skills]).toEqual([[{ id, version: 1, name: "Zwięźle" }], [{ id, version: 2, name: "Zwięźle" }], undefined]);
   expect(parcel!.steps[0]!.title).toBe("Agent nie przyjmuje skilli");
 });

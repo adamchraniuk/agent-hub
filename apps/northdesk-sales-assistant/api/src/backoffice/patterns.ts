@@ -1,3 +1,4 @@
+import { isoDay } from "./availability.ts";
 import type { AddOnReason, Order } from "../../../shared/types.ts";
 import type { AddOnPattern, PurchasePatterns } from "./types.ts";
 
@@ -89,7 +90,7 @@ export function createMemoryPurchasePatterns(
     .filter((order) => order.status !== "cancelled")
     .map((order) => ({
       customerId: key(order.customerId),
-      day: order.placedAt.slice(0, 10),
+      day: isoDay(new Date(order.placedAt)),
       skus: [...new Set(order.lines.map((line) => key(line.sku)))],
     }));
 

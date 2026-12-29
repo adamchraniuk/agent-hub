@@ -4,7 +4,7 @@ type ModelObject = Parameters<typeof wrapLanguageModel>[0]["model"];
 
 const isSentRequest = (output: unknown) => {
   const { type, value } = output as { type: string; value?: unknown };
-  return type === "json" && typeof value === "object" && value !== null && "request" in value;
+  return type === "json" && typeof value === "object" && value !== null && "request" in value && !("alreadyOpen" in value);
 };
 
 /**

@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post } from "@nestjs/common";
 import { Access } from "auth-client/nest";
+import { BodyLimitMb } from "../core/body.interceptor.ts";
 import { ScenariosService } from "./scenarios.service.ts";
 import {
   type RunBody,
@@ -77,6 +78,7 @@ export class ScenariosController {
 
   @Post(":id/runs")
   @HttpCode(200)
+  @BodyLimitMb(20)
   importTranscript(@Param("id") id: string, @Body({ schema: transcriptImport }) transcript: TranscriptImport) {
     return this.scenarios.importTranscript(id, transcript);
   }

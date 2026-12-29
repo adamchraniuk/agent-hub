@@ -2,7 +2,7 @@ import { type Both, say } from "language";
 import { isAssumed, rateNeedsReview } from "../agent/zoning";
 import { cutByLines, plotArea } from "../card";
 import {
-  area, areaOf, capsule, dist, intersect, overlapArea, type Point, type Polygon, pointInPolygon, pointToSegment, polygonDistance, rectangle, type Ring, type Segment, segmentDistance, segments, signedArea, subtract, union,
+  area, areaOf, bounds, capsule, dist, distanceToSides, gap, intersect, overlapArea, type Point, type Polygon, pointInPolygon, pointToSegment, polygonDistance, rectangle, type Ring, type Segment, segmentDistance, segments, signedArea, subtract, union,
 } from "../geo/polygon";
 import { decimal, KIND_NAMES, kindName } from "../names";
 import type { Assumptions, Brief, Edge, ElementKind, Layout, LayoutElement, ParcelCard, SourceName, Wall, Zoning, ZoningKey } from "../types";
@@ -127,7 +127,11 @@ export function buildableArea(card: ParcelCard, distance: number, allowed?: stri
   return subtract(planArea(card, allowed), card.edges.filter((e) => !e.road).map((e) => capsule(e.segment, distance)));
 }
 
-export const zoneLetters = (symbol: string) => symbol.replace(/^[\d.]+/, "").split(" ")[0]!;
+/** People type "3 MN" or "3mn" for 3MN. In a symbol with capital letters the small ones mean something else, so they stay. */
+export function zoneLetters(symbol: string): string {
+  const letters = symbol.replace(/^[\d.\s]+/, "").split(/\s/)[0]!;
+  return letters === letters.toLowerCase() ? letters.toUpperCase() : letters;
+}
 
 export function zoneAllows(card: ParcelCard, zones: string[]): boolean {
   const zone = card.localPlan?.zone || card.generalPlan?.symbol;
@@ -140,26 +144,40 @@ function symbolAllows(symbol: string, zones: string[]): boolean {
   return zones.some((z) => parts.includes(z));
 }
 
-/** How much of the line, in metres, lies inside the ring or at most `gap` from it. */
-function lengthNear(line: Segment[], ring: Ring, gap: number): number {
+/** How much of the line, in metres, lies inside the ring or at most `reach` from it. Stops counting at `enough`. */
+function lengthNear(line: Segment[], ring: Ring, reach: number, enough = Infinity): number {
   const sides = segments(ring);
-  return line.reduce((sum, [a, b]) => {
+  const box = bounds(ring);
+  const margin = reach + 1e-6;
+  let sum = 0;
+  for (const [a, b] of line) {
+    if (gap(bounds([a, b]), box) > margin) continue;
     const length = dist(a, b);
     const n = Math.max(1, Math.ceil(length / STEP));
     let hits = 0;
     for (let i = 0; i < n; i++) {
       const t = (i + 0.5) / n;
       const p: Point = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-      if (pointInPolygon(p, [ring]) || sides.some((s) => pointToSegment(p, s) <= gap)) hits++;
+      if (p[0] < box.minX - margin || p[0] > box.maxX + margin || p[1] < box.minY - margin || p[1] > box.maxY + margin) continue;
+      if (pointInPolygon(p, [ring]) || distanceToSides(p, sides) <= reach) hits++;
+      if (sum + (length * hits) / n >= enough) return enough;
     }
-    return sum + (length * hits) / n;
-  }, 0);
+    sum += (length * hits) / n;
+  }
+  return sum;
 }
 
 function connected(a: LayoutElement, b: LayoutElement): boolean {
   const [p, q] = [shapeOf(a), shapeOf(b)];
   if (polygonDistance([p], [q]) > TOUCH) return false;
-  return Math.max(lengthNear(segments(p), q, TOUCH), lengthNear(segments(q), p, TOUCH)) >= PASSAGE;
+  return lengthNear(segments(p), q, TOUCH, PASSAGE) >= PASSAGE || lengthNear(segments(q), p, TOUCH, PASSAGE) >= PASSAGE;
+}
+
+/** The elements that can be reached from the first ones, each pair compared once. */
+export function reachable(first: LayoutElement[], all: LayoutElement[], linked: (a: LayoutElement, b: LayoutElement) => boolean): Set<LayoutElement> {
+  const reached = new Set(first);
+  for (const from of reached) for (const to of all) if (!reached.has(to) && linked(to, from)) reached.add(to);
+  return reached;
 }
 
 const plain = (text: string) => text.toLowerCase().replace(/[\s-]+/g, "");
@@ -214,15 +232,7 @@ export function checkLayout(card: ParcelCard, zoning: Zoning, skill: SkillRules,
       && lengthNear(roadLines, shapeOf(d), ROAD_GAP) >= Math.min(PASSAGE, frontage) - STEP);
     const atAccess = assumptions.access ? drives.filter((d) => Math.min(...segments(shapeOf(d)).map((s) => pointToSegment(assumptions.access!, s))) <= Math.max(d.width, d.depth) && atRoad.includes(d) && polygonDistance(shape(d), [capsule([assumptions.access!, assumptions.access!], 0.5)[0]!]) <= 0.5) : atRoad;
     const entry = assumptions.access ? atAccess : atRoad;
-    const reached = new Set(entry);
-    for (let grew = true; grew; ) {
-      grew = false;
-      for (const d of drives)
-        if (!reached.has(d) && [...reached].some((r) => connected(d, r))) {
-          reached.add(d);
-          grew = true;
-        }
-    }
+    const reached = reachable(entry, drives, connected);
     const cut = of("parking").filter((p) => ![...reached].some((d) => connected(d, p)));
     const ok = entry.length > 0 && cut.length === 0;
     add("layout", "access", "geometria", "Dojazd łączy drogę z parkingiem", ok ? "pass" : "fail",

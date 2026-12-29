@@ -17,7 +17,7 @@ export class IdentityService {
   /** The person the hub works for. A guest who has signed in since then is already the account. */
   async find(id: string): Promise<Identity | null> {
     const { internalAdapter } = await this.accounts.auth.$context;
-    const person = (await internalAdapter.findUserById(this.accounts.guests.accountOf(id))) as Person | null;
+    const person = (await internalAdapter.findUserById(await this.accounts.guests.accountOf(id))) as Person | null;
     if (!person || (person.banned && !(person.banExpires && new Date(person.banExpires) < new Date()))) return null;
     return this.describe(person);
   }
@@ -27,8 +27,8 @@ export class IdentityService {
     return token;
   }
 
-  private describe(person: Person): Identity {
+  private async describe(person: Person): Promise<Identity> {
     const role = person.isAnonymous ? "guest" : person.role === "admin" ? "admin" : "user";
-    return { id: person.id, name: person.name, role, guests: role === "guest" ? [] : this.accounts.guests.of(person.id), viaHub: false };
+    return { id: person.id, name: person.name, role, guests: role === "guest" ? [] : await this.accounts.guests.of(person.id), viaHub: false };
   }
 }

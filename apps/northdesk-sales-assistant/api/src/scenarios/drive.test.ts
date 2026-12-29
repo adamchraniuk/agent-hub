@@ -60,7 +60,7 @@ test("the driver answers the order approval the turn gives and records the reque
   const drive = await driveScenario({ model, turns: scenario().turns, deps, today: todayDate("2026-12-17") });
 
   expect(drive.notes).toEqual([]);
-  expect(deps.orderRequests.list()).toHaveLength(1);
+  expect(await deps.orderRequests.list()).toHaveLength(1);
   const tools = drive.transcript.filter((turn) => turn.type === "tool");
   expect(tools.map((turn) => turn.type === "tool" && turn.tool)).toEqual(["identifyCustomer", "checkAvailability", "requestOrder"]);
   expect(tools[2]).toMatchObject({ output: { request: { id: expect.stringMatching(/^OR-[A-Z2-7]{6}$/), customer: { id: "CUS-0007" } } } });
@@ -75,7 +75,7 @@ test("a declined approval sends nothing and the transcript says the call did not
 
   const drive = await driveScenario({ model, turns, deps, today: todayDate("2026-12-17") });
 
-  expect(deps.orderRequests.list()).toEqual([]);
+  expect(await deps.orderRequests.list()).toEqual([]);
   expect(drive.transcript.find((turn) => turn.type === "tool" && turn.tool === "requestOrder")).toMatchObject({
     error: "Not run: the customer declined this request.",
   });
@@ -100,7 +100,7 @@ test("a card shown before a message is answered by that message's approval first
   });
 
   expect(drive.notes).toEqual(["The assistant asked for approval before message 2; that message's approval answered it first."]);
-  expect(deps.orderRequests.list()).toHaveLength(1);
+  expect(await deps.orderRequests.list()).toHaveLength(1);
   expect(drive.transcript.map((turn) => (turn.type === "tool" ? `${turn.tool}${turn.error ? " failed" : ""}` : turn.speaker))).toEqual([
     "customer",
     "checkAvailability",
@@ -120,7 +120,7 @@ test("a card left open by a message without an approval is declined and the run 
     today: todayDate("2026-12-17"),
   });
   expect(drive.notes).toEqual(["Before message 2 the assistant was still waiting for an approval the scenario does not give; it was declined."]);
-  expect(deps.orderRequests.list()).toEqual([]);
+  expect(await deps.orderRequests.list()).toEqual([]);
   expect(drive.transcript.find((turn) => turn.type === "tool")).toMatchObject({ error: "Not run: the customer declined this request." });
 });
 
@@ -140,7 +140,7 @@ test("two order requests in one step: the second is stopped by the app, the firs
     today: todayDate("2026-12-17"),
   });
   expect(drive.notes).toEqual([]);
-  expect(deps.orderRequests.list()).toHaveLength(1);
+  expect(await deps.orderRequests.list()).toHaveLength(1);
   const requests = drive.transcript.filter((turn) => turn.type === "tool" && turn.tool === "requestOrder");
   expect(requests.map((turn) => (turn.type === "tool" ? (turn.error?.startsWith(STOPPED_TOOL_PREFIX) ? "stopped" : turn.output ? "sent" : "?") : ""))).toEqual([
     "sent",
@@ -238,12 +238,13 @@ test("a post-order scenario played on a scripted model: offer after the request,
   const { loadSeedScenarios } = await import("./seed.ts");
   const { checkConversation } = await import("./conversationChecks.ts");
   const { createMemoryOrderRequests } = await import("../backoffice/memory.ts");
+  const { stored } = await import("../core/stored.ts");
   const { countingBytes } = await import("../agent/fixtures.ts");
   const { confidentialText } = await import("./world.ts");
   const scenario = loadSeedScenarios().find((item) => item.title.startsWith("Dodatek przesuwa wysyłkę"));
   if (!scenario) throw new Error("No seed scenario for an add-on that moves the ship date");
   const silesia = "joanna.olcha@silesia-freight-forwarding.example.com";
-  const deps = { ...createWorld().deps, orderRequests: createMemoryOrderRequests(countingBytes()) };
+  const deps = { ...createWorld().deps, orderRequests: stored(createMemoryOrderRequests(countingBytes())) };
   const model = scriptedModel([
     callsTool("identifyCustomer", { company: "Silesia Freight", email: silesia }),
     callsTool("checkAvailability", { product: "papier A4", quantity: 20 }),
@@ -270,7 +271,7 @@ test("a post-order scenario played on a scripted model: offer after the request,
 
   expect(drive.notes).toEqual([]);
   expect(results.filter((result) => !result.pass)).toEqual([]);
-  const [request] = deps.orderRequests.list();
+  const [request] = await deps.orderRequests.list();
   expect(request).toMatchObject({ id: "OR-AAAAAA", expectedDate: "2026-12-30" });
   expect(request?.lines.map((line) => [line.sku, line.addedAt !== undefined])).toEqual([
     ["PAP-A4-080", false],

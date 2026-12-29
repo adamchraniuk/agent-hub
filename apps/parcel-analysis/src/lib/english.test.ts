@@ -21,7 +21,7 @@ import { named, variantName } from "./names";
 import { TEAM } from "./project";
 import { checkLayout } from "./rules/check";
 import * as service from "./server/service";
-import { sqliteStore } from "./server/store";
+import { emptyStore } from "@/testing/store";
 import { loadSkills } from "./skills";
 import { findPictures } from "./sources/pictures";
 import { languageOfText } from "./textLanguage";
@@ -32,7 +32,7 @@ const holder = globalThis as { parcelStore?: unknown };
 const before = process.env.MODEL;
 const real = globalThis.fetch;
 beforeAll(() => { signedInAs(OLA); process.env.MODEL = "fake:demo"; });
-beforeEach(() => { holder.parcelStore = sqliteStore(":memory:"); });
+beforeEach(async () => { holder.parcelStore = await emptyStore(); });
 afterAll(() => {
   globalThis.fetch = real;
   delete holder.parcelStore;
@@ -54,17 +54,17 @@ async function chat(text: string, last: object | null = { parcelId: ID }, screen
     errors: of("error").map((c) => c.errorText), around: [...of("data-step"), ...of("data-status")].flatMap((c) => [c.data.title, c.data.detail, c.data.text]).filter(Boolean).join("\n"),
   };
 }
-/** The registers know one address in Białystok and one plot in the precinct Bacieczki. */
+/** The registers know one address in Szczecin and one plot in the precinct Pogodno 5. */
 function registers() {
   const asked: string[] = [];
   globalThis.fetch = (async (url: string) => {
     const words = decodeURIComponent(String(url).replaceAll("+", " "));
     asked.push(words);
-    const plot = (id: string, region: string) => `${id}|${region}|Białystok (miasto)|SRID=4326;POLYGON((23 53,23.1 53,23.1 53.1,23 53))`;
+    const plot = (id: string, region: string) => `${id}|${region}|Szczecin (miasto)|SRID=4326;POLYGON((23 53,23.1 53,23.1 53.1,23 53))`;
     if (words.includes("GetParcelByXY")) return new Response(`0\n${plot(ID, "Bojary")}`);
-    if (words.includes("Bacieczki 137")) return new Response(`1\n${plot(ID, "Bacieczki")}`);
+    if (words.includes("Pogodno 5 12")) return new Response(`1\n${plot(ID, "Pogodno 5")}`);
     if (!words.includes("/uug/")) return new Response("-1 brak wyników");
-    return new Response(JSON.stringify(/address=Białystok, Słonimska 1$/.test(words) ? { type: "address", results: { 1: { city: "Białystok", street: "Słonimska", number: "1", teryt: "206101", x: "777602", y: "593409" } } } : { type: "address", results: null }));
+    return new Response(JSON.stringify(/address=Szczecin, Jagiellońska 1$/.test(words) ? { type: "address", results: { 1: { city: "Szczecin", street: "Jagiellońska", number: "1", teryt: "206101", x: "777602", y: "593409" } } } : { type: "address", results: null }));
   }) as never;
   return asked;
 }
@@ -76,7 +76,7 @@ describe("the chat", () => {
     const made = await chat("Lay out a detached house with a terrace on the plot");
     expect(made.text).toContain("**More building**, **More green space**");
     expect(made.text).toContain("without your check");
-    const { variants } = loadProject(ID);
+    const { variants } = await loadProject(ID);
     expect(variants.map((v) => v.layout.name)).toEqual(["Więcej zabudowy", "Więcej zieleni"]);
     expect(variants[0]!.layout.elements.map((e) => e.label)).toContain("House");
     const changed = await chat("Make the terrace smaller in the second variant");
@@ -93,11 +93,11 @@ describe("the chat", () => {
     const read = await chat("Read the plan");
     expect(read.choices).toEqual([{ label: "Lay out variants", send: "Lay out variants" }]);
     await chat(read.choices[0].send);
-    patchProject(ID, { variants: loadProject(ID).variants.map((v) => ({ ...v, edited: true })) });
-    const kept = structuredClone(loadProject(ID).variants);
+    await patchProject(ID, { variants: (await loadProject(ID)).variants.map((v) => ({ ...v, edited: true })) });
+    const kept = structuredClone((await loadProject(ID)).variants);
     const asked = await chat("Design a house without a garage");
     expect(asked.text).toContain("changes that you made by hand");
-    expect(loadProject(ID).variants).toEqual(kept);
+    expect((await loadProject(ID)).variants).toEqual(kept);
     expect((await chat(asked.choices[0].send)).text).toStartWith("Variants ready");
     expect((await chat("How big?", { parcelId: "../x" })).errors[0]).toStartWith("The plot was not found. Give the full id");
   });
@@ -105,9 +105,9 @@ describe("the chat", () => {
   test("the examples of the hub find a plot by an address and by a precinct", async () => {
     registers();
     try {
-      const byAddress = await chat("Find the plot: Białystok, Słonimska 1", null);
-      expect(byAddress.text).toStartWith(`Białystok, Słonimska 1: this is plot ${ID}, precinct Bojary, Białystok. 1,226 m², perimeter 155.`);
-      expect((await chat("Plot 137, district Bacieczki", null)).text).toStartWith(`plot 137, precinct Bacieczki, Białystok: this is plot ${ID}`);
+      const byAddress = await chat("Find the plot: Szczecin, Jagiellońska 1", null);
+      expect(byAddress.text).toStartWith(`Szczecin, Jagiellońska 1: this is plot ${ID}, precinct Bojary, Szczecin. 1,226 m², perimeter 155.`);
+      expect((await chat("Plot 12, district Pogodno 5", null)).text).toStartWith(`plot 12, precinct Pogodno 5, Szczecin: this is plot ${ID}`);
     } finally { globalThis.fetch = real; }
   });
 });
@@ -116,15 +116,15 @@ describe("a message in another language than the screen", () => {
   const ENGLISH = /\b(?:the|plot|precinct|variants?|building|perimeter|write|with|this)\b/i;
   /** Names of variants, tabs and buttons stay as the screen shows them. */
   const own = (text: string) => text.replace(/\*\*[^*]+\*\*|“[^”]+”|„[^”]+”/g, "");
-  const polishIn = (text: string) => POLISH.test(own(text).replaceAll("Białystok", "").replaceAll("Słonimska", ""));
+  const polishIn = (text: string) => POLISH.test(own(text).replaceAll("Szczecin", "").replaceAll("Jagiellońska", ""));
 
   test("an English message on a Polish screen gets a wholly English reply, and Polish steps, buttons and labels of places", async () => {
     registers();
     try {
       const nowhere = await chat("Show me my plot", null, "pl");
       expect(nowhere.text).toStartWith("Which plot do you mean? Give an address");
-      const found = await chat("Find the plot: Białystok, Słonimska 1", null, "pl");
-      expect(found.text).toStartWith(`Białystok, Słonimska 1: this is plot ${ID}, precinct Bojary, Białystok. 1,226 m², perimeter 155.`);
+      const found = await chat("Find the plot: Szczecin, Jagiellońska 1", null, "pl");
+      expect(found.text).toStartWith(`Szczecin, Jagiellońska 1: this is plot ${ID}, precinct Bojary, Szczecin. 1,226 m², perimeter 155.`);
       const missing = await chat("Find the plot in Białystok, Lipowa 999", null, "pl");
       expect(missing.text).toContain("The address register does not have");
       const made = await chat("Lay out a detached house with a terrace on the plot", undefined, "pl");
@@ -137,7 +137,7 @@ describe("a message in another language than the screen", () => {
       const read = await chat("Please read the plan again", undefined, "pl");
       for (const { text } of [nowhere, found, missing, made, changed, answered, read]) expect([text, polishIn(text)]).toEqual([text, false]);
       for (const { around } of [nowhere, found, missing, made, changed, answered]) expect([around, ENGLISH.test(around)]).toEqual([around, false]);
-      patchProject(ID, { variants: loadProject(ID).variants.map((v) => ({ ...v, edited: true })) });
+      await patchProject(ID, { variants: (await loadProject(ID)).variants.map((v) => ({ ...v, edited: true })) });
       const asked = await chat("Design a house without a garage", undefined, "pl");
       expect(asked.text).toContain("changes that you made by hand");
       expect(asked.choices[0].label).toBe("Ułóż od nowa i zastąp obecne");
@@ -173,8 +173,8 @@ describe("a message in another language than the screen", () => {
 
   test("a reason saved in the other language is not quoted in the reply", async () => {
     await chat("Read the plan");
-    const zoned = loadProject(ID).zoning!;
-    patchProject(ID, { zoning: { ...zoned, origin: "general-plan", confirmed: false, unread: "Nie udało się odczytać uchwały: dokument to skan bez tekstu" } });
+    const zoned = (await loadProject(ID)).zoning!;
+    await patchProject(ID, { zoning: { ...zoned, origin: "general-plan", confirmed: false, unread: "Nie udało się odczytać uchwały: dokument to skan bez tekstu" } });
     const made = await chat("Lay out a detached house on the plot", undefined, "pl");
     expect(made.text).toContain("The resolution could not be read.");
     expect(polishIn(made.text)).toBe(false);
@@ -183,31 +183,31 @@ describe("a message in another language than the screen", () => {
   test("names of places do not decide the language of a message, and an address alone leaves it to the screen", () => {
     const read = (texts: string[]) => texts.map((t) => [t, languageOfText(t)]);
     const all = (texts: string[], language?: string) => expect(read(texts)).toEqual(texts.map((t) => [t, language]) as never);
-    all(["Find the plot: Białystok, Słonimska 1", "Plot 137, district Bacieczki", "a house in Łódź, Święty Józef 3", "Add a tree", "How big?", "I’d like a garden", `Show plot ${ID}`, "Lay out variants", "Read the plan"], "en");
-    all(["Ułóż dom", "działka 137, obręb Bacieczki", "Dodaj drzewo", "Czy da się przesunąć podjazd?", "Chce ogrod", "Taras jest za mały", `Pokaż działkę ${ID}`, "Ułóż warianty", "Odczytaj plan"], "pl");
-    all([ID, "Słonimska 1, Białystok", "ul. Ogrodowa 5, Łódź", "53.1325, 23.1688", "3 Maja 5"], undefined);
+    all(["Find the plot: Szczecin, Jagiellońska 1", "Plot 12, district Pogodno 5", "a house in Łódź, Święty Józef 3", "Add a tree", "How big?", "I’d like a garden", `Show plot ${ID}`, "Lay out variants", "Read the plan"], "en");
+    all(["Ułóż dom", "działka 12, obręb Pogodno 5", "Dodaj drzewo", "Czy da się przesunąć podjazd?", "Chce ogrod", "Taras jest za mały", `Pokaż działkę ${ID}`, "Ułóż warianty", "Odczytaj plan"], "pl");
+    all([ID, "Jagiellońska 1, Szczecin", "ul. Ogrodowa 5, Łódź", "53.1325, 23.1688", "3 Maja 5"], undefined);
   });
 });
 
 test("a plot is found in the search box by English words around the Polish names", async () => {
   registers();
   try {
-    for (const text of ["Find the plot: Białystok, Słonimska 1", "Show me the plot at Słonimska 1 in Białystok", "1 Słonimska Street, Białystok", "Słonimska St. 1, Białystok", "Plot 137, district Bacieczki", "precinct Bacieczki, plot no. 137"])
+    for (const text of ["Find the plot: Szczecin, Jagiellońska 1", "Show me the plot at Jagiellońska 1 in Szczecin", "1 Jagiellońska Street, Szczecin", "Jagiellońska St. 1, Szczecin", "Plot 12, district Pogodno 5", "precinct Pogodno 5, plot no. 12"])
       expect([text, (await locateTyped(text)).places.map((p) => p.id)]).toEqual([text, [ID]]);
     expect(await (await get(find, "q=ab")).json()).toEqual({ error: "Give an address, coordinates or a plot number." });
   } finally { globalThis.fetch = real; }
   expect(englishPlot("Plot 506/19, precinct 2, Białystok")).toEqual({ city: "Białystok", precinct: "2", plot: "506/19" });
-  expect(["Białystok, Lipowa 5", "Krzewica 134", "działka 137, obręb Bacieczki", "3 Maja 5, Białystok"].map(englishPlot)).toEqual([null, null, null, null]);
+  expect(["Szczecin, Lipowa 5", "Krzewica 134", "działka 12, obręb Pogodno 5", "3 Maja 5, Szczecin"].map(englishPlot)).toEqual([null, null, null, null]);
 });
 
 test("a Polish address is asked about in the same words as before", async () => {
   const asked = registers();
-  try { await locateTyped("ul. 3 Maja 5, Białystok"); } finally { globalThis.fetch = real; }
-  expect(asked.some((a) => a.endsWith("address=Białystok, 3 Maja 5"))).toBe(true);
+  try { await locateTyped("ul. 3 Maja 5, Szczecin"); } finally { globalThis.fetch = real; }
+  expect(asked.some((a) => a.endsWith("address=Szczecin, 3 Maja 5"))).toBe(true);
 });
 
 test("a street that begins with a number or with St. keeps its name", async () => {
-  for (const [typed, address] of [["3 Maja Street 5, Rzeszów", "Rzeszów, 3 Maja 5"], ["5 3 Maja Street, Rzeszów", "Rzeszów, 3 Maja 5"], ["ul. St. Wyspiańskiego 5, Rzeszów", "Rzeszów, St. Wyspiańskiego 5"], ["Rzeszów, St. Wyspiańskiego 5", "Rzeszów, St. Wyspiańskiego 5"], ["1 Słonimska St., Białystok", "Białystok, Słonimska 1"]] as const) {
+  for (const [typed, address] of [["3 Maja Street 5, Rzeszów", "Rzeszów, 3 Maja 5"], ["5 3 Maja Street, Rzeszów", "Rzeszów, 3 Maja 5"], ["ul. St. Wyspiańskiego 5, Rzeszów", "Rzeszów, St. Wyspiańskiego 5"], ["Rzeszów, St. Wyspiańskiego 5", "Rzeszów, St. Wyspiańskiego 5"], ["1 Jagiellońska St., Szczecin", "Szczecin, Jagiellońska 1"]] as const) {
     const asked = registers();
     try { await locateTyped(typed); } finally { globalThis.fetch = real; }
     expect([typed, asked.some((a) => a.endsWith(`address=${address}`))]).toEqual([typed, true]);
@@ -222,8 +222,8 @@ test("a long text of the person among the names does not stop the server", () =>
 
 test("buttons and the words that replace layouts are read in both languages, whatever the choice", () => {
   expect([`Show plot ${ID}`, "Read the plan", "Lay out variants.", "Lay out from scratch", "Lay out from scratch: a house", "Add a tree"].map((t) => fromButton(t, ID))).toEqual(["show", "zoning", "layout", "layout", "layout", null]);
-  for (const text of ["Start over", "I want to start over", "Lay it out from scratch", "Replace them with a garden", "Lay out from scratch: a house without a garage", "Ułóż od nowa", "Zastąp obecne warianty", "Nie podoba mi się, ułóż od nowa"]) expect([text, wantsReplaced(text)]).toEqual([text, true]);
-  for (const text of ["Design a garden", "Do not replace my changes", "Don't start over, design a garden", "A new variant without replacing mine", "Add a garage, no need to start over", "Keep my edits instead of starting from scratch", "Move the house rather than start over", "Nie układaj od nowa, dodaj tylko garaż", "Dodaj garaż, ale nie zastępuj moich zmian"]) expect([text, wantsReplaced(text)]).toEqual([text, false]);
+  for (const text of ["Start over", "I want to start over", "Lay it out from scratch", "Replace them with a garden", "Lay out from scratch: a house without a garage", "Ułóż od nowa", "Zastąp obecne warianty", "Nie podoba mi się, ułóż od nowa", "To nie to. Zacznij od zera", "Nie ma garażu, więc zaprojektuj od nowa", "I don't like it, start over", "It is not what I want, so start again", "Start over with a house without a garage", "Od nowa, nie podoba mi się", "Don't replace the tree, start over"]) expect([text, wantsReplaced(text)]).toEqual([text, true]);
+  for (const text of ["Design a garden", "Do not replace my changes", "Don't start over, design a garden", "A new variant without replacing mine", "Add a garage, no need to start over", "Keep my edits instead of starting from scratch", "Move the house rather than start over", "Nie układaj od nowa, dodaj tylko garaż", "Dodaj garaż, ale nie zastępuj moich zmian", "Nie chcę żebyś teraz układał wszystko od nowa", "Nie chcę, żebyś układał to od nowa", "Od nowa? Nie, dodaj tylko garaż", "Od nowa nie, dodaj garaż", "I don't want you to lay the whole plot out from scratch", "I would not like the whole thing to start over", "Start over? No, just add a garage", "Nie rób tego from scratch", "Don't układaj od nowa"]) expect([text, wantsReplaced(text)]).toEqual([text, false]);
 });
 
 test("an answer may group thousands in the English way, but not invent a figure", async () => {
@@ -290,7 +290,7 @@ test("the API, the PDF and the DXF follow the choice at the time of the request"
   expect([refused.status, await refused.json()]).toEqual([400, { error: "Give a reason for the decision." }]);
 
   await chat("Read the plan");
-  patchProject(ID, { zoning: { ...loadProject(ID).zoning!, confirmed: true }, assumptions: { access: null } });
+  await patchProject(ID, ({ zoning }) => ({ zoning: { ...zoning!, confirmed: true }, assumptions: { access: null } }));
   expect((await send(layouts, { id: ID })).status).toBe(200);
   const query = `id=${encodeURIComponent(ID)}&variant=1`;
   const text = async (headers?: Record<string, string>) => (await extractText(await getDocumentProxy(new Uint8Array(await (await get(pdf, query, headers)).arrayBuffer())), { mergePages: true })).text;

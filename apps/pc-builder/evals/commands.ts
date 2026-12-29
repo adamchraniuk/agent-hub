@@ -6,6 +6,7 @@ import cases from "./commands.json";
 const spec = process.env.MODEL?.trim() || "claude-code:haiku";
 const call = resolveCall(spec, process.env);
 const facts = {
+  budget: 9000,
   builds: ["Najwięcej mocy w budżecie", "Cichy i z zapasem"],
   shown: `Needs: gry · do 9000 zł · 1440p
 ## Najwięcej mocy w budżecie (selected on the screen)

@@ -9,10 +9,11 @@ export function talkStream(watch: (closed: AbortSignal) => AsyncGenerator<TalkEv
   const close = () => {
     clearInterval(checking);
     page.abort();
+    void events.return(undefined);
   };
+  const events = watch(page.signal);
   if (gone.aborted) close();
   gone.addEventListener("abort", close, { once: true });
-  const events = watch(page.signal);
   const encoder = new TextEncoder();
   return new ReadableStream({
     async pull(controller) {

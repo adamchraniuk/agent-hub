@@ -1,11 +1,12 @@
 import { Module } from "@nestjs/common";
-import { ENV, type Env } from "../core/tokens.ts";
+import type { Database } from "database";
+import { DATABASE, ENV, type Env } from "../core/tokens.ts";
 import { QUALITY } from "../data.ts";
 import { RULE_RUNS_DIR } from "../eval/rulesStore.ts";
+import { openQualityStore } from "./databaseStore.ts";
 import { QualityController } from "./quality.controller.ts";
 import { QualityService } from "./quality.service.ts";
 import { createRuleJudges } from "./ruleJudge.ts";
-import { createSqliteQualityStore, DEFAULT_QUALITY_DB_PATH } from "./sqliteStore.ts";
 import { JUDGE_RUNS_DIR, QUALITY_STORE, RULE_JUDGES } from "./tokens.ts";
 
 @Module({
@@ -14,8 +15,8 @@ import { JUDGE_RUNS_DIR, QUALITY_STORE, RULE_JUDGES } from "./tokens.ts";
     QualityService,
     {
       provide: QUALITY_STORE,
-      useFactory: (env: Env) => createSqliteQualityStore(env.QUALITY_DB_PATH || DEFAULT_QUALITY_DB_PATH, QUALITY),
-      inject: [ENV],
+      useFactory: (database: Database) => openQualityStore(database, QUALITY),
+      inject: [DATABASE],
     },
     {
       provide: RULE_JUDGES,

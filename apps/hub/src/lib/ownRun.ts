@@ -3,7 +3,7 @@ import { NotFound } from "./respond";
 import { store } from "./store/db";
 
 /** A task belongs to whoever owns its conversation. */
-export function mustOwnRun(runId: string, person: string): void {
-  const run = store().run(runId);
-  if (!run || store().ownerOf(run.conversationId) !== person) throw new NotFound(say("Nie ma takiego przebiegu.", "There is no such run."));
+export async function mustOwnRun(runId: string, person: string): Promise<void> {
+  const run = await store().run(runId);
+  if (!run || (await store().ownerOf(run.conversationId)) !== person) throw new NotFound(say("Nie ma takiego przebiegu.", "There is no such run."));
 }

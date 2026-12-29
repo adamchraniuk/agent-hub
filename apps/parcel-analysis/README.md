@@ -11,10 +11,13 @@ In this folder:
 ```sh
 bun install
 cp .env.example .env      # choose a model, see below
+bun run --cwd ../.. database                  # the shared Postgres, in its own terminal (the hub starts it too)
+bun run --cwd ../auth admin you@example.com   # once: the first account
+bun run --cwd ../auth start                   # the login, in its own terminal (the hub starts it too)
 bun run dev               # http://127.0.0.1:3020
 ```
 
-The page needs an account of the [system's login](../auth), which runs beside it: `bun run --cwd ../auth start`. Its README says how to make the first account. Each person has their own project of a plot. The data of the plot itself is public and shared.
+The page needs an account of the [system's login](../auth). Each person has their own project of a plot. The data of the plot itself is public and shared.
 
 `MODEL=claude-code:opus`, the default, uses the Claude Code login on this computer. It needs no key, counts towards the limits of your subscription, and is only for your own local work: an app that serves other people needs an API key. `anthropic:<model>`, `google:<model>`, `openai:<model>` and `xai:<model>` use the key of that provider. The setting comes from [agent-models](../../packages/agent-models), shared with the other apps of this repository.
 
@@ -66,7 +69,7 @@ skills/<id>/SKILL.md + rules.json ───────────────�
 - `src/lib/rules/check.ts`: every rule. The same code runs in the agent loop and in the browser.
 - `src/lib/agent/`: zoning extraction, the layout loop, the eval.
 - `src/lib/export/`: DXF R12 in metres of the PL-2000 zone of the plot (EPSG:2176 to 2179), PDF to scale on A3. Both name the assumptions, broken rules and rules to verify; in the DXF they are on the layer NOTES.
-- `src/lib/server/store.ts`: storage behind a small interface, SQLite in `.local/`, one project for each person and plot.
+- `src/lib/server/store.ts`: storage behind a small interface, Postgres, one project for each person and plot.
 
 The model proposes positions and sizes. It never computes a dimension or ratio that the app shows. If three corrections do not fix a layout, or the provider stops answering after a first attempt, you get the best attempt with the broken rules listed.
 
@@ -81,9 +84,9 @@ A rule passes only when its data is there. When a source did not answer, or the 
 - `GET /api/agent`: name, model state, graph of the agent and the address of the editor.
 - `POST /api/agent/chat` with `{ text, last, selected, skills }`: one answer as an AI SDK UI message stream. `data-step` parts come while the work goes on.
 - `/?embed=1&at=<lng>,<lat>,<zoom>`: the map in a frame, without `at` the whole country. The picked plot goes to the hub as `{ type: "pick", parcel }`. A `data-map` part asks the hub to show it.
-- `/?embed=1&parcel=<id>`: the editor in a frame. Only pages on this computer may show it. The frame tells the hub which layout is open, and waits while the agent works on the plot.
+- `/?embed=1&parcel=<id>`: the editor in a frame. Only the hub may show it, at the address in `HUB_URL` (`http://127.0.0.1:3040` without the setting). The setting is read when the app runs, not when it is built. When you give the hub another port, set `HUB_URL` too. The frame tells the hub which layout is open, and waits while the agent works on the plot.
 
-A model reads what a message asks for (`COMMAND_MODEL`). Words sent by buttons are read by code. In the chat the agent goes on without asking: it accepts its own reading of the plan, says so, and the app, the PDF and the DXF keep saying that no person has checked it. It asks only before it would replace a layout that the user changed by hand.
+A model reads what a message asks for (`COMMAND_MODEL`). Words sent by buttons are read by code. In the chat the agent goes on without asking: it accepts its own reading of the plan, says so, and the app, the PDF and the DXF keep saying that no person has checked it. It asks only before it would replace a layout that the user changed by hand, and when the parameters of the plan were changed by hand while it was reading the plan.
 
 ## Limits
 
@@ -93,6 +96,11 @@ A model reads what a message asks for (`COMMAND_MODEL`). Words sent by buttons a
 - Some counties do not publish which plots are roads. Then the app takes the axis of the street from the address register: 14 of 15 plots picked this way were roads, but only 14 of 31 roads were found (6 towns, 2026-12-29). When it finds none, you point to the access.
 - "No local plan" is said only when the municipality has entered plans in the national register. Otherwise the card asks to check with the municipality.
 - The building register can lag behind reality. New houses may be on the photo and not in the data.
+- Resolutions are read only from `https` addresses that end in `.pl`.
+- A saved layout holds at most 70 elements, 4000 corners, 6000 crossings of their sides and 6000 plants, so that a check takes about a second at most. The agent's layouts are far below this.
+- One person can have six tasks for the agent at once, and twenty people can have tasks at the same time; the next task is refused until one ends. One person has at most four questions to the model at a time and all people together eight; more of them wait, and the chat says so. Short questions, such as reading a message, have four places of their own. `.env.example` lists the settings.
+- One person can have projects of 100 plots (`MAX_PROJECTS`). A plot that you only look at does not count.
+- One person can load new plots or refresh them 20 times in 10 minutes.
 - Exemptions that depend on the case are shown as "to verify".
 - Demo parcels use saved data until you refresh them. Other parcels are saved after the first fetch, with the gaps they had. Refresh to try the missing sources again.
 - Terms of use of the city services were not found. Check them before you publish an app that uses them.

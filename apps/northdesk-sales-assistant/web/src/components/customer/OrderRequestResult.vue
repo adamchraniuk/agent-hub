@@ -25,6 +25,7 @@ const movedFrom = computed(() => {
 const createdCustomer = computed(() =>
   "createdCustomer" in props.result ? props.result.createdCustomer : undefined,
 );
+const alreadyOpen = computed(() => "alreadyOpen" in props.result && props.result.alreadyOpen === true);
 const request = computed(() => props.result.request);
 const deliveryChanged = computed(
   () => request.value.deliveryChangedAt !== undefined && request.value.deliveryChangedAt === request.value.amendedAt,
@@ -67,6 +68,10 @@ const LABELS = {
         <strong v-else-if="deliveryChanged">{{ say(`Zmieniono adres dostawy zamówienia ${result.request.id}.`, `The delivery address of order ${result.request.id} was changed.`) }}</strong>
         <strong v-else>{{ say(`Zamówienie ${result.request.id} zostało zaktualizowane.`, `Order ${result.request.id} was updated.`) }}</strong>
         {{ say("Pracownik Northdesk potwierdzi całe zamówienie.", "A Northdesk employee will confirm the whole order.") }}
+      </span>
+      <span v-else-if="alreadyOpen">
+        <strong>{{ say(`Taka sama prośba czeka już od ${dateTime(result.request.createdAt)}.`, `The same request has been open since ${dateTime(result.request.createdAt)}.`) }}</strong>
+        {{ say("Nic nowego nie wysłaliśmy.", "We sent nothing new.") }}
       </span>
       <span v-else>
         <strong>{{ say("Dziękujemy, prośba o zamówienie została przekazana.", "Thank you, your order request was passed on.") }}</strong>

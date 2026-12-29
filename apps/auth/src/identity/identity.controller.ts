@@ -18,7 +18,7 @@ export class IdentityController {
   @Get("token")
   @Access("guest")
   async token(@Who() who: Identity) {
-    if (who.role === "guest") this.accounts.visits.cameBack(who.id);
+    if (who.role === "guest") await this.accounts.visits.cameBack(who.id);
     return { token: await this.identities.token(who) };
   }
 

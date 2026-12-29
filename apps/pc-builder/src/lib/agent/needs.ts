@@ -1,5 +1,8 @@
-import { say } from "language";
+import { say, spoken } from "language";
+import { inLanguage } from "language/server";
 import { z } from "zod";
+import { budgetProblem } from "../budget";
+import { languageOfText } from "../textLanguage";
 import { KINDS, type Build, type Needs, needsSchema, type Part, RESOLUTIONS, USES } from "../types";
 import type { ModelCall } from "./model";
 
@@ -33,18 +36,21 @@ export interface ReadNeeds {
 
 const plain = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "");
 
-export async function readNeeds(call: ModelCall, catalog: Part[], text: string, signal?: AbortSignal): Promise<ReadNeeds> {
+/** `known` is a budget that is already worked out, so the one in the text does not count. */
+export async function readNeeds(call: ModelCall, catalog: Part[], text: string, signal?: AbortSignal, known: number | null = null): Promise<ReadNeeds> {
   const { owned, question, ...a } = await call({ system: SYSTEM, prompt: `<text>\n${text}\n</text>`, schema: needsAnswer, signal });
+  const budget = known ?? (a.budget === null ? null : Math.round(a.budget));
+  const problem = budget === null ? null : inLanguage(languageOfText(text) ?? spoken(), () => budgetProblem(budget));
   const needs = needsSchema.parse({
-    ...a, budget: near(500, 100_000).parse(a.budget), ramGb: near(8, 256).parse(a.ramGb), storageGb: near(250, 16_000).parse(a.storageGb), wishes: a.wishes.slice(0, 600),
+    ...a, budget: problem ? null : budget, ramGb: near(8, 256).parse(a.ramGb), storageGb: near(250, 16_000).parse(a.storageGb), wishes: a.wishes.slice(0, 600),
   });
   const named = owned.filter((o) => o.name.trim());
   const first = named.filter((o, i) => named.findIndex((x) => x.kind === o.kind) === i);
   const left = named.filter((o) => !first.includes(o)).map((o) => o.name.trim().slice(0, 80));
-  const notes = [question?.slice(0, 200), left.length ? say(`Aplikacja liczy jedną część każdego rodzaju. Pominięto: ${left.join(", ")}.`, `The app counts one part of each kind. Left out: ${left.join(", ")}.`) : ""].filter(Boolean);
+  const notes = [problem ?? question?.slice(0, 200), left.length ? say(`Aplikacja liczy jedną część każdego rodzaju. Pominięto: ${left.join(", ")}.`, `The app counts one part of each kind. Left out: ${left.join(", ")}.`) : ""].filter(Boolean);
   const slots = first.map((o) => {
-    const known = catalog.find((p) => p.kind === o.kind && plain(p.name) === plain(o.name));
-    return [o.kind, known ? { id: known.id, owned: true } : { unlisted: o.name.trim().slice(0, 80) }];
+    const part = catalog.find((p) => p.kind === o.kind && plain(p.name) === plain(o.name));
+    return [o.kind, part ? { id: part.id, owned: true } : { unlisted: o.name.trim().slice(0, 80) }];
   });
   return { needs, owned: Object.fromEntries(slots) as Build, question: notes.join(" ") || null };
 }

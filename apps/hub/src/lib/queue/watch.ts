@@ -1,5 +1,5 @@
 import type { UIMessageChunk } from "ai";
-import { say } from "language";
+import { sayIn, spoken } from "language";
 import type { Redis } from "ioredis";
 import type { HubMessage, RunRecord, TalkEvent, TaskView } from "../contract";
 import type { HubStore } from "../store/db";
@@ -10,7 +10,7 @@ import { ALIVE } from "./redis";
 const IDLE_MS = 1000;
 /** Fast answers come in many small pieces; the page needs no more than a few pictures a second. */
 const PAUSE_MS = 80;
-export const workerDown = () => say("Program wykonujący zadania nie działa. Uruchom hub poleceniem „bun run start”.", "The program that does the tasks is not running. Start the hub with “bun run start”.");
+export const workerDown = (say = sayIn(spoken())) => say("Program wykonujący zadania nie działa. Uruchom hub poleceniem „bun run start”.", "The program that does the tasks is not running. Start the hub with “bun run start”.");
 
 interface Followed {
   run: RunRecord;
@@ -21,6 +21,7 @@ interface Followed {
 
 /** The conversation as the page should show it: all of it first, then every change, until the page closes. */
 export async function* watch(store: HubStore, redis: Redis, conversationId: string, closed: AbortSignal): AsyncGenerator<TalkEvent> {
+  if (closed.aborted) return;
   // A blocking read holds its connection, so each page needs its own.
   const reader = redis.duplicate({ enableOfflineQueue: true });
   reader.on("error", () => {});
@@ -28,9 +29,11 @@ export async function* watch(store: HubStore, redis: Redis, conversationId: stri
   const leave = () => reader.disconnect();
   closed.addEventListener("abort", leave, { once: true });
   let down = false;
+  // Asked once: a later step of the generator may run outside the request that knows the language.
+  const say = sayIn(spoken());
   const viewOf = ({ run, chunks }: Followed): TaskView => ({
     id: run.id, messageId: run.messageId!, agentId: run.agentId, waiting: run.status === "queued",
-    note: down ? workerDown() : (noteOf(chunks) ?? say("Czeka w kolejce.", "Waits in the queue.")),
+    note: down ? workerDown(say) : (noteOf(chunks) ?? say("Czeka w kolejce.", "Waits in the queue.")),
   });
   try {
     const newest = (await reader.xrevrange(talkKey(conversationId), "+", "-", "COUNT", 1)) as Entry[];
@@ -38,7 +41,7 @@ export async function* watch(store: HubStore, redis: Redis, conversationId: stri
     let followed: Followed[] = [];
 
     const load = async (): Promise<TalkEvent | null> => {
-      const talk = store.talk(conversationId);
+      const talk = await store.talk(conversationId);
       if (!talk) return null;
       const { messages, runs } = talk;
       followed = await Promise.all(runs.flatMap((run) => {

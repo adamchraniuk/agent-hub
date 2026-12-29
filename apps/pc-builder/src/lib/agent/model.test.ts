@@ -13,8 +13,9 @@ test("needs are kept within limits, and owned parts are matched by name", async 
     use: "gaming", budget: 12, resolution: null, quiet: true, small: false, wifi: false, ramGb: 9999, storageGb: null, wishes: "x".repeat(900),
     owned: [{ kind: "gpu", name: "karta" }, { kind: "case", name: "Stara" }, { kind: "psu", name: " " }], question: null,
   })) as ModelCall;
-  const { needs, owned } = await readNeeds(call, PARTS, "tekst");
-  expect(needs).toMatchObject({ budget: 500, ramGb: 256 });
+  const { needs, owned, question } = await readNeeds(call, PARTS, "tekst");
+  expect(needs).toMatchObject({ budget: null, ramGb: 256 });
+  expect(question).toContain("od 500 zł");
   expect(needs.wishes).toHaveLength(600);
   expect(owned).toEqual({ gpu: { id: "gpu", owned: true }, case: { unlisted: "Stara" } });
 });

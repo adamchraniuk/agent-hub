@@ -24,6 +24,7 @@ const ASKS_LANGUAGE = "globalThis.chrome?.i18n?.getUILanguage()";
 const rules = loadRules();
 let model = jsonModel({});
 let requests = 0;
+let extensionId: string | undefined;
 const answerWith = (answer: unknown) => {
   model = jsonModel(answer);
   requests = 0;
@@ -58,7 +59,7 @@ const api = Bun.serve({
   port: Number(new URL(TEST_URL).port),
   fetch: (request) => {
     requests++;
-    return createApp({ auth, model: { ok: true, model: model.model, spec: "test:model" }, rules, log: () => {} })(request);
+    return createApp({ auth, model: { ok: true, model: model.model, spec: "test:model" }, rules, extensionId, log: () => {} })(request);
   },
 });
 const site = Bun.serve({
@@ -306,6 +307,7 @@ setTimeout(() => {
 
 async function extensionReady(): Promise<void> {
   const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker"));
+  extensionId = new URL(worker.url()).hostname;
   // Right after the start the worker can exist before its extension APIs do.
   const registered = () =>
     worker.evaluate(async () => (await chrome.scripting?.getRegisteredContentScripts())?.length ?? 0);

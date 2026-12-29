@@ -1,26 +1,24 @@
 import { computed, reactive } from "vue";
-import type { OrderRequest, StockItem, StockRequest } from "../../shared/types.ts";
+import type { OrderRequest, Page, StockItem, StockRequest } from "../../shared/types.ts";
 import { api } from "./api.ts";
+import { showFirst, showMore } from "./paging.ts";
 
 export const backOffice = reactive({
   stock: [] as StockItem[],
   stockRequests: [] as StockRequest[],
   orderRequests: [] as OrderRequest[],
+  decidedRequests: { items: [], next: undefined } as Page<OrderRequest>,
   loaded: false,
   error: undefined as string | undefined,
   pending: new Set<string>(),
 });
-
-export const openOrderRequests = computed(() =>
-  backOffice.orderRequests.filter((request) => request.status === "open"),
-);
 
 export const openStockRequests = computed(() =>
   backOffice.stockRequests.filter((request) => request.status === "open"),
 );
 
 export const backOfficeBadge = computed(
-  () => openOrderRequests.value.length + openStockRequests.value.length,
+  () => backOffice.orderRequests.length + openStockRequests.value.length,
 );
 
 function message(cause: unknown): string {
@@ -28,17 +26,27 @@ function message(cause: unknown): string {
 }
 
 export async function refreshBackOffice(): Promise<void> {
-  const [stock, stockRequests, orderRequests] = await Promise.allSettled([
+  const [stock, stockRequests, orderRequests, decided] = await Promise.allSettled([
     api.stock(),
     api.stockRequests(),
-    api.orderRequests(),
+    api.openOrderRequests(),
+    api.decidedOrderRequests(),
   ]);
   if (stock.status === "fulfilled") backOffice.stock = stock.value;
   if (stockRequests.status === "fulfilled") backOffice.stockRequests = stockRequests.value;
   if (orderRequests.status === "fulfilled") backOffice.orderRequests = orderRequests.value;
-  const failed = [stock, stockRequests, orderRequests].find((load) => load.status === "rejected");
+  if (decided.status === "fulfilled") showFirst(backOffice.decidedRequests, decided.value);
+  const failed = [stock, stockRequests, orderRequests, decided].find((load) => load.status === "rejected");
   backOffice.error = failed ? message(failed.reason) : undefined;
   backOffice.loaded = true;
+}
+
+export async function showMoreDecided(): Promise<void> {
+  try {
+    await showMore(backOffice.decidedRequests, api.decidedOrderRequests);
+  } catch (cause) {
+    backOffice.error = message(cause);
+  }
 }
 
 async function act(key: string, action: () => Promise<unknown>): Promise<boolean> {
@@ -56,8 +64,8 @@ async function act(key: string, action: () => Promise<unknown>): Promise<boolean
   return failure === undefined;
 }
 
-export function decideOrderRequest(requestId: string, decision: "accepted" | "rejected") {
-  return act(requestId, () => api.decideOrderRequest(requestId, decision));
+export function decideOrderRequest(request: OrderRequest, decision: "accepted" | "rejected") {
+  return act(request.id, () => api.decideOrderRequest(request, decision));
 }
 
 export function resolveStockRequest(requestId: string, countedOnHand: number) {

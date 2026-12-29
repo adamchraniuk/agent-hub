@@ -1,15 +1,15 @@
 [
-  { "text": "Pokaż działkę przy ul. Słonimskiej 1 w Białymstoku", "city": "Białystok", "street": "Słonimska", "number": "1", "onlyPlace": true },
-  { "text": "bialystok lipowa 5", "city": "Białystok", "street": "Lipowa", "number": "5", "onlyPlace": true },
+  { "text": "Pokaż działkę przy ul. Jagiellońskiej 1 w Szczecinie", "city": "Szczecin", "street": "Jagiellońska", "number": "1", "onlyPlace": true },
+  { "text": "lodz ogrodowa 5", "city": "Łódź", "street": "Ogrodowa", "number": "5", "onlyPlace": true },
   { "text": "Zaprojektuj ogród na Krupówkach 20 w Zakopanem", "city": "Zakopane", "street": "Krupówki", "number": "20", "onlyPlace": false },
-  { "text": "mam działkę nr 137 w obrębie Bacieczki, co tam można zbudować?", "precinct": "Bacieczki", "plot": "137", "onlyPlace": false },
+  { "text": "mam działkę nr 12 w obrębie Pogodno 5, co tam można zbudować?", "precinct": "Pogodno 5", "plot": "12", "onlyPlace": false },
   { "text": "działka 506/19, obręb 2, Białystok", "city": "Białystok", "precinct": "2", "plot": "506/19", "onlyPlace": true },
   { "text": "Znajdź działkę 134 w Krzewicy", "city": "Krzewica", "plot": "134", "onlyPlace": true },
   { "text": "Krzewica 12", "city": "Krzewica", "number": "12", "onlyPlace": true },
   { "text": "Chcę wybrać inną działkę", "onlyPlace": true },
   { "text": "Postaw mi dom z garażem na mojej działce", "onlyPlace": false },
   { "text": "Poznań, plac Kolegiacki 17, chcę mały sklep", "city": "Poznań", "street": "plac Kolegiacki", "number": "17", "onlyPlace": false },
-  { "text": "Find the plot: Białystok, Słonimska 1", "city": "Białystok", "street": "Słonimska", "number": "1", "onlyPlace": true },
-  { "text": "Plot 137, district Bacieczki", "precinct": "Bacieczki", "plot": "137", "onlyPlace": true },
+  { "text": "Find the plot: Szczecin, Jagiellońska 1", "city": "Szczecin", "street": "Jagiellońska", "number": "1", "onlyPlace": true },
+  { "text": "Plot 12, district Pogodno 5", "precinct": "Pogodno 5", "plot": "12", "onlyPlace": true },
   { "text": "Design a garden at 20 Krupówki Street in Zakopane", "city": "Zakopane", "street": "Krupówki", "number": "20", "onlyPlace": false }
 ]

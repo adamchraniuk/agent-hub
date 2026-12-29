@@ -3,3 +3,4 @@
 - **One system.** The hub, the agents and the shared packages are parts of one connected system. Build what they all need, such as login, once and share it.
 - **Architecture changes update the README.** Every change to the architecture updates the README in the same pull request: a new or removed app, package, module, database, port, setting or protocol, or a new way in which the parts talk to each other. The whole system is described in the root `README.md` with its diagrams, a single app in the README of its folder.
 - **Staging before main.** Starts when the first version with the full login is deployed. From then on every change is merged into `staging`, never straight into `main`. Only the owner orders a deploy, which moves `staging` to `main`. Nobody else, and no agent, does it on their own.
+- **Asked to run the project?** Follow [AGENTS.md](AGENTS.md).

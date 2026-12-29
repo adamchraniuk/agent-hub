@@ -9,6 +9,6 @@ const body = z.object({ conversationId: id, messageId: id, approvalId: id, appro
 export const POST = (request: Request) => respond(request, async () => {
   const { id: owner } = await person(request, "guest");
   const decision = await readBody(request, body);
-  store().mustOwn(decision.conversationId, owner);
+  await store().mustOwn(decision.conversationId, owner);
   return { runId: await tasks().decide(decision) };
 });

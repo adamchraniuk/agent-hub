@@ -5,6 +5,7 @@ import type {
   ConversationSummary,
   Evaluation,
   GoldenRule,
+  Page,
   QualityConfig,
   RuleLabel,
   RuleOutcome,
@@ -13,6 +14,7 @@ import { createScriptedJudge, type ChoiceAnswer } from "../judge/index.ts";
 import { chat, customerChat, FIXED_DAY, seed } from "./fixtures.ts";
 import { jsonModel } from "./mockModel.ts";
 import { createChoiceRuleJudge, ruleThreshold, type RuleJudge } from "./ruleJudge.ts";
+import { stored } from "../core/stored.ts";
 import { createMemoryQualityStore, type QualityStore } from "./store.ts";
 import { QUALITY_STORE, RULE_JUDGES } from "./tokens.ts";
 import type { LanguageModel } from "ai";
@@ -30,7 +32,7 @@ function open(overrides: Partial<Deps> = {}) {
   let tick = 0;
   const today = () => new Date(FIXED_DAY.getTime() + (tick += 1) * 1000);
   const deps: Deps = {
-    store: createMemoryQualityStore(seed(), today),
+    store: stored(createMemoryQualityStore(seed(), today)),
     judges: [
       scripted("jev", {
         "rule-GR-001-v1": { option: "kept", probability: 0.9 },
@@ -104,18 +106,21 @@ test("rules: create, update with versioning, examples, discard only drafts", asy
 
   expect(await send("POST", `rules/${id}/discard`, {})).toMatchObject({ status: 409 });
   expect((await send("POST", "rules/GR-404/discard", {})).status).toBe(404);
-  const draft = deps.store.createRule({ kind: "customer_chat", title: "D", statement: "S", question: "Q", status: "draft" });
+  const draft = await deps.store.createRule({ kind: "customer_chat", title: "D", statement: "S", question: "Q", status: "draft" });
   expect(await send("POST", `rules/${draft.id}/discard`, {})).toEqual({ status: 200, body: { ok: true } });
-  expect(deps.store.getRule(draft.id)).toBeUndefined();
+  expect(await deps.store.getRule(draft.id)).toBeUndefined();
 });
 
 test("conversations are listed newest first with label counts, and a detail has the labels in effect", async () => {
   const { send } = open();
-  const list = (await send<ConversationSummary[]>("GET", "conversations")).body;
+  const list = (await send<Page<ConversationSummary>>("GET", "conversations")).body.items;
   expect(list.map((item) => [item.id, item.turns, item.labels, item.latestEvaluation])).toEqual([
     ["SC-P02", 3, 0, undefined],
     ["SC-P01", 3, 2, undefined],
   ]);
+  const ofSource = async (source: string) => (await send<Page<ConversationSummary>>("GET", `conversations?source=${source}`)).body.items.length;
+  expect([await ofSource("sample"), await ofSource("chat")]).toEqual([2, 0]);
+  for (const query of ["after=x", "source=x"]) expect((await send("GET", `conversations?${query}`)).status).toBe(400);
   const detail = (await send<ConversationDetail>("GET", "conversations/SC-P01")).body;
   expect(detail.conversation.id).toBe("SC-P01");
   expect(detail.evaluations).toEqual([]);
@@ -139,7 +144,7 @@ test("evaluate uses the requested judge, else the preferred one, else the first,
 
   const detail = (await send<ConversationDetail>("GET", "conversations/SC-P01")).body;
   expect(detail.evaluations.map((evaluation) => evaluation.id)).toEqual(["EV-0001", "EV-0002"]);
-  const summary = (await send<ConversationSummary[]>("GET", "conversations")).body.find((item) => item.id === "SC-P01");
+  const summary = (await send<Page<ConversationSummary>>("GET", "conversations")).body.items.find((item) => item.id === "SC-P01");
   expect(summary?.latestEvaluation).toMatchObject({ id: "EV-0002", judge: { provider: "model" }, score: 0, broken: 1 });
 
   const preferred = open({ preferredProvider: "model" });
@@ -155,8 +160,8 @@ test("evaluate fails clearly: no judge 503, unknown judge 400, unknown conversat
   const { send, deps } = open();
   expect((await send("POST", "conversations/SC-P01/evaluate", { provider: "lexical" })).status).toBe(400);
   expect((await send("POST", "conversations/SC-404/evaluate", {})).status).toBe(404);
-  deps.store.updateRule("GR-001", { status: "disabled" });
-  deps.store.updateRule("GR-002", { status: "disabled" });
+  await deps.store.updateRule("GR-001", { status: "disabled" });
+  await deps.store.updateRule("GR-002", { status: "disabled" });
   const noRule = await send<{ error: string }>("POST", "conversations/SC-P02/evaluate", {});
   expect(noRule).toEqual({ status: 409, body: { error: "There are no active golden rules." } });
 });
@@ -186,7 +191,7 @@ test("labels: set, replace, clear back to by-construction, and agreement follows
 test("agreement leaves out a rule whose wording changed after the labels were given", async () => {
   const { send, deps } = open();
   await send("POST", "conversations/SC-P01/evaluate", {});
-  deps.store.updateRule("GR-001", { question: "Reworded?" });
+  await deps.store.updateRule("GR-001", { question: "Reworded?" });
   expect((await send<AgreementRow[]>("GET", "agreement")).body.map((row) => row.ruleId)).toEqual(["GR-002"]);
 });
 
@@ -225,7 +230,7 @@ test("suggestions: 503 without a model, 409 with nothing marked, drafts stored o
   expect(empty.status).toBe(409);
   expect(empty.body.error).toContain("Mark at least one");
 
-  deps.store.saveConversation(chat("CH-1", { source: "chat" }));
+  await deps.store.saveConversation(chat("CH-1", { source: "chat" }));
   await send("POST", "conversations/SC-P01/mark", { value: "bad", note: "no unit" });
   const drafts = await send<GoldenRule[]>("POST", "suggestions", { kind: "customer_chat" });
   expect(drafts.status).toBe(200);
@@ -238,7 +243,7 @@ test("suggestions: 503 without a model, 409 with nothing marked, drafts stored o
     version: 1,
     suggestion: { rationale: "Marked bad for a missing unit.", conversationIds: ["SC-P01"] },
   });
-  expect(deps.store.getRule("GR-008")?.status).toBe("draft");
+  expect((await deps.store.getRule("GR-008"))?.status).toBe("draft");
   expect((await send<GoldenRule[]>("POST", "suggestions", { kind: "customer_chat" })).body).toEqual([]);
 
   const warn = spyOn(console, "warn").mockImplementation(() => {});
@@ -264,10 +269,10 @@ test("a recorded chat: a new rule, a label and an evaluation, with evidence turn
     }),
   );
   const { send, deps } = open({ judges: [jev] });
-  deps.store.saveConversation(customerChat("CH-c1", { source: "chat" }));
+  await deps.store.saveConversation(customerChat("CH-c1", { source: "chat" }));
 
-  deps.store.updateRule("GR-001", { status: "disabled" });
-  deps.store.updateRule("GR-002", { status: "disabled" });
+  await deps.store.updateRule("GR-001", { status: "disabled" });
+  await deps.store.updateRule("GR-002", { status: "disabled" });
 
   const created = await send<GoldenRule>("POST", "rules", {
     kind: "customer_chat",
@@ -286,7 +291,7 @@ test("a recorded chat: a new rule, a label and an evaluation, with evidence turn
   expect(detail.conversation.kind).toBe("customer_chat");
   expect(detail.evaluations[0]?.verdicts[0]?.evidenceTurns).toEqual([2, 3]);
   expect(detail.labels).toMatchObject([{ ruleId: "GR-008", label: "broken", source: "reviewer" }]);
-  expect((await send<ConversationSummary[]>("GET", "conversations")).body.find((item) => item.id === "CH-c1")).toMatchObject({
+  expect((await send<Page<ConversationSummary>>("GET", "conversations")).body.items.find((item) => item.id === "CH-c1")).toMatchObject({
     kind: "customer_chat",
     latestEvaluation: { broken: 1 },
   });

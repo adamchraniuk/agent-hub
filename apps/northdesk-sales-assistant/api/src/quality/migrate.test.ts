@@ -112,7 +112,7 @@ test("the store migrates a saved workspace once, and numbers new evaluations pas
   const store = createMemoryQualityStore({ rules: [], samples: [] }, () => FIXED_DAY, savedBeforeCustomerChatsOnly());
   const migrated = store.snapshot();
   expect(migrated.migrations).toEqual([CUSTOMER_CHATS_ONLY]);
-  expect(store.listConversations().map((item) => item.id).sort()).toEqual(["CH-new", "CH-old", "SC-P01"]);
+  expect(store.conversationPage({ limit: 10 }).items.map((item) => item.id).sort()).toEqual(["CH-new", "CH-old", "SC-P01"]);
 
   // A rule created later in the app may carry an id of a removed rule's range; a second pass must not touch it.
   const again = createMemoryQualityStore({ rules: [], samples: [] }, () => FIXED_DAY, {

@@ -4,7 +4,8 @@ import { CLOCK } from "../core/tokens.ts";
 import { openApp } from "../testing/app.ts";
 import { countingBytes, createDeps, PRODUCTS, STOCK, SUPPLY } from "../agent/fixtures.ts";
 import type { AvailabilityContext } from "./availability.ts";
-import { createMemoryInventory, createMemoryOrderRequests, createMemorySupply } from "./memory.ts";
+import { stored } from "../core/stored.ts";
+import { createMemoryInventory, createMemoryOrderRequests, createMemorySupply, inventoryInMemory } from "./memory.ts";
 import { draftAmendment, draftOrderRequest, findOpenDuplicate, MAX_ORDER_LINES, sameLines } from "./orderRequests.ts";
 import { parseRefusal, Refusal } from "./refusal.ts";
 import { BACKOFFICE } from "./tokens.ts";
@@ -192,11 +193,11 @@ describe("amending a sent request", () => {
     const { inventory, context, store, request } = sent();
     const amendment = draftAmendment(request, [{ sku: "WRI-BP-BLU", quantity: 1 }], inventory, context, AT);
 
-    const result = store.amend("or-aaaaaa", amendment, AT);
-    expect(result).toEqual({ ok: true, request: { ...request, ...amendment, amendedAt: "2026-12-15T12:00:00.000Z" } });
-    expect(store.amend("OR-404", amendment, AT)).toEqual({ ok: false, reason: "not_found" });
+    const result = store.amend("or-aaaaaa", () => amendment, AT);
+    expect(result).toEqual({ ok: true, request: { ...request, ...amendment, amendedAt: "2026-12-15T12:00:00.000Z", version: 1 } });
+    expect(store.amend("OR-404", () => amendment, AT)).toEqual({ ok: false, reason: "not_found" });
     store.decide(request.id, "accepted", AT);
-    expect(store.amend(request.id, { ...amendment, total: 1 }, AT)).toEqual({ ok: false, reason: "already_decided" });
+    expect(store.amend(request.id, () => ({ ...amendment, total: 1 }), AT)).toEqual({ ok: false, reason: "already_decided" });
     expect(store.get(request.id)).toMatchObject({ status: "accepted", total: amendment.total });
   });
 });
@@ -213,7 +214,7 @@ describe("the order request store", () => {
     expect(first).toMatchObject({ status: "open", createdAt: "2026-12-15T10:00:00.000Z" });
 
     const decided = store.decide("or-aaaaaa", "accepted", new Date("2026-12-15T11:00:00Z"));
-    expect(decided).toEqual({ ok: true, request: { ...first, status: "accepted", decidedAt: "2026-12-15T11:00:00.000Z" } });
+    expect(decided).toEqual({ ok: true, request: { ...first, status: "accepted", decidedAt: "2026-12-15T11:00:00.000Z", version: 1 } });
     expect(store.decide("OR-AAAAAA", "rejected", new Date())).toEqual({ ok: false, reason: "already_decided" });
     expect(store.decide("OR-999", "rejected", new Date())).toEqual({ ok: false, reason: "not_found" });
     expect(store.list().map((request) => request.status)).toEqual(["accepted", "open"]);
@@ -261,12 +262,12 @@ describe("staff routes", () => {
       new Date(),
     );
     const now = () => new Date("2026-12-15T12:00:00Z");
-    const app = openApp(new Map<symbol, unknown>([[BACKOFFICE, { ...createDeps(), inventory, orderRequests }], [CLOCK, now]]), [], "en");
+    const app = openApp(new Map<symbol, unknown>([[BACKOFFICE, { ...createDeps(), inventory: inventoryInMemory(inventory), orderRequests: stored(orderRequests) }], [CLOCK, now]]), [], "en");
     const call = async (method: string, path: string, body?: unknown) => {
       const { status, body: json } = await (await app).send<any>(method, path, body);
       return { status, json };
     };
-    return { call, inventory };
+    return { call, inventory, orderRequests };
   }
 
   test("lists order requests and decides one once", async () => {
@@ -278,20 +279,34 @@ describe("staff routes", () => {
     ]);
     expect(listed[0]).not.toHaveProperty("relatedOrderId");
 
-    expect(await call("POST", "order-requests/OR-AAAAAA/decide", { decision: "accepted" })).toEqual({
+    expect(await call("POST", "order-requests/OR-AAAAAA/decide", { decision: "accepted", version: 0 })).toEqual({
       status: 200,
       json: expect.objectContaining({ id: "OR-AAAAAA", status: "accepted", decidedAt: "2026-12-15T12:00:00.000Z" }),
     });
-    expect(await call("POST", "order-requests/OR-AAAAAA/decide", { decision: "rejected" })).toEqual({
+    expect(await call("POST", "order-requests/OR-AAAAAA/decide", { decision: "rejected", version: 0 })).toEqual({
       status: 409,
       json: { error: "Order request OR-AAAAAA has already been decided" },
     });
-    expect(await call("POST", "order-requests/OR-404/decide", { decision: "rejected" })).toEqual({
+    expect(await call("POST", "order-requests/OR-404/decide", { decision: "rejected", version: 0 })).toEqual({
       status: 404,
       json: { error: "Not found: order request OR-404" },
     });
-    expect((await call("POST", "order-requests/OR-AAAAAA/decide", { decision: "maybe" })).status).toBe(400);
+    expect((await call("POST", "order-requests/OR-AAAAAA/decide", { decision: "maybe", version: 0 })).status).toBe(400);
     expect((await call("POST", "order-requests/OR-AAAAAA/decide", "not json")).status).toBe(400);
+  });
+
+  test("a request that changed after staff loaded it is not decided", async () => {
+    const { call, orderRequests } = routes();
+    const amended = orderRequests.amend("OR-AAAAAA", () => ({ total: 999 }), new Date());
+    if (!amended.ok) throw new Error("the request is open");
+    const decide = (version?: number) => call("POST", "order-requests/OR-AAAAAA/decide", { decision: "accepted", version });
+    expect(await decide(0)).toEqual({
+      status: 409,
+      json: { error: "The customer changed order request OR-AAAAAA after it was loaded. Check it again and decide again." },
+    });
+    expect((await decide()).status).toBe(400);
+    expect(orderRequests.get("OR-AAAAAA")?.status).toBe("open");
+    expect(await decide(amended.request.version)).toMatchObject({ status: 200, json: { status: "accepted", total: 999 } });
   });
 
   test("staff can open a recount request, and the existing warehouse routes still work", async () => {
@@ -320,7 +335,7 @@ describe("cancelling", () => {
     store.decide(accepted.id, "accepted", new Date("2026-12-15T10:02:00Z"));
 
     const cancelled = store.cancel(open.id, new Date("2026-12-15T10:05:00Z"));
-    expect(cancelled).toEqual({ ok: true, request: { ...open, status: "cancelled", decidedAt: "2026-12-15T10:05:00.000Z" } });
+    expect(cancelled).toEqual({ ok: true, request: { ...open, status: "cancelled", decidedAt: "2026-12-15T10:05:00.000Z", version: 1 } });
     expect(store.cancel(open.id, new Date())).toEqual(cancelled);
     expect(store.cancel(accepted.id, new Date())).toEqual({ ok: false, reason: "already_decided" });
     expect(store.cancel("OR-404", new Date())).toEqual({ ok: false, reason: "not_found" });

@@ -11,7 +11,8 @@ export type Language = "pl" | "en";
 export type TextRequest = {
   text: string;
   segments?: string[];
-  pageUrl?: string;
+  /** Where the text comes from, without the rest of the address. */
+  pageHost?: string;
 };
 
 export type TranslateRequest = TextRequest & {

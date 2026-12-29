@@ -5,12 +5,13 @@ import { exactly, route } from "./index";
 
 const user = (id: string, text: string): HubMessage => ({ id, role: "user", parts: [{ type: "text", text }] });
 const from = (agentId: string, parts: HubMessage["parts"] = [{ type: "text", text: "Odpowiedź." }]): HubMessage => ({ id: `a-${agentId}`, role: "assistant", metadata: { agentId, runId: "r" } as HubMessage["metadata"], parts });
-const talk = (c: { text: string; active: string | null }) => [...(c.active ? [user("u0", "Wcześniej"), from(c.active)] : []), user("u1", c.text)];
+const talk = (c: { text: string; active: string | null; open?: boolean }) => [...(c.active ? [user("u0", "Wcześniej"), from(c.active)] : []), user("u1", c.text)];
 const never = new AbortController().signal;
+const matter = (target: string, text = "") => ({ target, text, reason: "x" });
 
 for (const c of cases.filter((c) => !["two", "hub-model", "place"].includes(c.kind))) {
   test(`keywords: ${c.kind}: ${c.text}`, async () => {
-    const [{ route: decision }, ...others] = (await route(talk(c), {}, never, null)) as [Matter, ...Matter[]];
+    const [{ route: decision }, ...others] = (await route(talk(c), { parcelOpen: "open" in c }, never, null)) as [Matter, ...Matter[]];
     expect(others).toEqual([]);
     expect(decision.agentId ?? (decision.decision === "self" ? "hub" : decision.decision)).toBe(c.expected as never);
     if (c.active && c.expected === c.active) expect(decision.decision).toBe("stay");
@@ -21,8 +22,19 @@ test("a manual choice wins over the text", async () => {
   expect(await route([user("u", "papier A4")], { agentId: "pc-builder" }, never, null)).toMatchObject([{ route: { agentId: "pc-builder", by: "rule" } }]);
 });
 
+test("with the plot editor open, a change of the design goes to its agent", async () => {
+  const messages = (text: string) => [user("u0", "Papier"), from("northdesk"), user("u1", text)];
+  for (const text of ["Popraw projekt", "Daj tam jeszcze stół i krzesła", "Rabaty są za małe"]) {
+    expect(await route(messages(text), { parcelOpen: true }, never, null)).toMatchObject([{ route: { agentId: "parcel" } }]);
+    expect(await route(messages(text), {}, never, null)).toMatchObject([{ route: { agentId: "northdesk" } }]);
+  }
+  for (const text of ["Tak, zamawiam", "A jest jakiś rabat?", "Tak"]) expect(await route(messages(text), { parcelOpen: true }, never, null)).toMatchObject([{ route: { agentId: "northdesk" } }]);
+  let prompt = "";
+  await route(messages("Popraw projekt"), { parcelOpen: true }, never, (async (call: { prompt: string }) => { prompt = call.prompt; return { matters: [matter("parcel")], question: null }; }) as never);
+  expect(prompt).toContain("Open on the screen: the plot editor");
+});
+
 const says = (value: object) => (async () => value) as never;
-const matter = (target: string, text = "") => ({ target, text, reason: "x" });
 
 test("the model decides, and keywords replace it when it fails", async () => {
   const messages = [user("u", "Potrzebuję 30 ryz papieru")];
@@ -40,7 +52,7 @@ test("keywords split a message between agents in its order", async () => {
 });
 
 for (const c of cases.filter((c) => c.kind === "two")) {
-  test(`keywords: two: ${c.text}`, async () => expect((await route(talk(c), {}, never, null)).map((m) => m.route.agentId).join("+")).toBe(c.expected));
+  test(`keywords: two: ${c.text}`, async () => expect((await route(talk(c), { parcelOpen: "open" in c }, never, null)).map((m) => m.route.agentId).join("+")).toBe(c.expected));
 }
 
 test("the model splits a message; an agent gets the whole message when its part is not in the user's words", async () => {

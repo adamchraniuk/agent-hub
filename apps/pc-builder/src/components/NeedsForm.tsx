@@ -1,6 +1,7 @@
 import { say } from "language";
 import { useState } from "react";
-import { type Build, type Kind, kindName, KINDS, type Needs, type Part, RESOLUTIONS, useName, USES } from "@/lib/types";
+import { budgetProblem } from "@/lib/budget";
+import { BUDGET, type Build, type Kind, kindName, KINDS, type Needs, type Part, RESOLUTIONS, useName, USES } from "@/lib/types";
 
 interface Props {
   catalog: Part[];
@@ -14,11 +15,23 @@ interface Props {
 export function NeedsForm({ catalog, needs, owned, disabled, onNeeds, onOwned }: Props) {
   const [kind, setKind] = useState<Kind>("case");
   const [name, setName] = useState("");
+  const [problem, setProblem] = useState<string | null>(null);
   const set = (change: Partial<Needs>) => onNeeds({ ...needs, ...change });
   const amount = (id: string, label: string, key: "budget" | "ramGb" | "storageGb", min: number, max: number, hint: string) => (
     <label htmlFor={id}>{label}
       <input id={id} type="number" min={min} max={max} placeholder={hint} defaultValue={needs[key] ?? ""} key={`${id}-${needs[key] ?? ""}`}
-        onBlur={(e) => { const v = Math.round(Number(e.target.value)); set({ [key]: e.target.value === "" || !Number.isFinite(v) ? null : Math.min(max, Math.max(min, v)) }); }} />
+        onBlur={(e) => {
+          const v = Math.round(Number(e.target.value));
+          if (key === "budget") {
+            const wrong = e.target.value === "" ? null : budgetProblem(v);
+            setProblem(wrong);
+            if (wrong) {
+              e.target.value = "";
+              return set({ budget: null });
+            }
+          }
+          set({ [key]: e.target.value === "" || !Number.isFinite(v) ? null : Math.min(max, Math.max(min, v)) });
+        }} />
     </label>
   );
   const add = () => {
@@ -33,7 +46,7 @@ export function NeedsForm({ catalog, needs, owned, disabled, onNeeds, onOwned }:
         <label htmlFor="use">{say("Do czego", "Purpose")}
           <select id="use" value={needs.use} onChange={(e) => set({ use: e.target.value as Needs["use"] })}>{USES.map((u) => <option key={u} value={u}>{useName(u)}</option>)}</select>
         </label>
-        {amount("budget", say("Budżet (zł)", "Budget (zł)"), "budget", 500, 100_000, say("nie podano", "not given"))}
+        {amount("budget", say("Budżet (zł)", "Budget (zł)"), "budget", BUDGET.min, BUDGET.max, say("nie podano", "not given"))}
         <label htmlFor="resolution">Monitor
           <select id="resolution" value={needs.resolution ?? ""} onChange={(e) => set({ resolution: (e.target.value || null) as Needs["resolution"] })}>
             <option value="">{say("nie podano", "not given")}</option>{RESOLUTIONS.map((r) => <option key={r}>{r}</option>)}
@@ -42,6 +55,7 @@ export function NeedsForm({ catalog, needs, owned, disabled, onNeeds, onOwned }:
         {amount("ram", say("Pamięć, min. (GB)", "Memory, min. (GB)"), "ramGb", 8, 256, say("dobierz", "choose for me"))}
         {amount("disk", say("Dysk, min. (GB)", "Disk, min. (GB)"), "storageGb", 250, 16_000, say("dobierz", "choose for me"))}
       </div>
+      {problem && needs.budget === null && <p className="warn" role="alert">{problem}</p>}
       <div className="row">
         {([["quiet", say("Cichy", "Quiet")], ["small", say("Mała obudowa", "Small case")], ["wifi", "Wi-Fi"]] as const).map(([key, label]) => <label key={key} className="check"><input type="checkbox" checked={needs[key]} onChange={(e) => set({ [key]: e.target.checked })} /> {label}</label>)}
       </div>

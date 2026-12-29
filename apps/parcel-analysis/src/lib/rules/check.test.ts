@@ -202,6 +202,10 @@ describe("zoning plan", () => {
     expect(zoneAllows(card("2.8MN,U"), ["U"])).toBe(true);
     expect(zoneAllows(card("10MNW-U"), ["MN"])).toBe(false);
     expect(zoneAllows(card("14U"), ["U"])).toBe(true);
+    const typedIn = (zone: string) => ({ ...squareCard(), localPlan: { plan: "7", zone, title: "", documentUrl: null } });
+    for (const typed of ["3 MN", "3. MN", "3mn", "3 mn", " MN", "1.2MN", "MN/U"]) expect([typed, zoneAllows(typedIn(typed), ["MN"])]).toEqual([typed, true]);
+    for (const other of ["MNU", "KDW", "3 KDW", "U-1", "3 MNu", "KDW MN"]) expect([other, zoneAllows(typedIn(other), ["MN"])]).toEqual([other, false]);
+    expect(zoneAllows(typedIn("U-1"), ["U"])).toBe(true);
   });
 });
 

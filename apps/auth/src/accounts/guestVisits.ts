@@ -1,4 +1,4 @@
-import type { Database } from "bun:sqlite";
+import type { Database } from "database";
 
 /** A browser comes back with its new session in a moment. */
 const TIME_TO_RETURN_MS = 60 * 60 * 1000;
@@ -8,26 +8,24 @@ const TIME_TO_RETURN_MS = 60 * 60 * 1000;
  * A guest has no password, so without a session what they made cannot be reached either.
  */
 export class GuestVisits {
-  constructor(private readonly db: Database) {
-    if (db.query("SELECT 1 FROM sqlite_master WHERE name = 'guest_visits'").get()) return;
-    db.run("CREATE TABLE guest_visits (guest_id TEXT PRIMARY KEY)");
-    // Nobody wrote down the visits of guests from before this table, so those with a session count as back.
-    db.run("INSERT INTO guest_visits SELECT DISTINCT userId FROM session WHERE userId IN (SELECT id FROM user WHERE isAnonymous = 1)");
+  constructor(private readonly db: Database) {}
+
+  async cameBack(guestId: string): Promise<void> {
+    await this.db.run("INSERT INTO guest_visits VALUES ($1) ON CONFLICT DO NOTHING", [guestId]);
   }
 
-  cameBack(guestId: string): void {
-    this.db.query("INSERT OR IGNORE INTO guest_visits VALUES (?)").run(guestId);
-  }
-
-  sweep(now = Date.now()): void {
-    const gone = `SELECT id FROM user WHERE isAnonymous = 1 AND createdAt < ?1
-      AND (id NOT IN (SELECT guest_id FROM guest_visits) OR NOT EXISTS (SELECT 1 FROM session WHERE userId = user.id AND expiresAt > ?2))`;
-    const times = [new Date(now - TIME_TO_RETURN_MS).toISOString(), new Date(now).toISOString()];
-    this.db.transaction(() => {
-      this.db.query(`DELETE FROM session WHERE userId IN (${gone})`).run(...times);
-      this.db.query(`DELETE FROM account WHERE userId IN (${gone})`).run(...times);
-      this.db.query(`DELETE FROM user WHERE id IN (${gone})`).run(...times);
-      this.db.run("DELETE FROM guest_visits WHERE guest_id NOT IN (SELECT id FROM user)");
-    })();
+  async sweep(now = Date.now()): Promise<void> {
+    await this.db.together(async (db) => {
+      const gone = (await db.all<{ id: string }>(
+        `SELECT id FROM "user" WHERE "isAnonymous" AND "createdAt" < $1
+          AND (id NOT IN (SELECT guest_id FROM guest_visits) OR NOT EXISTS (SELECT 1 FROM session WHERE "userId" = "user".id AND "expiresAt" > $2)) FOR UPDATE SKIP LOCKED`,
+        [new Date(now - TIME_TO_RETURN_MS), new Date(now)],
+      )).map(({ id }) => id);
+      if (!gone.length) return;
+      await db.run(`DELETE FROM session WHERE "userId" = ANY($1)`, [gone]);
+      await db.run(`DELETE FROM account WHERE "userId" = ANY($1)`, [gone]);
+      await db.run(`DELETE FROM guest_visits WHERE guest_id = ANY($1)`, [gone]);
+      await db.run(`DELETE FROM "user" WHERE id = ANY($1)`, [gone]);
+    });
   }
 }

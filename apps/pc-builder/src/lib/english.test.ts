@@ -68,7 +68,7 @@ test("the model writes in the language of the message, and the rest follows the 
 });
 
 test("the language of a message is read from its words, and stays open when nothing tells", () => {
-  for (const text of ["Zrób to ciszej", "Zrob to ciszej", "do 20000 zł", "gierki na monitorze full hd, max 9 tys", "Biorę ten tańszy", "PC do gier w 4K"]) expect([text, languageOfText(text)]).toEqual([text, "pl"]);
+  for (const text of ["Zrób to ciszej", "Zrob to ciszej", "do 20000 zł", "gierki na monitorze full hd, max 9 tys", "Biorę ten tańszy", "PC do gier w 4K", "do biura", "cos do grafiki", "do nauki i internetu", "PC do pracy, 5000", "cos lepszego do montazu", "wiecej RAM", "tanszy"]) expect([text, languageOfText(text)]).toEqual([text, "pl"]);
   for (const text of ["Make it quieter", "up to 20000 zł", "I’ll take the cheaper one", "Do you have a stronger card?", "I have an 850 W power supply", "Gaming computer for 1440p"]) expect([text, languageOfText(text)]).toEqual([text, "en"]);
   expect(languageOfText("RTX 5070, 9000 zł")).toBeUndefined();
 });
@@ -84,14 +84,14 @@ test("a reply about a small budget writes amounts as the card does, and not know
   expect(short.text.match(/\d[\d ,.]* zł/g)).toHaveLength(2);
   expect(short.text).not.toMatch(/\d \d{3} zł/);
   const built = await chat("pl", "Komputer do gier do 20000 zł");
-  const agent = spyOn(fake, "fakeCall").mockImplementation((async () => ({ action: "question", budget: null, build: null, answer: "You get 144 frames." })) as never);
+  const agent = spyOn(fake, "fakeCall").mockImplementation((async () => ({ action: "question", budget: null, budgetChange: null, build: null, answer: "You get 144 frames." })) as never);
   try {
     expect((await chat("pl", "How many frames do I get?", built.data)).text).toStartWith("I do not have this information");
   } finally { agent.mockRestore(); }
 });
 
 test("a comma groups thousands only in English", async () => {
-  const ask = async (shown: string, text: string, answer: string) => (await readCommand((async () => ({ action: "question", budget: null, build: null, answer })) as unknown as ModelCall, { shown, builds: [] }, text)).answer;
+  const ask = async (shown: string, text: string, answer: string) => (await readCommand((async () => ({ action: "question", budget: null, budgetChange: null, build: null, answer })) as unknown as ModelCall, { shown, builds: [], budget: null }, text)).answer;
   expect(await ask("Zużycie: 0,553 kW", "ile bierze prądu?", "Zestaw bierze 553 kW.")).toBeNull();
   expect(await ask("Zużycie: 0,553 kW", "ile bierze prądu?", "Zestaw bierze 0,553 kW.")).toBe("Zestaw bierze 0,553 kW.");
   expect(await ask("Karta: 2 899 zł", "How much is the card?", "The card is 2,899 zł.")).toBe("The card is 2,899 zł.");
@@ -114,7 +114,7 @@ test("English sentences that claim a fit or a price are cut, the rest stays", ()
 
 test("numbers are the same in both ways of writing them", async () => {
   expect(inLanguage("en", () => zl(1234.5))).toBe("1,234.5 zł");
-  const ask = (shown: string, answer: string) => inLanguage("en", async () => (await readCommand((async () => ({ action: "question", budget: null, build: null, answer })) as never, { shown, builds: [] }, "x")).answer);
+  const ask = (shown: string, answer: string) => inLanguage("en", async () => (await readCommand((async () => ({ action: "question", budget: null, budgetChange: null, build: null, answer })) as never, { shown, builds: [], budget: null }, "x")).answer);
   expect(await ask("Card: 1,234.50 zł", "Karta kosztuje 1 234,50 zł.")).toBe("Karta kosztuje 1 234,50 zł.");
   expect(await ask("Card: 1,234.50 zł", "You get 144 frames.")).toBeNull();
 });
@@ -135,6 +135,6 @@ test("an error inside a stream is in the language of the person", async () => {
   try {
     const chats = [1, 2, 3].map(() => chat("en", "I want a computer for games, up to 20000 zł"));
     void Promise.race(chats).then(() => refused.resolve());
-    expect((await Promise.all(chats)).flatMap((c) => c.errors)).toEqual(["The agent is already working. Wait until it is done."]);
+    expect((await Promise.all(chats)).flatMap((c) => c.errors)).toEqual(Array(2).fill("The agent is already working. Wait until it is done."));
   } finally { agent.mockRestore(); }
 });

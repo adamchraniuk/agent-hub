@@ -6,6 +6,7 @@ import { CLOCK } from "../core/tokens.ts";
 import { SCENARIO_STORE } from "../scenarios/tokens.ts";
 import { openApp } from "../testing/app.ts";
 import { callsTool, says, scriptedModel } from "../scenarios/scriptedModel.ts";
+import { stored } from "../core/stored.ts";
 import { createMemoryScenarioStore } from "../scenarios/store.ts";
 import type { BatchDetail, BatchSummary, RunMeta, Scenario, ScenarioDetail } from "../scenarios/types.ts";
 import { agentCli, type CliDeps } from "./agentBatch.ts";
@@ -41,7 +42,7 @@ const bad = () => scriptedModel([says("Nie wiem, proszę zadzwonić.")]);
 type Plan = Record<string, (round: number) => "good" | "bad">;
 
 function harness(seed: Scenario[]) {
-  const store = createMemoryScenarioStore(seed, () => new Date(AT));
+  const store = stored(createMemoryScenarioStore(seed, () => new Date(AT)));
   const files = new Map<string, string>();
   const lines: string[] = [];
   let clock = Date.parse("2026-12-17T10:00:00Z");
@@ -145,7 +146,7 @@ test("baselines keep their history; --compare takes another baseline; bad argume
   await h.run(["--set-baseline", "latest"]);
   await h.run([], { "SCN-001": () => "bad" });
   await h.run(["--set-baseline", "B-0002"]);
-  expect(h.store.baselines().map((mark) => mark.batchId)).toEqual(["B-0001", "B-0002"]);
+  expect((await h.store.baselines()).map((mark) => mark.batchId)).toEqual(["B-0001", "B-0002"]);
   expect(await h.run(["--compare", "B-0002", "--baseline", "B-0001"])).toBe(0);
   expect(h.files.get("evals/agent-comparison.md")).toContain("| SCN-001 Segregatory | flaky | 1/1 | 0/1 |");
   expect(await h.run(["--set-baseline", "B-0404"])).toBe(2);
@@ -173,7 +174,7 @@ test("a provider limit is retried with backoff, then 'not run'; not-run scenario
   });
   expect(code).toBe(0);
   expect(waits).toEqual([20_000, 40_000, 60_000]);
-  expect(store.getBatch("B-0002")?.scenarios["SCN-001"]).toMatchObject({ runs: 0, notRun: 1 });
+  expect((await store.getBatch("B-0002"))?.scenarios["SCN-001"]).toMatchObject({ runs: 0, notRun: 1 });
   expect(h.files.get("evals/agent-comparison.md")).toContain("| SCN-001 Segregatory | not run | 1/1 | 0/0 |");
 });
 

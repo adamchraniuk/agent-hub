@@ -3,19 +3,27 @@ import type {
   Customer,
   Order,
   OrderRequest,
+  Page,
+  Product,
   StockItem,
   StockRequest,
   SupplyTerms,
 } from "../../../shared/types.ts";
+import type { PageQuery } from "../core/page.ts";
+import type { Stored } from "../core/stored.ts";
 import type { Resolution } from "./catalogue.ts";
 
-export interface Inventory {
+/** The catalogue with the stock of one moment. */
+export interface Stock {
   list(): StockItem[];
   get(sku: string): StockItem | undefined;
   /** SKUs named in the query first, then products ranked by Polish and English words; see catalogue.ts. */
   search(query: string, limit: number): StockItem[];
   /** One product when the words point to it clearly, otherwise up to `limit` candidates to choose from. */
   resolve(query: string, limit: number): Resolution<StockItem>;
+}
+
+export interface Recounts {
   listRequests(): StockRequest[];
   /** Returns the open request for the SKU when one exists, so a repeated request creates nothing new. Throws on an unknown SKU. */
   requestUpdate(sku: string, reason: string): StockRequest;
@@ -23,7 +31,13 @@ export interface Inventory {
   resolveRequest(requestId: string, countedOnHand: number): StockRequest;
 }
 
-export interface Customers {
+export type Inventory = Stored<Recounts> & {
+  products: Product[];
+  /** Taken once for each answer, so that all its parts speak of the same moment. */
+  stock(): Promise<Stock>;
+};
+
+export interface CustomerBook {
   get(customerId: string): Customer | undefined;
   list(): Customer[];
   /** Matches company identifiers, or an exact registered contact name when requested. */
@@ -31,6 +45,8 @@ export interface Customers {
   /** Creates an account with the next free CUS-#### id. */
   add(customer: Omit<Customer, "id">): Customer;
 }
+
+export type Customers = Stored<CustomerBook>;
 
 export interface Orders {
   /** Newest first. */
@@ -81,27 +97,51 @@ export interface Supply {
 /** SKU to the SKUs that can stand in for it, as in data/substitutes.json. */
 export type Substitutes = Record<string, string[]>;
 
-export type OrderRequestDraft = Omit<OrderRequest, "id" | "status" | "createdAt" | "decidedAt" | "amendedAt">;
+export type OrderRequestDraft = Omit<OrderRequest, "id" | "status" | "createdAt" | "decidedAt" | "amendedAt" | "version">;
 
-export type DecideResult = { ok: true; request: OrderRequest } | { ok: false; reason: "not_found" | "already_decided" };
+export type DecideResult = { ok: true; request: OrderRequest } | { ok: false; reason: "not_found" | "already_decided" | "changed" };
 
 /** The lines of a request with their totals and dates. */
 export type PricedLines = Pick<OrderRequest, "lines" | "total" | "totalGross" | "expectedDate" | "deliveryDate">;
 
 /** What a change in the chat replaces: the lines with their totals and dates, the delivery address, or both. */
-export type OrderRequestAmendment = Partial<PricedLines> & Partial<Pick<OrderRequest, "delivery">>;
+export type OrderRequestAmendment = Partial<PricedLines> & Partial<Pick<OrderRequest, "delivery" | "deliveryChangedBy">>;
 
-export interface OrderRequests {
+/** `alreadyOpen`: nothing new was sent, because this open request of the same sender asks for the same. */
+export type SentRequest = { request: OrderRequest; alreadyOpen?: true };
+
+export interface OrderRequestBook {
+  /** Oldest first, like every list here. */
   list(): OrderRequest[];
+  ofCustomer(customerId: string): OrderRequest[];
+  /** Of everybody, or of one customer. */
+  open(customerId?: string): OrderRequest[];
+  /** Decided and withdrawn ones, the latest decision first. */
+  decidedPage(query: PageQuery): Page<OrderRequest>;
+  /** The latest request first. */
+  pageOfCustomer(customerId: string, query: PageQuery): Page<OrderRequest>;
   get(id: string): OrderRequest | undefined;
   add(draft: OrderRequestDraft, createdAt: Date): OrderRequest;
-  /** Staff accept or reject an open request. */
-  decide(id: string, decision: "accepted" | "rejected", decidedAt: Date): DecideResult;
+  /** Adds the request unless it was sent already (see `alreadySent`); two at once make one request. `second`: the customer wants one more just like the open one. */
+  send(draft: OrderRequestDraft, createdAt: Date, second?: boolean): SentRequest;
+  /** Staff accept or reject an open request; with `seen`, only when it still has the version they looked at. */
+  decide(id: string, decision: "accepted" | "rejected", decidedAt: Date, seen?: number): DecideResult;
   /** The customer withdraws an open request; cancelling it again returns it unchanged. */
   cancel(id: string, cancelledAt: Date): DecideResult;
   /**
+   * `change` gets the request as it is now, held until the change is saved, and may refuse by throwing.
    * Replaces what the amendment carries on an open request and sets `amendedAt`, and `deliveryChangedAt` when the
    * address changes; a decided or cancelled one is left as it is.
    */
-  amend(id: string, amendment: OrderRequestAmendment, amendedAt: Date): DecideResult;
+  amend(id: string, change: (request: OrderRequest) => OrderRequestAmendment, amendedAt: Date): DecideResult;
 }
+
+export type OrderRequests = Stored<OrderRequestBook>;
+
+export type Desk = { customers: Customers; orderRequests: OrderRequests };
+
+/**
+ * Nobody else opens an account while `work` runs, so what it learned about the accounts stays true, and all it
+ * writes is saved together or not at all. It must use only the desk it is given.
+ */
+export type OpeningAccount = <Result>(work: (desk: Desk) => Promise<Result>) => Promise<Result>;

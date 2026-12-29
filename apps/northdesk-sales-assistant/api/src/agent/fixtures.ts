@@ -5,6 +5,7 @@ import {
   createMemoryOrderRequests,
   createMemoryOrders,
   createMemorySupply,
+  inMemory,
   type RandomBytes,
 } from "../backoffice/memory.ts";
 import { createMemoryPurchasePatterns } from "../backoffice/patterns.ts";
@@ -147,7 +148,7 @@ export function countingBytes(): RandomBytes {
 export const COUNT_DAY = new Date("2026-12-15T09:30:00Z");
 
 export function createDeps(): AgentDeps {
-  return {
+  return inMemory({
     inventory: createMemoryInventory(PRODUCTS, STOCK, () => COUNT_DAY),
     customers: createMemoryCustomers(CUSTOMERS),
     orders: createMemoryOrders(ORDERS),
@@ -155,5 +156,5 @@ export function createDeps(): AgentDeps {
     patterns: createMemoryPurchasePatterns([...ORDERS, ...ORDER_ARCHIVE], { minCustomers: 2 }),
     supply: createMemorySupply(SUPPLY),
     orderRequests: createMemoryOrderRequests(countingBytes()),
-  };
+  });
 }

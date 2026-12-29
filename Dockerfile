@@ -10,7 +10,7 @@ RUN mkdir /app /data && chown node:node /app /data
 USER node
 WORKDIR /app
 COPY --chown=node:node . .
-RUN bun install --frozen-lockfile
+RUN bun install --frozen-lockfile && rm -rf node_modules/.bun/@embedded-postgres*
 # One after another: together the three Next.js builds need more memory than Docker often has.
 RUN for app in hub pc-builder parcel-analysis northdesk-sales-assistant writing-assistant; do bun run --cwd apps/$app build || exit 1; done
 RUN for app in auth hub northdesk-sales-assistant parcel-analysis; do ln -s /data/$app apps/$app/.local; done

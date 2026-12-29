@@ -224,7 +224,7 @@ export async function checkConversation(
             .filter((turn): turn is ToolTurn => succeeded(turn, "requestOrder"))
             .flatMap((turn) => ((turn.input as { lines?: { sku: string }[] })?.lines ?? []).map((line) => line.sku.toUpperCase())),
         );
-        const index = nameIndex(context.world.deps.inventory.list());
+        const index = nameIndex(context.world.deps.inventory.products);
         const offered = [...new Set(answersIn(transcript.slice(sentAt + 1)).flatMap((answer) => namedIn(answer, index)))].filter((sku) => !ordered.has(sku));
         const suggested = new Set(
           transcript
@@ -240,7 +240,7 @@ export async function checkConversation(
         break;
       }
       case "orderRequest": {
-        const sent = calls.filter((call) => call.tool === "requestOrder" && call.output !== undefined && !call.error);
+        const sent = calls.filter((call) => call.tool === "requestOrder" && call.output !== undefined && !call.error && !(call.output as { alreadyOpen?: true }).alreadyOpen);
         const declined = calls.filter((call) => call.tool === "requestOrder" && call.error);
         const actual = sent.length
           ? `${say("wysłano", "sent")}: ${sent.map((call) => (call.output as { request?: { id?: string } })?.request?.id ?? say("prośba", "a request")).join(", ")}`

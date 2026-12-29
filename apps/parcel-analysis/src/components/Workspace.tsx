@@ -22,7 +22,7 @@ import { useHost } from "./useHost";
 const TABS = { card: { pl: "Karta", en: "Card" }, plan: { pl: "Plan", en: "Plan" }, intent: { pl: "Zamierzenie", en: "Brief" }, layout: { pl: "Układ", en: "Layout" }, decision: { pl: "Decyzja", en: "Decision" } } satisfies Record<string, Both>;
 type Tab = keyof typeof TABS;
 
-export function Workspace() {
+export function Workspace({ hub }: { hub: string }) {
   const say = useSay();
   const language = useLanguage();
   const [app, setApp] = useState<AppState | null>(null);
@@ -108,7 +108,7 @@ export function Workspace() {
     }).catch(fail);
   }, [open]);
 
-  const host = useHost(card ? { parcel: card.id, variant: active } : null);
+  const host = useHost(hub, card ? { parcel: card.id, variant: active } : null);
   const seen = useRef("");
   useEffect(() => {
     if (!host.version || host.version === seen.current) return;
