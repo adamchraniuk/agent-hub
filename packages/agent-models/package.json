@@ -6,11 +6,9 @@
   "license": "MIT",
   "type": "module",
   "exports": {
-    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" }
+    ".": "./src/index.ts"
   },
-  "files": ["dist"],
   "scripts": {
-    "build": "rm -rf dist && tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "bun --no-env-file test src",
     "try": "bun scripts/try.ts"

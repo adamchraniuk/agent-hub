@@ -15,7 +15,7 @@
     "eval:commands": "bun evals/commands.ts"
   },
   "dependencies": {
-    "agent-models": "github:adamchraniuk/agent-models#v0.1.0",
+    "agent-models": "workspace:*",
     "ai": "7",
     "next": "16.5.3",
     "react": "^19.3.1",

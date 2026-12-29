@@ -1,13 +1,9 @@
 {
-  "name": "ai-call-assistant",
+  "name": "northdesk",
   "private": true,
   "license": "MIT",
-  "workspaces": [
-    "api",
-    "web"
-  ],
   "scripts": {
-    "dev": "bun run --filter '*' dev",
+    "dev": "bun run --filter northdesk-api --filter northdesk-web dev",
     "test": "bun test",
     "generate-data": "bun scripts/generate-data.ts",
     "tool": "bun --no-env-file scripts/tool.ts",
@@ -17,7 +13,8 @@
     "scenarios:import": "bun --no-env-file api/src/scenarios/cli.ts import",
     "scenarios:export": "bun --no-env-file api/src/scenarios/cli.ts export",
     "eval:rules": "bun --env-file=.env api/src/eval/rules.ts",
-    "typecheck": "bun run --filter '*' typecheck"
+    "typecheck": "bun run --filter northdesk-api --filter northdesk-web typecheck",
+    "build": "bun run --filter northdesk-web build"
   },
   "devDependencies": {
     "@types/bun": "^1.3.0",

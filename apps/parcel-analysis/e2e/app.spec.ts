@@ -336,8 +336,10 @@ test("in a frame the chosen plot goes to the host, which opens it", async ({ pag
   await new Promise<void>((done) => host.listen(3023, "127.0.0.1", done));
   await page.goto("http://127.0.0.1:3023/");
   const editor = page.frameLocator("iframe");
-  await editor.getByTestId("map").click({ position: { x: 300, y: 200 } });
-  await editor.getByRole("button", { name: "Analizuj tę działkę" }).click();
+  await expect(async () => {
+    await editor.getByTestId("map").click({ position: { x: 300, y: 200 } });
+    await editor.getByRole("button", { name: "Analizuj tę działkę" }).click({ timeout: 1000 });
+  }).toPass();
   await expect.poll(() => page.evaluate(() => (window as unknown as { heard: unknown[] }).heard.at(-1))).toEqual({ type: "pick", parcel: NARROW });
   host.close();
 });

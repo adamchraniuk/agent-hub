@@ -2,7 +2,7 @@
 
 One `MODEL` setting for an AI agent. It runs on the Claude Code login on your computer, or on an API key. The rest of the agent does not know the difference.
 
-Used by [agent-hub](https://github.com/adamchraniuk/agent-hub), [pc-builder](https://github.com/adamchraniuk/pc-builder), [parcel-analysis](https://github.com/adamchraniuk/parcel-analysis) and [writing-assistant](https://github.com/adamchraniuk/writing-assistant). Before this package each of them had its own copy.
+The hub and the agents in this repository share it, except Northdesk, whose assistant needs tools and has its own version.
 
 | `MODEL` | Who pays | What you need |
 |---|---|---|
@@ -13,14 +13,6 @@ Used by [agent-hub](https://github.com/adamchraniuk/agent-hub), [pc-builder](htt
 | `xai:<model>` | API account | `XAI_API_KEY` |
 
 The subscription option is for your own local work and counts towards the limits of your plan. An app that serves other people needs an API key.
-
-## Install
-
-It is not on npm. Take it from GitHub, at a tag:
-
-```sh
-bun add github:adamchraniuk/agent-models#v0.1.0 ai zod
-```
 
 ## Use
 
@@ -66,10 +58,9 @@ Every message is safe to show to a user. Details from the provider stay in `caus
 ```sh
 bun install
 bun run test
-bun run build                  # writes dist/, which is in git: Bun does not build a dependency from GitHub
 bun run try claude-code:haiku  # one real question
 ```
 
 ## License
 
-[MIT](LICENSE)
+[MIT](../../LICENSE)

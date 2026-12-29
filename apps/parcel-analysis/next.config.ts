@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const config: NextConfig = {
+  transpilePackages: ["agent-models"],
   serverExternalPackages: ["pdfkit", "unpdf"],
   devIndicators: false,
   // Agent Hub shows the editor in a frame. No page from outside this computer may.

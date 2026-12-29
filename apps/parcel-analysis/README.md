@@ -6,13 +6,15 @@ Demo plots, data sources with their traps, and the legal rules: [docs/data-and-r
 
 ## Run
 
+In this folder:
+
 ```sh
 bun install
 cp .env.example .env      # choose a model, see below
 bun run dev               # http://127.0.0.1:3020
 ```
 
-`MODEL=claude-code:opus`, the default, uses the Claude Code login on this computer. It needs no key, counts towards the limits of your subscription, and is only for your own local work: an app that serves other people needs an API key. `anthropic:<model>`, `google:<model>`, `openai:<model>` and `xai:<model>` use the key of that provider. The setting comes from [agent-models](https://github.com/adamchraniuk/agent-models), which all the agents share.
+`MODEL=claude-code:opus`, the default, uses the Claude Code login on this computer. It needs no key, counts towards the limits of your subscription, and is only for your own local work: an app that serves other people needs an API key. `anthropic:<model>`, `google:<model>`, `openai:<model>` and `xai:<model>` use the key of that provider. The setting comes from [agent-models](../../packages/agent-models), shared with the other apps of this repository.
 
 `MODEL=fake:demo` needs no key. It answers from saved files, only for the four demo parcels, and the app shows that it is a test model.
 
@@ -68,7 +70,7 @@ A rule passes only when its data is there. When a source did not answer, or the 
 
 ## Use from Agent Hub
 
-[Agent Hub](https://github.com/adamchraniuk/agent-hub), a separate app on the same computer, uses this agent in its chat. This app works without it.
+[Agent Hub](../../README.md) uses this agent in its chat. This app works without it.
 
 - `GET /api/agent`: name, model state, graph of the agent and the address of the editor.
 - `POST /api/agent/chat` with `{ text, last, selected, skills }`: one answer as an AI SDK UI message stream. `data-step` parts come while the work goes on.
@@ -93,4 +95,4 @@ A model reads what a message asks for (`COMMAND_MODEL`). Words sent by buttons a
 
 ## License
 
-Code: [MIT](LICENSE). The files in `fixtures/` come from public registers (GUGiK, the planning register and the city of Białystok) and keep the terms of their sources.
+Code: [MIT](../../LICENSE). The files in `fixtures/` come from public registers (GUGiK, the planning register and the city of Białystok) and keep the terms of their sources.

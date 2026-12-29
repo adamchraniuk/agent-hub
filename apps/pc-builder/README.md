@@ -24,6 +24,8 @@ Latest evaluation: [15 descriptions on Claude Haiku](evals/results.md), one run 
 
 You need [Bun](https://bun.sh).
 
+In this folder:
+
 ```sh
 bun install
 cp .env.example .env   # choose a model, see below
@@ -39,7 +41,7 @@ bun run dev            # http://127.0.0.1:3030
 | xAI | `xai:<model id>` | `XAI_API_KEY` |
 | No model | `fake:demo` | nothing; answers come from saved rules |
 
-The subscription option is for your own local use and counts towards your plan's limits. An app that serves other people needs an API key. The setting comes from [agent-models](https://github.com/adamchraniuk/agent-models), which all the agents share.
+The subscription option is for your own local use and counts towards your plan's limits. An app that serves other people needs an API key. The setting comes from [agent-models](../../packages/agent-models), shared with the other apps of this repository.
 
 ## Prices and specifications
 
@@ -62,7 +64,7 @@ Sources and licences: [NOTICE.md](NOTICE.md).
 
 ## Use from another app
 
-[Agent Hub](https://github.com/adamchraniuk/agent-hub), a separate app on the same computer, talks to this agent through two addresses. This app works without it.
+[Agent Hub](../../README.md) talks to this agent through two addresses. This app works without it.
 
 - `GET /api/agent`: name, model state, the graph of the architecture page and a recorded run.
 - `POST /api/agent/chat` with `{ text, last, selected, skills }`: one answer as an AI SDK UI message stream. `data-step` parts come while the work goes on, `data-pcBuilds` holds ready cards, and `last` is that same data sent back with the next message, because this app saves nothing.
@@ -81,4 +83,4 @@ bun run eval:commands              # real model: what 13 chat messages mean, eac
 
 ## License
 
-Code: [MIT](LICENSE). Data in `catalog/`: see [NOTICE.md](NOTICE.md).
+Code: [MIT](../../LICENSE). Data in `catalog/`: see [NOTICE.md](NOTICE.md).

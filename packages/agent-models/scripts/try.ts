@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DEFAULT_MODEL, resolveCall } from "../src/index.js";
+import { DEFAULT_MODEL, resolveCall } from "../src/index";
 
 const spec = process.argv[2] ?? DEFAULT_MODEL;
 const call = resolveCall(spec, { env: process.env });

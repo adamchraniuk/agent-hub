@@ -1,5 +1,5 @@
 {
-  "name": "agent-hub",
+  "name": "hub",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -14,7 +14,7 @@
     "eval:hub": "bun evals/hub.ts"
   },
   "dependencies": {
-    "agent-models": "github:adamchraniuk/agent-models#v0.1.0",
+    "agent-models": "workspace:*",
     "ai": "7.1.20",
     "bullmq": "6.9.3",
     "ioredis": "5.11.1",

@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 import { APICallError, type LanguageModel } from "ai";
 import { z } from "zod";
-import { type ClaudeCodeProblem, MESSAGES } from "./messages.js";
+import { type ClaudeCodeProblem, MESSAGES } from "./messages";
 
 type Model = Extract<LanguageModel, { specificationVersion: "v4" }>;
 type CallOptions = Parameters<Model["doGenerate"]>[0];

@@ -6,6 +6,8 @@ A demo: a Chrome extension takes the text you select on any page and sends it to
 
 ## Run
 
+In this folder:
+
 ```sh
 bun install
 cp .env.example .env      # choose a model, see below
@@ -20,7 +22,7 @@ bun run eval:commands     # what 11 chat messages ask for, each twice
 bun run eval --rpm 12     # paced, for free API tiers (Gemini free tier allows 15 requests a minute)
 ```
 
-`TRANSLATE_MODEL=claude-code:haiku`, the default, uses the Claude Code login on this computer instead of an API key. It counts towards the limits of your subscription, and is only for your own local work: an app that serves other people needs an API key. `anthropic:<model>`, `google:<model>`, `openai:<model>` and `xai:<model>` use the key of that provider. The setting comes from [agent-models](https://github.com/adamchraniuk/agent-models), which all the agents share. The evals take the same values: `bun run eval --model claude-code:opus`.
+`TRANSLATE_MODEL=claude-code:haiku`, the default, uses the Claude Code login on this computer instead of an API key. It counts towards the limits of your subscription, and is only for your own local work: an app that serves other people needs an API key. `anthropic:<model>`, `google:<model>`, `openai:<model>` and `xai:<model>` use the key of that provider. The setting comes from [agent-models](../../packages/agent-models), shared with the other apps of this repository. The evals take the same values: `bun run eval --model claude-code:opus`.
 
 Load the extension: open `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and select the `extension/` folder. Copy the extension id into `EXTENSION_ID` in `.env` and restart the server; from then on the server answers only that extension.
 
@@ -54,7 +56,7 @@ right-click ─► service worker ─► injects content script into the frame w
 
 ## Use from Agent Hub
 
-[Agent Hub](https://github.com/adamchraniuk/agent-hub), a separate app on the same computer, uses this agent in its chat. The extension works without it.
+[Agent Hub](../../README.md) uses this agent in its chat. The extension works without it.
 
 - `GET /api/agent`: name, model state and the graph of the agent.
 - `POST /api/agent/chat` with `{ text, last }`: one answer as an AI SDK UI message stream, with a `data-text` card.
@@ -73,4 +75,4 @@ A model finds which words of a message are the request. Code cuts them off, so t
 
 ## License
 
-[MIT](LICENSE)
+[MIT](../../LICENSE)

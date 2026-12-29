@@ -1,0 +1,30 @@
+name: CI
+
+# No secrets and no model calls: runs on a real model use paid quota, so they stay out.
+on:
+  push:
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    env:
+      REDISMS_SYSTEM_BINARY: /usr/bin/redis-server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - run: sudo apt-get update && sudo apt-get install -y redis-server && sudo systemctl stop redis-server
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - run: bun run typecheck
+      - run: bun run test
+      - name: Northdesk scenario tools
+        run: bun run scenarios
+        working-directory: apps/northdesk-sales-assistant
+        env:
+          SCENARIOS_DB_PATH: ":memory:"
+      - name: Northdesk sample conversations are up to date
+        run: bun run build-pl-samples -- --check
+        working-directory: apps/northdesk-sales-assistant

@@ -1,10 +1,8 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
-import { join } from "node:path";
+import { describe, expect, test } from "bun:test";
 import { MockLanguageModelV4 } from "ai/test";
 import { z } from "zod";
-import { passedEnv } from "./claudeCode.js";
-import { claudeCodeModel, modelCall, ModelFailure, ModelUnavailable, ProviderFailure, PROVIDERS, resolveModel, type RunClaude } from "./index.js";
+import { passedEnv } from "./claudeCode";
+import { claudeCodeModel, modelCall, ModelFailure, ModelUnavailable, ProviderFailure, PROVIDERS, resolveModel, type RunClaude } from "./index";
 
 const schema = z.object({ area: z.number() });
 const usage = { input_tokens: 2, output_tokens: 5, cache_creation_input_tokens: 10, cache_read_input_tokens: 3 };
@@ -84,18 +82,4 @@ test("an API error is a provider failure, and its details stay in the cause", as
   expect(error).toBeInstanceOf(ProviderFailure);
   expect((error as Error).message).not.toContain("sk-123");
   expect(((error as Error).cause as Error).message).toContain("sk-123");
-});
-
-describe("dist", () => {
-  const root = join(import.meta.dir, "..");
-  let fresh = "";
-  beforeAll(async () => { fresh = await mkdtemp(join(root, "node_modules", ".dist-")); });
-  afterAll(() => rm(fresh, { recursive: true }));
-  test("holds the current source", async () => {
-    const built = Bun.spawnSync(["bunx", "tsc", "-p", "tsconfig.build.json", "--outDir", fresh], { cwd: root });
-    expect(built.exitCode).toBe(0);
-    const files = (await readdir(fresh)).sort();
-    expect((await readdir(join(root, "dist"))).sort()).toEqual(files);
-    for (const file of files) expect(await readFile(join(root, "dist", file), "utf8")).toBe(await readFile(join(fresh, file), "utf8"));
-  }, 30_000);
 });

@@ -3,8 +3,8 @@ import { createGoogle } from "@ai-sdk/google";
 import { createOpenAI } from "@ai-sdk/openai";
 import { createXai } from "@ai-sdk/xai";
 import type { LanguageModel } from "ai";
-import { claudeCodeModel } from "./claudeCode.js";
-import { type Language, MESSAGES } from "./messages.js";
+import { claudeCodeModel } from "./claudeCode";
+import { type Language, MESSAGES } from "./messages";
 
 const CLAUDE_CODE = "claude-code";
 export const DEFAULT_MODEL = "claude-code:haiku";

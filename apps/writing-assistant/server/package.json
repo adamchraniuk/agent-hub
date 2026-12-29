@@ -6,7 +6,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "agent-models": "github:adamchraniuk/agent-models#v0.1.0",
+    "agent-models": "workspace:*",
     "ai": "^7.0.0",
     "zod": "^4.0.0"
   }

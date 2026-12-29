@@ -1,8 +1,8 @@
 import { generateText, type LanguageModel, NoObjectGeneratedError, Output } from "ai";
 import type { z } from "zod";
-import { claudeCodeProblem } from "./claudeCode.js";
-import { type Language, MESSAGES } from "./messages.js";
-import { type ResolveOptions, resolveModel } from "./models.js";
+import { claudeCodeProblem } from "./claudeCode";
+import { type Language, MESSAGES } from "./messages";
+import { type ResolveOptions, resolveModel } from "./models";
 
 const API_TIMEOUT_MS = 120_000;
 

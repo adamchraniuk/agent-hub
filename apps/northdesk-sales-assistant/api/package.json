@@ -1,5 +1,5 @@
 {
-  "name": "ai-call-assistant-api",
+  "name": "northdesk-api",
   "private": true,
   "type": "module",
   "scripts": {

@@ -1,0 +1,21 @@
+{
+  "name": "agent-hub",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*",
+    "apps/writing-assistant/server",
+    "apps/writing-assistant/extension",
+    "apps/northdesk-sales-assistant/api",
+    "apps/northdesk-sales-assistant/web"
+  ],
+  "scripts": {
+    "start": "bun run --cwd apps/hub start",
+    "dev": "bun run --cwd apps/hub dev",
+    "build": "bun run --filter './apps/*' build",
+    "test": "bun run --filter './apps/*' --filter './packages/*' test",
+    "typecheck": "bun run --filter './apps/*' --filter './packages/*' typecheck"
+  }
+}

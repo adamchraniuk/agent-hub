@@ -30,6 +30,8 @@ Latest full run: **200 of 206 plays passed** on Claude Haiku, two plays per scen
 
 You need [Bun](https://bun.sh).
 
+In this folder:
+
 ```sh
 bun install
 cp .env.example .env   # choose a model, see below
@@ -68,4 +70,4 @@ Stack: Bun, TypeScript, NestJS, Vercel AI SDK, Vue 3, SQLite.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](../../LICENSE)

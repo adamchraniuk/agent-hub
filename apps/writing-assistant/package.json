@@ -1,7 +1,6 @@
 {
   "name": "writing-assistant",
   "private": true,
-  "workspaces": ["server", "extension"],
   "scripts": {
     "dev": "bun --env-file=.env --watch server/src/server.ts",
     "start": "bun --env-file=.env server/src/server.ts",
@@ -11,11 +10,12 @@
     "eval:correct": "bun --env-file=.env evals/correct.ts",
     "eval:commands": "bun --env-file=.env evals/commands.ts",
     "e2e": "bun run build:extension && bun e2e/run.ts",
-    "typecheck": "bun run --filter '*' typecheck"
+    "typecheck": "bun run --filter writing-assistant-server --filter writing-assistant-extension typecheck",
+    "build": "bun run build:extension"
   },
   "devDependencies": {
     "@types/bun": "^1.3.0",
-    "playwright": "1.55.0",
+    "playwright": "1.66.1",
     "typescript": "~5.9.0"
   }
 }
