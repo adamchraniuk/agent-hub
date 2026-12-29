@@ -9,6 +9,7 @@ Every request carries `Authorization: Bearer <token>` with the person for whom t
 `{ protocol: 1, model: { ready, name, message }, skills, graph, example }`
 
 - `skills: true` says that the agent accepts skills. Without it the hub does not send them.
+- The hub sends `accept-language: pl` or `en` with each request. Statuses, steps, labels of cards and errors come back in this language. The answer itself is in the language of the message.
 - The hub draws the graph, but the agent describes it, so a change in the agent needs no change in the hub. The format is `AgentGraph` from [agent-graph](../../../packages/agent-graph), and its texts are in English.
 
 ## `POST /api/agent/chat`

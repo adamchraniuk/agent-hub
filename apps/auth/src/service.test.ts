@@ -203,3 +203,11 @@ test("guests from before the visits were written down keep their session", () =>
   new GuestVisits(db).sweep();
   expect(db.query("SELECT id FROM user").all()).toEqual([{ id: "here" }]);
 });
+
+test("pages and errors speak the chosen language, also after the body of a request was read", async () => {
+  const text = async (headers: Record<string, string>) => (await request("/login", { headers })).text();
+  expect(await text({ "accept-language": "en-GB" })).toContain("<h1>Sign in</h1>");
+  expect(await text({ "accept-language": "en-GB", cookie: "agent-hub.language=pl" })).toContain("<h1>Zaloguj się</h1>");
+  const wrong = await request("/api/identity/act-for", { json: { id: "x" }, headers: { "x-service-key": "no", "accept-language": "en" } });
+  expect(await wrong.json()).toEqual({ error: "Wrong service key." });
+});

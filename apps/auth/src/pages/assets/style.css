@@ -36,3 +36,8 @@ th, td { padding: .5rem .6rem .5rem 0; text-align: left; border-bottom: 1px soli
 th small { display: block; font-weight: 400; color: var(--muted); }
 td form { align-items: end; flex-wrap: nowrap; }
 td label { font-size: .8rem; color: var(--muted); }
+.languages { display: inline-flex; margin-left: .5rem; }
+.languages button { padding: .1rem .5rem; border-radius: 0; font-size: .78rem; }
+.languages button:first-child { border-radius: 6px 0 0 6px; }
+.languages button:last-child { margin-left: -1px; border-radius: 0 6px 6px 0; }
+.languages [aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }

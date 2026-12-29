@@ -23,3 +23,17 @@ test("the browser's language counts first, then the choice of the person, on eve
   await page.goto("/runs");
   await expect(page.getByRole("heading", { name: "Przebiegi" })).toBeVisible();
 });
+
+test("the login speaks the same language, and a choice made there counts in the hub", async ({ page }) => {
+  await page.context().clearCookies();
+  await page.goto("/");
+  await page.getByRole("link", { name: "Sign in" }).click();
+  await page.getByLabel("E-mail").fill("nobody@example.com");
+  await page.getByLabel("Password").fill("a wrong password");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("alert")).toHaveText("The e-mail or the password is wrong.");
+  await page.getByRole("button", { name: "Polski" }).click();
+  await expect(page.getByRole("heading", { name: "Zaloguj się" })).toBeVisible();
+  await page.goto("/");
+  await expect(page.getByText("Rozmawiasz jako gość.")).toBeVisible();
+});

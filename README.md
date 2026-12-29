@@ -24,6 +24,7 @@ apps/parcel-analysis            Next.js
 apps/writing-assistant          a server and a Chrome extension
 packages/auth-client            how each app asks who sends a request
 packages/agent-graph            how a graph is described, drawn and replayed, in React and Vue
+packages/language               Polish or English, chosen once for every app
 packages/agent-models           one MODEL setting for all: Claude Code login or an API key
 ```
 
@@ -82,6 +83,10 @@ flowchart LR
 ```
 
 The agents' own pages and the Chrome extension work for accounts. Guests reach the agents only through the hub. Northdesk's back office is for admins.
+
+## Languages
+
+The pages, statuses, errors and names of steps are in Polish or English. The buttons PL and EN are in the hub's menu and on the login page, and one choice works in every app. Until somebody chooses, the browser's language counts. An agent answers in the language of the message. Texts inside graphs are always in English. New texts are written in both languages with [language](packages/language).
 
 ## How a task goes
 
