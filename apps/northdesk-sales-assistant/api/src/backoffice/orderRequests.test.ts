@@ -261,7 +261,7 @@ describe("staff routes", () => {
       new Date(),
     );
     const now = () => new Date("2026-12-15T12:00:00Z");
-    const app = openApp(new Map<symbol, unknown>([[BACKOFFICE, { ...createDeps(), inventory, orderRequests }], [CLOCK, now]]));
+    const app = openApp(new Map<symbol, unknown>([[BACKOFFICE, { ...createDeps(), inventory, orderRequests }], [CLOCK, now]]), [], "en");
     const call = async (method: string, path: string, body?: unknown) => {
       const { status, body: json } = await (await app).send<any>(method, path, body);
       return { status, json };

@@ -1,7 +1,8 @@
 import { generateText, Output, type LanguageModel } from "ai";
+import { spoken } from "language";
 import { z } from "zod";
 import { applyChanges } from "../../../shared/changes.ts";
-import type { Change, CorrectResult, TextRequest } from "../../../shared/types.ts";
+import type { Change, CorrectResult, Language, TextRequest } from "../../../shared/types.ts";
 import { checkCorrection } from "./checks.ts";
 import { wordDiff, type Hunk } from "./diff.ts";
 import { correctPrompt, type Glossary, type Rules } from "./prompt.ts";
@@ -25,17 +26,19 @@ export type CorrectOptions = {
   model: LanguageModel;
   rules: Rules;
   request: TextRequest;
+  /** The language of the reasons and notes, by default that of the screen. */
+  notesIn?: Language;
   timeoutMs?: number;
   /** Ends the work earlier, for example when the user stops it. */
   signal?: AbortSignal;
 };
 
-export async function correct({ model, rules, request, timeoutMs, signal }: CorrectOptions): Promise<CorrectResult> {
+export async function correct({ model, rules, request, notesIn = spoken(), timeoutMs, signal }: CorrectOptions): Promise<CorrectResult> {
   const timeout = AbortSignal.timeout(timeoutMs ?? MODEL_TIMEOUT_MS);
   const { output } = await generateText({
     model,
     system: rules.correctSystem,
-    prompt: correctPrompt(request),
+    prompt: correctPrompt(request, notesIn),
     output: Output.object({ schema: outputSchema }),
     abortSignal: signal ? AbortSignal.any([signal, timeout]) : timeout,
   });

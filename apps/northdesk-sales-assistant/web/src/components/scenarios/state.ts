@@ -1,3 +1,4 @@
+import { say } from "language";
 import { reactive } from "vue";
 import type { Names } from "../../../../api/src/scenarios/describe.ts";
 import type {
@@ -8,6 +9,7 @@ import type {
   ScenarioSummary,
 } from "../../../../api/src/scenarios/types.ts";
 import { api } from "../../api.ts";
+import { productName } from "../../localFormat.ts";
 
 export const scenarios = reactive({
   config: undefined as ScenariosConfig | undefined,
@@ -39,8 +41,11 @@ export function loadScenarios() {
   });
 }
 
-export function names(): Names {
-  const products = new Map(scenarios.config?.products.map((item) => [item.sku.toUpperCase(), item.namePl]));
+/** Saved results name products in Polish, whatever language they were written in. */
+export const savedNames = () => names((item) => item.namePl);
+
+export function names(nameOf: (item: ScenariosConfig["products"][number]) => string = productName): Names {
+  const products = new Map(scenarios.config?.products.map((item) => [item.sku.toUpperCase(), nameOf(item)]));
   const customers = new Map(scenarios.config?.customers.map((item) => [item.id.toUpperCase(), item.company]));
   return {
     product: (sku) => products.get(sku.trim().toUpperCase()),
@@ -49,22 +54,24 @@ export function names(): Names {
 }
 
 export const STATUS_LABELS: Record<ScenarioStatus, string> = {
-  proposed: "Proposed",
-  reviewed: "Reviewed",
-  disputed: "Disputed",
+  proposed: say("Proponowany", "Proposed"),
+  reviewed: say("Zatwierdzony", "Reviewed"),
+  disputed: say("Zakwestionowany", "Disputed"),
 };
 
 export const MODE_LABELS: Record<RunMode, string> = {
-  tools: "Tool checks",
+  tools: say("Sprawdzenia narzędzi", "Tool checks"),
   model: "Model",
-  transcript: "Transcript",
+  transcript: say("Zapis rozmowy", "Transcript"),
 };
 
+export const playedByName = (playedBy: string) => (playedBy === "deterministic tools" ? say("same narzędzia", playedBy) : playedBy);
+
 export const RUN_LABELS: Record<RunStatus, string> = {
-  pass: "pass",
-  fail: "fail",
-  "not run": "not run",
-  "no checks": "nothing to check",
+  pass: say("zaliczone", "pass"),
+  fail: say("niezaliczone", "fail"),
+  "not run": say("nie uruchomiono", "not run"),
+  "no checks": say("brak sprawdzeń", "nothing to check"),
 };
 
 export function fold(text: string): string {

@@ -7,39 +7,39 @@
    "wrong": [],
    "budget": 12000,
    "prices": [
-    11859,
-    11809
+    11959,
+    11959
    ],
    "good": 2,
-   "corrections": 0,
+   "corrections": 1,
    "cheapest": null,
-   "seconds": 45
+   "seconds": 49
   },
   {
    "text": "gierki na monitorze full hd, max 9 tys",
    "wrong": [],
    "budget": 9000,
    "prices": [
-    8959,
-    8959
+    8609,
+    8909
    ],
    "good": 2,
    "corrections": 0,
    "cheapest": null,
-   "seconds": 58
+   "seconds": 65
   },
   {
    "text": "Gram w 4K, budżet 20 000 zł, chcę dysk 2 TB.",
    "wrong": [],
    "budget": 20000,
    "prices": [
-    19641.31,
-    17057.96
+    19991.31,
+    19859
    ],
    "good": 2,
    "corrections": 0,
    "cheapest": null,
-   "seconds": 29
+   "seconds": 26
   },
   {
    "text": "Montaż wideo 4K z drona, budżet 18000 zł, przyda się Wi-Fi.",
@@ -47,20 +47,20 @@
    "budget": 18000,
    "prices": [
     17691.31,
-    17957.96
+    16491.31
    ],
    "good": 2,
    "corrections": 0,
    "cheapest": null,
-   "seconds": 58
+   "seconds": 41
   },
   {
    "text": "Blender i Photoshop, 64 GB pamięci, do 20 tys. zł",
    "wrong": [],
    "budget": 20000,
    "prices": [
-    19941.31,
-    19441.31
+    19941,
+    19157.96
    ],
    "good": 2,
    "corrections": 0,
@@ -72,13 +72,13 @@
    "wrong": [],
    "budget": 5000,
    "prices": [
-    4809,
+    4841,
     4859
    ],
    "good": 2,
    "corrections": 0,
    "cheapest": null,
-   "seconds": 38
+   "seconds": 44
   },
   {
    "text": "Do nauki i Worda, jak najtaniej, najwyżej 4500 zł",
@@ -86,64 +86,64 @@
    "budget": 4500,
    "prices": [
     4459,
-    4500
+    4359
    ],
    "good": 2,
-   "corrections": 1,
+   "corrections": 0,
    "cheapest": null,
-   "seconds": 48
+   "seconds": 32
   },
   {
    "text": "Programuję w Pythonie i trzymam 50 kart w przeglądarce, 6500 zł, cicho i z Wi-Fi",
    "wrong": [],
    "budget": 6500,
    "prices": [
-    6409,
-    6409
+    6491,
+    6309
    ],
    "good": 2,
    "corrections": 0,
    "cheapest": null,
-   "seconds": 40
+   "seconds": 38
   },
   {
    "text": "Mam już obudowę Corsair 4000D i dysk Samsung 980 Pro 1TB. Reszta do gier w 1440p, 11000 zł.",
    "wrong": [],
    "budget": 11000,
    "prices": [
-    10741,
-    10909
+    10791,
+    10809
    ],
    "good": 2,
    "corrections": 0,
    "cheapest": null,
-   "seconds": 43
+   "seconds": 46
   },
   {
    "text": "Zostaje mi karta RTX 3080 i zasilacz 850 W, chcę wymienić całą resztę za 7000 zł, gram w 1440p.",
    "wrong": [],
    "budget": 7000,
    "prices": [
-    6959,
-    6909
+    6741,
+    6959
    ],
    "good": 2,
    "corrections": 0,
    "cheapest": null,
-   "seconds": 31
+   "seconds": 35
   },
   {
    "text": "Mały komputer do salonu do gier w 1080p, 10000 zł, Wi-Fi.",
    "wrong": [],
    "budget": 10000,
    "prices": [
-    9955.99,
-    9559
+    9959,
+    9509
    ],
    "good": 2,
    "corrections": 0,
    "cheapest": null,
-   "seconds": 76
+   "seconds": 41
   },
   {
    "text": "Gry w 4K na ultra, mam 3000 zł.",
@@ -170,8 +170,8 @@
    "wrong": [],
    "budget": null,
    "prices": [
-    19059,
-    13909
+    19341.31,
+    12709
    ],
    "good": 2,
    "corrections": 0,
@@ -183,13 +183,26 @@
    "wrong": [],
    "budget": 9000,
    "prices": [
-    8555.99,
-    8909
+    8955.99,
+    8959
+   ],
+   "good": 2,
+   "corrections": 1,
+   "cheapest": null,
+   "seconds": 77
+  },
+  {
+   "text": "A quiet gaming PC for 1440p, up to 9k. I already have an SSD.",
+   "wrong": [],
+   "budget": 9000,
+   "prices": [
+    8959,
+    8709
    ],
    "good": 2,
    "corrections": 0,
    "cheapest": null,
-   "seconds": 66
+   "seconds": 60
   }
  ]
 }

@@ -23,5 +23,8 @@
   {"id": "pl-clean-names", "text": "Agnieszka Wiśniewska pokaże nam Intrano Tasks w Krakowie.", "clean": true},
   {"id": "en-clean", "text": "The office will be closed on Friday.", "clean": true},
   {"id": "en-clean-url", "text": "Read the full policy at https://example.com/policy?id=42 before 5 PM.", "clean": true},
-  {"id": "other-german", "text": "Guten Morgen, das Büro ist am Freitag geschlosen.", "unsupported": true}
+  {"id": "other-german", "text": "Guten Morgen, das Büro ist am Freitag geschlosen.", "unsupported": true},
+  {"id": "pl-reasons-in-english", "text": "Wiem że biuro bedzie otwrte od poniedziałku.", "notesIn": "en", "mustContain": ["Wiem, że", "będzie", "otwarte"]},
+  {"id": "pl-agreement-in-english", "text": "Zespół przygotowali nowe materiały na jutrzejsze spotkanie.", "notesIn": "en", "mustContain": ["przygotował "]},
+  {"id": "en-reasons-in-polish", "text": "The new rules applies to everyone who recieve the documents.", "notesIn": "pl", "mustContain": ["apply", "receive"]}
 ]

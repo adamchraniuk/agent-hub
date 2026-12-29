@@ -1,0 +1,8 @@
+{
+  "description": {
+    "message": "Corrects the selected text or translates it between Polish and English through the local writing-assistant server."
+  },
+  "button": {
+    "message": "Writing Assistant: turn the button next to a selection on or off"
+  }
+}

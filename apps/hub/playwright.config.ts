@@ -13,7 +13,7 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   expect: { timeout: 8_000 },
   reporter: "line",
-  use: { storageState: ADMIN_STATE, screenshot: "only-on-failure", trace: "retain-on-failure", baseURL: `http://127.0.0.1:${port}`, actionTimeout: 8_000, viewport: { width: 1440, height: 900 } },
+  use: { locale: "pl-PL", storageState: ADMIN_STATE, screenshot: "only-on-failure", trace: "retain-on-failure", baseURL: `http://127.0.0.1:${port}`, actionTimeout: 8_000, viewport: { width: 1440, height: 900 } },
   webServer: [
     { command: `bun src/testing/fakeAgents.ts ${agents}`, url: `http://127.0.0.1:${agents}/stats`, reuseExistingServer: false },
     {

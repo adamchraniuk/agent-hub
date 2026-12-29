@@ -14,7 +14,7 @@ function open(model?: ResolvedModel) {
   const store = createMemoryScenarioStore(loadSeedScenarios(), () => NOW);
   const values: Overrides = new Map<symbol, unknown>([[SCENARIO_STORE, store], [CLOCK, () => NOW]]);
   if (model) values.set(CHAT_MODEL, model);
-  const app = openApp(values);
+  const app = openApp(values, [], "en");
   const send = async <Body = unknown>(method: string, path: string, body?: unknown) =>
     (await app).send<Body>(method, path ? `scenarios/${path}` : "scenarios", body);
   return { deps: { store }, send };

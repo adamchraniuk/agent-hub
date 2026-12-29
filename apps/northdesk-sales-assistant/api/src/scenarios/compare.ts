@@ -1,4 +1,5 @@
 // Pure: no data or node imports, so the server, the CLI and the web can all use it.
+import { say } from "language";
 import type { Batch, BatchScenario, Comparison, ComparisonClass, ExpectationChange, ScenarioComparison } from "./types.ts";
 
 /** Fewer runs than this cannot show a regression or a fix: one failing run in one is "flaky" (unstable), not a regression. */
@@ -54,16 +55,16 @@ export function metaChanges(baseline: Batch, batch: Batch): string[] {
   const a = baseline.meta;
   const b = batch.meta;
   const changed: string[] = [];
-  if (a.promptHash !== b.promptHash) changed.push(`system prompt changed (${a.promptHash} → ${b.promptHash})`);
-  if (a.toolsHash !== b.toolsHash) changed.push(`tool definitions changed (${a.toolsHash} → ${b.toolsHash})`);
-  if (a.model !== b.model) changed.push(`model changed (${a.model} → ${b.model})`);
+  if (a.promptHash !== b.promptHash) changed.push(say(`zmienił się prompt systemowy (${a.promptHash} → ${b.promptHash})`, `system prompt changed (${a.promptHash} → ${b.promptHash})`));
+  if (a.toolsHash !== b.toolsHash) changed.push(say(`zmieniły się definicje narzędzi (${a.toolsHash} → ${b.toolsHash})`, `tool definitions changed (${a.toolsHash} → ${b.toolsHash})`));
+  if (a.model !== b.model) changed.push(say(`zmienił się model (${a.model} → ${b.model})`, `model changed (${a.model} → ${b.model})`));
   if (a.git.commit !== b.git.commit || a.git.dirty !== b.git.dirty) {
-    const show = (git: Batch["meta"]["git"]) => `${git.commit ?? "no git"}${git.dirty ? " with local changes" : ""}`;
-    changed.push(`code changed (${show(a.git)} → ${show(b.git)})`);
+    const show = (git: Batch["meta"]["git"]) => `${git.commit ?? say("bez gita", "no git")}${git.dirty ? say(" z lokalnymi zmianami", " with local changes") : ""}`;
+    changed.push(say(`zmienił się kod (${show(a.git)} → ${show(b.git)})`, `code changed (${show(a.git)} → ${show(b.git)})`));
   }
-  if (a.today.join(",") !== b.today.join(",")) changed.push(`scenario days changed (${a.today.join(", ")} → ${b.today.join(", ")})`);
-  if (a.repeat !== b.repeat) changed.push(`repeat changed (${a.repeat} → ${b.repeat})`);
-  if (a.scenarioSetHash !== b.scenarioSetHash) changed.push("the set of scenarios or their content changed");
+  if (a.today.join(",") !== b.today.join(",")) changed.push(say(`zmieniły się dni scenariuszy (${a.today.join(", ")} → ${b.today.join(", ")})`, `scenario days changed (${a.today.join(", ")} → ${b.today.join(", ")})`));
+  if (a.repeat !== b.repeat) changed.push(say(`zmieniła się liczba powtórzeń (${a.repeat} → ${b.repeat})`, `repeat changed (${a.repeat} → ${b.repeat})`));
+  if (a.scenarioSetHash !== b.scenarioSetHash) changed.push(say("zmienił się zestaw scenariuszy albo ich treść", "the set of scenarios or their content changed"));
   return changed;
 }
 

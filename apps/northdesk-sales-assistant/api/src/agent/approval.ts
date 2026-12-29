@@ -2,7 +2,7 @@ import type { ModelMessage } from "ai";
 import type { AgentTools, DeliveryAddress } from "../../../shared/types.ts";
 import { fold } from "../backoffice/catalogueText.ts";
 import { normalizeEmail, normalizeTaxId } from "../backoffice/identity.ts";
-import { postalCodeFitsCity, postalPrefixes } from "../backoffice/postalCodes.ts";
+import { polishCityWord, postalCodeFitsCity, postalPrefixes } from "../backoffice/postalCodes.ts";
 
 export type ApprovalStatus = "user-approval" | { type: "denied"; reason: string };
 export type ApprovalOptions = { toolCallId: string; messages: ModelMessage[] };
@@ -51,7 +51,7 @@ function joinedDigits(text: string): string {
 }
 
 function words(text: string): string[] {
-  return fold(text).split(/[^a-z0-9]+/).filter(Boolean);
+  return fold(text).split(/[^a-z0-9]+/).filter(Boolean).map(polishCityWord);
 }
 
 // Polish inflects names at the end ("Białystok" is "w Białymstoku", "Opole" is "w Opolu"), so a written word
@@ -65,7 +65,7 @@ function nameWritten(name: string, written: string[]): boolean {
   return wanted.length > 0 && wanted.every((word) => written.some((candidate) => candidate.startsWith(stemOf(word))));
 }
 
-const STREET_WORDS = new Set(["ulica", "aleja", "aleje", "osiedle", "plac", "rondo", "skwer"]);
+const STREET_WORDS = new Set(["ulica", "aleja", "aleje", "osiedle", "plac", "rondo", "skwer", "street", "avenue", "square", "road"]);
 
 function streetWritten(street: string, written: string[]): boolean {
   const named = words(street).filter((word) => /^[a-z]{4,}$/.test(word) && !STREET_WORDS.has(word));

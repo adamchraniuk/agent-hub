@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { say } from "language";
 import { onActivated, onMounted, ref } from "vue";
 import BatchesView from "./BatchesView.vue";
 import ScenarioDetail from "./ScenarioDetail.vue";
@@ -28,12 +29,12 @@ onActivated(loadScenarios);
 
 <template>
   <main class="scenarios-page">
-    <nav v-if="view.name === 'list' || view.name === 'batches'" class="subtabs" aria-label="Scenario areas">
+    <nav v-if="view.name === 'list' || view.name === 'batches'" class="subtabs" :aria-label="say('Obszary scenariuszy', 'Scenario areas')">
       <button type="button" :class="{ active: view.name === 'list' }" :aria-pressed="view.name === 'list'" @click="show({ name: 'list' })">
-        Scenarios
+        {{ say("Scenariusze", "Scenarios") }}
       </button>
       <button type="button" :class="{ active: view.name === 'batches' }" :aria-pressed="view.name === 'batches'" @click="show({ name: 'batches' })">
-        Model runs
+        {{ say("Przebiegi na modelu", "Model runs") }}
       </button>
     </nav>
     <p v-if="scenarios.error" class="error inline" role="alert">{{ scenarios.error }}</p>

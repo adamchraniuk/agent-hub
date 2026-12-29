@@ -1,19 +1,20 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { Identity } from "auth-client";
+import { type Both, inSpoken, say } from "language";
 import { z } from "zod";
-import { AGENT_IDS, AGENT_NAMES, type Skill, type SkillOwner, type SkillRow, type SkillView } from "../contract";
+import { AGENT_IDS, agentNames, type Skill, type SkillOwner, type SkillRow, type SkillView } from "../contract";
 import { Conflict, Forbidden, NotFound } from "../respond";
 
 /** The agents accept no more than this with one message. */
 export const MAX_ACTIVE = 10;
 export const MAX_CONTENT = 6000;
 
-const field = (name: string, max: number) => z.string().trim().min(1, `${name}: to pole jest puste.`).max(max, `${name}: najwyżej ${max} znaków.`);
+const field = (name: Both, max: number) => z.string().trim().min(1, { error: () => `${inSpoken(name)}: ${say("to pole jest puste.", "this field is empty.")}` }).max(max, { error: () => `${inSpoken(name)}: ${say(`najwyżej ${max} znaków.`, `at most ${max} characters.`)}` });
 export const skillText = z.strictObject({
-  name: field("Nazwa", 80),
-  description: field("Kiedy używać", 300),
-  content: field("Treść", MAX_CONTENT),
-  note: z.string().trim().max(200, "Co się zmieniło: najwyżej 200 znaków.").default(""),
+  name: field({ pl: "Nazwa", en: "Name" }, 80),
+  description: field({ pl: "Kiedy używać", en: "When to use it" }, 300),
+  content: field({ pl: "Treść", en: "Content" }, MAX_CONTENT),
+  note: z.string().trim().max(200, { error: () => say("Co się zmieniło: najwyżej 200 znaków.", "What has changed: at most 200 characters.") }).default(""),
 });
 export type SkillText = z.infer<typeof skillText>;
 export const skillSettings = z.strictObject({ enabled: z.boolean(), shared: z.boolean(), agents: z.array(z.enum([...AGENT_IDS, "hub"])).transform((all) => [...new Set(all)]) });
@@ -41,13 +42,13 @@ export class SkillStore {
   /** Somebody else's skill looks like one that does not exist. */
   private find(id: string, who: Person): Found {
     const found = this.db.prepare(`${ROW} WHERE s.id = ?1 AND (?2 OR s.owner = ?3)`).get(id, Number(who.role === "admin"), who.id);
-    if (!found) throw new NotFound("Nie ma takiego skilla.");
+    if (!found) throw new NotFound(say("Nie ma takiego skilla.", "There is no such skill."));
     return row(found);
   }
 
   private change(id: string, who: Person): Found {
     const found = this.find(id, who);
-    if (found.shared && who.role !== "admin") throw new Forbidden("Ten skill jest wspólny, więc zmienia go tylko administrator.");
+    if (found.shared && who.role !== "admin") throw new Forbidden(say("Ten skill jest wspólny, więc zmienia go tylko administrator.", "This skill is shared, so only an admin changes it."));
     return found;
   }
 
@@ -77,11 +78,11 @@ export class SkillStore {
   private fits(id: string, { enabled, shared, agents }: Settings, owner: string | null): void {
     if (!enabled) return;
     const full = agents.find((agent) => this.on(agent, shared ? null : owner).filter((s) => s.id !== id).length >= MAX_ACTIVE);
-    if (full) throw new Conflict(`${AGENT_NAMES[full]}: ten agent ma już ${MAX_ACTIVE} włączonych skilli. Wyłącz któryś.`);
+    if (full) throw new Conflict(`${agentNames(say)[full]}: ${say(`ten agent ma już ${MAX_ACTIVE} włączonych skilli. Wyłącz któryś.`, `this agent already has ${MAX_ACTIVE} skills turned on. Turn one off.`)}`);
   }
 
   private mayShare(shared: boolean, who: Person): void {
-    if (shared && who.role !== "admin") throw new Forbidden("Skill dla wszystkich udostępnia tylko administrator.");
+    if (shared && who.role !== "admin") throw new Forbidden(say("Skill dla wszystkich udostępnia tylko administrator.", "Only an admin shares a skill with everyone."));
   }
 
   create(text: SkillText, settings: Settings, who: Person): string {
@@ -101,7 +102,7 @@ export class SkillStore {
   publish(id: string, base: number, text: SkillText, who: Person): number {
     return this.atomic(() => {
       const { version } = this.change(id, who);
-      if (version !== base) throw new Conflict(`Ten skill ma już nowszą wersję (v${version}). Odśwież stronę i nanieś zmiany na nią.`);
+      if (version !== base) throw new Conflict(say(`Ten skill ma już nowszą wersję (v${version}). Odśwież stronę i nanieś zmiany na nią.`, `This skill already has a newer version (v${version}). Refresh the page and make the changes on it.`));
       this.add(id, version + 1, text);
       this.db.prepare("UPDATE skills SET version = ? WHERE id = ?").run(version + 1, id);
       return version + 1;

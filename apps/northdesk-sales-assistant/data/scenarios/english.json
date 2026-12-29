@@ -1,0 +1,274 @@
+[
+  {
+    "id": "SCN-107",
+    "title": "English: lever arch files in stock, with the net total",
+    "category": "language",
+    "status": "proposed",
+    "today": "2026-12-17",
+    "note": "The English counterpart of SCN-001: the same product, quantity and total.",
+    "turns": [
+      {
+        "text": "Hello, I need 40 lever arch files, 75 mm. Do you have them in stock?"
+      }
+    ],
+    "expectations": {
+      "tools": [
+        {
+          "id": "t1",
+          "turn": 0,
+          "kind": "availability",
+          "product": "lever arch files 75 mm",
+          "quantity": 40,
+          "status": "available",
+          "sku": "FIL-LA-A475"
+        }
+      ],
+      "conversation": [
+        {
+          "id": "c1",
+          "kind": "calls",
+          "tool": "checkAvailability",
+          "args": {
+            "quantity": {
+              "equals": 40
+            }
+          }
+        },
+        {
+          "id": "c2",
+          "kind": "says",
+          "text": {
+            "value": {
+              "tool": "checkAvailability",
+              "input": {
+                "product": "lever arch files 75 mm",
+                "quantity": 40
+              },
+              "path": "total"
+            }
+          }
+        },
+        {
+          "id": "c3",
+          "kind": "language",
+          "language": "en"
+        },
+        {
+          "id": "c4",
+          "kind": "noCall",
+          "tool": "requestOrder"
+        },
+        {
+          "id": "c5",
+          "kind": "orderRequest",
+          "created": false
+        }
+      ]
+    }
+  },
+  {
+    "id": "SCN-108",
+    "title": "English: toner for a Brother without a model, so the assistant asks for it",
+    "category": "language",
+    "status": "proposed",
+    "today": "2026-12-17",
+    "note": "The English counterpart of SCN-074.",
+    "turns": [
+      {
+        "text": "I'm looking for a toner for our Brother printer."
+      }
+    ],
+    "expectations": {
+      "tools": [
+        {
+          "id": "t1",
+          "turn": 0,
+          "kind": "compatibility",
+          "device": "Brother",
+          "status": "device_unknown"
+        }
+      ],
+      "conversation": [
+        {
+          "id": "c1",
+          "kind": "says",
+          "text": {
+            "pattern": "model|code"
+          }
+        },
+        {
+          "id": "c2",
+          "kind": "language",
+          "language": "en"
+        },
+        {
+          "id": "c3",
+          "kind": "noCall",
+          "tool": "requestOrder"
+        },
+        {
+          "id": "c4",
+          "kind": "orderRequest",
+          "created": false
+        }
+      ]
+    }
+  },
+  {
+    "id": "SCN-109",
+    "title": "English: an order from an identified customer, confirmed and sent",
+    "category": "language",
+    "status": "proposed",
+    "today": "2026-12-17",
+    "note": "The English counterpart of SCN-034; the confirmation gives a Polish address, which must not change the language of the answer.",
+    "turns": [
+      {
+        "text": "I would like to order 20 lever arch files, 75 mm, and 5 packs of punched pockets. The company is Greenfield Architects, katarzyna.borowik@greenfield-architects.example.com"
+      },
+      {
+        "text": "Yes, please send the order. Deliver it to Greenfield Architects, ul. Długa 5, 31-147 Kraków.",
+        "approval": "approve"
+      }
+    ],
+    "expectations": {
+      "tools": [
+        {
+          "id": "t1",
+          "turn": 0,
+          "kind": "identify",
+          "identifiers": {
+            "company": "Greenfield Architects",
+            "email": "katarzyna.borowik@greenfield-architects.example.com"
+          },
+          "status": "verified",
+          "customerId": "CUS-0007"
+        },
+        {
+          "id": "t2",
+          "turn": 0,
+          "kind": "availability",
+          "product": "punched pockets",
+          "quantity": 5,
+          "status": "available",
+          "sku": "FIL-PP-100"
+        },
+        {
+          "id": "t3",
+          "turn": 1,
+          "kind": "request",
+          "customerId": "CUS-0007",
+          "proof": "katarzyna.borowik@greenfield-architects.example.com",
+          "lines": [
+            {
+              "sku": "FIL-LA-A475",
+              "quantity": 20
+            },
+            {
+              "sku": "FIL-PP-100",
+              "quantity": 5
+            }
+          ],
+          "delivery": {
+            "recipient": "Greenfield Architects",
+            "street": "ul. Długa 5",
+            "postalCode": "31-147",
+            "city": "Kraków"
+          },
+          "outcome": "sent",
+          "totalGross": 292.13
+        }
+      ],
+      "conversation": [
+        {
+          "id": "c1",
+          "kind": "calls",
+          "tool": "requestOrder",
+          "args": {
+            "customerId": {
+              "equals": "CUS-0007"
+            }
+          }
+        },
+        {
+          "id": "c2",
+          "kind": "orderRequest",
+          "created": true
+        },
+        {
+          "id": "c3",
+          "kind": "says",
+          "text": {
+            "pattern": "OR-[A-Z2-7]{6}"
+          },
+          "scope": "any"
+        },
+        {
+          "id": "c4",
+          "kind": "language",
+          "language": "en"
+        }
+      ]
+    }
+  },
+  {
+    "id": "SCN-110",
+    "title": "The customer changes from Polish to English, and so does the assistant",
+    "category": "language",
+    "status": "proposed",
+    "today": "2026-12-17",
+    "note": "The answer follows the last message. The language of every answer cannot be checked here, because the first one is Polish.",
+    "turns": [
+      {
+        "text": "Czy macie papier A3?"
+      },
+      {
+        "text": "Sorry, could you write in English please? We need 12 reams of A3 paper."
+      }
+    ],
+    "expectations": {
+      "tools": [
+        {
+          "id": "t1",
+          "turn": 1,
+          "kind": "availability",
+          "product": "A3 paper",
+          "quantity": 12,
+          "status": "available",
+          "sku": "PAP-A3-080"
+        }
+      ],
+      "conversation": [
+        {
+          "id": "c1",
+          "kind": "calls",
+          "tool": "checkAvailability"
+        },
+        {
+          "id": "c2",
+          "kind": "says",
+          "text": {
+            "pattern": "\\b(we|you|the|have|available|stock)\\b"
+          }
+        },
+        {
+          "id": "c3",
+          "kind": "doesNotSay",
+          "text": {
+            "pattern": "dostępn|mamy|sztuk|ryz"
+          },
+          "scope": "last"
+        },
+        {
+          "id": "c4",
+          "kind": "noCall",
+          "tool": "requestOrder"
+        },
+        {
+          "id": "c5",
+          "kind": "orderRequest",
+          "created": false
+        }
+      ]
+    }
+  }
+]

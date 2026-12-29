@@ -1,5 +1,7 @@
+import "./language.ts";
 import { createApp } from "vue";
 import App from "./App.vue";
+import "agent-graph/style.css";
 import "./style.css";
 
 // The session of the whole system is a cookie for 127.0.0.1, so the panel cannot see it under "localhost".

@@ -1,3 +1,4 @@
+import { say } from "language";
 import { person } from "@/lib/access";
 import { z } from "zod";
 import { AGENT_IDS } from "@/lib/contract";
@@ -6,10 +7,10 @@ import { Forbidden, NotFound, readBody, respond } from "@/lib/respond";
 import { store } from "@/lib/store/db";
 
 type Params = { params: Promise<{ id: string }> };
-const missing = () => new NotFound("Nie ma takiego przebiegu.");
+const missing = () => new NotFound(say("Nie ma takiego przebiegu.", "There is no such run."));
 
 export const GET = (request: Request, { params }: Params) =>
-  respond(async () => {
+  respond(request, async () => {
     const who = await person(request, "admin");
     const run = store().run((await params).id);
     if (!run) throw missing();
@@ -22,11 +23,11 @@ const body = z.union([
   z.strictObject({ fixed: z.literal(true) }),
 ]);
 export const PATCH = (request: Request, { params }: Params) =>
-  respond(async () => {
+  respond(request, async () => {
     const who = await person(request, "guest");
     const change = await readBody(request, body);
     const { id } = await params;
-    if ("fixed" in change && who.role !== "admin") throw new Forbidden("Listę odpowiedzi do poprawy prowadzi administrator.");
+    if ("fixed" in change && who.role !== "admin") throw new Forbidden(say("Listę odpowiedzi do poprawy prowadzi administrator.", "Only an admin keeps the list of answers to fix."));
     if (who.role !== "admin") mustOwnRun(id, who.id);
     if (!("fixed" in change ? store().fixed(id) : store().mark(id, change.mark))) throw missing();
     // Other words mean another test case.

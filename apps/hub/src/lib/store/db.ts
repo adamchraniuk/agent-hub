@@ -1,3 +1,4 @@
+import { say } from "language";
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -40,7 +41,7 @@ const MIGRATIONS = [
    ALTER TABLE skills ADD COLUMN shared INTEGER NOT NULL DEFAULT 1;`,
 ];
 const MAX_MESSAGES = 300;
-const NO_CONVERSATION = "Nie ma takiej rozmowy.";
+const noConversation = () => say("Nie ma takiej rozmowy.", "There is no such conversation.");
 const emptyAnswer = ({ messageId, agentId, id }: RunRecord, asked?: string): HubMessage => ({ id: messageId!, role: "assistant", metadata: { agentId, runId: id, ...(asked && { asked }) }, parts: [] });
 const IS_ACTIVE = `status IN (${ACTIVE.map((s) => `'${s}'`).join(", ")})`;
 
@@ -80,7 +81,7 @@ export class HubStore {
 
   /** A stranger's conversation looks like one that does not exist. */
   mustOwn(conversationId: string, person: string): void {
-    if (this.ownerOf(conversationId) !== person) throw new NotFound(NO_CONVERSATION);
+    if (this.ownerOf(conversationId) !== person) throw new NotFound(noConversation());
   }
 
   /** Gives an account what its owner made as a guest. What was here before there were accounts goes to the first admin. */
@@ -107,9 +108,9 @@ export class HubStore {
     this.atomic(() => {
       this.db.prepare("INSERT OR IGNORE INTO conversations (id, title, updated_at, owner) VALUES (?, ?, ?, ?)").run(run.conversationId, title, run.startedAt, owner);
       // The page makes up the id of a new conversation, so it may point to somebody else's.
-      if (this.ownerOf(run.conversationId) !== owner) throw new NotFound(NO_CONVERSATION);
+      if (this.ownerOf(run.conversationId) !== owner) throw new NotFound(noConversation());
       const { turn, count } = this.db.prepare("SELECT COALESCE(MAX(turn), -1) + 1 AS turn, COUNT(*) AS count FROM messages WHERE conversation_id = ?").get(run.conversationId) as { turn: number; count: number };
-      if (count >= MAX_MESSAGES) throw new Conflict("Ta rozmowa jest już za długa. Zacznij nową.");
+      if (count >= MAX_MESSAGES) throw new Conflict(say("Ta rozmowa jest już za długa. Zacznij nową.", "This conversation is too long now. Start a new one."));
       this.insertMessage(run.conversationId, question, turn, 0);
       this.insertMessage(run.conversationId, emptyAnswer(run), turn, 1);
       this.insertRun(run);
@@ -134,7 +135,7 @@ export class HubStore {
     this.atomic(() => {
       const message = this.message(run.conversationId, run.messageId!);
       const part = message?.parts.find((p) => "state" in p && p.state === "approval-requested" && p.approval.id === approvalId);
-      if (!message || !part) throw new Conflict("Ta decyzja została już wysłana.");
+      if (!message || !part) throw new Conflict(say("Ta decyzja została już wysłana.", "This decision has already been sent."));
       Object.assign(part, { state: "approval-responded", approval: { id: approvalId, approved } });
       message.metadata = { ...message.metadata!, runId: run.id };
       this.saveMessage(run.conversationId, message);
@@ -148,7 +149,7 @@ export class HubStore {
   again(run: RunRecord): void {
     this.atomic(() => {
       const busy = this.db.prepare(`SELECT 1 FROM runs WHERE conversation_id = ? AND json_extract(record_json, '$.messageId') = ? AND (${IS_ACTIVE} OR status = 'waiting')`).get(run.conversationId, run.messageId!);
-      if (busy) throw new Conflict("Ta odpowiedź jeszcze powstaje albo czeka na Twoją decyzję.");
+      if (busy) throw new Conflict(say("Ta odpowiedź jeszcze powstaje albo czeka na Twoją decyzję.", "This answer is still being written or waits for your decision."));
       this.saveMessage(run.conversationId, emptyAnswer(run, this.message(run.conversationId, run.messageId!)?.metadata?.asked));
       this.insertRun(run);
       this.touch(run.conversationId);

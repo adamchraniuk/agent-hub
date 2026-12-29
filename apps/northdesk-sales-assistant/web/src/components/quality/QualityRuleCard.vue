@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { say } from "language";
 import { computed, reactive, ref, watch } from "vue";
 import type { GoldenRule } from "../../../../shared/types.ts";
 import type { RulePatch } from "../../api.ts";
@@ -67,17 +68,17 @@ function setStatus(status: GoldenRule["status"]) {
   >
     <header>
       <span>
-        <span v-if="rule.status === 'draft'" class="flag warn">Suggested draft</span>
+        <span v-if="rule.status === 'draft'" class="flag warn">{{ say("Proponowany szkic", "Suggested draft") }}</span>
         <span class="version">
-          {{ rule.id }} · v{{ rule.version }} · {{ rule.origin }} · updated
-          {{ minute(rule.updatedAt) }}
+          {{ rule.id }} · v{{ rule.version }} · {{ rule.origin === "manual" ? say("dodana ręcznie", "manual") : say("z propozycji", "suggested") }} ·
+          {{ say("zmieniona", "updated") }} {{ minute(rule.updatedAt) }}
         </span>
       </span>
     </header>
     <div v-if="rule.suggestion" class="rationale">
-      <p><strong>Why suggested:</strong> {{ rule.suggestion.rationale }}</p>
+      <p><strong>{{ say("Skąd ta propozycja:", "Why suggested:") }}</strong> {{ rule.suggestion.rationale }}</p>
       <p class="version">
-        From conversations:
+        {{ say("Z rozmów:", "From conversations:") }}
         <span v-for="id in rule.suggestion.conversationIds" :key="id" class="chip">{{ id }}</span>
       </p>
     </div>
@@ -85,68 +86,66 @@ function setStatus(status: GoldenRule["status"]) {
       <h3>{{ rule.title }}</h3>
       <p>{{ rule.statement }}</p>
       <div class="actions">
-        <button type="button" @click="editing = true">Edit wording and examples</button>
+        <button type="button" @click="editing = true">{{ say("Edytuj treść i przykłady", "Edit wording and examples") }}</button>
         <button
           v-if="rule.status === 'active'"
           type="button"
           @click="emit('update', { status: 'disabled' })"
         >
-          Turn off
+          {{ say("Wyłącz", "Turn off") }}
         </button>
-        <button v-else type="button" @click="emit('update', { status: 'active' })">Turn on</button>
+        <button v-else type="button" @click="emit('update', { status: 'active' })">{{ say("Włącz", "Turn on") }}</button>
       </div>
     </div>
     <form v-else class="resolve" @submit.prevent="complete && dirty && emit('update', edits)">
       <label>
-        Title
+        {{ say("Tytuł", "Title") }}
         <input v-model="draft.title" required />
       </label>
       <label>
-        The rule in plain words, as you would tell a new colleague
+        {{ say("Zasada prostymi słowami, jak dla nowej osoby w zespole", "The rule in plain words, as you would tell a new colleague") }}
         <textarea v-model="draft.statement" rows="2" required />
       </label>
       <label>
-        What the judge is asked: say what counts as kept, as broken, and when the rule does not apply
+        {{ say("Pytanie do sędziego: napisz, kiedy zasada jest dotrzymana, kiedy złamana, a kiedy nie dotyczy rozmowy", "What the judge is asked: say what counts as kept, as broken, and when the rule does not apply") }}
         <textarea v-model="draft.question" rows="2" required />
       </label>
       <label>
-        Example that keeps the rule
+        {{ say("Przykład dotrzymania zasady", "Example that keeps the rule") }}
         <textarea v-model="draft.kept" rows="2" :required="draft.broken.trim() !== ''" />
       </label>
       <label>
-        Example that breaks the rule
+        {{ say("Przykład złamania zasady", "Example that breaks the rule") }}
         <textarea v-model="draft.broken" rows="2" :required="draft.kept.trim() !== ''" />
       </label>
       <p class="hint" :class="{ notice: newVersion }">
         <template v-if="newVersion">
-          Saving creates version {{ rule.version + 1 }}. Existing verdicts and labels stay with
-          version {{ rule.version }} and will not count for the new one.
+          {{ say(`Zapis utworzy wersję ${rule.version + 1}. Obecne oceny i etykiety zostaną przy wersji ${rule.version} i nie będą liczone dla nowej.`, `Saving creates version ${rule.version + 1}. Existing verdicts and labels stay with version ${rule.version} and will not count for the new one.`) }}
         </template>
         <template v-else>
-          Changing the statement, question or examples creates a new version; existing verdicts and
-          labels belong to the current one. A title change does not. Give both examples or neither.
+          {{ say("Zmiana treści, pytania lub przykładów tworzy nową wersję; obecne oceny i etykiety należą do bieżącej. Zmiana tytułu nie tworzy wersji. Podaj oba przykłady albo żadnego.", "Changing the statement, question or examples creates a new version; existing verdicts and labels belong to the current one. A title change does not. Give both examples or neither.") }}
         </template>
       </p>
       <div class="actions">
-        <button class="primary" type="submit" :disabled="!dirty || !complete">Save changes</button>
+        <button class="primary" type="submit" :disabled="!dirty || !complete">{{ say("Zapisz zmiany", "Save changes") }}</button>
         <button v-if="rule.status !== 'draft'" type="button" @click="editing = false">
-          {{ dirty ? "Close without saving" : "Close" }}
+          {{ dirty ? say("Zamknij bez zapisu", "Close without saving") : say("Zamknij", "Close") }}
         </button>
         <template v-if="rule.status === 'draft'">
           <button type="button" :disabled="!complete" @click="setStatus('active')">
-            Activate
+            {{ say("Aktywuj", "Activate") }}
           </button>
-          <button type="button" @click="emit('discard')">Discard</button>
+          <button type="button" @click="emit('discard')">{{ say("Odrzuć", "Discard") }}</button>
         </template>
         <button
           v-else-if="rule.status === 'active'"
           type="button"
           @click="emit('update', { status: 'disabled' })"
         >
-          Disable
+          {{ say("Wyłącz", "Disable") }}
         </button>
         <button v-else type="button" :disabled="!complete" @click="setStatus('active')">
-          Activate
+          {{ say("Aktywuj", "Activate") }}
         </button>
       </div>
     </form>

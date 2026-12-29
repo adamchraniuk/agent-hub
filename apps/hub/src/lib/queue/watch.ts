@@ -1,4 +1,5 @@
 import type { UIMessageChunk } from "ai";
+import { say } from "language";
 import type { Redis } from "ioredis";
 import type { HubMessage, RunRecord, TalkEvent, TaskView } from "../contract";
 import type { HubStore } from "../store/db";
@@ -9,7 +10,7 @@ import { ALIVE } from "./redis";
 const IDLE_MS = 1000;
 /** Fast answers come in many small pieces; the page needs no more than a few pictures a second. */
 const PAUSE_MS = 80;
-export const WORKER_DOWN = "Program wykonujący zadania nie działa. Uruchom hub poleceniem „bun run start”.";
+export const workerDown = () => say("Program wykonujący zadania nie działa. Uruchom hub poleceniem „bun run start”.", "The program that does the tasks is not running. Start the hub with “bun run start”.");
 
 interface Followed {
   run: RunRecord;
@@ -29,7 +30,7 @@ export async function* watch(store: HubStore, redis: Redis, conversationId: stri
   let down = false;
   const viewOf = ({ run, chunks }: Followed): TaskView => ({
     id: run.id, messageId: run.messageId!, agentId: run.agentId, waiting: run.status === "queued",
-    note: down ? WORKER_DOWN : (noteOf(chunks) ?? "Czeka w kolejce."),
+    note: down ? workerDown() : (noteOf(chunks) ?? say("Czeka w kolejce.", "Waits in the queue.")),
   });
   try {
     const newest = (await reader.xrevrange(talkKey(conversationId), "+", "-", "COUNT", 1)) as Entry[];

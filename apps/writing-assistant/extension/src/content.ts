@@ -1,6 +1,7 @@
 import { MAX_TEXT_LENGTH } from "../../shared/types.ts";
 import { anchorSegments, captureAnchor } from "./anchor.ts";
 import { Bubble } from "./bubble.ts";
+import { say } from "./language.ts";
 import type { Action, RequestMessage, RequestReply, StartMessage } from "./messages.ts";
 import { sameCharacters } from "./selection.ts";
 
@@ -16,7 +17,7 @@ if (!globalThis.__writingAssistantLoaded) {
   });
 }
 
-const LOADING: Record<Action, string> = { translate: "Tłumaczę…", correct: "Sprawdzam…" };
+const LOADING: Record<Action, string> = { translate: say("Tłumaczę…", "Translating…"), correct: say("Sprawdzam…", "Checking…") };
 
 let currentRun = 0;
 let bubble: Bubble | undefined;
@@ -31,11 +32,11 @@ async function start(action: Action, selectionText: string): Promise<void> {
   bubble = opened;
 
   if (!anchor || !sameCharacters(anchor.text, selectionText)) {
-    opened.showError("Zaznaczenie się zmieniło, spróbuj ponownie.");
+    opened.showError(say("Zaznaczenie się zmieniło, spróbuj ponownie.", "The selection has changed. Try again."));
     return;
   }
   if (anchor.text.length > MAX_TEXT_LENGTH) {
-    opened.showError(`Zaznaczenie ma ${anchor.text.length} znaków, a limit to ${MAX_TEXT_LENGTH}.`);
+    opened.showError(say(`Zaznaczenie ma ${anchor.text.length} znaków, a limit to ${MAX_TEXT_LENGTH}.`, `The selection has ${anchor.text.length} characters, and the limit is ${MAX_TEXT_LENGTH}.`));
     return;
   }
 
@@ -49,7 +50,7 @@ async function start(action: Action, selectionText: string): Promise<void> {
   try {
     reply = await chrome.runtime.sendMessage(message);
   } catch {
-    reply = { ok: false, error: "Wtyczka została przeładowana. Odśwież stronę i spróbuj ponownie." };
+    reply = { ok: false, error: say("Wtyczka została przeładowana. Odśwież stronę i spróbuj ponownie.", "The extension was reloaded. Refresh the page and try again.") };
   }
   if (run !== currentRun || bubble !== opened) return;
   if (!reply.ok) opened.showError(reply.error, reply.login);

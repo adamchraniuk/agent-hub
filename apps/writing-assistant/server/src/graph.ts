@@ -1,32 +1,29 @@
+import { type AgentGraph, define } from "agent-graph";
+
 const X = [108, 324, 544, 772] as const;
-type Node = { id: string; label: string; sub: string; kind: "actor" | "ui" | "route" | "agent" | "model" | "state" | "outside"; x: number; y: number; what: string; code?: string[] };
 
-const nodes: Node[] = [
-  { id: "user", label: "Ty", sub: "tekst i polecenie", kind: "actor", x: X[0], y: 80, what: "Zaznaczasz tekst na stronie albo wklejasz go w czacie." },
-  { id: "hub", label: "Agent Hub", sub: "wspólny czat agentów", kind: "outside", x: X[0], y: 200, what: "Osobna aplikacja na tym komputerze. Przekazuje wiadomość z czatu i pokazuje wynik." },
-  { id: "extension", label: "Wtyczka Chrome", sub: "menu i dymek", kind: "ui", x: X[0], y: 330, what: "Wysyła zaznaczony tekst i pokazuje wynik w dymku. Zamienia tekst na stronie dopiero po kliknięciu.", code: ["extension/src/background.ts", "extension/src/bubble.ts"] },
-  { id: "chat", label: "/api/agent/chat", sub: "czat dla huba", kind: "route", x: X[1], y: 200, what: "Odpowiada tylko programom z tego komputera, które pokażą token osoby, nigdy stronom internetowym.", code: ["server/src/chat.ts"] },
-  { id: "api", label: "/api/translate, correct", sub: "tylko dla wtyczki", kind: "route", x: X[1], y: 330, what: "Dwa adresy wtyczki, dla osób z kontem. Prowadzą do tych samych funkcji co czat.", code: ["server/src/app.ts"] },
-  { id: "readCommand", label: "readCommand", sub: "co zrobić z tekstem", kind: "agent", x: X[2], y: 80, what: "Model mówi, które słowa są poleceniem. Sam tekst wycina kod, więc nie zmieni się ani litera.", code: ["server/src/harness/command.ts"] },
-  { id: "translate", label: "translate", sub: "PL ↔ EN", kind: "agent", x: X[2], y: 200, what: "Jedno pytanie do modelu, a gdy kod znajdzie brak, jedna poprawka.", code: ["server/src/harness/translate.ts"] },
-  { id: "correct", label: "correct", sub: "poprawki z powodami", kind: "agent", x: X[2], y: 330, what: "Model poprawia tekst, a listę zmian liczy kod z różnicy między wersjami.", code: ["server/src/harness/correct.ts", "server/src/harness/diff.ts"] },
-  { id: "model", label: "Model językowy", sub: "TRANSLATE_MODEL", kind: "model", x: X[3], y: 80, what: "Tłumaczy i poprawia. Nie ma narzędzi.", code: ["server/src/llm.ts"] },
-  { id: "checks", label: "checks", sub: "liczby, adresy, nazwy", kind: "agent", x: X[3], y: 200, what: "Sprawdza, czy wynik ma każdą liczbę, adres i nazwę z oryginału.", code: ["server/src/harness/checks.ts"] },
-  { id: "rules", label: "Zasady i słownik", sub: "pliki w rules/", kind: "state", x: X[3], y: 330, what: "Zasady tłumaczenia i poprawiania oraz nazwy, których nie wolno zmienić.", code: ["rules/rules.md", "rules/glossary.json"] },
-];
-const edges: [from: string, to: string, label: string][] = [
-  ["user", "hub", "wiadomość"], ["user", "extension", "zaznaczenie"], ["hub", "chat", "wiadomość"], ["extension", "api", "zaznaczony tekst"],
-  ["chat", "readCommand", "wiadomość"], ["chat", "translate", "tekst"], ["chat", "correct", "tekst"], ["api", "translate", "tekst"], ["api", "correct", "tekst"],
-  ["readCommand", "model", "wiadomość"], ["translate", "model", "tekst"], ["correct", "model", "tekst"], ["translate", "checks", "wynik"], ["correct", "checks", "każda zmiana"], ["translate", "rules", "zasady"], ["correct", "rules", "zasady"],
-];
-
-/** Drawn by Agent Hub. x and y are the centre of a box. */
-export const GRAPH = {
+export const GRAPH: AgentGraph = define({
   width: 890, height: 410,
   groups: [
-    { id: "screen", label: "Przeglądarka i hub", x: 10, y: 14, width: 196, height: 382 },
-    { id: "server", label: "Asystent tekstu · port 3010", x: 222, y: 14, width: 658, height: 382 },
+    { id: "screen", label: "Browser and hub", x: 10, y: 14, width: 196, height: 382 },
+    { id: "server", label: "Writing assistant · port 3010", x: 222, y: 14, width: 658, height: 382 },
   ],
-  nodes,
-  edges: edges.map(([from, to, label]) => ({ from, to, label })),
-};
+  nodes: [
+    { id: "user", label: "You", sub: "text and command", kind: "actor", x: X[0], y: 80, what: "You select a text on a page, or paste it into the chat." },
+    { id: "hub", label: "Agent Hub", sub: "one chat for all agents", kind: "outside", x: X[0], y: 200, what: "A separate app on this computer. It passes on a message from the chat and shows the result." },
+    { id: "extension", label: "Chrome extension", sub: "menu and bubble", kind: "ui", x: X[0], y: 330, what: "Sends the selected text and shows the result in a bubble. It replaces the text on the page only after a click.", code: ["extension/src/background.ts", "extension/src/bubble.ts"] },
+    { id: "chat", label: "/api/agent/chat", sub: "chat for the hub", kind: "route", x: X[1], y: 200, what: "Answers only programs on this computer that show a person's token, never websites.", code: ["server/src/chat.ts"] },
+    { id: "api", label: "/api/translate, correct", sub: "for the extension only", kind: "route", x: X[1], y: 330, what: "Two routes of the extension, for people with an account. They lead to the same functions as the chat.", code: ["server/src/app.ts"] },
+    { id: "readCommand", label: "readCommand", sub: "what to do with a text", kind: "agent", x: X[2], y: 80, what: "The model says which words are the command. Code cuts out the text itself, so not a letter of it changes.", code: ["server/src/harness/command.ts"] },
+    { id: "translate", label: "translate", sub: "PL ↔ EN", kind: "agent", x: X[2], y: 200, what: "One question to the model, and one correction when code finds something missing.", code: ["server/src/harness/translate.ts"] },
+    { id: "correct", label: "correct", sub: "changes with reasons", kind: "agent", x: X[2], y: 330, what: "The model corrects the text, and code makes the list of changes from the difference between the versions.", code: ["server/src/harness/correct.ts", "server/src/harness/diff.ts"] },
+    { id: "model", label: "Language model", sub: "TRANSLATE_MODEL", kind: "model", x: X[3], y: 80, what: "Translates and corrects. It has no tools.", code: ["server/src/llm.ts"] },
+    { id: "checks", label: "checks", sub: "numbers, links, names", kind: "agent", x: X[3], y: 200, what: "Checks that the result has every number, address and name of the original.", code: ["server/src/harness/checks.ts"] },
+    { id: "rules", label: "Rules and glossary", sub: "files in rules/", kind: "state", x: X[3], y: 330, what: "The rules of translating and correcting, and the names that must not change.", code: ["rules/rules.md", "rules/glossary.json"] },
+  ],
+  edges: [
+    ["user", "hub", "message"], ["user", "extension", "selection"], ["hub", "chat", "message"], ["extension", "api", "selected text"],
+    ["chat", "readCommand", "message"], ["chat", "translate", "text"], ["chat", "correct", "text"], ["api", "translate", "text"], ["api", "correct", "text"],
+    ["readCommand", "model", "message"], ["translate", "model", "text"], ["correct", "model", "text"], ["translate", "checks", "result"], ["correct", "checks", "each change"], ["translate", "rules", "rules"], ["correct", "rules", "rules"],
+  ],
+});

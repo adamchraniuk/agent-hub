@@ -1,3 +1,4 @@
+import { say } from "language";
 import { z } from "zod";
 import { type Assumptions, type Brief, ELEMENT_KINDS, FURNITURE, type Layout, type LayoutElement, type Zoning } from "./types";
 
@@ -41,6 +42,7 @@ export interface Project {
   tasks: Task[];
 }
 
+/** Kept in tasks and decisions as they stand here. The screen translates them. */
 export const TEAM = ["Anna, projektantka", "Marek, prawnik", "Ewa, przygotowanie inwestycji"] as const;
 
 export const emptyProject = (parcelId: string, skillId: string | null): Project => ({
@@ -87,9 +89,9 @@ export const projectPatch = z.object({
   zoneSymbol: text(40),
   skillId: text(80).nullable(), skillReason: text(500),
   variants: z.array(z.object({ layout: layoutSchema, corrections: z.number().int().min(0), edited: z.boolean(), base: elementsSchema.optional() })).max(4),
-  decision: z.object({ verdict: z.enum(["continue", "hold", "reject"]), reason: text(1500).trim().min(1, "Podaj powód decyzji."), person: text(100), at: text(40) }).nullable(),
-  tasks: z.array(z.object({ id: text(60), title: text(300).trim().min(1, "Zadanie musi mieć treść."), person: text(100), due: text(20), about: text(200), done: z.boolean(), result: text(1500) })
-    .refine((t) => !t.done || t.result.trim(), "Zamknięcie zadania wymaga wpisania wyniku.")).max(100),
+  decision: z.object({ verdict: z.enum(["continue", "hold", "reject"]), reason: text(1500).trim().min(1, { error: () => say("Podaj powód decyzji.", "Give a reason for the decision.") }), person: text(100), at: text(40) }).nullable(),
+  tasks: z.array(z.object({ id: text(60), title: text(300).trim().min(1, { error: () => say("Zadanie musi mieć treść.", "A task needs a text.") }), person: text(100), due: text(20), about: text(200), done: z.boolean(), result: text(1500) })
+    .refine((t) => !t.done || t.result.trim(), { error: () => say("Zamknięcie zadania wymaga wpisania wyniku.", "A task closes only with a result.") })).max(100),
 }).partial();
 
 export type ProjectPatch = z.infer<typeof projectPatch>;

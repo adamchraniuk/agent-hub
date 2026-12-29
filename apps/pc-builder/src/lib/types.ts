@@ -1,14 +1,18 @@
+import { type Both, inSpoken } from "language";
 import { z } from "zod";
 
 export const KINDS = ["cpu", "motherboard", "ram", "gpu", "storage", "psu", "case", "cooler"] as const;
 export type Kind = (typeof KINDS)[number];
-export const KIND_NAMES: Record<Kind, string> = {
-  cpu: "Procesor", motherboard: "Płyta główna", ram: "Pamięć", gpu: "Karta graficzna", storage: "Dysk", psu: "Zasilacz", case: "Obudowa", cooler: "Chłodzenie",
+const KIND_NAMES: Record<Kind, Both> = {
+  cpu: { pl: "Procesor", en: "Processor" }, motherboard: { pl: "Płyta główna", en: "Motherboard" }, ram: { pl: "Pamięć", en: "Memory" }, gpu: { pl: "Karta graficzna", en: "Graphics card" },
+  storage: { pl: "Dysk", en: "Disk" }, psu: { pl: "Zasilacz", en: "Power supply" }, case: { pl: "Obudowa", en: "Case" }, cooler: { pl: "Chłodzenie", en: "Cooler" },
 };
+export const kindName = (kind: Kind) => inSpoken(KIND_NAMES[kind]);
 
 export const USES = ["gaming", "creator", "office"] as const;
 export type Use = (typeof USES)[number];
-export const USE_NAMES: Record<Use, string> = { gaming: "gry", creator: "grafika i wideo", office: "praca biurowa" };
+const USE_NAMES: Record<Use, Both> = { gaming: { pl: "gry", en: "games" }, creator: { pl: "grafika i wideo", en: "graphics and video" }, office: { pl: "praca biurowa", en: "office work" } };
+export const useName = (use: Use) => inSpoken(USE_NAMES[use]);
 export const RESOLUTIONS = ["1080p", "1440p", "4k"] as const;
 
 const count = z.number().int().nonnegative().nullable();

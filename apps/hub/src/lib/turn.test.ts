@@ -10,7 +10,8 @@ import { aboutAgent } from "./agents/protocol";
 import { agentById, statusOf } from "./agents/registry";
 import { type AgentCase, caseFrom, type RouterCase, saveCase, savedCases } from "./cases";
 import type { HubMessage, RunRecord, TurnContext } from "./contract";
-import { hops, runGraph } from "./graphs";
+import { hops, problems } from "agent-graph";
+import { runGraph } from "./graphs";
 import { hubGraph, hubSteps } from "./graphs/hub";
 import { route } from "./router";
 import { HubStore } from "./store/db";
@@ -187,13 +188,8 @@ test("the request schema limits what the user can send", () => {
 });
 
 test("every graph keeps its boxes on the canvas, and its links join boxes that exist", () => {
-  const { nodes, edges, width, height } = hubGraph;
-  const ids = new Set(nodes.map((n) => n.id));
-  expect(ids.size).toBe(nodes.length);
-  expect(edges.filter((e) => !ids.has(e.from) || !ids.has(e.to))).toEqual([]);
-  expect(nodes.filter((n) => n.x < 88 || n.x > width - 88 || n.y < 24 || n.y > height - 24)).toEqual([]);
-  expect(nodes.flatMap((a, i) => nodes.slice(i + 1).filter((b) => Math.abs(a.x - b.x) < 176 && Math.abs(a.y - b.y) < 48).map((b) => `${a.id}/${b.id}`))).toEqual([]);
-  for (const file of nodes.flatMap((n) => n.code ?? [])) expect([file, existsSync(file)]).toEqual([file, true]);
+  expect(problems(hubGraph)).toEqual([]);
+  for (const file of hubGraph.nodes.flatMap((n) => n.code ?? [])) expect([file, existsSync(file)]).toEqual([file, true]);
 });
 
 test("a replay loses no link: every step walks along the graph that the agent sent", async () => {

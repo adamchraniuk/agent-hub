@@ -60,6 +60,6 @@ test("one account comes with its own orders and chat requests, newest first", as
 });
 
 test("an unknown account answers 404", async () => {
-  const { send } = await openApp();
+  const { send } = await openApp(undefined, [], "en");
   expect(await send("GET", "customers/CUS-9999")).toEqual({ status: 404, body: { error: "Not found: customer CUS-9999" } });
 });

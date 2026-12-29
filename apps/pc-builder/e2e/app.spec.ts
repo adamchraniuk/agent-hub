@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import cases from "../evals/cases.json" with { type: "json" };
 
 const problems: string[] = [];
 test.beforeEach(async ({ page }) => {
@@ -132,7 +133,7 @@ test("the architecture page explains a box and replays the last run", async ({ p
   await expect(page.getByTestId("build")).toHaveCount(2);
   await page.getByRole("link", { name: "Architektura" }).click();
   await page.screenshot({ path: "test-results/4-architecture.png", fullPage: true });
-  await page.getByTestId("box-rules").click();
+  await page.getByRole("button", { name: /^checkBuild/ }).click();
   await expect(page.getByTestId("detail")).toContainText("src/lib/rules.ts");
   await expect(page.locator("#run")).toContainText("Twój ostatni dobór");
   await page.getByTestId("steps").getByRole("button", { name: /Kod sprawdza zestaw/ }).first().click();
@@ -150,7 +151,7 @@ test("the quality page shows the charts and all results", async ({ page }) => {
   await page.goto("/#jakosc");
   await expect(page.getByRole("img", { name: /Cena obu zestawów/ })).toBeVisible();
   await page.getByText("Wszystkie wyniki w tabeli").click();
-  await expect(page.locator("tbody tr")).toHaveCount(15);
+  await expect(page.locator("tbody tr")).toHaveCount(cases.length);
   await page.screenshot({ path: "test-results/6-quality.png", fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   for (const view of ["jakosc", "architektura"]) {

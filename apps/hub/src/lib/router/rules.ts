@@ -1,3 +1,4 @@
+import { say } from "language";
 import type { AgentId, HubMessage, RouteDecision, TurnContext } from "../contract";
 import { activeAgent, textOf } from "../stream/thread";
 
@@ -15,46 +16,49 @@ export const toHub = (by: RouteDecision["by"], reason: string): Decided => ({ de
 /** Cases that need no understanding of the text. Null leaves the decision to the router. */
 export function certain(messages: HubMessage[], context: TurnContext): Decided | null {
   const active = activeAgent(messages);
-  if (context.agentId) return toAgent(context.agentId, active, "rule", "Agent wybrany ręcznie.");
+  if (context.agentId) return toAgent(context.agentId, active, "rule", say("Agent wybrany ręcznie.", "Agent chosen by hand."));
   const text = textOf(messages.at(-1));
-  if (WITH_TEXT.test(text)) return toAgent("writing", active, "rule", "Wiadomość to polecenie i tekst do tłumaczenia albo poprawy.");
-  if (NAMES_PLOT(text) && best(text)?.id !== "northdesk" && !matters(text)) return toAgent("parcel", active, "rule", "Wiadomość wskazuje działkę numerem albo współrzędnymi.");
-  if (ABOUT_HUB.test(text) && !scoresOf(text)[0]!.score) return toHub("rule", "Pytanie do huba o zespół albo jego pracę.");
-  if (!active && GREETING.test(text)) return toHub("rule", "Powitanie.");
+  if (WITH_TEXT.test(text)) return toAgent("writing", active, "rule", say("Wiadomość to polecenie i tekst do tłumaczenia albo poprawy.", "The message is a request and a text to translate or correct."));
+  if (NAMES_PLOT(text) && best(text)?.id !== "northdesk" && !matters(text)) return toAgent("parcel", active, "rule", say("Wiadomość wskazuje działkę numerem albo współrzędnymi.", "The message points to a plot by its number or coordinates."));
+  if (ABOUT_HUB.test(text) && !scoresOf(text)[0]!.score) return toHub("rule", say("Pytanie do huba o zespół albo jego pracę.", "A question to the hub about the team or its work."));
+  if (!active && GREETING.test(text)) return toHub("rule", say("Powitanie.", "A greeting."));
   return null;
 }
 
-const GREETING = /^\s*(?:cześć|czesc|hej|hejka|witaj|witam|siema|dzień dobry|dzien dobry)[\s!.,]*$/iu;
-const ABOUT_HUB = /jaki(?:e|ch|mi)\s+(?:\S+\s+)?(?:usług|uslug|agent)|co\s+(?:\S+\s+)?(?:umiesz|umiecie|potrafisz|potraficie|oferujesz|oferujecie)(?=[\s?.!]*$)|w czym\s+(?:\S+\s+)?(?:pomóc|pomoc|pomożesz|pomozesz|pomagasz)(?=[\s?.!]*$)|kim\s+jesteś|co\s+się\s+(?:teraz\s+)?dzieje|nad czym\s+(?:\S+\s+)?pracuj/iu;
-const STOP = /^\s*(?:zatrzymaj|przerwij)(?=[\s,.!]|$)/iu;
+const GREETING = /^\s*(?:cześć|czesc|hej|hejka|witaj|witam|siema|dzień dobry|dzien dobry|hello|hi|hey|good (?:morning|afternoon|evening))[\s!.,]*$/iu;
+const ABOUT_HUB = /jaki(?:e|ch|mi)\s+(?:\S+\s+)?(?:usług|uslug|agent)|co\s+(?:\S+\s+)?(?:umiesz|umiecie|potrafisz|potraficie|oferujesz|oferujecie)(?=[\s?.!]*$)|w czym\s+(?:\S+\s+)?(?:pomóc|pomoc|pomożesz|pomozesz|pomagasz)(?=[\s?.!]*$)|kim\s+jesteś|co\s+się\s+(?:teraz\s+)?dzieje|nad czym\s+(?:\S+\s+)?pracuj|\b(?:what|which)\s+(?:services|agents)\b|what\s+(?:can|do)\s+you\s+(?:do|offer)(?=[\s?.!]*$)|how\s+can\s+you\s+help(?:\s+me)?(?=[\s?.!]*$)|who\s+are\s+you|what\s+(?:are\s+you\s+working\s+on|is\s+in\s+progress)/iu;
+const STOP = /^\s*(?:zatrzymaj|przerwij|stop)(?=[\s,.!]|$)/iu;
 
 /** What follows the colon is the text to work on, and it may name anything, also paper or a plot. */
-const WITH_TEXT = /^\s*(?:(?:proszę|możesz)\s+)?(?:przetłumacz|popraw\s+(?:błędy|tekst|ortografię|pisownię|interpunkcję|gramatykę)|sprawdź\s+(?:ortografię|pisownię|interpunkcję|gramatykę))[^:\n]{0,60}:/iu;
+const WITH_TEXT = /^\s*(?:(?:proszę|możesz|please|can you|could you)\s+)?(?:przetłumacz|translate|proofread|(?:correct|fix|check)\s+(?:the\s+|my\s+)?(?:mistakes|errors|text|spelling|punctuation|grammar)|popraw\s+(?:błędy|tekst|ortografię|pisownię|interpunkcję|gramatykę)|sprawdź\s+(?:ortografię|pisownię|interpunkcję|gramatykę))[^:\n]{0,60}:/iu;
 
 const WORDS: Record<AgentId, RegExp> = {
-  northdesk: /papier|\bryz|toner|tusz|segregator|zszywk|długopis|koper|biurow|hurtown|zamówieni|zamawiam|faktur|dostaw|notes|etykiet|laminat|drukark|niszczark/giu,
-  "pc-builder": /komputer|\bpc\b|procesor|kart[aęy] graficzn|do gier|zasilacz|płyt[aęy] główn|\bram\b|\brtx\b|\bssd\b|obudow|chłodzeni|gaming/giu,
-  parcel: /dział(?:k|c|ek)|ogr[oó]d|zabudow|plan miejscow|plan[uy]? zagospodarowania|dom woln|bliźniak|taras|podjazd|warunki zabudowy|geodez/giu,
-  writing: /tłumacz|ortograf|pisowni|interpunkc|literów|korekt|popraw (?:błędy|tekst)|(?:po|na) angielsk|na polski/giu,
+  northdesk: /papier|\bryz|toner|tusz|segregator|zszywk|długopis|koper|biurow|hurtown|zamówieni|zamawiam|faktur|dostaw|notes|etykiet|laminat|drukark|niszczark|\bpaper|\breams?\b|\bink\b|binder|staple|envelope|office suppl|wholesale|\border(?:s|ed)?\b(?! to)|invoice|deliver|notebook|\blabels?\b|printer|shredder/giu,
+  "pc-builder": /komputer|\bpc\b|procesor|kart[aęy] graficzn|do gier|zasilacz|płyt[aęy] główn|\bram\b|\brtx\b|\bssd\b|obudow|chłodzeni|gaming|computer|processor|\b[cg]pu\b|graphics card|power supply|motherboard/giu,
+  parcel: /dział(?:k|c|ek)|ogr[oó]d|zabudow|plan miejscow|plan[uy]? zagospodarowania|dom woln|bliźniak|taras|podjazd|warunki zabudowy|geodez|\bplots?\b|\bgardens?\b|zoning|detached house|\bterrace|driveway|building permit/giu,
+  writing: /tłumacz|ortograf|pisowni|interpunkc|literów|korekt|popraw (?:błędy|tekst)|(?:po|na) angielsk|na polski|translat|spelling|punctuation|proofread|\btypos?\b|(?:correct|fix) (?:the |my )?(?:mistakes|errors|text)|(?:in|into) (?:english|polish)\b/giu,
 };
 
 const scoresOf = (text: string) => (Object.keys(WORDS) as AgentId[]).map((id) => ({ id, score: text.match(WORDS[id])?.length ?? 0 })).toSorted((a, b) => b.score - a.score);
 /** The one agent that the words fit best; null when none does or two fit equally. */
 const best = (text: string) => { const [first, second] = scoresOf(text); return first!.score > second!.score ? first! : null; };
 
-const CLAUSE = /(?<=[.!?;,\n])\s+|\s+(?=(?:i|oraz|a|potem|plus)\s)/iu;
+/** "a" and "i" join clauses in Polish, but in English they are an article and a pronoun. */
+const JOINS = { pl: "i|oraz|a|potem|plus", en: "and|then|also|plus" };
+const ENGLISH = /(?:^|\s)(?:the|and|for|of|please|need|with|an|is|are|you|want)(?=[\s,.!?]|$)/iu;
 /** Naming an agent is not yet a request for it. */
 const AGENT_NAMED = /pc-builder|northdesk|parcel-analysis|writing-assistant/giu;
 /** Splits a message between agents by its words. Null when all of it belongs to one agent. */
 export function matters(text: string): { agentId: AgentId; text: string }[] | null {
+  const joins = JOINS[ENGLISH.test(text) ? "en" : "pl"];
   const parts: { agentId: AgentId | null; text: string }[] = [];
-  for (const clause of text.split(CLAUSE)) {
+  for (const clause of text.split(new RegExp(`(?<=[.!?;,\\n])\\s+|\\s+(?=(?:${joins})\\s)`, "iu"))) {
     const agentId = PARCEL_ID.test(clause) ? "parcel" : (best(clause.replace(AGENT_NAMED, ""))?.id ?? parts.at(-1)?.agentId ?? null);
     const known = parts.find((p) => p.agentId === agentId || p.agentId === null);
     if (known) Object.assign(known, { agentId: known.agentId ?? agentId, text: `${known.text} ${clause}` });
     else parts.push({ agentId, text: clause });
   }
-  const clean = (value: string) => value.replace(/^\s*(?:i|oraz|a|potem|plus)\s+/iu, "").replace(/[\s,;]+$/u, "");
+  const clean = (value: string) => value.replace(new RegExp(`^\\s*(?:${joins})\\s+`, "iu"), "").replace(/[\s,;]+$/u, "");
   return parts.length > 1 ? parts.map((p) => ({ agentId: p.agentId!, text: clean(p.text) })) : null;
 }
 
@@ -62,10 +66,10 @@ export function matters(text: string): { agentId: AgentId; text: string }[] | nu
 export function byWords(messages: HubMessage[], by: RouteDecision["by"] = "rule"): Decided {
   const text = textOf(messages.at(-1));
   const active = activeAgent(messages);
-  if (STOP.test(text)) return toHub(by, "Prośba o zatrzymanie pracy.");
+  if (STOP.test(text)) return toHub(by, say("Prośba o zatrzymanie pracy.", "A request to stop work."));
   const first = best(text);
-  if (first) return toAgent(first.id, active, by, "Słowa w wiadomości pasują do tego agenta.");
-  if (active) return toAgent(active, active, by, "Nic nie wskazuje na innego agenta, więc rozmowa trwa dalej.");
-  if (scoresOf(text)[0]!.score > 0) return { decision: "clarify", agentId: null, by, reason: "Wiadomość pasuje do kilku agentów.", question: "Kto ma się tym zająć?" };
-  return { decision: "none", agentId: null, by, reason: "Wiadomość nie pasuje do żadnego agenta." };
+  if (first) return toAgent(first.id, active, by, say("Słowa w wiadomości pasują do tego agenta.", "The words in the message fit this agent."));
+  if (active) return toAgent(active, active, by, say("Nic nie wskazuje na innego agenta, więc rozmowa trwa dalej.", "Nothing points to another agent, so the conversation goes on."));
+  if (scoresOf(text)[0]!.score > 0) return { decision: "clarify", agentId: null, by, reason: say("Wiadomość pasuje do kilku agentów.", "The message fits several agents."), question: say("Kto ma się tym zająć?", "Who should take it?") };
+  return { decision: "none", agentId: null, by, reason: say("Wiadomość nie pasuje do żadnego agenta.", "The message fits no agent.") };
 }

@@ -1,4 +1,5 @@
 import type { LanguageModel } from "ai";
+import { inLanguage } from "language/server";
 import { compareBatches, regressionCount, renderComparison } from "../scenarios/compare.ts";
 import { runWithModel } from "../scenarios/run.ts";
 import { contentHash, type ScenarioStore } from "../scenarios/store.ts";
@@ -127,7 +128,7 @@ export function compareWith(store: ScenarioStore, batchId: string, baselineId?: 
 export type CliDeps = {
   store: ScenarioStore;
   /** Undefined model with a reason when none is configured. */
-  model: () => { ok: true; model: LanguageModel | ((scenario: Scenario, attempt: number) => LanguageModel); spec: string } | { ok: false; reason: string };
+  model: () => { ok: true; model: LanguageModel | ((scenario: Scenario, attempt: number) => LanguageModel); spec: string } | { ok: false; reason: () => string };
   write: (relativePath: string, text: string) => Promise<void>;
   log: (line: string) => void;
   now?: () => Date;
@@ -145,8 +146,10 @@ function flag(args: string[], name: string): string | undefined {
   return index === -1 ? undefined : args[index + 1];
 }
 
-/** The whole `eval:agent` command; returns the exit code. */
-export async function agentCli(args: string[], deps: CliDeps): Promise<number> {
+/** The whole `eval:agent` command; returns the exit code. Its reports are in English, like the baselines they are compared with. */
+export const agentCli = (args: string[], deps: CliDeps): Promise<number> => inLanguage("en", () => run(args, deps));
+
+async function run(args: string[], deps: CliDeps): Promise<number> {
   const { store, log } = deps;
   const now = deps.now ?? (() => new Date());
   const maxRegressions = Number(flag(args, "--max-regressions") ?? 0);
@@ -216,7 +219,7 @@ export async function agentCli(args: string[], deps: CliDeps): Promise<number> {
   }
   const resolved = deps.model();
   if (!resolved.ok) {
-    log(`The model run needs a chat model: ${resolved.reason}`);
+    log(`The model run needs a chat model: ${resolved.reason()}`);
     return 2;
   }
   log(`Model run: ${scenarios.length} scenarios × ${repeat} on ${resolved.spec}. This calls the provider and uses its quota.`);

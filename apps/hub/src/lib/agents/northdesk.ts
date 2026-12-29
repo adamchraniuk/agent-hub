@@ -1,3 +1,4 @@
+import { say } from "language";
 import { parseJsonEventStream, uiMessageChunkSchema } from "ai";
 import { z } from "zod";
 import { config } from "../config";
@@ -29,11 +30,11 @@ const flowStep = z.looseObject({ title: z.string(), detail: z.string().optional(
 const flow = z.looseObject({
   width: z.number(), height: z.number(),
   groups: z.array(z.object({ id: z.string(), label: z.string(), x: z.number(), y: z.number(), width: z.number(), height: z.number() })),
-  nodes: z.array(z.looseObject({
-    id: z.string(), label: z.string(), sublabel: z.string().optional(), kind: z.enum(["actor", "ui", "route", "agent", "model", "tool", "state", "storage"]), x: z.number(), y: z.number(),
-    description: z.string(), code: z.array(z.string()), modelDescription: z.string().optional(), needsApproval: z.boolean().optional(),
+  nodes: z.array(z.object({
+    id: z.string(), label: z.string(), sub: z.string().optional(), kind: z.enum(["actor", "ui", "route", "agent", "model", "tool", "state", "storage"]), x: z.number(), y: z.number(),
+    what: z.string(), code: z.array(z.string()), modelText: z.string().optional(), needsApproval: z.boolean().optional(),
   })),
-  edges: z.array(z.looseObject({ from: z.string(), to: z.string(), label: z.string(), secondary: z.boolean().optional() })),
+  edges: z.array(z.object({ from: z.string(), to: z.string(), label: z.string(), secondary: z.boolean().optional() })),
   presets: z.array(z.looseObject({ id: z.string(), label: z.string(), description: z.string(), steps: z.array(flowStep) })),
 });
 const recorded = z.array(z.looseObject({ id: z.string(), title: z.string(), startedAt: z.string(), source: z.string() }));
@@ -46,50 +47,55 @@ export async function northdeskGraph(wanted: string | null, { headers }: Acting)
   const base = `${config.northdesk()}/api`;
   const [found, conversations] = await Promise.all([askAgent(`${base}/flow`, NAME, flow, { headers }), askAgent(`${base}/quality/conversations`, NAME, recorded, { headers })]);
   const graph = {
-    width: found.width, height: found.height, groups: found.groups, edges: found.edges.map(({ from, to, label, secondary }) => ({ from, to, label, secondary })),
-    nodes: found.nodes.map((n) => ({ id: n.id, label: n.label, sub: n.sublabel, kind: n.kind, x: n.x, y: n.y, what: n.description, code: n.code, modelText: n.modelDescription, needsApproval: n.needsApproval })),
+    width: found.width, height: found.height, groups: found.groups, nodes: found.nodes, edges: found.edges,
   };
   const items = (source: string) => conversations.filter((c) => c.source === source).slice(0, CONVERSATIONS).map((c) => ({ value: `conversation:${c.id}`, label: c.title, at: c.startedAt }));
   const sources = [
-    { group: "Rozmowy z agentem", items: items("chat") },
-    { group: "Rozmowy przykładowe", items: items("sample") },
-    { group: "Inne przepływy", items: found.presets.map((p) => ({ value: `preset:${p.id}`, label: p.label })) },
+    { group: say("Rozmowy z agentem", "Conversations with the agent"), items: items("chat") },
+    { group: say("Rozmowy przykładowe", "Sample conversations"), items: items("sample") },
+    { group: say("Inne przepływy", "Other flows"), items: found.presets.map((p) => ({ value: `preset:${p.id}`, label: p.label })) },
   ].filter((s) => s.items.length);
   const source = wanted ?? sources[0]?.items[0]?.value ?? "";
   const preset = found.presets.find((p) => `preset:${p.id}` === source);
   if (preset) return { graph, sources, source, steps: preset.steps, note: preset.description };
-  if (!source.startsWith("conversation:")) return { graph, sources, source: "", steps: [], note: "Wybierz rozmowę, żeby odtworzyć jej kroki." };
+  if (!source.startsWith("conversation:")) return { graph, sources, source: "", steps: [], note: say("Wybierz rozmowę, żeby odtworzyć jej kroki.", "Choose a conversation to replay its steps.") };
   try {
     const { steps, conversation } = await askAgent(`${base}/flow/conversations/${encodeURIComponent(source.slice("conversation:".length))}`, NAME, replay, { headers });
     const said = (turn?: number) => { const t = turn === undefined ? undefined : conversation.turns[turn]; return t?.type === "message" ? t.text : undefined; };
     return { graph, sources, source, steps: steps.map(({ turn, ...step }) => ({ ...step, detail: said(turn) ?? step.detail })) };
   } catch (error) {
     if (!(error instanceof AgentProblem)) throw error;
-    return { graph, sources, source: "", steps: [], note: "Northdesk nie ma zapisu tej rozmowy." };
+    return { graph, sources, source: "", steps: [], note: say("Northdesk nie ma zapisu tej rozmowy.", "Northdesk has no record of this conversation.") };
   }
 }
 
 export const northdesk: AgentAdapter = {
   id: "northdesk",
   url: config.northdesk,
-  offers: "zamawia papier, tonery i artykuły biurowe, sprawdza cenę, stan i termin dostawy, dobiera toner do drukarki",
+  offers: {
+    pl: "zamawia papier, tonery i artykuły biurowe, sprawdza cenę, stan i termin dostawy, dobiera toner do drukarki",
+    en: "orders paper, toner and office supplies, checks price, stock and delivery date, finds the toner for a printer",
+  },
   description: "Sales assistant of an office-supplies wholesaler: paper, toner and ink, folders, staples, printers and other office goods. Checks price, stock and delivery dates, finds the consumable that fits a device, shows past orders, sends and changes order requests.",
-  examples: ["Potrzebuję 30 ryz papieru A4", "Jaki toner pasuje do Brother HL-L2350DW?", "Pokaż moje ostatnie zamówienia"],
+  examples: {
+    pl: ["Potrzebuję 30 ryz papieru A4", "Jaki toner pasuje do Brother HL-L2350DW?", "Pokaż moje ostatnie zamówienia"],
+    en: ["I need 30 reams of A4 paper", "Which toner fits a Brother HL-L2350DW?", "Show my recent orders"],
+  },
   notFor: ["choosing parts for a desktop computer", "plots of land, houses and gardens"],
 
   async status({ headers }) {
     const { chatAvailable, acceptsSkills } = await askAgent(`${config.northdesk()}/api/config`, NAME, z.looseObject({ chatAvailable: z.boolean(), acceptsSkills: z.boolean().optional() }), { headers, signal: AbortSignal.timeout(3000) });
-    return { up: true, modelReady: chatAvailable, skills: acceptsSkills, message: chatAvailable ? undefined : "Agent działa, ale nie ma ustawionego modelu." };
+    return { up: true, modelReady: chatAvailable, skills: acceptsSkills, message: chatAvailable ? undefined : say("Agent działa, ale nie ma ustawionego modelu.", "The agent is running, but it has no model set.") };
   },
 
   async run({ conversationId, thread, skills, who, writer, step, signal }) {
-    if (thread.length > MAX_THREAD) throw new AgentProblem("Ta rozmowa z Northdesk jest już za długa. Zacznij nową rozmowę.");
+    if (thread.length > MAX_THREAD) throw new AgentProblem(say("Ta rozmowa z Northdesk jest już za długa. Zacznij nową rozmowę.", "This conversation with Northdesk is too long now. Start a new one."));
     const response = await reach(`${config.northdesk()}/api/chat`, NAME, {
       method: "POST", headers: { ...who.headers, "Content-Type": "application/json" }, body: JSON.stringify({ id: conversationId, messages: forNorthdesk(thread), ...(skills.length && { skills }) }), signal,
     });
     if (!response.ok || !response.body) throw await problemFrom(response, NAME);
 
-    step({ title: "Rozmowa trafia do agenta", path: ["customer", "salesUi", "chatRoute", "agentLoop", "chatModel", "agentLoop"] });
+    step({ title: say("Rozmowa trafia do agenta", "The conversation goes to the agent"), path: ["customer", "salesUi", "chatRoute", "agentLoop", "chatModel", "agentLoop"] });
     const tools = new Map<string, { name: string; at: number }>();
     for (const part of thread.at(-1)?.parts ?? []) if ("toolCallId" in part) tools.set(part.toolCallId, { name: part.type.replace(/^tool-/, ""), at: performance.now() });
     const done = (id: string, rest: Pick<RunStep, "tone" | "detail">) => {
@@ -99,19 +105,19 @@ export const northdesk: AgentAdapter = {
     const failed: string[] = [];
     const chunks = parseJsonEventStream({ stream: response.body, schema: uiMessageChunkSchema }) as unknown as AsyncIterable<{ success: true; value: z.infer<never> } | { success: false }>;
     for await (const parsed of chunks) {
-      if (!parsed.success) throw new AgentProblem("Northdesk odpowiedział w nieznanym formacie.");
+      if (!parsed.success) throw new AgentProblem(say("Northdesk odpowiedział w nieznanym formacie.", "Northdesk answered in an unknown format."));
       const chunk = parsed.value as Parameters<typeof writer.write>[0];
       // The hub opens and closes the message itself, because it adds its own parts and metadata.
       if (chunk.type === "start" || chunk.type === "finish") continue;
       if (chunk.type === "tool-input-available") tools.set(chunk.toolCallId, { name: chunk.toolName, at: performance.now() });
       if (chunk.type === "tool-output-available") done(chunk.toolCallId, { tone: "ok" });
-      if (chunk.type === "tool-output-error") done(chunk.toolCallId, { tone: "error", detail: "Narzędzie odmówiło albo zgłosiło błąd." });
-      if (chunk.type === "tool-output-denied") done(chunk.toolCallId, { tone: "denied", detail: "Odrzucone na karcie." });
-      if (chunk.type === "tool-approval-request" && !chunk.isAutomatic) done(chunk.toolCallId, { tone: undefined, detail: "Czeka na potwierdzenie w czacie." });
+      if (chunk.type === "tool-output-error") done(chunk.toolCallId, { tone: "error", detail: say("Narzędzie odmówiło albo zgłosiło błąd.", "The tool refused or reported an error.") });
+      if (chunk.type === "tool-output-denied") done(chunk.toolCallId, { tone: "denied", detail: say("Odrzucone na karcie.", "Refused on the card.") });
+      if (chunk.type === "tool-approval-request" && !chunk.isAutomatic) done(chunk.toolCallId, { tone: undefined, detail: say("Czeka na potwierdzenie w czacie.", "Waits for confirmation in the chat.") });
       if (chunk.type === "error") failed.push(chunk.errorText);
       else writer.write(chunk);
     }
-    if (failed.length) throw new AgentProblem("Northdesk nie dokończył odpowiedzi. Spróbuj ponownie za chwilę.");
+    if (failed.length) throw new AgentProblem(say("Northdesk nie dokończył odpowiedzi. Spróbuj ponownie za chwilę.", "Northdesk did not finish the answer. Try again in a moment."));
   },
 
   async evals({ headers }) {
@@ -121,11 +127,11 @@ export const northdesk: AgentAdapter = {
     ]);
     const finished = batches.filter((b) => b.status === "finished").toSorted((a, b) => b.createdAt.localeCompare(a.createdAt));
     return [
-      { source: "northdesk", title: "Scenariusze", ...(!finished.length && { missing: "Nie ma jeszcze zakończonego uruchomienia scenariuszy." }), meta: "Każdy wiersz to jedno uruchomienie całego zestawu.",
-        rows: finished.slice(0, 12).map((b) => ({ subject: `${b.id}${b.isBaseline ? " · punkt odniesienia" : ""}`, passed: b.passed, total: b.runs, note: [b.meta.model, `prompt ${b.meta.promptHash ?? "?"}`, `narzędzia ${b.meta.toolsHash ?? "?"}`].join(" · ") })) },
-      { source: "northdesk", title: "Zgodność sędziego z oceną człowieka", ...(rows.length
-        ? { rows: rows.map((r) => ({ subject: r.ruleId, passed: r.agreed, total: r.compared, note: `${r.judge.model} · bez werdyktu: ${r.undecided}` })) }
-        : { missing: "Nie ma jeszcze rozmów, które ocenił i sędzia, i człowiek." }) },
+      { source: "northdesk", title: say("Scenariusze", "Scenarios"), ...(!finished.length && { missing: say("Nie ma jeszcze zakończonego uruchomienia scenariuszy.", "No run of the scenarios has finished yet.") }), meta: say("Każdy wiersz to jedno uruchomienie całego zestawu.", "Each row is one run of the whole set."),
+        rows: finished.slice(0, 12).map((b) => ({ subject: `${b.id}${b.isBaseline ? say(" · punkt odniesienia", " · baseline") : ""}`, passed: b.passed, total: b.runs, note: [b.meta.model, `prompt ${b.meta.promptHash ?? "?"}`, say(`narzędzia ${b.meta.toolsHash ?? "?"}`, `tools ${b.meta.toolsHash ?? "?"}`)].join(" · ") })) },
+      { source: "northdesk", title: say("Zgodność sędziego z oceną człowieka", "Agreement of the judge with a person"), ...(rows.length
+        ? { rows: rows.map((r) => ({ subject: r.ruleId, passed: r.agreed, total: r.compared, note: say(`${r.judge.model} · bez werdyktu: ${r.undecided}`, `${r.judge.model} · without a verdict: ${r.undecided}`) })) }
+        : { missing: say("Nie ma jeszcze rozmów, które ocenił i sędzia, i człowiek.", "There are no conversations yet that both the judge and a person have marked.") }) },
     ];
   },
 };

@@ -1,6 +1,7 @@
 import { type CanActivate, createParamDecorator, type ExecutionContext, ForbiddenException, ServiceUnavailableException, UnauthorizedException } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import { type Auth, AuthUnavailable } from "./auth";
+import { languageOf, sayIn } from "language";
 import { allows, type Identity, mayUseAgent, type Role } from "./identity";
 
 type Asked = { headers: Record<string, string | string[] | undefined>; identity?: Identity };
@@ -23,11 +24,12 @@ export class AccessGuard implements CanActivate {
     if (needed === "anyone") return true;
     const request = context.switchToHttp().getRequest<Asked>();
     const headers = new Headers(Object.entries(request.headers).flatMap(([name, value]) => (value === undefined ? [] : [[name, String(value)] as [string, string]])));
+    const said = sayIn(languageOf(headers));
     const identity = await this.auth.identify(headers).catch((error: unknown) => {
-      throw error instanceof AuthUnavailable ? new ServiceUnavailableException(error.message) : error;
+      throw error instanceof AuthUnavailable ? new ServiceUnavailableException(said("Logowanie teraz nie działa. Spróbuj za chwilę.", "Signing in does not work now. Try again in a moment.")) : error;
     });
-    if (!identity) throw new UnauthorizedException("Zaloguj się.");
-    if (!(needed === "agent" ? mayUseAgent(identity) : allows(identity, needed))) throw new ForbiddenException("To konto nie ma tu dostępu.");
+    if (!identity) throw new UnauthorizedException(said("Zaloguj się.", "Sign in."));
+    if (!(needed === "agent" ? mayUseAgent(identity) : allows(identity, needed))) throw new ForbiddenException(said("To konto nie ma tu dostępu.", "This account has no access here."));
     request.identity = identity;
     return true;
   }

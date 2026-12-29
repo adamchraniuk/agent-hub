@@ -1,4 +1,6 @@
+import { problems } from "agent-graph";
 import { describe, expect, test } from "bun:test";
+import { englishTest } from "../testing/english.ts";
 import type { AgentTools, Conversation, FlowGraph, FlowStep } from "../../../shared/types.ts";
 import { createDeps } from "../agent/fixtures.ts";
 import { createTools, TOOL_APPROVAL, type AgentDeps, type SalesTools, type ToolName } from "../agent/tools.ts";
@@ -111,22 +113,12 @@ describe("flow graph", () => {
     for (const name of TOOL_ORDER) {
       const { description } = tools[name];
       expect(typeof description).toBe("string");
-      expect(graph.nodes.find((node) => node.id === name)?.modelDescription).toBe(description as string);
+      expect(graph.nodes.find((node) => node.id === name)?.modelText).toBe(description as string);
     }
   });
 
   test("every edge joins two nodes, and nodes do not overlap", () => {
-    const ids = new Set(graph.nodes.map((node) => node.id));
-    expect(ids.size).toBe(graph.nodes.length);
-    for (const edge of graph.edges) {
-      expect(ids.has(edge.from) && ids.has(edge.to)).toBe(true);
-    }
-    for (const [index, a] of graph.nodes.entries()) {
-      for (const b of graph.nodes.slice(index + 1)) {
-        const apart = Math.abs(a.x - b.x) >= 176 || Math.abs(a.y - b.y) >= 52;
-        expect(apart ? "" : `${a.id} overlaps ${b.id}`).toBe("");
-      }
-    }
+    expect(problems(graph)).toEqual([]);
   });
 
   test("each tool touches only what the graph shows, and everything it shows", async () => {
@@ -150,10 +142,10 @@ describe("flow graph", () => {
   });
 
   test("requestOrder writes accounts, and the stores that survive a restart say where they live", () => {
-    expect(graph.edges.find((edge) => edge.id === "requestOrder->customers")?.label).toBe("reads and writes");
-    expect(graph.edges.find((edge) => edge.id === "identifyCustomer->customers")?.label).toBe("reads");
+    expect(graph.edges.find((edge) => edge.from === "requestOrder" && edge.to === "customers")?.label).toBe("reads and writes");
+    expect(graph.edges.find((edge) => edge.from === "identifyCustomer" && edge.to === "customers")?.label).toBe("reads");
     for (const id of ["customers", "orderRequests"]) {
-      expect(graph.nodes.find((node) => node.id === id)?.description).toContain("SQLite .local/backoffice.sqlite");
+      expect(graph.nodes.find((node) => node.id === id)?.what).toContain("SQLite .local/backoffice.sqlite");
     }
     expect(graph.groups.find((group) => group.id === "state")?.label).not.toContain("memory");
   });
@@ -191,7 +183,7 @@ describe("conversation replay", () => {
     ],
   };
 
-  test("shows approvals, refusals and the save to Quality in order", () => {
+  englishTest("shows approvals, refusals and the save to Quality in order", () => {
     const { steps } = replayConversation(chat);
     expect(steps.map((step) => [step.title, step.tone ?? "ok"])).toEqual([
       ["Customer writes", "ok"],
@@ -213,7 +205,7 @@ describe("conversation replay", () => {
     expect(steps[8]?.hops.map((hop) => hop.to)).toEqual(["agentLoop", "getRecentOrders", "agentLoop", "chatModel"]);
   });
 
-  test("a call the app stopped before asking is not shown as the customer's decision", () => {
+  englishTest("a call the app stopped before asking is not shown as the customer's decision", () => {
     const stopped = stoppedToolError('Not sent: the customer has not written the NIP "5252525252" in this conversation.');
     const { steps } = replayConversation({
       ...chat,

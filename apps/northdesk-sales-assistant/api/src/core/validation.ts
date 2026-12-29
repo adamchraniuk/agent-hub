@@ -1,4 +1,5 @@
 import { BadRequestException, StandardSchemaValidationPipe } from "@nestjs/common";
+import { say } from "language";
 
 const key = (segment: PropertyKey | { key: PropertyKey }) => String(typeof segment === "object" ? segment.key : segment);
 
@@ -6,6 +7,6 @@ const key = (segment: PropertyKey | { key: PropertyKey }) => String(typeof segme
 export const validationPipe = new StandardSchemaValidationPipe({
   exceptionFactory: ([issue]) => {
     const where = issue?.path?.length ? `${issue.path.map(key).join(".")}: ` : "";
-    return new BadRequestException(`Invalid request: ${where}${issue?.message ?? "bad body"}`);
+    return new BadRequestException(`${say("Błędne żądanie", "Invalid request")}: ${where}${issue?.message ?? say("zła treść", "bad body")}`);
   },
 });

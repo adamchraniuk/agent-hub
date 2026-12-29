@@ -1,5 +1,6 @@
+import { say } from "language";
 import { useState } from "react";
-import { type Build, type Kind, KIND_NAMES, KINDS, type Needs, type Part, RESOLUTIONS, USE_NAMES, USES } from "@/lib/types";
+import { type Build, type Kind, kindName, KINDS, type Needs, type Part, RESOLUTIONS, useName, USES } from "@/lib/types";
 
 interface Props {
   catalog: Part[];
@@ -29,35 +30,35 @@ export function NeedsForm({ catalog, needs, owned, disabled, onNeeds, onOwned }:
   return (
     <fieldset className="needs" disabled={disabled}>
       <div className="grid">
-        <label htmlFor="use">Do czego
-          <select id="use" value={needs.use} onChange={(e) => set({ use: e.target.value as Needs["use"] })}>{USES.map((u) => <option key={u} value={u}>{USE_NAMES[u]}</option>)}</select>
+        <label htmlFor="use">{say("Do czego", "Purpose")}
+          <select id="use" value={needs.use} onChange={(e) => set({ use: e.target.value as Needs["use"] })}>{USES.map((u) => <option key={u} value={u}>{useName(u)}</option>)}</select>
         </label>
-        {amount("budget", "Budżet (zł)", "budget", 500, 100_000, "nie podano")}
+        {amount("budget", say("Budżet (zł)", "Budget (zł)"), "budget", 500, 100_000, say("nie podano", "not given"))}
         <label htmlFor="resolution">Monitor
           <select id="resolution" value={needs.resolution ?? ""} onChange={(e) => set({ resolution: (e.target.value || null) as Needs["resolution"] })}>
-            <option value="">nie podano</option>{RESOLUTIONS.map((r) => <option key={r}>{r}</option>)}
+            <option value="">{say("nie podano", "not given")}</option>{RESOLUTIONS.map((r) => <option key={r}>{r}</option>)}
           </select>
         </label>
-        {amount("ram", "Pamięć, min. (GB)", "ramGb", 8, 256, "dobierz")}
-        {amount("disk", "Dysk, min. (GB)", "storageGb", 250, 16_000, "dobierz")}
+        {amount("ram", say("Pamięć, min. (GB)", "Memory, min. (GB)"), "ramGb", 8, 256, say("dobierz", "choose for me"))}
+        {amount("disk", say("Dysk, min. (GB)", "Disk, min. (GB)"), "storageGb", 250, 16_000, say("dobierz", "choose for me"))}
       </div>
       <div className="row">
-        {([["quiet", "Cichy"], ["small", "Mała obudowa"], ["wifi", "Wi-Fi"]] as const).map(([key, label]) => <label key={key} className="check"><input type="checkbox" checked={needs[key]} onChange={(e) => set({ [key]: e.target.checked })} /> {label}</label>)}
+        {([["quiet", say("Cichy", "Quiet")], ["small", say("Mała obudowa", "Small case")], ["wifi", "Wi-Fi"]] as const).map(([key, label]) => <label key={key} className="check"><input type="checkbox" checked={needs[key]} onChange={(e) => set({ [key]: e.target.checked })} /> {label}</label>)}
       </div>
-      <label htmlFor="wishes">Inne życzenia<textarea id="wishes" rows={2} maxLength={600} value={needs.wishes} onChange={(e) => set({ wishes: e.target.value })} /></label>
-      <h3>Już mam</h3>
+      <label htmlFor="wishes">{say("Inne życzenia", "Other wishes")}<textarea id="wishes" rows={2} maxLength={600} value={needs.wishes} onChange={(e) => set({ wishes: e.target.value })} /></label>
+      <h3>{say("Już mam", "I already have")}</h3>
       <ul className="owned" data-testid="owned">
         {KINDS.filter((k) => owned[k]).map((k) => {
           const slot = owned[k]!;
-          return <li key={k}><span><strong>{KIND_NAMES[k]}</strong> {"unlisted" in slot ? <>{slot.unlisted} <small>spoza katalogu, więc zgodność trzeba sprawdzić samemu</small></> : catalog.find((p) => p.id === slot.id)?.name}</span>
-            <button type="button" onClick={() => { const { [k]: _, ...rest } = owned; onOwned(rest); }}>Usuń</button></li>;
+          return <li key={k}><span><strong>{kindName(k)}</strong> {"unlisted" in slot ? <>{slot.unlisted} <small>{say("spoza katalogu, więc zgodność trzeba sprawdzić samemu", "outside the catalogue, so you have to check yourself whether it fits")}</small></> : catalog.find((p) => p.id === slot.id)?.name}</span>
+            <button type="button" onClick={() => { const { [k]: _, ...rest } = owned; onOwned(rest); }}>{say("Usuń", "Remove")}</button></li>;
         })}
       </ul>
       <div className="row">
-        <select aria-label="Rodzaj części, którą mam" value={kind} onChange={(e) => { setKind(e.target.value as Kind); setName(""); }}>{KINDS.map((k) => <option key={k} value={k}>{KIND_NAMES[k]}</option>)}</select>
-        <select aria-label="Część z katalogu" value={catalog.some((p) => p.id === name) ? name : ""} onChange={(e) => setName(e.target.value)}><option value="">spoza katalogu</option>{catalog.filter((p) => p.kind === kind).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-        {!catalog.some((p) => p.id === name) && <input aria-label="Nazwa części, którą mam" maxLength={80} placeholder="nazwa" value={name} onChange={(e) => setName(e.target.value)} />}
-        <button type="button" onClick={add} disabled={!name.trim()}>Dodaj</button>
+        <select aria-label={say("Rodzaj części, którą mam", "Kind of the part I have")} value={kind} onChange={(e) => { setKind(e.target.value as Kind); setName(""); }}>{KINDS.map((k) => <option key={k} value={k}>{kindName(k)}</option>)}</select>
+        <select aria-label={say("Część z katalogu", "Part from the catalogue")} value={catalog.some((p) => p.id === name) ? name : ""} onChange={(e) => setName(e.target.value)}><option value="">{say("spoza katalogu", "outside the catalogue")}</option>{catalog.filter((p) => p.kind === kind).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+        {!catalog.some((p) => p.id === name) && <input aria-label={say("Nazwa części, którą mam", "Name of the part I have")} maxLength={80} placeholder={say("nazwa", "name")} value={name} onChange={(e) => setName(e.target.value)} />}
+        <button type="button" onClick={add} disabled={!name.trim()}>{say("Dodaj", "Add")}</button>
       </div>
     </fieldset>
   );

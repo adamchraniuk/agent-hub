@@ -26,6 +26,9 @@ legend { padding: 0; margin-bottom: .25rem; }
 .top p { margin: 0; }
 .model { margin-left: auto; font-size: .85rem; color: var(--accent); }
 .model.off { color: var(--warn); }
+.language { display: inline-flex; } .model + .language { margin-left: 0; } .top p + .language { margin-left: auto; }
+.language button { padding: .1rem .45rem; font-size: .8rem; border-radius: 0; } .language button:first-child { border-radius: 6px 0 0 6px; } .language button:last-child { border-radius: 0 6px 6px 0; border-left: 0; }
+.language button[aria-pressed=true] { background: var(--accent); color: #fff; }
 .error { margin: 0; padding: .5rem 1rem; background: var(--bad-soft); color: var(--bad); }
 .columns { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 460px; }
 .panel { background: var(--card); border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }

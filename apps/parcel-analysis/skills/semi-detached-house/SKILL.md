@@ -4,6 +4,10 @@ title: Zabudowa bliźniacza
 description: Dwa lokale pod wspólnym dachem, oddzielone ścianą, na jednej działce. Dla szerszych działek jednorodzinnych.
 variant_1: Więcej zabudowy | Większe lokale, blisko limitu powierzchni zabudowy.
 variant_2: Więcej zieleni | Zwarty rzut na dwóch kondygnacjach i dwa duże ogrody.
+title_en: Semi-detached houses
+description_en: Two dwellings under one roof, divided by a wall, on one plot. For wider single-family plots.
+variant_1_en: More building
+variant_2_en: More green space
 ---
 
 # Zabudowa bliźniacza

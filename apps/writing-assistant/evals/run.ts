@@ -4,7 +4,7 @@ import type { TranslateResult } from "../shared/types.ts";
 import { loadRules } from "../server/src/harness/prompt.ts";
 import { translate } from "../server/src/harness/translate.ts";
 import cases from "./cases.json";
-import { cell, languageModel, latency, modelSpec, runAll } from "./runner.ts";
+import { cell, languageModel, latency, modelSpec, runAll, wrongLanguage } from "./runner.ts";
 import { problemsOf, type Case } from "./score.ts";
 
 type Outcome = {
@@ -20,8 +20,8 @@ const rules = loadRules();
 async function runCase(testCase: Case): Promise<Outcome> {
   const started = performance.now();
   try {
-    const result = await translate({ model: languageModel, rules, request: { text: testCase.text, segments: testCase.segments } });
-    return { testCase, result, ms: performance.now() - started, problems: problemsOf(testCase, result) };
+    const result = await translate({ model: languageModel, rules, request: { text: testCase.text, segments: testCase.segments }, notesIn: testCase.notesIn });
+    return { testCase, result, ms: performance.now() - started, problems: [...problemsOf(testCase, result), ...(testCase.notesIn && result.status === "translated" ? wrongLanguage([result.notes], testCase.notesIn) : [])] };
   } catch (cause) {
     const error = cause instanceof Error ? `${cause.name}: ${cause.message}` : String(cause);
     return { testCase, error, ms: performance.now() - started, problems: [error] };

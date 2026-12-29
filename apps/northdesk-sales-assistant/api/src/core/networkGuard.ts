@@ -1,5 +1,6 @@
 import { ForbiddenException, UnsupportedMediaTypeException } from "@nestjs/common";
 import type { NextFunction, Request, Response } from "express";
+import { say } from "language";
 import type { Env } from "./tokens.ts";
 
 const LOCAL_HOSTS = "127.0.0.1,localhost";
@@ -32,11 +33,11 @@ export function networkGuard(env: Env) {
     const { origin, "sec-fetch-site": site } = request.headers;
     const allowed =
       hosts.has(request.hostname?.toLowerCase()) && (!origin || origins.has(origin)) && (!site || site === "same-origin" || site === "none");
-    if (!allowed) throw new ForbiddenException("Forbidden: this host or website may not use the API");
+    if (!allowed) throw new ForbiddenException(say("Brak dostępu: ten adres lub ta strona nie może korzystać z API", "Forbidden: this host or website may not use the API"));
 
     const hasBody = Number(request.headers["content-length"] ?? 0) > 0 || request.headers["transfer-encoding"] !== undefined;
     if (hasBody && !request.is("application/json")) {
-      throw new UnsupportedMediaTypeException("Invalid request: the body must be application/json");
+      throw new UnsupportedMediaTypeException(say("Błędne żądanie: treść musi mieć typ application/json", "Invalid request: the body must be application/json"));
     }
     next();
   };

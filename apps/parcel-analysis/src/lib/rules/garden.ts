@@ -1,3 +1,4 @@
+import { type Both, say } from "language";
 import { plotArea } from "../card";
 import { isAssumed } from "../agent/zoning";
 import { plantsOf } from "../garden/plants";
@@ -6,15 +7,26 @@ import type { Assumptions, ElementKind, Layout, LayoutElement, ParcelCard, Zonin
 import { type Add, checkCompany, type CheckResult, m, pct, type RuleResult, shapeOf, sqm } from "./check";
 import type { SkillRules } from "./skillRules";
 
-export const GARDEN_NOT_CHECKED = [
-  "rury i kable w ziemi",
-  "rodzaj gleby, spadki terenu i odpływ wody",
-  "dokładne nasłonecznienie i cień sąsiednich budynków",
-  "drzwi, okna tarasowe i bramy: ewidencja ich nie podaje",
-  "formalności dla wiaty, altany i oczka wodnego",
-  "odporność roślin i ich wymagania",
-  "uzgodnienia z sąsiadem przy granicy",
-];
+export const GARDEN_NOT_CHECKED: Both<string[]> = {
+  pl: [
+    "rury i kable w ziemi",
+    "rodzaj gleby, spadki terenu i odpływ wody",
+    "dokładne nasłonecznienie i cień sąsiednich budynków",
+    "drzwi, okna tarasowe i bramy: ewidencja ich nie podaje",
+    "formalności dla wiaty, altany i oczka wodnego",
+    "odporność roślin i ich wymagania",
+    "uzgodnienia z sąsiadem przy granicy",
+  ],
+  en: [
+    "pipes and cables in the ground",
+    "type of soil, slopes and drainage of water",
+    "exact sunlight and the shade of buildings nearby",
+    "doors, terrace windows and gates: the register does not give them",
+    "formalities for a carport, a gazebo and a pond",
+    "hardiness of the plants and their needs",
+    "agreements with the neighbour at the boundary",
+  ],
+};
 
 /** Agreed look of a finished bed: less than this and it reads as bare soil. */
 const MIN_COVER = 0.4;
@@ -39,11 +51,11 @@ export function checkGarden(card: ParcelCard, zoning: Zoning, skill: SkillRules,
 
   const outside = elements.filter((e) => !e.existing).map((e) => ({ e, out: areaOf(subtract([shape(e)], [card.polygon])) })).filter((x) => x.out > 0.1);
   add("layout", "inside", "geometria", "Wszystko mieści się na działce", outside.length ? "fail" : "pass",
-    outside.length ? outside.map((x) => `${x.e.label}: ${sqm(x.out)} poza działką`).join("; ") : "Także korony drzew po wyrośnięciu.", outside.map((x) => x.e.id));
+    outside.length ? outside.map((x) => say(`${x.e.label}: ${sqm(x.out)} poza działką`, `${x.e.label}: ${sqm(x.out)} outside the plot`)).join("; ") : say("Także korony drzew po wyrośnięciu.", "Also the crowns of grown trees."), outside.map((x) => x.e.id));
 
   const onHouse = elements.map((e) => ({ e, shared: overlapArea([shape(e)], houses) })).filter((x) => x.shared > (x.e.kind === "tree" ? 0.5 : 0.1));
   add("layout", "existing", "ewidencja", "Ogród omija budynek", onHouse.length ? "fail" : card.failed.includes("buildings") ? "verify" : "pass",
-    onHouse.length ? onHouse.map((x) => `${x.e.label}: ${sqm(x.shared)} na budynku`).join("; ") : card.failed.includes("buildings") ? "Nie pobrano danych o budynkach." : "Nic nie wchodzi na obrys budynku.", onHouse.map((x) => x.e.id));
+    onHouse.length ? onHouse.map((x) => say(`${x.e.label}: ${sqm(x.shared)} na budynku`, `${x.e.label}: ${sqm(x.shared)} on the building`)).join("; ") : card.failed.includes("buildings") ? say("Nie pobrano danych o budynkach.", "The data about buildings was not loaded.") : say("Nic nie wchodzi na obrys budynku.", "Nothing goes over the outline of the building."), onHouse.map((x) => x.e.id));
 
   const clashes: { a: LayoutElement; b: LayoutElement; shared: number }[] = [];
   elements.forEach((a, i) => {
@@ -70,22 +82,22 @@ export function checkGarden(card: ParcelCard, zoning: Zoning, skill: SkillRules,
     }
   });
   add("layout", "overlap", "geometria", "Elementy na siebie nie nachodzą", clashes.length ? "fail" : "pass",
-    clashes.length ? clashes.map((c) => `${c.a.label} i ${c.b.label}: ${sqm(c.shared)}`).join("; ") : "Meble mogą stać na tarasie i pod altaną, drzewa mogą rosnąć na rabacie.", clashes.flatMap((c) => [c.a.id, c.b.id]));
+    clashes.length ? clashes.map((c) => say(`${c.a.label} i ${c.b.label}: ${sqm(c.shared)}`, `${c.a.label} and ${c.b.label}: ${sqm(c.shared)}`)).join("; ") : say("Meble mogą stać na tarasie i pod altaną, drzewa mogą rosnąć na rabacie.", "Furniture may stand on a terrace and under a gazebo, trees may grow in a bed."), clashes.flatMap((c) => [c.a.id, c.b.id]));
 
   const crowded = elements.filter((e) => e.kind !== "tree").flatMap((e) => {
     const placed = plantsOf(e);
     return (e.plants ?? []).flatMap((p, i) => {
       const fits = placed.filter((x) => x.plant === i).length;
-      return fits < p.count ? [{ e, text: `${e.label}, ${p.name}: mieści się ${fits} z ${p.count}` }] : [];
+      return fits < p.count ? [{ e, text: say(`${e.label}, ${p.name}: mieści się ${fits} z ${p.count}`, `${e.label}, ${p.name}: ${fits} of ${p.count} fit`) }] : [];
     });
   });
   if (of("bed", "hedge").length)
     add("layout", "plants-fit", design, "Rośliny mieszczą się po wyrośnięciu", crowded.length ? "fail" : "pass",
-      crowded.length ? crowded.map((c) => c.text).join("; ") : "Rozstaw liczony z docelowej szerokości roślin.", [...new Set(crowded.map((c) => c.e.id))]);
+      crowded.length ? crowded.map((c) => c.text).join("; ") : say("Rozstaw liczony z docelowej szerokości roślin.", "The spacing comes from the grown width of the plants."), [...new Set(crowded.map((c) => c.e.id))]);
   const bare = of("bed").filter((e) => !e.existing && e.plants?.length).filter((e) => plantsOf(e).reduce((sum, p) => sum + Math.PI * p.radius ** 2, 0) < MIN_COVER * area(shape(e)));
   if (of("bed").length)
     add("layout", "beds-full", design, "Rabaty są obsadzone", bare.length ? "fail" : "pass",
-      bare.length ? `Dorosłe rośliny zajmą mniej niż ${MIN_COVER * 100}% powierzchni: ${bare.map((e) => e.label).join(", ")}` : "Dorosłe rośliny wypełnią rabaty.", bare.map((e) => e.id));
+      bare.length ? say(`Dorosłe rośliny zajmą mniej niż ${MIN_COVER * 100}% powierzchni: ${bare.map((e) => e.label).join(", ")}`, `Grown plants will take less than ${MIN_COVER * 100}% of the area: ${bare.map((e) => e.label).join(", ")}`) : say("Dorosłe rośliny wypełnią rabaty.", "Grown plants will fill the beds."), bare.map((e) => e.id));
   const empty = of("bed", "hedge", "tree").filter((e) => !e.existing && !e.plants?.length);
   if (empty.length) add("layout", "plants-named", design, "Rabaty i drzewa mają podane rośliny", "fail", empty.map((e) => e.label).join(", "), empty.map((e) => e.id));
 
@@ -106,7 +118,7 @@ export function checkGarden(card: ParcelCard, zoning: Zoning, skill: SkillRules,
     const cut = cars.filter((c) => !reached.has(c));
     const known = access !== null || roads.length > 0;
     add("layout", "access", "geometria", "Auto dojedzie na miejsce", cut.length ? "fail" : known ? "pass" : "verify",
-      cut.length ? `Bez dojazdu od granicy działki: ${cut.map((c) => c.label).join(", ")}.` : known ? "Dojazd łączy miejsce na auto z wjazdem." : "Ewidencja nie pokazuje, gdzie jest droga. Wskaż wjazd w zakładce „Zamierzenie”.", cut.map((c) => c.id));
+      cut.length ? say(`Bez dojazdu od granicy działki: ${cut.map((c) => c.label).join(", ")}.`, `Without a drive from the boundary of the plot: ${cut.map((c) => c.label).join(", ")}.`) : known ? say("Dojazd łączy miejsce na auto z wjazdem.", "The drive links the place for the car with the entrance.") : say("Ewidencja nie pokazuje, gdzie jest droga. Wskaż wjazd w zakładce „Zamierzenie”.", "The register does not show where the road is. Point to the entrance in the “Brief” tab."), cut.map((c) => c.id));
   }
 
   const toBoundary = (e: LayoutElement) =>
@@ -116,18 +128,18 @@ export function checkGarden(card: ParcelCard, zoning: Zoning, skill: SkillRules,
   if (terraces.length) {
     const bad = closer(terraces, 1.5);
     add("law", "boundary-terrace", "§ 11 ust. 2 pkt 4", "Taras min. 1,5 m od granicy", bad.length ? "verify" : "pass",
-      bad.length ? `${bad.map((x) => `${x.e.label}: ${m(x.d)}`).join("; ")}. Sprawdź, czy przepis dotyczy tarasu na gruncie.` : "Zachowane.", bad.map((x) => x.e.id));
+      bad.length ? say(`${bad.map((x) => `${x.e.label}: ${m(x.d)}`).join("; ")}. Sprawdź, czy przepis dotyczy tarasu na gruncie.`, `${bad.map((x) => `${x.e.label}: ${m(x.d)}`).join("; ")}. Check whether the rule applies to a terrace on the ground.`) : say("Zachowane.", "Kept."), bad.map((x) => x.e.id));
   }
   const roofs = of("carport", "gazebo", "shed").filter((e) => !e.existing);
   if (roofs.length) {
     const bad = closer(roofs, 3);
     add("law", "boundary-roof", "§ 11", "Wiata, altana i domek min. 3 m od granicy", bad.length ? "verify" : "pass",
-      bad.length ? `${bad.map((x) => `${x.e.label}: ${m(x.d)}`).join("; ")}. Sprawdź wyjątki dla małych obiektów albo zgodę sąsiada.` : "Zachowane.", bad.map((x) => x.e.id));
+      bad.length ? say(`${bad.map((x) => `${x.e.label}: ${m(x.d)}`).join("; ")}. Sprawdź wyjątki dla małych obiektów albo zgodę sąsiada.`, `${bad.map((x) => `${x.e.label}: ${m(x.d)}`).join("; ")}. Check the exceptions for small structures or ask the neighbour for consent.`) : say("Zachowane.", "Kept."), bad.map((x) => x.e.id));
   }
   const fires = elements.filter((e) => e.item === "firepit");
   if (fires.length) {
     const bad = fires.filter((f) => Math.min(...[...houses, ...roofs.map(shape)].map((p) => polygonDistance(shape(f), p)), toBoundary(f)) < 3 - 0.01);
-    add("layout", "fire", design, "Palenisko min. 3 m od budynków i granicy", bad.length ? "fail" : "pass", bad.length ? bad.map((e) => e.label).join(", ") : "Zachowane.", bad.map((e) => e.id));
+    add("layout", "fire", design, "Palenisko min. 3 m od budynków i granicy", bad.length ? "fail" : "pass", bad.length ? bad.map((e) => e.label).join(", ") : say("Zachowane.", "Kept."), bad.map((e) => e.id));
   }
 
   const plot = plotArea(card);
@@ -152,7 +164,7 @@ export function checkGarden(card: ParcelCard, zoning: Zoning, skill: SkillRules,
     const limit = (plot * v.maxCoverage) / 100;
     const ok = footprint <= limit + 0.05;
     add("plan", "plan-coverage", source("maxCoverage"), "Powierzchnia zabudowy z wiatą i altaną", ok ? "pass" : "verify",
-      ok ? `${sqm(footprint)}, maksimum ${sqm(limit)}.` : `Dom i zadaszenia mają razem ${sqm(footprint)}, a limit to ${sqm(limit)}, czyli o ${sqm(footprint - limit)} za dużo. Ustal w urzędzie, czy wiata wlicza się do limitu.`, ok ? [] : roofs.map((e) => e.id));
+      ok ? say(`${sqm(footprint)}, maksimum ${sqm(limit)}.`, `${sqm(footprint)}, maximum ${sqm(limit)}.`) : say(`Dom i zadaszenia mają razem ${sqm(footprint)}, a limit to ${sqm(limit)}, czyli o ${sqm(footprint - limit)} za dużo. Ustal w urzędzie, czy wiata wlicza się do limitu.`, `The house and the roofs take ${sqm(footprint)} together, and the limit is ${sqm(limit)}, so ${sqm(footprint - limit)} too much. Ask the office whether a carport counts towards the limit.`), ok ? [] : roofs.map((e) => e.id));
   }
   if (v.minGreen !== null) {
     const ok = metrics.green >= v.minGreen - 0.05;

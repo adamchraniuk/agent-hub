@@ -1,4 +1,5 @@
 import { Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { say } from "language";
 import { CLOCK, type Clock } from "../core/tokens.ts";
 import { classify, compareBatches } from "./compare.ts";
 import type { ScenarioStore } from "./store.ts";
@@ -84,7 +85,7 @@ export class BatchesService {
 
   private require(id: string) {
     const batch = this.store.getBatch(id);
-    if (!batch) throw new NotFoundException(`Not found: batch ${id}`);
+    if (!batch) throw new NotFoundException(say(`Nie znaleziono: seria ${id}`, `Not found: batch ${id}`));
     return batch;
   }
 }

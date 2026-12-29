@@ -6,7 +6,7 @@ import { talkStream } from "@/lib/stream/talkStream";
 
 export const dynamic = "force-dynamic";
 /** The browser connects again by itself and gets the whole conversation from the beginning. */
-export const GET = (request: Request, { params }: { params: Promise<{ id: string }> }) => respond(async () => {
+export const GET = (request: Request, { params }: { params: Promise<{ id: string }> }) => respond(request, async () => {
   const { id } = await params;
   const headers = new Headers(request.headers);
   const allowed = async () => store().mustOwn(id, (await person({ headers }, "guest")).id);

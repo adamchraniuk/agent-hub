@@ -1,8 +1,10 @@
 import type { ReactNode } from "react";
 import { INTERNAL_TOOLS, TOOL_NAMES } from "./northdeskNames";
-import { datePl, piecesLine, quantityPl, unitLabelPl, vat, zl } from "@/lib/agents/vendor/northdesk/format";
+import { say } from "language";
+import { date, money, piecesLine, productName, quantity, unitLabel } from "./northdeskFormat";
+import { vat } from "@/lib/agents/vendor/northdesk/format";
 import { parseRefusal } from "@/lib/agents/vendor/northdesk/refusal";
-import { collectKnowledge, type OrderSummaryData, previewAmendment, previewDelivery, previewOrder, previewOrderer, salesDocument, type SalesMessage, type SalesPart, summaryFromRequest, type SummaryLine } from "@/lib/agents/vendor/northdesk/salesChat";
+import { collectKnowledge, lineName, type OrderSummaryData, previewAmendment, previewDelivery, previewOrder, previewOrderer, salesDocument, type SalesMessage, type SalesPart, summaryFromRequest, type SummaryLine } from "@/lib/agents/vendor/northdesk/salesChat";
 import type { AvailabilityResult, CatalogueItem, DeliveryAddress, OrderRequest } from "@/lib/agents/vendor/northdesk/types";
 
 type Knowledge = ReturnType<typeof collectKnowledge>;
@@ -21,8 +23,8 @@ function Products({ items }: { items: CatalogueItem[] }) {
     <ul className="lines">
       {items.map((p) => (
         <li key={p.sku}>
-          <span><strong>{p.namePl || p.name}</strong><small>{p.available > 0 ? `dostępne: ${quantityPl(p.available, p)}` : p.restock ? `brak, dostawa od ${datePl(p.restock.date)}` : "brak w magazynie"}</small></span>
-          <span className="money">{zl(p.unitPrice)}<small>netto / {unitLabelPl(p)}</small></span>
+          <span><strong>{productName(p)}</strong><small>{p.available > 0 ? say(`dostępne: ${quantity(p.available, p)}`, `available: ${quantity(p.available, p)}`) : p.restock ? say(`brak, dostawa od ${date(p.restock.date)}`, `none, delivery from ${date(p.restock.date)}`) : say("brak w magazynie", "out of stock")}</small></span>
+          <span className="money">{money(p.unitPrice)}<small>{say("netto", "net")} / {unitLabel(p)}</small></span>
         </li>
       ))}
     </ul>
@@ -33,49 +35,49 @@ function Totals({ net, gross, rate, ship, delivery }: { net?: number; gross?: nu
   const tax = net !== undefined && gross !== undefined ? vat(net, gross, rate) : undefined;
   return (
     <dl className="facts totals">
-      <dt>Razem netto</dt><dd className="total">{net === undefined ? "do potwierdzenia" : zl(net)}</dd>
-      {tax && <><dt>VAT {tax.percent}</dt><dd>{zl(tax.amount)}</dd><dt>Razem brutto</dt><dd>{zl(gross!)}</dd></>}
-      <dt>Do wysłania</dt><dd>{ship ? datePl(ship) : "termin do potwierdzenia"}</dd>
-      {delivery && <><dt>Dostawa ok.</dt><dd>{datePl(delivery)}</dd></>}
+      <dt>{say("Razem netto", "Total net")}</dt><dd className="total">{net === undefined ? say("do potwierdzenia", "to be confirmed") : money(net)}</dd>
+      {tax && <><dt>VAT {tax.percent}</dt><dd>{money(tax.amount)}</dd><dt>{say("Razem brutto", "Total gross")}</dt><dd>{money(gross!)}</dd></>}
+      <dt>{say("Do wysłania", "Ships")}</dt><dd>{ship ? date(ship) : say("termin do potwierdzenia", "date to be confirmed")}</dd>
+      {delivery && <><dt>{say("Dostawa ok.", "Delivery about")}</dt><dd>{date(delivery)}</dd></>}
     </dl>
   );
 }
 
 function Availability({ result, query }: { result: AvailabilityResult; query: string }) {
-  const label = { available: "dostępne", partial: "część od ręki", out_of_stock: "brak na stanie", ambiguous: "kilka pasujących", not_found: "brak w ofercie" }[result.status];
+  const label = { available: say("dostępne", "available"), partial: say("część od ręki", "part in stock"), out_of_stock: say("brak na stanie", "out of stock"), ambiguous: say("kilka pasujących", "several match"), not_found: say("brak w ofercie", "not in the offer") }[result.status];
   const unit = result.product;
   return (
-    <Card title="Dostępność" label={label} tone={result.status === "available" ? "good" : result.status === "not_found" ? "bad" : "warn"}>
+    <Card title={say("Dostępność", "Availability")} label={label} tone={result.status === "available" ? "good" : result.status === "not_found" ? "bad" : "warn"}>
       {unit ? (
         <>
-          <p><strong>{unit.namePl || unit.name}</strong><br /><small>{zl(unit.unitPrice)} netto / {unitLabelPl(unit)}</small></p>
+          <p><strong>{productName(unit)}</strong><br /><small>{money(unit.unitPrice)} {say("netto", "net")} / {unitLabel(unit)}</small></p>
           <dl className="facts totals">
-            {result.requestedQuantity !== undefined && <><dt>Ilość</dt><dd>{quantityPl(result.requestedQuantity, unit)}</dd></>}
-            <dt>Od ręki</dt><dd>{result.availableNow ? quantityPl(result.availableNow, unit) : "brak"}</dd>
-            {!!result.missing && <><dt>Brakuje</dt><dd>{quantityPl(result.missing, unit)}</dd></>}
+            {result.requestedQuantity !== undefined && <><dt>{say("Ilość", "Quantity")}</dt><dd>{quantity(result.requestedQuantity, unit)}</dd></>}
+            <dt>{say("Od ręki", "In stock now")}</dt><dd>{result.availableNow ? quantity(result.availableNow, unit) : say("brak", "none")}</dd>
+            {!!result.missing && <><dt>{say("Brakuje", "Missing")}</dt><dd>{quantity(result.missing, unit)}</dd></>}
           </dl>
-          {result.orderOption && <p className="note">Brakującą ilość można zamówić. Całość do wysłania {datePl(result.orderOption.expectedDate)}.</p>}
+          {result.orderOption && <p className="note">{say("Brakującą ilość można zamówić. Całość do wysłania", "The missing quantity can be ordered. All of it ships")} {date(result.orderOption.expectedDate)}.</p>}
           {result.total !== undefined && <Totals net={result.total} gross={result.totalGross} rate={result.vatRate} ship={result.shipDate} delivery={result.deliveryDate} />}
         </>
-      ) : <p>{result.candidates?.length ? "Pasuje kilka produktów:" : `Brak produktu „${query}” w ofercie.`}</p>}
+      ) : <p>{result.candidates?.length ? say("Pasuje kilka produktów:", "Several products match:") : say(`Brak produktu „${query}” w ofercie.`, `No product “${query}” in the offer.`)}</p>}
       {!unit && !!result.candidates?.length && <Products items={result.candidates} />}
-      {!!result.alternatives?.length && <><h3>Zamienniki dostępne od ręki</h3><Products items={result.alternatives} /></>}
+      {!!result.alternatives?.length && <><h3>{say("Zamienniki dostępne od ręki", "Substitutes in stock now")}</h3><Products items={result.alternatives} /></>}
     </Card>
   );
 }
 
 function OrderLines({ lines }: { lines: SummaryLine[] }) {
-  const count = (value: number, line: SummaryLine) => (line.unit || line.unitPl ? quantityPl(value, line) : String(value));
+  const count = (value: number, line: SummaryLine) => (line.unit || line.unitPl ? quantity(value, line) : String(value));
   return (
     <ul className="lines">
       {lines.map((line) => (
         <li key={line.sku}>
-          <span><strong>{line.name}</strong>
+          <span><strong>{lineName(line)}</strong>
             <small>{piecesLine(line.quantity, line)}</small>
           </span>
-          <span className="money">{line.unitPrice === undefined ? "cena do potwierdzenia" : zl(line.quantity * line.unitPrice)}<small>{count(line.quantity, line)}{line.unitPrice !== undefined && ` × ${zl(line.unitPrice)}`}</small></span>
+          <span className="money">{line.unitPrice === undefined ? say("cena do potwierdzenia", "price to be confirmed") : money(line.quantity * line.unitPrice)}<small>{count(line.quantity, line)}{line.unitPrice !== undefined && ` × ${money(line.unitPrice)}`}</small></span>
           {line.fromStock !== undefined && line.toOrder !== undefined && (
-            <span className="tags">{line.fromStock > 0 && <span className="tag">{line.toOrder === 0 ? "całość od ręki" : `${count(line.fromStock, line)} od ręki`}</span>}{line.toOrder > 0 && <span className="tag later">{count(line.toOrder, line)} {line.toOrderSource === "planned_restock" ? "z dostawy w drodze" : "do zamówienia u dostawcy"}</span>}</span>
+            <span className="tags">{line.fromStock > 0 && <span className="tag">{line.toOrder === 0 ? say("całość od ręki", "all in stock") : say(`${count(line.fromStock, line)} od ręki`, `${count(line.fromStock, line)} in stock`)}</span>}{line.toOrder > 0 && <span className="tag later">{count(line.toOrder, line)} {line.toOrderSource === "planned_restock" ? say("z dostawy w drodze", "from a delivery on its way") : say("do zamówienia u dostawcy", "to order from the supplier")}</span>}</span>
           )}
         </li>
       ))}
@@ -84,13 +86,13 @@ function OrderLines({ lines }: { lines: SummaryLine[] }) {
 }
 const Summary = ({ data }: { data: OrderSummaryData }) => <><OrderLines lines={data.lines} /><Totals net={data.total} gross={data.totalGross} rate={data.vatRate} ship={data.shipDate} delivery={data.deliveryDate} /></>;
 
-function Delivery({ to, fromAccount, receipt, title = "Dostawa" }: { to: DeliveryAddress; fromAccount?: boolean; receipt?: boolean; title?: string }) {
+function Delivery({ to, fromAccount, receipt, title = say("Dostawa", "Delivery") }: { to: DeliveryAddress; fromAccount?: boolean; receipt?: boolean; title?: string }) {
   return (
     <section className="box" aria-label={title}><h4>{title}</h4><dl className="facts">
-      <dt>Odbiorca</dt><dd>{to.recipient}</dd>
-      <dt>Adres</dt><dd>{to.street ? `${to.street}, ${to.postalCode} ${to.city}` : `Adres firmy z konta${to.city ? `, ${to.city}` : ""}`}{to.street && fromAccount ? " (z konta)" : ""}</dd>
-      {to.phone && <><dt>Telefon</dt><dd>{to.phone}</dd></>}
-      {receipt !== undefined && <><dt>Dokument</dt><dd>{receipt ? "paragon" : "faktura VAT"}</dd></>}
+      <dt>{say("Odbiorca", "Recipient")}</dt><dd>{to.recipient}</dd>
+      <dt>{say("Adres", "Address")}</dt><dd>{to.street ? `${to.street}, ${to.postalCode} ${to.city}` : `${say("Adres firmy z konta", "Company address from the account")}${to.city ? `, ${to.city}` : ""}`}{to.street && fromAccount ? say(" (z konta)", " (from the account)") : ""}</dd>
+      {to.phone && <><dt>{say("Telefon", "Phone")}</dt><dd>{to.phone}</dd></>}
+      {receipt !== undefined && <><dt>{say("Dokument", "Document")}</dt><dd>{receipt ? say("paragon", "receipt") : say("faktura VAT", "VAT invoice")}</dd></>}
     </dl></section>
   );
 }
@@ -100,12 +102,12 @@ function Decide({ yes, no, onDecide }: { yes: string; no: string; onDecide: (app
 }
 
 function RequestCard({ request, knowledge, title }: { request: OrderRequest; knowledge: Knowledge; title: string }) {
-  const status = { open: "przekazana", accepted: "przyjęta", rejected: "odrzucona", cancelled: "wycofana" }[request.status];
+  const status = { open: say("przekazana", "passed on"), accepted: say("przyjęta", "accepted"), rejected: say("odrzucona", "rejected"), cancelled: say("wycofana", "withdrawn") }[request.status];
   return (
     <Card title={`${title} ${request.id}`} label={status} tone={request.status === "cancelled" ? "" : "good"}>
-      {request.status === "cancelled" ? <p>Prośba została wycofana. Nic nie zostanie wysłane.</p> : (
+      {request.status === "cancelled" ? <p>{say("Prośba została wycofana. Nic nie zostanie wysłane.", "The request was withdrawn. Nothing will be sent.")}</p> : (
         <>
-          {request.status === "open" && <p className="thanks"><span className="tick" aria-hidden="true">✓</span><span><strong>Prośba została przekazana.</strong><span>Pracownik Northdesk ją potwierdzi.</span></span></p>}
+          {request.status === "open" && <p className="thanks"><span className="tick" aria-hidden="true">✓</span><span><strong>{say("Prośba została przekazana.", "The request was passed on.")}</strong><span>{say("Pracownik Northdesk ją potwierdzi.", "A Northdesk employee will confirm it.")}</span></span></p>}
           <Delivery to={request.delivery} fromAccount={request.deliveryFromAccount} receipt={!!request.receipt} />
           <Summary data={summaryFromRequest(request, knowledge.catalogue)} />
         </>
@@ -123,7 +125,7 @@ export function NorthdeskPart({ part, thread, onDecide }: { part: SalesPart; thr
   if (!("toolCallId" in part)) return null;
   const tool = part.type.replace(/^tool-/, "");
   if (INTERNAL_TOOLS.has(tool)) return null;
-  const name = TOOL_NAMES[tool] ?? tool;
+  const name = (TOOL_NAMES[tool] && say(TOOL_NAMES[tool].pl, TOOL_NAMES[tool].en)) ?? tool;
   const knowledge = collectKnowledge(thread);
 
   if (part.state === "approval-requested") {
@@ -133,51 +135,51 @@ export function NorthdeskPart({ part, thread, onDecide }: { part: SalesPart; thr
       const orderer = previewOrderer(part.input, knowledge);
       const to = previewDelivery(part.input, knowledge);
       return (
-        <Card title="Czy wysłać to zamówienie?" label="czeka na potwierdzenie" tone="warn asks">
-          <section className="box" aria-label="Zamawiający"><h4>Zamawiający</h4><dl className="facts">
-            <dt>Firma</dt><dd>{orderer.kind === "new" ? `${orderer.company}, ${orderer.city}` : orderer.customer ? `${orderer.customer.company}, ${orderer.customer.city}` : "konto klienta"}</dd>
+        <Card title={say("Czy wysłać to zamówienie?", "Send this order?")} label={say("czeka na potwierdzenie", "waits for confirmation")} tone="warn asks">
+          <section className="box" aria-label={say("Zamawiający", "Ordered by")}><h4>{say("Zamawiający", "Ordered by")}</h4><dl className="facts">
+            <dt>{say("Firma", "Company")}</dt><dd>{orderer.kind === "new" ? `${orderer.company}, ${orderer.city}` : orderer.customer ? `${orderer.customer.company}, ${orderer.customer.city}` : say("konto klienta", "customer account")}</dd>
             <dt>E-mail</dt><dd>{orderer.email}</dd>
-            {orderer.kind === "new" && <><dt>Kontakt</dt><dd>{orderer.contactName}</dd>{orderer.taxId && <><dt>NIP</dt><dd>{orderer.taxId}</dd></>}</>}
+            {orderer.kind === "new" && <><dt>{say("Kontakt", "Contact")}</dt><dd>{orderer.contactName}</dd>{orderer.taxId && <><dt>{say("NIP", "Tax id")}</dt><dd>{orderer.taxId}</dd></>}</>}
           </dl></section>
           {to && <Delivery to={to.delivery} fromAccount={to.fromAccount} receipt={salesDocument(part.input) === "receipt"} />}
           <Summary data={previewOrder(part.input, knowledge)} />
-          {orderer.kind === "new" && <p className="note">Razem z zamówieniem powstanie konto klienta dla tej firmy.</p>}
-          <Decide yes="Potwierdzam" no="Anuluj" onDecide={decide} />
+          {orderer.kind === "new" && <p className="note">{say("Razem z zamówieniem powstanie konto klienta dla tej firmy.", "A customer account for this company will be made with the order.")}</p>}
+          <Decide yes={say("Potwierdzam", "Confirm")} no={say("Anuluj", "Cancel")} onDecide={decide} />
         </Card>
       );
     }
     if (part.type === "tool-amendOrderRequest") {
       const preview = previewAmendment(part.input, knowledge);
       return (
-        <Card title={`Czy zmienić zamówienie ${preview.requestId}?`} label="czeka na potwierdzenie" tone="warn asks">
-          {preview.delivery && <Delivery to={preview.delivery} title="Nowy adres" />}
+        <Card title={say(`Czy zmienić zamówienie ${preview.requestId}?`, `Change the order ${preview.requestId}?`)} label={say("czeka na potwierdzenie", "waits for confirmation")} tone="warn asks">
+          {preview.delivery && <Delivery to={preview.delivery} title={say("Nowy adres", "New address")} />}
           {preview.lines.length > 0 && <><OrderLines lines={preview.lines} /><Totals net={preview.total} gross={preview.totalGross} rate={preview.vatRate} ship={preview.shipDate} /></>}
-          <Decide yes="Potwierdzam zmianę" no="Nie zmieniaj" onDecide={decide} />
+          <Decide yes={say("Potwierdzam zmianę", "Confirm the change")} no={say("Nie zmieniaj", "Do not change")} onDecide={decide} />
         </Card>
       );
     }
-    return <Card title={name} label="czeka na potwierdzenie" tone="warn"><Fields title="Szczegóły" value={part.input} /><Decide yes="Potwierdzam" no="Anuluj" onDecide={decide} /></Card>;
+    return <Card title={name} label={say("czeka na potwierdzenie", "waits for confirmation")} tone="warn"><Fields title={say("Szczegóły", "Details")} value={part.input} /><Decide yes={say("Potwierdzam", "Confirm")} no={say("Anuluj", "Cancel")} onDecide={decide} /></Card>;
   }
-  if (part.state === "output-denied" || (part.state === "approval-responded" && !part.approval.approved)) return part.approval?.isAutomatic ? null : <p className="quiet">{name}: anulowane na karcie, nic nie zostało wysłane.</p>;
-  if (part.state === "output-error") return <p className="quiet">{name}: {parseRefusal(part.errorText)?.message ?? "nie udało się."}</p>;
+  if (part.state === "output-denied" || (part.state === "approval-responded" && !part.approval.approved)) return part.approval?.isAutomatic ? null : <p className="quiet">{name}{say(": anulowane na karcie, nic nie zostało wysłane.", ": cancelled on the card, nothing was sent.")}</p>;
+  if (part.state === "output-error") return <p className="quiet">{name}: {parseRefusal(part.errorText)?.message ?? say("nie udało się.", "it did not work.")}</p>;
   if (part.state !== "output-available") return <p className="quiet">{name}…</p>;
 
   switch (part.type) {
     case "tool-checkAvailability": return <Availability result={part.output} query={part.input.product} />;
-    case "tool-findProducts": return part.output.matches.length ? <Card title="Produkty"><Products items={part.output.matches} /></Card> : <p className="quiet">Brak produktów dla „{part.input.query}”.</p>;
+    case "tool-findProducts": return part.output.matches.length ? <Card title={say("Produkty", "Products")}><Products items={part.output.matches} /></Card> : <p className="quiet">{say("Brak produktów dla „", "No products for “")}{part.input.query}”.</p>;
     case "tool-findCompatible": return part.output.products.length
-      ? <Card title={`Pasuje do: ${part.output.device ?? part.output.cartridgeCodes.join(", ")}`} label={part.output.status === "suggested" ? "sprawdź kod na wkładzie" : undefined} tone={part.output.status === "suggested" ? "warn" : ""}><Products items={part.output.products} /></Card>
-      : <p className="quiet">{part.output.status === "device_unknown" ? "Nie rozpoznano modelu urządzenia." : "Brak pasującego produktu w ofercie."}</p>;
-    case "tool-suggestAddOns": return part.output.suggestions.length ? <Card title="Może się przydać"><Products items={part.output.suggestions.map((s) => s.product)} /></Card> : null;
-    case "tool-identifyCustomer": return <p className="quiet">{name}: {part.output.customer ? `${part.output.customer.company}, ${part.output.customer.city}` : part.output.status === "ambiguous" ? "pasuje kilka kont" : "brak konta"}</p>;
+      ? <Card title={say(`Pasuje do: ${part.output.device ?? part.output.cartridgeCodes.join(", ")}`, `Fits: ${part.output.device ?? part.output.cartridgeCodes.join(", ")}`)} label={part.output.status === "suggested" ? say("sprawdź kod na wkładzie", "check the code on the cartridge") : undefined} tone={part.output.status === "suggested" ? "warn" : ""}><Products items={part.output.products} /></Card>
+      : <p className="quiet">{part.output.status === "device_unknown" ? say("Nie rozpoznano modelu urządzenia.", "The model of the device was not recognised.") : say("Brak pasującego produktu w ofercie.", "No matching product in the offer.")}</p>;
+    case "tool-suggestAddOns": return part.output.suggestions.length ? <Card title={say("Może się przydać", "May be useful")}><Products items={part.output.suggestions.map((s) => s.product)} /></Card> : null;
+    case "tool-identifyCustomer": return <p className="quiet">{name}: {part.output.customer ? `${part.output.customer.company}, ${part.output.customer.city}` : part.output.status === "ambiguous" ? say("pasuje kilka kont", "several accounts match") : say("brak konta", "no account")}</p>;
     case "tool-getRecentOrders": return (
-      <Card title={`Zamówienia: ${part.output.customer.company}`}>
-        <ul className="lines">{part.output.orders.map((o) => <li key={o.id}><span><strong>{o.id}</strong><small>{o.lines.map((l) => l.namePl ?? l.name).join(", ")}</small></span><span className="money">{zl(o.total)}<small>{datePl(o.placedAt)}</small></span></li>)}</ul>
+      <Card title={say(`Zamówienia: ${part.output.customer.company}`, `Orders: ${part.output.customer.company}`)}>
+        <ul className="lines">{part.output.orders.map((o) => <li key={o.id}><span><strong>{o.id}</strong><small>{o.lines.map((l) => productName(l)).join(", ")}</small></span><span className="money">{money(o.total)}<small>{date(o.placedAt)}</small></span></li>)}</ul>
       </Card>
     );
-    case "tool-requestOrder": return <RequestCard request={part.output.request} knowledge={knowledge} title="Prośba o zamówienie" />;
-    case "tool-amendOrderRequest": return <RequestCard request={part.output.request} knowledge={knowledge} title="Zmienione zamówienie" />;
-    case "tool-cancelOrderRequest": return <RequestCard request={part.output.request} knowledge={knowledge} title="Prośba" />;
+    case "tool-requestOrder": return <RequestCard request={part.output.request} knowledge={knowledge} title={say("Prośba o zamówienie", "Order request")} />;
+    case "tool-amendOrderRequest": return <RequestCard request={part.output.request} knowledge={knowledge} title={say("Zmienione zamówienie", "Changed order")} />;
+    case "tool-cancelOrderRequest": return <RequestCard request={part.output.request} knowledge={knowledge} title={say("Prośba", "Request")} />;
     default: return <Fields title={name} value={(part as { output?: unknown }).output} />;
   }
 }

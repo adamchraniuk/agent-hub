@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { say, spoken } from "language";
 import { computed } from "vue";
 import type { AvailabilityResult } from "../../../../shared/types.ts";
-import { datePl, piecesLine, quantityPl, unitLabelPl, vat, zl } from "../../format.ts";
+import { vat } from "../../format.ts";
+import { date, money, otherName, piecesLine, productName, quantity, unitLabel } from "../../localFormat.ts";
 import { commonDeviceKind, deviceWords, fitsLabel } from "./deviceWords.ts";
 import ProductLine from "./ProductLine.vue";
 import ResultCard from "./ResultCard.vue";
@@ -9,11 +11,11 @@ import ResultCard from "./ResultCard.vue";
 const props = defineProps<{ result: AvailabilityResult; query?: string }>();
 
 const STATUS = {
-  available: { tone: "ok", label: "Dostępne od ręki" },
-  partial: { tone: "warn", label: "Częściowo dostępne" },
-  out_of_stock: { tone: "bad", label: "Brak w magazynie" },
-  ambiguous: { tone: "neutral", label: "Kilka produktów" },
-  not_found: { tone: "neutral", label: "Nie znaleziono" },
+  available: { tone: "ok", label: say("Dostępne od ręki", "In stock") },
+  partial: { tone: "warn", label: say("Częściowo dostępne", "Partly in stock") },
+  out_of_stock: { tone: "bad", label: say("Brak w magazynie", "Out of stock") },
+  ambiguous: { tone: "neutral", label: say("Kilka produktów", "Several products") },
+  not_found: { tone: "neutral", label: say("Nie znaleziono", "Not found") },
 } as const;
 
 const hasVariants = computed(
@@ -21,7 +23,7 @@ const hasVariants = computed(
 );
 const status = computed(() =>
   hasVariants.value
-    ? { tone: "neutral" as const, label: "Inny wariant" }
+    ? { tone: "neutral" as const, label: say("Inny wariant", "Another variant") }
     : (STATUS[props.result.status] ?? STATUS.not_found),
 );
 const words = computed(() =>
@@ -34,7 +36,7 @@ const words = computed(() =>
       ]),
   ),
 );
-const qty = (count: number) => quantityPl(count, props.result.product ?? {});
+const qty = (count: number) => quantity(count, props.result.product ?? {});
 const requested = computed(() => props.result.requestedQuantity);
 const tax = computed(() =>
   props.result.total !== undefined && props.result.totalGross !== undefined
@@ -56,17 +58,22 @@ const missing = computed(() =>
 </script>
 
 <template>
-  <ResultCard :tone="status.tone" title="Dostępność" :label="status.label">
+  <ResultCard :tone="status.tone" :title="say('Dostępność', 'Availability')" :label="status.label">
     <p v-if="result.needsDevice" class="needs-device" role="note">
-      Aby dobrać {{ words.accusative }}, prosimy o model {{ words.deviceGenitive }} albo {{ words.askCode }}.
+      {{
+        say(
+          `Aby dobrać ${words.accusative}, prosimy o model ${words.deviceGenitive} albo ${words.askCode}.`,
+          `To choose the right ${words.accusative}, we need the model of the ${words.deviceGenitive} or ${words.askCode}.`,
+        )
+      }}
     </p>
     <template v-if="result.status === 'ambiguous'">
       <p v-if="!result.needsDevice" class="lead">
-        O który produkt chodzi?
-        <span v-if="query" class="muted">Pasuje kilka pozycji do „{{ query }}”.</span>
+        {{ say("O który produkt chodzi?", "Which product do you mean?") }}
+        <span v-if="query" class="muted">{{ say(`Pasuje kilka pozycji do „${query}”.`, `Several items match “${query}”.`) }}</span>
       </p>
       <component :is="result.needsDevice ? 'details' : 'div'" class="collapsible">
-        <summary v-if="result.needsDevice">pokaż wszystkie ({{ result.candidates?.length ?? 0 }})</summary>
+        <summary v-if="result.needsDevice">{{ say(`pokaż wszystkie (${result.candidates?.length ?? 0})`, `show all (${result.candidates?.length ?? 0})`) }}</summary>
         <ul class="list">
           <li v-for="item in result.candidates ?? []" :key="item.sku">
             <ProductLine :item="item" />
@@ -76,9 +83,9 @@ const missing = computed(() =>
     </template>
 
     <template v-else-if="hasVariants">
-      <p class="lead">Nie mamy tego w tym wariancie. Dostępne z tej grupy:</p>
+      <p class="lead">{{ say("Nie mamy tego w tym wariancie. Dostępne z tej grupy:", "We do not have this in that variant. Available in this group:") }}</p>
       <component :is="result.needsDevice ? 'details' : 'div'" class="collapsible">
-        <summary v-if="result.needsDevice">pokaż wszystkie ({{ result.candidates?.length ?? 0 }})</summary>
+        <summary v-if="result.needsDevice">{{ say(`pokaż wszystkie (${result.candidates?.length ?? 0})`, `show all (${result.candidates?.length ?? 0})`) }}</summary>
         <ul class="list">
           <li v-for="item in result.candidates ?? []" :key="item.sku">
             <ProductLine :item="item" />
@@ -88,68 +95,69 @@ const missing = computed(() =>
     </template>
 
     <p v-else-if="result.status === 'not_found' || !result.product" class="lead">
-      Brak
-      <template v-if="query">produktu „{{ query }}”</template>
-      <template v-else>takiego produktu</template>
-      w naszej ofercie.
+      {{
+        query
+          ? say(`Brak produktu „${query}” w naszej ofercie.`, `No product “${query}” in our offer.`)
+          : say("Brak takiego produktu w naszej ofercie.", "No such product in our offer.")
+      }}
     </p>
 
     <template v-else>
       <div class="product">
-        <span class="pl">{{ result.product.namePl || result.product.name }}</span>
-        <span v-if="result.product.namePl && result.product.name !== result.product.namePl" class="en">
-          {{ result.product.name }}
+        <span class="pl">{{ productName(result.product) }}</span>
+        <span v-if="spoken() === 'pl' && otherName(result.product)" class="en">
+          {{ otherName(result.product) }}
         </span>
-        <span v-if="result.product.cartridgeCode" class="en">kod wkładu: {{ result.product.cartridgeCode }}</span>
+        <span v-if="result.product.cartridgeCode" class="en">{{ say(`kod wkładu: ${result.product.cartridgeCode}`, `cartridge code: ${result.product.cartridgeCode}`) }}</span>
         <span v-if="fitsLabel(result.product)" class="en">{{ fitsLabel(result.product) }}</span>
         <span class="muted small">
-          {{ zl(result.product.unitPrice) }} netto / {{ unitLabelPl(result.product) }}
+          {{ money(result.product.unitPrice) }} {{ say("netto", "net") }} / {{ unitLabel(result.product) }}
           <template v-if="result.product.unitPriceGross !== undefined">
-            · ok. {{ zl(result.product.unitPriceGross) }} brutto
+            {{ say(`· ok. ${money(result.product.unitPriceGross)} brutto`, `· about ${money(result.product.unitPriceGross)} gross`) }}
           </template>
         </span>
       </div>
 
       <template v-if="result.status === 'available'">
         <p class="headline ok">
-          Dostępne od ręki: {{ qty(requested ?? availableNow) }}
+          {{ say(`Dostępne od ręki: ${qty(requested ?? availableNow)}`, `In stock now: ${qty(requested ?? availableNow)}`) }}
         </p>
         <p v-if="pieces" class="pieces">{{ pieces }}</p>
         <p v-if="result.total !== undefined" class="money">
-          Razem <strong>{{ zl(result.total) }} netto</strong>
+          {{ say("Razem", "Total") }} <strong>{{ money(result.total) }} {{ say("netto", "net") }}</strong>
           <template v-if="tax">
-            + VAT {{ tax.percent }} ({{ zl(tax.amount) }}) = {{ zl(result.totalGross!) }} brutto
+            + VAT {{ tax.percent }} ({{ money(tax.amount) }}) = {{ money(result.totalGross!) }} {{ say("brutto", "gross") }}
           </template>
         </p>
         <p v-if="result.shipDate || result.deliveryDate" class="muted small facts">
-          <span v-if="result.shipDate">do wysłania {{ datePl(result.shipDate) }}</span>
-          <span v-if="result.deliveryDate">dostawa ok. {{ datePl(result.deliveryDate) }}</span>
+          <span v-if="result.shipDate">{{ say(`do wysłania ${date(result.shipDate)}`, `ships ${date(result.shipDate)}`) }}</span>
+          <span v-if="result.deliveryDate">{{ say(`dostawa ok. ${date(result.deliveryDate)}`, `delivery about ${date(result.deliveryDate)}`) }}</span>
         </p>
       </template>
 
       <template v-else>
         <dl class="split">
           <template v-if="requested !== undefined">
-            <dt>Ilość</dt>
+            <dt>{{ say("Ilość", "Quantity") }}</dt>
             <dd>{{ qty(requested) }}</dd>
           </template>
-          <dt>Od ręki</dt>
+          <dt>{{ say("Od ręki", "In stock now") }}</dt>
           <dd :class="availableNow > 0 ? 'ok' : 'bad'">
-            {{ availableNow > 0 ? qty(availableNow) : "brak" }}
+            {{ availableNow > 0 ? qty(availableNow) : say("brak", "none") }}
           </dd>
           <template v-if="missing > 0">
-            <dt>Brakuje</dt>
+            <dt>{{ say("Brakuje", "Missing") }}</dt>
             <dd class="bad">{{ qty(missing) }}</dd>
           </template>
           <template v-if="pieces">
-            <dt>Sztuk</dt>
+            <dt>{{ say("Sztuk", "Pieces") }}</dt>
             <dd class="pieces-dd">{{ pieces }}</dd>
           </template>
           <template v-if="result.total !== undefined">
-            <dt>Razem</dt>
+            <dt>{{ say("Razem", "Total") }}</dt>
             <dd class="total">
-              {{ zl(result.total) }} netto<span v-if="tax" class="gross">
-                + VAT {{ tax.percent }} ({{ zl(tax.amount) }}) = {{ zl(result.totalGross!) }} brutto</span>
+              {{ money(result.total) }} {{ say("netto", "net") }}<span v-if="tax" class="gross">
+                + VAT {{ tax.percent }} ({{ money(tax.amount) }}) = {{ money(result.totalGross!) }} {{ say("brutto", "gross") }}</span>
             </dd>
           </template>
         </dl>
@@ -157,43 +165,40 @@ const missing = computed(() =>
         <div v-if="result.orderOption" class="option">
           <p class="option-main">
             <template v-if="availableNow > 0 && missing > 0">
-              Brakujące {{ qty(missing) }} możemy zamówić — całość do wysłania
-              {{ datePl(result.orderOption.expectedDate) }}
+              {{ say(`Brakujące ${qty(missing)} możemy zamówić — całość do wysłania ${date(result.orderOption.expectedDate)}`, `We can order the missing ${qty(missing)}. All of it ships ${date(result.orderOption.expectedDate)}`) }}
             </template>
             <template v-else-if="missing > 0">
-              {{ qty(missing) }} możemy zamówić — całość do wysłania
-              {{ datePl(result.orderOption.expectedDate) }}
+              {{ say(`${qty(missing)} możemy zamówić — całość do wysłania ${date(result.orderOption.expectedDate)}`, `We can order ${qty(missing)}. All of it ships ${date(result.orderOption.expectedDate)}`) }}
             </template>
             <template v-else>
-              Możemy zamówić ten produkt — wysyłka {{ datePl(result.orderOption.expectedDate) }}
+              {{ say(`Możemy zamówić ten produkt — wysyłka ${date(result.orderOption.expectedDate)}`, `We can order this product. It ships ${date(result.orderOption.expectedDate)}`) }}
             </template>
           </p>
           <p class="option-source">
             {{
               result.orderOption.source === "planned_restock"
-                ? "Z dostawy, która jest już w drodze do magazynu."
-                : "Z nowego zamówienia u dostawcy."
+                ? say("Z dostawy, która jest już w drodze do magazynu.", "From a delivery already on its way to our warehouse.")
+                : say("Z nowego zamówienia u dostawcy.", "From a new order to the supplier.")
             }}
             <template v-if="result.deliveryDate">
-              Dostawa ok. {{ datePl(result.deliveryDate) }}.
+              {{ say(`Dostawa ok. ${date(result.deliveryDate)}.`, `Delivery about ${date(result.deliveryDate)}.`) }}
             </template>
           </p>
         </div>
         <p v-else class="no-option">
           <template v-if="result.product.restock">
-            Najbliższa dostawa: do wysłania od {{ datePl(result.product.restock.date) }}.
+            {{ say(`Najbliższa dostawa: do wysłania od ${date(result.product.restock.date)}.`, `Next delivery: ships from ${date(result.product.restock.date)}.`) }}
           </template>
-          <template v-else>Brakującej ilości nie możemy teraz zamówić.</template>
+          <template v-else>{{ say("Brakującej ilości nie możemy teraz zamówić.", "We cannot order the missing quantity now.") }}</template>
         </p>
       </template>
 
       <div v-if="result.alternatives?.length" class="alternatives">
         <p class="sub">
-          Zamienniki dostępne od ręki<template v-if="requested !== undefined">
-            w całej ilości</template>:
+          {{ requested === undefined ? say("Zamienniki dostępne od ręki:", "Substitutes in stock now:") : say("Zamienniki dostępne od ręki w całej ilości:", "Substitutes in stock now in the full quantity:") }}
         </p>
         <component :is="result.needsDevice ? 'details' : 'div'" class="collapsible">
-          <summary v-if="result.needsDevice">pokaż wszystkie ({{ result.alternatives.length }})</summary>
+          <summary v-if="result.needsDevice">{{ say(`pokaż wszystkie (${result.alternatives.length})`, `show all (${result.alternatives.length})`) }}</summary>
           <ul class="list">
             <li v-for="item in result.alternatives" :key="item.sku">
               <ProductLine :item="item" :show-restock="false" />

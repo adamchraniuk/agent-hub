@@ -44,8 +44,8 @@ const LINES = [
   "taskalfa", "workcentre", "versalink", "phaser", "mfp", "pro", "color", "colour",
 ];
 const SURROUNDING_STEMS = [
-  "drukar", "urzadzen", "printer", "model", "kopiark", "maszyn", "laserow", "atrament", "toner", "tusz", "bebe",
-  "bebn", "wklad", "kartrid", "cartrid", "zszyw", "stapler", "laminat", "laminark", "foli", "bindown", "grzbiet",
+  "drukar", "urzadzen", "printer", "model", "kopiark", "copier", "photocop", "maszyn", "laserow", "atrament", "toner", "tusz", "bebe",
+  "bebn", "wklad", "kartrid", "cartrid", "zszyw", "stapler", "laminat", "laminark", "foli", "bindown", "grzbiet", "staple", "pouch",
   "etykie",
 ];
 
@@ -55,7 +55,7 @@ const KIND_WORDS: [DeviceKind, RegExp][] = [
   ["stapler", /\b(zszywacz\w*|zszywk\w*|stapler\w*|staples?)\b/],
   ["laminator", /\b(laminator\w*|laminark\w*|laminowani\w*|laminating)/],
   ["binding_machine", /\b(bindownic\w*|bindowani\w*|grzbiet\w*|binding)/],
-  ["printer", /\b(drukark\w*|printer\w*|kopiark\w*|toner\w*|tusz\w*|beben\w*|bebn\w*|kartridz\w*|cartridge\w*)/],
+  ["printer", /\b(drukark\w*|printer\w*|kopiark\w*|(photo)?copier\w*|toner\w*|tusz\w*|beben\w*|bebn\w*|kartridz\w*|cartridge\w*)/],
 ];
 
 /** The kind of device a text is about ("zszywacz", "folia do laminatora", "drukarka Brother"), if it says. */
@@ -84,7 +84,7 @@ export function sizeCode(text: string): string | undefined {
   return undefined;
 }
 const SURROUNDING_WORDS = new Set(
-  "laser inkjet ink drum series seria serii moja moje mojej nasza nasze naszej do dla the for my our mam mamy".split(" "),
+  "laser inkjet ink drum series seria serii moja moje mojej nasza nasze naszej do dla the for my our we have with this that mam mamy".split(" "),
 );
 
 function words(text: string): string[] {

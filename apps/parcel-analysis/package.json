@@ -15,10 +15,12 @@
     "eval:places": "bun --no-env-file evals/places.ts"
   },
   "dependencies": {
+    "agent-graph": "workspace:*",
     "agent-models": "workspace:*",
-    "auth-client": "workspace:*",
     "ai": "^7",
+    "auth-client": "workspace:*",
     "dejavu-fonts-ttf": "^2.37.3",
+    "language": "workspace:*",
     "leaflet": "^1.9.4",
     "next": "16.5.3",
     "pdfkit": "^0.21.0",

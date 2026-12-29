@@ -3,7 +3,7 @@ import { mustOwnRun } from "@/lib/ownRun";
 import { tasks } from "@/lib/queue/shared";
 import { respond } from "@/lib/respond";
 
-export const POST = (request: Request, { params }: { params: Promise<{ id: string }> }) => respond(async () => {
+export const POST = (request: Request, { params }: { params: Promise<{ id: string }> }) => respond(request, async () => {
   const { id } = await params;
   const who = await person(request, "guest");
   if (who.role !== "admin") mustOwnRun(id, who.id);

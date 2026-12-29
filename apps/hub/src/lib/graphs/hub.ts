@@ -1,55 +1,58 @@
-import { AGENT_NAMES, isActive, type AgentGraph, type RunRecord, type RunStep } from "../contract";
-import { define } from "./define";
+import { type AgentGraph, define } from "agent-graph";
+import { say } from "language";
+import { agentNames, isActive, type RunRecord, type RunStep } from "../contract";
 
 const X = [108, 324, 544, 764, 992, 1212] as const;
 
 export const hubGraph: AgentGraph = define({
   width: 1330, height: 590,
   groups: [
-    { id: "browser", label: "Przeglądarka", x: 10, y: 14, width: 196, height: 562 },
+    { id: "browser", label: "Browser", x: 10, y: 14, width: 196, height: 562 },
     { id: "hub", label: "Hub · port 3040", x: 222, y: 14, width: 204, height: 562 },
-    { id: "data", label: "Dane", x: 442, y: 14, width: 204, height: 562 },
-    { id: "worker", label: "Worker · osobny program", x: 662, y: 14, width: 426, height: 390 },
-    { id: "agents", label: "Agenci · osobne usługi", x: 1104, y: 14, width: 216, height: 562 },
+    { id: "data", label: "Data", x: 442, y: 14, width: 204, height: 562 },
+    { id: "worker", label: "Worker · its own program", x: 662, y: 14, width: 426, height: 390 },
+    { id: "agents", label: "Agents · own services", x: 1104, y: 14, width: 216, height: 562 },
   ],
   nodes: [
-    { id: "user", label: "Ty", sub: "piszesz po polsku", kind: "actor", x: X[0], y: 80, what: "Piszesz, czego potrzebujesz. Możesz też sam wybrać agenta." },
-    { id: "chat", label: "Czat", sub: "Chat · useTalk", kind: "ui", x: X[0], y: 200, what: "Pokazuje odpowiedzi i karty agentów oraz decyzję routera.", code: ["src/components/Chat.tsx", "src/components/useTalk.ts"] },
-    { id: "panel", label: "Karty i edytor działki", sub: "dane agentów", kind: "ui", x: X[0], y: 340, what: "Karty rysuje hub z gotowych danych agenta. Panel działki to edytor samego agenta, pokazany w ramce.", code: ["src/components/PcCard.tsx", "src/components/TextCard.tsx", "src/components/ParcelPanel.tsx"] },
-    { id: "pages", label: "Podgląd", sub: "przebiegi · oceny · grafy", kind: "ui", x: X[0], y: 500, what: "Strony, na których obserwujesz i oceniasz agentów.", code: ["src/app/runs/page.tsx", "src/app/evals/page.tsx", "src/components/GraphsPage.tsx"] },
-    { id: "chatRoute", label: "POST /api/chat", sub: "zlecenie i podgląd", kind: "route", x: X[1], y: 200, what: "Sprawdza, kto pisze i czyja to rozmowa, zapisuje zlecenie i oddaje je do kolejki. Obok działa strumień, który pokazuje stronie całą rozmowę na żywo.", code: ["src/app/api/chat/route.ts", "src/lib/queue/tasks.ts", "src/lib/queue/watch.ts"] },
-    { id: "auth", label: "Logowanie", sub: "auth · 3050", kind: "route", x: X[1], y: 80, what: "Osobna usługa z kontami. Hub sprawdza jej podpisany token przy każdym zapytaniu, a worker dostaje od niej token osoby, dla której pracuje.", code: ["src/lib/access.ts", "src/proxy.ts"] },
-    { id: "queue", label: "Redis", sub: "kolejka · postęp", kind: "storage", x: X[2], y: 200, what: "Trzyma zadania w kolejce BullMQ i wszystko, co agent już napisał, dlatego strona może wrócić w połowie odpowiedzi.", code: ["src/lib/queue/redis.ts", "src/lib/queue/log.ts"] },
-    { id: "worker", label: "Worker", sub: "do 2 zadań naraz", kind: "agent", x: X[3], y: 64, what: "Wybór agenta i odpowiedzi huba mają osobną kolejkę, więc hub odpowiada także wtedy, gdy agenci są zajęci. Wykonuje zadania z kolejki, także po zamknięciu strony. Każde zadanie bierze tylko raz.", code: ["src/worker.ts", "src/lib/queue/work.ts", "src/lib/turn.ts"] },
-    { id: "views", label: "/api/runs · evals", sub: "/api/graphs", kind: "route", x: X[1], y: 500, what: "Przebiegi z bazy huba, a oceny i grafy z projektów agentów.", code: ["src/app/api/evals/route.ts"] },
-    { id: "rules", label: "Reguły", sub: "bez modelu", kind: "agent", x: X[3], y: 136, what: "Odpowiedź na kartę, ręczny wybór agenta oraz numer albo współrzędne działki nie potrzebują modelu. Reguły są też zapasem, gdy router nie odpowie.", code: ["src/lib/router/rules.ts"] },
-    { id: "router", label: "Router", sub: "ROUTER_MODEL", kind: "model", x: X[3], y: 212, what: "Wybiera agenta, dzieli wiadomość na sprawy dla różnych agentów albo dopytuje. Sam nigdy nie odpowiada.", code: ["src/lib/router/index.ts"] },
-    { id: "self", label: "Hub jako agent", sub: "HUB_MODEL", kind: "model", x: X[4], y: 374, what: "Odpowiada na pytania o zespół i jego pracę, proponuje, komu zlecić sprawę, i zatrzymuje pracę na prośbę. Zna tylko to, co poda mu program: kto działa, co jest w toku i co już zrobiono.", code: ["src/lib/hub.ts"] },
-    { id: "db", label: "hub.sqlite", sub: "rozmowy i zlecenia", kind: "storage", x: X[2], y: 500, what: "Rozmowy, dziennik zleceń i oceny odpowiedzi, każde ze swoim właścicielem. Zlecenie jest tu wpisane, zanim ruszy praca.", code: ["src/lib/store/db.ts"] },
-    { id: "to-northdesk", label: "Adapter zamówień", sub: "strumień bez zmian", kind: "agent", x: X[4], y: 80, what: "Przekazuje strumień agenta bez zmian, razem z kartą potwierdzenia.", code: ["src/lib/agents/northdesk.ts"] },
-    { id: "to-agents", label: "Wspólny adapter", sub: "jeden protokół", kind: "agent", x: X[4], y: 270, what: "Wysyła wiadomość na POST /api/agent/chat i przekazuje kroki, karty i tekst w chwili, gdy przychodzą.", code: ["src/lib/agents/protocol.ts", "src/lib/agents/registry.ts"] },
-    { id: "northdesk", label: "Zamówienia", sub: "northdesk · 3006", kind: "tool", x: X[5], y: 80, what: "Asystent hurtowni. Ma własny czat, narzędzia i back office." },
-    { id: "pc-builder", label: "Komputery", sub: "pc-builder · 3030", kind: "tool", x: X[5], y: 200, what: "Dobiera części, a kod sprawdza, czy do siebie pasują." },
-    { id: "parcel", label: "Działki", sub: "parcel-analysis · 3020", kind: "tool", x: X[5], y: 340, what: "Analizuje działkę i układa na niej zabudowę albo ogród." },
-    { id: "writing", label: "Tłumaczenie i korekta", sub: "writing-assistant · 3010", kind: "tool", x: X[5], y: 500, what: "Tłumaczy i poprawia teksty. Działa też jako wtyczka w przeglądarce." },
+    { id: "user", label: "You", sub: "write a message", kind: "actor", x: X[0], y: 80, what: "You write what you need. You can also choose the agent yourself." },
+    { id: "chat", label: "Chat", sub: "Chat · useTalk", kind: "ui", x: X[0], y: 200, what: "Shows the agents' answers and cards, and the router's decision.", code: ["src/components/Chat.tsx", "src/components/useTalk.ts"] },
+    { id: "panel", label: "Cards and plot editor", sub: "the agents' data", kind: "ui", x: X[0], y: 340, what: "The hub draws the cards from data that the agent sends. The plot panel is the agent's own editor, shown in a frame.", code: ["src/components/PcCard.tsx", "src/components/TextCard.tsx", "src/components/ParcelPanel.tsx"] },
+    { id: "pages", label: "Monitoring", sub: "runs · evals · graphs", kind: "ui", x: X[0], y: 500, what: "The pages where you watch and rate the agents.", code: ["src/app/runs/page.tsx", "src/app/evals/page.tsx", "src/components/GraphsPage.tsx"] },
+    { id: "chatRoute", label: "POST /api/chat", sub: "task and live view", kind: "route", x: X[1], y: 200, what: "Checks who writes and whose conversation it is, saves the task and puts it in the queue. A stream beside it shows the page the whole conversation live.", code: ["src/app/api/chat/route.ts", "src/lib/queue/tasks.ts", "src/lib/queue/watch.ts"] },
+    { id: "auth", label: "Login", sub: "auth · 3050", kind: "route", x: X[1], y: 80, what: "A separate service with the accounts. The hub checks its signed token for each session, and the worker gets from it a token of the person it works for.", code: ["src/lib/access.ts", "src/proxy.ts"] },
+    { id: "queue", label: "Redis", sub: "queue · progress", kind: "storage", x: X[2], y: 200, what: "Keeps the tasks in a BullMQ queue, and everything an agent has written so far, so a page can come back in the middle of an answer.", code: ["src/lib/queue/redis.ts", "src/lib/queue/log.ts"] },
+    { id: "worker", label: "Worker", sub: "up to 2 tasks at once", kind: "agent", x: X[3], y: 64, what: "Does the tasks from the queue, also after the page is closed, and takes each one only once. Choosing an agent and the hub's own answers have a separate queue, so the hub answers also when the agents are busy.", code: ["src/worker.ts", "src/lib/queue/work.ts", "src/lib/turn.ts"] },
+    { id: "views", label: "/api/runs · evals", sub: "/api/graphs", kind: "route", x: X[1], y: 500, what: "Runs from the hub's database, evals and graphs from the agents' projects.", code: ["src/app/api/evals/route.ts"] },
+    { id: "rules", label: "Rules", sub: "no model", kind: "agent", x: X[3], y: 136, what: "An answer to a card, an agent chosen by hand, and a plot's number or coordinates need no model. The rules also take over when the router does not answer.", code: ["src/lib/router/rules.ts"] },
+    { id: "router", label: "Router", sub: "ROUTER_MODEL", kind: "model", x: X[3], y: 212, what: "Chooses the agent, splits a message into matters for different agents, or asks back. It never answers by itself.", code: ["src/lib/router/index.ts"] },
+    { id: "self", label: "The hub as an agent", sub: "HUB_MODEL", kind: "model", x: X[4], y: 374, what: "Answers questions about the team and its work, suggests who could do a task, and stops work on request. It knows only what the program tells it: who is up, what is in progress and what was done.", code: ["src/lib/hub.ts"] },
+    { id: "db", label: "hub.sqlite", sub: "conversations and tasks", kind: "storage", x: X[2], y: 500, what: "Conversations, the log of tasks and the marks of answers, each with its owner. A task is written here before any work starts.", code: ["src/lib/store/db.ts"] },
+    { id: "to-northdesk", label: "Orders adapter", sub: "stream as it is", kind: "agent", x: X[4], y: 80, what: "Passes on the agent's stream unchanged, together with the confirmation card.", code: ["src/lib/agents/northdesk.ts"] },
+    { id: "to-agents", label: "Shared adapter", sub: "one protocol", kind: "agent", x: X[4], y: 270, what: "Sends the message to POST /api/agent/chat and passes on steps, cards and text as they come.", code: ["src/lib/agents/protocol.ts", "src/lib/agents/registry.ts"] },
+    { id: "northdesk", label: "Orders", sub: "northdesk · 3006", kind: "tool", x: X[5], y: 80, what: "The assistant of an office supplies wholesaler. It has its own chat, tools and back office." },
+    { id: "pc-builder", label: "Computers", sub: "pc-builder · 3030", kind: "tool", x: X[5], y: 200, what: "Chooses parts, and code checks that they fit together." },
+    { id: "parcel", label: "Plots", sub: "parcel-analysis · 3020", kind: "tool", x: X[5], y: 340, what: "Analyses a plot and lays out buildings or a garden on it." },
+    { id: "writing", label: "Translation", sub: "writing-assistant · 3010", kind: "tool", x: X[5], y: 500, what: "Translates and corrects texts. It also works as a browser extension." },
   ],
   edges: [
-    ["user", "chat", "wiadomość"], ["chat", "chatRoute", "cała rozmowa"], ["chatRoute", "auth", "kto pisze"], ["chatRoute", "db", "zlecenie przed startem"], ["chatRoute", "queue", "zadanie, podgląd postępu"], ["queue", "worker", "zadanie, postęp"], ["worker", "rules", "ostatnia wiadomość"], ["rules", "router", "gdy reguły nie wystarczą"], ["worker", "db", "wynik i stan"],
-    ["rules", "to-northdesk", "część rozmowy"], ["rules", "to-agents", "część rozmowy"],
-    ["router", "to-northdesk", "część rozmowy"], ["router", "to-agents", "część rozmowy"],
-    ["rules", "self", "pytanie do huba"], ["router", "self", "pytanie do huba"], ["self", "db", "stan zadań"], ["self", "queue", "zatrzymanie", "rare"],
-    ["to-northdesk", "northdesk", "POST /api/chat"], ["to-agents", "pc-builder", "wiadomość"], ["to-agents", "parcel", "wiadomość"], ["to-agents", "writing", "wiadomość"],
-    ["panel", "parcel", "edytor w ramce"],
-    ["pages", "views", "odczyt"], ["views", "db", "przebiegi"], ["views", "to-agents", "grafy i oceny", "rare", 420],
+    ["user", "chat", "message"], ["chat", "chatRoute", "whole conversation"], ["chatRoute", "auth", "who writes"], ["chatRoute", "db", "task before the start"], ["chatRoute", "queue", "task, live progress"], ["queue", "worker", "task, progress"], ["worker", "rules", "last message"], ["rules", "router", "when rules are not enough"], ["worker", "db", "result and status"],
+    ["rules", "to-northdesk", "part of the conversation"], ["rules", "to-agents", "part of the conversation"],
+    ["router", "to-northdesk", "part of the conversation"], ["router", "to-agents", "part of the conversation"],
+    ["rules", "self", "question to the hub"], ["router", "self", "question to the hub"], ["self", "db", "status of tasks"], ["self", "queue", "stop", "rare"],
+    ["to-northdesk", "northdesk", "POST /api/chat"], ["to-agents", "pc-builder", "message"], ["to-agents", "parcel", "message"], ["to-agents", "writing", "message"],
+    ["panel", "parcel", "editor in a frame"],
+    ["pages", "views", "read"], ["views", "db", "runs"], ["views", "to-agents", "graphs and evals", "rare", 420],
   ],
 });
 
-const ENDING: Partial<Record<RunRecord["status"], string>> = { ok: "Odpowiedź wraca do czatu", waiting: "Karta czeka na Twoją decyzję", aborted: "Zatrzymane przez Ciebie", interrupted: "Praca przerwana" };
+const endings = (): Partial<Record<RunRecord["status"], string>> => ({ ok: say("Odpowiedź wraca do czatu", "The answer goes back to the chat"), waiting: say("Karta czeka na Twoją decyzję", "A card waits for your decision"), aborted: say("Zatrzymane przez Ciebie", "Stopped by you"), interrupted: say("Praca przerwana", "Work interrupted") });
 
 export function hubSteps(run: RunRecord): RunStep[] {
   const agent = run.agentId;
+  const names = agentNames(say);
+  const ending = endings()[run.status];
   const adapter = agent === "northdesk" ? "to-northdesk" : "to-agents";
-  const start = [{ title: "Zlecenie zapisane", detail: run.request, path: ["user", "chat", "chatRoute", "db"] }, { title: "Zadanie w kolejce", path: ["chatRoute", "queue"] }];
+  const start = [{ title: say("Zlecenie zapisane", "Task saved"), detail: run.request, path: ["user", "chat", "chatRoute", "db"] }, { title: say("Zadanie w kolejce", "Task in the queue"), path: ["chatRoute", "queue"] }];
   if (!run.route) return start;
   const byRule = run.route.by === "rule";
   const chooser = byRule ? ["rules"] : ["router", "rules"];
@@ -57,15 +60,15 @@ export function hubSteps(run: RunRecord): RunStep[] {
   const good = run.status === "ok" || run.status === "waiting";
   const known = [
     ...start,
-    { title: `Decyzja: ${AGENT_NAMES[agent]}`, detail: run.route.reason, path: ["queue", "worker", "rules", ...(byRule ? [] : ["router"])], ms: run.route.ms },
+    { title: say(`Decyzja: ${names[agent]}`, `Decision: ${names[agent]}`), detail: run.route.reason, path: ["queue", "worker", "rules", ...(byRule ? [] : ["router"])], ms: run.route.ms },
   ];
   if (isActive(run.status)) return known;
   return [
     ...known,
-    ...(agent === "hub" ? [{ title: "Hub odpowiada sam", detail: run.error, ...(good ? {} : { tone: "error" as const }), path: [chooser[0]!, "self"] }, ...run.steps, { title: ENDING[run.status] ?? "Hub zgłosił błąd", path: ["self", ...back] }] : [
-      { title: `Pracuje agent: ${AGENT_NAMES[agent]}`, detail: `Kroki u agenta: ${run.steps.length}.`, path: [chooser[0]!, adapter, agent] },
-      { title: ENDING[run.status] ?? "Agent zgłosił błąd", detail: run.error, tone: good ? "ok" as const : "error" as const, path: [agent, adapter, ...back] },
+    ...(agent === "hub" ? [{ title: say("Hub odpowiada sam", "The hub answers by itself"), detail: run.error, ...(good ? {} : { tone: "error" as const }), path: [chooser[0]!, "self"] }, ...run.steps, { title: ending ?? say("Hub zgłosił błąd", "The hub reported an error"), path: ["self", ...back] }] : [
+      { title: say(`Pracuje agent: ${names[agent]}`, `Agent at work: ${names[agent]}`), detail: say(`Kroki u agenta: ${run.steps.length}.`, `Steps at the agent: ${run.steps.length}.`), path: [chooser[0]!, adapter, agent] },
+      { title: ending ?? say("Agent zgłosił błąd", "The agent reported an error"), detail: run.error, tone: good ? "ok" as const : "error" as const, path: [agent, adapter, ...back] },
     ]),
-    { title: "Wynik zapisany", path: ["worker", "db"] },
+    { title: say("Wynik zapisany", "Result saved"), path: ["worker", "db"] },
   ];
 }

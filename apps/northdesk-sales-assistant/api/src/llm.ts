@@ -3,6 +3,7 @@ import { google } from "@ai-sdk/google";
 import { openai } from "@ai-sdk/openai";
 import { createXai } from "@ai-sdk/xai";
 import type { LanguageModel } from "ai";
+import { say } from "language";
 import { claudeCodeModel } from "./claudeCode.ts";
 
 type Env = Record<string, string | undefined>;
@@ -18,26 +19,31 @@ const PROVIDERS = {
 
 export type ResolvedModel =
   | { ok: true; model: LanguageModel; spec: string }
-  | { ok: false; reason: string };
+  | { ok: false; reason: () => string };
 
 /** Resolves a `provider:model-id` spec, e.g. `google:gemini-3.5-flash-lite`. */
 export function resolveModel(spec: string | undefined, variable: string, env: Env): ResolvedModel {
   const value = spec?.trim();
-  if (!value) return { ok: false, reason: `${variable} is not set in .env` };
+  if (!value) return { ok: false, reason: () => say(`Brak ${variable} w .env`, `${variable} is not set in .env`) };
   const separator = value.indexOf(":");
   const providerName = value.slice(0, separator);
   const modelId = value.slice(separator + 1);
   if (providerName === CLAUDE_CODE && modelId) return { ok: true, model: claudeCodeModel(modelId), spec: value };
   if (separator < 1 || !modelId || !(providerName in PROVIDERS)) {
+    const providers = [...Object.keys(PROVIDERS), CLAUDE_CODE].join(", ");
     return {
       ok: false,
-      reason: `${variable} must look like provider:model-id, with provider one of ${[...Object.keys(PROVIDERS), CLAUDE_CODE].join(", ")}`,
+      reason: () =>
+        say(
+          `${variable} musi mieć postać dostawca:id-modelu, a dostawca to jeden z: ${providers}`,
+          `${variable} must look like provider:model-id, with provider one of ${providers}`,
+        ),
     };
   }
   const provider = PROVIDERS[providerName as keyof typeof PROVIDERS];
   const apiKey = env[provider.keyVariable]?.trim();
   if (!apiKey) {
-    return { ok: false, reason: `${provider.keyVariable} is not set in .env` };
+    return { ok: false, reason: () => say(`Brak ${provider.keyVariable} w .env`, `${provider.keyVariable} is not set in .env`) };
   }
   return { ok: true, model: provider.create(modelId, apiKey), spec: value };
 }

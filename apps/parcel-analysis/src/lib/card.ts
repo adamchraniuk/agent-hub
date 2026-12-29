@@ -1,8 +1,10 @@
+import { say } from "language";
 import { measure } from "./geo/measure";
 import {
   area, areaOf, bounds, capsule, dist, intersect, overlapArea, type Point, type Polygon, pointInPolygon, pointToSegment, type Segment, segments, signedArea, subtract,
 } from "./geo/polygon";
 import { translate } from "./geo/projection";
+import { named } from "./names";
 import type { Project } from "./project";
 import type { Edge, Note, ParcelCard, ParcelSources, SourceName } from "./types";
 
@@ -13,6 +15,7 @@ const SAMPLE = 0.1;
 /** A line this close to the edge of the region runs along it and does not cut it. */
 const RIM = 0.05;
 
+/** Titles of gaps are kept in tasks, so they are translated with `named` when they are shown. */
 const FAILURE_TITLES: Record<SourceName, string> = {
   neighbours: "Brak danych o sąsiednich działkach",
   buildings: "Brak danych o budynkach",
@@ -139,33 +142,33 @@ export function buildCard(sources: ParcelSources, fromFixture: boolean): ParcelC
   });
   const drafts = sources.localPlans.filter((p) => !p.inForce).map((p) => ({ title: p.title, status: p.status }));
 
-  const gaps: Note[] = sources.failures.map((f) => ({ id: `failure-${f.source}`, title: FAILURE_TITLES[f.source], detail: `Usługa nie odpowiedziała poprawnie (${f.message}). Odśwież kartę lub sprawdź ręcznie.` }));
+  const gaps: Note[] = sources.failures.map((f) => ({ id: `failure-${f.source}`, title: FAILURE_TITLES[f.source], detail: say(`Usługa nie odpowiedziała poprawnie (${named(f.message)}). Odśwież kartę lub sprawdź ręcznie.`, `The service did not answer correctly (${named(f.message)}). Refresh the card or check by hand.`) }));
   const gap = (id: string, title: string, detail: string) => gaps.push({ id, title, detail });
-  if (!sources.registeredArea) gap("registered-area", "Powierzchnia ewidencyjna", "Usługa krajowa nie podaje jej dla tej działki. Do porównania potrzebny jest wypis z rejestru gruntów.");
-  gap("boundary-accuracy", "Dokładność punktów granicznych", "Nie jest publikowana. Wymiary do projektu musi potwierdzić geodeta.");
+  if (!sources.registeredArea) gap("registered-area", "Powierzchnia ewidencyjna", say("Usługa krajowa nie podaje jej dla tej działki. Do porównania potrzebny jest wypis z rejestru gruntów.", "The national service does not give it for this plot. To compare, you need an extract from the land register."));
+  gap("boundary-accuracy", "Dokładność punktów granicznych", say("Nie jest publikowana. Wymiary do projektu musi potwierdzić geodeta.", "It is not published. A surveyor must confirm the dimensions for a design."));
   if (!act && !failed.has("localPlans"))
-    gap("no-local-plan", "Brak obowiązującego planu miejscowego", "Parametry zabudowy trzeba ustalić w decyzji o warunkach zabudowy. Układ powstaje na założeniach.");
+    gap("no-local-plan", "Brak obowiązującego planu miejscowego", say("Parametry zabudowy trzeba ustalić w decyzji o warunkach zabudowy. Układ powstaje na założeniach.", "The limits for building have to be set in a planning decision (“warunki zabudowy”). The layout rests on assumptions."));
   const roadFound = edges.some((e) => e.road);
   if (unavailable.includes("landUse"))
-    gap("roads-not-listed", roadFound ? "Droga rozpoznana po osi ulicy" : "Nie wiadomo, gdzie jest droga", `Ten powiat nie podaje w rejestrze krajowym, które działki są drogami. ${roadFound ? "Drogę wskazuje przebieg ulicy z rejestru adresów. Porównaj ją ze zdjęciem." : "Wskaż zjazd na rysunku w zakładce „Zamierzenie”."}`);
+    gap("roads-not-listed", roadFound ? "Droga rozpoznana po osi ulicy" : "Nie wiadomo, gdzie jest droga", say(`Ten powiat nie podaje w rejestrze krajowym, które działki są drogami. ${roadFound ? "Drogę wskazuje przebieg ulicy z rejestru adresów. Porównaj ją ze zdjęciem." : "Wskaż zjazd na rysunku w zakładce „Zamierzenie”."}`, `This county does not say in the national register which plots are roads. ${roadFound ? "The road comes from the line of the street in the address register. Compare it with the photo." : "Point to the access on the drawing in the “Brief” tab."}`));
   if (unavailable.includes("localPlans"))
-    gap("plans-not-listed", "Plan miejscowy do sprawdzenia w gminie", "Ta gmina nie wpisała do rejestru krajowego żadnego planu, więc nie wiadomo, czy jakiś tu obowiązuje.");
+    gap("plans-not-listed", "Plan miejscowy do sprawdzenia w gminie", say("Ta gmina nie wpisała do rejestru krajowego żadnego planu, więc nie wiadomo, czy jakiś tu obowiązuje.", "This municipality has entered no plan in the national register, so it is not known whether one is in force here."));
   if (act && unavailable.includes("zones"))
-    gap("no-zone", "Symbol strefy i linie zabudowy", `Plan „${act.title}” obowiązuje, ale poza Białymstokiem żadna publiczna usługa nie podaje jego stref i linii zabudowy. Odczytaj symbol z rysunku planu i wpisz go w zakładce „Plan”.`);
+    gap("no-zone", "Symbol strefy i linie zabudowy", say(`Plan „${act.title}” obowiązuje, ale poza Białymstokiem żadna publiczna usługa nie podaje jego stref i linii zabudowy. Odczytaj symbol z rysunku planu i wpisz go w zakładce „Plan”.`, `The plan “${act.title}” is in force, but outside Białystok no public service gives its zones and building lines. Read the symbol from the drawing of the plan and type it in the “Plan” tab.`));
   if (act && !mainZone && !failed.has("zones"))
-    gap("no-zone", "Brak przeznaczenia w danych miasta", `Plan „${act.title}” obowiązuje, ale warstwa przeznaczeń go nie zawiera. Odczytaj symbol z rysunku planu.`);
-  if (act && act.share < 0.995) gap("partial-plan", "Plan obejmuje część działki", `Plan miejscowy obejmuje ${Math.round(act.share * 100)}% powierzchni.`);
-  if (uncut) gap("open-line", "Linia zabudowy kończy się na działce", "Nie dzieli działki na dwie części, więc jej przebieg trzeba sprawdzić na rysunku planu.");
+    gap("no-zone", "Brak przeznaczenia w danych miasta", say(`Plan „${act.title}” obowiązuje, ale warstwa przeznaczeń go nie zawiera. Odczytaj symbol z rysunku planu.`, `The plan “${act.title}” is in force, but the zoning layer does not have it. Read the symbol from the drawing of the plan.`));
+  if (act && act.share < 0.995) gap("partial-plan", "Plan obejmuje część działki", say(`Plan miejscowy obejmuje ${Math.round(act.share * 100)}% powierzchni.`, `The local plan covers ${Math.round(act.share * 100)}% of the area.`));
+  if (uncut) gap("open-line", "Linia zabudowy kończy się na działce", say("Nie dzieli działki na dwie części, więc jej przebieg trzeba sprawdzić na rysunku planu.", "It does not divide the plot into two parts, so its course has to be checked on the drawing of the plan."));
   if (!failed.has("landUse") && !roadFound)
-    gap("no-road", "Brak sąsiadującej drogi", "Żadna granica nie przylega do działki drogowej. Dostęp do drogi trzeba wyjaśnić.");
+    gap("no-road", "Brak sąsiadującej drogi", say("Żadna granica nie przylega do działki drogowej. Dostęp do drogi trzeba wyjaśnić.", "No boundary touches a road plot. Access to a road has to be clarified."));
   else gap("access", "Zjazd na działkę", mainZone && zoneList.some((z) => z.road)
-    ? "Część działki leży w pasie planowanej drogi. Lokalizację zjazdu musi potwierdzić zarządca drogi."
-    : "Lokalizację zjazdu musi potwierdzić zarządca drogi.");
+    ? say("Część działki leży w pasie planowanej drogi. Lokalizację zjazdu musi potwierdzić zarządca drogi.", "A part of the plot lies in the strip of a planned road. The road authority must confirm the place of the access.")
+    : say("Lokalizację zjazdu musi potwierdzić zarządca drogi.", "The road authority must confirm the place of the access."));
   if (!failed.has("buildings") && !buildings.some((x) => x.onParcel))
-    gap("current-use", "Obecne zagospodarowanie", "Ewidencja nie pokazuje budynków na działce. Porównaj ze zdjęciem lotniczym, bo obiekty niebędące budynkami, np. plac zabaw, nie są w niej widoczne.");
+    gap("current-use", "Obecne zagospodarowanie", say("Ewidencja nie pokazuje budynków na działce. Porównaj ze zdjęciem lotniczym, bo obiekty niebędące budynkami, np. plac zabaw, nie są w niej widoczne.", "The register shows no buildings on the plot. Compare it with the aerial photo, because things that are not buildings, such as a playground, are not in it."));
 
   if (!failed.has("buildings"))
-    gap("neighbour-buildings", "Budynki w sąsiedztwie", `Ewidencja pokazuje ${buildings.filter((x) => !x.onParcel).length} w promieniu 30 m. Nowych domów może w niej jeszcze nie być, więc porównaj ze zdjęciem lotniczym.`);
+    gap("neighbour-buildings", "Budynki w sąsiedztwie", say(`Ewidencja pokazuje ${buildings.filter((x) => !x.onParcel).length} w promieniu 30 m. Nowych domów może w niej jeszcze nie być, więc porównaj ze zdjęciem lotniczym.`, `The register shows ${buildings.filter((x) => !x.onParcel).length} within 30 m. New houses may not be in it yet, so compare it with the aerial photo.`));
 
   return {
     id: sources.id, region: sources.region, commune: sources.commune ?? "Białystok", crs: sources.crs ?? "EPSG:2179", registeredArea: sources.registeredArea ?? null, fetchedAt: sources.fetchedAt, fromFixture, origin, polygon,

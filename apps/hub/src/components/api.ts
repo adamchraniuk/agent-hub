@@ -1,5 +1,6 @@
 "use client";
 
+import { localeOf, say, spoken } from "language";
 import { useCallback, useEffect, useState } from "react";
 
 export async function api<T>(url: string, init?: { method: string; body?: unknown }): Promise<T> {
@@ -7,14 +8,14 @@ export async function api<T>(url: string, init?: { method: string; body?: unknow
   try {
     response = await fetch(url, init && { method: init.method, headers: { "Content-Type": "application/json" }, body: init.body === undefined ? undefined : JSON.stringify(init.body) });
   } catch {
-    throw new Error("Hub nie odpowiada. Sprawdź, czy jest uruchomiony.");
+    throw new Error(say("Hub nie odpowiada. Sprawdź, czy jest uruchomiony.", "The hub does not answer. Check that it is running."));
   }
   const data = (await response.json().catch(() => null)) as (T & { error?: string }) | null;
-  if (!response.ok || data === null) throw new Error(data?.error ?? "Hub odpowiedział błędem.");
+  if (!response.ok || data === null) throw new Error(data?.error ?? say("Hub odpowiedział błędem.", "The hub answered with an error."));
   return data;
 }
 
-export const messageOf = (error: unknown) => (error instanceof Error ? error.message : "Coś poszło nie tak.");
+export const messageOf = (error: unknown) => (error instanceof Error ? error.message : say("Coś poszło nie tak.", "Something went wrong."));
 
 export interface Loaded<T> {
   data: T | null;
@@ -39,5 +40,5 @@ export function useApi<T>(url: string | null): Loaded<T> {
   return { data: own ? state.data : null, error: own ? state.error : "", reload, set };
 }
 
-export const seconds = (ms: number) => `${(ms / 1000).toLocaleString("pl-PL", { maximumFractionDigits: 1 })} s`;
-export const when = (iso: string) => new Date(iso).toLocaleString("pl-PL", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+export const seconds = (ms: number) => `${(ms / 1000).toLocaleString(localeOf(spoken()), { maximumFractionDigits: 1 })} s`;
+export const when = (iso: string) => new Date(iso).toLocaleString(localeOf(spoken()), { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });

@@ -15,5 +15,9 @@
   { "text": "Ile kosztuje karta w tym zestawie?", "action": "question", "says": "2 899" },
   { "text": "Czym różnią się te dwa zestawy?", "action": "question" },
   { "text": "Ile klatek będę miał w Cyberpunku?", "action": "question" },
-  { "text": "Dzięki, wygląda dobrze", "action": "question" }
+  { "text": "Dzięki, wygląda dobrze", "action": "question" },
+  { "text": "Make it quieter", "action": "change" },
+  { "text": "I'll take the quiet one", "action": "choose", "build": "Cichy i z zapasem" },
+  { "text": "How much is the graphics card in this build?", "action": "question", "says": "2 899" },
+  { "text": "Start again: an office computer up to 4000 zł", "action": "new", "budget": 4000 }
 ]

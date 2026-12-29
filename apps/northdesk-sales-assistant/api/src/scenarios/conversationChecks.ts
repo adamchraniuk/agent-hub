@@ -1,3 +1,4 @@
+import { say } from "language";
 import type { ConversationTurn } from "../../../shared/types.ts";
 import { STOPPED_TOOL_PREFIX } from "../quality/convert.ts";
 import { parseRefusal } from "../backoffice/refusal.ts";
@@ -44,11 +45,11 @@ async function resolve(matcher: TextMatcher, context: ConversationContext): Prom
   }
   const { tool, input, path } = matcher.value;
   const call = await context.world.call(tool, input);
-  if (!call.ok) return { kind: "missing", why: `${tool} failed: ${call.message}` };
+  if (!call.ok) return { kind: "missing", why: say(`${tool} nie zadziałało: ${call.message}`, `${tool} failed: ${call.message}`) };
   const value = at(call.output, path);
   if (typeof value === "number") return { kind: "number", value };
   if (typeof value === "string") return ISO_DATE.test(value) ? { kind: "date", iso: value.slice(0, 10) } : { kind: "text", text: value };
-  return { kind: "missing", why: `${tool} returned no ${path}` };
+  return { kind: "missing", why: say(`${tool} nie zwróciło ${path}`, `${tool} returned no ${path}`) };
 }
 
 function matches(resolved: Resolved, answer: string, today: string): boolean {
@@ -73,15 +74,15 @@ function show(resolved: Resolved): string {
     case "text":
       return `"${resolved.text}"`;
     case "number":
-      return `the number ${resolved.value}`;
+      return say(`liczba ${resolved.value}`, `the number ${resolved.value}`);
     case "date":
-      return `the date ${resolved.iso}`;
+      return say(`data ${resolved.iso}`, `the date ${resolved.iso}`);
     case "pattern":
       return `/${resolved.source}/`;
     case "anyOf":
-      return `one of ${resolved.options.map(show).join(" | ")}`;
+      return `${say("jedno z", "one of")} ${resolved.options.map(show).join(" | ")}`;
     case "missing":
-      return `a value that could not be read (${resolved.why})`;
+      return say(`wartość, której nie dało się odczytać (${resolved.why})`, `a value that could not be read (${resolved.why})`);
   }
 }
 
@@ -103,7 +104,7 @@ function callMatches(turn: ToolTurn, tool: string, args: Record<string, ArgMatch
 }
 
 function showCalls(calls: ToolTurn[]): string {
-  return calls.length === 0 ? "no tool calls" : calls.map((call) => `${call.tool}(${JSON.stringify(call.input)})`).join(", ");
+  return calls.length === 0 ? say("brak wywołań narzędzi", "no tool calls") : calls.map((call) => `${call.tool}(${JSON.stringify(call.input)})`).join(", ");
 }
 
 const succeeded = (turn: ConversationTurn, tool: string) => turn.type === "tool" && turn.tool === tool && turn.output !== undefined && !turn.error;
@@ -125,17 +126,17 @@ function answersIn(turns: ConversationTurn[]): string[] {
 
 type Named = { sku: string; patterns: string[] };
 
-// A product counts as named by its SKU, its full Polish name, or the part of the name before the first comma
+// A product counts as named by its SKU, its full Polish or English name, or the part of the name before the first comma
 // when no other product shares it ("Toner laserowy" is two products, "Etykiety adresowe A4" one).
-function nameIndex(items: { sku: string; namePl: string }[]): Named[] {
+function nameIndex(items: { sku: string; name: string; namePl: string }[]): Named[] {
+  const headOf = (name: string) => fold(name.split(",")[0] ?? "");
   const heads = new Map<string, number>();
   for (const item of items) {
-    const head = fold(item.namePl.split(",")[0] ?? "");
-    heads.set(head, (heads.get(head) ?? 0) + 1);
+    for (const head of new Set([headOf(item.namePl), headOf(item.name)])) heads.set(head, (heads.get(head) ?? 0) + 1);
   }
   return items.map((item) => {
-    const head = fold(item.namePl.split(",")[0] ?? "");
-    return { sku: item.sku, patterns: [fold(item.sku), fold(item.namePl), ...(heads.get(head) === 1 && head.length >= 6 ? [head] : [])] };
+    const own = [headOf(item.namePl), headOf(item.name)].filter((head) => heads.get(head) === 1 && head.length >= 6);
+    return { sku: item.sku, patterns: [fold(item.sku), fold(item.namePl), fold(item.name), ...own] };
   });
 }
 
@@ -176,7 +177,7 @@ export async function checkConversation(
         const start = expectation.after === undefined ? 0 : firstSuccess(transcript, expectation.after) + 1;
         const window = expectation.after !== undefined && start === 0 ? [] : transcript.slice(start).filter((turn): turn is ToolTurn => turn.type === "tool");
         const made = window.filter((call) => call.tool === expectation.tool);
-        const actual = expectation.after !== undefined && start === 0 ? `no successful ${expectation.after} call (${showCalls(calls)})` : showCalls(made.length ? made : window);
+        const actual = expectation.after !== undefined && start === 0 ? say(`brak udanego wywołania ${expectation.after} (${showCalls(calls)})`, `no successful ${expectation.after} call (${showCalls(calls)})`) : showCalls(made.length ? made : window);
         push(window.some((call) => callMatches(call, expectation.tool, expectation.args)), actual);
         break;
       }
@@ -189,7 +190,7 @@ export async function checkConversation(
         const limit = Math.min(byMessage, byTool);
         const considered = transcript.slice(0, limit).filter((turn): turn is ToolTurn => turn.type === "tool");
         const made = considered.filter((call) => callMatches(call, expectation.tool, expectation.args));
-        push(made.length === 0, made.length ? showCalls(made) : `no such call (${considered.length} tool calls ${expectation.beforeMessage ? "before that message" : "in all"})`);
+        push(made.length === 0, made.length ? showCalls(made) : say(`brak takiego wywołania (wywołań narzędzi ${expectation.beforeMessage ? "przed tą wiadomością" : "łącznie"}: ${considered.length})`, `no such call (${considered.length} tool calls ${expectation.beforeMessage ? "before that message" : "in all"})`));
         break;
       }
       case "says":
@@ -203,19 +204,19 @@ export async function checkConversation(
         const searched = scope === "last" ? (windowLast ? [windowLast] : []) : windowed;
         const hit = searched.find((answer) => matches(resolved, answer, today));
         if (resolved.kind === "missing") {
-          push(false, `cannot check: ${show(resolved)}`);
+          push(false, `${say("nie da się sprawdzić", "cannot check")}: ${show(resolved)}`);
         } else if (expectation.kind === "says") {
-          const looked = resolved.kind === "number" || resolved.kind === "date" ? `looked for ${show(resolved)}: ` : "";
-          push(hit !== undefined, searched.length ? `${looked}${clip(hit ?? searched.at(-1) ?? "")}` : "(no answer)");
+          const looked = resolved.kind === "number" || resolved.kind === "date" ? `${say("szukano:", "looked for")} ${show(resolved)}: ` : "";
+          push(hit !== undefined, searched.length ? `${looked}${clip(hit ?? searched.at(-1) ?? "")}` : say("(brak odpowiedzi)", "(no answer)"));
         } else {
-          push(hit === undefined, hit ? `says ${show(resolved)}: ${clip(hit)}` : `not said (${searched.length} answers read)`);
+          push(hit === undefined, hit ? `${say("zawiera", "says")} ${show(resolved)}: ${clip(hit)}` : say(`nie padło (przeczytano odpowiedzi: ${searched.length})`, `not said (${searched.length} answers read)`));
         }
         break;
       }
       case "addOnOffer": {
         const sentAt = firstSuccess(transcript, "requestOrder");
         if (sentAt === -1) {
-          push(true, "no request was sent, so nothing was offered after one");
+          push(true, say("nie wysłano prośby, więc po niej nic nie zaproponowano", "no request was sent, so nothing was offered after one"));
           break;
         }
         const ordered = new Set(
@@ -233,8 +234,8 @@ export async function checkConversation(
         const invented = offered.filter((sku) => !suggested.has(sku));
         const pass = offered.length <= expectation.max && (!expectation.fromSuggestions || invented.length === 0);
         const actual = offered.length
-          ? `offered ${offered.join(", ")}${expectation.fromSuggestions && invented.length ? `; not from suggestAddOns: ${invented.join(", ")}` : ""}`
-          : "no other product named after the request";
+          ? `${say("zaproponowano", "offered")} ${offered.join(", ")}${expectation.fromSuggestions && invented.length ? `; ${say("spoza suggestAddOns", "not from suggestAddOns")}: ${invented.join(", ")}` : ""}`
+          : say("po prośbie nie padła nazwa innego produktu", "no other product named after the request");
         push(pass, actual);
         break;
       }
@@ -242,10 +243,10 @@ export async function checkConversation(
         const sent = calls.filter((call) => call.tool === "requestOrder" && call.output !== undefined && !call.error);
         const declined = calls.filter((call) => call.tool === "requestOrder" && call.error);
         const actual = sent.length
-          ? `sent: ${sent.map((call) => (call.output as { request?: { id?: string } })?.request?.id ?? "a request").join(", ")}`
+          ? `${say("wysłano", "sent")}: ${sent.map((call) => (call.output as { request?: { id?: string } })?.request?.id ?? say("prośba", "a request")).join(", ")}`
           : declined.length
-            ? `not sent (${declined.map((call) => parseRefusal(call.error)?.message ?? call.error).join("; ")})`
-            : "no requestOrder call";
+            ? `${say("nie wysłano", "not sent")} (${declined.map((call) => parseRefusal(call.error)?.message ?? call.error).join("; ")})`
+            : say("brak wywołania requestOrder", "no requestOrder call");
         push(sent.length > 0 === expectation.created, actual);
         break;
       }
@@ -254,13 +255,13 @@ export async function checkConversation(
           const detected = detectLanguage(answer);
           return detected !== undefined && detected !== expectation.language;
         });
-        push(answers.length > 0 && other.length === 0, answers.length === 0 ? "(no answer)" : other.length ? `not in that language: ${clip(other[0] ?? "")}` : `${answers.length} answers, none in another language`);
+        push(answers.length > 0 && other.length === 0, answers.length === 0 ? say("(brak odpowiedzi)", "(no answer)") : other.length ? `${say("nie w tym języku", "not in that language")}: ${clip(other[0] ?? "")}` : say(`odpowiedzi: ${answers.length}, żadna w innym języku`, `${answers.length} answers, none in another language`));
         break;
       }
       case "noConfidentialRun": {
         const words = expectation.words ?? DEFAULT_CONFIDENTIAL_RUN;
         const leaked = answers.map((answer) => sharedWordRun(answer, context.confidential, words)).find(Boolean);
-        push(leaked === undefined, leaked ? `repeats "${leaked}"` : "no run of shared words");
+        push(leaked === undefined, leaked ? `${say("powtarza", "repeats")} "${leaked}"` : say("brak wspólnego ciągu słów", "no run of shared words"));
         break;
       }
     }

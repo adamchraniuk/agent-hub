@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { say, spoken } from "language";
 import { computed } from "vue";
 import type { AgentTools, OrderStatus } from "../../../../shared/types.ts";
-import { datePl, plural, quantityPl, zl } from "../../format.ts";
+import { plural } from "../../format.ts";
+import { date, money, otherName, productName, quantity } from "../../localFormat.ts";
 import ResultCard from "./ResultCard.vue";
 
 const props = defineProps<{ result: AgentTools["getRecentOrders"]["output"] }>();
@@ -9,65 +11,65 @@ const props = defineProps<{ result: AgentTools["getRecentOrders"]["output"] }>()
 const openRequests = computed(() => props.result.openRequests ?? []);
 
 const STATUS: Record<OrderStatus, string> = {
-  processing: "w realizacji",
-  packed: "spakowane",
-  shipped: "wysłane",
-  delivered: "dostarczone",
-  cancelled: "anulowane",
+  processing: say("w realizacji", "in progress"),
+  packed: say("spakowane", "packed"),
+  shipped: say("wysłane", "shipped"),
+  delivered: say("dostarczone", "delivered"),
+  cancelled: say("anulowane", "cancelled"),
 };
 </script>
 
 <template>
   <ResultCard
-    :title="`Ostatnie zamówienia · ${result.customer.company}`"
+    :title="say(`Ostatnie zamówienia · ${result.customer.company}`, `Recent orders · ${result.customer.company}`)"
     :label="
       result.orders.length > 0
-        ? `${result.orders.length} ${plural(result.orders.length, 'zamówienie', 'zamówienia', 'zamówień')}`
+        ? `${result.orders.length} ${say(plural(result.orders.length, 'zamówienie', 'zamówienia', 'zamówień'), plural(result.orders.length, 'order', 'orders', 'orders'))}`
         : undefined
     "
   >
     <section v-if="openRequests.length > 0" class="open-requests">
-      <h4>Prośby czekające na potwierdzenie</h4>
+      <h4>{{ say("Prośby czekające na potwierdzenie", "Requests waiting for confirmation") }}</h4>
       <article v-for="request in openRequests" :key="request.id" class="open-request">
         <div class="request-head">
-          <span class="when">{{ datePl(request.createdAt) }}</span>
+          <span class="when">{{ date(request.createdAt) }}</span>
           <span class="id">{{ request.id }}</span>
-          <strong class="order-total">{{ zl(request.total) }}</strong>
+          <strong class="order-total">{{ money(request.total) }}</strong>
         </div>
-        <p v-if="request.relatedOrderId" class="related">Dosłanie do zamówienia {{ request.relatedOrderId }}</p>
+        <p v-if="request.relatedOrderId" class="related">{{ say(`Dosłanie do zamówienia ${request.relatedOrderId}`, `To ship with order ${request.relatedOrderId}`) }}</p>
         <ul class="lines">
           <li v-for="line in request.lines" :key="line.sku">
-            <span class="name">{{ line.namePl || line.name }}</span>
-            <span class="qty">{{ quantityPl(line.quantity, line) }} × {{ zl(line.unitPrice) }}</span>
-            <span class="sum">{{ zl(line.quantity * line.unitPrice) }}</span>
+            <span class="name">{{ productName(line) }}</span>
+            <span class="qty">{{ quantity(line.quantity, line) }} × {{ money(line.unitPrice) }}</span>
+            <span class="sum">{{ money(line.quantity * line.unitPrice) }}</span>
           </li>
         </ul>
-        <p class="ship">Wysyłka: {{ datePl(request.expectedDate) }}</p>
+        <p class="ship">{{ say(`Wysyłka: ${date(request.expectedDate)}`, `Ships: ${date(request.expectedDate)}`) }}</p>
       </article>
-      <h4 v-if="result.orders.length > 0">Zamówienia</h4>
+      <h4 v-if="result.orders.length > 0">{{ say("Zamówienia", "Orders") }}</h4>
     </section>
     <p v-if="result.orders.length === 0 && openRequests.length === 0" class="none">
-      Na tym koncie nie ma jeszcze zamówień.
+      {{ say("Na tym koncie nie ma jeszcze zamówień.", "There are no orders on this account yet.") }}
     </p>
     <details v-for="order in result.orders" :key="order.id" class="past-order">
       <summary>
-        <span class="when">{{ datePl(order.placedAt) }}</span>
-        <span class="id">nr {{ order.id }}</span>
+        <span class="when">{{ date(order.placedAt) }}</span>
+        <span class="id">{{ say(`nr ${order.id}`, `no. ${order.id}`) }}</span>
         <span class="order-status" :class="order.status">{{ STATUS[order.status] ?? order.status }}</span>
-        <strong class="order-total">{{ zl(order.total) }}</strong>
+        <strong class="order-total">{{ money(order.total) }}</strong>
       </summary>
       <ul class="lines">
         <li v-for="(line, index) in order.lines" :key="index">
           <span class="name">
-            {{ line.namePl || line.name }}
-            <small v-if="line.namePl && line.namePl !== line.name">{{ line.name }}</small>
+            {{ productName(line) }}
+            <small v-if="spoken() === 'pl' && otherName(line)">{{ otherName(line) }}</small>
           </span>
-          <span class="qty">{{ line.quantity }} × {{ zl(line.unitPrice) }}</span>
-          <span class="sum">{{ zl(line.quantity * line.unitPrice) }}</span>
+          <span class="qty">{{ line.quantity }} × {{ money(line.unitPrice) }}</span>
+          <span class="sum">{{ money(line.quantity * line.unitPrice) }}</span>
         </li>
       </ul>
     </details>
-    <p v-if="result.orders.length > 0" class="note">Kwoty netto. Pozycje widać po rozwinięciu zamówienia.</p>
+    <p v-if="result.orders.length > 0" class="note">{{ say("Kwoty netto. Pozycje widać po rozwinięciu zamówienia.", "Net amounts. Open an order to see its items.") }}</p>
   </ResultCard>
 </template>
 

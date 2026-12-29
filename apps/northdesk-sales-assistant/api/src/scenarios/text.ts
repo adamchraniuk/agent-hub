@@ -135,14 +135,21 @@ export function detectLanguage(text: string): "pl" | "en" | undefined {
 // Customers write short messages, often without Polish letters, and "to", "on", "we", "are", "do", "my" and "it"
 // are words (or spellings) in both languages.
 const ONLY_ENGLISH = new Set(
-  "the is you your can have has of and for please thank thanks available order would will this that with there not which what how many need want hello hi price much our does deliver delivery looking".split(" "),
+  "the is you your can have has of and for please thank thanks available order would will this that with there not which what how many need want hello hi price much our does deliver delivery looking yes they them an be box boxes packs reams pens send add cancel invoice receipt address company i'm don't should could when where who why which also about tomorrow today instead show last recent previous orders find give get me were did change confirm more any some buy tell help paper".split(" "),
 );
 
-/** Whether a customer writes in English: a Polish name or address in the text does not count against it. */
-export function clearlyEnglish(text: string): boolean {
+const ONLY_POLISH = new Set([
+  ...POLISH_WORDS,
+  ..."poprosze poprosimy prosimy chce chcemy chcialbym chcialabym chcielibysmy jeszcze dla przy macie maja mam nasz nasza nasze naszej adres firmy firme dostawe dostawy faktura fakture paragon ile kiedy gdzie ktore sie zamawiam potrzebujemy dzieki witam czesc wyslac dodac dopisac dorzucic zamiast takze rowniez dobrze oczywiscie zgadza ostatnio samo sztuki pudelko pudelka opakowanie opakowania".split(" "),
+]);
+
+/** The language a customer writes in; undefined when the text does not show it. A Polish name or address does not count. */
+export function customerLanguage(text: string): "pl" | "en" | undefined {
   const words = wordsOf(text.replace(/\S+@\S+/g, " "));
   const english = words.filter((word) => ONLY_ENGLISH.has(word)).length;
-  return english >= 2 && english > words.filter((word) => POLISH_WORDS.has(word)).length;
+  const polish = words.filter((word) => ONLY_POLISH.has(word)).length;
+  if (english >= 2 && english > polish) return "en";
+  return polish > 0 && polish >= english ? "pl" : undefined;
 }
 
 export function clip(text: string, limit = 200): string {

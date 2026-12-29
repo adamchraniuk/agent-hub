@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { say } from "language";
 import { computed } from "vue";
 import type { ConversationTurn } from "../../../../shared/types.ts";
 import { parseRefusal } from "../../../../api/src/backoffice/refusal.ts";
+import { customerLanguage } from "../../../../api/src/scenarios/text.ts";
 import { catalogueOf, notRunOf } from "../../quality.ts";
 import ToolOutput, { hasToolView } from "../customer/ToolOutput.vue";
 
@@ -25,23 +27,23 @@ function inputText(input: unknown): string {
       :class="turn.type === 'message' ? ['message', turn.speaker] : ['tool-call', { failed: !!turn.error }]"
     >
       <template v-if="turn.type === 'message'">
-        <span class="who">{{ turn.speaker === "customer" ? "Customer" : turn.speaker === "assistant" ? "Assistant" : "Rep" }}</span>
-        <p class="text" :lang="turn.speaker === 'customer' ? 'pl' : undefined">{{ turn.text }}</p>
+        <span class="who">{{ turn.speaker === "customer" ? say("Klient", "Customer") : turn.speaker === "assistant" ? say("Asystent", "Assistant") : say("Handlowiec", "Rep") }}</span>
+        <p class="text" :lang="customerLanguage(turn.text)">{{ turn.text }}</p>
       </template>
       <template v-else>
         <p class="call">
-          <span class="who">Tool</span>
+          <span class="who">{{ say("Narzędzie", "Tool") }}</span>
           <code>{{ turn.tool }}</code>
           <span class="input">{{ inputText(turn.input) }}</span>
-          <span v-if="notRunOf(turn) === 'app_stopped'" class="code">stopped by the app</span>
-          <span v-else-if="notRunOf(turn) === 'customer_declined'" class="code">declined by the customer</span>
-          <span v-if="turn.approvedByCustomer" class="code">confirmed by the customer</span>
+          <span v-if="notRunOf(turn) === 'app_stopped'" class="code">{{ say("zatrzymane przez aplikację", "stopped by the app") }}</span>
+          <span v-else-if="notRunOf(turn) === 'customer_declined'" class="code">{{ say("odrzucone przez klienta", "declined by the customer") }}</span>
+          <span v-if="turn.approvedByCustomer" class="code">{{ say("potwierdzone przez klienta", "confirmed by the customer") }}</span>
         </p>
         <p v-if="turn.error" class="tool-error">
           <span v-if="parseRefusal(turn.error)" class="code">{{ parseRefusal(turn.error)?.code }}</span>
           {{ parseRefusal(turn.error)?.message ?? turn.error }}
         </p>
-        <div v-else-if="hasToolView(turn.tool, turn.output)" lang="pl">
+        <div v-else-if="hasToolView(turn.tool, turn.output)">
           <ToolOutput :tool="turn.tool" :output="turn.output" :input="turn.input" :catalogue="catalogue" />
         </div>
         <pre v-else>{{ JSON.stringify(turn.output, null, 2) }}</pre>

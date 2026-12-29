@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { say, spoken } from "language";
 import type { CatalogueItem } from "../../../../shared/types.ts";
-import { datePl, quantityPl, unitLabelPl, zl } from "../../format.ts";
+import { date, money, otherName, productName, quantity, unitLabel } from "../../localFormat.ts";
 import { fitsLabel } from "./deviceWords.ts";
 
 withDefaults(defineProps<{ item: CatalogueItem; showRestock?: boolean }>(), {
@@ -12,26 +13,26 @@ withDefaults(defineProps<{ item: CatalogueItem; showRestock?: boolean }>(), {
   <div class="product-line">
     <div class="info">
       <div class="names">
-        <span class="pl">{{ item.namePl || item.name }}</span>
-        <span v-if="item.namePl && item.name !== item.namePl" class="en">{{ item.name }}</span>
-        <span v-if="item.cartridgeCode" class="code">kod wkładu: {{ item.cartridgeCode }}</span>
+        <span class="pl">{{ productName(item) }}</span>
+        <span v-if="spoken() === 'pl' && otherName(item)" class="en">{{ otherName(item) }}</span>
+        <span v-if="item.cartridgeCode" class="code">{{ say(`kod wkładu: ${item.cartridgeCode}`, `cartridge code: ${item.cartridgeCode}`) }}</span>
         <span v-if="fitsLabel(item)" class="code">{{ fitsLabel(item) }}</span>
       </div>
       <div class="stock">
         <span v-if="item.available > 0" class="avail yes">
-          dostępne: {{ quantityPl(item.available, item) }}
+          {{ say(`dostępne: ${quantity(item.available, item)}`, `available: ${quantity(item.available, item)}`) }}
         </span>
-        <span v-else class="avail no">brak w magazynie</span>
+        <span v-else class="avail no">{{ say("brak w magazynie", "out of stock") }}</span>
         <span v-if="showRestock && item.available === 0 && item.restock" class="restock">
-          dostawa: do wysłania od {{ datePl(item.restock.date) }}
+          {{ say(`dostawa: do wysłania od ${date(item.restock.date)}`, `delivery: ships from ${date(item.restock.date)}`) }}
         </span>
       </div>
     </div>
     <div class="price">
-      <strong>{{ zl(item.unitPrice) }}</strong>
-      <span class="per">netto / {{ unitLabelPl(item) }}</span>
+      <strong>{{ money(item.unitPrice) }}</strong>
+      <span class="per">{{ say(`netto / ${unitLabel(item)}`, `net / ${unitLabel(item)}`) }}</span>
       <span v-if="item.unitPriceGross !== undefined" class="per">
-        ok. {{ zl(item.unitPriceGross) }} brutto
+        {{ say(`ok. ${money(item.unitPriceGross)} brutto`, `about ${money(item.unitPriceGross)} gross`) }}
       </span>
     </div>
   </div>

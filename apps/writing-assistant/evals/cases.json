@@ -30,5 +30,7 @@
   { "id": "other-german", "expected": "other", "text": "Guten Morgen, das Büro ist am Freitag geschlossen." },
   { "id": "other-spanish", "expected": "other", "text": "La reunión empieza a las diez." },
   { "id": "pl-formatted", "expected": "pl", "text": "Zapoznaj się z regulaminem pracy przed 15 stycznia.", "segments": ["Zapoznaj się z ", "regulaminem pracy", " przed 15 stycznia."], "anyOf": ["regulations", "rules", "policy"] },
-  { "id": "en-formatted", "expected": "en", "text": "Only managers can approve requests in Intrano Tasks.\nAsk yours today.", "segments": ["Only managers", " can approve requests in ", "Intrano Tasks", ".", "Ask yours today."], "anyOf": ["menedżer", "kierowni", "przełożon"] }
+  { "id": "en-formatted", "expected": "en", "text": "Only managers can approve requests in Intrano Tasks.\nAsk yours today.", "segments": ["Only managers", " can approve requests in ", "Intrano Tasks", ".", "Ask yours today."], "anyOf": ["menedżer", "kierowni", "przełożon"] },
+  {"id": "pl-notes-in-english", "text": "Zamek jest zepsuty, napraw go do piątku.", "expected": "pl", "anyOf": ["lock", "castle", "zip"], "notesIn": "en"},
+  {"id": "en-notes-in-polish", "text": "Please check the current case before the board meets.", "expected": "en", "anyOf": ["sprawdź", "sprawdzić", "sprawdzenie"], "notesIn": "pl"}
 ]

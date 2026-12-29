@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import GraphCanvas from "agent-graph/vue";
+import { say } from "language";
 import { computed, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, ref, watch } from "vue";
 import type { ConversationSummary, ConversationTurn, FlowGraph as Graph, FlowStep } from "../../../../shared/types.ts";
+import { customerLanguage } from "../../../../api/src/scenarios/text.ts";
 import { api } from "../../api.ts";
 import { codeRef, json } from "../../flow.ts";
 import { minute } from "../../format.ts";
-import FlowGraph from "./FlowGraph.vue";
 
 const HOP_MS = 650;
 const STEP_PAUSE_MS = 900;
@@ -44,7 +46,7 @@ const connections = computed(() => {
     .filter((edge) => edge.from === id || edge.to === id)
     .map((edge) => {
       const other = edge.from === id ? edge.to : edge.from;
-      return { id: edge.id, other, outgoing: edge.from === id, label: edge.label, name: nodeById.value.get(other)?.label ?? other };
+      return { id: `${edge.from}-${edge.to}`, other, outgoing: edge.from === id, label: edge.label, name: nodeById.value.get(other)?.label ?? other };
     });
 });
 
@@ -162,7 +164,7 @@ function onKey(event: KeyboardEvent) {
 
 function speaker(current: ConversationTurn): string {
   if (current.type === "tool") return current.tool;
-  return current.speaker === "customer" ? "Customer" : "Assistant";
+  return current.speaker === "customer" ? say("Klient", "Customer") : say("Asystent", "Assistant");
 }
 </script>
 
@@ -172,14 +174,13 @@ function speaker(current: ConversationTurn): string {
 
     <section class="panel flow-canvas">
       <header class="flow-head">
-        <h2>How the app is connected</h2>
+        <h2>{{ say("Jak zbudowana jest aplikacja", "How the app is connected") }}</h2>
         <p class="muted flow-hint">
-          Built from the running server: the tools, their approvals and what each one reads are the agent's own. Hover a box to see its links,
-          click it for details.
+          {{ say("Schemat powstaje z działającego serwera: narzędzia, ich potwierdzenia i odczytywane dane pochodzą od samego agenta. Najedź na pole, aby zobaczyć połączenia, kliknij, aby zobaczyć szczegóły.", "Built from the running server: the tools, their approvals and what each one reads are the agent's own. Hover a box to see its links, click it for details.") }}
         </p>
       </header>
       <div class="flow-scroll">
-        <FlowGraph
+        <GraphCanvas
           v-if="graph"
           :graph="graph"
           :selected="selected"
@@ -187,54 +188,54 @@ function speaker(current: ConversationTurn): string {
           :hop-key="hopKey"
           @select="selected = $event"
         />
-        <p v-else-if="!error" class="empty">Loading…</p>
+        <p v-else-if="!error" class="empty">{{ say("Wczytywanie…", "Loading…") }}</p>
       </div>
-      <ul class="flow-legend" aria-label="Legend">
-        <li><span class="swatch kind-ui" />Browser view</li>
-        <li><span class="swatch kind-route" />HTTP route</li>
-        <li><span class="swatch kind-agent" />Agent code</li>
-        <li><span class="swatch kind-model" />Language model</li>
-        <li><span class="swatch kind-tool" />Tool</li>
-        <li><span class="swatch kind-state" />In memory / SQLite</li>
-        <li><span class="approval-dot" aria-hidden="true">✓</span>Customer confirms first</li>
-        <li><span class="dash" aria-hidden="true" />Called only in some cases</li>
+      <ul class="flow-legend" :aria-label="say('Legenda', 'Legend')">
+        <li><span class="swatch kind-ui" />{{ say("Widok w przeglądarce", "Browser view") }}</li>
+        <li><span class="swatch kind-route" />{{ say("Ścieżka HTTP", "HTTP route") }}</li>
+        <li><span class="swatch kind-agent" />{{ say("Kod agenta", "Agent code") }}</li>
+        <li><span class="swatch kind-model" />{{ say("Model językowy", "Language model") }}</li>
+        <li><span class="swatch kind-tool" />{{ say("Narzędzie", "Tool") }}</li>
+        <li><span class="swatch kind-state" />{{ say("W pamięci / SQLite", "In memory / SQLite") }}</li>
+        <li><span class="approval-dot" aria-hidden="true">✓</span>{{ say("Klient najpierw potwierdza", "Customer confirms first") }}</li>
+        <li><span class="dash" aria-hidden="true" />{{ say("Wywoływane tylko czasem", "Called only in some cases") }}</li>
       </ul>
     </section>
 
     <aside class="flow-side">
       <section class="panel">
-        <h2>Replay a real flow</h2>
+        <h2>{{ say("Odtwórz prawdziwy przebieg", "Replay a real flow") }}</h2>
         <label class="flow-field">
-          <span class="muted">Conversation or flow</span>
+          <span class="muted">{{ say("Rozmowa lub przebieg", "Conversation or flow") }}</span>
           <select v-model="source">
-            <option value="" disabled>Choose…</option>
-            <optgroup v-if="recorded.length" label="Chats recorded in this app">
+            <option value="" disabled>{{ say("Wybierz…", "Choose…") }}</option>
+            <optgroup v-if="recorded.length" :label="say('Czaty nagrane w tej aplikacji', 'Chats recorded in this app')">
               <option v-for="item in recorded" :key="item.id" :value="`conversation:${item.id}`">
                 {{ minute(item.startedAt) }} · {{ item.title }}
               </option>
             </optgroup>
-            <optgroup v-if="samples.length" label="Sample conversations">
+            <optgroup v-if="samples.length" :label="say('Przykładowe rozmowy', 'Sample conversations')">
               <option v-for="item in samples" :key="item.id" :value="`conversation:${item.id}`">{{ item.title }}</option>
             </optgroup>
-            <optgroup v-if="graph" label="Other flows">
+            <optgroup v-if="graph" :label="say('Inne przebiegi', 'Other flows')">
               <option v-for="item in graph.presets" :key="item.id" :value="`preset:${item.id}`">{{ item.label }}</option>
             </optgroup>
           </select>
         </label>
         <p v-if="preset" class="muted">{{ preset.description }}</p>
         <p v-else-if="!recorded.length && conversations.length" class="muted">
-          Chats from Asystent zamówień appear here after their first completed answer.
+          {{ say("Czaty z Asystenta zamówień pojawiają się tutaj po pierwszej pełnej odpowiedzi.", "Chats from the order assistant appear here after their first completed answer.") }}
         </p>
 
         <div class="flow-controls">
-          <button type="button" :disabled="stepIndex <= 0" aria-label="Previous step" @click="stepBy(-1)">◀</button>
+          <button type="button" :disabled="stepIndex <= 0" :aria-label="say('Poprzedni krok', 'Previous step')" @click="stepBy(-1)">◀</button>
           <button v-if="!playing" type="button" class="primary" :disabled="!steps.length" @click="play">
-            {{ stepIndex >= steps.length - 1 && stepIndex >= 0 ? "Replay" : "Play" }}
+            {{ stepIndex >= steps.length - 1 && stepIndex >= 0 ? say("Odtwórz ponownie", "Replay") : say("Odtwórz", "Play") }}
           </button>
-          <button v-else type="button" class="primary" @click="pause">Pause</button>
-          <button type="button" :disabled="stepIndex >= steps.length - 1" aria-label="Next step" @click="stepBy(1)">▶</button>
+          <button v-else type="button" class="primary" @click="pause">{{ say("Wstrzymaj", "Pause") }}</button>
+          <button type="button" :disabled="stepIndex >= steps.length - 1" :aria-label="say('Następny krok', 'Next step')" @click="stepBy(1)">▶</button>
           <label class="flow-speed">
-            <span class="muted">Speed</span>
+            <span class="muted">{{ say("Tempo", "Speed") }}</span>
             <select v-model.number="speed">
               <option :value="0.5">0.5×</option>
               <option :value="1">1×</option>
@@ -244,7 +245,7 @@ function speaker(current: ConversationTurn): string {
           <span class="muted flow-count">{{ stepIndex + 1 }} / {{ steps.length }}</span>
         </div>
 
-        <p v-if="loadingReplay" class="empty">Loading…</p>
+        <p v-if="loadingReplay" class="empty">{{ say("Wczytywanie…", "Loading…") }}</p>
         <ol v-else-if="steps.length" ref="stepList" class="flow-steps">
           <li v-for="(item, index) in steps" :key="index">
             <button
@@ -261,19 +262,19 @@ function speaker(current: ConversationTurn): string {
       </section>
 
       <section v-if="step" class="panel flow-step" :class="`tone-${step.tone ?? 'ok'}`">
-        <h2>Step {{ stepIndex + 1 }}</h2>
+        <h2>{{ say(`Krok ${stepIndex + 1}`, `Step ${stepIndex + 1}`) }}</h2>
         <p class="step-heading">{{ step.title }}</p>
-        <p v-if="turn?.type === 'message'" class="step-text" lang="pl">
+        <p v-if="turn?.type === 'message'" class="step-text" :lang="customerLanguage(turn.text)">
           <span class="muted">{{ speaker(turn) }}:</span> {{ turn.text }}
         </p>
         <p v-if="step.detail && turn?.type !== 'message'">{{ step.detail }}</p>
         <p v-if="step.error && step.tone === 'error'" class="flow-refusal">{{ step.error }}</p>
         <details v-if="step.input !== undefined">
-          <summary>Input</summary>
+          <summary>{{ say("Wejście", "Input") }}</summary>
           <pre>{{ json(step.input) }}</pre>
         </details>
         <details v-if="step.output !== undefined">
-          <summary>Output</summary>
+          <summary>{{ say("Wyjście", "Output") }}</summary>
           <pre>{{ json(step.output) }}</pre>
         </details>
         <p v-if="step.hops.length" class="muted flow-path">
@@ -284,20 +285,20 @@ function speaker(current: ConversationTurn): string {
       <section v-if="selectedNode" class="panel flow-node">
         <header class="flow-node-head">
           <h2>{{ selectedNode.kind }}</h2>
-          <button type="button" class="link" aria-label="Close details" @click="selected = undefined">×</button>
+          <button type="button" class="link" :aria-label="say('Zamknij szczegóły', 'Close details')" @click="selected = undefined">×</button>
         </header>
         <p class="step-heading">
           <code v-if="selectedNode.kind === 'tool'">{{ selectedNode.label }}</code>
           <template v-else>{{ selectedNode.label }}</template>
-          <span v-if="selectedNode.needsApproval" class="chip approval-chip">customer confirms first</span>
+          <span v-if="selectedNode.needsApproval" class="chip approval-chip">{{ say("klient najpierw potwierdza", "customer confirms first") }}</span>
         </p>
-        <p>{{ selectedNode.description }}</p>
-        <details v-if="selectedNode.modelDescription">
-          <summary>What the model reads about this tool</summary>
-          <p class="model-description">{{ selectedNode.modelDescription }}</p>
+        <p>{{ selectedNode.what }}</p>
+        <details v-if="selectedNode.modelText">
+          <summary>{{ say("Co model czyta o tym narzędziu", "What the model reads about this tool") }}</summary>
+          <p class="model-description">{{ selectedNode.modelText }}</p>
         </details>
         <template v-if="connections.length">
-          <h3>Connected to</h3>
+          <h3>{{ say("Połączenia", "Connected to") }}</h3>
           <ul class="flow-links">
             <li v-for="link in connections" :key="link.id">
               <button type="button" class="link" @click="selected = link.other">
@@ -307,16 +308,16 @@ function speaker(current: ConversationTurn): string {
             </li>
           </ul>
         </template>
-        <template v-if="selectedNode.code.length">
-          <h3>Code</h3>
+        <template v-if="selectedNode.code?.length">
+          <h3>{{ say("Kod", "Code") }}</h3>
           <ul class="flow-code">
             <li v-for="path in selectedNode.code" :key="path"><code>{{ codeRef(path) }}</code></li>
           </ul>
         </template>
       </section>
       <section v-else class="panel muted flow-node-empty">
-        <p>Click a box for what it does, what it connects to and where it is in the code.</p>
-        <p>← and → step through the replay.</p>
+        <p>{{ say("Kliknij pole, aby zobaczyć, co robi, z czym się łączy i gdzie jest w kodzie.", "Click a box for what it does, what it connects to and where it is in the code.") }}</p>
+        <p>{{ say("Klawisze ← i → przechodzą po krokach.", "← and → step through the replay.") }}</p>
       </section>
     </aside>
   </main>

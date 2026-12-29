@@ -6,7 +6,7 @@ import { store } from "@/lib/store/db";
 type Params = { params: Promise<{ id: string }> };
 
 export const DELETE = (request: Request, { params }: Params) =>
-  respond(async () => {
+  respond(request, async () => {
     const { id } = await params;
     store().mustOwn(id, (await person(request, "guest")).id);
     await tasks().stopAll(id);

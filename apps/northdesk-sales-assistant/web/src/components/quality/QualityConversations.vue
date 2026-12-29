@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { say } from "language";
 import { computed, nextTick, ref, watch } from "vue";
 import type {
   ConversationDetail,
@@ -9,7 +10,8 @@ import type {
 } from "../../../../shared/types.ts";
 import { api } from "../../api.ts";
 import { parseRefusal } from "../../refusal.ts";
-import { minute, percent } from "../../format.ts";
+import { minute } from "../../format.ts";
+import { percent } from "../../localFormat.ts";
 import {
   attempt,
   catalogueOf,
@@ -40,7 +42,8 @@ const provider = ref("");
 const evaluatingId = ref<string>();
 const note = ref("");
 
-const SOURCE_LABELS = { sample: "Sample", chat: "Recorded chat" } as const;
+const SPEAKERS = { customer: say("klient", "customer"), assistant: say("asystent", "assistant") } as const;
+const SOURCE_LABELS = { sample: say("Przykład", "Sample"), chat: say("Nagrany czat", "Recorded chat") } as const;
 
 const evaluations = computed(() =>
   [...(detail.value?.evaluations ?? [])].sort((a, b) => b.judgedAt.localeCompare(a.judgedAt)),
@@ -76,6 +79,7 @@ const rows = computed<Row[]>(() => {
   });
 });
 
+const RULE_STATUS = { draft: say("szkic", "draft"), active: say("aktywna", "active"), disabled: say("wyłączona", "disabled") } as const;
 const LONG_REASONING = 160;
 
 // Most rules do not come up in a given conversation; those rows are folded away so the rules
@@ -187,7 +191,7 @@ const activeRow = computed(() => {
 const highlighted = computed(() => new Set(activeRow.value ? evidenceOf(activeRow.value) : []));
 
 function turnsText(turns: number[]): string {
-  return `${turns.length === 1 ? "turn" : "turns"} ${turns.join(", ")}`;
+  return `${say(turns.length === 1 ? "wypowiedź" : "wypowiedzi", turns.length === 1 ? "turn" : "turns")} ${turns.join(", ")}`;
 }
 
 function enter(row: Row) {
@@ -244,8 +248,8 @@ function turnClass(turn: ConversationDetail["conversation"]["turns"][number]) {
 <template>
   <div class="quality-conversations">
     <section class="panel">
-      <h2>Conversations</h2>
-      <p v-if="quality.conversations.length === 0" class="empty">No conversations recorded yet.</p>
+      <h2>{{ say("Rozmowy", "Conversations") }}</h2>
+      <p v-if="quality.conversations.length === 0" class="empty">{{ say("Nie nagrano jeszcze żadnej rozmowy.", "No conversations recorded yet.") }}</p>
       <ul class="conversation-list">
         <li v-for="conversation in quality.conversations" :key="conversation.id">
           <button
@@ -259,23 +263,23 @@ function turnClass(turn: ConversationDetail["conversation"]["turns"][number]) {
             </span>
             <span class="facts">
               <template v-if="conversation.latestEvaluation">
-                <span>Score {{ percent(conversation.latestEvaluation.score) }}</span>
+                <span>{{ say(`Wynik ${percent(conversation.latestEvaluation.score)}`, `Score ${percent(conversation.latestEvaluation.score)}`) }}</span>
                 <span
                   class="flag"
                   :class="conversation.latestEvaluation.broken > 0 ? 'danger' : 'ok'"
                 >
-                  {{ conversation.latestEvaluation.broken }} broken
+                  {{ say(`złamane: ${conversation.latestEvaluation.broken}`, `${conversation.latestEvaluation.broken} broken`) }}
                 </span>
               </template>
-              <span v-else class="empty">Not judged yet</span>
+              <span v-else class="empty">{{ say("Jeszcze bez oceny", "Not judged yet") }}</span>
               <span v-if="conversation.mark" class="flag" :class="conversation.mark.value">
-                {{ conversation.mark.value }}
+                {{ conversation.mark.value === "good" ? say("dobra", "good") : say("zła", "bad") }}
               </span>
               <span class="version">
                 {{
                   conversation.source === "sample"
-                    ? "correct answers included"
-                    : `${conversation.labels} answered by you`
+                    ? say("z poprawnymi odpowiedziami", "correct answers included")
+                    : say(`Twoje odpowiedzi: ${conversation.labels}`, `${conversation.labels} answered by you`)
                 }}
               </span>
             </span>
@@ -285,11 +289,11 @@ function turnClass(turn: ConversationDetail["conversation"]["turns"][number]) {
     </section>
 
     <section class="panel">
-      <h2>Transcript</h2>
+      <h2>{{ say("Zapis rozmowy", "Transcript") }}</h2>
       <p v-if="!selectedId" class="empty">
-        Start on the left: choose a conversation to read it here.
+        {{ say("Zacznij od lewej: wybierz rozmowę, aby ją tu przeczytać.", "Start on the left: choose a conversation to read it here.") }}
       </p>
-      <p v-else-if="!detail" class="empty">Loading…</p>
+      <p v-else-if="!detail" class="empty">{{ say("Wczytywanie…", "Loading…") }}</p>
       <template v-else>
         <header class="detail-head">
           <strong>{{ detail.conversation.title }}</strong>
@@ -306,28 +310,28 @@ function turnClass(turn: ConversationDetail["conversation"]["turns"][number]) {
             :data-turn="index + 1"
             :class="[turnClass(turn), { evidence: highlighted.has(index + 1) }]"
           >
-            <span class="turn-no" :aria-label="`Turn ${index + 1}`">{{ index + 1 }}</span>
+            <span class="turn-no" :aria-label="say(`Wypowiedź ${index + 1}`, `Turn ${index + 1}`)">{{ index + 1 }}</span>
             <template v-if="turn.type === 'message'">
-              <span class="who">{{ turn.speaker }}</span>
+              <span class="who">{{ SPEAKERS[turn.speaker] }}</span>
               <p class="text">{{ turn.text }}</p>
             </template>
             <details v-else>
               <summary>
-                Tool · <span class="sku">{{ turn.tool }}</span>
-                <span v-if="notRunOf(turn) === 'app_stopped'" class="flag">stopped by the app</span>
-                <span v-else-if="notRunOf(turn) === 'customer_declined'" class="flag">declined by the customer</span>
+                {{ say("Narzędzie", "Tool") }} · <span class="sku">{{ turn.tool }}</span>
+                <span v-if="notRunOf(turn) === 'app_stopped'" class="flag">{{ say("zatrzymane przez aplikację", "stopped by the app") }}</span>
+                <span v-else-if="notRunOf(turn) === 'customer_declined'" class="flag">{{ say("odrzucone przez klienta", "declined by the customer") }}</span>
                 <span v-else-if="turn.error" class="flag danger">
-                  {{ parseRefusal(turn.error) ? "refused" : "error" }}
+                  {{ parseRefusal(turn.error) ? say("odmowa", "refused") : say("błąd", "error") }}
                 </span>
-                <span v-if="turn.approvedByCustomer" class="flag">confirmed by the customer</span>
+                <span v-if="turn.approvedByCustomer" class="flag">{{ say("potwierdzone przez klienta", "confirmed by the customer") }}</span>
                 <span v-if="turn.input !== undefined" class="tool-input">{{ inputSummary(turn.input) }}</span>
               </summary>
               <template
                 v-for="part in turn.error
-                  ? [{ title: 'Input', value: turn.input, part: 'input' as const }]
+                  ? [{ title: say('Wejście', 'Input'), value: turn.input, part: 'input' as const }]
                   : [
-                      { title: 'Input', value: turn.input, part: 'input' as const },
-                      { title: 'Output', value: turn.output, part: 'output' as const },
+                      { title: say('Wejście', 'Input'), value: turn.input, part: 'input' as const },
+                      { title: say('Wyjście', 'Output'), value: turn.output, part: 'output' as const },
                     ]"
                 :key="part.title"
               >
@@ -350,19 +354,19 @@ function turnClass(turn: ConversationDetail["conversation"]["turns"][number]) {
                         <dd>{{ field.value }}</dd>
                       </template>
                     </dl>
-                    <p v-if="view.hidden > 0" class="version">and {{ view.hidden }} more</p>
+                    <p v-if="view.hidden > 0" class="version">{{ say(`i jeszcze ${view.hidden}`, `and ${view.hidden} more`) }}</p>
                   </template>
-                  <p v-else class="empty">Nothing</p>
+                  <p v-else class="empty">{{ say("Nic", "Nothing") }}</p>
                 </template>
               </template>
               <template v-if="turn.error">
                 <template v-for="refusal in [parseRefusal(turn.error)]" :key="String(!!refusal)">
                   <template v-if="refusal">
-                    <p class="tool-title">Refused <span class="sku refusal-code">{{ refusal.code }}</span></p>
-                    <p class="tool-error" lang="pl">{{ refusal.message }}</p>
+                    <p class="tool-title">{{ say("Odmowa", "Refused") }} <span class="sku refusal-code">{{ refusal.code }}</span></p>
+                    <p class="tool-error">{{ refusal.message }}</p>
                   </template>
                   <template v-else>
-                    <p class="tool-title">{{ notRunOf(turn) ? "Not run" : "Error" }}</p>
+                    <p class="tool-title">{{ notRunOf(turn) ? say("Nie uruchomiono", "Not run") : say("Błąd", "Error") }}</p>
                     <p :class="notRunOf(turn) ? 'version' : 'tool-error'">{{ turn.error }}</p>
                   </template>
                 </template>
@@ -373,8 +377,8 @@ function turnClass(turn: ConversationDetail["conversation"]["turns"][number]) {
 
         <form class="mark" @submit.prevent>
           <label>
-            Overall impression
-            <input v-model="note" placeholder="Note: what made it good or bad" />
+            {{ say("Ogólne wrażenie", "Overall impression") }}
+            <input v-model="note" :placeholder="say('Notatka: co było dobre lub złe', 'Note: what made it good or bad')" />
           </label>
           <div class="seg">
             <button
@@ -382,41 +386,40 @@ function turnClass(turn: ConversationDetail["conversation"]["turns"][number]) {
               :class="{ on: detail.conversation.mark?.value === 'good' }"
               @click="mark('good')"
             >
-              Good
+              {{ say("Dobra", "Good") }}
             </button>
             <button
               type="button"
               :class="{ on: detail.conversation.mark?.value === 'bad', bad: true }"
               @click="mark('bad')"
             >
-              Bad
+              {{ say("Zła", "Bad") }}
             </button>
           </div>
           <button v-if="detail.conversation.mark" type="button" @click="mark(null)">
-            Clear mark
+            {{ say("Usuń ocenę", "Clear mark") }}
           </button>
           <p class="hint">
-            Good or Bad saves the mark together with the note. Marked conversations feed rule
-            suggestions.
+            {{ say("„Dobra” lub „Zła” zapisuje ocenę razem z notatką. Z ocenionych rozmów powstają propozycje zasad.", "Good or Bad saves the mark together with the note. Marked conversations feed rule suggestions.") }}
           </p>
         </form>
       </template>
     </section>
 
     <section class="panel">
-      <h2>Did it follow the golden rules?</h2>
+      <h2>{{ say("Czy dotrzymano złotych zasad?", "Did it follow the golden rules?") }}</h2>
       <p v-if="!detail" class="empty">
-        Once a conversation is open, run the judge here to see which rules it kept or broke.
+        {{ say("Gdy otworzysz rozmowę, uruchom tu sędziego, aby zobaczyć, które zasady dotrzymano, a które złamano.", "Once a conversation is open, run the judge here to see which rules it kept or broke.") }}
       </p>
       <template v-else>
         <div class="controls evaluate">
           <select
             v-if="(quality.config?.judges.length ?? 0) > 1"
             v-model="provider"
-            aria-label="Judge"
+             :aria-label="say('Sędzia', 'Judge')"
             :disabled="evaluatingId !== undefined"
           >
-            <option value="">Default judge</option>
+            <option value="">{{ say("Domyślny sędzia", "Default judge") }}</option>
             <option
               v-for="judge in quality.config?.judges"
               :key="judge.provider"
@@ -432,52 +435,55 @@ function turnClass(turn: ConversationDetail["conversation"]["turns"][number]) {
           >
             {{
               evaluatingId === selectedId
-                ? "Judging…"
+                ? say("Ocenianie…", "Judging…")
                 : evaluations.length > 0
-                  ? "Run the judge again"
-                  : "Run the judge"
+                  ? say("Uruchom sędziego ponownie", "Run the judge again")
+                  : say("Uruchom sędziego", "Run the judge")
             }}
           </button>
           <span v-if="evaluatingId === selectedId" class="tool-pending" role="status">
-            The judge is reading the conversation; this can take several seconds.
+            {{ say("Sędzia czyta rozmowę; to może potrwać kilka sekund.", "The judge is reading the conversation; this can take several seconds.") }}
           </span>
           <span v-else-if="quality.config?.judges.length === 0" class="empty">
-            No judge is configured on the server.
+            {{ say("Na serwerze nie ustawiono sędziego.", "No judge is configured on the server.") }}
           </span>
         </div>
 
         <p v-if="evaluations.length === 0" class="empty">
-          The judge has not read this conversation yet. Run it to get an answer for each rule.
+          {{ say("Sędzia nie czytał jeszcze tej rozmowy. Uruchom go, aby dostać odpowiedź dla każdej zasady.", "The judge has not read this conversation yet. Run it to get an answer for each rule.") }}
         </p>
         <div v-else class="evaluation">
           <select
             v-if="evaluations.length > 1"
             :value="evaluation?.id"
-            aria-label="Evaluation"
+             :aria-label="say('Ocena', 'Evaluation')"
             @change="evaluationId = ($event.target as HTMLSelectElement).value"
           >
             <option v-for="(item, index) in evaluations" :key="item.id" :value="item.id">
               {{ minute(item.judgedAt) }} · {{ judgeName(item.judge) }}
-              {{ index === 0 ? "(latest)" : "" }}
+              {{ index === 0 ? say("(najnowsza)", "(latest)") : "" }}
             </option>
           </select>
           <p v-if="evaluation">
             <strong>
-              {{ tally.broken }} broken · {{ tally.kept }} kept · {{ tally.notApplicable }} did not
-              come up<template v-if="tally.undecided > 0"> · {{ tally.undecided }} undecided</template>
+              {{
+                say(
+                  `złamane: ${tally.broken} · dotrzymane: ${tally.kept} · nie dotyczy: ${tally.notApplicable}`,
+                  `${tally.broken} broken · ${tally.kept} kept · ${tally.notApplicable} did not come up`,
+                )
+              }}<template v-if="tally.undecided > 0"> · {{ say(`nierozstrzygnięte: ${tally.undecided}`, `${tally.undecided} undecided`) }}</template>
             </strong>
             <span class="version">
-              · judged by {{ judgeName(evaluation.judge) }}, {{ minute(evaluation.judgedAt) }}
+              · {{ say("ocenił", "judged by") }} {{ judgeName(evaluation.judge) }}, {{ minute(evaluation.judgedAt) }}
             </span>
             <span v-if="disagreements > 0" class="flag danger">
-              {{ disagreements }} {{ disagreements === 1 ? "answer differs" : "answers differ" }}
-              from the expected one
+              {{ say(`odpowiedzi inne niż oczekiwane: ${disagreements}`, `${disagreements} ${disagreements === 1 ? "answer differs" : "answers differ"} from the expected one`) }}
             </span>
           </p>
         </div>
 
         <p v-if="rows.length === 0" class="empty">
-          No active golden rules yet.
+          {{ say("Nie ma jeszcze aktywnych złotych zasad.", "No active golden rules yet.") }}
         </p>
         <ul v-else class="verdict-list">
           <li
@@ -502,18 +508,18 @@ function turnClass(turn: ConversationDetail["conversation"]["turns"][number]) {
               <details v-if="row.rule" class="rule-title">
                 <summary :title="row.rule.statement">{{ row.rule.title }}</summary>
                 <p>{{ row.rule.statement }}</p>
-                <p class="hint">Judge is asked: {{ row.rule.question }}</p>
+                <p class="hint">{{ say(`Pytanie do sędziego: ${row.rule.question}`, `Judge is asked: ${row.rule.question}`) }}</p>
                 <template v-if="row.rule.examples">
-                  <p class="hint">Keeps it: {{ row.rule.examples.kept }}</p>
-                  <p class="hint">Breaks it: {{ row.rule.examples.broken }}</p>
+                  <p class="hint">{{ say(`Dotrzymuje: ${row.rule.examples.kept}`, `Keeps it: ${row.rule.examples.kept}`) }}</p>
+                  <p class="hint">{{ say(`Łamie: ${row.rule.examples.broken}`, `Breaks it: ${row.rule.examples.broken}`) }}</p>
                 </template>
                 <p class="version">
-                  {{ row.rule.id }} · v{{ row.rule.version }} · {{ row.rule.status }}
+                  {{ row.rule.id }} · v{{ row.rule.version }} · {{ RULE_STATUS[row.rule.status] }}
                 </p>
               </details>
               <span v-else class="sku rule-title">{{ row.id }}</span>
-              <div class="answer" role="group" :aria-label="`Correct answer for ${row.rule?.title ?? row.id}`">
-                <span class="answer-label">Correct</span>
+              <div class="answer" role="group" :aria-label="say(`Poprawna odpowiedź dla: ${row.rule?.title ?? row.id}`, `Correct answer for ${row.rule?.title ?? row.id}`)">
+                <span class="answer-label">{{ say("Poprawna", "Correct") }}</span>
                 <div class="seg">
                   <button
                     v-for="outcome in OUTCOMES"
@@ -534,7 +540,7 @@ function turnClass(turn: ConversationDetail["conversation"]["turns"][number]) {
             </div>
 
             <p class="judge-line">
-              <span class="answer-label">Judge</span>
+              <span class="answer-label">{{ say("Sędzia", "Judge") }}</span>
               <template v-if="row.verdict">
                 <span class="verdict" :class="row.verdict.outcome">
                   {{ OUTCOME_LABELS[row.verdict.outcome] }}
@@ -545,35 +551,35 @@ function turnClass(turn: ConversationDetail["conversation"]["turns"][number]) {
                   type="button"
                   class="link evidence-link"
                   :aria-pressed="pinnedId === row.id"
-                  :title="pinnedId === row.id ? 'Unpin these turns' : 'Keep these turns highlighted'"
+                  :title="pinnedId === row.id ? say('Odepnij te wypowiedzi', 'Unpin these turns') : say('Zostaw te wypowiedzi podświetlone', 'Keep these turns highlighted')"
                   @click="togglePin(row)"
                 >
-                  shows in {{ turnsText(evidenceOf(row)) }}
+                  {{ say(`widać: ${turnsText(evidenceOf(row))}`, `shows in ${turnsText(evidenceOf(row))}`) }}
                 </button>
                 <span
                   v-if="row.rule && row.rule.version !== row.verdict.ruleVersion"
                   class="flag warn"
                 >
-                  judged v{{ row.verdict.ruleVersion }}
+                  {{ say(`oceniono v${row.verdict.ruleVersion}`, `judged v${row.verdict.ruleVersion}`) }}
                 </span>
               </template>
-              <span v-else class="empty">not run</span>
+              <span v-else class="empty">{{ say("nie uruchomiono", "not run") }}</span>
               <span
                 v-if="row.label?.source === 'by_construction'"
                 class="flag"
-                title="This sample conversation was written on purpose to keep or break this rule, so the correct answer is already filled in. Click another value if you disagree."
+                 :title="say('Tę przykładową rozmowę napisano celowo tak, aby dotrzymać lub złamać tę zasadę, więc poprawna odpowiedź jest już wpisana. Jeśli się nie zgadzasz, kliknij inną.', 'This sample conversation was written on purpose to keep or break this rule, so the correct answer is already filled in. Click another value if you disagree.')"
               >
-                pre-filled for this sample
+                {{ say("wpisane dla tego przykładu", "pre-filled for this sample") }}
               </span>
-              <span v-if="row.comparison === 'disagree'" class="flag danger">judge got it wrong</span>
-              <span v-else-if="row.comparison === 'undecided'" class="flag warn">judge undecided</span>
+              <span v-if="row.comparison === 'disagree'" class="flag danger">{{ say("sędzia się pomylił", "judge got it wrong") }}</span>
+              <span v-else-if="row.comparison === 'undecided'" class="flag warn">{{ say("sędzia niezdecydowany", "judge undecided") }}</span>
               <span v-else-if="row.comparison === 'other_version'" class="flag warn">
-                label is for v{{ row.label?.ruleVersion }}
+                {{ say(`etykieta dotyczy v${row.label?.ruleVersion}`, `label is for v${row.label?.ruleVersion}`) }}
               </span>
             </p>
             <template v-if="row.verdict?.reasoning">
               <details v-if="row.verdict.reasoning.length > LONG_REASONING" class="reasoning">
-                <summary>Judge's reasoning</summary>
+                <summary>{{ say("Uzasadnienie sędziego", "Judge's reasoning") }}</summary>
                 <p class="text">{{ row.verdict.reasoning }}</p>
               </details>
               <p v-else class="reasoning text">{{ row.verdict.reasoning }}</p>
@@ -583,14 +589,12 @@ function turnClass(turn: ConversationDetail["conversation"]["turns"][number]) {
         <button v-if="quietCount > 0" type="button" class="link" @click="showQuiet = !showQuiet">
           {{
             showQuiet
-              ? "Hide the rules that did not come up"
-              : `Show ${quietCount} ${quietCount === 1 ? "rule" : "rules"} that did not come up in this conversation`
+              ? say("Ukryj zasady, które nie dotyczą rozmowy", "Hide the rules that did not come up")
+              : say(`Pokaż zasady, które nie dotyczą tej rozmowy: ${quietCount}`, `Show ${quietCount} ${quietCount === 1 ? "rule" : "rules"} that did not come up in this conversation`)
           }}
         </button>
         <p class="hint">
-          “Correct” is yours to set: click kept, broken or n/a for a rule, and click it again to
-          remove your answer. The Judge agreement tab compares the judge with these answers. Point at
-          a rule, or click it to keep it, to see in the transcript the turns its verdict rests on.
+          {{ say("Pole „Poprawna” wypełniasz Ty: kliknij przy zasadzie „dotrzymana”, „złamana” lub „nie dotyczy”, a drugie kliknięcie usuwa odpowiedź. Karta „Zgodność sędziego” porównuje z nimi sędziego. Wskaż zasadę albo kliknij ją, aby ją przytrzymać, a w zapisie rozmowy zobaczysz wypowiedzi, na których opiera się ocena.", "“Correct” is yours to set: click kept, broken or n/a for a rule, and click it again to remove your answer. The Judge agreement tab compares the judge with these answers. Point at a rule, or click it to keep it, to see in the transcript the turns its verdict rests on.") }}
         </p>
       </template>
     </section>

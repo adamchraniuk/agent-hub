@@ -12,7 +12,7 @@ const spec = flag("--model") ?? process.env.TRANSLATE_MODEL;
 const rpm = Number(flag("--rpm") ?? 0);
 const model = resolveModel(spec, "TRANSLATE_MODEL", process.env);
 if (!model.ok) {
-  console.error(model.reason);
+  console.error(model.reason.en);
   process.exit(1);
 }
 export const { model: languageModel, spec: modelSpec } = model;
@@ -37,6 +37,12 @@ export async function runAll<C, O extends { problems: string[] }>(all: C[], runC
   await Promise.all(Array.from({ length: CONCURRENCY }, worker));
   process.stdout.write("\n");
   return outcomes;
+}
+
+/** Quoted words of the text itself do not count. */
+export function wrongLanguage(texts: string[], expected: "pl" | "en"): string[] {
+  const other = expected === "en" ? /[ąćęłńóśźż]|\b(?:brak|przecinek|liczba|forma|zapis)\b/i : /\b(?:the|typo|missing|spelling|agreement|wrong|means|should|word)\b/i;
+  return texts.filter((text) => other.test(text.replace(/["„“”‘'«»][^"„“”‘’'«»]*["”“’'»]/g, ""))).map((text) => `not in ${expected}: ${text}`);
 }
 
 export const cell = (text: string) => text.replace(/\|/g, "\\|").replace(/\n/g, "⏎");

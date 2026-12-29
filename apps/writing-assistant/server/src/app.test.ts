@@ -27,6 +27,12 @@ function post(body: unknown, origin: string | null = EXTENSION, path = "/api/tra
   return new Request(`http://127.0.0.1:3010${path}`, { method: "POST", headers, body: JSON.stringify(body) });
 }
 
+function speaking(language: string, request: Request, choice?: string): Request {
+  request.headers.set("Accept-Language", language);
+  if (choice) request.headers.set("Cookie", `a=1; agent-hub.language=${choice}`);
+  return request;
+}
+
 test("the extension gets a translation, and the log has no page text", async () => {
   const { handler, lines } = app();
   const response = await handler(post({ text: "Tajny plan na 2027", pageUrl: "https://intranet.example/x" }));
@@ -57,10 +63,11 @@ test("empty, too long and malformed bodies are refused", async () => {
 });
 
 test("without a model the server says what to set", async () => {
-  const { handler } = app({ model: { ok: false, reason: "TRANSLATE_MODEL is not set in .env" } });
-  const response = await handler(post({ text: "Tak" }));
+  const { handler } = app({ model: { ok: false, reason: { pl: "Ustaw TRANSLATE_MODEL w .env", en: "TRANSLATE_MODEL is not set in .env" } } });
+  const response = await handler(speaking("en", post({ text: "Tak" })));
   expect(response.status).toBe(503);
   expect(await response.json()).toEqual({ error: "TRANSLATE_MODEL is not set in .env" });
+  expect(await (await handler(post({ text: "Tak" }))).json()).toEqual({ error: "Ustaw TRANSLATE_MODEL w .env" });
 });
 
 test("a model timeout becomes 504", async () => {
@@ -113,4 +120,35 @@ test("without the login service the text goes nowhere", async () => {
   expect(response.status).toBe(503);
   expect(await response.json()).not.toHaveProperty("login");
   expect(lines).toEqual([]);
+});
+
+test("the extension gets errors, reasons and notes in the language of its browser, whatever the hub's choice is", async () => {
+  const { model, prompts } = jsonModel({ language: "pl", segments: ["Tak"], changes: [], notes: "" });
+  const { handler } = app({ model: { ok: true, model, spec: "test:model" } });
+  const errorOf = async (request: Request) => ((await (await handler(request)).json()) as { error: string }).error;
+  expect(await errorOf(speaking("en", post({ text: " " }), "pl"))).toStartWith("Invalid request");
+  expect(await errorOf(speaking("pl", post({ text: " " }), "en"))).toStartWith("Nieprawidłowe dane");
+  await handler(speaking("en", post({ text: "Tak" }, EXTENSION, "/api/correct"), "pl"));
+  await handler(speaking("pl", post({ text: "Tak" }, EXTENSION, "/api/correct"), "en"));
+  expect(prompts.map((prompt) => prompt.match(/Language of the reasons and notes: (\w+)/)?.[1])).toEqual(["English", "Polish"]);
+});
+
+test("the refusals of the login are in the language of the extension too", async () => {
+  const login = await startTestAuth({ serviceKey: "key" });
+  const { handler } = app({ auth: createAuth({ url: login.url, serviceKey: () => "key" }) });
+  const { cookie } = login.signIn({ role: "guest", id: "g" });
+  const refused = async (language: string, choice: string) => {
+    const headers = { Origin: EXTENSION, "Accept-Language": language, Cookie: `agent-hub.language=${choice}; ${cookie}` };
+    const response = await handler(new Request("http://127.0.0.1:3010/api/translate", { method: "POST", headers, body: "{}" }));
+    return [response.status, ((await response.json()) as { error: string }).error];
+  };
+  expect(await refused("en", "pl")).toEqual([403, "This account has no access here."]);
+  expect(await refused("pl", "en")).toEqual([403, "To konto nie ma tu dostępu."]);
+  await login.stop();
+});
+
+test("other programs get the language that they ask for, and Polish when they ask for none", async () => {
+  const { handler } = app();
+  const name = async (headers: Record<string, string>) => ((await (await handler(new Request("http://127.0.0.1:3010/api/agent", { headers }))).json()) as { name: string }).name;
+  expect([await name({}), await name({ "Accept-Language": "en" })]).toEqual(["Tłumaczenie i korekta", "Translation and correction"]);
 });

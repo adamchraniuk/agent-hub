@@ -1,0 +1,31 @@
+{
+  "name": "language",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Polish or English: one choice for every app, and texts written in both languages side by side.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./server": "./src/server.ts",
+    "./browser": "./src/browser.ts",
+    "./react": "./src/react.tsx"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun --no-env-file test src"
+  },
+  "peerDependencies": {
+    "react": "^19"
+  },
+  "peerDependenciesMeta": {
+    "react": { "optional": true }
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19",
+    "react": "^19",
+    "typescript": "~5.9.0"
+  }
+}

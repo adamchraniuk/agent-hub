@@ -13,6 +13,7 @@
         "@nestjs/platform-express": "^12",
         "auth-client": "workspace:*",
         "better-auth": "^1.7.32",
+        "language": "workspace:*",
         "reflect-metadata": "^0.2.2",
         "rxjs": "^7.8.2",
         "zod": "^4.0.0",
@@ -28,11 +29,13 @@
       "name": "hub",
       "version": "0.1.0",
       "dependencies": {
+        "agent-graph": "workspace:*",
         "agent-models": "workspace:*",
         "ai": "7.1.20",
         "auth-client": "workspace:*",
         "bullmq": "6.9.3",
         "ioredis": "5.11.1",
+        "language": "workspace:*",
         "next": "16.5.3",
         "react": "19.3.1",
         "react-dom": "19.3.1",
@@ -50,6 +53,10 @@
     },
     "apps/northdesk-sales-assistant": {
       "name": "northdesk",
+      "dependencies": {
+        "agent-graph": "workspace:*",
+        "language": "workspace:*",
+      },
       "devDependencies": {
         "@types/bun": "^1.3.0",
         "typescript": "~5.9.0",
@@ -65,8 +72,10 @@
         "@nestjs/common": "^12",
         "@nestjs/core": "^12",
         "@nestjs/platform-express": "^12",
+        "agent-graph": "workspace:*",
         "ai": "^7.0.0",
         "auth-client": "workspace:*",
+        "language": "workspace:*",
         "reflect-metadata": "^0.2.2",
         "rxjs": "^7.8.2",
         "zod": "^4.0.0",
@@ -80,7 +89,9 @@
       "name": "northdesk-web",
       "dependencies": {
         "@ai-sdk/vue": "^4.0.0",
+        "agent-graph": "workspace:*",
         "ai": "^7.0.0",
+        "language": "workspace:*",
         "vue": "^3.5.0",
       },
       "devDependencies": {
@@ -92,10 +103,12 @@
     "apps/parcel-analysis": {
       "name": "parcel-analysis",
       "dependencies": {
+        "agent-graph": "workspace:*",
         "agent-models": "workspace:*",
         "ai": "^7",
         "auth-client": "workspace:*",
         "dejavu-fonts-ttf": "^2.37.3",
+        "language": "workspace:*",
         "leaflet": "^1.9.4",
         "next": "16.5.3",
         "pdfkit": "^0.21.0",
@@ -121,9 +134,11 @@
     "apps/pc-builder": {
       "name": "pc-builder",
       "dependencies": {
+        "agent-graph": "workspace:*",
         "agent-models": "workspace:*",
         "ai": "7",
         "auth-client": "workspace:*",
+        "language": "workspace:*",
         "next": "16.5.3",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
@@ -149,6 +164,9 @@
     },
     "apps/writing-assistant/extension": {
       "name": "writing-assistant-extension",
+      "dependencies": {
+        "language": "workspace:*",
+      },
       "devDependencies": {
         "@types/chrome": "*",
       },
@@ -156,11 +174,36 @@
     "apps/writing-assistant/server": {
       "name": "writing-assistant-server",
       "dependencies": {
+        "agent-graph": "workspace:*",
         "agent-models": "workspace:*",
         "ai": "^7.0.0",
         "auth-client": "workspace:*",
+        "language": "workspace:*",
         "zod": "^4.0.0",
       },
+    },
+    "packages/agent-graph": {
+      "name": "agent-graph",
+      "version": "0.1.0",
+      "devDependencies": {
+        "@types/bun": "^1.5.0",
+        "@types/react": "^19.3.4",
+        "@types/react-dom": "^19.3.0",
+        "@vue/compiler-sfc": "^3.5.0",
+        "@vue/server-renderer": "^3.5.0",
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1",
+        "typescript": "~5.9.0",
+        "vue": "^3.5.0",
+      },
+      "peerDependencies": {
+        "react": "^19.0.0",
+        "vue": "^3.5.0",
+      },
+      "optionalPeers": [
+        "react",
+        "vue",
+      ],
     },
     "packages/agent-models": {
       "name": "agent-models",
@@ -188,6 +231,7 @@
       "version": "0.1.0",
       "dependencies": {
         "jose": "^6.3.1",
+        "language": "workspace:*",
       },
       "devDependencies": {
         "@nestjs/common": "^12",
@@ -206,6 +250,23 @@
         "@nestjs/common",
         "@nestjs/core",
         "rxjs",
+      ],
+    },
+    "packages/language": {
+      "name": "language",
+      "version": "0.1.0",
+      "devDependencies": {
+        "@types/bun": "^1.5.0",
+        "@types/node": "^26.6.12",
+        "@types/react": "^19",
+        "react": "^19",
+        "typescript": "~5.9.0",
+      },
+      "peerDependencies": {
+        "react": "^19",
+      },
+      "optionalPeers": [
+        "react",
       ],
     },
   },
@@ -508,6 +569,8 @@
 
     "agent-base": ["agent-base@7.1.4", "", {}, "sha512-MnA+YT8fwfJPgBx3m60MNqakm30XOkyIoH1y6huTQvC0PwZG7ki8NacLBcrPbNoo8vEZy7Jpuk7+jMO+CUovTQ=="],
 
+    "agent-graph": ["agent-graph@workspace:packages/agent-graph"],
+
     "agent-models": ["agent-models@workspace:packages/agent-models"],
 
     "ai": ["ai@7.1.21", "", { "dependencies": { "@ai-sdk/gateway": "4.0.181", "@ai-sdk/provider": "4.0.43", "@ai-sdk/provider-utils": "5.0.99" }, "peerDependencies": { "zod": "^3.25.76 || ^4.1.8" } }, "sha512-g/Z7/Xsgf0fLOj0j13mjf2v2mzl43EqrOfzWyOlkFhtFTm05N6O/21vsxcZOzpoAJ5XRJwLL5He1xsOO5G4QfQ=="],
@@ -686,6 +749,8 @@
 
     "kysely": ["kysely@0.29.10", "", {}, "sha512-iA90P/U8gpUd2LNn3rm4Y+aZnOdBkN+AWzHHgBPe8tVNC3BtOvmMY1uYngwFSK/bZ71a9b6EXY8hoEwAt2rgNA=="],
 
+    "language": ["language@workspace:packages/language"],
+
     "leaflet": ["leaflet@1.9.4", "", {}, "sha512-nxS1ynzJOmOlHp+iL3FyWqK89GtNL8U8rvlMOsQdTTssxZwCXh8N2NB3GDQOL+YR3XnWyZAxwQixURb+FA74PA=="],
 
     "lightningcss": ["lightningcss@1.33.0", "", { "dependencies": { "detect-libc": "^2.0.3" }, "optionalDependencies": { "lightningcss-android-arm64": "1.33.0", "lightningcss-darwin-arm64": "1.33.0", "lightningcss-darwin-x64": "1.33.0", "lightningcss-freebsd-x64": "1.33.0", "lightningcss-linux-arm-gnueabihf": "1.33.0", "lightningcss-linux-arm64-gnu": "1.33.0", "lightningcss-linux-arm64-musl": "1.33.0", "lightningcss-linux-x64-gnu": "1.33.0", "lightningcss-linux-x64-musl": "1.33.0", "lightningcss-win32-arm64-msvc": "1.33.0", "lightningcss-win32-x64-msvc": "1.33.0" } }, "sha512-WkUDrojuJs0xkgGf2udWxa3yGBRxPtxUkB79i6aCZLRgc7PM8fZe9TosfPDcvEpQZbuFASnHYmRLBLUbmLOIIA=="],
@@ -822,7 +887,7 @@
 
     "polygon-clipping": ["polygon-clipping@0.15.7", "", { "dependencies": { "robust-predicates": "^3.0.2", "splaytree": "^3.1.0" } }, "sha512-nhfdr83ECBg6xtqOAJab1tbksbBAOMUltN60bU+llHVOL0e5Onm1WpAXXWXVB39L8AJFssoIhEVuy/S90MmotA=="],
 
-    "postcss": ["postcss@8.5.23", "", { "dependencies": { "nanoid": "^3.3.16", "picocolors": "^1.1.1", "source-map-js": "^1.2.1" } }, "sha512-g50586zr4bZmwFiTlflMu8E0bDTb5I5gertgwAKmsdUlTQIhZtunzUlD1WSzwcVWPoAVpsrA6vlfCD7oXvRwgg=="],
+    "postcss": ["postcss@8.5.35", "", { "dependencies": { "nanoid": "^3.3.20", "picocolors": "^1.1.1", "source-map-js": "^1.3.0" } }, "sha512-BcO2AITrmcLMT9E6ePMePF2b8zIO3bDQrwcojnCZFncJ0V5cdITS09TOST7mj1wm/lCCMPmwkYUX3kY5zdLifA=="],
 
     "proj4": ["proj4@2.23.1", "", { "dependencies": { "mgrs": "1.0.0", "wkt-parser": "^1.10.0" }, "peerDependencies": { "geotiff": "*" }, "optionalPeers": ["geotiff"] }, "sha512-NXDU6w5E1+/XY6o54+prra6lKeBJ+Ni145UzFYai8pJDlDkx5iAWDPY+5ArjLmA6Ir4lakhBqcl8eNtD6aOH3g=="],
 
@@ -978,15 +1043,13 @@
 
     "@ai-sdk/xai/@ai-sdk/provider-utils": ["@ai-sdk/provider-utils@5.0.41", "", { "dependencies": { "@ai-sdk/provider": "4.0.15", "@standard-schema/spec": "^1.1.0", "@workflow/serde": "4.1.0", "eventsource-parser": "^3.0.8", "undici": "^7.29.0" }, "peerDependencies": { "zod": "^3.25.76 || ^4.1.8" } }, "sha512-hSosMII5k33z0buaZ6dugH/g8yIJjPQBILuQvr4ThdiMJxrkiZxFWTgIkvKsT6Dk493JbsnGz5W/q88Y5bR7WA=="],
 
-    "@vue/compiler-sfc/postcss": ["postcss@8.5.35", "", { "dependencies": { "nanoid": "^3.3.20", "picocolors": "^1.1.1", "source-map-js": "^1.3.0" } }, "sha512-BcO2AITrmcLMT9E6ePMePF2b8zIO3bDQrwcojnCZFncJ0V5cdITS09TOST7mj1wm/lCCMPmwkYUX3kY5zdLifA=="],
-
     "hub/ai": ["ai@7.1.20", "", { "dependencies": { "@ai-sdk/gateway": "4.0.180", "@ai-sdk/provider": "4.0.43", "@ai-sdk/provider-utils": "5.0.99" }, "peerDependencies": { "zod": "^3.25.76 || ^4.1.8" } }, "sha512-G9WB3ySgM3Bz+0YsHcupuokODZAZucSgMZFXwa7GV8MjxD0njAM6lTabQ7n1K8YMpzTmvNUJtJ1Jgw0T6yIZsg=="],
 
     "make-dir/semver": ["semver@6.3.2", "", { "bin": { "semver": "bin/semver.js" } }, "sha512-GYrCADwpu6yV5OAvchkQ27Z5wwMxWAEMg5NNWjyHh/5DboFFqbdbvYNIvZouQpxXyeMPoTOh0vdPYKlf0ZswdQ=="],
 
     "multer/type-is": ["type-is@1.6.18", "", { "dependencies": { "media-typer": "0.3.0", "mime-types": "~2.1.24" } }, "sha512-TkRKr9sUTxEH8MdfuCSP7VizJyzRNMjj2J2do2Jr3Kym598JVdEksuzPQCnlFPW4ky9Q+iA+ma9BGm06XQBy8g=="],
 
-    "vite/postcss": ["postcss@8.5.35", "", { "dependencies": { "nanoid": "^3.3.20", "picocolors": "^1.1.1", "source-map-js": "^1.3.0" } }, "sha512-BcO2AITrmcLMT9E6ePMePF2b8zIO3bDQrwcojnCZFncJ0V5cdITS09TOST7mj1wm/lCCMPmwkYUX3kY5zdLifA=="],
+    "next/postcss": ["postcss@8.5.23", "", { "dependencies": { "nanoid": "^3.3.16", "picocolors": "^1.1.1", "source-map-js": "^1.2.1" } }, "sha512-g50586zr4bZmwFiTlflMu8E0bDTb5I5gertgwAKmsdUlTQIhZtunzUlD1WSzwcVWPoAVpsrA6vlfCD7oXvRwgg=="],
 
     "hub/ai/@ai-sdk/gateway": ["@ai-sdk/gateway@4.0.180", "", { "dependencies": { "@ai-sdk/provider": "4.0.43", "@ai-sdk/provider-utils": "5.0.99", "@vercel/oidc": "6.0.4" }, "peerDependencies": { "zod": "^3.25.76 || ^4.1.8" } }, "sha512-JPgnzUlyiu9Olu2Fie4eHbJ+8V2azMpWZ++jA5HQzRelQVno3qBfkymlj59DkpF20ObgX3uZ/bW5l7cNOTAsCg=="],
 

@@ -1,5 +1,7 @@
 import { generateId, type UIMessageChunk } from "ai";
 import { UnrecoverableError, Worker } from "bullmq";
+import { say } from "language";
+import { inLanguage } from "language/server";
 import { actingFor } from "../access";
 import type { Matter, RunRecord } from "../contract";
 import type { ModelCall } from "../model/resolve";
@@ -14,7 +16,7 @@ import { SHUTDOWN } from "./words";
 
 const BEAT_MS = 3000;
 const DESK_AT_ONCE = 2;
-const CARD_FIRST = "Ten agent czeka na Twoją decyzję na karcie powyżej. Zdecyduj na niej, a potem wyślij tę wiadomość ponownie.";
+const cardFirst = () => say("Ten agent czeka na Twoją decyzję na karcie powyżej. Zdecyduj na niej, a potem wyślij tę wiadomość ponownie.", "This agent waits for your decision on the card above. Decide on it, and then send this message again.");
 const status = (text: string) => ({ type: "data-status", data: { text }, transient: true }) as UIMessageChunk;
 
 /** Does the tasks. Only one worker may run at a time: at the start it closes everything that an earlier one left behind. */
@@ -38,14 +40,14 @@ export async function startWorker(store: HubStore, { concurrency = 2, choose = r
   const taken = ({ route: decision, text }: Matter) => ({ route: decision, agentId: decision.agentId ?? ("hub" as const), ...(text && { request: text }) });
   /** Makes a task of each matter, with its answer right after the given one. */
   async function add(after: RunRecord, matters: Matter[]): Promise<void> {
-    const rest = matters.map((m): RunRecord => ({ id: generateId(), conversationId: after.conversationId, messageId: generateId(), context: after.context, status: "queued", startedAt: new Date().toISOString(), ms: 0, steps: [], ...taken(m) }));
+    const rest = matters.map((m): RunRecord => ({ id: generateId(), conversationId: after.conversationId, messageId: generateId(), context: after.context, language: after.language, status: "queued", startedAt: new Date().toISOString(), ms: 0, steps: [], ...taken(m) }));
     store.split(after, rest);
     for (const one of rest) await tasks.enqueue(one);
   }
 
   /** Finds out whose the message is. Other matters of the same message become tasks of their own. */
   async function assign(run: RunRecord, signal: AbortSignal): Promise<RunRecord> {
-    await log.append(run.id, status("Wybieram agenta."));
+    await log.append(run.id, status(say("Wybieram agenta.", "Choosing an agent.")));
     const [first, ...others] = await choose(untilQuestion(store.messages(run.conversationId) ?? [], run.messageId!), run.context ?? {}, signal);
     signal.throwIfAborted();
     const mine: RunRecord = { ...run, status: "running", ...taken(first!) };
@@ -75,10 +77,10 @@ export async function startWorker(store: HubStore, { concurrency = 2, choose = r
       }
     }
     const entry = mine.agentId === "hub" ? "go" : store.enter(mine);
-    if (entry === "park") return log.append(mine.id, status("Czeka, aż ten agent skończy poprzednią sprawę."));
+    if (entry === "park") return log.append(mine.id, status(say("Czeka, aż ten agent skończy poprzednią sprawę.", "Waits until this agent finishes the previous matter.")));
     const messages = store.messages(mine.conversationId);
     if (!messages) return;
-    const chunks = turnStream({ run: mine, messages, person, refusal: entry === "card" ? CARD_FIRST : undefined, hub: { stop: (id) => tasks.stop(id), start: (work) => add(mine, work.map(({ agentId, send }) => ({ route: { decision: "handoff", agentId, by: "model", reason: "Zlecone przez hub.", ms: 0 }, text: send }))), ...(hubCall && { call: hubCall }) } }, signal, store) as unknown as AsyncIterable<UIMessageChunk>;
+    const chunks = turnStream({ run: mine, messages, person, refusal: entry === "card" ? cardFirst() : undefined, hub: { stop: (id) => tasks.stop(id), start: (work) => add(mine, work.map(({ agentId, send }) => ({ route: { decision: "handoff", agentId, by: "model", reason: say("Zlecone przez hub.", "Given by the hub."), ms: 0 }, text: send }))), ...(hubCall && { call: hubCall }) } }, signal, store) as unknown as AsyncIterable<UIMessageChunk>;
     for await (const chunk of chunks) await log.append(mine.id, chunk);
     await log.end(mine.id);
   }
@@ -90,6 +92,7 @@ export async function startWorker(store: HubStore, { concurrency = 2, choose = r
       const { runId } = job.data;
       if (!store.claim(runId)) throw new UnrecoverableError("This task has already been taken or stopped");
       running.set(runId, () => void worker.cancelJob(job.id!));
+      return inLanguage(store.run(runId)!.language ?? "pl", async () => {
       let onward: RunRecord | void = undefined;
       try {
         await log.changed(store.run(runId)!.conversationId);
@@ -100,9 +103,10 @@ export async function startWorker(store: HubStore, { concurrency = 2, choose = r
         if (now) await over(now);
       }
       if (onward && store.run(runId)?.status === "queued") {
-        await log.append(runId, status("Czeka w kolejce."));
+        await log.append(runId, status(say("Czeka w kolejce.", "Waits in the queue.")));
         await tasks.enqueue(onward);
       }
+      });
     }, { connection: redis, concurrency: atOnce, maxStalledCount: 0, autorun: false });
     worker.on("error", (error) => console.error("Worker:", error.message));
     return worker;

@@ -7,6 +7,7 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from "@nestjs/common";
+import { say } from "language";
 import type { AgreementRow, Conversation, ConversationDetail, ConversationSummary, QualityConfig } from "../../../shared/types.ts";
 import { CHAT_MODEL, CLOCK, type Clock, ENV, type Env } from "../core/tokens.ts";
 import type { ResolvedModel } from "../llm.ts";
@@ -47,14 +48,14 @@ export class QualityService {
 
   updateRule(id: string, { examples, ...patch }: UpdateBody) {
     const updated = this.store.updateRule(id, { ...patch, examples: toExamples(examples) });
-    if (!updated) throw new NotFoundException(`Not found: rule ${id}`);
+    if (!updated) throw new NotFoundException(say(`Nie znaleziono: reguła ${id}`, `Not found: rule ${id}`));
     return updated;
   }
 
   discardRule(id: string) {
     const result = this.store.discardRule(id);
-    if (result === "not_found") throw new NotFoundException(`Not found: rule ${id}`);
-    if (result === "not_draft") throw new ConflictException("Only a draft can be discarded. Disable an active rule instead.");
+    if (result === "not_found") throw new NotFoundException(say(`Nie znaleziono: reguła ${id}`, `Not found: rule ${id}`));
+    if (result === "not_draft") throw new ConflictException(say("Odrzucić można tylko szkic. Aktywną regułę wyłącz.", "Only a draft can be discarded. Disable an active rule instead."));
     return { ok: true };
   }
 
@@ -70,16 +71,21 @@ export class QualityService {
     const conversation = this.require(id);
     if (this.judges.length === 0) {
       throw new ServiceUnavailableException(
-        "No judge is available for rules. Set JEV_API_KEY, or JUDGE_MODEL with its provider key, in .env.",
+        say(
+          "Brak sędziego dla reguł. Ustaw w .env JEV_API_KEY albo JUDGE_MODEL z kluczem dostawcy.",
+          "No judge is available for rules. Set JEV_API_KEY, or JUDGE_MODEL with its provider key, in .env.",
+        ),
       );
     }
     const judge = pickRuleJudge(this.judges, provider, this.env.JUDGE_PROVIDER);
     if (!judge) {
       const available = this.judges.map((item) => item.provider).join(", ");
-      throw new BadRequestException(`Judge "${provider}" is not available. Available: ${available}.`);
+      throw new BadRequestException(
+        say(`Sędzia „${provider}” jest niedostępny. Dostępni: ${available}.`, `Judge "${provider}" is not available. Available: ${available}.`),
+      );
     }
     const rules = this.store.listRules();
-    if (rulesFor(conversation, rules).length === 0) throw new ConflictException("There are no active golden rules.");
+    if (rulesFor(conversation, rules).length === 0) throw new ConflictException(say("Nie ma aktywnych złotych reguł.", "There are no active golden rules."));
     const threshold = ruleThreshold(judge.provider);
     return this.store.addEvaluation(await evaluateConversation({ conversation, rules, judge, threshold, today: this.now }));
   }
@@ -88,8 +94,8 @@ export class QualityService {
     const conversation = this.require(id);
     if (label !== null) {
       const rule = this.store.getRule(ruleId);
-      if (!rule) throw new NotFoundException(`Not found: rule ${ruleId}`);
-      if (rule.kind !== conversation.kind) throw new BadRequestException(`Rule ${ruleId} is not a rule for this conversation.`);
+      if (!rule) throw new NotFoundException(say(`Nie znaleziono: reguła ${ruleId}`, `Not found: rule ${ruleId}`));
+      if (rule.kind !== conversation.kind) throw new BadRequestException(say(`Reguła ${ruleId} nie dotyczy tej rozmowy.`, `Rule ${ruleId} is not a rule for this conversation.`));
     }
     return { label: this.store.setLabel(id, ruleId, label) };
   }
@@ -102,16 +108,26 @@ export class QualityService {
 
   async suggestRules() {
     if (!this.model.ok) {
-      throw new ServiceUnavailableException("Rule suggestions need a chat model. Set CHAT_MODEL and its provider key in .env.");
+      throw new ServiceUnavailableException(
+        say(
+          "Podpowiadanie reguł wymaga modelu. Ustaw w .env CHAT_MODEL i klucz dostawcy.",
+          "Rule suggestions need a chat model. Set CHAT_MODEL and its provider key in .env.",
+        ),
+      );
     }
     const marked = this.store.listConversations().filter((item) => item.mark !== undefined);
-    if (marked.length === 0) throw new ConflictException("No conversation is marked. Mark at least one as good or bad first.");
+    if (marked.length === 0) throw new ConflictException(
+        say(
+          "Żadna rozmowa nie jest oznaczona. Najpierw oznacz co najmniej jedną jako dobrą lub złą.",
+          "No conversation is marked. Mark at least one as good or bad first.",
+        ),
+      );
     try {
       const drafts = await suggestRules({ model: this.model.model, conversations: marked, rules: this.store.listRules() });
       return drafts.map((draft) => this.store.createRule(draft));
     } catch (error) {
       console.warn(`rule suggestion failed: ${error instanceof Error ? error.name : "unknown error"}`);
-      throw new BadGatewayException("The model could not suggest rules. Try again in a moment.");
+      throw new BadGatewayException(say("Model nie podpowiedział reguł. Spróbuj ponownie za chwilę.", "The model could not suggest rules. Try again in a moment."));
     }
   }
 
@@ -129,7 +145,7 @@ export class QualityService {
 
   private require(id: string): Conversation {
     const conversation = this.store.getConversation(id);
-    if (!conversation) throw new NotFoundException(`Not found: conversation ${id}`);
+    if (!conversation) throw new NotFoundException(say(`Nie znaleziono: rozmowa ${id}`, `Not found: conversation ${id}`));
     return conversation;
   }
 

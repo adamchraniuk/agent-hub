@@ -1,4 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
+import { say } from "language";
 import { Body, Controller, ForbiddenException, Get, Headers as Header, HttpCode, Inject, NotFoundException, Post } from "@nestjs/common";
 import type { Identity } from "auth-client";
 import { Access, Who } from "auth-client/nest";
@@ -25,7 +26,7 @@ export class IdentityController {
   @HttpCode(200)
   @Access("anyone")
   async actFor(@Header("x-service-key") key: string | undefined, @Body({ schema: actForBody }) { id }: z.infer<typeof actForBody>) {
-    if (!same(key ?? "", this.settings.serviceKey)) throw new ForbiddenException("Zły klucz usługi.");
+    if (!same(key ?? "", this.settings.serviceKey)) throw new ForbiddenException(say("Zły klucz usługi.", "Wrong service key."));
     const person = await this.identities.find(id);
     if (!person) throw new NotFoundException("Nie ma takiego konta.");
     return { token: await this.identities.token(person, "hub") };

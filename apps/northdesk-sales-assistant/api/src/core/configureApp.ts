@@ -1,4 +1,5 @@
 import type { NestExpressApplication } from "@nestjs/platform-express";
+import { inRequestLanguage } from "./requestLanguage.ts";
 import { listenAddress, networkGuard } from "./networkGuard.ts";
 import { ENV, type Env } from "./tokens.ts";
 
@@ -6,6 +7,7 @@ import { ENV, type Env } from "./tokens.ts";
 export function configureApp(app: NestExpressApplication): void {
   app.setGlobalPrefix("api");
   app.disable("x-powered-by");
+  app.use(inRequestLanguage);
   app.use(networkGuard(app.get<Env>(ENV)));
   // A chat carries its tool results, so it outgrows Express's 100 kB.
   app.useBodyParser("json", { limit: "20mb" });

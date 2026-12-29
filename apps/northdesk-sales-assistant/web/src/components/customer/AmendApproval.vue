@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { say } from "language";
 import { computed } from "vue";
-import { datePl, piecesLine, quantityPl, vat, zl } from "../../format.ts";
-import type { AmendmentPreview, SummaryLine } from "../../salesChat.ts";
+import { vat } from "../../format.ts";
+import { date, money, piecesLine, quantity } from "../../localFormat.ts";
+import { type AmendmentPreview, lineName, type SummaryLine } from "../../salesChat.ts";
 import DeliveryDetails from "./DeliveryDetails.vue";
 import ResultCard from "./ResultCard.vue";
 
@@ -21,18 +23,18 @@ const tax = computed(() =>
 const adding = computed(() => props.preview.lines.length > 0);
 const question = computed(() => {
   const id = props.preview.requestId;
-  if (adding.value && props.preview.delivery) return `Dopisać do zamówienia ${id} i zmienić adres dostawy?`;
-  if (props.preview.delivery) return `Zmienić adres dostawy zamówienia ${id}?`;
-  return `Dopisać do zamówienia ${id}?`;
+  if (adding.value && props.preview.delivery) return say(`Dopisać do zamówienia ${id} i zmienić adres dostawy?`, `Add to order ${id} and change the delivery address?`);
+  if (props.preview.delivery) return say(`Zmienić adres dostawy zamówienia ${id}?`, `Change the delivery address of order ${id}?`);
+  return say(`Dopisać do zamówienia ${id}?`, `Add to order ${id}?`);
 });
 
 function count(line: SummaryLine) {
-  return line.unit || line.unitPl ? quantityPl(line.quantity, line) : String(line.quantity);
+  return line.unit || line.unitPl ? quantity(line.quantity, line) : String(line.quantity);
 }
 </script>
 
 <template>
-  <ResultCard tone="warn" label="Czeka na potwierdzenie" class="amend-approval">
+  <ResultCard tone="warn" :label="say('Czeka na potwierdzenie', 'Waits for confirmation')" class="amend-approval">
     <template #header>
       <strong class="question">{{ question }}</strong>
     </template>
@@ -41,51 +43,51 @@ function count(line: SummaryLine) {
       v-if="preview.delivery"
       :delivery="preview.delivery"
       :previous="preview.request?.delivery"
-      heading="Nowy adres dostawy"
+       :heading="say('Nowy adres dostawy', 'New delivery address')"
     />
 
     <template v-if="adding">
       <p v-if="moved" class="date moved" role="note">
-        Całe zamówienie wyślemy wtedy <strong>{{ datePl(preview.shipDate!) }}</strong> zamiast
-        {{ datePl(previousDate!) }}.
+        {{ say("Całe zamówienie wyślemy wtedy", "The whole order will then ship on") }} <strong>{{ date(preview.shipDate!) }}</strong>
+        {{ say("zamiast", "instead of") }} {{ date(previousDate!) }}.
       </p>
       <p v-else-if="preview.shipDate" class="date">
-        Termin wysyłki bez zmian: {{ datePl(preview.shipDate) }}
+        {{ say(`Termin wysyłki bez zmian: ${date(preview.shipDate)}`, `Ship date stays the same: ${date(preview.shipDate)}`) }}
       </p>
-      <p v-else class="date unknown">Wysyłka całego zamówienia: termin zostanie potwierdzony</p>
+      <p v-else class="date unknown">{{ say("Wysyłka całego zamówienia: termin zostanie potwierdzony", "Shipping of the whole order: the date will be confirmed") }}</p>
 
       <ul class="lines">
         <li v-for="line in preview.lines" :key="line.sku">
-          <span class="name">{{ line.name }}</span>
+          <span class="name">{{ lineName(line) }}</span>
           <span class="money">
             <span class="qty">
-              {{ count(line) }}<template v-if="line.unitPrice !== undefined"> × {{ zl(line.unitPrice) }}</template>
+              {{ count(line) }}<template v-if="line.unitPrice !== undefined"> × {{ money(line.unitPrice) }}</template>
             </span>
-            <strong v-if="line.unitPrice !== undefined">{{ zl(line.quantity * line.unitPrice) }}</strong>
-            <span v-else class="qty">cena do potwierdzenia</span>
+            <strong v-if="line.unitPrice !== undefined">{{ money(line.quantity * line.unitPrice) }}</strong>
+            <span v-else class="qty">{{ say("cena do potwierdzenia", "price to be confirmed") }}</span>
           </span>
           <span v-if="piecesLine(line.quantity, line)" class="pieces">{{ piecesLine(line.quantity, line) }}</span>
         </li>
       </ul>
 
       <dl class="totals">
-        <dt>Całe zamówienie netto</dt>
-        <dd class="total">{{ preview.total !== undefined ? zl(preview.total) : "do potwierdzenia" }}</dd>
+        <dt>{{ say("Całe zamówienie netto", "Whole order net") }}</dt>
+        <dd class="total">{{ preview.total !== undefined ? money(preview.total) : say("do potwierdzenia", "to be confirmed") }}</dd>
         <template v-if="tax">
           <dt>VAT {{ tax.percent }}</dt>
-          <dd>{{ zl(tax.amount) }}</dd>
-          <dt>Brutto</dt>
-          <dd>{{ zl(preview.totalGross!) }}</dd>
+          <dd>{{ money(tax.amount) }}</dd>
+          <dt>{{ say("Brutto", "Gross") }}</dt>
+          <dd>{{ money(preview.totalGross!) }}</dd>
         </template>
       </dl>
     </template>
 
     <div class="actions">
       <button type="button" class="primary big" @click="$emit('approve')">
-        {{ !adding ? "Zmień adres dostawy" : preview.delivery ? "Potwierdzam zmiany" : "Dopisz do zamówienia" }}
+        {{ !adding ? say("Zmień adres dostawy", "Change the address") : preview.delivery ? say("Potwierdzam zmiany", "Confirm the changes") : say("Dopisz do zamówienia", "Add to the order") }}
       </button>
       <button type="button" class="ghost" @click="$emit('deny')">
-        {{ adding && !preview.delivery ? "Nie dopisuj" : "Nie zmieniaj" }}
+        {{ adding && !preview.delivery ? say("Nie dopisuj", "Do not add") : say("Nie zmieniaj", "Do not change") }}
       </button>
     </div>
   </ResultCard>

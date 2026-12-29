@@ -7,7 +7,7 @@ import { readBody, respond } from "@/lib/respond";
 
 const body = z.object({ agentId: z.enum(AGENT_IDS).optional() });
 export const POST = (request: Request, { params }: { params: Promise<{ id: string }> }) =>
-  respond(async () => {
+  respond(request, async () => {
     const { id } = await params;
     mustOwnRun(id, (await person(request, "guest")).id);
     const { agentId } = await readBody(request, body);

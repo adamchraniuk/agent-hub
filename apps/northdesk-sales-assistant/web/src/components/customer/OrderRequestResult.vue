@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { say } from "language";
 import { computed } from "vue";
 import type { AgentTools, CatalogueItem } from "../../../../shared/types.ts";
-import { datePl, dateTimePl, plural, quantityPl } from "../../format.ts";
-import { summaryFromRequest } from "../../salesChat.ts";
+import { plural } from "../../format.ts";
+import { date, dateTime, quantity } from "../../localFormat.ts";
+import { lineName, summaryFromRequest } from "../../salesChat.ts";
 import DeliveryDetails from "./DeliveryDetails.vue";
 import OrderSummary from "./OrderSummary.vue";
 import ResultCard from "./ResultCard.vue";
@@ -34,53 +36,57 @@ const addedCount = computed(() => {
   return (latest.length > 0 || deliveryChanged.value ? latest : added).length;
 });
 const LABELS = {
-  open: "Przekazana",
-  accepted: "Przyjęta",
-  rejected: "Odrzucona",
-  cancelled: "Wycofana",
+  open: say("Przekazana", "Passed on"),
+  accepted: say("Przyjęta", "Accepted"),
+  rejected: say("Odrzucona", "Rejected"),
+  cancelled: say("Wycofana", "Withdrawn"),
 } as const;
 </script>
 
 <template>
   <ResultCard
     :tone="cancelled ? 'neutral' : result.request.status === 'rejected' ? 'bad' : 'ok'"
-    :title="`Prośba o zamówienie ${result.request.id}`"
+    :title="say(`Prośba o zamówienie ${result.request.id}`, `Order request ${result.request.id}`)"
     :label="LABELS[result.request.status]"
   >
     <p class="next">
       <span class="check" :class="{ muted: cancelled }" aria-hidden="true">{{ cancelled ? "×" : "✓" }}</span>
       <span v-if="cancelled">
-        <strong>Prośba {{ result.request.id }} została wycofana.</strong>
-        Nic nie zostanie wysłane.
+        <strong>{{ say(`Prośba ${result.request.id} została wycofana.`, `Request ${result.request.id} was withdrawn.`) }}</strong>
+        {{ say("Nic nie zostanie wysłane.", "Nothing will be sent.") }}
       </span>
       <span v-else-if="amended">
         <strong v-if="addedCount > 0">
-          Dopisano {{ addedCount }} {{ plural(addedCount, "pozycję", "pozycje", "pozycji") }} do zamówienia
-          {{ result.request.id }}<template v-if="deliveryChanged"> i zmieniono adres dostawy</template>.
+          {{
+            say(
+              `Dopisano ${addedCount} ${plural(addedCount, "pozycję", "pozycje", "pozycji")} do zamówienia ${result.request.id}${deliveryChanged ? " i zmieniono adres dostawy" : ""}.`,
+              `${addedCount} ${plural(addedCount, "item was", "items were", "items were")} added to order ${result.request.id}${deliveryChanged ? " and the delivery address was changed" : ""}.`,
+            )
+          }}
         </strong>
-        <strong v-else-if="deliveryChanged">Zmieniono adres dostawy zamówienia {{ result.request.id }}.</strong>
-        <strong v-else>Zamówienie {{ result.request.id }} zostało zaktualizowane.</strong>
-        Pracownik Northdesk potwierdzi całe zamówienie.
+        <strong v-else-if="deliveryChanged">{{ say(`Zmieniono adres dostawy zamówienia ${result.request.id}.`, `The delivery address of order ${result.request.id} was changed.`) }}</strong>
+        <strong v-else>{{ say(`Zamówienie ${result.request.id} zostało zaktualizowane.`, `Order ${result.request.id} was updated.`) }}</strong>
+        {{ say("Pracownik Northdesk potwierdzi całe zamówienie.", "A Northdesk employee will confirm the whole order.") }}
       </span>
       <span v-else>
-        <strong>Dziękujemy, prośba o zamówienie została przekazana.</strong>
-        Pracownik Northdesk potwierdzi zamówienie.
+        <strong>{{ say("Dziękujemy, prośba o zamówienie została przekazana.", "Thank you, your order request was passed on.") }}</strong>
+        {{ say("Pracownik Northdesk potwierdzi zamówienie.", "A Northdesk employee will confirm the order.") }}
         <template v-if="createdCustomer">
-          Konto klienta dla firmy {{ createdCustomer.company }} zostało założone.
+          {{ say(`Konto klienta dla firmy ${createdCustomer.company} zostało założone.`, `A customer account for ${createdCustomer.company} was made.`) }}
         </template>
       </span>
     </p>
     <p v-if="result.request.amendedAt" class="amended">
-      zaktualizowano {{ dateTimePl(result.request.amendedAt) }}
+      {{ say(`zaktualizowano ${dateTime(result.request.amendedAt)}`, `updated ${dateTime(result.request.amendedAt)}`) }}
     </p>
     <p v-if="amended && movedFrom" class="moved" role="note">
-      Termin wysyłki całego zamówienia zmienił się z {{ datePl(movedFrom) }} na
-      <strong>{{ datePl(result.request.expectedDate) }}</strong>.
+      {{ say(`Termin wysyłki całego zamówienia zmienił się z ${date(movedFrom)} na`, `The ship date of the whole order changed from ${date(movedFrom)} to`) }}
+      <strong>{{ date(result.request.expectedDate) }}</strong>.
     </p>
     <ul v-if="cancelled" class="cancelled-lines">
       <li v-for="line in summary.lines" :key="line.sku">
-        {{ line.name }} —
-        {{ line.unit || line.unitPl ? quantityPl(line.quantity, line) : line.quantity }}
+        {{ lineName(line) }} —
+        {{ line.unit || line.unitPl ? quantity(line.quantity, line) : line.quantity }}
       </li>
     </ul>
     <template v-else>
@@ -89,7 +95,7 @@ const LABELS = {
         :delivery="result.request.delivery"
         :document="result.request.receipt ? 'receipt' : 'invoice'"
         :from-account="result.request.deliveryFromAccount"
-        :heading="deliveryChanged ? 'Nowy adres dostawy' : 'Dostawa'"
+        :heading="deliveryChanged ? say('Nowy adres dostawy', 'New delivery address') : undefined"
       />
       <OrderSummary :summary="summary" />
     </template>

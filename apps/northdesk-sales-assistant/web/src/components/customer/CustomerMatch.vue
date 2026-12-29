@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { say } from "language";
 import type { AgentTools } from "../../../../shared/types.ts";
 
 defineProps<{ result: AgentTools["identifyCustomer"]["output"] }>();
@@ -9,13 +10,13 @@ defineProps<{ result: AgentTools["identifyCustomer"]["output"] }>();
     <template v-if="(result.status === 'verified' || result.status === 'identified') && result.customer">
       <span class="icon" aria-hidden="true">{{ result.status === "verified" ? "✓" : "•" }}</span>
       <span>
-        Rozpoznano konto: <strong>{{ result.customer.company }}</strong>, {{ result.customer.city }}
+        {{ say("Rozpoznano konto:", "Account found:") }} <strong>{{ result.customer.company }}</strong>, {{ result.customer.city }}
       </span>
-      <span v-if="result.status === 'verified'" class="verified-badge">zweryfikowano</span>
+      <span v-if="result.status === 'verified'" class="verified-badge">{{ say("zweryfikowano", "verified") }}</span>
     </template>
 
     <div v-else-if="result.status === 'ambiguous'" class="ambiguous">
-      <span>Pasuje kilka kont — o które chodzi?</span>
+      <span>{{ say("Pasuje kilka kont — o które chodzi?", "Several accounts match. Which one is it?") }}</span>
       <ul>
         <li v-for="candidate in result.candidates ?? []" :key="candidate.id">
           <strong>{{ candidate.company }}</strong>, {{ candidate.city }}
@@ -23,7 +24,7 @@ defineProps<{ result: AgentTools["identifyCustomer"]["output"] }>();
       </ul>
     </div>
 
-    <span v-else>Nie znaleziono konta o podanych danych.</span>
+    <span v-else>{{ say("Nie znaleziono konta o podanych danych.", "No account found with these details.") }}</span>
   </div>
 </template>
 

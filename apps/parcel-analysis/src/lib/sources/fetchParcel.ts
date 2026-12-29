@@ -1,3 +1,4 @@
+import { say } from "language";
 import { area, areaOf, bounds, intersect, type Point, type Polygon } from "../geo/polygon";
 import { project, projectPolygon, surveyCrs } from "../geo/projection";
 import { inBialystok, PARCEL_ID } from "../parcelId";
@@ -95,9 +96,9 @@ export function heightPoints(polygon: Polygon): Point[] {
 }
 
 export async function fetchParcel(id: string): Promise<ParcelSources> {
-  if (!PARCEL_ID.test(id)) throw new ParcelNotFound("Podaj pełny identyfikator działki, np. 206101_1.0002.506/19.");
+  if (!PARCEL_ID.test(id)) throw new ParcelNotFound(say("Podaj pełny identyfikator działki, np. 206101_1.0002.506/19.", "Give the full id of the plot, such as 206101_1.0002.506/19."));
   const { region, commune, polygons: national } = await parcelGeometry(id);
-  if (national.length !== 1) throw new ParcelNotFound("Działka ma więcej niż jedną część. Aplikacja tego nie obsługuje.");
+  if (national.length !== 1) throw new ParcelNotFound(say("Działka ma więcej niż jedną część. Aplikacja tego nie obsługuje.", "The plot has more than one part. The app does not support that."));
   const parcel2180 = national[0]!;
   const crs = surveyCrs(project(parcel2180[0]![0]!, "EPSG:2180", "EPSG:4326")[0]);
   const parcel = projectPolygon(parcel2180, "EPSG:2180", crs);

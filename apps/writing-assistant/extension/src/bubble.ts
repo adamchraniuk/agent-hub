@@ -1,5 +1,6 @@
 import type { Change, CheckWarning, CorrectResult, TranslateResult } from "../../shared/types.ts";
 import { anchorNode, anchorRect, anchorSegments, canReplace, correctedAnchor, replaceAnchor, type Anchor, type Replacement } from "./anchor.ts";
+import { say } from "./language.ts";
 import { clamp, createOverlay, showOverlay, topFor } from "./overlay.ts";
 
 async function copy(text: string): Promise<boolean> {
@@ -21,9 +22,9 @@ async function copy(text: string): Promise<boolean> {
 const LANGUAGE_LABELS = { pl: "PL", en: "EN" } as const;
 
 function describeWarning(warning: CheckWarning): string {
-  const labels = { number: "liczba", url: "adres", email: "e-mail", term: "termin", format: "formatowanie" } as const;
+  const labels = { number: say("liczba", "number"), url: say("adres", "address"), email: "e-mail", term: say("termin", "term"), format: say("formatowanie", "formatting") };
   if (warning.kind === "format") return labels.format;
-  return `${labels[warning.kind]} „${warning.value}”`;
+  return `${labels[warning.kind]} ${say(`„${warning.value}”`, `“${warning.value}”`)}`;
 }
 
 const BUBBLE_WIDTH = 380;
@@ -100,7 +101,7 @@ export class Bubble {
     const parts: HTMLElement[] = [this.paragraph(message, "error")];
     if (login) {
       const link = document.createElement("a");
-      Object.assign(link, { href: login, target: "_blank", rel: "noopener", textContent: "Otwórz logowanie" });
+      Object.assign(link, { href: login, target: "_blank", rel: "noopener", textContent: say("Otwórz logowanie", "Open the login page") });
       parts.push(link);
     }
     this.render(parts);
@@ -110,10 +111,10 @@ export class Bubble {
     if (result.status === "unsupported_language") return this.showUnsupported();
     const direction = `${LANGUAGE_LABELS[result.sourceLanguage]} → ${LANGUAGE_LABELS[result.targetLanguage]}`;
     const parts: HTMLElement[] = [this.paragraph(result.translation, "text")];
-    if (result.notes) parts.push(this.paragraph(`Uwaga: ${result.notes}`, "note"));
+    if (result.notes) parts.push(this.paragraph(say(`Uwaga: ${result.notes}`, `Note: ${result.notes}`), "note"));
     if (result.warnings.length > 0) {
       const missing = result.warnings.map(describeWarning).join(", ");
-      parts.push(this.paragraph(`Sprawdź tłumaczenie, brakuje w nim: ${missing}. Zastąpienie jest wyłączone.`, "warning"));
+      parts.push(this.paragraph(say(`Sprawdź tłumaczenie, brakuje w nim: ${missing}. Zastąpienie jest wyłączone.`, `Check the translation. It lacks: ${missing}. Replacing is turned off.`), "warning"));
     }
     const replacement = (): Replacement => ({ text: result.translation, segments: result.segments });
     parts.push(this.actions(replacement, result.warnings.length === 0).element);
@@ -123,9 +124,9 @@ export class Bubble {
   showCorrection(result: CorrectResult): void {
     if (result.status === "unsupported_language") return this.showUnsupported();
     const direction = LANGUAGE_LABELS[result.language];
-    const notes = result.notes ? [this.paragraph(`Uwaga: ${result.notes}`, "note")] : [];
+    const notes = result.notes ? [this.paragraph(say(`Uwaga: ${result.notes}`, `Note: ${result.notes}`), "note")] : [];
     if (result.changes.length === 0 || !this.anchor) {
-      this.render([this.paragraph("Nie znaleziono błędów.", "muted"), ...notes], direction);
+      this.render([this.paragraph(say("Nie znaleziono błędów.", "No mistakes found."), "muted"), ...notes], direction);
       return;
     }
 
@@ -152,7 +153,7 @@ export class Bubble {
   }
 
   private showUnsupported(): void {
-    this.showError("Obsługujemy tylko polski i angielski. Ten tekst zostaje bez zmian.");
+    this.showError(say("Obsługujemy tylko polski i angielski. Ten tekst zostaje bez zmian.", "Only Polish and English are supported. This text stays unchanged."));
   }
 
   private changeRow(change: Change, preceding: string, onToggle: (checked: boolean) => void): HTMLElement {
@@ -168,7 +169,7 @@ export class Bubble {
     if (change.before) edit.append(this.edit("del", change.before));
     if (change.before && change.after) edit.append(" → ");
     if (change.after) edit.append(this.edit("ins", change.after));
-    const reason = blocked ? `Zablokowana, bo gubi: ${change.warnings.map(describeWarning).join(", ")}` : change.reason;
+    const reason = blocked ? say(`Zablokowana, bo gubi: ${change.warnings.map(describeWarning).join(", ")}`, `Blocked, because it loses: ${change.warnings.map(describeWarning).join(", ")}`) : change.reason;
     const description = document.createElement("div");
     description.append(edit, this.paragraph(reason, "reason"));
 
@@ -196,7 +197,7 @@ export class Bubble {
     const anchor = this.anchor;
     let replaceButton: HTMLButtonElement | undefined;
     if (anchor && allowReplace && canReplace(anchor)) {
-      replaceButton = this.button("Zastąp", true, () => {
+      replaceButton = this.button(say("Zastąp", "Replace"), true, () => {
         const outcome = replaceAnchor(anchor, replacement());
         if (!outcome.replaced) status.textContent = outcome.problem;
         else if (outcome.undo) this.showReplaced(outcome.undo);
@@ -204,11 +205,11 @@ export class Bubble {
       });
       element.append(replaceButton);
     } else if (anchor?.kind === "page" && anchor.insideEditable) {
-      status.textContent = "Tego zaznaczenia nie da się podmienić: skopiuj i wklej ręcznie.";
+      status.textContent = say("Tego zaznaczenia nie da się podmienić: skopiuj i wklej ręcznie.", "This selection cannot be replaced. Copy the result and paste it yourself.");
     }
     element.append(
-      this.button("Kopiuj", false, async () => {
-        status.textContent = (await copy(replacement().text)) ? "Skopiowano." : "Nie udało się skopiować.";
+      this.button(say("Kopiuj", "Copy"), false, async () => {
+        status.textContent = (await copy(replacement().text)) ? say("Skopiowano.", "Copied.") : say("Nie udało się skopiować.", "Copying failed.");
       }),
       status,
     );
@@ -220,13 +221,13 @@ export class Bubble {
     element.className = "actions";
     const status = this.paragraph("", "status");
     element.append(
-      this.button("Cofnij", false, () => {
+      this.button(say("Cofnij", "Undo"), false, () => {
         if (undo()) this.close();
-        else status.textContent = "Tekst się zmienił, nie można cofnąć.";
+        else status.textContent = say("Tekst się zmienił, nie można cofnąć.", "The text has changed, so this cannot be undone.");
       }),
       status,
     );
-    this.render([this.paragraph("Zastąpiono z zachowaniem formatowania.", "muted"), element]);
+    this.render([this.paragraph(say("Zastąpiono z zachowaniem formatowania.", "Replaced, with the formatting kept."), "muted"), element]);
   }
 
   private render(parts: HTMLElement[], direction = ""): void {
@@ -243,7 +244,7 @@ export class Bubble {
     const directionLabel = this.paragraph(direction, "direction");
     const close = this.button("×", false, () => this.close());
     close.className = "close";
-    close.setAttribute("aria-label", "Zamknij");
+    close.setAttribute("aria-label", say("Zamknij", "Close"));
     header.append(title, directionLabel, close);
 
     box.append(header, ...parts);

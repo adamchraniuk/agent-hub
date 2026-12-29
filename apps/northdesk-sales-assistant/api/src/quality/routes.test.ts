@@ -47,7 +47,7 @@ function open(overrides: Partial<Deps> = {}) {
     [ENV, { JUDGE_PROVIDER: deps.preferredProvider }],
   ]);
   if (deps.suggestionModel) values.set(CHAT_MODEL, scriptedChat(deps.suggestionModel));
-  const app = openApp(values);
+  const app = openApp(values, [], "en");
   const send = async <Body = unknown>(method: "GET" | "POST", path: string, body?: unknown) =>
     (await app).send<Body>(method, `quality/${path}`, body);
   return { deps, send };

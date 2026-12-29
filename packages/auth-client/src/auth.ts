@@ -1,4 +1,5 @@
 import { createRemoteJWKSet, decodeJwt, errors, jwtVerify } from "jose";
+import { languageOf, say, sayIn } from "language";
 import { allows, type Identity, isRole, mayUseAgent, type Role } from "./identity";
 
 export const DEFAULT_AUTH_URL = "http://127.0.0.1:3050";
@@ -34,7 +35,7 @@ export class AuthUnavailable extends AccessRefused {
     return named(error, ["AuthUnavailable"]);
   }
   constructor(options?: ErrorOptions) {
-    super(503, "Logowanie teraz nie działa. Spróbuj za chwilę.", options);
+    super(503, say("Logowanie teraz nie działa. Spróbuj za chwilę.", "Signing in does not work now. Try again in a moment."), options);
   }
 }
 
@@ -120,9 +121,10 @@ export function createAuth({ url = DEFAULT_AUTH_URL, serviceKey, origins = [] }:
 
     /** The person behind a request, or `AccessRefused` for one who may not do this. */
     async require(headers: Headers, needed: Needed): Promise<Identity> {
+      const said = sayIn(languageOf(headers));
       const who = await identify(headers);
-      if (!who) throw new AccessRefused(401, "Zaloguj się albo odśwież stronę.");
-      if (!(needed === "agent" ? mayUseAgent(who) : allows(who, needed))) throw new AccessRefused(403, "To konto nie ma tu dostępu.");
+      if (!who) throw new AccessRefused(401, said("Zaloguj się albo odśwież stronę.", "Sign in or refresh the page."));
+      if (!(needed === "agent" ? mayUseAgent(who) : allows(who, needed))) throw new AccessRefused(403, said("To konto nie ma tu dostępu.", "This account has no access here."));
       return who;
     },
 
@@ -136,7 +138,7 @@ export function createAuth({ url = DEFAULT_AUTH_URL, serviceKey, origins = [] }:
         headers: { "content-type": "application/json", "x-service-key": serviceKey() },
         body: JSON.stringify({ id }),
       });
-      if (!token) throw new AccessRefused(403, "Tego konta już nie ma albo jest wyłączone.");
+      if (!token) throw new AccessRefused(403, say("Tego konta już nie ma albo jest wyłączone.", "This account no longer exists or is turned off."));
       makeRoom(serviceTokens, Date.now());
       serviceTokens.set(id, { token, until: Math.min((decodeJwt(token).exp ?? 0) * 1000 - REMEMBER_MS, Date.now() + REMEMBER_MS) });
       return { authorization: `Bearer ${token}` };

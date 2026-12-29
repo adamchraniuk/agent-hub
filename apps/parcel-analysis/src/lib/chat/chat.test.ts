@@ -1,3 +1,4 @@
+import { problems } from "agent-graph";
 import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { POST } from "@/app/api/agent/chat/route";
@@ -112,10 +113,6 @@ test("an unknown plot is an error in the stream, and other data is refused", asy
 });
 
 test("the graph names real files and its boxes do not overlap", () => {
-  const { nodes, edges, width, height } = GRAPH;
-  const ids = new Set(nodes.map((n) => n.id));
-  for (const file of nodes.flatMap((n) => n.code ?? [])) expect([file, existsSync(file)]).toEqual([file, true]);
-  expect(edges.filter((e) => !ids.has(e.from) || !ids.has(e.to))).toEqual([]);
-  expect(nodes.filter((n) => n.x < 88 || n.x > width - 88 || n.y < 24 || n.y > height - 24)).toEqual([]);
-  expect(nodes.flatMap((a, i) => nodes.slice(i + 1).filter((b) => Math.abs(a.x - b.x) < 176 && Math.abs(a.y - b.y) < 48).map((b) => `${a.id}/${b.id}`))).toEqual([]);
+  expect(problems(GRAPH)).toEqual([]);
+  for (const file of GRAPH.nodes.flatMap((n) => n.code ?? [])) expect([file, existsSync(file)]).toEqual([file, true]);
 });

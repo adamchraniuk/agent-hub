@@ -1,4 +1,5 @@
 import type { UIDataTypes, UIMessage } from "ai";
+import { say } from "language";
 import type {
   AgentTools,
   AvailabilityResult,
@@ -15,7 +16,9 @@ export type SalesPart = SalesMessage["parts"][number];
 
 export type SummaryLine = {
   sku: string;
+  /** As the catalogue names it in Polish. */
   name: string;
+  nameEn?: string;
   unit?: string;
   unitPl?: string;
   piecesPerUnit?: number;
@@ -43,6 +46,8 @@ export type OrderSummaryData = {
   deliveryDate?: string;
   allFromStock: boolean;
 };
+
+export const lineName = (line: SummaryLine) => say(line.name, line.nameEn ?? line.name);
 
 type Knowledge = {
   catalogue: Map<string, CatalogueItem>;
@@ -149,6 +154,7 @@ export function previewOrder(
     return {
       sku: line.sku,
       name: item.namePl || item.name,
+      nameEn: item.name,
       unit: item.unit,
       unitPl: item.unitPl,
       piecesPerUnit: item.piecesPerUnit,
@@ -208,6 +214,7 @@ export function summaryFromRequest(
       return {
         sku: line.sku,
         name: namePl || line.name,
+        nameEn: line.name,
         unit: item?.unit,
         unitPl: line.unitPl || item?.unitPl,
         piecesPerUnit: line.piecesPerUnit ?? item?.piecesPerUnit,

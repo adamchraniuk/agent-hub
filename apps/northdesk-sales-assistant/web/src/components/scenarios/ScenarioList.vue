@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { say } from "language";
 import { computed, ref } from "vue";
 import type { RunAllSummary, ScenarioStatus } from "../../../../api/src/scenarios/types.ts";
 import { api } from "../../api.ts";
@@ -49,43 +50,42 @@ async function runAllChecks() {
   <section class="panel list-panel" aria-labelledby="scenario-list-title">
     <header class="list-head">
       <div>
-        <h2 id="scenario-list-title">Scenarios</h2>
+        <h2 id="scenario-list-title">{{ say("Scenariusze", "Scenarios") }}</h2>
         <p class="hint">
-          A scenario is what a customer writes and what the assistant's tools must find for it. Tool checks run
-          instantly against the real catalogue; a model run or an imported transcript checks the conversation.
+          {{ say("Scenariusz to wiadomości klienta i to, co mają dla nich znaleźć narzędzia asystenta. Sprawdzenia narzędzi działają od razu na prawdziwym katalogu; przebieg na modelu lub zaimportowany zapis sprawdza rozmowę.", "A scenario is what a customer writes and what the assistant's tools must find for it. Tool checks run instantly against the real catalogue; a model run or an imported transcript checks the conversation.") }}
         </p>
       </div>
       <div class="head-actions">
         <button type="button" :disabled="running" @click="runAllChecks">
-          {{ running ? "Running…" : "Run all tool checks" }}
+          {{ running ? say("Uruchamianie…", "Running…") : say("Uruchom sprawdzenia narzędzi", "Run all tool checks") }}
         </button>
-        <button type="button" class="primary add" @click="emit('add')">+ Add scenario</button>
+        <button type="button" class="primary add" @click="emit('add')">{{ say("+ Dodaj scenariusz", "+ Add scenario") }}</button>
       </div>
     </header>
 
     <p v-if="runAll" class="run-all" role="status">
-      Tool checks on {{ runAll.ran }} scenarios:
-      <strong class="ok">{{ runAll.passed }} passed</strong>,
-      <strong :class="runAll.failed ? 'bad' : ''">{{ runAll.failed }} failed</strong>,
-      {{ runAll.noChecks }} with nothing to check at tool level.
-      <button v-if="runAll.failed" type="button" class="link" @click="outcome = 'failing'">Show failing</button>
+      {{ say(`Sprawdzone scenariusze: ${runAll.ran};`, `Tool checks on ${runAll.ran} scenarios:`) }}
+      <strong class="ok">{{ say(`zaliczone: ${runAll.passed}`, `${runAll.passed} passed`) }}</strong>,
+      <strong :class="runAll.failed ? 'bad' : ''">{{ say(`niezaliczone: ${runAll.failed}`, `${runAll.failed} failed`) }}</strong>,
+      {{ say(`bez sprawdzeń narzędzi: ${runAll.noChecks}.`, `${runAll.noChecks} with nothing to check at tool level.`) }}
+      <button v-if="runAll.failed" type="button" class="link" @click="outcome = 'failing'">{{ say("Pokaż niezaliczone", "Show failing") }}</button>
     </p>
 
-    <div class="filters" role="group" aria-label="Filter scenarios">
+    <div class="filters" role="group" :aria-label="say('Filtruj scenariusze', 'Filter scenarios')">
       <label class="field">
-        <span>Category</span>
+        <span>{{ say("Kategoria", "Category") }}</span>
         <select v-model="category">
-          <option value="all">All categories</option>
+          <option value="all">{{ say("Wszystkie kategorie", "All categories") }}</option>
           <option v-for="name in categories" :key="name" :value="name">{{ name }}</option>
         </select>
       </label>
       <label class="field grow">
-        <span>Search</span>
-        <input v-model="query" type="search" placeholder="Title or SCN-…" />
+        <span>{{ say("Szukaj", "Search") }}</span>
+        <input v-model="query" type="search" :placeholder="say('Tytuł lub SCN-…', 'Title or SCN-…')" />
       </label>
-      <div class="chips" role="group" aria-label="Review status">
+      <div class="chips" role="group" :aria-label="say('Stan przeglądu', 'Review status')">
         <button type="button" :class="{ on: status === 'all' }" :aria-pressed="status === 'all'" @click="status = 'all'">
-          All {{ scenarios.summaries.length }}
+          {{ say(`Wszystkie ${scenarios.summaries.length}`, `All ${scenarios.summaries.length}`) }}
         </button>
         <button
           v-for="value in (['proposed', 'reviewed', 'disputed'] as const)"
@@ -98,32 +98,36 @@ async function runAllChecks() {
           {{ STATUS_LABELS[value] }} {{ counts[value] }}
         </button>
         <button type="button" :class="{ on: outcome === 'failing' }" :aria-pressed="outcome === 'failing'" @click="outcome = outcome === 'failing' ? 'all' : 'failing'">
-          Failing only
+          {{ say("Tylko niezaliczone", "Failing only") }}
         </button>
       </div>
     </div>
 
-    <p v-if="!scenarios.summaries.length" class="empty">Loading scenarios…</p>
-    <p v-else-if="!visible.length" class="empty">No scenario matches these filters.</p>
+    <p v-if="!scenarios.summaries.length" class="empty">{{ say("Wczytywanie scenariuszy…", "Loading scenarios…") }}</p>
+    <p v-else-if="!visible.length" class="empty">{{ say("Żaden scenariusz nie pasuje do filtrów.", "No scenario matches these filters.") }}</p>
     <ul v-else class="scenario-list">
       <li v-for="item in visible" :key="item.id">
         <button type="button" class="row" @click="emit('open', item.id)">
           <span class="ident">
             <span class="sku">{{ item.id }}</span>
             <StatusChip :status="item.status" />
-            <span v-if="item.origin === 'added'" class="origin">added</span>
+            <span v-if="item.origin === 'added'" class="origin">{{ say("dodany", "added") }}</span>
             <span
               v-if="item.seedChanged"
               class="seed-changed"
-              title="The repo's version of this scenario differs from your edited copy. Your copy is kept; compare it with data/agent-scenarios.json."
-            >seed updated since your edit</span>
+               :title="say('Wersja tego scenariusza w repozytorium różni się od Twojej edytowanej kopii. Kopia zostaje; porównaj ją z data/agent-scenarios.json.', `The repo's version of this scenario differs from your edited copy. Your copy is kept; compare it with data/agent-scenarios.json.`)"
+            >{{ say("oryginał zmieniono po Twojej edycji", "seed updated since your edit") }}</span>
           </span>
           <span class="title">{{ item.title }}</span>
           <span class="meta">
-            {{ item.category }} · {{ item.turns }} {{ item.turns === 1 ? "message" : "messages" }} ·
-            {{ item.toolExpectations }} tool {{ item.toolExpectations === 1 ? "check" : "checks" }} ·
-            {{ item.conversationExpectations }} conversation {{ item.conversationExpectations === 1 ? "check" : "checks" }}
-            <span v-if="item.suggested" class="suggested">· {{ item.suggested }} proposed by the tools</span>
+            {{ item.category }} ·
+            {{
+              say(
+                `wiadomości: ${item.turns} · sprawdzenia narzędzi: ${item.toolExpectations} · sprawdzenia rozmowy: ${item.conversationExpectations}`,
+                `${item.turns} ${item.turns === 1 ? "message" : "messages"} · ${item.toolExpectations} tool ${item.toolExpectations === 1 ? "check" : "checks"} · ${item.conversationExpectations} conversation ${item.conversationExpectations === 1 ? "check" : "checks"}`,
+              )
+            }}
+            <span v-if="item.suggested" class="suggested">{{ say(`· proponowane przez narzędzia: ${item.suggested}`, `· ${item.suggested} proposed by the tools`) }}</span>
           </span>
           <span class="runs">
             <RunBadge mode="tools" :run="item.latest.tools" compact />

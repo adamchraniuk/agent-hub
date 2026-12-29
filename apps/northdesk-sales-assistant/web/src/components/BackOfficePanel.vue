@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { say } from "language";
 import { computed, reactive, ref } from "vue";
 import type { OrderRequest } from "../../../shared/types.ts";
 import {
@@ -9,7 +10,8 @@ import {
   requestRecount,
   resolveStockRequest,
 } from "../backOffice.ts";
-import { day, minute, pln } from "../format.ts";
+import { day, minute, plural } from "../format.ts";
+import { money, otherName, productName } from "../localFormat.ts";
 import StockTable from "./StockTable.vue";
 
 const counts = reactive<Record<string, number | "">>({});
@@ -32,6 +34,10 @@ const resolvedStock = computed(() =>
     ),
 );
 const onHand = computed(() => new Map(backOffice.stock.map((item) => [item.sku, item.onHand])));
+const nameOf = (request: { sku: string; productName: string }) => {
+  const item = backOffice.stock.find(({ sku }) => sku === request.sku);
+  return item ? productName(item) : request.productName;
+};
 const openRecountSkus = computed(() => openStockRequests.value.map((request) => request.sku));
 const sendingRecounts = computed(() =>
   [...backOffice.pending].filter((key) => key.startsWith("recount:")).map((key) => key.slice(8)),
@@ -51,10 +57,17 @@ function toOrderUnits(request: OrderRequest) {
   return request.lines.reduce((sum, line) => sum + line.toOrder, 0);
 }
 
+const STATUS_LABELS = {
+  open: say("otwarta", "open"),
+  accepted: say("przyjęta", "accepted"),
+  rejected: say("odrzucona", "rejected"),
+  cancelled: say("wycofana", "cancelled"),
+} as const;
+
 const SOURCE_LABELS = {
-  planned_restock: "from incoming delivery",
-  supplier_order: "to order from supplier",
-  unknown: "to order",
+  planned_restock: say("z dostawy w drodze", "from incoming delivery"),
+  supplier_order: say("do zamówienia u dostawcy", "to order from supplier"),
+  unknown: say("do zamówienia", "to order"),
 } as const;
 
 function toOrderBySource(request: OrderRequest) {
@@ -78,12 +91,12 @@ function submitCount(requestId: string) {
 
     <section class="panel">
       <header class="section-head">
-        <h2>Order requests from the chat</h2>
-        <span class="tally">{{ openOrders.length }} open</span>
+        <h2>{{ say("Prośby o zamówienie z czatu", "Order requests from the chat") }}</h2>
+        <span class="tally">{{ say(`otwarte: ${openOrders.length}`, `${openOrders.length} open`) }}</span>
       </header>
-      <p v-if="!backOffice.loaded" class="empty">Loading…</p>
+      <p v-if="!backOffice.loaded" class="empty">{{ say("Wczytywanie…", "Loading…") }}</p>
       <p v-else-if="openOrders.length === 0" class="empty">
-        No open order requests. They appear here when a customer confirms an order in the chat.
+        {{ say("Brak otwartych próśb o zamówienie. Pojawiają się tutaj, gdy klient potwierdzi zamówienie w czacie.", "No open order requests. They appear here when a customer confirms an order in the chat.") }}
       </p>
 
       <article v-for="request in openOrders" :key="request.id" class="order-request">
@@ -92,20 +105,20 @@ function submitCount(requestId: string) {
             <strong class="company">{{ request.customer.company }}</strong>
             <span class="muted">{{ request.customer.city }} · {{ request.customer.id }}</span>
             <span v-if="request.verification === 'new_customer'" class="flag new-customer">
-              new customer · account created from the chat
+              {{ say("nowy klient · konto założone z czatu", "new customer · account created from the chat") }}
             </span>
             <span v-else-if="request.verification === 'customer_confirmed'" class="flag warn">
-              confirmed in the chat · e-mail not on the account
+              {{ say("potwierdzone w czacie · e-maila nie ma na koncie", "confirmed in the chat · e-mail not on the account") }}
             </span>
-            <span v-else-if="request.verification === 'registered_email'" class="muted">registered e-mail</span>
-            <span v-if="request.receipt" class="flag warn">receipt, not VAT invoice</span>
+            <span v-else-if="request.verification === 'registered_email'" class="muted">{{ say("zarejestrowany e-mail", "registered e-mail") }}</span>
+            <span v-if="request.receipt" class="flag warn">{{ say("paragon, nie faktura VAT", "receipt, not VAT invoice") }}</span>
           </div>
           <span class="muted">
             {{ request.id }} · {{ minute(request.createdAt) }}
-            <span v-if="request.amendedAt" class="flag amended">amended {{ minute(request.amendedAt) }}</span>
-            <span v-if="request.relatedOrderId" class="flag related">top-up of {{ request.relatedOrderId }}</span>
+            <span v-if="request.amendedAt" class="flag amended">{{ say(`zmieniono ${minute(request.amendedAt)}`, `amended ${minute(request.amendedAt)}`) }}</span>
+            <span v-if="request.relatedOrderId" class="flag related">{{ say(`dosłanie do ${request.relatedOrderId}`, `top-up of ${request.relatedOrderId}`) }}</span>
             <span v-if="request.deliveryChangedAt" class="flag warn">
-              address changed {{ minute(request.deliveryChangedAt) }}
+              {{ say(`adres zmieniono ${minute(request.deliveryChangedAt)}`, `address changed ${minute(request.deliveryChangedAt)}`) }}
             </span>
           </span>
           <p v-if="request.contact" class="contact">
@@ -114,11 +127,11 @@ function submitCount(requestId: string) {
             <span v-if="request.contact.phone">{{ request.contact.phone }}</span>
           </p>
           <p v-if="request.delivery" class="ship-to">
-            <span class="label">Ship to</span>
+            <span class="label">{{ say("Adres wysyłki", "Ship to") }}</span>
             <strong>{{ request.delivery.recipient }}</strong>
             <span>{{ request.delivery.street }}, {{ request.delivery.postalCode }} {{ request.delivery.city }}</span>
             <span v-if="request.delivery.phone">{{ request.delivery.phone }}</span>
-            <span v-if="request.deliveryFromAccount" class="muted">from account</span>
+            <span v-if="request.deliveryFromAccount" class="muted">{{ say("z konta", "from account") }}</span>
           </p>
         </header>
         <div class="table-scroll">
@@ -126,26 +139,26 @@ function submitCount(requestId: string) {
             <thead>
               <tr>
                 <th>SKU</th>
-                <th>Product</th>
-                <th class="num">Qty</th>
-                <th class="num">Unit price</th>
-                <th class="num">From stock</th>
-                <th class="num">To order</th>
-                <th class="num">Line total</th>
+                <th>{{ say("Produkt", "Product") }}</th>
+                <th class="num">{{ say("Ilość", "Qty") }}</th>
+                <th class="num">{{ say("Cena jedn.", "Unit price") }}</th>
+                <th class="num">{{ say("Z magazynu", "From stock") }}</th>
+                <th class="num">{{ say("Do zamówienia", "To order") }}</th>
+                <th class="num">{{ say("Wartość", "Line total") }}</th>
               </tr>
             </thead>
             <tbody>
               <tr v-for="line in request.lines" :key="line.sku" :class="{ added: line.addedAt }">
                 <td class="sku" data-label="SKU">{{ line.sku }}</td>
-                <td class="product" data-label="Product">
-                  {{ line.name }}
-                  <span v-if="line.namePl" class="name-pl">{{ line.namePl }}</span>
-                  <span v-if="line.addedAt" class="flag amended">added later · {{ minute(line.addedAt) }}</span>
+                <td class="product" :data-label="say('Produkt', 'Product')">
+                  {{ productName(line) }}
+                  <span v-if="otherName(line)" class="name-pl">{{ otherName(line) }}</span>
+                  <span v-if="line.addedAt" class="flag amended">{{ say(`dodano później · ${minute(line.addedAt)}`, `added later · ${minute(line.addedAt)}`) }}</span>
                 </td>
-                <td class="num" data-label="Qty">{{ line.quantity }}</td>
-                <td class="num" data-label="Unit price">{{ pln(line.unitPrice) }}</td>
-                <td class="num" data-label="From stock">{{ line.fromStock }}</td>
-                <td class="num" data-label="To order">
+                <td class="num" :data-label="say('Ilość', 'Qty')">{{ line.quantity }}</td>
+                <td class="num" :data-label="say('Cena jedn.', 'Unit price')">{{ money(line.unitPrice) }}</td>
+                <td class="num" :data-label="say('Z magazynu', 'From stock')">{{ line.fromStock }}</td>
+                <td class="num" :data-label="say('Do zamówienia', 'To order')">
                   <template v-if="line.toOrder > 0">
                     <span class="flag warn">{{ line.toOrder }}</span>
                     <span v-if="line.toOrderSource" class="source">
@@ -154,7 +167,7 @@ function submitCount(requestId: string) {
                   </template>
                   <template v-else>0</template>
                 </td>
-                <td class="num" data-label="Line total">{{ pln(line.quantity * line.unitPrice) }}</td>
+                <td class="num" :data-label="say('Wartość', 'Line total')">{{ money(line.quantity * line.unitPrice) }}</td>
               </tr>
             </tbody>
           </table>
@@ -162,27 +175,27 @@ function submitCount(requestId: string) {
         <footer>
           <dl class="facts-row">
             <div>
-              <dt>Net total</dt>
-              <dd class="big">{{ pln(request.total) }}</dd>
+              <dt>{{ say("Razem netto", "Net total") }}</dt>
+              <dd class="big">{{ money(request.total) }}</dd>
             </div>
             <div v-if="request.totalGross !== undefined">
-              <dt>Gross total</dt>
-              <dd>{{ pln(request.totalGross) }}</dd>
+              <dt>{{ say("Razem brutto", "Gross total") }}</dt>
+              <dd>{{ money(request.totalGross) }}</dd>
             </div>
             <div>
-              <dt>Expected ship date</dt>
+              <dt>{{ say("Przewidywana wysyłka", "Expected ship date") }}</dt>
               <dd>
                 {{ day(request.expectedDate) }}
-                <span v-if="toOrderUnits(request) === 0" class="flag ok">all in stock</span>
+                <span v-if="toOrderUnits(request) === 0" class="flag ok">{{ say("wszystko z magazynu", "all in stock") }}</span>
                 <template v-else>
                   <span v-for="part in toOrderBySource(request)" :key="part.source" class="flag warn">
-                    {{ part.units }} {{ part.units === 1 ? "unit" : "units" }} {{ part.label }}
+                    {{ part.units }} {{ say("szt.", part.units === 1 ? "unit" : "units") }} {{ part.label }}
                   </span>
                 </template>
               </dd>
             </div>
             <div v-if="request.deliveryDate">
-              <dt>Delivery</dt>
+              <dt>{{ say("Dostawa", "Delivery") }}</dt>
               <dd>{{ day(request.deliveryDate) }}</dd>
             </div>
           </dl>
@@ -193,7 +206,7 @@ function submitCount(requestId: string) {
               :disabled="backOffice.pending.has(request.id)"
               @click="decideOrderRequest(request.id, 'accepted')"
             >
-              Accept
+              {{ say("Przyjmij", "Accept") }}
             </button>
             <button
               type="button"
@@ -201,7 +214,7 @@ function submitCount(requestId: string) {
               :disabled="backOffice.pending.has(request.id)"
               @click="decideOrderRequest(request.id, 'rejected')"
             >
-              Reject
+              {{ say("Odrzuć", "Reject") }}
             </button>
           </div>
         </footer>
@@ -214,7 +227,7 @@ function submitCount(requestId: string) {
           :aria-expanded="showDecided"
           @click="showDecided = !showDecided"
         >
-          {{ showDecided ? "Hide" : "Show" }} decided and cancelled requests ({{ decidedOrders.length }})
+          {{ showDecided ? say("Ukryj", "Hide") : say("Pokaż", "Show") }} {{ say("rozpatrzone i wycofane prośby", "decided and cancelled requests") }} ({{ decidedOrders.length }})
         </button>
         <ul v-if="showDecided" class="decided">
           <li v-for="request in decidedOrders" :key="request.id">
@@ -222,16 +235,16 @@ function submitCount(requestId: string) {
               class="flag"
               :class="request.status === 'accepted' ? 'ok' : request.status === 'rejected' ? 'bad' : 'neutral'"
             >
-              {{ request.status }}
+              {{ STATUS_LABELS[request.status] }}
             </span>
             <span class="sku">{{ request.id }}</span>
             <span>{{ request.customer.company }}</span>
             <span class="muted">
-              {{ request.lines.length }} {{ request.lines.length === 1 ? "line" : "lines" }}
-              <template v-if="request.amendedAt"> · amended {{ minute(request.amendedAt) }}</template>
-              <template v-if="request.relatedOrderId"> · top-up of {{ request.relatedOrderId }}</template>
+              {{ request.lines.length }} {{ say(plural(request.lines.length, "pozycja", "pozycje", "pozycji"), request.lines.length === 1 ? "line" : "lines") }}
+              <template v-if="request.amendedAt"> · {{ say("zmieniono", "amended") }} {{ minute(request.amendedAt) }}</template>
+              <template v-if="request.relatedOrderId"> · {{ say("dosłanie do", "top-up of") }} {{ request.relatedOrderId }}</template>
             </span>
-            <strong class="total">{{ pln(request.total) }}</strong>
+            <strong class="total">{{ money(request.total) }}</strong>
             <span class="muted when">
               {{ request.decidedAt ? minute(request.decidedAt) : minute(request.createdAt) }}
             </span>
@@ -242,48 +255,48 @@ function submitCount(requestId: string) {
 
     <section class="panel">
       <header class="section-head">
-        <h2>Stock recount requests</h2>
-        <span class="tally">{{ openStockRequests.length }} open</span>
+        <h2>{{ say("Zgłoszenia przeliczenia stanu", "Stock recount requests") }}</h2>
+        <span class="tally">{{ say(`otwarte: ${openStockRequests.length}`, `${openStockRequests.length} open`) }}</span>
       </header>
       <p v-if="backOffice.loaded && openStockRequests.length === 0" class="empty">
-        No open recount requests. Use “Request recount” on a stock row when a level looks wrong.
+        {{ say("Brak otwartych zgłoszeń. Gdy stan wygląda na błędny, kliknij „Zgłoś przeliczenie” w wierszu produktu.", "No open recount requests. Use “Request recount” on a stock row when a level looks wrong.") }}
       </p>
       <article v-for="request in openStockRequests" :key="request.id" class="card open">
         <header>
-          <strong>{{ request.sku }} · {{ request.productName }}</strong>
+          <strong>{{ request.sku }} · {{ nameOf(request) }}</strong>
           <span class="version">{{ request.id }} · {{ minute(request.createdAt) }}</span>
         </header>
         <blockquote>{{ request.reason }}</blockquote>
         <p>
-          Current on hand:
-          <strong>{{ onHand.get(request.sku) ?? "unknown" }}</strong>
+          {{ say("Obecnie na stanie:", "Current on hand:") }}
+          <strong>{{ onHand.get(request.sku) ?? say("nieznany", "unknown") }}</strong>
         </p>
         <form class="count" @submit.prevent="submitCount(request.id)">
           <label>
-            Counted quantity
+            {{ say("Policzona ilość", "Counted quantity") }}
             <input v-model.number="counts[request.id]" type="number" min="0" step="1" required />
           </label>
           <button class="primary" type="submit" :disabled="backOffice.pending.has(request.id)">
-            Record count
+            {{ say("Zapisz wynik", "Record count") }}
           </button>
         </form>
       </article>
 
       <details v-if="resolvedStock.length > 0" class="resolved-list">
-        <summary>Resolved recounts ({{ resolvedStock.length }})</summary>
+        <summary>{{ say(`Zakończone przeliczenia (${resolvedStock.length})`, `Resolved recounts (${resolvedStock.length})`) }}</summary>
         <article v-for="request in resolvedStock" :key="request.id" class="card resolved">
           <header>
-            <strong>{{ request.sku }} · {{ request.productName }}</strong>
+            <strong>{{ request.sku }} · {{ nameOf(request) }}</strong>
             <span class="version">
               {{ request.id }}
               <template v-if="request.resolution">
-                · counted {{ minute(request.resolution.resolvedAt) }}
+                {{ say(`· policzono ${minute(request.resolution.resolvedAt)}`, `· counted ${minute(request.resolution.resolvedAt)}`) }}
               </template>
             </span>
           </header>
           <blockquote>{{ request.reason }}</blockquote>
           <p v-if="request.resolution" class="done">
-            On hand {{ request.resolution.previousOnHand }} → {{ request.resolution.countedOnHand }}
+            {{ say(`Na stanie ${request.resolution.previousOnHand} → ${request.resolution.countedOnHand}`, `On hand ${request.resolution.previousOnHand} → ${request.resolution.countedOnHand}`) }}
           </p>
         </article>
       </details>
@@ -291,18 +304,18 @@ function submitCount(requestId: string) {
 
     <section class="panel">
       <header class="section-head">
-        <h2>Stock</h2>
-        <span class="tally">{{ backOffice.stock.length }} products</span>
+        <h2>{{ say("Magazyn", "Stock") }}</h2>
+        <span class="tally">{{ say(`produkty: ${backOffice.stock.length}`, `${backOffice.stock.length} products`) }}</span>
       </header>
       <input
         v-model="filter"
         class="filter"
         type="search"
-        placeholder="Filter by SKU, name or category"
-        aria-label="Filter stock"
+         :placeholder="say('Filtruj po SKU, nazwie lub kategorii', 'Filter by SKU, name or category')"
+         :aria-label="say('Filtruj magazyn', 'Filter stock')"
       />
-      <p v-if="backOffice.stock.length === 0" class="empty">No stock data loaded.</p>
-      <p v-else-if="filteredStock.length === 0" class="empty">No product matches the filter.</p>
+      <p v-if="backOffice.stock.length === 0" class="empty">{{ say("Nie wczytano danych magazynu.", "No stock data loaded.") }}</p>
+      <p v-else-if="filteredStock.length === 0" class="empty">{{ say("Żaden produkt nie pasuje do filtra.", "No product matches the filter.") }}</p>
       <StockTable
         v-else
         :items="filteredStock"

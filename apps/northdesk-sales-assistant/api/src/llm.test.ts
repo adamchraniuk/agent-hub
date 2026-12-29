@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { resolveModel } from "./llm.ts";
+import { englishTest } from "./testing/english.ts";
 
 test("a known provider with its key resolves", () => {
   const result = resolveModel("google:gemini-3.5-flash-lite", "CHAT_MODEL", {
@@ -21,10 +22,10 @@ test("claude-code needs no key", () => {
   expect(resolveModel("claude-code:opus", "CHAT_MODEL", {})).toMatchObject({ ok: true, model: { provider: "claude-code", modelId: "opus" } });
 });
 
-test("each failure names what to fix", () => {
+englishTest("each failure names what to fix", () => {
   const reason = (spec: string | undefined, env: Record<string, string> = {}) => {
     const result = resolveModel(spec, "CHAT_MODEL", env);
-    return result.ok ? "ok" : result.reason;
+    return result.ok ? "ok" : result.reason();
   };
   expect(reason(undefined)).toBe("CHAT_MODEL is not set in .env");
   expect(reason("gemini-3.5-flash-lite")).toContain("provider:model-id");

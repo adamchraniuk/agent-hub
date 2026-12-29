@@ -1,6 +1,8 @@
+import { say } from "language";
 import { checkedByUser } from "../agent/zoning";
 import { plantList, plantsOf } from "../garden/plants";
 import { bounds, dist, type Point, type Ring } from "../geo/polygon";
+import { named } from "../names";
 import type { Project, Variant } from "../project";
 import { checkLayout, shapeOf } from "../rules/check";
 import type { Skill } from "../skills";
@@ -27,16 +29,16 @@ const wrap = (text: string) => {
 function notes(card: ParcelCard, project: Project, skill: Skill, variant: Variant): string[] {
   const check = checkLayout(card, project.zoning!, skill.rules, project.assumptions, variant.layout, project.brief);
   const by = (status: string, prefix: string) =>
-    check.results.filter((r) => r.status === status).map((r) => `${prefix}: ${r.title} (${r.source}). ${r.detail}`);
+    check.results.filter((r) => r.status === status).map((r) => `${prefix}: ${named(r.title)} (${named(r.source)}). ${r.detail}`);
   return [
-    `Układ współrzędnych: PL-2000, ${card.crs}.`,
-    "To nie jest pomiar ani mapa do celów projektowych. Wymaga potwierdzenia przez geodetę.",
-    ...(checkedByUser(project.zoning) || skill.rules.use === "garden" ? [] : [`Parametry zabudowy ${project.zoning!.confirmed ? "przyjął agent i nikt ich nie sprawdził" : "nie są zatwierdzone"}. Wynik sprawdzenia jest wstępny.`]),
-    ...(project.zoning!.origin === "local-plan" ? [] : ["Parametry zabudowy są założeniem, nie wynikają z planu miejscowego."]),
-    ...(project.assumptions.access ? ["Miejsce zjazdu wskazał użytkownik."] : []),
-    ...plantList(variant.layout.elements).map((p) => `ROŚLINY: ${p.name}, ${p.count} szt., szerokość ${p.spread} m, wysokość ${p.height} m (${p.places.join(", ")})`),
-    ...by("fail", "NIESPEŁNIONE"),
-    ...by("verify", "DO SPRAWDZENIA"),
+    say(`Układ współrzędnych: PL-2000, ${card.crs}.`, `Coordinate system: PL-2000, ${card.crs}.`),
+    say("To nie jest pomiar ani mapa do celów projektowych. Wymaga potwierdzenia przez geodetę.", "This is not a survey or a map for design. A surveyor must confirm it."),
+    ...(checkedByUser(project.zoning) || skill.rules.use === "garden" ? [] : [say(`Parametry zabudowy ${project.zoning!.confirmed ? "przyjął agent i nikt ich nie sprawdził" : "nie są zatwierdzone"}. Wynik sprawdzenia jest wstępny.`, `The parameters of the plan ${project.zoning!.confirmed ? "were accepted by the agent and nobody has checked them" : "are not confirmed"}. The result of the check is preliminary.`)]),
+    ...(project.zoning!.origin === "local-plan" ? [] : [say("Parametry zabudowy są założeniem, nie wynikają z planu miejscowego.", "The limits for building are an assumption, not taken from a local plan.")]),
+    ...(project.assumptions.access ? [say("Miejsce zjazdu wskazał użytkownik.", "The user chose the access point.")] : []),
+    ...plantList(variant.layout.elements).map((p) => say(`ROŚLINY: ${p.name}, ${p.count} szt., szerokość ${p.spread} m, wysokość ${p.height} m (${p.places.join(", ")})`, `PLANTS: ${p.name}, ${p.count} pcs, width ${p.spread} m, height ${p.height} m (${p.places.join(", ")})`)),
+    ...by("fail", say("NIESPEŁNIONE", "NOT MET")),
+    ...by("verify", say("DO SPRAWDZENIA", "TO CHECK")),
   ];
 }
 
@@ -91,7 +93,7 @@ export function toDxf({ card, project, skill, variant }: { card: ParcelCard; pro
     put(0, "CIRCLE", 8, "NOTES");
     at(access);
     put(40, "0.5");
-    label([access[0], access[1] - 1.2], 0.5, "Zjazd: założenie użytkownika", "NOTES");
+    label([access[0], access[1] - 1.2], 0.5, say("Zjazd: założenie użytkownika", "Access: user's assumption"), "NOTES");
   }
   const { minX, minY } = bounds(ring);
   notes(card, project, skill, variant).flatMap(wrap).forEach((text, i) => {

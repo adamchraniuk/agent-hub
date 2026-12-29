@@ -1,11 +1,12 @@
 import { fromThisApp, gatePage } from "auth-client";
+import { languageOf, sayIn } from "language";
 import { type NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/server/access";
 
 export { fromThisApp as allowed };
 
 export async function proxy(request: NextRequest) {
-  if (!fromThisApp(request.headers)) return new NextResponse("Ta aplikacja działa tylko lokalnie.", { status: 403 });
+  if (!fromThisApp(request.headers)) return new NextResponse(sayIn(languageOf(request.headers))("Ta aplikacja działa tylko lokalnie.", "This app works only on this computer."), { status: 403 });
   const elsewhere = /^\/(api|_next)\//.test(request.nextUrl.pathname) ? null : await gatePage(auth(), request, "user");
   if (elsewhere) return elsewhere;
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");

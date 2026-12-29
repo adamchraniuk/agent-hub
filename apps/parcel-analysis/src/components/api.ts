@@ -1,3 +1,4 @@
+import { localeOf, say, spoken } from "language";
 import type { Project, ProjectPatch } from "@/lib/project";
 import type { Skill } from "@/lib/skills";
 import type { PlantPictures } from "@/lib/server/pictures";
@@ -13,8 +14,8 @@ export interface AppState {
 }
 
 async function read<T>(response: Response): Promise<T> {
-  const data = (await response.json().catch(() => ({ error: `Błąd serwera (${response.status}).` }))) as T & { error?: string };
-  if (!response.ok) throw new Error(data.error ?? `Błąd serwera (${response.status}).`);
+  const data = (await response.json().catch(() => ({ error: say(`Błąd serwera (${response.status}).`, `Server error (${response.status}).`) }))) as T & { error?: string };
+  if (!response.ok) throw new Error(data.error ?? say(`Błąd serwera (${response.status}).`, `Server error (${response.status}).`));
   return data;
 }
 const send = <T,>(method: string, path: string, body: unknown) =>
@@ -34,4 +35,4 @@ export const api = {
   revise: (id: string, variant: number, request: string) => send<Project>("POST", "revise", { id, variant, request }),
 };
 
-export const num = (v: number, digits = 2) => v.toLocaleString("pl-PL", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+export const num = (v: number, digits = 2) => v.toLocaleString(localeOf(spoken()), { minimumFractionDigits: digits, maximumFractionDigits: digits });

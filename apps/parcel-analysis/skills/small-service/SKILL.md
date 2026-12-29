@@ -4,6 +4,10 @@ title: Mały obiekt usługowy
 description: Wolnostojący budynek usługowy lub handlowy z parkingiem, dostawami i miejscem na odpady. Dla stref usługowych.
 variant_1: Więcej zabudowy | Większy budynek z parkingiem na wymaganą liczbę miejsc.
 variant_2: Więcej zieleni | Mniejszy budynek, zwarty parking i szeroki pas zieleni przy granicach.
+title_en: Small service building
+description_en: A detached building for services or a shop, with parking, deliveries and a place for waste. For service zones.
+variant_1_en: More building
+variant_2_en: More green space
 ---
 
 # Mały obiekt usługowy

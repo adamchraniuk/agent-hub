@@ -713,7 +713,7 @@ test("runAgent runs in-process on plain model messages", async () => {
 });
 
 test("without a model the chat answers 503 with the reason", async () => {
-  const response = await postChat({ messages: [customerSays("Hi")] }, { deps: createDeps() });
+  const response = await postChat({ messages: [customerSays("Hi")] }, { deps: createDeps(), language: "en" });
 
   expect(response.status).toBe(503);
   expect(await response.json()).toEqual({ error: "CHAT_MODEL is not set in .env" });
@@ -750,7 +750,7 @@ test("a chat of more than 60 messages is rejected before the model is called", a
   const history = (count: number) => Array.from({ length: count }, (_, index) => customerSays(`Question ${index + 1}`));
 
   const atLimit = await postChat(chatRequest(history(MAX_MESSAGES)), { deps: createDeps(), model });
-  const over = await postChat(chatRequest(history(MAX_MESSAGES + 1)), { deps: createDeps(), model });
+  const over = await postChat(chatRequest(history(MAX_MESSAGES + 1)), { deps: createDeps(), model, language: "en" });
   await atLimit.text();
 
   expect(MAX_MESSAGES).toBe(60);
@@ -765,6 +765,7 @@ test("a customer message of more than 4,000 characters is rejected before the mo
 
   const atLimit = await postChat(chatRequest([customerSays("a".repeat(MAX_TEXT_PART_CHARS))]), { deps: createDeps(), model });
   const over = await postChat(chatRequest([customerSays("Hi"), customerSays("a".repeat(MAX_TEXT_PART_CHARS + 1))]), {
+    language: "en",
     deps: createDeps(),
     model,
   });
@@ -857,6 +858,7 @@ test("when the second try is silent or fails, the error is logged and the custom
     const request = { id: "chat", messages: [customerSays("Dzień dobry")] };
     let saved = 0;
     const response = await postChat(request, {
+      language: "en",
       model,
       deps: createWorldDeps("2026-12-17"),
       onError: (error) => errors.push(error),

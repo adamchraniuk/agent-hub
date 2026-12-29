@@ -22,7 +22,7 @@ Bun.serve({
 });
 
 console.log(`writing-assistant server on ${SERVER_URL}, rules ${rules.version}`);
-console.log(model.ok ? `model: ${model.spec}` : `model unavailable: ${model.reason}`);
+console.log(model.ok ? `model: ${model.spec}` : `model unavailable: ${model.reason.en}`);
 if (!extensionId) {
   console.warn("EXTENSION_ID is not set: answering any chrome-extension:// origin. Set it in .env after loading the extension.");
 }

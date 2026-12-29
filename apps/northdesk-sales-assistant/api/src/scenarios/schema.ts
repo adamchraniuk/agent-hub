@@ -1,3 +1,4 @@
+import { say } from "language";
 import { z } from "zod";
 import type { ConversationTurn } from "../../../shared/types.ts";
 import type { TextMatcher } from "./types.ts";
@@ -41,7 +42,7 @@ const newCustomer = z.object({
 
 const identifiers = z
   .object({ company: text(200).optional(), contactName: text(200).optional(), taxId: text(200).optional(), email: text(200).optional() })
-  .refine((value) => Object.values(value).some(Boolean), "Give at least one identifier");
+  .refine((value) => Object.values(value).some(Boolean), { error: () => say("Podaj co najmniej jeden identyfikator", "Give at least one identifier") });
 
 export const toolExpectation = z.discriminatedUnion("kind", [
   z.object({
@@ -158,7 +159,7 @@ export const toolExpectation = z.discriminatedUnion("kind", [
       totalGross: z.number().min(0).optional(),
     })
     .refine((value) => (value.customerId === undefined) !== (value.newCustomer === undefined), {
-      message: "Give exactly one of customerId and newCustomer",
+      error: () => say("Podaj dokładnie jedno: customerId albo newCustomer", "Give exactly one of customerId and newCustomer"),
     }),
   z.object({
     ...base,
