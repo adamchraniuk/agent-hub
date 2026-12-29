@@ -7,7 +7,8 @@ export default defineConfig({
   workers: 2,
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
-  expect: { timeout: 5_000 },
+  // The cheapest build is searched for on the server's only thread: about 3 s for an office computer with the fake model, more on a busy machine.
+  expect: { timeout: 20_000 },
   reporter: "line",
   use: { screenshot: "only-on-failure", trace: "retain-on-failure", baseURL: `http://127.0.0.1:${port}`, actionTimeout: 5_000, viewport: { width: 1280, height: 900 } },
   webServer: {
