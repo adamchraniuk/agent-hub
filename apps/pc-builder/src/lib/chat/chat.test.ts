@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { POST } from "@/app/api/agent/chat/route";
 import { readCommand } from "../agent/command";
-import { hops, LINKS, linkKey } from "../flow/graph";
+import { hops, linked } from "agent-graph";
+import { GRAPH } from "../flow/graph";
 import { about } from "./about";
 import type { ChatCards } from "./cards";
 import { signedIn, signedOut } from "@/testing/people";
@@ -33,8 +34,7 @@ test("a chat asks for the budget, builds, answers a question and changes one bui
   expect(changed.text).toContain("**Cichy i z zapasem**");
   const other = await say("Nowy komputer do biura do 9000 zł", changed.data);
   expect(other.data.needs).toMatchObject({ use: "office", budget: 9000 });
-  const known = new Set(LINKS.map((l) => linkKey(l.from, l.to)));
-  for (const s of [first, built, asked, changed, other].flatMap((x) => x.steps)) for (const [a, b] of hops(s.path)) expect([s.title, a, b, known.has(linkKey(a, b))]).toEqual([s.title, a, b, true]);
+  for (const s of [first, built, asked, changed, other].flatMap((x) => x.steps)) for (const hop of hops(s.path)) expect([s.title, hop, linked(GRAPH, hop)]).toEqual([s.title, hop, true]);
   expect(changed.steps.map((s) => s.title)).toContain("Model rozumie polecenie");
 });
 

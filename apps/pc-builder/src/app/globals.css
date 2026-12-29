@@ -42,14 +42,9 @@ a { color: var(--accent); }
 .source { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .8rem; font-size: .84rem; color: var(--soft); } .source button.link { padding: 0; font-size: inherit; } .source .tag.mine { font-weight: 600; }
 .source form { display: flex; gap: .4rem; flex-basis: 100%; padding: .3rem 0; } .source form input { width: 9rem; }
 .flow { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; gap: 1rem; align-items: start; }
-.canvas { overflow-x: auto; } .canvas svg { display: block; width: 100%; min-width: 54rem; height: auto; }
-.group rect { fill: none; stroke: #b7bfcb; stroke-dasharray: 5 5; } .group text { fill: var(--soft); font-size: 13px; font-weight: 600; }
-.link { transition: opacity .15s; } path.link { fill: none; stroke: #aab3c1; stroke-width: 1.5; } path.link.rare { stroke-dasharray: 5 5; } path.link.dim { opacity: .3; } path.link.on { stroke: var(--accent); stroke-width: 2.5; }
-.box { cursor: pointer; transition: opacity .15s; } .box rect { fill: #fff; stroke: #8b96a7; stroke-width: 1.3; } .box text { text-anchor: middle; font-size: 14px; font-weight: 600; fill: var(--ink); } .box .sub { font-size: 11.5px; font-weight: 400; fill: var(--soft); }
-.box.dim { opacity: .35; } .box.on rect { stroke: var(--accent); stroke-width: 3; } .box:focus-visible { outline: none; } .box:focus-visible rect { stroke: var(--accent); stroke-width: 3; }
-.box.view rect, .swatch.view { fill: #e6ecfb; background: #e6ecfb; } .box.code rect, .swatch.code { fill: #dff0e7; background: #dff0e7; } .box.model rect, .swatch.model { fill: #fdf0d5; background: #fdf0d5; stroke-dasharray: 6 4; border-style: dashed; }
-.box.data rect, .swatch.data { fill: #ebedf1; background: #ebedf1; } .box.outside rect, .swatch.outside { fill: #fff; background: #fff; stroke-dasharray: 2 4; border-style: dotted; }
-.packet { fill: var(--accent); stroke: #fff; stroke-width: 2; } @media (prefers-reduced-motion: reduce) { .packet { display: none; } .link, .box { transition: none; } }
+.canvas { overflow-x: auto; } .canvas { --surface: #fff; --muted: var(--soft); --bg: #fff; --card: var(--accent-soft); --gap: var(--warn-soft); --gap-ink: var(--warn); }
+.swatch.ui { background: var(--accent-soft); } .swatch.agent { background: #dde3f3; } .swatch.model { background: var(--warn-soft); border-style: dashed; } .swatch.state { background: #ebedf1; }
+.swatch.outside { background: #fff; border-style: dotted; }
 .legend { list-style: none; display: flex; flex-wrap: wrap; gap: .3rem 1rem; margin: .8rem 0 0; padding: 0; font-size: .85rem; color: var(--soft); } .legend li { display: flex; align-items: center; gap: .4rem; }
 .swatch { width: 1.2rem; height: .8rem; border-radius: 3px; border: 1px solid #8b96a7; } .swatch.rare { border: 0; border-top: 2px dashed #8b96a7; height: 0; border-radius: 0; }
 .steps { list-style: none; margin: 0; padding: 0; max-height: 21rem; overflow-y: auto; } .steps button { width: 100%; display: flex; justify-content: space-between; gap: .5rem; text-align: left; border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: .45rem .3rem; } .steps [aria-current] { background: var(--accent-soft); font-weight: 600; } .steps button > small { white-space: nowrap; }

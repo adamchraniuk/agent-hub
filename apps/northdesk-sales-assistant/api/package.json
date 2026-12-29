@@ -15,6 +15,7 @@
     "@nestjs/common": "^12",
     "@nestjs/core": "^12",
     "@nestjs/platform-express": "^12",
+    "agent-graph": "workspace:*",
     "ai": "^7.0.0",
     "auth-client": "workspace:*",
     "reflect-metadata": "^0.2.2",

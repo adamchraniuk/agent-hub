@@ -1,3 +1,4 @@
+import { problems } from "agent-graph";
 import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -69,11 +70,8 @@ test("a silent model ends with a message", async () => {
 });
 
 test("the graph names real files and its boxes do not overlap", () => {
-  const { nodes, edges } = GRAPH;
-  const ids = new Set(nodes.map((n) => n.id));
-  for (const file of nodes.flatMap((n) => n.code ?? [])) expect([file, existsSync(join(import.meta.dir, "../..", file))]).toEqual([file, true]);
-  expect(edges.filter((e) => !ids.has(e.from) || !ids.has(e.to))).toEqual([]);
-  expect(nodes.flatMap((a, i) => nodes.slice(i + 1).filter((b) => Math.abs(a.x - b.x) < 176 && Math.abs(a.y - b.y) < 48).map((b) => `${a.id}/${b.id}`))).toEqual([]);
+  expect(problems(GRAPH)).toEqual([]);
+  for (const file of GRAPH.nodes.flatMap((n) => n.code ?? [])) expect([file, existsSync(join(import.meta.dir, "../..", file))]).toEqual([file, true]);
 });
 
 test("skills from the hub are added to the rules for the text, and not to the reading of the message", async () => {

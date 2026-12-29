@@ -132,7 +132,7 @@ test("the architecture page explains a box and replays the last run", async ({ p
   await expect(page.getByTestId("build")).toHaveCount(2);
   await page.getByRole("link", { name: "Architektura" }).click();
   await page.screenshot({ path: "test-results/4-architecture.png", fullPage: true });
-  await page.getByTestId("box-rules").click();
+  await page.getByRole("button", { name: /^checkBuild/ }).click();
   await expect(page.getByTestId("detail")).toContainText("src/lib/rules.ts");
   await expect(page.locator("#run")).toContainText("Twój ostatni dobór");
   await page.getByTestId("steps").getByRole("button", { name: /Kod sprawdza zestaw/ }).first().click();

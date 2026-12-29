@@ -1,46 +1,42 @@
+import { type AgentGraph, define } from "agent-graph";
+
 const X = [108, 324, 544, 772, 992] as const;
-type Kind = "actor" | "ui" | "route" | "agent" | "model" | "state" | "storage" | "outside";
-interface Node { id: string; label: string; sub: string; kind: Kind; x: number; y: number; what: string; code?: string[] }
-type Edge = [from: string, to: string, label: string, rare?: "rare" | "", via?: number];
 
-const nodes: Node[] = [
-  { id: "user", label: "Ty", sub: "opis i zatwierdzenie", kind: "actor", x: X[0], y: 80, what: "Piszesz, o którą działkę chodzi i co ma na niej powstać. Zatwierdzasz parametry planu." },
-  { id: "hub", label: "Agent Hub", sub: "wspólny czat agentów", kind: "outside", x: X[0], y: 190, what: "Osobna aplikacja na tym komputerze. Przekazuje wiadomość z czatu i pokazuje kroki na żywo." },
-  { id: "editor", label: "Edytor działki", sub: "rysunek i parametry", kind: "ui", x: X[0], y: 440, what: "Rysunek, wymiary, cytaty z planu, przesuwanie elementów i zatwierdzanie. W hubie widać go w ramce obok czatu.", code: ["src/components/Workspace.tsx"] },
-  { id: "chat", label: "/api/agent/chat", sub: "czat dla huba", kind: "route", x: X[1], y: 190, what: "Zamienia wiadomość na jedno z poleceń: pokaż, odczytaj plan, ułóż, popraw albo odpowiedz na pytanie.", code: ["src/app/api/agent/chat/route.ts", "src/lib/chat/turn.ts"] },
-  { id: "api", label: "Adresy edytora", sub: "zoning, layouts, revise…", kind: "route", x: X[1], y: 440, what: "Każdy przycisk edytora ma swój adres. Prowadzą do tych samych funkcji co czat.", code: ["src/app/api/project/route.ts", "src/app/api/layouts/route.ts"] },
-  { id: "loadCard", label: "loadCard", sub: "wymiary liczy kod", kind: "agent", x: X[2], y: 80, what: "Bierze zapisaną działkę albo pobiera ją z rejestrów. Wymiary liczy kod, nie model.", code: ["src/lib/server/service.ts", "src/lib/card.ts"] },
-  { id: "locate", label: "locate", sub: "adres → działka", kind: "agent", x: X[3], y: 80, what: "Zamienia adres, współrzędne albo numer z obrębem na identyfikator działki. Model tylko wypisuje miejsce z wiadomości, szukają rejestry. Gdy pasuje kilka działek, pyta; gdy żadna, otwiera mapę.", code: ["src/lib/locate.ts", "src/lib/agent/place.ts"] },
-  { id: "readCommand", label: "readCommand", sub: "co zrobić", kind: "agent", x: X[2], y: 170, what: "Pyta model, czego dotyczy wiadomość. Polecenia z przycisków rozpoznaje kod, bez modelu.", code: ["src/lib/agent/command.ts"] },
-  { id: "extractZoning", label: "extractZoning", sub: "liczby z cytatami", kind: "agent", x: X[2], y: 260, what: "Pyta model o parametry i sprawdza, czy cytaty naprawdę są w uchwale. Bez planu miejscowego bierze dane z planu ogólnego.", code: ["src/lib/agent/zoning.ts"] },
-  { id: "suggestSkill", label: "suggestSkill", sub: "wybór skilla", kind: "agent", x: X[2], y: 350, what: "Wybiera skill i podaje powód.", code: ["src/lib/agent/layout.ts"] },
-  { id: "patchProject", label: "patchProject", sub: "zapis zmian", kind: "agent", x: X[2], y: 440, what: "Zapisuje życzenia, wybrany skill, ręczne zmiany i zatwierdzenie parametrów. Nie używa modelu.", code: ["src/lib/server/service.ts"] },
-  { id: "runLayout", label: "runLayout", sub: "pętla z poprawkami", kind: "agent", x: X[2], y: 550, what: "Model proponuje układ, kod go sprawdza, a błędy wracają do modelu.", code: ["src/lib/agent/layout.ts"] },
-  { id: "model", label: "Model językowy", sub: "MODEL w .env", kind: "model", x: X[3], y: 215, what: "Rozumie polecenia, czyta plan i proponuje układ. Nie mierzy działki i nie decyduje, czy układ jest zgodny z regułami.", code: ["src/lib/agent/model.ts"] },
-  { id: "check", label: "checkLayout", sub: "prawo, plan, firma", kind: "agent", x: X[3], y: 590, what: "Sprawdza układ z prawem, planem i standardami firmy.", code: ["src/lib/rules/check.ts"] },
-  { id: "sources", label: "Geoportal i miasto", sub: "rejestry w internecie", kind: "outside", x: X[4], y: 60, what: "Granice, budynki, plany i wysokości. Agent pyta je tylko wtedy, gdy działka nie jest jeszcze zapisana.", code: ["src/lib/sources/fetchParcel.ts"] },
-  { id: "cache", label: "Zapisane działki", sub: "fixtures, .local/cache", kind: "storage", x: X[4], y: 130, what: "Działki pokazowe i pobrane wcześniej dane." },
-  { id: "plan", label: "Uchwała planu", sub: "tekst z PDF", kind: "state", x: X[4], y: 270, what: "Tekst uchwały planu miejscowego. Po pierwszym pobraniu leży na dysku.", code: ["src/lib/sources/resolution.ts"] },
-  { id: "store", label: "projects.sqlite", sub: "projekt działki", kind: "storage", x: X[4], y: 440, what: "Życzenia, parametry planu i warianty każdej działki, osobno dla każdej osoby.", code: ["src/lib/server/store.ts"] },
-  { id: "skills", label: "Skille", sub: "reguły i priorytety", kind: "state", x: X[4], y: 560, what: "Pliki z regułami dla domu, bliźniaka, usług i ogrodu.", code: ["skills/garden/SKILL.md"] },
-];
-const edges: Edge[] = [
-  ["user", "hub", "wiadomość"], ["user", "editor", "zatwierdzenie", "rare"], ["hub", "chat", "wiadomość"], ["hub", "editor", "ramka", "rare"], ["editor", "api", "zmiana"],
-  ["chat", "loadCard", "identyfikator"], ["chat", "locate", "miejsce", "", 125], ["locate", "model", "treść wiadomości"], ["locate", "sources", "adres, punkt, numer"], ["chat", "readCommand", "treść"], ["chat", "extractZoning", "odczytaj plan"], ["chat", "suggestSkill", "dobierz skill"], ["chat", "patchProject", "życzenia"], ["chat", "runLayout", "ułóż, popraw"],
-  ["api", "loadCard", "odświeżenie", "rare"], ["api", "extractZoning", "odczytaj plan"], ["api", "suggestSkill", "dobierz skill"], ["api", "patchProject", "parametry, ręczne zmiany"], ["api", "runLayout", "ułóż, popraw"],
-  ["readCommand", "model", "wiadomość i stan działki"], ["extractZoning", "model", "tekst planu"], ["suggestSkill", "model", "lista skilli"], ["runLayout", "model", "działka, reguły, błędy"],
-  ["loadCard", "sources", "pobranie", "rare"], ["loadCard", "cache", "zapisana działka"], ["extractZoning", "plan", "uchwała", "", 270], ["extractZoning", "store", "parametry", "", 340],
-  ["suggestSkill", "skills", "opisy", "", 480], ["suggestSkill", "store", "skill", "", 390], ["patchProject", "store", "zmiany"],
-  ["runLayout", "check", "układ"], ["runLayout", "skills", "reguły", "", 540], ["runLayout", "store", "warianty", "", 510],
-];
-
-export const GRAPH = {
+export const GRAPH: AgentGraph = define({
   width: 1110, height: 640,
   groups: [
-    { id: "screen", label: "Przeglądarka i hub", x: 10, y: 14, width: 196, height: 612 },
-    { id: "server", label: "Agent działek · port 3020", x: 222, y: 14, width: 646, height: 612 },
-    { id: "data", label: "Dane", x: 884, y: 14, width: 216, height: 612 },
+    { id: "screen", label: "Browser and hub", x: 10, y: 14, width: 196, height: 612 },
+    { id: "server", label: "Plot agent · port 3020", x: 222, y: 14, width: 646, height: 612 },
+    { id: "data", label: "Data", x: 884, y: 14, width: 216, height: 612 },
   ],
-  nodes,
-  edges: edges.map(([from, to, label, rare, via]) => ({ from, to, label, secondary: !!rare, via })),
-};
+  nodes: [
+    { id: "user", label: "You", sub: "describe and approve", kind: "actor", x: X[0], y: 80, what: "You write which plot it is and what to put on it. You approve the parameters of the plan." },
+    { id: "hub", label: "Agent Hub", sub: "one chat for all agents", kind: "outside", x: X[0], y: 190, what: "A separate app on this computer. It passes on a message from the chat and shows the steps live." },
+    { id: "editor", label: "Plot editor", sub: "drawing and parameters", kind: "ui", x: X[0], y: 440, what: "The drawing, sizes, quotes from the plan, moving things by hand and approving. In the hub it is shown in a frame beside the chat.", code: ["src/components/Workspace.tsx"] },
+    { id: "chat", label: "/api/agent/chat", sub: "chat for the hub", kind: "route", x: X[1], y: 190, what: "Turns a message into one of the commands: show, read the plan, lay out, revise, or answer a question.", code: ["src/app/api/agent/chat/route.ts", "src/lib/chat/turn.ts"] },
+    { id: "api", label: "Editor routes", sub: "zoning, layouts, revise…", kind: "route", x: X[1], y: 440, what: "Each button of the editor has a route. They lead to the same functions as the chat.", code: ["src/app/api/project/route.ts", "src/app/api/layouts/route.ts"] },
+    { id: "loadCard", label: "loadCard", sub: "code measures", kind: "agent", x: X[2], y: 80, what: "Takes a saved plot or gets it from the public registers. Code computes the sizes, not the model.", code: ["src/lib/server/service.ts", "src/lib/card.ts"] },
+    { id: "locate", label: "locate", sub: "address → plot", kind: "agent", x: X[3], y: 80, what: "Turns an address, coordinates or a number with its district into the plot's id. The model only picks the place out of the message, the registers search. When several plots match it asks; when none does, it opens a map.", code: ["src/lib/locate.ts", "src/lib/agent/place.ts"] },
+    { id: "readCommand", label: "readCommand", sub: "what to do", kind: "agent", x: X[2], y: 170, what: "Asks the model what the message is about. Commands from buttons are recognised by code, without a model.", code: ["src/lib/agent/command.ts"] },
+    { id: "extractZoning", label: "extractZoning", sub: "figures with quotes", kind: "agent", x: X[2], y: 260, what: "Asks the model for the parameters and checks that the quotes really are in the resolution. Without a local plan it takes the figures of the general plan.", code: ["src/lib/agent/zoning.ts"] },
+    { id: "suggestSkill", label: "suggestSkill", sub: "chooses a skill", kind: "agent", x: X[2], y: 350, what: "Chooses a skill and gives the reason.", code: ["src/lib/agent/layout.ts"] },
+    { id: "patchProject", label: "patchProject", sub: "saves changes", kind: "agent", x: X[2], y: 440, what: "Saves the wishes, the chosen skill, changes made by hand and the approval of the parameters. It uses no model.", code: ["src/lib/server/service.ts"] },
+    { id: "runLayout", label: "runLayout", sub: "loop with corrections", kind: "agent", x: X[2], y: 550, what: "The model proposes a layout, code checks it, and the errors go back to the model.", code: ["src/lib/agent/layout.ts"] },
+    { id: "model", label: "Language model", sub: "MODEL in .env", kind: "model", x: X[3], y: 215, what: "Understands commands, reads the plan and proposes a layout. It does not measure the plot or decide whether a layout follows the rules.", code: ["src/lib/agent/model.ts"] },
+    { id: "check", label: "checkLayout", sub: "law, plan, company", kind: "agent", x: X[3], y: 590, what: "Checks a layout against the law, the plan and the company's standards.", code: ["src/lib/rules/check.ts"] },
+    { id: "sources", label: "Geoportal and city", sub: "public registers", kind: "outside", x: X[4], y: 60, what: "Borders, buildings, plans and heights. The agent asks them only when the plot is not saved yet.", code: ["src/lib/sources/fetchParcel.ts"] },
+    { id: "cache", label: "Saved plots", sub: "fixtures, .local/cache", kind: "storage", x: X[4], y: 130, what: "Demo plots and data fetched earlier." },
+    { id: "plan", label: "Plan resolution", sub: "text of the PDF", kind: "state", x: X[4], y: 270, what: "The text of the local plan's resolution. After the first download it stays on disk.", code: ["src/lib/sources/resolution.ts"] },
+    { id: "store", label: "projects.sqlite", sub: "the plot's project", kind: "storage", x: X[4], y: 440, what: "Wishes, parameters of the plan and variants of each plot, separate for each person.", code: ["src/lib/server/store.ts"] },
+    { id: "skills", label: "Skills", sub: "rules and priorities", kind: "state", x: X[4], y: 560, what: "Files with the rules for a house, a semi-detached house, services and a garden.", code: ["skills/garden/SKILL.md"] },
+  ],
+  edges: [
+    ["user", "hub", "message"], ["user", "editor", "approval", "rare"], ["hub", "chat", "message"], ["hub", "editor", "frame", "rare"], ["editor", "api", "change"],
+    ["chat", "loadCard", "plot id"], ["chat", "locate", "place", "", 125], ["locate", "model", "the message"], ["locate", "sources", "address, point, number"], ["chat", "readCommand", "text"], ["chat", "extractZoning", "read the plan"], ["chat", "suggestSkill", "choose a skill"], ["chat", "patchProject", "wishes"], ["chat", "runLayout", "lay out, revise"],
+    ["api", "loadCard", "refresh", "rare"], ["api", "extractZoning", "read the plan"], ["api", "suggestSkill", "choose a skill"], ["api", "patchProject", "parameters, manual changes"], ["api", "runLayout", "lay out, revise"],
+    ["readCommand", "model", "message and plot status"], ["extractZoning", "model", "text of the plan"], ["suggestSkill", "model", "list of skills"], ["runLayout", "model", "plot, rules, errors"],
+    ["loadCard", "sources", "download", "rare"], ["loadCard", "cache", "saved plot"], ["extractZoning", "plan", "resolution", "", 270], ["extractZoning", "store", "parameters", "", 340],
+    ["suggestSkill", "skills", "descriptions", "", 480], ["suggestSkill", "store", "skill", "", 390], ["patchProject", "store", "changes"],
+    ["runLayout", "check", "layout"], ["runLayout", "skills", "rules", "", 540], ["runLayout", "store", "variants", "", 510],
+  ],
+});

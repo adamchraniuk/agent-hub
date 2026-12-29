@@ -1,3 +1,4 @@
+import type { AgentGraph, GraphHop } from "agent-graph";
 import type { UIMessage, UIMessageStreamWriter } from "ai";
 import type { Role } from "auth-client";
 
@@ -193,42 +194,12 @@ export interface Review {
   caseAt?: string;
 }
 
-export interface GraphNode {
-  id: string;
-  label: string;
-  sub?: string;
-  kind: "actor" | "ui" | "route" | "agent" | "model" | "tool" | "state" | "storage" | "outside";
-  /** Centre of the box. */
-  x: number;
-  y: number;
-  what?: string;
-  code?: string[];
-  /** What the agent's model reads about this tool. */
-  modelText?: string;
-  needsApproval?: boolean;
-}
-export interface GraphEdge {
-  from: string;
-  to: string;
-  label?: string;
-  /** Used only in some cases. */
-  secondary?: boolean;
-  /** The height at which the link crosses a column of boxes, so that it does not run behind them. */
-  via?: number;
-}
-export interface AgentGraph {
-  width: number;
-  height: number;
-  groups: { id: string; label: string; x: number; y: number; width: number; height: number }[];
-  nodes: GraphNode[];
-  edges: GraphEdge[];
-}
 export interface GraphStep {
   title: string;
   detail?: string;
   tone?: RunStep["tone"];
   ms?: number | null;
-  hops: { from: string; to: string }[];
+  hops: GraphHop[];
   input?: unknown;
   output?: unknown;
   error?: string;

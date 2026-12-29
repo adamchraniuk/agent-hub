@@ -30,8 +30,8 @@ const flow = z.looseObject({
   width: z.number(), height: z.number(),
   groups: z.array(z.object({ id: z.string(), label: z.string(), x: z.number(), y: z.number(), width: z.number(), height: z.number() })),
   nodes: z.array(z.looseObject({
-    id: z.string(), label: z.string(), sublabel: z.string().optional(), kind: z.enum(["actor", "ui", "route", "agent", "model", "tool", "state", "storage"]), x: z.number(), y: z.number(),
-    description: z.string(), code: z.array(z.string()), modelDescription: z.string().optional(), needsApproval: z.boolean().optional(),
+    id: z.string(), label: z.string(), sub: z.string().optional(), kind: z.enum(["actor", "ui", "route", "agent", "model", "tool", "state", "storage"]), x: z.number(), y: z.number(),
+    what: z.string(), code: z.array(z.string()), modelText: z.string().optional(), needsApproval: z.boolean().optional(),
   })),
   edges: z.array(z.looseObject({ from: z.string(), to: z.string(), label: z.string(), secondary: z.boolean().optional() })),
   presets: z.array(z.looseObject({ id: z.string(), label: z.string(), description: z.string(), steps: z.array(flowStep) })),
@@ -46,8 +46,7 @@ export async function northdeskGraph(wanted: string | null, { headers }: Acting)
   const base = `${config.northdesk()}/api`;
   const [found, conversations] = await Promise.all([askAgent(`${base}/flow`, NAME, flow, { headers }), askAgent(`${base}/quality/conversations`, NAME, recorded, { headers })]);
   const graph = {
-    width: found.width, height: found.height, groups: found.groups, edges: found.edges.map(({ from, to, label, secondary }) => ({ from, to, label, secondary })),
-    nodes: found.nodes.map((n) => ({ id: n.id, label: n.label, sub: n.sublabel, kind: n.kind, x: n.x, y: n.y, what: n.description, code: n.code, modelText: n.modelDescription, needsApproval: n.needsApproval })),
+    width: found.width, height: found.height, groups: found.groups, nodes: found.nodes, edges: found.edges,
   };
   const items = (source: string) => conversations.filter((c) => c.source === source).slice(0, CONVERSATIONS).map((c) => ({ value: `conversation:${c.id}`, label: c.title, at: c.startedAt }));
   const sources = [

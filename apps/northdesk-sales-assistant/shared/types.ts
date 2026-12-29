@@ -1,3 +1,4 @@
+import type { AgentGraph, GraphHop } from "agent-graph";
 export type AppConfig = {
   chatAvailable: boolean;
   acceptsSkills?: boolean;
@@ -545,30 +546,7 @@ export type QualityConfig = {
   suggestionsAvailable: boolean;
 };
 
-export type FlowNodeKind = "actor" | "ui" | "route" | "agent" | "model" | "tool" | "state" | "storage";
-
-export type FlowNode = {
-  id: string;
-  label: string;
-  sublabel?: string;
-  kind: FlowNodeKind;
-  /** Centre of the node in the graph's coordinate space. */
-  x: number;
-  y: number;
-  description: string;
-  /** Repository paths, optionally with `#L<line>`. */
-  code: string[];
-  /** For a tool: the description the chat model reads, taken from the running tool. */
-  modelDescription?: string;
-  /** Runs only after the customer confirms it in the chat. */
-  needsApproval?: boolean;
-};
-
-export type FlowEdge = { id: string; from: string; to: string; label: string; secondary?: boolean };
-
-export type FlowGroup = { id: string; label: string; x: number; y: number; width: number; height: number };
-
-export type FlowHop = { from: string; to: string };
+export type FlowHop = GraphHop;
 
 export type FlowStep = {
   title: string;
@@ -584,14 +562,7 @@ export type FlowStep = {
 
 export type FlowPreset = { id: string; label: string; description: string; steps: FlowStep[] };
 
-export type FlowGraph = {
-  width: number;
-  height: number;
-  nodes: FlowNode[];
-  edges: FlowEdge[];
-  groups: FlowGroup[];
-  presets: FlowPreset[];
-};
+export type FlowGraph = AgentGraph & { presets: FlowPreset[] };
 
 export type FlowReplay = {
   conversation: Pick<Conversation, "id" | "title" | "source" | "startedAt" | "turns">;

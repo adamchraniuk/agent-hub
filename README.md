@@ -23,6 +23,7 @@ apps/pc-builder                 Next.js
 apps/parcel-analysis            Next.js
 apps/writing-assistant          a server and a Chrome extension
 packages/auth-client            how each app asks who sends a request
+packages/agent-graph            how a graph is described, drawn and replayed, in React and Vue
 packages/agent-models           one MODEL setting for all: Claude Code login or an API key
 ```
 

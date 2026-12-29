@@ -2,8 +2,9 @@
 
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { seconds, useApi, when } from "./api";
-import { GraphCanvas } from "./GraphCanvas";
-import { AGENT_IDS, AGENT_NAMES, type GraphNode, type GraphView } from "@/lib/contract";
+import type { GraphNode } from "agent-graph";
+import { GraphCanvas } from "agent-graph/react";
+import { AGENT_IDS, AGENT_NAMES, type GraphView } from "@/lib/contract";
 
 const TABS = ["hub", ...AGENT_IDS] as const;
 type Tab = (typeof TABS)[number];

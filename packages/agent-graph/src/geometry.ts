@@ -1,4 +1,4 @@
-import type { GraphEdge, GraphNode } from "@/lib/contract";
+import type { GraphEdge, GraphNode } from "./types";
 
 export const NODE = { width: 176, height: 48 };
 export const edgeKey = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);

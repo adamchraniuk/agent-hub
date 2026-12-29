@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { Nav } from "@/components/Nav";
 import { WhoProvider } from "@/components/Who";
 import { auth } from "@/lib/access";
+import "agent-graph/style.css";
 import "./globals.css";
 
 export const metadata: Metadata = { title: "Agent Hub", description: "Jeden czat i jeden panel dla wszystkich agentów" };

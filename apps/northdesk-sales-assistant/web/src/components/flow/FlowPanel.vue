@@ -1,10 +1,10 @@
 <script setup lang="ts">
+import GraphCanvas from "agent-graph/vue";
 import { computed, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, ref, watch } from "vue";
 import type { ConversationSummary, ConversationTurn, FlowGraph as Graph, FlowStep } from "../../../../shared/types.ts";
 import { api } from "../../api.ts";
 import { codeRef, json } from "../../flow.ts";
 import { minute } from "../../format.ts";
-import FlowGraph from "./FlowGraph.vue";
 
 const HOP_MS = 650;
 const STEP_PAUSE_MS = 900;
@@ -44,7 +44,7 @@ const connections = computed(() => {
     .filter((edge) => edge.from === id || edge.to === id)
     .map((edge) => {
       const other = edge.from === id ? edge.to : edge.from;
-      return { id: edge.id, other, outgoing: edge.from === id, label: edge.label, name: nodeById.value.get(other)?.label ?? other };
+      return { id: `${edge.from}-${edge.to}`, other, outgoing: edge.from === id, label: edge.label, name: nodeById.value.get(other)?.label ?? other };
     });
 });
 
@@ -179,7 +179,7 @@ function speaker(current: ConversationTurn): string {
         </p>
       </header>
       <div class="flow-scroll">
-        <FlowGraph
+        <GraphCanvas
           v-if="graph"
           :graph="graph"
           :selected="selected"
@@ -291,10 +291,10 @@ function speaker(current: ConversationTurn): string {
           <template v-else>{{ selectedNode.label }}</template>
           <span v-if="selectedNode.needsApproval" class="chip approval-chip">customer confirms first</span>
         </p>
-        <p>{{ selectedNode.description }}</p>
-        <details v-if="selectedNode.modelDescription">
+        <p>{{ selectedNode.what }}</p>
+        <details v-if="selectedNode.modelText">
           <summary>What the model reads about this tool</summary>
-          <p class="model-description">{{ selectedNode.modelDescription }}</p>
+          <p class="model-description">{{ selectedNode.modelText }}</p>
         </details>
         <template v-if="connections.length">
           <h3>Connected to</h3>
@@ -307,7 +307,7 @@ function speaker(current: ConversationTurn): string {
             </li>
           </ul>
         </template>
-        <template v-if="selectedNode.code.length">
+        <template v-if="selectedNode.code?.length">
           <h3>Code</h3>
           <ul class="flow-code">
             <li v-for="path in selectedNode.code" :key="path"><code>{{ codeRef(path) }}</code></li>

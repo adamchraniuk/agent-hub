@@ -1,12 +1,11 @@
 import type { AgentAbout } from "../agents/protocol";
-import type { AgentGraph, AgentId, GraphSource, GraphStep, GraphView, RunRecord, RunStep } from "../contract";
+import { type AgentGraph, hops, linked } from "agent-graph";
+import type { AgentId, GraphSource, GraphStep, GraphView, RunRecord, RunStep } from "../contract";
 import type { HubStore } from "../store/db";
 import { hubGraph, hubSteps } from "./hub";
 
-export const hops = (path: string[]) => path.slice(1).flatMap((to, i) => (path[i] === to ? [] : [{ from: path[i]!, to }]));
-const linked = (graph: AgentGraph, from: string, to: string) => graph.edges.some((e) => (e.from === from && e.to === to) || (e.from === to && e.to === from));
 /** An agent can change after a run was saved, so steps that its graph no longer has are left out. */
-const toGraphStep = (graph: AgentGraph, { title, detail, tone, path, ms }: RunStep): GraphStep => ({ title, detail, tone, ms, hops: hops(path).filter((h) => linked(graph, h.from, h.to)) });
+const toGraphStep = (graph: AgentGraph, { title, detail, tone, path, ms }: RunStep): GraphStep => ({ title, detail, tone, ms, hops: hops(path).filter((h) => linked(graph, h)) });
 
 const RUNS = 40;
 const EXAMPLE = "example";

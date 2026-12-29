@@ -1,6 +1,7 @@
 import { parseJsonEventStream, type UIMessageChunk, uiMessageChunkSchema } from "ai";
 import { z } from "zod";
-import type { Acting, AgentAdapter, AgentGraph, AgentId, HubData, HubWriter, RunStep, TurnContext } from "../contract";
+import type { AgentGraph } from "agent-graph";
+import type { Acting, AgentAdapter, AgentId, HubData, HubWriter, RunStep, TurnContext } from "../contract";
 import { AGENT_NAMES } from "../contract";
 import { AgentProblem, askAgent, problemFrom, reach } from "../http";
 import { lastData } from "../stream/thread";

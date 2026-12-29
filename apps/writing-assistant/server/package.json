@@ -6,9 +6,10 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "agent-graph": "workspace:*",
     "agent-models": "workspace:*",
-    "auth-client": "workspace:*",
     "ai": "^7.0.0",
+    "auth-client": "workspace:*",
     "zod": "^4.0.0"
   }
 }
