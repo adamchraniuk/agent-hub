@@ -79,7 +79,7 @@ A model reads what the next message means: a change, a new computer or a questio
 
 ## Many people at once
 
-At most two model calls run at a time, and the others wait. One person has one piece of work at a time, and a whole chat turn counts as one; a second request gets "The agent is already working". At most ten people are served or wait, and the next one hears that the queue is full. Whoever leaves gives the place back, also while waiting.
+At most two model calls run at a time, and the others wait. One person has one piece of work at a time, and a whole chat turn counts as one; a second request gets "The agent is already working". At most ten people are served or wait, and the next one hears that the queue is full. Whoever leaves gives the place back, also while waiting. `MAX_MODEL_CALLS`, `MAX_PEOPLE` and `MAX_PER_PERSON` in `.env` change these numbers; the code is in [agent-models](../../packages/agent-models).
 
 ## Test
 

@@ -56,6 +56,8 @@ right-click ─► service worker ─► injects content script into the frame w
 
 **Replace** works in `<textarea>`, text `<input>` and `contenteditable` fields. A selection across bold text, links or paragraphs goes to the model as a list of segments, one per text node, and each answer goes back into its own node, so the formatting stays. The bubble then offers **Cofnij** (undo), because the browser's own undo does not cover such a replacement. Replace checks that the whole field, or every text node, is unchanged since the click; otherwise it replaces nothing and asks you to run it again. It also refuses a result longer than the `maxlength` of the field.
 
+**Many texts at once.** At most four texts are worked on at a time and the others wait, the extension for up to 9 s. One person can have three in work, so starting the next field before the last one is done is fine. At most 20 people are served or wait. Above these numbers the bubble or the chat says why. Whoever leaves gives the place back and stops the model. `MAX_MODEL_CALLS`, `MAX_PER_PERSON` and `MAX_PEOPLE` in `.env` change the numbers; the code is in [agent-models](../../packages/agent-models).
+
 ## Use from Agent Hub
 
 [Agent Hub](../../README.md) uses this agent in its chat. The extension works without it.

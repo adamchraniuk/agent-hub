@@ -32,7 +32,7 @@ docker compose exec agent-hub bun run --cwd apps/auth admin you@example.com   # 
 - Without `MODEL` the system starts too. Keywords choose the agent, and pc-builder and the plot agent give prepared demo answers. Northdesk and the translations need a model.
 - `docker compose logs -f` shows what each part does.
 
-**It is a local tool.** The hub answers only at `127.0.0.1`. The router uses the Claude Code login on this computer (`claude-code:haiku`), which counts towards your subscription and is only for your own local work. An API key works too, for example `ROUTER_MODEL=anthropic:<model>`; the setting comes from [agent-models](../packages/agent-models), shared by every app here but Northdesk. `ROUTER_MODEL=rules` needs no model. `HUB_MODEL` can give the hub's own answers to another model.
+**It is a local tool.** The hub answers only at `127.0.0.1`. The router uses the Claude Code login on this computer (`claude-code:haiku`), which counts towards your subscription and is only for your own local work. An API key works too, for example `ROUTER_MODEL=anthropic:<model>`; the setting comes from [agent-models](../packages/agent-models), shared by every app here. Northdesk takes only its queue for model calls and has a model setting of its own. `ROUTER_MODEL=rules` needs no model. `HUB_MODEL` can give the hub's own answers to another model.
 
 ## Who may do what
 

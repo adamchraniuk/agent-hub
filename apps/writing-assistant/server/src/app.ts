@@ -1,11 +1,12 @@
-import { AccessRefused, type Auth, type Needed } from "auth-client";
+import { createPlaces, limitsFrom, PlaceRefused, type Places } from "agent-models/places";
+import { AccessRefused, type Auth, type Identity, type Needed } from "auth-client";
 import { inSpoken, LANGUAGE_COOKIE, languageOf, say } from "language";
 import { inLanguage } from "language/server";
 import { z } from "zod";
 import { MAX_SEGMENTS, MAX_TEXT_LENGTH, type CorrectResult, type ErrorBody, type HealthBody, type TranslateResult } from "../../shared/types.ts";
 import { hostOf } from "../../shared/page.ts";
 import { BodyTooLong, readJson } from "./body.ts";
-import { chatResponse, fromLocalProgram } from "./chat.ts";
+import { chatResponse, fromLocalProgram, refusedPlace } from "./chat.ts";
 import { GRAPH } from "./graph.ts";
 import { correct, SegmentMismatchError } from "./harness/correct.ts";
 import { gapsBetween } from "../../shared/segments.ts";
@@ -20,8 +21,16 @@ export type AppDeps = {
   /** Only this extension is answered. Without it none is, because any other one could use the session of the person. */
   extensionId?: string;
   timeoutMs?: number;
+  places?: Places;
+  /** How long a request of the extension waits for its turn. */
+  waitMs?: number;
   log?: (line: string) => void;
 };
+
+/** The extension gives up after 25 s and the model may take 15 s, so a longer wait would end without a reason. */
+const WAIT_MS = 9_000;
+/** A person can start the next field before the last one is done, so one piece of work at a time would be too few. */
+const LIMITS = { calls: 4, people: 20, perPerson: 3 };
 
 /** Every character of the text can take six bytes in JSON, and the text comes twice, whole and in segments. */
 const MAX_BODY = 100_000;
@@ -76,14 +85,14 @@ function isTimeout(cause: unknown): boolean {
 
 export function createApp(deps: AppDeps): (request: Request) => Promise<Response> {
   const log = deps.log ?? console.log;
+  const places = deps.places ?? createPlaces("writing-assistant", limitsFrom(process.env, LIMITS));
 
-  async function refusal(source: Headers, needed: Needed): Promise<Response | null> {
+  async function admit(source: Headers, needed: Needed): Promise<Identity | Response> {
     const headers = new Headers(source);
     // The login refuses a session sent from another address. The extension is one, and only it is let through here.
     if (originAllowed(headers.get("origin"), deps.extensionId)) headers.delete("origin");
     try {
-      await deps.auth.require(headers, needed);
-      return null;
+      return await deps.auth.require(headers, needed);
     } catch (cause) {
       if (!(cause instanceof AccessRefused)) throw cause;
       const login = cause.status === 503 ? {} : { login: `${deps.auth.origin}/login` };
@@ -100,17 +109,17 @@ export function createApp(deps: AppDeps): (request: Request) => Promise<Response
     }
 
     if (pathname === "/api/agent" && request.method === "GET") {
-      const refused = await refusal(headers, "agent");
-      if (refused) return refused;
+      const who = await admit(headers, "agent");
+      if (who instanceof Response) return who;
       const { model } = deps;
       return Response.json({ protocol: 1, id: "writing", name: say("Tłumaczenie i korekta", "Translation and correction"), model: { ready: model.ok, name: model.ok ? model.spec : "", message: model.ok ? "" : inSpoken(model.reason) }, skills: true, graph: GRAPH, example: null });
     }
     if (pathname === "/api/agent/chat" && request.method === "POST") {
       if (!fromLocalProgram(request.headers)) return error(say("Przyjmuję zapytania tylko od programów na tym komputerze.", "Requests are accepted only from programs on this computer."), 403);
-      const refused = await refusal(headers, "agent");
-      if (refused) return refused;
+      const who = await admit(headers, "agent");
+      if (who instanceof Response) return who;
       if (!deps.model.ok) return error(inSpoken(deps.model.reason), 503);
-      return (await chatResponse(request, deps.model.model, deps.rules, deps.timeoutMs)) ?? error(say("Nieprawidłowe dane.", "Invalid data."), 400);
+      return (await chatResponse(request, deps.model.model, deps.rules, (work) => places.forPerson(who.id, () => places.run(work, { signal: request.signal })), deps.timeoutMs)) ?? error(say("Nieprawidłowe dane.", "Invalid data."), 400);
     }
 
     const action = ACTIONS[pathname];
@@ -121,8 +130,8 @@ export function createApp(deps: AppDeps): (request: Request) => Promise<Response
         }
         return error(say("Przyjmuję zapytania tylko od wtyczki Writing Assistant.", "Requests are accepted only from the Writing Assistant extension."), 403);
       }
-      const refused = await refusal(headers, "user");
-      if (refused) return refused;
+      const who = await admit(headers, "user");
+      if (who instanceof Response) return who;
       if (!deps.model.ok) return error(inSpoken(deps.model.reason), 503);
 
       const parsed = requestBody.safeParse(await readJson(request, MAX_BODY));
@@ -134,15 +143,13 @@ export function createApp(deps: AppDeps): (request: Request) => Promise<Response
       const elapsed = () => `${Math.round(performance.now() - started)}ms`;
       let result: TranslateResult | CorrectResult;
       try {
-        result = await action.run({
-          model: deps.model.model,
-          rules: deps.rules,
-          request: parsed.data,
-          timeoutMs: deps.timeoutMs,
-        });
+        const { model } = deps.model;
+        const work = () => action.run({ model, rules: deps.rules, request: parsed.data, timeoutMs: deps.timeoutMs, signal: request.signal });
+        result = await places.forPerson(who.id, () => places.run(work, { signal: request.signal, waitMs: deps.waitMs ?? WAIT_MS }));
       } catch (cause) {
         // Error names only: provider errors carry the request, and with it the page text.
         log(`${action.name} failed ${cause instanceof Error ? cause.name : "unknown"} ${elapsed()}`);
+        if (cause instanceof PlaceRefused) return error(refusedPlace(cause), 429);
         if (isTimeout(cause)) return error(say("Model nie odpowiedział na czas.", "The model did not answer in time."), 504);
         if (cause instanceof EmptyTranslationError) return error(say("Model zwrócił puste tłumaczenie.", "The model returned an empty translation."), 502);
         if (cause instanceof SegmentMismatchError) return error(say("Model nie zachował formatowania.", "The model did not keep the formatting."), 502);

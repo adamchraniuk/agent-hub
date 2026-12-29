@@ -1,3 +1,4 @@
+import { PlaceRefused } from "agent-models/places";
 import { createUIMessageStream, createUIMessageStreamResponse, generateId, type LanguageModel, type UIMessage } from "ai";
 import { type Both, inSpoken, say } from "language";
 import { inLanguage } from "language/server";
@@ -43,7 +44,13 @@ const inWords = (warnings: CheckWarning[]) => warnings.map(({ kind, value }) => 
 /** A model with nothing to add sometimes sends quotation marks or a dash. */
 const written = (notes: string) => (/[\p{L}\p{N}]/u.test(notes) ? notes : "");
 
+export const refusedPlace = ({ reason }: PlaceRefused): string =>
+  reason === "person"
+    ? say("Agent pracuje już nad kilkoma Twoimi tekstami. Poczekaj, aż skończy jeden z nich.", "The agent is already working on several of your texts. Wait until one is done.")
+    : say("Z agenta korzysta teraz wiele osób. Spróbuj ponownie za chwilę.", "Many people are using the agent now. Try again in a moment.");
+
 function shown(error: unknown): string {
+  if (error instanceof PlaceRefused) return refusedPlace(error);
   // Names only: provider errors carry the request, and with it the user's text.
   console.error(`chat failed ${error instanceof Error ? error.name : "unknown"}`);
   if (error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")) return say("Model nie odpowiedział na czas. Spróbuj ponownie albo skróć tekst.", "The model did not answer in time. Try again or shorten the text.");
@@ -55,16 +62,17 @@ const LOCAL = /^(?:127\.0\.0\.1|localhost)(?::\d{1,5})?$/;
 /** Browsers put an Origin on every such request, so a request without one comes from a program on this computer. */
 export const fromLocalProgram = (headers: Headers) => !headers.get("origin") && LOCAL.test(headers.get("host") ?? "") && !!headers.get("content-type")?.startsWith("application/json");
 
-export async function chatResponse(request: Request, model: LanguageModel, own: Rules, timeoutMs = TIMEOUT_MS): Promise<Response | null> {
+export async function chatResponse(request: Request, model: LanguageModel, own: Rules, inPlace: (work: () => Promise<void>) => Promise<void>, timeoutMs = TIMEOUT_MS): Promise<Response | null> {
   const parsed = chatRequest.safeParse(await readJson(request, MAX_BODY));
   if (!parsed.success) return null;
   const { text: message, last, skills } = parsed.data;
   const rules = withSkills(own, skills);
-  const signal = AbortSignal.any([request.signal, AbortSignal.timeout(timeoutMs)]);
+  const left = request.signal;
 
   const stream = createUIMessageStream<ChatMessage>({
     onError: shown,
-    async execute({ writer }) {
+    execute: ({ writer }) => inPlace(async () => {
+      const signal = AbortSignal.any([left, AbortSignal.timeout(timeoutMs)]);
       const status = (text: string) => writer.write({ type: "data-status", data: { text }, transient: true });
       /** The answer is in the language of the message, the statuses and cards in that of the screen. */
       const reply = (text: () => string) => {
@@ -105,7 +113,7 @@ export async function chatResponse(request: Request, model: LanguageModel, own: 
         changes: done.changes.map(({ before, after, reason, warnings }) => ({ before, after, reason, blocked: warnings.length ? say(`Pominięta, bo zniknęłoby: ${inWords(warnings).join(", ")}`, `Left out, because this would be lost: ${inWords(warnings).join(", ")}`) : "" })),
       } });
       reply(() => kept.length ? say(`Poprawki: ${kept.length}.`, `Corrections: ${kept.length}.`) : say("Nie znalazłem błędów.", "I found no mistakes."));
-    },
+    }),
   });
   return createUIMessageStreamResponse({ stream });
 }
