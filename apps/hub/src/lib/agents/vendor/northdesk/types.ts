@@ -1,5 +1,7 @@
+import type { AgentGraph, GraphHop } from "agent-graph";
 export type AppConfig = {
   chatAvailable: boolean;
+  acceptsSkills?: boolean;
 };
 
 export type Product = {
@@ -266,6 +268,9 @@ export type OrderRequest = {
   deliveryChangedAt?: string;
   decidedAt?: string;
 };
+
+/** One account as the staff see it; orders and requests are newest first. */
+export type CustomerDetail = { customer: Customer; orders: Order[]; orderRequests: OrderRequest[] };
 
 /**
  * `matched`: the device or the cartridge code is in Northdesk's compatibility table.
@@ -541,7 +546,7 @@ export type QualityConfig = {
   suggestionsAvailable: boolean;
 };
 
-export type FlowHop = { from: string; to: string };
+export type FlowHop = GraphHop;
 
 export type FlowStep = {
   title: string;
@@ -555,7 +560,17 @@ export type FlowStep = {
   error?: string;
 };
 
+export type FlowPreset = { id: string; label: string; description: string; steps: FlowStep[] };
+
+export type FlowGraph = AgentGraph & { presets: FlowPreset[] };
+
 export type FlowReplay = {
   conversation: Pick<Conversation, "id" | "title" | "source" | "startedAt" | "turns">;
   steps: FlowStep[];
+};
+
+export type Me = {
+  /** The address of the login service. */
+  login: string;
+  who: { name: string; role: "guest" | "user" | "admin" } | null;
 };

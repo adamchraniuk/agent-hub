@@ -45,7 +45,7 @@ const best = (text: string) => { const [first, second] = scoresOf(text); return 
 
 /** "a" and "i" join clauses in Polish, but in English they are an article and a pronoun. */
 const JOINS = { pl: "i|oraz|a|potem|plus", en: "and|then|also|plus" };
-const ENGLISH = /(?:^|\s)(?:the|and|for|of|please|need|with|my|an|is|are|you|want|me)(?=[\s,.!?]|$)/iu;
+const ENGLISH = /(?:^|\s)(?:the|and|for|of|please|need|with|an|is|are|you|want)(?=[\s,.!?]|$)/iu;
 /** Naming an agent is not yet a request for it. */
 const AGENT_NAMED = /pc-builder|northdesk|parcel-analysis|writing-assistant/giu;
 /** Splits a message between agents by its words. Null when all of it belongs to one agent. */

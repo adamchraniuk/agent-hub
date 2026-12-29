@@ -8,7 +8,7 @@ import { customerLanguage } from "../scenarios/text.ts";
 import { inHistory, releaseConfirmation, TOOL_APPROVAL, type ApprovalOptions, type ApprovalStatus } from "./approval.ts";
 import { createTools, type AgentDeps } from "./tools.ts";
 
-const PACK_WORDS = /\b(opakowa\w*|op|pudel\w*|karton\w*|zestaw\w*|paczk(?!omat)\w*|paczek|komplet\w*|kpl|box(es)?|packs?|packets?|packages?|cartons?|reams?|bundles?|sets?)\b/;
+const PACK_WORDS = /\b(opakowa\w*|op|pudel\w*|karton\w*|zestaw\w*|paczk(?!omat)\w*|paczek|komplet\w*|kpl|box(es)?|packs?|packets?|packages?|cartons?|bundles?)\b/;
 
 function textOf(message: ModelMessage): string {
   if (typeof message.content === "string") return message.content;
@@ -73,7 +73,9 @@ function unconfirmedCompany(input: AgentTools["requestOrder"]["input"], said: Sa
 }
 
 const CARTRIDGE = "toner\\w*|tusz\\w*|atrament\\w*|beb(en|na|ny|now)\\w*|inks?|drums?|cartridges?";
-const GIVEN_UP = new RegExp(`\\b(bez|without) (\\w+ )?(${CARTRIDGE})|\\b(trudno|rezygnuj\\w*|pomin\\w*|pomij\\w*|nie (trzeba|potrzeb\\w*)|odpusc\\w*|sam\\w* reszt\\w*|skip|never mind|forget|leave (it|the|that)|no (need|longer)|(do not|don['’]?t) (need|bother)|(just|only) the (rest|others?))\\b`);
+// "Don't forget the toner" and "no need to hurry" give nothing up, so in English the cartridge has to be named.
+const GIVEN_UP_EN = `(?<!\\b(?:do not|don['’]?t|never) )\\bforget (about )?((the|that|any) )?(\\w+ )?(${CARTRIDGE})|\\bleave out ((the|that|any) )?(\\w+ )?(${CARTRIDGE})|\\bleave ((the|that) )?(\\w+ )?(${CARTRIDGE}) out|\\b(do not|don['’]?t|no longer) (need|want) ((the|that|any) )?(\\w+ )?(${CARTRIDGE})\\b(?! (model|code|number))`;
+const GIVEN_UP = new RegExp(`${GIVEN_UP_EN}|\\b(bez|without) (\\w+ )?(${CARTRIDGE})|\\b(trudno|rezygnuj\\w*|pomin\\w*|pomij\\w*|nie (trzeba|potrzeb\\w*)|odpusc\\w*|sam\\w* reszt\\w*|skip|never mind|(just|only) the rest)\\b`);
 
 // Asked which printer the toner is for, a customer answered only about pencils, and the card came up without the toner.
 function forgottenCartridge(lines: { sku: string }[], said: Said, inventory: Pick<Inventory, "get">): string | undefined {
@@ -143,7 +145,7 @@ function countInEnglish(item: StockItem, customer: string): string[] {
   const named = item.name.split(/,| with | up to /)[0]?.split(/\s+/).filter((word) => /^[A-Za-z]?[a-z]{2,}$/.test(word) && !/^(mm|cm|unit)$/.test(word)) ?? [];
   const kind = englishStem(fold(named.at(-1) ?? ""));
   if (!kind) return [];
-  const pack = `(?:${PACK_WORDS.source}) (?:of )?`;
+  const pack = `(?:${PACK_WORDS.source}|\\b(?:reams?|sets?)\\b) (?:of )?`;
   const packs = /\(\d/.test(item.unitPl) ? pack : `(?:${pack})?`;
   const between = "(?:(?!(?:and|plus|or|for|to|with|in)\\b)[a-z\\d-]+ ){0,3}";
   return [...customer.matchAll(new RegExp(`${ANY_NUMBER} ${packs}${between}${kind}`, "g"))].map((match) => match[1] ?? "");

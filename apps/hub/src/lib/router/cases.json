@@ -66,5 +66,6 @@
   {"kind": "english", "active": null, "text": "What is the weather like?", "expected": "none"},
   {"kind": "two", "active": null, "text": "Order 10 reams of paper and build a computer for the office up to 5000 zł", "expected": "northdesk+pc-builder"},
   {"kind": "english", "active": null, "text": "I have a plot and I want a garden on it", "expected": "parcel"},
-  {"kind": "english", "active": "pc-builder", "text": "make it quieter", "expected": "pc-builder"}
+  {"kind": "english", "active": "pc-builder", "text": "make it quieter", "expected": "pc-builder"},
+  {"kind": "two", "active": null, "text": "My chcemy papier A4 i komputer do gier", "expected": "northdesk+pc-builder"}
 ]

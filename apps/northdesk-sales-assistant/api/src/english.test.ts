@@ -159,6 +159,21 @@ test("the checks before an order understand a customer who writes in English", a
   expect(await decide(pens, [says("user", `1 box of blue pens, ${details}`), ...confirmed])).toBe("user-approval");
 });
 
+test("an English word about packs of one product does not explain how another one is sold", async () => {
+  const pens = { sku: "WRI-BP-BLU", quantity: 10 };
+  expect(await decide(pens, [says("user", `5 reams of A4 paper and 10 blue pens, ${details}`), ...confirmed])).toMatchObject({ type: "denied" });
+  expect(await decide(pens, [says("user", `10 blue pens. Please set the delivery to our office. ${details}`), ...confirmed])).toMatchObject({ type: "denied" });
+});
+
+test("a toner that waits for its printer is given up only in plain words", async () => {
+  const binders = { sku: "FIL-LA-A475", quantity: 20 };
+  const answer = (reply: string) => decide(binders, [says("user", `A toner and 20 lever arch files, 75 mm. ${details}`), says("assistant", "Is it Greenfield Architects from Kraków? Please give the printer model or the code on the toner."), says("user", reply)]);
+  for (const reply of ["Yes. And don't forget the toner!", "Yes, please do not forget the toner", "Yes, I no longer remember the model, I will check", "Yes, leave the toner in the order", "Yes, no need to hurry", "Yes, I don’t need the toner model for that, do I?", "Yes, that's us."])
+    expect([reply, await answer(reply)]).toMatchObject([reply, { type: "denied" }]);
+  for (const reply of ["Yes, send it without the toner", "Yes, forget the toner", "Yes, I don't need the toner", "Yes, we no longer need any toner", "Yes, leave out the toner", "Yes, leave the toner out", "Yes, skip it", "Yes, just the rest please"])
+    expect([reply, await answer(reply)]).toEqual([reply, "user-approval"]);
+});
+
 test("an answer that blames a broken system is recognised in English too", () => {
   expect(claimsOutage("Sorry, our system is temporarily unavailable.")).toBe(true);
   expect(claimsOutage("The A3 paper is not available at the moment.")).toBe(false);
