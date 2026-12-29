@@ -399,6 +399,12 @@ export function checkLayout(card: ParcelCard, zoning: Zoning, skill: SkillRules,
 
   skill.rules.forEach((rule, i) => checkCompany(rule, `company-${i}`, elements, buildings, add));
 
+  const share = card.localPlan?.zoneShare;
+  if (share !== undefined) {
+    const mixed = say(`Działka leży w kilku strefach planu, a główna zajmuje ok. ${Math.round(share)}%. Sprawdź na rysunku planu, która obowiązuje w tym miejscu.`, `The plot lies in several zones of the plan, and the main one takes about ${Math.round(share)}%. Check on the drawing of the plan which one applies here.`);
+    for (const r of results) if (r.level === "plan" && (r.status === "pass" || r.id === "zone-use")) Object.assign(r, { status: "verify", detail: `${r.detail} ${mixed}` });
+    if (!results.some((r) => r.id === "zone-use")) add("plan", "zone-use", zoneSource, "Przeznaczenie terenu", "verify", mixed);
+  }
   return { results, metrics, ok: !results.some((r) => r.status === "fail") };
 }
 

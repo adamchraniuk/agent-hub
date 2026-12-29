@@ -5,7 +5,7 @@ import type { PlanReading } from "../types";
 import type { ModelCall } from "./model";
 
 const reading = z.object({
-  zones: z.array(z.object({ symbol: z.string(), share: z.number() })).max(6),
+  zones: z.array(z.object({ symbol: z.string(), share: z.number().describe("percent of the plot, 0 to 100") })).max(6),
   lines: z.array(z.object({ kind: z.enum(["limit", "obligatory"]), points: z.array(z.object({ x: z.number(), y: z.number() })).min(2).max(12) })).max(8),
 });
 type DrawingReading = z.infer<typeof reading>;
@@ -39,10 +39,12 @@ const REACH_M = 2;
 const NEAR_M = 6;
 
 const letters = (symbol: string) => symbol.replace(/\s+/g, "");
-/** A symbol counts only when the resolution names it, because every zone of the drawing has its rules there. */
+/** A symbol counts only when the resolution names it, because every zone of the drawing has its rules there. Capitals matter. One without a number, such as U, stands in any text, so it counts only beside a word for a zone. */
 export function namedIn(symbol: string, pages: string[]): boolean {
   const spaced = [...letters(symbol)].map((c) => c.replace(/[.*+?^${}()|[\]\\/]/, "\\$&")).join("\\s*");
-  return spaced !== "" && new RegExp(`(?<![\\p{L}\\d])${spaced}(?![\\p{L}\\d])`, "iu").test(pages.join("\n"));
+  if (!spaced) return false;
+  const beside = /\d/.test(symbol) ? "" : "(?:[Tt]eren|[Ss]ymbol|[Oo]znaczon|[Ss]tref)[\\p{L}]*[^.;\\n]{0,40}?";
+  return new RegExp(`${beside}(?<![\\p{L}\\d])${spaced}(?![\\p{L}\\d])`, "u").test(pages.join("\n"));
 }
 
 /** Joins lines that meet and draws their loose ends out over the boundary, so that they divide the plot as on the drawing. */
@@ -76,7 +78,9 @@ export async function readDrawing(call: ModelCall, plan: string, plot: Polygon, 
   }));
   const rim = plot.flatMap(segments);
   const close = lines.filter((l) => segments(l.points).slice(0, -1).some((s) => rim.some((r) => Math.min(...s.map((p) => dist(p, closestOnSegment(p, r))), ...r.map((p) => dist(p, closestOnSegment(p, s)))) <= NEAR_M)));
-  const zones = found.zones.map(({ symbol, share }) => ({ symbol: letters(symbol), share }));
+  const shares = found.zones.map(({ share }) => Math.min(100, Math.max(0, share)));
+  const most = Math.max(100, shares.reduce((a, b) => a + b, 0));
+  const zones = found.zones.map(({ symbol }, i) => ({ symbol: letters(symbol), share: (shares[i]! / most) * 100 }));
   const good = pages ? zones.filter((z) => namedIn(z.symbol, pages)) : zones;
   return { reading: { plan, zones: good, lines: joinLines(close, plot), inResolution: pages !== null }, rejected: zones.filter((z) => !good.includes(z)).map((z) => z.symbol) };
 }

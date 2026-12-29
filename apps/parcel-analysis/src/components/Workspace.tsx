@@ -30,6 +30,8 @@ type Tab = keyof typeof TABS;
 
 export function Workspace({ hub }: { hub: string }) {
   const say = useSay();
+  const words = useRef(say);
+  words.current = say;
   const language = useLanguage();
   const [app, setApp] = useState<AppState | null>(null);
   const [plain, setCard] = useState<ParcelCard | null>(null);
@@ -55,16 +57,28 @@ export function Workspace({ hub }: { hub: string }) {
 
   const fail = (e: unknown) => setError(e instanceof Error ? e.message : String(e));
 
-  const version = useRef("");
+  /** The version of each plot that this window last saw saved. */
+  const versions = useRef(new Map<string, string>());
+  /** The plot whose newer state is being loaded. What is changed until then would write over it. */
+  const outdated = useRef("");
   const reload = useRef<(id: string) => Promise<void>>(async () => {});
+  const drop = (id: string) => {
+    if (pending.current?.id !== id) return false;
+    clearTimeout(pending.current.timer);
+    pending.current = null;
+    return true;
+  };
   const flush = useCallback(() => {
     const p = pending.current;
     if (p) {
       clearTimeout(p.timer);
       pending.current = null;
-      queue.current = queue.current.then(() => api.save(p.id, p.patch, version.current)).then((saved) => { version.current = saved.version ?? ""; }, (e: unknown) => {
+      queue.current = queue.current.then(() => api.save(p.id, p.patch, versions.current.get(p.id) ?? "")).then((saved) => { versions.current.set(p.id, saved.version ?? ""); }, (e: unknown) => {
         if (!(e instanceof Refused) || e.status !== 412 || current.current !== p.id) return fail(e);
-        void reload.current(p.id).then(() => fail(e));
+        drop(p.id);
+        if (outdated.current === p.id || wanted.current !== p.id) return;
+        outdated.current = p.id;
+        void reload.current(p.id).then(() => { outdated.current = ""; fail(e); });
       });
     }
     return queue.current;
@@ -73,6 +87,7 @@ export function Workspace({ hub }: { hub: string }) {
   /** Shows a change at once and stores it shortly after, so that dragging does not send a request per pixel. */
   const save = useCallback((patch: ProjectPatch) => {
     const id = current.current;
+    if (outdated.current === id) return;
     setProject((p) => (p && p.parcelId === id ? ({ ...p, ...patch } as Project) : p));
     if (pending.current && pending.current.id !== id) void flush();
     if (pending.current) clearTimeout(pending.current.timer);
@@ -100,7 +115,9 @@ export function Workspace({ hub }: { hub: string }) {
       setCard(data.card);
       setMap(false);
       if (!framed.current) history.replaceState(null, "", `?parcel=${encodeURIComponent(id)}`);
-      version.current = data.project.version ?? "";
+      const newer = versions.current.has(id) && versions.current.get(id) !== (data.project.version ?? "");
+      const lost = newer && drop(id);
+      versions.current.set(id, data.project.version ?? "");
       setProject(pending.current?.id === id ? ({ ...data.project, ...pending.current.patch } as Project) : data.project);
       if (stay || framed.current) {
         const { variants, zoning } = data.project;
@@ -108,6 +125,7 @@ export function Workspace({ hub }: { hub: string }) {
         else if (zoning && !zoning.confirmed) setTab("plan");
       }
       if (data.stale) setError(data.stale);
+      if (lost) setError(words.current("Projekt zmienił się w międzyczasie. Pokazuję aktualny, a ostatnia zmiana stąd nie została zapisana.", "The project was changed meanwhile. This is the present one, and the last change from here was not saved."));
     } catch (e) {
       if (wanted.current === id) fail(e);
     } finally {
@@ -145,8 +163,8 @@ export function Workspace({ hub }: { hub: string }) {
     try {
       await flush();
       const { notice, ...next } = await action(id);
+      versions.current.set(id, next.version ?? "");
       if (current.current === id) {
-        version.current = next.version ?? "";
         setProject(next);
         if (notice) setError(notice);
       }
@@ -260,7 +278,7 @@ export function Workspace({ hub }: { hub: string }) {
             {tab === "card" && <CardTab card={card} tasks={project.tasks} busy={busy !== null} onRefresh={() => void open(card.id, true)} onTask={addTask} />}
             {tab === "plan" && <PlanTab card={card} zoneSymbol={project.zoneSymbol ?? ""} onZone={(zoneSymbol) => save({ zoneSymbol })} withLines={!project.withoutReadLines} onLines={(on) => save({ withoutReadLines: !on })} zoning={project.zoning} buildingType={project.brief.buildingType} canRead={app.model.ready} message={app.model.message} busy={busy === "zoning"}
               onRead={() => void work("zoning", async (id) => {
-                const next = await api.zoning(id);
+                const next = await api.zoning(id, project.zoning !== null);
                 if (card.localPlan?.zoneByUser) {
                   const { card: read } = await api.parcel(id);
                   if (current.current === id) setCard(read);

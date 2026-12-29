@@ -15,6 +15,13 @@ const plot: Polygon = [[[10, 10], [30, 10], [30, 40], [10, 40]]];
 const cut = { image: new Uint8Array(), box: { minX: 0, minY: 0, maxX: 40, maxY: 50 }, width: 400, height: 500 };
 const answers = (value: unknown): ModelCall => async ({ schema }) => ({ value: schema.parse(value), usage: { input: 1, output: 1 } });
 
+test("shares of zones stay within the plot", async () => {
+  const read = async (shares: number[]) => (await readDrawing(answers({ zones: shares.map((share, i) => ({ symbol: `${i + 1}MN`, share })), lines: [] }), "p", plot, cut, cut, null)).reading.zones.map((z) => Math.round(z.share));
+  expect(await read([400])).toEqual([100]);
+  expect(await read([80, 80])).toEqual([50, 50]);
+  expect(await read([60, 30])).toEqual([60, 30]);
+});
+
 test("a symbol counts only as the resolution writes it", () => {
   const pages = ["§ 7. Ustalenia dla terenu P.W.2204.UO/ZP", "teren elementarny P.W.2207.MN, MW, U oraz 14U"];
   expect(namedIn("P.W.2204.UO/ZP", pages)).toBe(true);
@@ -23,6 +30,9 @@ test("a symbol counts only as the resolution writes it", () => {
   expect(namedIn("P.W.2204.UO", ["P.W.2204.UOX"])).toBe(false);
   expect(namedIn("P.W.2205.U", pages)).toBe(false);
   expect(namedIn("", pages)).toBe(false);
+  expect(namedIn("U", ["Dz. U. z 2023 r. poz. 977", "MN i U"])).toBe(false);
+  expect(namedIn("U", ["tereny zabudowy usługowej, oznaczone symbolem U"])).toBe(true);
+  expect(namedIn("1mn", ["teren 1MN"])).toBe(false);
 });
 
 test("the use comes after the number, not from the letters of the district", () => {
@@ -62,6 +72,9 @@ test("the card takes the zone from the reading, says so, and lets the person cor
   const corrected = withUser(card, { zoneSymbol: "7U", assumptions: { access: null } });
   expect(corrected.localPlan!.zone).toBe("7U");
   expect(withUser(corrected, { zoneSymbol: "", assumptions: { access: null } }).localPlan!.zone).toBe("5MN");
+  expect(card.localPlan!.zoneShare).toBe(40);
+  expect(card.gaps.map((g) => g.id)).toContain("mixed-zones");
+  expect(buildCard(readSources(), true, { ...reading, drawing: "https://a.pl/older.tif" }).localPlan!.zone).toBe("");
   expect(buildCard(readSources(), true, { ...reading, plan: "other" }).localPlan!.zone).toBe("");
 });
 
@@ -83,6 +96,33 @@ test("only the part of the drawing around the plot is downloaded, and it lies wh
   expect([...cuts![0]!.image.slice(1, 4)]).toEqual([80, 78, 71]);
   expect(await cutDrawing(drawing, at(290, 100), "EPSG:2179", [{ margin: 25, outlined: true }], get)).toBeNull();
   expect(cutDrawing({ ...drawing, url: "https://127.0.0.1/a.tif" }, at(0, 0), "EPSG:2179", [])).rejects.toThrow();
+});
+
+test("twenty plots at once ask a server for two drawings at a time, with few requests, and all get theirs", async () => {
+  const [w, h] = [600, 600];
+  const file = new Uint8Array(writeArrayBuffer(new Uint8Array(w * h).fill(200), { width: w, height: h, SamplesPerPixel: 1, BitsPerSample: [8], PhotometricInterpretation: 1, ModelPixelScale: [0.5, 0.5, 0], ModelTiepoint: [0, 0, 0, 8_500_000, 5_900_300, 0], ProjectedCSTypeGeoKey: 2179, GTModelTypeGeoKey: 1 } as never) as ArrayBuffer);
+  const open = new Set<string>();
+  let [requests, most] = [0, 0];
+  const at: Polygon = [[[8_500_100, 5_900_100], [8_500_120, 5_900_100], [8_500_120, 5_900_130], [8_500_100, 5_900_130]]];
+  const one = async (i: number) => {
+    const url = `https://plany.example.pl/${i}.tif`;
+    const get: typeof getPublic = async (_, { headers }) => {
+      requests++;
+      open.add(url);
+      most = Math.max(most, open.size);
+      await Bun.sleep(3);
+      const [, from, to] = /bytes=(\d+)-(\d+)/.exec(new Headers(headers).get("range") ?? "") ?? [];
+      const body = file.slice(Number(from), Number(to) + 1);
+      return { status: 206, body, headers: { "content-range": `bytes ${from}-${Number(from) + body.length - 1}/${file.length}`, "content-type": "image/tiff" } };
+    };
+    const cuts = await cutDrawing({ url, crs: "EPSG:2179" }, at, "EPSG:2179", [{ margin: 25, outlined: false }], get);
+    open.delete(url);
+    return cuts;
+  };
+  const all = await Promise.all(Array.from({ length: 20 }, (_, i) => one(i)));
+  expect(all.every((cuts) => cuts?.length === 1)).toBe(true);
+  expect(most).toBeLessThanOrEqual(3);
+  expect(requests / 20).toBeLessThan(20);
 });
 
 test("a white picture from the photo service is not a photo", () => {

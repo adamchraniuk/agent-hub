@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, spyOn, test } from "bun:test";
-import { existsSync, readdirSync, rmSync, utimesSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { GET as dxf } from "@/app/api/export/dxf/route";
 import { GET as pdf } from "@/app/api/export/pdf/route";
@@ -21,7 +21,7 @@ const RECT = "206101_1.0013.366/46";
 /** Precinct 9999 does not exist, so the files of this parcel in the local cache belong to this test only. */
 const LIVE = "206101_1.9999.1";
 const cached = (kind: string) => join(process.cwd(), ".local", "cache", `${LIVE}.${kind}`);
-const removeCached = () => ["json", "jpg", "standard.jpg"].forEach((kind) => rmSync(cached(kind), { force: true }));
+const removeCached = () => ["json", "jpg", "standard.jpg", "plan-cuts.json", "plan-layer.png", "plan-near.png", "plan-wide.png"].forEach((kind) => rmSync(cached(kind), { force: true }));
 
 const holder = globalThis as { parcelStore?: unknown; parcelCards?: unknown; parcelFetches?: unknown };
 const model = process.env.MODEL;
@@ -172,9 +172,24 @@ test("a register that does not list the sheets of a plan once is not taken for a
   const { card } = await service.loadCard(LIVE);
   expect(card.localPlan).toMatchObject({ title: "Plan", drawing: true });
   await expect(service.loadDrawing(LIVE)).rejects.toThrow(/nie odpowiada|does not answer/);
+  const keep = (plan: string) => {
+    const place = { box: { minX: 0, minY: 0, maxX: 1, maxY: 1 }, width: 1, height: 1 };
+    writeFileSync(cached("plan-cuts.json"), JSON.stringify({ plan, drawing: "https://a.pl/x.tif", places: { layer: place, near: place, wide: place } }));
+    for (const name of ["layer", "near", "wide"]) writeFileSync(cached(`plan-${name}.png`), name);
+  };
+  keep((JSON.parse(readFileSync(cached("json"), "utf8")) as { localPlans: { id: string }[] }).localPlans[0]!.id);
+  expect((await service.loadDrawing(LIVE)).image).toBe(`data:image/png;base64,${btoa("layer")}`);
+  keep("an older plan");
+  await expect(service.loadDrawing(LIVE)).rejects.toThrow(/nie odpowiada|does not answer/);
   broken = false;
   await expect(service.loadDrawing(LIVE)).rejects.toThrow(/nie podaje rysunku|gives no drawing/);
   expect((await service.loadCard(LIVE)).card.localPlan).toMatchObject({ drawing: false });
+});
+
+test("the layer of a demo plot without a drawing asks no service and keeps the demo data", async () => {
+  await expect(service.loadDrawing(RECT)).rejects.toThrow(/nie podaje rysunku|gives no drawing/);
+  expect(answers.requests).toBe(0);
+  expect((await service.loadCard(RECT)).card.fromFixture).toBe(true);
 });
 
 test("an answer that is not a photo is not kept", async () => {

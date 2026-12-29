@@ -129,5 +129,17 @@ test.describe(() => {
     }
     await expect(other.getByRole("alert").first()).toContainText("zmienił się w międzyczasie");
     await expect(other.getByLabel("Położenie X")).toHaveValue("3");
+    await page.getByLabel("Położenie X").fill("5");
+    await page.waitForResponse((r) => r.url().endsWith("/api/project"));
+    const answers: number[] = [];
+    other.on("response", (r) => { if (r.url().endsWith("/api/project")) answers.push(r.status()); });
+    await other.route("**/api/parcel?*", async (route) => { await new Promise((go) => setTimeout(go, 1_000)); await route.continue(); });
+    const refused = other.waitForResponse((r) => r.url().endsWith("/api/project"));
+    await other.getByLabel("Położenie X").fill("6");
+    await refused;
+    await expect(other.getByLabel("Położenie X")).toBeDisabled();
+    await expect(other.getByLabel("Położenie X")).toHaveValue("5");
+    await other.waitForTimeout(600);
+    expect(answers).toEqual([412]);
   });
 });

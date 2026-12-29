@@ -3,7 +3,9 @@ import { say } from "language";
 import { BaseClient, BaseResponse, fromCustomClient, type GeoTIFFImage } from "geotiff";
 import { bounds, type Point, type Polygon, segments } from "../geo/polygon";
 import { projectPolygon, type SurveyCrs } from "../geo/projection";
+import { line } from "./line";
 import { getPublic, isPublic, type PublicAnswer } from "./publicHttp";
+import { limitTiff } from "./tiffLimits";
 
 /** The official drawing of a local plan: a GeoTIFF that the municipality has to enter in the national register. */
 export interface PlanDrawing {
@@ -66,11 +68,21 @@ function drawLine(rgb: Uint8Array, width: number, height: number, [ax, ay]: Poin
   }
 }
 
+/** Tiles of a drawing are small, so they are asked for together: about 15 requests for a plot instead of 250. */
+const BLOCKS = { blockSize: 65_536, cacheSize: 400 };
+/** Whole cuts wait here, so that the time limit counts only the work. */
+const inLine = line(2, 4, 40);
+
 /** Reads only the parts of the drawing around the plot, because whole drawings take up to several hundred megabytes. Null when the plot is not on this sheet. */
 export async function cutDrawing(drawing: PlanDrawing, plot: Polygon, plotCrs: SurveyCrs, views: { margin: number; outlined: boolean }[], get = getPublic): Promise<DrawingCut[] | null> {
   if (!isPublic(new URL(drawing.url))) throw new Error(say("adres rysunku planu nie prowadzi do publicznej strony", "the address of the plan's drawing does not lead to a public page"));
+  return inLine(new URL(drawing.url).hostname, () => cut(drawing, plot, plotCrs, views, get));
+}
+
+async function cut(drawing: PlanDrawing, plot: Polygon, plotCrs: SurveyCrs, views: { margin: number; outlined: boolean }[], get: typeof getPublic): Promise<DrawingCut[] | null> {
+  await limitTiff();
   const signal = AbortSignal.timeout(TIMEOUT_MS);
-  const file = await fromCustomClient(new PublicClient(drawing.url, get), { allowFullFile: false }, signal);
+  const file = await fromCustomClient(new PublicClient(drawing.url, get), { allowFullFile: false, ...BLOCKS }, signal);
   const image = await file.getImage();
   const own = projectPolygon(plot, plotCrs, drawing.crs);
   const [left, bottom, right, top] = image.getBoundingBox() as [number, number, number, number];

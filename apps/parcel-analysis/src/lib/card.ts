@@ -96,6 +96,9 @@ function slopeOf(heights: ParcelSources["heights"]): ParcelCard["terrain"] {
   };
 }
 
+/** Percent of the plot from which one zone counts as the only one. A model does not see the rest exactly. */
+const WHOLE = 95;
+
 export function buildCard(sources: ParcelSources, fromFixture: boolean, reading: PlanReading | null = null): ParcelCard {
   const b = bounds(sources.polygon[0]!);
   const origin: Point = [Math.floor(b.minX), Math.floor(b.minY)];
@@ -126,8 +129,10 @@ export function buildCard(sources: ParcelSources, fromFixture: boolean, reading:
   const zoneList = [...zones.values()].sort((x, y) => y.share - x.share);
   const mainZone = zoneList.find((z) => !z.road);
 
-  const read = !mainZone && act && reading?.plan === act.id ? reading : null;
-  const zoneRead = read?.zones.toSorted((x, y) => y.share - x.share).find((z) => !ROAD_ZONE.test(z.symbol))?.symbol;
+  const read = !mainZone && act && reading?.plan === act.id && (!reading.drawing || !act.drawings || act.drawings.some((d) => d.url === reading.drawing)) ? reading : null;
+  const mainRead = read?.zones.toSorted((x, y) => y.share - x.share).find((z) => !ROAD_ZONE.test(z.symbol));
+  const zoneRead = mainRead?.symbol;
+  const zoneShare = mainRead && mainRead.share < WHOLE ? mainRead.share : undefined;
   const buildingLines = [...sources.buildingLines.filter((l) => l.plan === planNumber), ...(read?.lines ?? []).map((l) => ({ plan: planNumber!, points: l.points, read: true }))]
     .map((l) => ({ plan: l.plan, ...("read" in l && { read: true }), points: l.points.map(([x, y]) => [x - origin[0], y - origin[1]] as Point) }));
   const { uncut } = cutByLines(mainZone ? zoneList.filter((z) => !z.road).flatMap((z) => z.polygons) : [polygon], buildingLines.map((l) => l.points));
@@ -154,7 +159,8 @@ export function buildCard(sources: ParcelSources, fromFixture: boolean, reading:
     gap("roads-not-listed", roadFound ? "Droga rozpoznana po osi ulicy" : "Nie wiadomo, gdzie jest droga", say(`Ten powiat nie podaje w rejestrze krajowym, które działki są drogami. ${roadFound ? "Drogę wskazuje przebieg ulicy z rejestru adresów. Porównaj ją ze zdjęciem." : "Wskaż zjazd na rysunku w zakładce „Zamierzenie”."}`, `This county does not say in the national register which plots are roads. ${roadFound ? "The road comes from the line of the street in the address register. Compare it with the photo." : "Point to the access on the drawing in the “Brief” tab."}`));
   if (unavailable.includes("localPlans"))
     gap("plans-not-listed", "Plan miejscowy do sprawdzenia w gminie", say("Ta gmina nie wpisała do rejestru krajowego żadnego planu, więc nie wiadomo, czy jakiś tu obowiązuje.", "This municipality has entered no plan in the national register, so it is not known whether one is in force here."));
-  const hasDrawing = act?.drawings === undefined || act.drawings.length > 0;
+  const hasDrawing = act?.drawings ? act.drawings.length > 0 : !fromFixture;
+  if (zoneShare !== undefined) gap("mixed-zones", "Działka leży w kilku strefach planu", say(`Strefa ${zoneRead} obejmuje według odczytu ${Math.round(zoneShare)}% działki. Granic stref na działce nie znamy, więc limity i obszar zabudowy trzeba sprawdzić na rysunku planu.`, `By the reading, zone ${zoneRead} covers ${Math.round(zoneShare)}% of the plot. The boundaries of the zones on the plot are not known, so the limits and the area for building have to be checked on the drawing of the plan.`));
   if (read?.zones.length) {
     const shares = read.zones.map((z) => `${z.symbol} (${Math.round(z.share)}%)`).join(", ");
     gap("read-from-drawing", "Strefa i linie zabudowy odczytane z rysunku planu", say(`Odczytał je model: ${shares}, linie zabudowy: ${read.lines.length}. ${read.inResolution ? "Symbol jest w uchwale." : "Uchwała to skan, więc symbolu nie dało się w niej sprawdzić."} Włącz na rysunku warstwę „Rysunek planu” i porównaj.`, `The model read them: ${shares}, building lines: ${read.lines.length}. ${read.inResolution ? "The symbol is in the resolution." : "The resolution is a scan, so the symbol could not be looked up in it."} Turn on the layer “Drawing of the plan” and compare.`));
@@ -184,7 +190,7 @@ export function buildCard(sources: ParcelSources, fromFixture: boolean, reading:
     neighbours: sources.neighbours.map((n) => ({ id: n.id, polygon: local(n.polygon) })),
     buildings, landUse: [...landUse].map(([code, share]) => ({ code, share })).sort((x, y) => y.share - x.share),
     zones: zoneList, buildingLines, openLine: uncut > 0, ...(lines.length > 0 && { readLines: { lines, open: gaps.find((g) => g.id === "open-line") ?? null } }), failed: [...failed],
-    localPlan: act ? { plan: planNumber!, zone: mainZone?.symbol ?? zoneRead ?? "", title: act.title, documentUrl: act.documentUrl, ...(!mainZone && { zoneByUser: true, zoneRead, drawing: hasDrawing }) } : null,
+    localPlan: act ? { plan: planNumber!, zone: mainZone?.symbol ?? zoneRead ?? "", title: act.title, documentUrl: act.documentUrl, ...(!mainZone && { zoneByUser: true, zoneRead, ...(zoneShare !== undefined && { zoneShare }), drawing: hasDrawing }) } : null,
     drafts, generalPlan: sources.generalPlan, terrain: slopeOf(sources.heights), gaps,
   };
 }

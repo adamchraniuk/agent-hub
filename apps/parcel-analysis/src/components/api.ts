@@ -50,7 +50,7 @@ export const api = {
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
   },
-  zoning: (id: string) => send<Project>("POST", "zoning", { id }),
+  zoning: (id: string, again: boolean) => send<Project>("POST", "zoning", { id, again }),
   pictures: (names: string[]) => send<PlantPictures>("POST", "plant-pictures", { names }),
   suggest: (id: string) => send<Project>("POST", "suggest", { id }),
   layouts: (id: string) => send<Project & { notice: string }>("POST", "layouts", { id }),

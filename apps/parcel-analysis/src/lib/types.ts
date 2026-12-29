@@ -7,6 +7,8 @@ import type { PlanDrawing } from "./sources/planDrawing";
 export interface PlanReading {
   /** Id of the plan. */
   plan: string;
+  /** Address of the drawing that was read. */
+  drawing?: string;
   zones: { symbol: string; share: number }[];
   lines: { obligatory: boolean; points: Point[] }[];
   /** False when the resolution is a scan, so the symbol could not be looked up in it. */
@@ -83,7 +85,7 @@ export interface ParcelCard {
   openLine: boolean;
   /** Sources without an answer. Rules that need them cannot pass. */
   failed: SourceName[];
-  localPlan: { plan: string; zone: string; title: string; documentUrl: string | null; zoneByUser?: boolean; /** Read by the model from the drawing. */ zoneRead?: string; /** The register gives the plan's drawing. */ drawing?: boolean } | null;
+  localPlan: { plan: string; zone: string; title: string; documentUrl: string | null; zoneByUser?: boolean; /** Read by the model from the drawing. */ zoneRead?: string; /** Percent of the plot in that zone, when others take the rest. */ zoneShare?: number; /** The register gives the plan's drawing. */ drawing?: boolean } | null;
   drafts: { title: string; status: string }[];
   generalPlan: GeneralPlanZone | null;
   terrain: { min: number; max: number; slope: number } | null;

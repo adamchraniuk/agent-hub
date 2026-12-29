@@ -108,7 +108,7 @@ A model reads what a message asks for (`COMMAND_MODEL`). Words sent by buttons a
 - Some counties do not publish which plots are roads. Then the app takes the axis of the street from the address register: 14 of 15 plots picked this way were roads, but only 14 of 31 roads were found (6 towns, 2026-12-29). When it finds none, you point to the access.
 - "No local plan" is said only when the municipality has entered plans in the national register. Otherwise the card asks to check with the municipality.
 - The building register can lag behind reality. New houses may be on the photo and not in the data.
-- Resolutions are read only from `https` addresses that end in `.pl`.
+- Resolutions and drawings of plans are read only from public `https` addresses, also after a redirect. A resolution may have 80 MB.
 - A saved layout holds at most 70 elements, 4000 corners, 6000 crossings of their sides and 6000 plants, so that a check takes about a second at most. The agent's layouts are far below this.
 - One person can have six tasks for the agent at once, and twenty people can have tasks at the same time; the next task is refused until one ends. One person has at most four questions to the model at a time and all people together eight; more of them wait, and the chat says so. Short questions, such as reading a message, have four places of their own. `.env.example` lists the settings.
 - One person can have projects of 100 plots (`MAX_PROJECTS`). A plot that you only look at does not count.
@@ -116,7 +116,7 @@ A model reads what a message asks for (`COMMAND_MODEL`). Words sent by buttons a
 - Exemptions that depend on the case are shown as "to verify".
 - Demo parcels use saved data until you refresh them. Other parcels are saved after the first fetch, with the gaps they had. Refresh to try the missing sources again.
 - Terms of use of the city services were not found. Check them before you publish an app that uses them.
-- The resolution text, the parcel geometry, your brief the part of the plan's drawing around the plot (to `DRAWING_MODEL`) and, for a garden, the aerial photo go to the model provider in `MODEL`. A realistic picture sends the 3D view and the list of plants to `IMAGE_MODEL`, without the address. Parcel ids, addresses and coordinates go to the public services, names of garden plants go to Wikimedia Commons and Wikipedia, and the overview map comes from OpenStreetMap.
+- The resolution text, the parcel geometry, your brief, the part of the plan's drawing around the plot (to `DRAWING_MODEL`) and, for a garden, the aerial photo go to the model provider in `MODEL`. A realistic picture sends the 3D view and the list of plants to `IMAGE_MODEL`, without the address. Parcel ids, addresses and coordinates go to the public services, names of garden plants go to Wikimedia Commons and Wikipedia, and the overview map comes from OpenStreetMap.
 - An element that you removed by hand can come back after a new request when the agent gives it another id and names it in the other language.
 - The app listens only on 127.0.0.1.
 
