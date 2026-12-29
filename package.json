@@ -14,7 +14,7 @@
     "eval:hub": "bun evals/hub.ts"
   },
   "dependencies": {
-    "@ai-sdk/anthropic": "4.0.128",
+    "agent-models": "github:adamchraniuk/agent-models#v0.1.0",
     "ai": "7.1.20",
     "bullmq": "6.9.3",
     "ioredis": "5.11.1",

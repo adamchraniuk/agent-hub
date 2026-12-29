@@ -23,7 +23,7 @@ bun run start      # http://127.0.0.1:3040, Ctrl+C stops everything it started
 
 One command starts the queue (Redis), the worker, the hub and the agents from the neighbouring folders that are not running yet. `bun run dev` does the same in development mode, `--no-agents` leaves the agents out. Docker is not needed: the first start builds Redis from source in `node_modules` (needs `make` and a C compiler). `REDIS_URL` points to a Redis of your own. Settings are in `.env.example`.
 
-**It is a local tool without a login.** The router uses the Claude Code login on this computer (`claude-code:haiku`), which counts towards your subscription and is only for your own local work. `ROUTER_MODEL=rules` needs no model. `HUB_MODEL` can give the hub's own answers to another model.
+**It is a local tool without a login.** The router uses the Claude Code login on this computer (`claude-code:haiku`), which counts towards your subscription and is only for your own local work. An API key works too, for example `ROUTER_MODEL=anthropic:<model>`; the setting comes from [agent-models](https://github.com/adamchraniuk/agent-models), which all the agents share. `ROUTER_MODEL=rules` needs no model. `HUB_MODEL` can give the hub's own answers to another model.
 
 ## How a task goes
 
