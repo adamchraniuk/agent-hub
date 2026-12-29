@@ -224,7 +224,7 @@ export async function checkConversation(
             .filter((turn): turn is ToolTurn => succeeded(turn, "requestOrder"))
             .flatMap((turn) => ((turn.input as { lines?: { sku: string }[] })?.lines ?? []).map((line) => line.sku.toUpperCase())),
         );
-        const index = nameIndex(context.world.deps.inventory.list());
+        const index = nameIndex(context.world.deps.inventory.products);
         const offered = [...new Set(answersIn(transcript.slice(sentAt + 1)).flatMap((answer) => namedIn(answer, index)))].filter((sku) => !ordered.has(sku));
         const suggested = new Set(
           transcript

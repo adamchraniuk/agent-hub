@@ -5,6 +5,7 @@ import {
   createMemoryOrderRequests,
   createMemoryOrders,
   createMemorySupply,
+  inMemory,
 } from "../api/src/backoffice/memory.ts";
 import { createMemoryPurchasePatterns } from "../api/src/backoffice/patterns.ts";
 import { parseRefusal } from "../api/src/backoffice/refusal.ts";
@@ -52,14 +53,14 @@ const positional = args.filter((arg, index) => !arg.startsWith("--") && (todayAt
 if (!positional.length || positional[0] === "help") fail(USAGE);
 
 const tools = createTools(
-  {
+  inMemory({
     inventory: createMemoryInventory(PRODUCTS, STOCK),
     customers: createMemoryCustomers(CUSTOMERS),
     orders: createMemoryOrders(ORDERS),
     patterns: createMemoryPurchasePatterns([...ORDERS, ...ORDER_ARCHIVE]),
     supply: createMemorySupply(SUPPLY, SUBSTITUTES),
     orderRequests: createMemoryOrderRequests(),
-  },
+  }),
   undefined,
   todayArg ? new Date(`${todayArg}T12:00:00Z`) : new Date(),
 );

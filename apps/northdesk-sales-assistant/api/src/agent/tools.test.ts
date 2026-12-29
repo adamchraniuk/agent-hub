@@ -7,6 +7,8 @@ import {
   createMemoryOrderRequests,
   createMemoryOrders,
   createMemorySupply,
+  inMemory,
+  inventoryInMemory,
 } from "../backoffice/memory.ts";
 import type { CartridgeHint } from "../backoffice/compatibility.ts";
 import { checkAvailability as assessAvailability } from "../backoffice/availability.ts";
@@ -127,7 +129,13 @@ describe("findProducts", () => {
     const limits: number[] = [];
     const { tools } = setup({
       ...deps,
-      inventory: { ...deps.inventory, search: (query, limit) => (limits.push(limit), deps.inventory.search(query, limit)) },
+      inventory: {
+        ...deps.inventory,
+        stock: async () => {
+          const stock = await deps.inventory.stock();
+          return { ...stock, search: (query, limit) => (limits.push(limit), stock.search(query, limit)) };
+        },
+      },
     });
     await run(tools, "findProducts", { query: "papier" });
     expect(limits).toEqual([5]);
@@ -137,14 +145,14 @@ describe("findProducts", () => {
 describe("findCompatible", () => {
   function realTools(cartridgeHint?: CartridgeHint) {
     return createTools(
-      {
+      inMemory({
         inventory: createMemoryInventory(PRODUCTS, STOCK),
         customers: createMemoryCustomers(CUSTOMERS),
         orders: createMemoryOrders(ORDERS),
         patterns: createMemoryPurchasePatterns([...ORDERS, ...ORDER_ARCHIVE]),
         supply: createMemorySupply(SUPPLY, SUBSTITUTES),
         orderRequests: createMemoryOrderRequests(),
-      },
+      }),
       undefined,
       new Date("2026-12-17T10:00:00Z"),
       { cartridgeHint },
@@ -262,14 +270,14 @@ describe("topping up and restocking", () => {
   const PAPER = [{ sku: "PAP-A3-080", quantity: 2 }];
 
   function realTools() {
-    const deps: AgentDeps = {
+    const deps: AgentDeps = inMemory({
       inventory: createMemoryInventory(PRODUCTS, STOCK),
       customers: createMemoryCustomers(CUSTOMERS),
       orders: createMemoryOrders(ORDERS),
       patterns: createMemoryPurchasePatterns([...ORDERS, ...ORDER_ARCHIVE]),
       supply: createMemorySupply(SUPPLY, SUBSTITUTES),
       orderRequests: createMemoryOrderRequests(),
-    };
+    });
     return { deps, tools: createTools(deps, undefined, ON) };
   }
 
@@ -351,7 +359,7 @@ describe("topping up and restocking", () => {
   test("staples come as a general pairing only for a customer who bought a stapler of ours that takes them", async () => {
     // Staples are short today; with some on the shelf, the paper buyers' pairing with them shows.
     const stock = STOCK.map((record) => (record.sku === "DSK-STA-246" ? { ...record, onHand: 100, reserved: 0 } : record));
-    const deps: AgentDeps = { ...realTools().deps, inventory: createMemoryInventory(PRODUCTS, stock) };
+    const deps: AgentDeps = { ...realTools().deps, inventory: inventoryInMemory(createMemoryInventory(PRODUCTS, stock)) };
     const tools = createTools(deps, undefined, ON);
     const skus = async (input: AgentTools["suggestAddOns"]["input"]) =>
       (await run(tools, "suggestAddOns", input)).suggestions.map((item) => `${item.product.sku}:${item.reason}`);
@@ -398,7 +406,7 @@ describe("topping up and restocking", () => {
     expect(packed.request.relatedOrderId).toBe("ORD-10122");
     expect(new Set([plain.request.id, topUp.request.id, packed.request.id]).size).toBe(3);
     expect((await run(tools, "requestOrder", { delivery: DELIVERY, ...OWNER, lines: PAPER, relatedOrderId: "ORD-10123" })).request.id).toBe(topUp.request.id);
-    expect(deps.orderRequests.list()).toHaveLength(3);
+    expect(await deps.orderRequests.list()).toHaveLength(3);
   });
 
   test("a top-up of a shipped, cancelled, unknown or another customer's order is refused", async () => {
@@ -415,7 +423,7 @@ describe("topping up and restocking", () => {
     expect(await topUp("ORD-10112")).toEqual(missing);
     expect(await topUp("ORD-99999")).toEqual(missing);
     expect(await topUp("ORD-10123", { ...OWNER, proof: "PL 1234567890" })).toEqual(CONTACT_EMAIL_REQUIRED);
-    expect(deps.orderRequests.list()).toEqual([]);
+    expect(await deps.orderRequests.list()).toEqual([]);
   });
 
   test("past orders come with the customer's own open requests only", async () => {
@@ -425,7 +433,7 @@ describe("topping up and restocking", () => {
     await run(tools, "cancelOrderRequest", { requestId: withdrawn.request.id, proof: OWNER.proof });
     await run(tools, "requestOrder", { delivery: DELIVERY, ...BALTIC, lines: PAPER });
     const decided = await run(tools, "requestOrder", { delivery: DELIVERY, ...OWNER, lines: [{ sku: "PAP-A3-080", quantity: 3 }] });
-    deps.orderRequests.decide(decided.request.id, "accepted", ON);
+    await deps.orderRequests.decide(decided.request.id, "accepted", ON);
 
     const { openRequests, orders } = await run(tools, "getRecentOrders", OWNER);
     expect(openRequests).toEqual([mine.request]);
@@ -693,7 +701,7 @@ describe("suggestAddOns", () => {
 describe("requestOrder", () => {
   test("creates one open request, split into stock and supply, and changes no stock", async () => {
     const { tools, deps } = setup();
-    const before = deps.inventory.list();
+    const before = (await deps.inventory.stock()).list();
 
     const { request } = await run(tools, "requestOrder", {
       delivery: DELIVERY,
@@ -741,9 +749,9 @@ describe("requestOrder", () => {
       status: "open",
       createdAt: "2026-12-15T09:30:00.000Z",
     });
-    expect(deps.orderRequests.list()).toHaveLength(1);
-    expect(deps.inventory.list()).toEqual(before);
-    expect(deps.inventory.listRequests()).toEqual([]);
+    expect(await deps.orderRequests.list()).toHaveLength(1);
+    expect((await deps.inventory.stock()).list()).toEqual(before);
+    expect(await deps.inventory.listRequests()).toEqual([]);
   });
 
   test("an identical open request is returned instead of a second one", async () => {
@@ -763,7 +771,7 @@ describe("requestOrder", () => {
 
     expect(again.request).toEqual(first.request);
     expect(changed.request.id).toBe("OR-AAAAAB");
-    expect(deps.orderRequests.list()).toHaveLength(2);
+    expect(await deps.orderRequests.list()).toHaveLength(2);
   });
 
   test("refuses a proof that is not an e-mail address, and an e-mail that is neither registered nor confirmed", async () => {
@@ -782,7 +790,7 @@ describe("requestOrder", () => {
     }
     expect(traces.every((trace) => !trace.ok)).toBe(true);
     expect(traces).toHaveLength(9);
-    expect(deps.orderRequests.list()).toEqual([]);
+    expect(await deps.orderRequests.list()).toEqual([]);
   });
 
   test("refuses unknown SKUs and quantities that cannot be supplied", async () => {
@@ -793,7 +801,7 @@ describe("requestOrder", () => {
       code: "cannot_supply",
       message: "Długopis, niebieski: możemy dostarczyć najwyżej 25 (pudełko (50 szt.)); reszty nie da się zamówić u dostawcy.",
     });
-    expect(deps.orderRequests.list()).toEqual([]);
+    expect(await deps.orderRequests.list()).toEqual([]);
   });
 });
 
@@ -820,15 +828,15 @@ describe("requestOrder from someone without the registered e-mail", () => {
     const addOns = await run(tools, "suggestAddOns", { skus: ["PAP-A3-080"], customerId: "CUS-0003", proof: GUEST, afterRequestId: sent.request.id });
     expect(addOns).toMatchObject({ context: "product", customerHistory: "proof_rejected" });
     expect(addOns.customer).toBeUndefined();
-    expect(deps.customers.list()).toHaveLength(3);
-    expect(deps.orderRequests.list()).toHaveLength(1);
+    expect(await deps.customers.list()).toHaveLength(3);
+    expect(await deps.orderRequests.list()).toHaveLength(1);
   });
 
   test("a top-up of an earlier order needs the registered e-mail, a confirmation is not enough", async () => {
     const { tools, deps } = setup();
     const input = { delivery: DELIVERY, customerId: "CUS-0001", customerConfirmed: true, proof: GUEST, lines: LINES, relatedOrderId: "ORD-0012" };
     expect(await refusal(run(tools, "requestOrder", input))).toEqual(PROOF_REQUIRED);
-    expect(deps.orderRequests.list()).toEqual([]);
+    expect(await deps.orderRequests.list()).toEqual([]);
   });
 
   test("gives exactly one of an account and a new customer", async () => {
@@ -856,7 +864,7 @@ describe("requestOrder from someone without the registered e-mail", () => {
       verification: "new_customer",
       status: "open",
     });
-    expect(deps.customers.get("cus-0004")).toEqual({
+    expect(await deps.customers.get("cus-0004")).toEqual({
       ...ref,
       taxId: "5261040828",
       contact: { name: "Jan Nowak", email: GUEST, phone: "+48 600 100 200" },
@@ -874,7 +882,7 @@ describe("requestOrder from someone without the registered e-mail", () => {
     expect(sent.request.receipt).toBeUndefined();
     const retried = await run(tools, "requestOrder", { delivery: DELIVERY, newCustomer: NEW_CUSTOMER, proof: GUEST, lines: LINES });
     expect(retried).toEqual({ request: sent.request });
-    expect(deps.customers.list()).toHaveLength(4);
+    expect(await deps.customers.list()).toHaveLength(4);
   });
 
   test("without a phone the account has an empty one and the request none", async () => {
@@ -882,7 +890,7 @@ describe("requestOrder from someone without the registered e-mail", () => {
     const { phone: _, ...withoutPhone } = NEW_CUSTOMER;
     const { request } = await run(tools, "requestOrder", { delivery: DELIVERY, newCustomer: withoutPhone, proof: GUEST, lines: LINES });
     expect(request.contact).toEqual({ name: "Jan Nowak", email: GUEST });
-    expect(deps.customers.get("CUS-0004")?.contact.phone).toBe("");
+    expect((await deps.customers.get("CUS-0004"))?.contact.phone).toBe("");
   });
 
   test("the tax id of an account sends to it only with its registered e-mail; otherwise nothing is created", async () => {
@@ -901,8 +909,8 @@ describe("requestOrder from someone without the registered e-mail", () => {
     expect(await refusal(run(tools, "requestOrder", { delivery: DELIVERY, newCustomer: known, proof: PROOF_0002, lines: LINES }))).toEqual(ACCOUNT_EXISTS);
     // A new tax id with the e-mail registered on another account.
     expect(await refusal(run(tools, "requestOrder", { delivery: DELIVERY, newCustomer: NEW_CUSTOMER, proof: PROOF_0002, lines: LINES }))).toEqual(ACCOUNT_EXISTS);
-    expect(deps.customers.list()).toHaveLength(3);
-    expect(deps.orderRequests.list()).toHaveLength(1);
+    expect(await deps.customers.list()).toHaveLength(3);
+    expect(await deps.orderRequests.list()).toHaveLength(1);
   });
 
   test("a new customer without a NIP gets an account without one, and every request under it is for a receipt", async () => {
@@ -912,7 +920,7 @@ describe("requestOrder from someone without the registered e-mail", () => {
 
     expect(sent.createdCustomer?.id).toBe("CUS-0004");
     expect(sent.request).toMatchObject({ verification: "new_customer", receipt: true });
-    expect(deps.customers.get("CUS-0004")?.taxId).toBe("");
+    expect((await deps.customers.get("CUS-0004"))?.taxId).toBe("");
     expect(await run(tools, "requestOrder", { delivery: DELIVERY, newCustomer: withoutTaxId, proof: GUEST, lines: LINES })).toEqual({ request: sent.request });
 
     const later = await run(tools, "requestOrder", { delivery: DELIVERY, customerId: "CUS-0004", proof: GUEST, lines: [{ sku: "WRI-BP-BLU", quantity: 1 }] });
@@ -922,7 +930,7 @@ describe("requestOrder from someone without the registered e-mail", () => {
 
     const registered = await run(tools, "requestOrder", { delivery: DELIVERY, customerId: "CUS-0001", proof: PROOF_0001, lines: LINES });
     expect(registered.request.receipt).toBeUndefined();
-    expect(deps.orderRequests.list().filter((request) => request.receipt).map((request) => request.customer.id)).toEqual(["CUS-0004", "CUS-0004"]);
+    expect((await deps.orderRequests.list()).filter((request) => request.receipt).map((request) => request.customer.id)).toEqual(["CUS-0004", "CUS-0004"]);
   });
 
   test("an empty tax id matches no account", async () => {
@@ -941,7 +949,7 @@ describe("requestOrder from someone without the registered e-mail", () => {
     }
     expect(await run(tools, "identifyCustomer", { company: "Lipowa Studio", taxId: "PL" })).toEqual({ status: "not_found" });
     for (const query of ["", "PL", "0000000000", "5261040828"]) {
-      expect(deps.customers.search(query, 10).map((customer) => customer.id).filter((id) => id === "CUS-0004" || id === "CUS-0005")).toEqual([]);
+      expect((await deps.customers.search(query, 10)).map((customer) => customer.id).filter((id) => id === "CUS-0004" || id === "CUS-0005")).toEqual([]);
     }
   });
 
@@ -956,7 +964,7 @@ describe("requestOrder from someone without the registered e-mail", () => {
     expect(await refusal(run(tools, "requestOrder", { delivery: DELIVERY, newCustomer: NEW_CUSTOMER, proof: "Jan Nowak", lines: LINES }))).toEqual(
       CONTACT_EMAIL_REQUIRED,
     );
-    expect(deps.customers.list()).toHaveLength(3);
+    expect(await deps.customers.list()).toHaveLength(3);
   });
 
   test("a request that is refused leaves no account behind", async () => {
@@ -966,8 +974,8 @@ describe("requestOrder from someone without the registered e-mail", () => {
     expect(await send({ lines: [{ sku: "NOPE-1", quantity: 1 }] })).toMatchObject({ code: "unknown_product" });
     expect(await send({ lines: [{ sku: "WRI-BP-BLU", quantity: 26 }] })).toMatchObject({ code: "cannot_supply" });
     expect(await send({ relatedOrderId: "ORD-0012" })).toEqual(PROOF_REQUIRED);
-    expect(deps.customers.list()).toHaveLength(3);
-    expect(deps.orderRequests.list()).toEqual([]);
+    expect(await deps.customers.list()).toHaveLength(3);
+    expect(await deps.orderRequests.list()).toEqual([]);
   });
 
   test("the e-mail a request was sent with may add to it and withdraw it, as may the account's registered one", async () => {
@@ -985,7 +993,7 @@ describe("requestOrder from someone without the registered e-mail", () => {
       expect(await refusal(run(tools, "cancelOrderRequest", { requestId: request.id, proof }))).toEqual(REQUEST_PROOF_REQUIRED);
     }
     expect((await run(tools, "cancelOrderRequest", { requestId: request.id, proof: GUEST })).request.status).toBe("cancelled");
-    expect(deps.orderRequests.list()[0]?.lines).toHaveLength(3);
+    expect((await deps.orderRequests.list())[0]?.lines).toHaveLength(3);
   });
 });
 
@@ -998,7 +1006,7 @@ describe("delivery to the account's address", () => {
     const { tools, deps } = setup();
     const { request } = await run(tools, "requestOrder", { customerId: "CUS-0001", proof: PROOF_0001, lines: LINES, delivery: { accountAddress: true } });
     expect(request).toMatchObject({ delivery: FULL, deliveryFromAccount: true, verification: "registered_email" });
-    expect(deps.orderRequests.list()[0]).toMatchObject({ delivery: FULL, deliveryFromAccount: true });
+    expect((await deps.orderRequests.list())[0]).toMatchObject({ delivery: FULL, deliveryFromAccount: true });
     expect((await run(tools, "getRecentOrders", { customerId: "CUS-0001", proof: PROOF_0001 })).openRequests[0]?.delivery).toEqual(FULL);
   });
 
@@ -1014,7 +1022,7 @@ describe("delivery to the account's address", () => {
     const { request } = await run(tools, "requestOrder", input);
     const shown = { recipient: "Jan Nowak", street: "", postalCode: "", city: "Gdańsk", phone: "600 100 200" };
     expect(request).toMatchObject({ delivery: shown, deliveryFromAccount: true, verification: "customer_confirmed" });
-    expect(deps.orderRequests.list()[0]?.delivery).toEqual({ ...FULL, recipient: "Jan Nowak", phone: "600 100 200" });
+    expect((await deps.orderRequests.list())[0]?.delivery).toEqual({ ...FULL, recipient: "Jan Nowak", phone: "600 100 200" });
 
     const amended = await run(tools, "amendOrderRequest", { requestId: request.id, proof: GUEST, lines: [{ sku: "WRI-BP-BLU", quantity: 1 }] });
     expect(amended.request.delivery).toEqual(shown);
@@ -1035,8 +1043,8 @@ describe("delivery to the account's address", () => {
     expect(await refusal(run(tools, "requestOrder", { customerId: "CUS-0002", proof: PROOF_0002, lines: LINES, delivery: { accountAddress: true } }))).toEqual(
       missing,
     );
-    expect(deps.orderRequests.list()).toEqual([]);
-    expect(deps.customers.list()).toHaveLength(3);
+    expect(await deps.orderRequests.list()).toEqual([]);
+    expect(await deps.customers.list()).toHaveLength(3);
   });
 
   test("a typed address given later replaces the account's and clears the mark", async () => {
@@ -1073,8 +1081,8 @@ describe("delivery address and receipt", () => {
     }
     const newCustomer = { company: "Lipowa Studio", city: "Kraków", contactName: "Jan Nowak" };
     await refusal(send(tools, { customerId: undefined, newCustomer, proof: "jan.nowak@example.com", delivery: { ...DELIVERY, postalCode: "1" } }));
-    expect(deps.orderRequests.list()).toEqual([]);
-    expect(deps.customers.list()).toHaveLength(3);
+    expect(await deps.orderRequests.list()).toEqual([]);
+    expect(await deps.customers.list()).toHaveLength(3);
   });
 
   test("the same lines to another address are another request; to the same address, written differently, the same one", async () => {
@@ -1084,7 +1092,7 @@ describe("delivery address and receipt", () => {
     const elsewhere = await send(tools, { delivery: { ...DELIVERY, street: "ul. Lipowa 14" } });
     expect(again.request.id).toBe(first.request.id);
     expect(elsewhere.request.id).not.toBe(first.request.id);
-    expect(deps.orderRequests.list()).toHaveLength(2);
+    expect(await deps.orderRequests.list()).toHaveLength(2);
   });
 
   test("an account with a NIP gets a receipt only when the customer asks for one", async () => {
@@ -1113,7 +1121,7 @@ describe("delivery address and receipt", () => {
 
     const both = await run(tools, "amendOrderRequest", { requestId: request.id, proof: PROOF_0001, lines: [{ sku: "WRI-BP-BLU", quantity: 1 }], delivery: DELIVERY });
     expect(both.request).toMatchObject({ delivery: DELIVERY, lines: [{ sku: "PAP-A3-080" }, { sku: "WRI-BP-BLU" }] });
-    expect(deps.orderRequests.list()).toHaveLength(1);
+    expect(await deps.orderRequests.list()).toHaveLength(1);
   });
 
   test("adding lines alone leaves the address and deliveryChangedAt alone", async () => {
@@ -1172,8 +1180,8 @@ describe("amendOrderRequest", () => {
       deliveryDate: "2026-12-28",
       amendedAt: "2026-12-15T09:30:00.000Z",
     });
-    expect(deps.orderRequests.list()).toEqual([amended]);
-    expect(deps.inventory.listRequests()).toEqual([]);
+    expect(await deps.orderRequests.list()).toEqual([amended]);
+    expect(await deps.inventory.listRequests()).toEqual([]);
   });
 
   test("lines added in one call share one addedAt, equal to the request's amendedAt", async () => {
@@ -1234,7 +1242,7 @@ describe("amendOrderRequest", () => {
         ],
       }),
     ).toMatchObject({ code: "invalid_request" });
-    expect(deps.orderRequests.list()).toEqual([request]);
+    expect(await deps.orderRequests.list()).toEqual([request]);
   });
 
   test("refuses a request staff decided or the customer withdrew", async () => {
@@ -1246,14 +1254,14 @@ describe("amendOrderRequest", () => {
     ] as const;
     for (const [status, message] of cases) {
       const { tools, deps, request } = await sent();
-      if (status === "cancelled") deps.orderRequests.cancel(request.id, new Date());
-      else deps.orderRequests.decide(request.id, status, new Date());
+      if (status === "cancelled") await deps.orderRequests.cancel(request.id, new Date());
+      else await deps.orderRequests.decide(request.id, status, new Date());
       expect(await refusal(run(tools, "amendOrderRequest", { requestId: request.id, proof: PROOF_0003, lines }))).toEqual({
         code: "invalid_request",
         message,
       });
-      expect(deps.orderRequests.list()[0]).toMatchObject({ status, lines: request.lines });
-      expect(deps.orderRequests.list()[0]?.amendedAt).toBeUndefined();
+      expect((await deps.orderRequests.list())[0]).toMatchObject({ status, lines: request.lines });
+      expect((await deps.orderRequests.list())[0]?.amendedAt).toBeUndefined();
     }
   });
 
@@ -1286,7 +1294,7 @@ describe("cancelOrderRequest", () => {
     const { tools, deps, request } = await sent();
     const { request: cancelled } = await run(tools, "cancelOrderRequest", { requestId: "or-aaaaaa", proof: "office@cus-0003.example.com" });
     expect(cancelled).toEqual({ ...request, status: "cancelled", decidedAt: "2026-12-15T09:30:00.000Z" });
-    expect(deps.orderRequests.list()[0]?.status).toBe("cancelled");
+    expect((await deps.orderRequests.list())[0]?.status).toBe("cancelled");
 
     const again = await run(tools, "requestOrder", { delivery: DELIVERY, customerId: "CUS-0003", proof: PROOF_0003, lines: [{ sku: "PAP-A3-080", quantity: 2 }] });
     expect(again.request.id).toBe("OR-AAAAAB");
@@ -1299,9 +1307,9 @@ describe("cancelOrderRequest", () => {
       code: "not_found",
       message: "Nie znaleźliśmy prośby o zamówienie o tym numerze.",
     });
-    deps.orderRequests.decide("OR-AAAAAA", "accepted", new Date());
+    await deps.orderRequests.decide("OR-AAAAAA", "accepted", new Date());
     expect((await refusal(run(tools, "cancelOrderRequest", { requestId: "OR-AAAAAA", proof: PROOF_0003 })))?.code).toBe("invalid_request");
-    expect(deps.orderRequests.list()[0]?.status).toBe("accepted");
+    expect((await deps.orderRequests.list())[0]?.status).toBe("accepted");
   });
 
   test("needs a proof", async () => {
@@ -1342,14 +1350,14 @@ describe("nothing a chat tool returns carries warehouse internals or customer se
   const FORBIDDEN_KEYS = new Set(["onHand", "reserved", "shortfall", "lastCountedAt", "taxId", "email", "phone", "contact", "address"]);
 
   function realDeps(): AgentDeps {
-    return {
+    return inMemory({
       inventory: createMemoryInventory(PRODUCTS, STOCK),
       customers: createMemoryCustomers(CUSTOMERS),
       orders: createMemoryOrders(ORDERS),
       patterns: createMemoryPurchasePatterns([...ORDERS, ...ORDER_ARCHIVE]),
       supply: createMemorySupply(SUPPLY, SUBSTITUTES),
       orderRequests: createMemoryOrderRequests(),
-    };
+    });
   }
 
   function keysOf(value: unknown, found = new Set<string>()): Set<string> {

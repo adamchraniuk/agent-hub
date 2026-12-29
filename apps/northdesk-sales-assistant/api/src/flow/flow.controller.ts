@@ -23,8 +23,8 @@ export class FlowController {
   }
 
   @Get("conversations/:id")
-  replay(@Param("id") id: string) {
-    const conversation = this.quality.getConversation(id);
+  async replay(@Param("id") id: string) {
+    const conversation = await this.quality.getConversation(id);
     if (!conversation) throw new NotFoundException(say(`Nie znaleziono: rozmowa ${id}`, `Not found: conversation ${id}`));
     return replayConversation(conversation);
   }

@@ -22,7 +22,6 @@ import { codeKey, deviceKindOf, devicesNamed, isDeviceWord, isModelLike, sizeCod
 import { companyNamedIn, identifyCustomer, normalizeEmail, normalizeTaxId, proofMatches, sameCompanyName, toCustomerRef } from "../backoffice/identity.ts";
 import {
   draftAmendment,
-  findOpenDuplicate,
   MAX_LINE_QUANTITY,
   normalizeDelivery,
   sameDelivery,
@@ -41,7 +40,7 @@ import {
   forModel,
   suggestAddOnsForModel,
 } from "./modelOutput.ts";
-import type { Customers, Inventory, OrderRequests, Orders, PurchasePatterns, Supply } from "../backoffice/types.ts";
+import type { Customers, Desk, Inventory, OpeningAccount, OrderRequests, Orders, PurchasePatterns, Stock, Supply } from "../backoffice/types.ts";
 
 export type AgentDeps = {
   inventory: Inventory;
@@ -50,6 +49,7 @@ export type AgentDeps = {
   patterns: PurchasePatterns;
   supply: Supply;
   orderRequests: OrderRequests;
+  openingAccount: OpeningAccount;
   /** The device-to-cartridge table; the one in data/compatibility.json when omitted. */
   compatibility?: Compatibility;
 };
@@ -61,7 +61,14 @@ export type ToolOptions = {
 
 export type ToolName = keyof AgentTools;
 
-export type ToolCallTrace = { tool: ToolName; input: unknown; durationMs: number; ok: boolean };
+export type ToolCallTrace = {
+  tool: ToolName;
+  input: unknown;
+  durationMs: number;
+  ok: boolean;
+  /** What went wrong when it was not a refusal; the customer hears only that it did not work. */
+  failure?: unknown;
+};
 
 export type OnToolCall = (trace: ToolCallTrace) => void;
 
@@ -139,16 +146,16 @@ const LABEL_ROLLS = "etykiety w rolce";
 const squash = (text: string) => text.toLowerCase().replace(/[^\p{L}\d]/gu, "");
 
 export function createTools(
-  { inventory, customers, orders, patterns, supply, orderRequests, compatibility = createCompatibility(DEVICES) }: AgentDeps,
+  { inventory, customers, orders, patterns, supply, orderRequests, openingAccount, compatibility = createCompatibility(DEVICES) }: AgentDeps,
   onToolCall?: OnToolCall,
   today = new Date(),
   { cartridgeHint }: ToolOptions = {},
 ) {
   const day = isoDay(today);
 
-  function context(): AvailabilityContext {
+  function contextOf(stock: Stock): AvailabilityContext {
     return {
-      catalogue: inventory.list(),
+      catalogue: stock.list(),
       terms: (code) => supply.terms(code),
       substitutes: (code) => supply.substitutes(code),
       today: day,
@@ -156,18 +163,18 @@ export function createTools(
   }
 
   // One refusal for an unknown account and a wrong proof, so the tools do not tell which accounts exist.
-  function provenCustomer(id: string, given: string): Customer {
-    const customer = customers.get(id);
+  async function provenCustomer(id: string, given: string): Promise<Customer> {
+    const customer = await customers.get(id);
     if (!customer || !proofMatches(customer, given)) throw new Refusal("proof_required", MESSAGES.proofRequired);
     return customer;
   }
 
   // Whoever sent a request may change or withdraw it with the e-mail they sent it with, so a request sent
   // without the registered e-mail stays theirs to manage; the account's owner keeps the same right.
-  function ownRequest(id: string, given: string): { request: OrderRequest; accountProven: boolean } {
-    const request = orderRequests.get(id);
+  async function ownRequest(id: string, given: string): Promise<{ request: OrderRequest; accountProven: boolean }> {
+    const request = await orderRequests.get(id);
     if (!request) throw new Refusal("not_found", MESSAGES.requestNotFound);
-    const account = customers.get(request.customer.id);
+    const account = await customers.get(request.customer.id);
     const email = normalizeEmail(given);
     const sentWith = email.includes("@") && email === normalizeEmail(request.contact.email);
     const accountProven = account !== undefined && proofMatches(account, given);
@@ -198,8 +205,8 @@ export function createTools(
   }
 
   // One refusal for an unknown account and an unconfirmed one, so the tool does not tell which accounts exist.
-  function existingSender(id: string, email: string, confirmed: boolean): Sender {
-    const customer = customers.get(id);
+  async function existingSender(id: string, email: string, confirmed: boolean): Promise<Sender> {
+    const customer = await customers.get(id);
     if (customer && proofMatches(customer, email)) return registered(customer, email);
     if (customer && confirmed) return { customer, contact: { email }, verification: "customer_confirmed" };
     throw new Refusal("confirmation_required", MESSAGES.confirmationRequired);
@@ -209,10 +216,10 @@ export function createTools(
   // whether that company is the customer's. The registered e-mail of the account with that tax id proves it,
   // which also makes a retried call land on the account the first call created; without a tax id the same
   // holds for an account that has none either.
-  function newCustomerSender(input: NewCustomer, email: string): Pending {
+  async function newCustomerSender(accounts: Customers, input: NewCustomer, email: string): Promise<Pending> {
     const taxId = input.taxId === undefined ? "" : normalizeTaxId(input.taxId);
     if (input.taxId !== undefined && !/^\d{10}$/.test(taxId)) throw new Refusal("invalid_request", MESSAGES.invalidTaxId);
-    const all = customers.list();
+    const all = await accounts.list();
     const sameAccount = taxId
       ? all.find((customer) => normalizeTaxId(customer.taxId) === taxId)
       : all.find((customer) => !customer.taxId.trim() && proofMatches(customer, email));
@@ -238,9 +245,9 @@ export function createTools(
     };
   }
 
-  function senderFor({ customerId, customerConfirmed, newCustomer }: AgentTools["requestOrder"]["input"], email: string): Pending {
+  async function senderFor(accounts: Customers, { customerId, customerConfirmed, newCustomer }: AgentTools["requestOrder"]["input"], email: string): Promise<Pending> {
     if (customerId !== undefined && newCustomer === undefined) return existingSender(customerId, email, customerConfirmed === true);
-    if (newCustomer !== undefined && customerId === undefined) return newCustomerSender(newCustomer, email);
+    if (newCustomer !== undefined && customerId === undefined) return newCustomerSender(accounts, newCustomer, email);
     throw new Refusal("invalid_request", MESSAGES.oneAccount);
   }
 
@@ -279,15 +286,15 @@ export function createTools(
   // it is asked for by kind, colour or brand alone: the customer has to name the model, or the code or size
   // printed on what they use now. A SKU, a code, a size or a model in the words already says which one.
   // Returns the kind of device to ask about, or undefined when no question is needed.
-  function deviceNeeded(query: string, result: AvailabilityResult): DeviceKind | undefined {
+  function deviceNeeded(stock: Stock, query: string, result: AvailabilityResult): DeviceKind | undefined {
     const words = fold(query).split(/[^a-z0-9]+/).filter(Boolean);
     if (words.some(isModelLike) || sizeCode(query)) return undefined;
-    if (query.split(/[\s,;]+/).some((token) => token && inventory.get(token))) return undefined;
+    if (query.split(/[\s,;]+/).some((token) => token && stock.get(token))) return undefined;
     if (devicesNamed(query, DEVICES).length) return undefined;
     const compact = codeKey(query);
     const codes = [
       ...DEVICES.flatMap((device) => Object.values(device.cartridges).flat()),
-      ...inventory.list().flatMap((item) => item.fitsDevice?.code ?? []),
+      ...stock.list().flatMap((item) => item.fitsDevice?.code ?? []),
     ];
     if (codes.some((code) => /[A-Z]/.test(codeKey(code)) && compact.includes(codeKey(code)))) return undefined;
 
@@ -298,7 +305,7 @@ export function createTools(
     // "toner hp" lists nothing, because Northdesk sells no HP code, but it is still a question about a toner.
     const withoutBrand = words.filter((word) => !isDeviceWord(word)).join(" ");
     if (!withoutBrand || withoutBrand === words.join(" ")) return undefined;
-    const kind = inventory.resolve(withoutBrand, MATCH_LIMIT);
+    const kind = stock.resolve(withoutBrand, MATCH_LIMIT);
     return kindOf(kind.kind === "found" ? [kind.item] : kind.candidates);
   }
 
@@ -308,14 +315,22 @@ export function createTools(
   ) {
     return async (input: AgentTools[Name]["input"], call?: { messages?: ModelMessage[] }): Promise<AgentTools[Name]["output"]> => {
       const startedAt = performance.now();
-      let ok = false;
+      const trace = (rest: Pick<ToolCallTrace, "ok" | "failure">) =>
+        onToolCall?.({ tool: name, input, durationMs: Math.round(performance.now() - startedAt), ...rest });
+      let output: AgentTools[Name]["output"];
       try {
-        const output = await run(input, call?.messages ?? []);
-        ok = true;
-        return output;
-      } finally {
-        onToolCall?.({ tool: name, input, durationMs: Math.round(performance.now() - startedAt), ok });
+        output = await run(input, call?.messages ?? []);
+      } catch (error) {
+        if (error instanceof Refusal) {
+          trace({ ok: false });
+          throw error;
+        }
+        trace({ ok: false, failure: error });
+        // The chat shows a tool's error as it is, and an error of the database may name its address.
+        throw new Error(say("Nie udało się tego teraz zrobić. Prosimy spróbować ponownie za chwilę.", "This did not work just now. Please try again in a moment."), { cause: error });
       }
+      trace({ ok: true });
+      return output;
     };
   }
 
@@ -324,8 +339,8 @@ export function createTools(
       description:
         "Searches the Northdesk catalogue by Polish or English words or a SKU and returns up to 5 products, best match first, each with its Polish and English name, unit (and pieces per pack) and net and gross unit price in PLN; it gives no quantities, totals or dates. Words for something Northdesk does not sell return no products. Use it only to browse or compare several products. For one named product ('do you have…', 'I need N of…', with or without a quantity) call checkAvailability straight away instead.",
       inputSchema: z.object({ query: text.describe("Product words as the customer wrote them, or a SKU") }),
-      execute: traced("findProducts", ({ query }) => ({
-        matches: inventory.search(query, MATCH_LIMIT).map((item) => toCatalogueItem(item, day)),
+      execute: traced("findProducts", async ({ query }) => ({
+        matches: (await inventory.stock()).search(query, MATCH_LIMIT).map((item) => toCatalogueItem(item, day)),
       })),
     }),
     findCompatible: tool({
@@ -349,7 +364,8 @@ export function createTools(
         kind: z.enum(["toner", "ink", "drum", "staples", "pouches", "binding_combs", "labels"]).optional(),
       }),
       execute: traced("findCompatible", async ({ device, code, cartridgeCode, kind }) => {
-        const sellsRolls = inventory.list().some((item) => item.fitsDevice?.kind === "label_printer");
+        const catalogue = (await inventory.stock()).list();
+        const sellsRolls = catalogue.some((item) => item.fitsDevice?.kind === "label_printer");
         const noRolls = { status: "no_product" as const, deviceKind: "label_printer" as const, cartridgeCodes: [LABEL_ROLLS], notCarried: [LABEL_ROLLS], products: [] };
         if (kind === "labels" && !sellsRolls) return { ...noRolls, ...(device && { device }) };
         if (!device && !code && !cartridgeCode) {
@@ -365,7 +381,7 @@ export function createTools(
         const isModel = device !== undefined && printed !== undefined && !compatibility.kindOfCode(printed) && squash(device).includes(squash(printed));
         const found = await compatibility.find(
           { device, code: isModel ? undefined : printed, kind },
-          { catalogue: inventory.list(), today: day, hint: cartridgeHint },
+          { catalogue, today: day, hint: cartridgeHint },
         );
         // Which label printer it is changes nothing while Northdesk sells no rolls, so the customer is not asked.
         return found.status === "device_unknown" && found.deviceKind === "label_printer" && !sellsRolls ? { ...noRolls, ...(device && { device }) } : found;
@@ -378,9 +394,10 @@ export function createTools(
         product: text.describe("A SKU or the product words, without the quantity"),
         quantity: quantity.optional().describe("How many units (packs, reams, pieces as the product is sold); leave out when unclear"),
       }),
-      execute: traced("checkAvailability", ({ product, quantity }) => {
-        const result = checkAvailability(inventory.resolve(product, MATCH_LIMIT), quantity, context());
-        const needed = deviceNeeded(product, result);
+      execute: traced("checkAvailability", async ({ product, quantity }) => {
+        const stock = await inventory.stock();
+        const result = checkAvailability(stock.resolve(product, MATCH_LIMIT), quantity, contextOf(stock));
+        const needed = deviceNeeded(stock, product, result);
         const deviceKind = needed ?? result.product?.fitsDevice?.kind;
         return { ...result, ...(needed && { needsDevice: true }), ...(deviceKind && { deviceKind }) };
       }),
@@ -396,12 +413,13 @@ export function createTools(
           email: text.optional(),
         })
         .refine((input) => Object.values(input).some(Boolean), "Give at least one identifier"),
-      execute: traced("identifyCustomer", (identifiers, messages) => {
-        const found = identifyCustomer(customers.list(), identifiers);
+      execute: traced("identifyCustomer", async (identifiers, messages) => {
+        const accounts = await customers.list();
+        const found = identifyCustomer(accounts, identifiers);
         if (found.status !== "not_found" || identifiers.company) return found;
         // The model sometimes passes only the e-mail of a customer who also wrote their company's name (SCN-099).
-        const company = companyNamedIn(customerText(messages), customers.list());
-        return company ? identifyCustomer(customers.list(), { ...identifiers, company }) : found;
+        const company = companyNamedIn(customerText(messages), accounts);
+        return company ? identifyCustomer(accounts, { ...identifiers, company }) : found;
       }),
     }),
     getRecentOrders: tool({
@@ -417,18 +435,17 @@ export function createTools(
           .optional()
           .describe(`How many orders to return, ${DEFAULT_ORDER_LIMIT} when omitted`),
       }),
-      execute: traced("getRecentOrders", ({ customerId, proof, limit }) => {
-        const customer = provenCustomer(customerId, proof);
+      execute: traced("getRecentOrders", async ({ customerId, proof, limit }) => {
+        const customer = await provenCustomer(customerId, proof);
+        const stock = await inventory.stock();
         const recent = orders.recent(customer.id, limit ?? DEFAULT_ORDER_LIMIT).map((order) => ({
           ...order,
           lines: order.lines.map((line) => {
-            const namePl = inventory.get(line.sku)?.namePl;
+            const namePl = stock.get(line.sku)?.namePl;
             return namePl ? { ...line, namePl } : line;
           }),
         }));
-        const openRequests = orderRequests
-          .list()
-          .filter((request) => request.status === "open" && request.customer.id === customer.id);
+        const openRequests = (await orderRequests.ofCustomer(customer.id)).filter((request) => request.status === "open");
         return { customer: toCustomerRef(customer), orders: recent, openRequests };
       }),
     }),
@@ -448,12 +465,12 @@ export function createTools(
           .describe("SKUs already offered or declined in this conversation"),
         afterRequestId: requestId.optional().describe("The id of the request requestOrder just sent, when offering add-ons after it"),
       }),
-      execute: traced("suggestAddOns", ({ skus, customerId, proof, exclude, afterRequestId }) => {
-        const account = customerId === undefined ? undefined : customers.get(customerId);
+      execute: traced("suggestAddOns", async ({ skus, customerId, proof, exclude, afterRequestId }) => {
+        const account = customerId === undefined ? undefined : await customers.get(customerId);
         const customer = account && proof !== undefined && proofMatches(account, proof) ? account : undefined;
         // Only the proven customer's own request makes it an after-order offer; any other id is ignored, so the
         // answer says nothing about whose request it is.
-        const request = afterRequestId === undefined || !customer ? undefined : orderRequests.get(afterRequestId);
+        const request = afterRequestId === undefined || !customer ? undefined : await orderRequests.get(afterRequestId);
         const sent = request?.customer.id === customer?.id ? request : undefined;
         if (!skus.length && !sent && !customer) {
           throw new Refusal(
@@ -464,10 +481,11 @@ export function createTools(
             ),
           );
         }
+        const stock = await inventory.stock();
         const basket = [
           ...new Map(
             [...skus, ...(sent?.lines.map((line) => line.sku) ?? [])].map((asked) => {
-              const item = inventory.get(asked);
+              const item = stock.get(asked);
               if (!item) throw new Refusal("unknown_product", MESSAGES.unknownProduct);
               return [item.sku, item] as const;
             }),
@@ -481,7 +499,7 @@ export function createTools(
         const basketKinds = new Set(basket.flatMap((item) => item.fitsDevice?.kind ?? []));
         const ownedSince = isoDay(new Date(today.getTime() - OWNED_EQUIPMENT_DAYS * 86_400_000));
         const ownedEquipment = customer
-          ? patterns.skusBought(customer.id, ownedSince).filter((sku) => inventory.get(sku)?.consumable !== true)
+          ? patterns.skusBought(customer.id, ownedSince).filter((sku) => stock.get(sku)?.consumable !== true)
           : [];
         const found = patterns.addOns(
           basket.map((item) => item.sku),
@@ -489,18 +507,18 @@ export function createTools(
             customerId: customer?.id,
             exclude: [...(exclude ?? []), ...ownedEquipment],
             today: day,
-            reorderable: (sku) => inventory.get(sku)?.consumable === true,
+            reorderable: (sku) => stock.get(sku)?.consumable === true,
             pairable: (sku) => {
               // Staples bought for the customer's own staplers say they have one; a stapler is then no pairing.
               const device = compatibility.ownDevice(sku);
               if (device && basketKinds.has(deviceKindOf(device))) return false;
-              const fits = inventory.get(sku)?.fitsDevice;
+              const fits = stock.get(sku)?.fitsDevice;
               return !fits || ownedDevices.some((owned) => takes(owned, fits));
             },
             fitting: (sku) => {
               const device = compatibility.ownDevice(sku);
               if (!device) return [];
-              return inventory.list().flatMap((item) => (item.fitsDevice && takes(device, item.fitsDevice) ? [item.sku] : []));
+              return stock.list().flatMap((item) => (item.fitsDevice && takes(device, item.fitsDevice) ? [item.sku] : []));
             },
             afterOrder: sent !== undefined,
           },
@@ -513,14 +531,14 @@ export function createTools(
           suggestions: found
             .flatMap(({ sku, share, ...pattern }) => {
               // Archived orders can pair the product with one that has left the catalogue; that one cannot be offered.
-              const item = inventory.get(sku);
+              const item = stock.get(sku);
               if (!item) return [];
               // A device is no use without what it takes, so only its consumable may be offered when it has to be
               // brought in first; then the day it can ship goes with it. Everything else must be on the shelf.
               let shipDate: string | undefined;
               if (item.available <= 0) {
                 if (pattern.reason !== "fits_device") return [];
-                shipDate = assessAvailability(item, 1, context()).orderOption?.expectedDate;
+                shipDate = assessAvailability(item, 1, contextOf(stock)).orderOption?.expectedDate;
                 if (!shipDate) return [];
               }
               return [
@@ -576,43 +594,47 @@ export function createTools(
           .optional()
           .describe("The customer's order already placed (ORD-…) this request should ship with"),
       }),
-      execute: traced("requestOrder", (input) => {
+      execute: traced("requestOrder", async (input) => {
         const email = normalizeEmail(input.proof);
         if (!EMAIL.test(email)) throw new Refusal("proof_required", MESSAGES.contactEmailRequired);
         const fromAccount = "accountAddress" in input.delivery;
         if (fromAccount && input.newCustomer) throw new Refusal("invalid_request", MESSAGES.accountAddressMissing);
-        const pending = senderFor(input, email);
-        let related: Order | undefined;
-        if (input.relatedOrderId !== undefined) {
-          if (!("customer" in pending) || pending.verification !== "registered_email") {
-            throw new Refusal("proof_required", MESSAGES.proofRequired);
+        const stock = await inventory.stock();
+        const send = async (desk: Desk) => {
+          const pending = await senderFor(desk.customers, input, email);
+          let related: Order | undefined;
+          if (input.relatedOrderId !== undefined) {
+            if (!("customer" in pending) || pending.verification !== "registered_email") {
+              throw new Refusal("proof_required", MESSAGES.proofRequired);
+            }
+            related = placedOrder(pending.customer.id, input.relatedOrderId);
           }
-          related = placedOrder(pending.customer.id, input.relatedOrderId);
-        }
-        let address: DeliveryAddress;
-        if (!("accountAddress" in input.delivery)) address = normalizeDelivery(input.delivery);
-        else if ("customer" in pending) address = accountDelivery(pending.customer, input.delivery);
-        else throw new Refusal("invalid_request", MESSAGES.accountAddressMissing);
-        const priced = priceLines(input.lines, inventory, context());
-        const sender: Sender =
-          "customer" in pending
-            ? pending
-            : { customer: customers.add(pending.account), contact: pending.contact, verification: "new_customer" };
-        const draft = {
-          customer: toCustomerRef(sender.customer),
-          contact: sender.contact,
-          verification: sender.verification,
-          delivery: address,
-          ...(fromAccount && { deliveryFromAccount: true as const }),
-          ...((input.receipt === true || !sender.customer.taxId.trim()) && { receipt: true as const }),
-          ...priced,
-          ...(related && { relatedOrderId: related.id }),
+          let address: DeliveryAddress;
+          if (!("accountAddress" in input.delivery)) address = normalizeDelivery(input.delivery);
+          else if ("customer" in pending) address = accountDelivery(pending.customer, input.delivery);
+          else throw new Refusal("invalid_request", MESSAGES.accountAddressMissing);
+          const priced = priceLines(input.lines, stock, contextOf(stock));
+          const sender: Sender =
+            "customer" in pending
+              ? pending
+              : { customer: await desk.customers.add(pending.account), contact: pending.contact, verification: "new_customer" };
+          const draft = {
+            customer: toCustomerRef(sender.customer),
+            contact: sender.contact,
+            verification: sender.verification,
+            delivery: address,
+            ...(fromAccount && { deliveryFromAccount: true as const }),
+            ...((input.receipt === true || !sender.customer.taxId.trim()) && { receipt: true as const }),
+            ...priced,
+            ...(related && { relatedOrderId: related.id }),
+          };
+          const request = await desk.orderRequests.send(draft, today);
+          return {
+            request: forChat(request, sender.verification === "registered_email"),
+            ...("account" in pending && { createdCustomer: toCustomerRef(sender.customer) }),
+          };
         };
-        const open = findOpenDuplicate(orderRequests.list(), draft);
-        return {
-          request: forChat(open ?? orderRequests.add(draft, today), sender.verification === "registered_email"),
-          ...("account" in pending && { createdCustomer: toCustomerRef(sender.customer) }),
-        };
+        return input.newCustomer ? openingAccount(send) : send({ customers, orderRequests });
       }),
     }),
     amendOrderRequest: tool({
@@ -623,19 +645,24 @@ export function createTools(
         lines: orderLines.optional().describe("New products to add; leave out when only the address changes"),
         delivery: delivery.optional().describe("The whole new delivery address; leave out when only lines are added"),
       }),
-      execute: traced("amendOrderRequest", ({ requestId, proof, lines, delivery: newDelivery }) => {
+      execute: traced("amendOrderRequest", async ({ requestId, proof, lines, delivery: newDelivery }) => {
         if (!lines && !newDelivery) throw new Refusal("invalid_request", MESSAGES.amendmentEmpty);
-        const { request, accountProven } = ownRequest(requestId, proof);
+        const { request, accountProven } = await ownRequest(requestId, proof);
         if (request.status !== "open") throw new Refusal("invalid_request", notOpen(request, CHANGE));
         const address = newDelivery && normalizeDelivery(newDelivery);
-        if (address && !lines && sameDelivery(address, request.delivery)) throw new Refusal("invalid_request", MESSAGES.sameDelivery);
-        const amendment = {
-          ...(lines && draftAmendment(request, lines, inventory, context(), today)),
-          ...(address && !sameDelivery(address, request.delivery) && { delivery: address }),
-        };
-        const result = orderRequests.amend(request.id, amendment, today);
-        if (!result.ok) throw new Refusal("invalid_request", notOpen(request, CHANGE));
-        return { request: forChat(result.request, accountProven), previousExpectedDate: request.expectedDate };
+        const stock = await inventory.stock();
+        let previousExpectedDate = request.expectedDate;
+        const result = await orderRequests.amend(request.id, (current) => {
+          const sameAddress = address !== undefined && sameDelivery(address, current.delivery);
+          if (sameAddress && !lines) throw new Refusal("invalid_request", MESSAGES.sameDelivery);
+          previousExpectedDate = current.expectedDate;
+          return {
+            ...(lines && draftAmendment(current, lines, stock, contextOf(stock), today)),
+            ...(address && !sameAddress && { delivery: address }),
+          };
+        }, today);
+        if (!result.ok) throw new Refusal("invalid_request", notOpen((await orderRequests.get(request.id)) ?? request, CHANGE));
+        return { request: forChat(result.request, accountProven), previousExpectedDate };
       }),
     }),
     cancelOrderRequest: tool({
@@ -644,10 +671,10 @@ export function createTools(
         requestId,
         proof: requestProof,
       }),
-      execute: traced("cancelOrderRequest", ({ requestId, proof }) => {
-        const { request, accountProven } = ownRequest(requestId, proof);
-        const result = orderRequests.cancel(request.id, today);
-        if (!result.ok) throw new Refusal("invalid_request", notOpen(request, WITHDRAW));
+      execute: traced("cancelOrderRequest", async ({ requestId, proof }) => {
+        const { request, accountProven } = await ownRequest(requestId, proof);
+        const result = await orderRequests.cancel(request.id, today);
+        if (!result.ok) throw new Refusal("invalid_request", notOpen((await orderRequests.get(request.id)) ?? request, WITHDRAW));
         return { request: forChat(result.request, accountProven) };
       }),
     }),
@@ -656,13 +683,13 @@ export function createTools(
     ...tools,
     findProducts: {
       ...tools.findProducts,
-      toModelOutput: forModel((output: AgentTools["findProducts"]["output"]) => findProductsForModel(output, inventory.list())),
+      toModelOutput: forModel((output: AgentTools["findProducts"]["output"]) => findProductsForModel(output, inventory.products)),
     },
-    findCompatible: { ...tools.findCompatible, toModelOutput: forModel((output: AgentTools["findCompatible"]["output"]) => findCompatibleForModel(output, inventory.list())) },
+    findCompatible: { ...tools.findCompatible, toModelOutput: forModel((output: AgentTools["findCompatible"]["output"]) => findCompatibleForModel(output, inventory.products)) },
     checkAvailability: {
       ...tools.checkAvailability,
       toModelOutput: ({ input, output }: { input: AgentTools["checkAvailability"]["input"]; output: AvailabilityResult }) =>
-        checkAvailabilityForModel(output, inventory.list(), input.product),
+        checkAvailabilityForModel(output, inventory.products, input.product),
     },
     identifyCustomer: {
       ...tools.identifyCustomer,

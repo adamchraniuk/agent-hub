@@ -4,13 +4,13 @@ import { createDeps } from "../agent/fixtures.ts";
 import { BACKOFFICE } from "../backoffice/tokens.ts";
 import { openApp } from "../testing/app.ts";
 
-const [ACCOUNT, OTHER] = createDeps().customers.list() as [CustomerDetail["customer"], CustomerDetail["customer"]];
+const [ACCOUNT, OTHER] = await createDeps().customers.list() as [CustomerDetail["customer"], CustomerDetail["customer"]];
 
 test("the list names every company in Polish order, without contact details", async () => {
   const { send } = await openApp();
   const { status, body } = await send<CustomerRef[]>("GET", "customers");
   expect(status).toBe(200);
-  expect(body).toHaveLength(createDeps().customers.list().length);
+  expect(body).toHaveLength((await createDeps().customers.list()).length);
   expect(body.map(({ company }) => company)).toEqual(body.map(({ company }) => company).sort((a, b) => a.localeCompare(b, "pl")));
   expect(body).toContainEqual({ id: ACCOUNT.id, company: ACCOUNT.company, city: ACCOUNT.city });
 });
@@ -18,14 +18,14 @@ test("the list names every company in Polish order, without contact details", as
 test("the search reads company and city together, without case or Polish letters", async () => {
   const deps = createDeps();
   const { id: _, ...draft } = ACCOUNT;
-  const added = deps.customers.add({ ...draft, company: "Żółta Łódka", city: "Białystok" });
+  const added = await deps.customers.add({ ...draft, company: "Żółta Łódka", city: "Białystok" });
   const { send } = await openApp(new Map([[BACKOFFICE, deps]]));
   const ids = async (q: string) => (await send<CustomerRef[]>("GET", `customers?q=${encodeURIComponent(q)}`)).body.map((item) => item.id);
   expect(await ids("zolta")).toEqual([added.id]);
   expect(await ids("BIALYSTOK łódka")).toEqual([added.id]);
   expect(await ids("łódka Gdynia")).toEqual([]);
   expect(await ids(ACCOUNT.contact.email)).toEqual([]);
-  expect(await ids("  ")).toHaveLength(deps.customers.list().length);
+  expect(await ids("  ")).toHaveLength((await deps.customers.list()).length);
   expect((await send("GET", `customers?q=${"a".repeat(101)}`)).status).toBe(400);
 });
 
@@ -46,9 +46,9 @@ test("one account comes with its own orders and chat requests, newest first", as
       },
       new Date(`${day}T10:00:00Z`),
     );
-  const older = request(ACCOUNT, "2026-12-14");
-  request(OTHER, "2026-12-15");
-  const newer = request(ACCOUNT, "2026-12-16");
+  const older = await request(ACCOUNT, "2026-12-14");
+  await request(OTHER, "2026-12-15");
+  const newer = await request(ACCOUNT, "2026-12-16");
 
   const { send } = await openApp(new Map([[BACKOFFICE, deps]]));
   const { status, body } = await send<CustomerDetail>("GET", `customers/${ACCOUNT.id.toLowerCase()}`);

@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { stored } from "../core/stored.ts";
 import { CHAT_MODEL, CLOCK } from "../core/tokens.ts";
 import type { ResolvedModel } from "../llm.ts";
 import { openApp, type Overrides, scripted } from "../testing/app.ts";
@@ -11,7 +12,7 @@ import type { RunAllSummary, Scenario, ScenarioDetail, ScenarioRun, ScenariosCon
 const NOW = new Date("2026-12-17T10:00:00Z");
 
 function open(model?: ResolvedModel) {
-  const store = createMemoryScenarioStore(loadSeedScenarios(), () => NOW);
+  const store = stored(createMemoryScenarioStore(loadSeedScenarios(), () => NOW));
   const values: Overrides = new Map<symbol, unknown>([[SCENARIO_STORE, store], [CLOCK, () => NOW]]);
   if (model) values.set(CHAT_MODEL, model);
   const app = openApp(values, [], "en");
@@ -133,11 +134,11 @@ test("run-all runs every scenario's tool checks and the seed passes", async () =
 
 test("suggest-expectations proposes what the tools find, without storing anything", async () => {
   const { send, deps } = open();
-  const before = deps.store.list().length;
+  const before = (await deps.store.list()).length;
   const suggestion = await send<{ tools: { kind: string; sku?: string; suggested?: boolean }[] }>("POST", "suggest-expectations", {
     turns: [{ text: "Macie segregatory 5 cm? 15 sztuk" }],
   });
   expect(suggestion.body.tools).toEqual([expect.objectContaining({ kind: "availability", sku: "FIL-LA-A450", status: "available", suggested: true })]);
-  expect(deps.store.list().length).toBe(before);
+  expect((await deps.store.list()).length).toBe(before);
   expect((await send("POST", "suggest-expectations", { turns: [{ text: "  " }] })).status).toBe(400);
 });

@@ -4,7 +4,8 @@ import { CLOCK } from "../core/tokens.ts";
 import { openApp } from "../testing/app.ts";
 import { countingBytes, createDeps, PRODUCTS, STOCK, SUPPLY } from "../agent/fixtures.ts";
 import type { AvailabilityContext } from "./availability.ts";
-import { createMemoryInventory, createMemoryOrderRequests, createMemorySupply } from "./memory.ts";
+import { stored } from "../core/stored.ts";
+import { createMemoryInventory, createMemoryOrderRequests, createMemorySupply, inventoryInMemory } from "./memory.ts";
 import { draftAmendment, draftOrderRequest, findOpenDuplicate, MAX_ORDER_LINES, sameLines } from "./orderRequests.ts";
 import { parseRefusal, Refusal } from "./refusal.ts";
 import { BACKOFFICE } from "./tokens.ts";
@@ -192,11 +193,11 @@ describe("amending a sent request", () => {
     const { inventory, context, store, request } = sent();
     const amendment = draftAmendment(request, [{ sku: "WRI-BP-BLU", quantity: 1 }], inventory, context, AT);
 
-    const result = store.amend("or-aaaaaa", amendment, AT);
+    const result = store.amend("or-aaaaaa", () => amendment, AT);
     expect(result).toEqual({ ok: true, request: { ...request, ...amendment, amendedAt: "2026-12-15T12:00:00.000Z" } });
-    expect(store.amend("OR-404", amendment, AT)).toEqual({ ok: false, reason: "not_found" });
+    expect(store.amend("OR-404", () => amendment, AT)).toEqual({ ok: false, reason: "not_found" });
     store.decide(request.id, "accepted", AT);
-    expect(store.amend(request.id, { ...amendment, total: 1 }, AT)).toEqual({ ok: false, reason: "already_decided" });
+    expect(store.amend(request.id, () => ({ ...amendment, total: 1 }), AT)).toEqual({ ok: false, reason: "already_decided" });
     expect(store.get(request.id)).toMatchObject({ status: "accepted", total: amendment.total });
   });
 });
@@ -261,7 +262,7 @@ describe("staff routes", () => {
       new Date(),
     );
     const now = () => new Date("2026-12-15T12:00:00Z");
-    const app = openApp(new Map<symbol, unknown>([[BACKOFFICE, { ...createDeps(), inventory, orderRequests }], [CLOCK, now]]), [], "en");
+    const app = openApp(new Map<symbol, unknown>([[BACKOFFICE, { ...createDeps(), inventory: inventoryInMemory(inventory), orderRequests: stored(orderRequests) }], [CLOCK, now]]), [], "en");
     const call = async (method: string, path: string, body?: unknown) => {
       const { status, body: json } = await (await app).send<any>(method, path, body);
       return { status, json };

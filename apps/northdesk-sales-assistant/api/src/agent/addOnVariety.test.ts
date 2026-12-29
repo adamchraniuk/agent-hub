@@ -6,6 +6,7 @@ import {
   createMemoryOrderRequests,
   createMemoryOrders,
   createMemorySupply,
+  inMemory,
 } from "../backoffice/memory.ts";
 import { createMemoryPurchasePatterns } from "../backoffice/patterns.ts";
 import { CUSTOMERS, ORDER_ARCHIVE, ORDERS, PRODUCTS, STOCK, SUBSTITUTES, SUPPLY } from "../data.ts";
@@ -16,14 +17,14 @@ type Output = AgentTools["suggestAddOns"]["output"];
 
 const TODAY = "2026-12-17";
 
-const deps = {
+const deps = inMemory({
     inventory: createMemoryInventory(PRODUCTS, STOCK),
     customers: createMemoryCustomers(CUSTOMERS),
     orders: createMemoryOrders(ORDERS),
     patterns: createMemoryPurchasePatterns([...ORDERS, ...ORDER_ARCHIVE]),
     supply: createMemorySupply(SUPPLY, SUBSTITUTES),
     orderRequests: createMemoryOrderRequests(),
-};
+});
 const tools = createTools(
   deps,
   undefined,
@@ -104,9 +105,9 @@ test("on the real data, the top add-on depends on the customer, the basket and w
     topsByProduct.set(sku, (topsByProduct.get(sku) ?? new Set()).add(top.product.sku));
 
     // The same basket right after an order: a request holding just that product.
-    const product = deps.inventory.get(sku);
+    const product = (await deps.inventory.stock()).get(sku);
     if (product) {
-      const request = deps.orderRequests.add(
+      const request = await deps.orderRequests.add(
         {
           customer: { id: customer.id, company: customer.company, city: customer.city },
           contact: { name: customer.contact.name, email: customer.contact.email },

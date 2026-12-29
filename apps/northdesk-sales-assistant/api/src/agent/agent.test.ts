@@ -163,7 +163,7 @@ test("an order request reaches staff only after the customer approves it, and on
   await chat.sendMessage({ text: `Proszę wysłać zamówienie, Copperline Law Partners, office@cus-0003.example.com. ${ADDRESS}` });
   await settled(2);
   expect(toolPart("tool-requestOrder")).toMatchObject({ state: "approval-requested", input: order });
-  expect(deps.orderRequests.list()).toEqual([]);
+  expect(await deps.orderRequests.list()).toEqual([]);
 
   await chat.addToolApprovalResponse({ id: approvalId(), approved: false });
   await settled(3);
@@ -173,12 +173,12 @@ test("an order request reaches staff only after the customer approves it, and on
     approval: { approved: false },
   });
   expect(toolPart("tool-requestOrder").state).toBe("output-denied");
-  expect(deps.orderRequests.list()).toEqual([]);
+  expect(await deps.orderRequests.list()).toEqual([]);
   expect(traces.map((trace) => trace.tool)).toEqual(["checkAvailability"]);
 
   await chat.sendMessage({ text: "Jednak proszę wysłać." });
   await settled(4);
-  expect(deps.orderRequests.list()).toEqual([]);
+  expect(await deps.orderRequests.list()).toEqual([]);
 
   const pending = chat.messages.at(-1);
   await chat.addToolApprovalResponse({ id: approvalId(), approved: true });
@@ -189,7 +189,7 @@ test("an order request reaches staff only after the customer approves it, and on
   expect(chat.messages.at(-1)?.parts.filter((part) => part.type === "text").at(-1)).toMatchObject({
     text: expect.stringContaining("OR-AAAAAA"),
   });
-  const requests = deps.orderRequests.list();
+  const requests = await deps.orderRequests.list();
   expect(requests).toHaveLength(1);
   expect(requests[0]).toMatchObject({
     id: "OR-AAAAAA",
@@ -203,7 +203,7 @@ test("an order request reaches staff only after the customer approves it, and on
     ["checkAvailability", true],
     ["requestOrder", true],
   ]);
-  expect(deps.inventory.get("PAP-A3-080")).toMatchObject({ onHand: 50, reserved: 10, available: 40 });
+  expect((await deps.inventory.stock()).get("PAP-A3-080")).toMatchObject({ onHand: 50, reserved: 10, available: 40 });
   expect(chat.messages.map((message) => message.role)).toEqual(["user", "assistant", "user", "assistant", "user", "assistant"]);
 });
 
@@ -226,7 +226,7 @@ test("happy path: identify, check every line, then one approved order request in
   expect(traces.map((trace) => trace.tool)).toEqual(["identifyCustomer", "checkAvailability", "checkAvailability"]);
   const part = toolPart("tool-requestOrder");
   if (part.state !== "approval-requested") throw new Error(`requestOrder is ${part.state}`);
-  expect(deps.orderRequests.list()).toEqual([]);
+  expect(await deps.orderRequests.list()).toEqual([]);
 
   const assistant = chat.messages.at(-1);
   // Everything the confirmation is built from is already in the message the approval belongs to.
@@ -260,7 +260,7 @@ test("happy path: identify, check every line, then one approved order request in
       },
     },
   });
-  expect(deps.orderRequests.list()).toHaveLength(1);
+  expect(await deps.orderRequests.list()).toHaveLength(1);
 });
 
 describe("an add-on after the request is sent", () => {
@@ -303,7 +303,7 @@ describe("an add-on after the request is sent", () => {
     const amend = toolPart("tool-amendOrderRequest");
     if (amend.state !== "approval-requested") throw new Error(`amendOrderRequest is ${amend.state}`);
     expect(amend.input).toEqual({ requestId: "OR-AAAAAA", proof: PROOF, lines: PENS });
-    expect(deps.orderRequests.list()).toMatchObject([{ lines: [{ sku: "PAP-A3-080" }] }]);
+    expect(await deps.orderRequests.list()).toMatchObject([{ lines: [{ sku: "PAP-A3-080" }] }]);
     return amend.approval.id;
   }
 
@@ -321,7 +321,7 @@ describe("an add-on after the request is sent", () => {
       ["checkAvailability", true],
       ["amendOrderRequest", true],
     ]);
-    const requests = chat.deps.orderRequests.list();
+    const requests = await chat.deps.orderRequests.list();
     expect(requests).toHaveLength(1);
     expect(requests[0]).toMatchObject({
       id: "OR-AAAAAA",
@@ -346,7 +346,7 @@ describe("an add-on after the request is sent", () => {
 
     expect(chat.toolPart("tool-amendOrderRequest").state).toBe("output-denied");
     expect(chat.traces.map((trace) => trace.tool)).not.toContain("amendOrderRequest");
-    const requests = chat.deps.orderRequests.list();
+    const requests = await chat.deps.orderRequests.list();
     expect(requests).toHaveLength(1);
     expect(requests[0]?.lines.map((line) => line.sku)).toEqual(["PAP-A3-080"]);
     expect(requests[0]).not.toHaveProperty("amendedAt");
@@ -523,7 +523,7 @@ test("an approved order request whose proof is not an e-mail address is refused 
     approval: { approved: false, isAutomatic: true, reason: expect.stringContaining('the e-mail address "Copperline Law Partners"') },
   });
   expect(traces).toEqual([]);
-  expect(deps.orderRequests.list()).toEqual([]);
+  expect(await deps.orderRequests.list()).toEqual([]);
 });
 
 // A real chat on a small model: after the customer gave an e-mail and a city, it sent five requestOrder calls in
@@ -559,7 +559,7 @@ test("five order requests in one step: invented data is stopped with a reason, o
   expect(reasons[1]).toContain('the e-mail address "andrzej.nowak@example.com"');
   expect(reasons[3]).toContain("only one can wait at a time");
   expect(reasons[4]).toContain("only one can wait at a time");
-  expect(deps.orderRequests.list()).toEqual([]);
+  expect(await deps.orderRequests.list()).toEqual([]);
   expect(traces).toEqual([]);
 
   const recorded = turnsFromMessages(chat.messages).filter((turn) => turn.type === "tool");
@@ -570,7 +570,7 @@ test("five order requests in one step: invented data is stopped with a reason, o
   await chat.addToolApprovalResponse({ id: card.approval.id, approved: true });
   await settled(2);
   expect(toolPart("tool-requestOrder").state).not.toBe("approval-requested");
-  expect(deps.orderRequests.list()).toMatchObject([{ customer: { id: "CUS-0001" }, receipt: true, delivery }]);
+  expect(await deps.orderRequests.list()).toMatchObject([{ customer: { id: "CUS-0001" }, receipt: true, delivery }]);
   expect(traces.map((trace) => [trace.tool, trace.ok])).toEqual([["requestOrder", true]]);
 });
 

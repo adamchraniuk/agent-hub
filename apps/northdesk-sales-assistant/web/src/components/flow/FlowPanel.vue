@@ -196,7 +196,7 @@ function speaker(current: ConversationTurn): string {
         <li><span class="swatch kind-agent" />{{ say("Kod agenta", "Agent code") }}</li>
         <li><span class="swatch kind-model" />{{ say("Model językowy", "Language model") }}</li>
         <li><span class="swatch kind-tool" />{{ say("Narzędzie", "Tool") }}</li>
-        <li><span class="swatch kind-state" />{{ say("W pamięci / SQLite", "In memory / SQLite") }}</li>
+        <li><span class="swatch kind-state" />{{ say("W pamięci / Postgres", "In memory / Postgres") }}</li>
         <li><span class="approval-dot" aria-hidden="true">✓</span>{{ say("Klient najpierw potwierdza", "Customer confirms first") }}</li>
         <li><span class="dash" aria-hidden="true" />{{ say("Wywoływane tylko czasem", "Called only in some cases") }}</li>
       </ul>

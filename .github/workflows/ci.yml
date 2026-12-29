@@ -24,10 +24,8 @@ jobs:
       - run: bun run typecheck
       - run: bun run test
       - name: Northdesk scenario tools
-        run: bun run scenarios
+        run: bun run scenarios --no-save
         working-directory: apps/northdesk-sales-assistant
-        env:
-          SCENARIOS_DB_PATH: ":memory:"
       - name: Northdesk sample conversations are up to date
         run: bun run build-pl-samples -- --check
         working-directory: apps/northdesk-sales-assistant

@@ -1,7 +1,9 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { convertArrayToReadableStream, MockLanguageModelV4 } from "ai/test";
 import { createDeps } from "../agent/fixtures.ts";
+import { scriptedModel, says } from "../scenarios/scriptedModel.ts";
 import { postChat, openChatApp } from "../testing/app.ts";
+import { logAndSave } from "./observer.ts";
 
 const question = (text = "Dzień dobry") => ({ id: "chat-1", messages: [{ id: "m1", role: "user", parts: [{ type: "text", text }] }] });
 const until = async (done: () => boolean) => {
@@ -56,4 +58,22 @@ test("a chat far over Express's 100 kB default is accepted", async () => {
   const response = await postChat({ messages: [...messages, long, ...messages] }, { deps: createDeps(), model });
   expect(response.status).toBe(200);
   await response.text();
+});
+
+test("the answer ends only once the chat is recorded, and a recording that fails does not spoil it", async () => {
+  const warn = spyOn(console, "warn").mockImplementation(() => {});
+  let recorded = false;
+  const saveConversation = async () => {
+    await Bun.sleep(50);
+    recorded = true;
+    throw new Error("the database is away");
+  };
+  const { onConversation } = logAndSave({ saveConversation } as unknown as Parameters<typeof logAndSave>[0]);
+  const response = await postChat(question(), { deps: createDeps(), model: scriptedModel([says("Dzień dobry!")]), onConversation });
+  const answer = await response.text();
+  expect(recorded).toBe(true);
+  expect(answer).toContain("Dzień dobry!");
+  expect(answer).not.toContain('"type":"error"');
+  expect(warn.mock.calls.flat().join()).toContain("chat not recorded: Error: the database is away");
+  warn.mockRestore();
 });

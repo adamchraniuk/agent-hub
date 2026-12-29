@@ -8,6 +8,7 @@ import {
   createMemoryOrderRequests,
   createMemoryOrders,
   createMemorySupply,
+  inMemory,
 } from "../backoffice/memory.ts";
 import { createMemoryPurchasePatterns } from "../backoffice/patterns.ts";
 import { CUSTOMERS, ORDER_ARCHIVE, ORDERS, PRODUCTS, STOCK, SUBSTITUTES, SUPPLY } from "../data.ts";
@@ -34,9 +35,9 @@ export function todayDate(day: string): Date {
  * Fresh stores per run: an order request or a recount in one run must not leak into the next. A scenario's
  * setup puts order requests in place that the customer sent in an earlier chat, before this conversation starts.
  */
-export function createDeps(day: string, setup?: ScenarioSetup): AgentDeps {
+function openStores(day: string, setup?: ScenarioSetup) {
   const today = todayDate(day);
-  const deps: AgentDeps = {
+  const stores = {
     inventory: createMemoryInventory(PRODUCTS, STOCK, () => today),
     customers: createMemoryCustomers(CUSTOMERS),
     orders: createMemoryOrders(ORDERS),
@@ -45,22 +46,24 @@ export function createDeps(day: string, setup?: ScenarioSetup): AgentDeps {
     orderRequests: createMemoryOrderRequests(),
   };
   const context = {
-    catalogue: deps.inventory.list(),
-    terms: (sku: string) => deps.supply.terms(sku),
-    substitutes: (sku: string) => deps.supply.substitutes(sku),
+    catalogue: stores.inventory.list(),
+    terms: (sku: string) => stores.supply.terms(sku),
+    substitutes: (sku: string) => stores.supply.substitutes(sku),
     today: day,
   };
   for (const request of setup?.requests ?? []) {
-    const customer = deps.customers.get(request.customerId);
+    const customer = stores.customers.get(request.customerId);
     if (!customer) throw new Error(`Scenario setup names an unknown customer ${request.customerId}`);
-    const draft = draftOrderRequest(toCustomerRef(customer), request.lines, deps.inventory, context);
+    const draft = draftOrderRequest(toCustomerRef(customer), request.lines, stores.inventory, context);
     const sender = { contact: { name: customer.contact.name, email: customer.contact.email }, verification: "registered_email" } as const;
     const receipt = customer.taxId.trim() ? {} : { receipt: true as const };
     const delivery = normalizeDelivery(request.delivery ?? TEST_DELIVERY);
-    deps.orderRequests.add({ ...draft, ...sender, delivery, ...receipt }, new Date(`${request.sentOn ?? day}T08:00:00Z`));
+    stores.orderRequests.add({ ...draft, ...sender, delivery, ...receipt }, new Date(`${request.sentOn ?? day}T08:00:00Z`));
   }
-  return deps;
+  return { deps: inMemory(stores) satisfies AgentDeps, setupRequestIds: stores.orderRequests.list().map((request) => request.id) };
 }
+
+export const createDeps = (day: string, setup?: ScenarioSetup): AgentDeps => openStores(day, setup).deps;
 
 export const TOOL_NAMES = Object.keys(createTools(createDeps(DEFAULT_TODAY))) as ToolName[];
 
@@ -104,12 +107,12 @@ export type WorldOptions = { hint?: CartridgeHintScript; setup?: ScenarioSetup }
 
 /** Runs the assistant's own tools, with their input validation, against fresh stores on a fixed day. */
 export function createWorld(day = DEFAULT_TODAY, options: WorldOptions = {}): World {
-  const deps = createDeps(day, options.setup);
+  const { deps, setupRequestIds } = openStores(day, options.setup);
   const tools = createTools(deps, undefined, todayDate(day), { cartridgeHint: scriptedHint(options.hint) });
   return {
     day,
     deps,
-    setupRequestIds: deps.orderRequests.list().map((request) => request.id),
+    setupRequestIds,
     fresh: () => createWorld(day, options),
     async call(name, input) {
       // AgentTools in shared/types.ts can name a tool before createTools provides it.

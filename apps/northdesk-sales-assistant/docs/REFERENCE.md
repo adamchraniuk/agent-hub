@@ -11,8 +11,8 @@ The panel, the customer's cards, errors and refusals are in Polish or English. T
 ```sh
 bun install
 cp .env.example .env   # fill in keys; .env is gitignored
-bun run dev            # API on :3006, panel on http://127.0.0.1:5176; needs the login service, see README
-bun test
+bun run dev            # API on :3006, panel on http://127.0.0.1:5176; needs the shared Postgres and the login service, see README
+bun run test
 bun run eval:agent     # runs the sales agent scenarios on CHAT_MODEL, writes evals/agent-results.md
 bun run eval:rules     # asks each available judge the golden-rule questions about the sample conversations, writes evals/rules-results.md
 bun run generate-data  # rewrites the Northdesk products, stock, supply terms, customers and orders in data/ (seeded, same output every run)
@@ -27,7 +27,7 @@ The chat and the generative judge use any model given as `provider:model-id` in 
 
 ## Chat
 
-The chat is Northdesk's ordering assistant, and the person writing to it is a customer: a buyer at a company that orders office supplies, usually writing Polish (`api/src/agent/`, Vercel AI SDK). Its scope is products and prices, which toner, ink or drum fits the customer's printer, availability and delivery of missing quantities, the customer's own account and past orders, and what is usually bought together. It answers only from tool results: the synthetic data in `data/products.json`, `stock.json`, `supply.json`, `substitutes.json`, `customers.json`, `orders.json` and `order-archive.json`, loaded into in-memory stores. Accounts created in the chat and every order request are kept in SQLite, `.local/backoffice.sqlite` (`BACKOFFICE_DB_PATH` overrides it), so they survive a restart; the customer accounts from `data/customers.json` are read again on every start.
+The chat is Northdesk's ordering assistant, and the person writing to it is a customer: a buyer at a company that orders office supplies, usually writing Polish (`api/src/agent/`, Vercel AI SDK). Its scope is products and prices, which toner, ink or drum fits the customer's printer, availability and delivery of missing quantities, the customer's own account and past orders, and what is usually bought together. It answers only from tool results: the synthetic data in `data/products.json`, `stock.json`, `supply.json`, `substitutes.json`, `customers.json`, `orders.json` and `order-archive.json`, loaded into in-memory stores. Accounts created in the chat, order requests and stock recounts are kept in Postgres (see [Database](#database)), so they survive a restart; the customer accounts from `data/customers.json` are read again on every start.
 
 The customer sees only the assistant's text, the confirmation card before a request is sent or amended, and the summary of the sent request. Tool results (availability, matches, add-ons) are not shown to the customer: the assistant says what matters in its own words. Quality and Scenarios still show every tool result as a card, for reviewers.
 
@@ -213,7 +213,7 @@ By JSON: add an entry to `data/agent-scenarios.json`, or put a file of scenarios
 
 ### Storage and routes
 
-Scenarios and runs are kept in `.local/scenarios.sqlite` (`SCENARIOS_DB_PATH` overrides it). The seed files are merged in when the database opens. The workspace records, per seed scenario, a hash of the content it took from the repo (title, category, turns, expectations, status, note, day). When the repo's version changes, a copy nobody edited here (its content still equals what was taken) is replaced: its tool runs are dropped, since they checked old expectations and rerun instantly, and its model and transcript runs are kept with a note that they checked an earlier version. A copy edited here (any change of content, status or note) is kept, and the list marks it "seed updated since your edit". In a workspace created before this record existed, a copy counts as unedited when the store never updated it (`updatedAt` equals `createdAt`; every edit, review and note goes through an update). An added scenario that was exported and committed becomes a seed scenario; one whose id the repo later uses for a different scenario moves to a new id with its runs. Only added scenarios can be deleted.
+Scenarios and runs are kept in Postgres (see [Database](#database)). The seed files are merged in when the database opens. The workspace records, per seed scenario, a hash of the content it took from the repo (title, category, turns, expectations, status, note, day). When the repo's version changes, a copy nobody edited here (its content still equals what was taken) is replaced: its tool runs are dropped, since they checked old expectations and rerun instantly, and its model and transcript runs are kept with a note that they checked an earlier version. A copy edited here (any change of content, status or note) is kept, and the list marks it "seed updated since your edit". In a workspace created before this record existed, a copy counts as unedited when the store never updated it (`updatedAt` equals `createdAt`; every edit, review and note goes through an update). An added scenario that was exported and committed becomes a seed scenario; one whose id the repo later uses for a different scenario moves to a new id with its runs. Only added scenarios can be deleted.
 
 `/api/scenarios`: `GET /` (list with the latest run per mode), `GET /config`, `GET /:id` (scenario, runs and its results across model-run batches), `GET /batches` (batches with their comparison against the baseline), `GET /batches/:id` (a batch, its comparison and the baseline history), `POST /batches/:id/baseline`, `POST /` (create), `POST|PATCH /:id` (title, category, turns, expectations, status, note), `DELETE /:id`, `POST /:id/run` `{ mode: "tools" | "model" }`, `POST /:id/runs` (import a transcript), `POST /run-all` `{ mode: "tools" }`, `POST /suggest-expectations` `{ turns }`. Errors are `{ error }`.
 
@@ -221,6 +221,7 @@ Scenarios and runs are kept in `.local/scenarios.sqlite` (`SCENARIOS_DB_PATH` ov
 
 ```sh
 bun run scenarios                   # tool checks for every scenario, a table, exit code 1 when one fails
+bun run scenarios --no-save         # the same for the scenarios of the repo, without a database
 bun run scenarios --id SCN-012      # one scenario (or --category ambiguous)
 bun run scenarios:import run.json   # check a transcript played elsewhere; --id SCN-012 if the file names none
 bun run scenarios:export            # scenarios added in the app → data/scenarios/added.json
@@ -251,7 +252,7 @@ A regression check, step by step:
 4. `bun run eval:agent --repeat 3` again: the command compares automatically.
 5. Read `evals/agent-comparison.md` or "Model runs": "What changed" names the prompt change, the table the scenarios that broke and which checks; the exit code is 1 when anything regressed.
 
-CI (`.github/workflows/ci.yml`) runs only the deterministic part on every push and pull request: install, `bun test`, typecheck, `bun run scenarios` on an in-memory database, `bun run build-pl-samples -- --check` and the web build. Model runs are not in CI: they need provider keys and use paid quota. To add them, a separate job triggered by hand (`workflow_dispatch`) would take `CHAT_MODEL` and its key from repository secrets, run `bun run eval:agent --repeat 3`, and upload `evals/agent-results.md` as an artifact. Comparing there would also need the baseline batch, which lives in the local workspace database, so the job would have to restore that database (for example from a cached artifact) first. That job does not exist yet.
+CI (`.github/workflows/ci.yml`) runs only the deterministic part on every push and pull request: install, `bun run test`, typecheck, `bun run scenarios --no-save`, `bun run build-pl-samples -- --check` and the web build. Model runs are not in CI: they need provider keys and use paid quota. To add them, a separate job triggered by hand (`workflow_dispatch`) would take `CHAT_MODEL` and its key from repository secrets, run `bun run eval:agent --repeat 3`, and upload `evals/agent-results.md` as an artifact. Comparing there would also need the baseline batch, which lives in the local workspace database, so the job would have to restore that database (for example from a cached artifact) first. That job does not exist yet.
 
 How much the after-order offer varies needs no model: `bun run scenarios --variety` takes every customer with 10 or more orders, uses each of their three most bought products as a basket, and prints the first suggestion with the customer's e-mail as proof, without proof, and once that first suggestion is excluded, with the totals (distinct first suggestions with and without proof, the reasons, the products whose first suggestion differs by customer). They are the figures `api/src/agent/addOnVariety.test.ts` asserts.
 
@@ -277,7 +278,7 @@ Limits: the conversation checks read tool calls and strings, so a fluent but wro
 
 The Quality view checks customer chats with the sales assistant against "golden rules": short rules a sales lead would state to a new colleague, each with a judge question and two examples. An LLM-as-judge answers one question per rule and conversation, a reviewer labels the same rules, and the app shows how often judge and reviewer agree. A model can also propose new rules from conversations the reviewer marked good or bad.
 
-Recorded conversations, reviewer marks and labels, judge evaluations, and rule versions are saved to `.local/quality.sqlite` by default. `QUALITY_DB_PATH` can point to another database. The sample conversations and rules are loaded when a new database is initialized. When an existing database is opened, it is brought up to the seed:
+Recorded conversations, reviewer marks and labels, judge evaluations, and rule versions are saved in Postgres (see [Database](#database)). The sample conversations and rules are loaded when a new database is initialized. When an existing database is opened, it is brought up to the seed:
 
 - Seed rules and sample conversations it does not have yet are added, with their by-construction labels.
 - A seed rule at a higher version replaces the saved rule, and its by-construction labels are rewritten at the new version, but only if the rule was not edited in the app (any edit, a status change included, stamps the rule's `updatedAt`). An edited rule stays as it is.
@@ -367,7 +368,7 @@ Read the numbers with their limits: the labels are by construction, written by w
 
 ## Flow
 
-The Flow tab draws how the app is connected: browser views, HTTP routes, the agent loop, the chat model, the nine tools, the back-office stores they reach, and the two SQLite databases. The graph comes from the running server (`GET /api/flow`): the tool nodes, their descriptions as the model reads them and which tools wait for the customer's approval are taken from `createTools` and `TOOL_APPROVAL`, so the tab cannot show a tool the agent does not have.
+The Flow tab draws how the app is connected: browser views, HTTP routes, the agent loop, the chat model, the nine tools, the back-office stores they reach, and the two admin workspaces in Postgres. The graph comes from the running server (`GET /api/flow`): the tool nodes, their descriptions as the model reads them and which tools wait for the customer's approval are taken from `createTools` and `TOOL_APPROVAL`, so the tab cannot show a tool the agent does not have.
 
 Which store each tool reaches is listed once in `api/src/flow/graph.ts`, and `api/src/flow/graph.test.ts` checks it against the code: it runs every tool on test data with each store wrapped in a `Proxy` that records what the tool touched, and fails when a tool reaches a store the graph does not show, or when the graph shows a link no call uses.
 
@@ -390,7 +391,7 @@ The API is a NestJS application that runs on Bun. `api/src/main.ts` starts it, `
 
 | Module | Routes | What it owns |
 |---|---|---|
-| `core/` | `/api/config`, `/api/me` | environment, clock, chat model, the login (`AUTH`) and its guard, body validation, the `{ error }` answer |
+| `core/` | `/api/config`, `/api/me` | environment, clock, the database (`DATABASE`), chat model, the login (`AUTH`) and its guard, body validation, the `{ error }` answer |
 | `backoffice/` | `/api/stock`, `/api/stock-requests`, `/api/order-requests` | the back-office stores (`BACKOFFICE`) |
 | `customers/` | `/api/customers` | nothing; it reads the back-office stores |
 | `chat/` | `/api/chat` | the streamed answer, chat limits, the log and saving to Quality (`CHAT_OBSERVER`) |
@@ -404,11 +405,25 @@ Every route is for an admin's session unless its controller says otherwise with 
 
 To add a module: write `<name>.module.ts`, `<name>.controller.ts` and `<name>.service.ts` in a new folder, add the module to `app.module.ts`, and test it with `openApp` from `api/src/testing/app.ts`, which starts the whole application with stores in memory.
 
+## Database
+
+The app keeps everything in the schema `northdesk` of the [shared Postgres](../../../packages/database). `DATABASE_URL` points to it; without it the app uses the one that `bun run start` or `bun run database` in the top folder runs on this computer. All stores use one pool of connections, which opens when the app starts and closes after the server has stopped. The tables are in `api/src/core/database.ts`:
+
+| Table | A row is | Written by |
+|---|---|---|
+| `customers` | an account created in the chat; accounts from `data/customers.json` are never stored | `requestOrder` for a new customer |
+| `order_requests` | an order request | the chat and Back office |
+| `stock_requests` | a recount request with its count | Back office |
+| `conversations` | a recorded chat | every completed chat answer |
+| `workspaces` | a JSON snapshot: `quality` (rules, samples, labels, evaluations) or `scenarios` (scenarios, runs, batches) | the admin views, `bun run scenarios` and `bun run eval:agent` |
+
+`data` holds the whole record, and Postgres computes the other columns from it. What must not happen twice is decided inside a transaction: sending a request holds the customer's requests, so one click that arrives twice makes one request; opening an account holds the accounts, and the account is saved together with its request or not at all; a change of a request holds its row. The rules themselves are in the memory stores (`memory.ts`, `store.ts`), which the tests and scenarios use directly.
+
 ## Limits
 
-- Accounts opened in chat, order requests and stock recounts are kept in `.local/backoffice.sqlite`. The rest of the stock data is read from `data/` at every start, and a newer count there wins over a saved recount.
+- Stock data other than the recounts is read from `data/` at every start, and a newer count there wins over a saved recount.
 - Catalogue search knows only the words in names and keywords; a product described in other words is not found (a toner, ink or drum named with a brand or printer model is `not_found`, with only the cartridges the compatibility table lists for that brand or model as candidates, for `findCompatible` to answer), and the stemmer is a short list of endings, not a dictionary. The holiday calendar is Poland's only; supplier lead times ignore the supplier's own closing days, and the courier is assumed to deliver on the next working day everywhere.
 - The compatibility table (`data/compatibility.json`) is illustrative synthetic data with 52 printers and Northdesk's own 4 devices; a model hint for any other printer is unverified, and the assistant says so; for other devices there is no hint and the assistant asks for the size.
-- Quality and Scenarios persist to local SQLite files. Each write stores a full JSON snapshot of its workspace.
+- Each change in Quality and Scenarios stores a full JSON snapshot of its workspace, and changes wait for each other. The list of conversations in Quality reads all recorded chats, and looking up a customer reads all accounts created in the chat; both have no pages yet.
 - A chat is stored again after every response, under the same id. Evaluations and labels given earlier stay attached to it although the conversation has grown since.
 - The check that a toner waiting for its printer was not forgotten reads single words. "Don't leave out the toner" and "I can't do without the toner", like "nie pomijajcie tonera", count as giving it up, so the card can come up without it. The card lists every product, and the customer confirms it.

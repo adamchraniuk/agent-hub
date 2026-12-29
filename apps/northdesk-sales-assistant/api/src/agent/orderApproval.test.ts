@@ -21,7 +21,7 @@ function decide(input: Input, messages: ModelMessage[], deps = createDeps("2026-
 
 test("a namesake of an account is stopped before the card, until the customer says it is another company", async () => {
   const deps = createDeps("2026-12-17");
-  const accounts = deps.customers.list().length;
+  const accounts = (await deps.customers.list()).length;
   expect(await decide({ ...binders, newCustomer: NEW }, [says("user", DETAILS)], deps)).toMatchObject({
     type: "denied",
     reason: expect.stringContaining("account_exists"),
@@ -30,8 +30,8 @@ test("a namesake of an account is stopped before the card, until the customer sa
   const separate = { ...binders, newCustomer: { ...NEW, separateCompany: true } };
   expect(await decide(separate, [says("user", DETAILS)], deps)).toMatchObject({ type: "denied" });
   expect(await decide(separate, [...asked, says("user", "Nie, to inna firma.")], deps)).toBe("user-approval");
-  expect(deps.customers.list()).toHaveLength(accounts);
-  expect(deps.orderRequests.list()).toEqual([]);
+  expect(await deps.customers.list()).toHaveLength(accounts);
+  expect(await deps.orderRequests.list()).toEqual([]);
 });
 
 test("a request the tool would refuse never shows a card, and leaves the step's card to the next call", async () => {
@@ -122,7 +122,7 @@ test("a company named in another case, or by a generic name only, counts as conf
     ["Biuro Rachunkowe", "Czy zamawiają Państwo dla firmy Biuro Rachunkowe (Kraków)?"],
   ] as const) {
     const deps = createDeps("2026-12-17");
-    const { id } = deps.customers.add({ company, taxId: "", city: "Kraków", contact: { name: "A B", email: "a@b.example.com", phone: "" }, customerSince: "2026-12-01" });
+    const { id } = await deps.customers.add({ company, taxId: "", city: "Kraków", contact: { name: "A B", email: "a@b.example.com", phone: "" }, customerSince: "2026-12-01" });
     const order: Input = { ...binders, customerId: id, customerConfirmed: true };
     expect(await decide(order, [says("user", DETAILS), says("assistant", question), says("user", "Tak")], deps)).toBe("user-approval");
     expect(await decide(order, [says("user", DETAILS), says("assistant", "Czy to Państwa firma?"), says("user", "Tak")], deps)).toMatchObject({ type: "denied" });

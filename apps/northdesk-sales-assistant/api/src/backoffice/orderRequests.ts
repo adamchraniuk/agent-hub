@@ -4,7 +4,7 @@ import { assessAvailability, deliveryDateFor, stockShipDate, totalFor, type Avai
 import { grossTotal, piecesPerUnit } from "./catalogue.ts";
 import { fold } from "./catalogueText.ts";
 import { MESSAGES, Refusal } from "./refusal.ts";
-import type { Inventory, OrderRequestDraft, PricedLines } from "./types.ts";
+import type { OrderRequestDraft, PricedLines, Stock } from "./types.ts";
 
 export const MAX_ORDER_LINES = 20;
 export const MAX_LINE_QUANTITY = 10_000;
@@ -18,7 +18,7 @@ export type PricedRequest = Omit<OrderRequestDraft, "contact" | "verification" |
 export function draftOrderRequest(
   customer: CustomerRef,
   lines: RequestedLine[],
-  inventory: Pick<Inventory, "get">,
+  inventory: Pick<Stock, "get">,
   context: AvailabilityContext,
 ): PricedRequest {
   return { customer, ...priceLines(lines, inventory, context) };
@@ -26,7 +26,7 @@ export function draftOrderRequest(
 
 export function priceLines(
   lines: RequestedLine[],
-  inventory: Pick<Inventory, "get">,
+  inventory: Pick<Stock, "get">,
   context: AvailabilityContext,
 ): PricedLines {
   if (!lines.length) throw new Refusal("invalid_request", say("Prośba o zamówienie musi zawierać co najmniej jeden produkt.", "An order request must contain at least one product."));
@@ -116,7 +116,7 @@ export function priceLines(
 export function draftAmendment(
   request: OrderRequest,
   lines: RequestedLine[],
-  inventory: Pick<Inventory, "get">,
+  inventory: Pick<Stock, "get">,
   context: AvailabilityContext,
   addedAt: Date,
 ): PricedLines {

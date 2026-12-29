@@ -89,8 +89,8 @@ const STATE: { id: StateName; label: string; sub: string; y: number; what: strin
     sub: "catalogue · stock",
     y: 130,
     what:
-      "Products with stock levels and recount requests. The catalogue index matches Polish and English names, units and keywords. Seeded from data/products.json and data/stock.json at start.",
-    code: ["api/src/backoffice/memory.ts#L52", "api/src/backoffice/catalogue.ts", "api/src/backoffice/availability.ts#L85"],
+      "Products with stock levels and recount requests. The catalogue index matches Polish and English names, units and keywords. Seeded from data/products.json and data/stock.json at start; recount requests and their counts are stored in Postgres and survive a restart.",
+    code: ["api/src/backoffice/memory.ts#L68", "api/src/backoffice/catalogue.ts", "api/src/backoffice/availability.ts#L85"],
   },
   {
     id: "supply",
@@ -99,7 +99,7 @@ const STATE: { id: StateName; label: string; sub: string; y: number; what: strin
     y: 225,
     what:
       "Supplier terms (orderable, lead time, order multiple) and approved substitutes. Decide what can be brought in and when it ships. Seeded from data/supply.json and data/substitutes.json.",
-    code: ["api/src/backoffice/memory.ts#L216", "api/src/backoffice/workingDays.ts"],
+    code: ["api/src/backoffice/memory.ts#L241", "api/src/backoffice/workingDays.ts"],
   },
   {
     id: "compatibility",
@@ -116,8 +116,8 @@ const STATE: { id: StateName; label: string; sub: string; y: number; what: strin
     sub: "accounts · e-mail proof",
     y: 415,
     what:
-      "Customer accounts with the company's address. Matching a company, contact or tax id identifies an account; only the registered e-mail proves it, and only then does the chat see the company's street and postal code. Seeded from data/customers.json on every start; accounts that requestOrder creates for customers without one are stored in SQLite .local/backoffice.sqlite and survive a restart.",
-    code: ["api/src/backoffice/memory.ts#L151", "api/src/backoffice/identity.ts#L88", "api/src/backoffice/sqliteStore.ts#L22"],
+      "Customer accounts with the company's address. Matching a company, contact or tax id identifies an account; only the registered e-mail proves it, and only then does the chat see the company's street and postal code. Seeded from data/customers.json on every start; accounts that requestOrder creates for customers without one are stored in Postgres, a row for each, and survive a restart.",
+    code: ["api/src/backoffice/memory.ts#L176", "api/src/backoffice/identity.ts#L88", "api/src/backoffice/databaseStore.ts#L86"],
   },
   {
     id: "orders",
@@ -125,7 +125,7 @@ const STATE: { id: StateName; label: string; sub: string; y: number; what: strin
     sub: "placed orders",
     y: 510,
     what: "Orders the customer already placed. Read-only in the chat. Seeded from data/orders.json.",
-    code: ["api/src/backoffice/memory.ts#L202"],
+    code: ["api/src/backoffice/memory.ts#L227"],
   },
   {
     id: "patterns",
@@ -142,8 +142,8 @@ const STATE: { id: StateName; label: string; sub: string; y: number; what: strin
     sub: "open · accepted · rejected",
     y: 700,
     what:
-      "Requests customers sent from the chat, each with the contact who sent it, how they were tied to the account (registered e-mail, confirmed in the chat, or a new account), its own delivery address (which the customer can change while the request is open) and whether staff issue a receipt instead of a VAT invoice. Staff accept or reject them in Back office. Nothing is reserved. Stored in SQLite .local/backoffice.sqlite, so they survive a restart.",
-    code: ["api/src/backoffice/memory.ts#L235", "api/src/backoffice/orderRequests.ts", "api/src/backoffice/sqliteStore.ts#L22"],
+      "Requests customers sent from the chat, each with the contact who sent it, how they were tied to the account (registered e-mail, confirmed in the chat, or a new account), its own delivery address (which the customer can change while the request is open) and whether staff issue a receipt instead of a VAT invoice. Staff accept or reject them in Back office. Nothing is reserved. Stored in Postgres, a row for each, so they survive a restart; the same request sent twice at once is saved once.",
+    code: ["api/src/backoffice/memory.ts#L260", "api/src/backoffice/orderRequests.ts", "api/src/backoffice/databaseStore.ts#L86"],
   },
 ];
 
@@ -228,7 +228,7 @@ const FIXED_NODES: GraphNode[] = [
     x: COLUMN[1],
     y: 520,
     what: "Conversations, Golden Rules, labels, evaluations and rule suggestions.",
-    code: ["api/src/quality/quality.controller.ts", "api/src/quality/quality.service.ts#L69", "api/src/quality/quality.service.ts#L103"],
+    code: ["api/src/quality/quality.controller.ts", "api/src/quality/quality.service.ts#L75", "api/src/quality/quality.service.ts#L108"],
   },
   {
     id: "backofficeRoutes",
@@ -238,7 +238,7 @@ const FIXED_NODES: GraphNode[] = [
     x: COLUMN[1],
     y: 780,
     what:
-      "Staff routes: list and decide order requests (stored in SQLite .local/backoffice.sqlite), list stock, request and resolve recounts (in memory, reseeded at start).",
+      "Staff routes: list and decide order requests list stock, request and resolve recounts. Requests and recounts are stored in Postgres.",
     code: ["api/src/backoffice/backoffice.controller.ts", "api/src/backoffice/backoffice.service.ts"],
   },
   {
@@ -276,24 +276,24 @@ const FIXED_NODES: GraphNode[] = [
   },
   {
     id: "scenariosDb",
-    label: "SQLite Scenarios",
-    sub: ".local/scenarios.sqlite",
+    label: "Scenarios store",
+    sub: "Postgres · snapshot",
     kind: "storage",
     x: COLUMN[2],
     y: 400,
     what: "Scenarios, expectations, review status and the last ten runs per mode. Survives a restart.",
-    code: ["api/src/scenarios/sqliteStore.ts#L17"],
+    code: ["api/src/scenarios/databaseStore.ts#L6"],
   },
   {
     id: "qualityDb",
-    label: "SQLite Quality",
-    sub: ".local/quality.sqlite",
+    label: "Quality store",
+    sub: "Postgres",
     kind: "storage",
     x: COLUMN[2],
     y: 520,
     what:
-      "Conversations with their tool calls, marks, labels, Golden Rules and verdicts. Every completed chat answer replaces the stored copy of that chat. Survives a restart.",
-    code: ["api/src/quality/sqliteStore.ts#L9", "api/src/quality/convert.ts"],
+      "Conversations with their tool calls, marks, labels, Golden Rules and verdicts. Every completed chat answer replaces the stored copy of that chat, which has a row of its own; the rest is one snapshot. Survives a restart.",
+    code: ["api/src/quality/databaseStore.ts#L16", "api/src/quality/convert.ts"],
   },
   {
     id: "evaluator",
@@ -413,7 +413,7 @@ const presets = (): FlowPreset[] => [
     steps: [
       {
         title: say("Obsługa otwiera zaplecze", "Staff open Back office"),
-        detail: say("Lista otwartych próśb pochodzi z tej samej bazy SQLite (.local/backoffice.sqlite), do której zapisuje requestOrder z czatu.", "The list of open requests comes from the same SQLite store (.local/backoffice.sqlite) the chat's requestOrder writes to."),
+        detail: say("Lista otwartych próśb pochodzi z tej samej tabeli w Postgresie, do której zapisuje requestOrder z czatu.", "The list of open requests comes from the same Postgres table the chat's requestOrder writes to."),
         hops: hopsThrough("backofficeUi", "backofficeRoutes", "orderRequests"),
       },
       {
@@ -445,7 +445,7 @@ const presets = (): FlowPreset[] => [
       },
       {
         title: say("Konto i prośba są zapisane", "The account and the request are saved"),
-        detail: say("Najpierw sprawdzane są pozycje, potem powstaje nowe konto CUS-####, a prośba dostaje oznaczenie new_customer. NIP jest opcjonalny: bez niego prośby z tego konta mają oznaczenie receipt, więc obsługa wystawia paragon zamiast faktury VAT. Oba zapisy są w SQLite i przetrwają restart.", "The lines are checked first, then a new CUS-#### account is created and the request is marked new_customer. The NIP is optional: without one the account has no tax id and its requests are marked receipt, so staff issue a receipt instead of a VAT invoice. Both are stored in SQLite and survive a restart."),
+        detail: say("Najpierw sprawdzane są pozycje, potem powstaje nowe konto CUS-####, a prośba dostaje oznaczenie new_customer. NIP jest opcjonalny: bez niego prośby z tego konta mają oznaczenie receipt, więc obsługa wystawia paragon zamiast faktury VAT. Oba zapisy trafiają do Postgresa razem albo wcale i przetrwają restart.", "The lines are checked first, then a new CUS-#### account is created and the request is marked new_customer. The NIP is optional: without one the account has no tax id and its requests are marked receipt, so staff issue a receipt instead of a VAT invoice. Both are stored in Postgres, together or not at all, and survive a restart."),
         hops: [...hopsThrough("requestOrder", "customers"), ...hopsThrough("requestOrder", "orderRequests")],
       },
       {

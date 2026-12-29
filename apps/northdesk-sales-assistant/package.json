@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "bun run --filter northdesk-api --filter northdesk-web dev",
     "start": "bun run --filter northdesk-api --filter northdesk-web start",
-    "test": "bun test",
+    "test": "bun --no-env-file test --timeout 30000",
     "generate-data": "bun scripts/generate-data.ts",
     "tool": "bun --no-env-file scripts/tool.ts",
     "build-pl-samples": "bun --no-env-file scripts/build-pl-samples.ts",

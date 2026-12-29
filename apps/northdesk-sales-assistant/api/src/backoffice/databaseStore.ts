@@ -1,0 +1,132 @@
+import { type Database, json, type Queries } from "database";
+import type { Customer, OrderRequest, Product, StockRecord, StockRequest } from "../../../shared/types.ts";
+import { hold } from "../core/database.ts";
+import { inTurn } from "../core/inTurn.ts";
+import { createMemoryCustomers, createMemoryInventory, createMemoryOrderRequests, type RandomBytes } from "./memory.ts";
+import { findOpenDuplicate } from "./orderRequests.ts";
+import type { CustomerBook, Customers, Desk, Inventory, OpeningAccount, OrderRequestBook, OrderRequests } from "./types.ts";
+
+type Row<Data> = { data: Data };
+
+const key = (id: string) => id.trim().toUpperCase();
+const records = async <Data>(db: Queries, sql: string, values?: unknown[]) => (await db.all<Row<Data>>(sql, values)).map((row) => row.data);
+
+// Seed accounts always come from data/customers.json, so a fix there reaches a database saved earlier;
+// only the accounts created in the chat are stored.
+function customersIn(db: Queries, seed: Customer[]) {
+  const list = async () => [...structuredClone(seed), ...(await records<Customer>(db, "SELECT data FROM customers ORDER BY number"))];
+  const book = async () => createMemoryCustomers(await list());
+  const seeded = createMemoryCustomers(seed);
+  return {
+    book,
+    get: async (id: string) => seeded.get(id) ?? (await records<Customer>(db, "SELECT data FROM customers WHERE id = $1", [key(id)]))[0],
+    list,
+    search: async (...args: Parameters<CustomerBook["search"]>) => (await book()).search(...args),
+  };
+}
+
+function orderRequestsIn(db: Queries) {
+  return {
+    list: () => records<OrderRequest>(db, "SELECT data FROM order_requests ORDER BY number"),
+    ofCustomer: (id: string) => records<OrderRequest>(db, "SELECT data FROM order_requests WHERE customer_id = $1 ORDER BY number", [key(id)]),
+    get: async (id: string) => (await records<OrderRequest>(db, "SELECT data FROM order_requests WHERE id = $1", [key(id)]))[0],
+  };
+}
+
+/** Everything here runs inside one transaction. Whoever takes both locks takes the accounts first. */
+function deskIn(tx: Queries, seed: Customer[], randomBytes?: RandomBytes): Desk {
+  const accounts = customersIn(tx, seed);
+  const requests = orderRequestsIn(tx);
+
+  const add: OrderRequests["add"] = async (draft, createdAt) => {
+    for (;;) {
+      const request = createMemoryOrderRequests(randomBytes).add(draft, createdAt);
+      if (await tx.run("INSERT INTO order_requests (data) VALUES ($1) ON CONFLICT (id) DO NOTHING", [json(request)])) return request;
+    }
+  };
+
+  async function change(id: string, apply: (book: OrderRequestBook) => ReturnType<OrderRequestBook["decide"]>) {
+    const found = await records<OrderRequest>(tx, "SELECT data FROM order_requests WHERE id = $1 FOR UPDATE", [key(id)]);
+    const result = apply(createMemoryOrderRequests(undefined, found));
+    if (result.ok) await tx.run("UPDATE order_requests SET data = $2 WHERE id = $1", [result.request.id, json(result.request)]);
+    return result;
+  }
+
+  return {
+    customers: {
+      get: accounts.get,
+      list: accounts.list,
+      search: accounts.search,
+      async add(customer) {
+        await hold(tx, "accounts");
+        const highest = await records<Customer>(tx, "SELECT data FROM customers ORDER BY length(id) DESC, id DESC LIMIT 1");
+        const created = createMemoryCustomers([...seed, ...highest]).add(customer);
+        await tx.run("INSERT INTO customers (data) VALUES ($1)", [json(created)]);
+        return created;
+      },
+    },
+    orderRequests: {
+      ...requests,
+      add,
+      async send(draft, createdAt) {
+        await hold(tx, `requests of ${key(draft.customer.id)}`);
+        return findOpenDuplicate(await requests.ofCustomer(draft.customer.id), draft) ?? add(draft, createdAt);
+      },
+      decide: (id, decision, decidedAt) => change(id, (book) => book.decide(id, decision, decidedAt)),
+      cancel: (id, cancelledAt) => change(id, (book) => book.cancel(id, cancelledAt)),
+      amend: (id, amendment, amendedAt) => change(id, (book) => book.amend(id, amendment, amendedAt)),
+    },
+  };
+}
+
+export type BackofficeSeed = { customers: Customer[]; products: Product[]; stock: StockRecord[] };
+export type BackofficeOptions = { randomBytes?: RandomBytes; today?: () => Date };
+export type BackofficeStore = { inventory: Inventory; customers: Customers; orderRequests: OrderRequests; openingAccount: OpeningAccount };
+
+export async function openBackofficeStore(db: Database, seed: BackofficeSeed, { randomBytes, today }: BackofficeOptions = {}): Promise<BackofficeStore> {
+  const accounts = customersIn(db, seed.customers);
+  // Fails at start, not in the middle of a chat, when a saved account's id is now taken by the seed.
+  await accounts.book();
+
+  const inTransaction = <Result>(work: (desk: Desk) => Promise<Result>, lock?: string) =>
+    db.together(async (tx) => {
+      if (lock) await hold(tx, lock);
+      return work(deskIn(tx, seed.customers, randomBytes));
+    });
+  // The database keeps the programs apart. Within one, waiting here leaves the connections to the other customers.
+  const oneByOne = inTurn();
+  const counted = (saved: StockRequest[]) => createMemoryInventory(seed.products, seed.stock, today, saved);
+  const allRecounts = (on: Queries) => records<StockRequest>(on, "SELECT data FROM stock_requests ORDER BY number");
+  const recount = (apply: (inventory: ReturnType<typeof counted>) => StockRequest) =>
+    db.together(async (tx) => {
+      const request = apply(counted(await allRecounts(tx)));
+      await tx.run("INSERT INTO stock_requests (data) VALUES ($1) ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data", [json(request)]);
+      return request;
+    }, { lock: "stock requests" });
+
+  return {
+    customers: {
+      get: accounts.get,
+      list: accounts.list,
+      search: accounts.search,
+      add: (customer) => inTransaction((desk) => desk.customers.add(customer)),
+    },
+    orderRequests: {
+      ...orderRequestsIn(db),
+      add: (...args) => inTransaction((desk) => desk.orderRequests.add(...args)),
+      send: (...args) => inTransaction((desk) => desk.orderRequests.send(...args)),
+      decide: (...args) => inTransaction((desk) => desk.orderRequests.decide(...args)),
+      cancel: (...args) => inTransaction((desk) => desk.orderRequests.cancel(...args)),
+      amend: (...args) => inTransaction((desk) => desk.orderRequests.amend(...args)),
+    },
+    openingAccount: (work) => oneByOne(() => inTransaction(work, "accounts")),
+    inventory: {
+      products: seed.products,
+      stock: async () =>
+        counted(await records<StockRequest>(db, "SELECT DISTINCT ON (sku) data FROM stock_requests WHERE status = 'resolved' ORDER BY sku, number DESC")),
+      listRequests: () => allRecounts(db),
+      requestUpdate: (sku, reason) => recount((inventory) => inventory.requestUpdate(sku, reason)),
+      resolveRequest: (id, countedOnHand) => recount((inventory) => inventory.resolveRequest(id, countedOnHand)),
+    },
+  };
+}

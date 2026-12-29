@@ -70,8 +70,8 @@ test("tool checks never share state: an order request in one world is not in the
     lines: [{ sku: "FIL-LA-A475", quantity: 1 }],
     delivery: { recipient: "Katarzyna Borowik", street: "ul. Długa 5", postalCode: "31-147", city: "Kraków" },
   });
-  expect(first.deps.orderRequests.list()).toHaveLength(1);
-  expect(createWorld().deps.orderRequests.list()).toEqual([]);
+  expect(await first.deps.orderRequests.list()).toHaveLength(1);
+  expect(await createWorld().deps.orderRequests.list()).toEqual([]);
 });
 
 const transcript: ConversationTurn[] = [

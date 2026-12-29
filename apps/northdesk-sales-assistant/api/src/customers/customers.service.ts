@@ -11,10 +11,9 @@ export class CustomersService {
   constructor(@Inject(BACKOFFICE) private readonly stores: Pick<AgentDeps, "customers" | "orders" | "orderRequests">) {}
 
   /** Every word has to appear in the company's name or city. */
-  list(query = ""): CustomerRef[] {
+  async list(query = ""): Promise<CustomerRef[]> {
     const words = fold(query).split(/\s+/).filter(Boolean);
-    return this.stores.customers
-      .list()
+    return (await this.stores.customers.list())
       .map(toCustomerRef)
       .filter(({ company, city }) => {
         const text = fold(`${company} ${city}`);
@@ -23,16 +22,13 @@ export class CustomersService {
       .sort((a, b) => a.company.localeCompare(b.company, "pl"));
   }
 
-  detail(id: string): CustomerDetail {
-    const customer = this.stores.customers.get(id);
+  async detail(id: string): Promise<CustomerDetail> {
+    const customer = await this.stores.customers.get(id);
     if (!customer) throw new NotFoundException(say(`Nie znaleziono: klient ${id}`, `Not found: customer ${id}`));
     return {
       customer,
       orders: this.stores.orders.recent(customer.id, Number.POSITIVE_INFINITY),
-      orderRequests: this.stores.orderRequests
-        .list()
-        .filter((request) => request.customer.id === customer.id)
-        .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+      orderRequests: (await this.stores.orderRequests.ofCustomer(customer.id)).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
     };
   }
 }

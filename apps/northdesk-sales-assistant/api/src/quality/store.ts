@@ -1,3 +1,4 @@
+import type { Stored } from "../core/stored.ts";
 import { CUSTOMER_CHATS_ONLY, needsCustomerChatsOnly, toCustomerChatsOnly } from "./migrate.ts";
 import type {
   Conversation,
@@ -48,7 +49,7 @@ export type QualitySnapshot = {
 // Seed files carry hand-written timestamps on the minute; an edit in the app stamps the moment it happened.
 const SEED_STAMP = /T\d{2}:\d{2}:00\.000Z$/;
 
-export interface QualityStore {
+export interface QualityWorkspace {
   listRules(): GoldenRule[];
   getRule(ruleId: string): GoldenRule | undefined;
   createRule(rule: NewRule): GoldenRule;
@@ -76,13 +77,15 @@ export interface QualityStore {
   listLabels(conversationId?: string): RuleLabel[];
 }
 
+export type QualityStore = Stored<QualityWorkspace>;
+
 const labelKey = (conversationId: string, ruleId: string) => `${conversationId}\u0000${ruleId}`;
 
 export function createMemoryQualityStore(
   seed: QualitySeed = { rules: [], samples: [] },
   today = () => new Date(),
   snapshot?: QualitySnapshot,
-): QualityStore & { snapshot(): QualitySnapshot } {
+): QualityWorkspace & { snapshot(): QualitySnapshot } {
   if (snapshot && needsCustomerChatsOnly(snapshot)) snapshot = toCustomerChatsOnly(snapshot).snapshot;
   const migrations = snapshot?.migrations ?? [CUSTOMER_CHATS_ONLY];
   const rules = new Map<string, GoldenRule>();

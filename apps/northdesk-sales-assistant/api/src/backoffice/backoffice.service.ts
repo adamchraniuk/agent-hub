@@ -12,21 +12,21 @@ export class BackofficeService {
     @Inject(CLOCK) private readonly now: Clock,
   ) {}
 
-  stock() {
-    return this.stores.inventory.list();
+  async stock() {
+    return (await this.stores.inventory.stock()).list();
   }
 
   stockRequests() {
     return this.stores.inventory.listRequests();
   }
 
-  requestCount({ sku, reason }: StockRequestBody) {
-    if (!this.stores.inventory.get(sku)) throw new NotFoundException(say(`Nie znaleziono: produkt ${sku}`, `Not found: product ${sku}`));
+  async requestCount({ sku, reason }: StockRequestBody) {
+    if (!(await this.stores.inventory.stock()).get(sku)) throw new NotFoundException(say(`Nie znaleziono: produkt ${sku}`, `Not found: product ${sku}`));
     return this.stores.inventory.requestUpdate(sku, reason);
   }
 
-  resolveCount(id: string, countedOnHand: number) {
-    const known = this.stockRequests().some((item) => item.id === id.trim().toUpperCase());
+  async resolveCount(id: string, countedOnHand: number) {
+    const known = (await this.stockRequests()).some((item) => item.id === id.trim().toUpperCase());
     if (!known) throw new NotFoundException(say(`Nie znaleziono: prośba o przeliczenie ${id}`, `Not found: stock request ${id}`));
     return this.stores.inventory.resolveRequest(id, countedOnHand);
   }
@@ -35,8 +35,8 @@ export class BackofficeService {
     return this.stores.orderRequests.list();
   }
 
-  decide(id: string, decision: DecisionBody["decision"]) {
-    const result = this.stores.orderRequests.decide(id, decision, this.now());
+  async decide(id: string, decision: DecisionBody["decision"]) {
+    const result = await this.stores.orderRequests.decide(id, decision, this.now());
     if (result.ok) return result.request;
     if (result.reason === "not_found") throw new NotFoundException(say(`Nie znaleziono: prośba o zamówienie ${id}`, `Not found: order request ${id}`));
     const number = id.trim().toUpperCase();

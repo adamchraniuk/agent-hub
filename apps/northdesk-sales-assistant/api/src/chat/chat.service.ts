@@ -55,8 +55,8 @@ export class ChatService {
       onError: () => unfinished,
       // Tool errors (unknown SKU, an account that could not be confirmed) are written to be safe to show the customer.
       redactToolErrors: false,
-      onEnd: ({ messages: all, outcome }) => {
-        if (chatId && outcome.status === "completed" && !failed) observer.onConversation({ chatId, messages: all });
+      onEnd: async ({ messages: all, outcome }) => {
+        if (chatId && outcome.status === "completed" && !failed) await observer.onConversation({ chatId, messages: all });
       },
     });
   }

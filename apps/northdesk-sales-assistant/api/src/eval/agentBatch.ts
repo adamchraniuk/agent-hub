@@ -49,7 +49,7 @@ export async function runBatch(options: BatchOptions): Promise<Batch> {
     scenarioSetHash: scenarioSetHash(scenarios),
     scenarioIds: scenarios.map((scenario) => scenario.id),
   };
-  const batch = store.createBatch(meta, scenarios);
+  const batch = await store.createBatch(meta, scenarios);
   let quotaGone = false;
   let attempt = 0;
   for (const scenario of scenarios) {
@@ -66,23 +66,23 @@ export async function runBatch(options: BatchOptions): Promise<Batch> {
         await sleep(wait);
         result = await runWithModel(scenario, pick(scenario, attempt++), spec, now);
       }
-      const run = store.addRun({ ...result, batchId: batch.id, meta: { ...runMeta, finishedAt: now().toISOString() } });
+      const run = await store.addRun({ ...result, batchId: batch.id, meta: { ...runMeta, finishedAt: now().toISOString() } });
       const label = repeat > 1 ? ` (run ${round + 1}/${repeat})` : "";
       log(`${run.status.padEnd(9)} ${scenario.id}${label} ${scenario.title}`);
       for (const failed of run.results.filter((item) => !item.pass)) log(`  expected: ${failed.expected}\n  actual:   ${failed.actual}`);
       if (run.error) log(`  ${run.error}`);
     }
   }
-  return store.finishBatch(batch.id, now().toISOString()) ?? batch;
+  return (await store.finishBatch(batch.id, now().toISOString())) ?? batch;
 }
 
-export function resolveBatchId(store: ScenarioStore, given: string): string | undefined {
-  if (given === "latest") return store.listBatches()[0]?.id;
-  return store.getBatch(given)?.id;
+export async function resolveBatchId(store: ScenarioStore, given: string): Promise<string | undefined> {
+  if (given === "latest") return (await store.listBatches())[0]?.id;
+  return (await store.getBatch(given))?.id;
 }
 
-export function currentBaseline(store: ScenarioStore): Batch | undefined {
-  const mark = store.baselines().at(-1);
+export async function currentBaseline(store: ScenarioStore): Promise<Batch | undefined> {
+  const mark = (await store.baselines()).at(-1);
   return mark ? store.getBatch(mark.batchId) : undefined;
 }
 
@@ -116,10 +116,10 @@ export function renderBatchReport(batch: Batch, baseline?: Batch): string {
 
 export type CompareOutcome = { comparison: Comparison; report: string; regressions: number };
 
-export function compareWith(store: ScenarioStore, batchId: string, baselineId?: string): CompareOutcome | { error: string } {
-  const batch = store.getBatch(batchId);
+export async function compareWith(store: ScenarioStore, batchId: string, baselineId?: string): Promise<CompareOutcome | { error: string }> {
+  const batch = await store.getBatch(batchId);
   if (!batch) return { error: `No batch ${batchId}` };
-  const baseline = baselineId ? store.getBatch(baselineId) : currentBaseline(store);
+  const baseline = await (baselineId ? store.getBatch(baselineId) : currentBaseline(store));
   if (!baseline) return { error: baselineId ? `No batch ${baselineId}` : "No baseline is set; set one with --set-baseline <batch|latest>." };
   const comparison = compareBatches(baseline, batch);
   return { comparison, report: renderComparison(comparison, baseline, batch), regressions: regressionCount(comparison) };
@@ -159,7 +159,7 @@ async function run(args: string[], deps: CliDeps): Promise<number> {
   }
 
   const finishComparison = async (batchId: string, baselineId?: string): Promise<number> => {
-    const outcome = compareWith(store, batchId, baselineId);
+    const outcome = await compareWith(store, batchId, baselineId);
     if ("error" in outcome) {
       log(outcome.error);
       return baselineId ? 2 : 0;
@@ -176,25 +176,25 @@ async function run(args: string[], deps: CliDeps): Promise<number> {
 
   const toBaseline = flag(args, "--set-baseline");
   if (toBaseline) {
-    const id = resolveBatchId(store, toBaseline);
+    const id = await resolveBatchId(store, toBaseline);
     if (!id) {
       log(`No batch ${toBaseline}.`);
       return 2;
     }
-    store.setBaseline(id, now().toISOString());
+    await store.setBaseline(id, now().toISOString());
     log(`Baseline is now ${id}.`);
     return 0;
   }
 
   const toCompare = flag(args, "--compare");
   if (toCompare) {
-    const id = resolveBatchId(store, toCompare);
+    const id = await resolveBatchId(store, toCompare);
     if (!id) {
       log(`No batch ${toCompare}.`);
       return 2;
     }
     const baselineFlag = flag(args, "--baseline");
-    const baselineId = baselineFlag ? resolveBatchId(store, baselineFlag) : undefined;
+    const baselineId = baselineFlag ? await resolveBatchId(store, baselineFlag) : undefined;
     if (baselineFlag && !baselineId) {
       log(`No batch ${baselineFlag}.`);
       return 2;
@@ -209,8 +209,7 @@ async function run(args: string[], deps: CliDeps): Promise<number> {
   }
   const ids = flag(args, "--id")?.split(",").map((id) => id.trim().toUpperCase()).filter(Boolean);
   const categories = flag(args, "--category")?.split(",").map((item) => item.trim()).filter(Boolean);
-  const scenarios = store
-    .list()
+  const scenarios = (await store.list())
     .filter((scenario) => scenario.expectations.conversation.length > 0)
     .filter((scenario) => (!ids || ids.includes(scenario.id)) && (!categories || categories.includes(scenario.category)));
   if (scenarios.length === 0) {
@@ -234,7 +233,7 @@ async function run(args: string[], deps: CliDeps): Promise<number> {
     ...(deps.meta && { meta: deps.meta }),
     ...(deps.sleep && { sleep: deps.sleep }),
   });
-  const baseline = currentBaseline(store);
+  const baseline = await currentBaseline(store);
   await deps.write(`evals/results/agent/${batch.id}.json`, `${JSON.stringify(batch, null, 2)}\n`);
   await deps.write("evals/agent-results.md", renderBatchReport(batch, baseline));
   log(`\nBatch ${batch.id} stored; summary in evals/results/agent/${batch.id}.json and evals/agent-results.md.`);
