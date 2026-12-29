@@ -264,10 +264,12 @@ test("an answer can be written again by the same agent or by another one, but no
 
 test("Stop before the router has chosen an agent leaves a conversation that goes on", async () => {
   let hold = true;
-  await work({ choose: (messages, context, signal) => (hold ? new Promise<never>((_, no) => signal.addEventListener("abort", () => no(signal.reason))) : route(messages, context, signal)) });
+  let choosing = false;
+  await work({ choose: (messages, context, signal) => ((choosing = true), hold ? new Promise<never>((_, no) => signal.addEventListener("abort", () => no(signal.reason))) : route(messages, context, signal)) });
   const id = fresh();
   const runId = await ask(id, "Potrzebuję papieru");
-  await ends(runId, "running");
+  // The task is "running" a moment before the hub starts to choose.
+  await until(() => choosing);
   hold = false;
   const next = await ask(id, "Jednak potrzebuję papieru");
   await until(() => store.parked(next));
