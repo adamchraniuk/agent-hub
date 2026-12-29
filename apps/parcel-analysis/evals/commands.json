@@ -1,0 +1,20 @@
+[
+  { "text": "Dodaj drzewo przy tarasie", "layouts": true, "action": "revise" },
+  { "text": "Czy da się przesunąć podjazd na drugą stronę?", "layouts": true, "action": "revise" },
+  { "text": "W drugim wariancie zmniejsz budynek", "layouts": true, "action": "revise", "variant": 1 },
+  { "text": "Taras jest trochę za mały", "layouts": true, "action": "revise" },
+  { "text": "Zaprojektuj tu ogród", "layouts": true, "action": "layout", "skill": "garden" },
+  { "text": "Chciałbym postawić dom wolnostojący z garażem", "layouts": false, "action": "layout", "skill": "detached-house" },
+  { "text": "Myślę o bliźniaku", "layouts": false, "action": "layout", "skill": "semi-detached-house" },
+  { "text": "Sprawdź, co mówi plan miejscowy", "layouts": false, "action": "zoning" },
+  { "text": "Jak szeroka jest ta działka w najwęższym miejscu?", "layouts": false, "action": "question", "says": "18,4" },
+  { "text": "Jaką wysokość dopuszcza plan?", "layouts": true, "action": "question", "says": "9" },
+  { "text": "Czym różnią się te warianty?", "layouts": true, "action": "question", "says": "taras" },
+  { "text": "Ile kosztuje budowa takiego domu?", "layouts": true, "action": "question" },
+  { "text": "Dzięki, wygląda dobrze", "layouts": true, "action": "show" },
+  { "text": "Pokaż działkę przy Słonimskiej 1 w Białymstoku", "layouts": true, "action": "find" },
+  { "text": "Chcę wybrać inną działkę", "layouts": true, "action": "find" },
+  { "text": "Zaprojektuj ogród na działce Zakopane, Krupówki 20", "layouts": false, "action": "find" },
+  { "text": "Przesuń podjazd bliżej ulicy Lipowej", "layouts": true, "action": "revise" },
+  { "text": "Ułóż dom wolnostojący na działce Zabłudów, Białostocka 20", "layouts": false, "found": true, "action": "layout", "skill": "detached-house" }
+]

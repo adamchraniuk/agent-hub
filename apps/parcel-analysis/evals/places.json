@@ -1,0 +1,12 @@
+[
+  { "text": "Pokaż działkę przy ul. Słonimskiej 1 w Białymstoku", "city": "Białystok", "street": "Słonimska", "number": "1", "onlyPlace": true },
+  { "text": "bialystok lipowa 5", "city": "Białystok", "street": "Lipowa", "number": "5", "onlyPlace": true },
+  { "text": "Zaprojektuj ogród na Krupówkach 20 w Zakopanem", "city": "Zakopane", "street": "Krupówki", "number": "20", "onlyPlace": false },
+  { "text": "mam działkę nr 137 w obrębie Bacieczki, co tam można zbudować?", "precinct": "Bacieczki", "plot": "137", "onlyPlace": false },
+  { "text": "działka 506/19, obręb 2, Białystok", "city": "Białystok", "precinct": "2", "plot": "506/19", "onlyPlace": true },
+  { "text": "Znajdź działkę 134 w Krzewicy", "city": "Krzewica", "plot": "134", "onlyPlace": true },
+  { "text": "Krzewica 12", "city": "Krzewica", "number": "12", "onlyPlace": true },
+  { "text": "Chcę wybrać inną działkę", "onlyPlace": true },
+  { "text": "Postaw mi dom z garażem na mojej działce", "onlyPlace": false },
+  { "text": "Poznań, plac Kolegiacki 17, chcę mały sklep", "city": "Poznań", "street": "plac Kolegiacki", "number": "17", "onlyPlace": false }
+]

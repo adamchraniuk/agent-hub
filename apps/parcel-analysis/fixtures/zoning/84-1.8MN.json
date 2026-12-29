@@ -1,0 +1,53 @@
+{
+  "values": [
+    {
+      "key": "maxCoverage",
+      "value": 40,
+      "quote": "40% jej powierzchni - dla zabudowy mieszkaniowej wolnostojącej i bliźniaczej"
+    },
+    {
+      "key": "maxFloorAreaRatio",
+      "value": null,
+      "quote": ""
+    },
+    {
+      "key": "minGreen",
+      "value": 40,
+      "quote": "utrzymanie minimalnej powierzchni terenu biologicznie czynnej na działce budowlanej: a) 40% jej powierzchni"
+    },
+    {
+      "key": "maxHeight",
+      "value": 10,
+      "quote": "wysokość budynków maksymalnie do 10 m"
+    },
+    {
+      "key": "parkingPerDwelling",
+      "value": 2,
+      "quote": "zabudowie mieszkaniowej jednorodzinnej minimum 2 miejsca parkingowe na 1 dom"
+    },
+    {
+      "key": "parkingPer1000",
+      "value": null,
+      "quote": ""
+    }
+  ],
+  "conditions": [
+    {
+      "text": "Trzeba zachować pas ochronny od istniejących sieci, według rysunku planu.",
+      "quote": "zachowanie pasa ochronnego od istniejącej infrastruktury"
+    },
+    {
+      "text": "Dojazd od ul. Cedrowej.",
+      "quote": "obsługę komunikacyjną od ul. Cedrowej (KD-10D)"
+    },
+    {
+      "text": "Garaż tylko w bryle domu albo do niej dobudowany.",
+      "quote": "wyłącznie jako wbudowane lub dobudowane do budynku mieszkalnego"
+    }
+  ],
+  "allowedBuildings": [
+    "wolnostojąca",
+    "bliźniacza",
+    "szeregowa"
+  ]
+}

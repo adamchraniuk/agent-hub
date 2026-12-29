@@ -1,0 +1,43 @@
+import { z } from "zod";
+import { LayoutRefused } from "../agent/layout";
+import { ModelFailure, ModelUnavailable } from "../agent/model";
+import { ParcelNotFound } from "../sources/uldk";
+
+/** A JSON content type forces a preflight, so another website cannot post to the local app. */
+export async function readBody<T>(request: Request, schema: z.ZodType<T>): Promise<T> {
+  if (!request.headers.get("content-type")?.startsWith("application/json")) throw new BadRequest("Oczekiwano application/json.");
+  const parsed = schema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) throw new BadRequest(parsed.error.issues[0]?.message ?? "Nieprawidłowe dane.");
+  return parsed.data;
+}
+
+export class BadRequest extends Error {}
+
+export async function respond(work: () => Promise<Response | object>): Promise<Response> {
+  try {
+    const result = await work();
+    return result instanceof Response ? result : Response.json(result);
+  } catch (error) {
+    const { status, shown } = explain(error);
+    return Response.json({ error: shown }, { status });
+  }
+}
+
+/** For a stream, which has already answered with 200 when an error comes. */
+export const shownError = (error: unknown): string => explain(error).shown;
+
+function explain(error: unknown): { status: number; shown: string } {
+  const message = error instanceof Error ? error.message : String(error);
+  const status =
+    error instanceof BadRequest ? 400
+      : error instanceof ParcelNotFound ? 404
+        : error instanceof LayoutRefused ? 409
+          : error instanceof ModelUnavailable ? 503
+            : 502;
+  if (status === 502) console.error(error);
+  const shown = status === 404 ? `Nie znaleziono działki. ${message}` : status === 502 && !(error instanceof ModelFailure) ? `Usługa zewnętrzna zawiodła: ${message.slice(0, 200)}` : message;
+  return { status, shown };
+}
+
+export const parcelParam = (request: Request) => new URL(request.url).searchParams.get("id") ?? "";
+export const variantParam = (request: Request) => Number(new URL(request.url).searchParams.get("variant") ?? 0);

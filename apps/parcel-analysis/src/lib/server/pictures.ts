@@ -1,0 +1,53 @@
+import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { latinNames, type LatinName } from "../agent/latin";
+import { isJpeg } from "../sources/orthophoto";
+import { download, findPictures, type Picture } from "../sources/pictures";
+import { commandModel, isFakeModel } from "./service";
+
+const FOLDER = join(process.cwd(), ".local", "cache", "plants");
+const RETRY_MS = 600_000;
+
+export type PlantPhoto = Omit<Picture, "url">;
+export interface PlantPictures {
+  found: Record<string, PlantPhoto>;
+  pending: string[];
+}
+
+const holder = globalThis as { plantSearch?: { running: Set<string>; without: Map<string, number>; last: Promise<void> } };
+const search = () => (holder.plantSearch ??= { running: new Set(), without: new Map(), last: Promise.resolve() });
+const file = (name: string, kind: "json" | "jpg") => join(FOLDER, `${createHash("sha256").update(name.toLowerCase()).digest("hex").slice(0, 24)}.${kind}`);
+
+export const photoFile = async (name: string): Promise<Uint8Array | null> => (existsSync(file(name, "jpg")) ? new Uint8Array(await readFile(file(name, "jpg"))) : null);
+
+async function find(names: string[]): Promise<void> {
+  // Without the Latin names a variety is not found, so those pictures would be kept as worse than they can be.
+  const latin = await latinNames(commandModel(), names).catch(() => null);
+  await mkdir(FOLDER, { recursive: true });
+  await findPictures(latin ? names : names.filter((n) => !/['‘„"]/u.test(n)), latin ?? new Map<string, LatinName>(), async (name, picture) => {
+    if (!picture) return;
+    const image = await download(picture.url).catch(() => null);
+    if (!image || !isJpeg(image)) return;
+    const { url: _, ...photo } = picture;
+    await writeFile(file(name, "jpg"), image);
+    await writeFile(file(name, "json"), JSON.stringify(photo));
+    search().running.delete(name);
+  });
+}
+
+/** Answers at once with what is known. The rest is looked for in the background, because Wikimedia allows about one request a second. */
+export async function plantPictures(names: string[]): Promise<PlantPictures> {
+  const { running, without } = search();
+  const found: PlantPictures["found"] = {};
+  for (const name of names) if (existsSync(file(name, "json"))) found[name] = JSON.parse(await readFile(file(name, "json"), "utf8")) as PlantPhoto;
+  const wanted = names.filter((n) => !found[n] && !running.has(n) && !(Date.now() - (without.get(n) ?? 0) < RETRY_MS));
+  if (wanted.length && !isFakeModel()) {
+    wanted.forEach((n) => running.add(n));
+    search().last = search().last.then(() => find(wanted)).catch(console.error).finally(() => wanted.forEach((n) => {
+      if (running.delete(n)) without.set(n, Date.now());
+    }));
+  }
+  return { found, pending: names.filter((n) => !found[n] && running.has(n)) };
+}

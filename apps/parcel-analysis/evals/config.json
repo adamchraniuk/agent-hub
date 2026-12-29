@@ -1,0 +1,9 @@
+{
+  "limitUsd": 5,
+  "runs": 3,
+  "parallel": 3,
+  "models": [
+    { "spec": "google:gemini-4-neon", "inputPerMillion": 3, "outputPerMillion": 15 },
+    { "spec": "anthropic:claude-opus-5-6", "inputPerMillion": 4, "outputPerMillion": 20 }
+  ]
+}

@@ -1,0 +1,96 @@
+# Parcel analysis
+
+A local web app for a developer's land team. You pick any parcel in Poland, by address, coordinates, number or on a map, and get a card with its exact dimensions, zoning, sources and gaps. An agent then proposes two site layouts from a skill, code checks them against the law, the plan and company standards, and you edit them, decide and export to DXF or PDF.
+
+Demo plots, data sources with their traps, and the legal rules: [docs/data-and-rules.md](docs/data-and-rules.md).
+
+## Run
+
+```sh
+bun install
+cp .env.example .env      # choose a model, see below
+bun run dev               # http://127.0.0.1:3020
+```
+
+`MODEL=claude-code:opus`, the default, uses the Claude Code login on this computer. It needs no key, counts towards the limits of your subscription, and is only for your own local work: an app that serves other people needs an API key. `anthropic:<model>`, `google:<model>`, `openai:<model>` and `xai:<model>` use the key of that provider. The setting comes from [agent-models](https://github.com/adamchraniuk/agent-models), which all the agents share.
+
+`MODEL=fake:demo` needs no key. It answers from saved files, only for the four demo parcels, and the app shows that it is a test model.
+
+```sh
+bun run test              # geometry, card, rules, extraction, agent loop, API, exports
+bun run typecheck
+bun run build && bun run e2e   # the app in Chromium with the test model; first: bunx playwright install chromium
+bun run eval              # real models, costs money, writes evals/results.md
+bun run eval:commands     # real model: what chat messages ask for, each twice
+bun run eval:places       # real model: which place a message names, each twice
+bun run eval --model fake:demo   # dry run of the eval, no key and no report file
+```
+
+`bun run eval --model claude-code:opus --runs 1` uses the Claude Code login on this computer instead of an API key. It counts towards the limits of your subscription, and the cost column shows $0.
+
+The eval needs the key of every model in `evals/config.json`, or choose one with `--model google:gemini-4-neon`. The config also holds the prices, the number of runs and the cost limit. No new call starts above the limit.
+
+## Path through the app
+
+**Garden:** for a parcel with a house choose the skill **Ogród**. The agent gets the aerial photo and returns a terrace, paths, beds, trees, furniture and a carport at real size. Beds have a plant list with the number and the grown width of each plant, and code checks that they fit. The Plan tab is not needed. The list of plants to buy shows a picture of each one, with its author and license.
+
+1. **Karta**: dimensions, zoning, gaps, sources. The app starts with a map: type an address, coordinates, or a precinct and a number, or click. The plot is marked, and **Analizuj tę działkę** opens it.
+2. **Plan**: the model reads the resolution. Each value has a quote and a page, and code rejects a quote that is not in the document. You confirm the values. A value that you change, or any value without a local plan, is shown as your assumption. A PDF made before you confirm says so.
+3. **Zamierzenie**: what to build, an assumed access point, the skill.
+4. **Układ**: two variants. Zoom with the wheel, a pinch or the buttons, drag the background to move. Backspace removes the selected element. **Dopasuj projekt do moich zmian** sends your changes by hand to the agent, which keeps them and fits the rest around them. Drag or turn an element, type its position, or describe a change. Rules are checked on every move.
+5. **Decyzja**: continue, hold or reject, with a reason. A task closes only with a result, which then shows on the card.
+
+## How it works
+
+```
+public services ─► sources/ ─► card.ts ─► card (metres, PL-2000)
+resolution PDF ─► model ─► quote check ─► you confirm ─┐
+skills/<id>/SKILL.md + rules.json ─────────────────────┤
+                                                       ▼
+                         model ─► layout as data ─► rules/check.ts ─► variant
+                           ▲                            │
+                           └──── broken rules (max 3) ──┘
+```
+
+- `src/lib/geo/`: polygon operations and measurements.
+- `src/lib/sources/`: ULDK, EGiB, NMT and orthophoto from GUGiK, the planning register, and the city's plan layers.
+- `src/lib/locate.ts`: from an address, a point or a number to a plot. In the chat the model only copies the place out of the message, and the registers search. Several matches are offered, none opens the map.
+- `src/lib/rules/check.ts`: every rule. The same code runs in the agent loop and in the browser.
+- `src/lib/agent/`: zoning extraction, the layout loop, the eval.
+- `src/lib/export/`: DXF R12 in metres of the PL-2000 zone of the plot (EPSG:2176 to 2179), PDF to scale on A3. Both name the assumptions, broken rules and rules to verify; in the DXF they are on the layer NOTES.
+- `src/lib/server/store.ts`: storage behind a small interface, SQLite in `.local/`.
+
+The model proposes positions and sizes. It never computes a dimension or ratio that the app shows. If three corrections do not fix a layout, or the provider stops answering after a first attempt, you get the best attempt with the broken rules listed.
+
+A rule passes only when its data is there. When a source did not answer, or the layout does not give a height or windows, the rule is shown as "to verify".
+
+**Add a skill:** create `skills/<id>/` with `SKILL.md` and `rules.json`. No code change is needed for the rule types in `src/lib/rules/skillRules.ts`.
+
+## Use from Agent Hub
+
+[Agent Hub](https://github.com/adamchraniuk/agent-hub), a separate app on the same computer, uses this agent in its chat. This app works without it.
+
+- `GET /api/agent`: name, model state, graph of the agent and the address of the editor.
+- `POST /api/agent/chat` with `{ text, last, selected, skills }`: one answer as an AI SDK UI message stream. `data-step` parts come while the work goes on.
+- `/?embed=1&at=<lng>,<lat>,<zoom>`: the map in a frame, without `at` the whole country. The picked plot goes to the hub as `{ type: "pick", parcel }`. A `data-map` part asks the hub to show it.
+- `/?embed=1&parcel=<id>`: the editor in a frame. Only pages on this computer may show it. The frame tells the hub which layout is open, and waits while the agent works on the plot.
+
+A model reads what a message asks for (`COMMAND_MODEL`). Words sent by buttons are read by code. In the chat the agent goes on without asking: it accepts its own reading of the plan, says so, and the app, the PDF and the DXF keep saying that no person has checked it. It asks only before it would replace a layout that the user changed by hand.
+
+## Limits
+
+- Dimensions come from public register geometry. They are not a survey, and a licensed surveyor must confirm them.
+- "Meets the checked rules" is not legal compliance. The app lists what it does not check, such as fire safety, sunlight and utilities.
+- Zones, building lines and land use come from the city only in Białystok. Elsewhere the app finds the local plan and its resolution, but you type the zone symbol from the plan's drawing in the **Plan** tab. Until then it uses the general plan.
+- Some counties do not publish which plots are roads. Then the app takes the axis of the street from the address register: 14 of 15 plots picked this way were roads, but only 14 of 31 roads were found (6 towns, 2026-12-29). When it finds none, you point to the access.
+- "No local plan" is said only when the municipality has entered plans in the national register. Otherwise the card asks to check with the municipality.
+- The building register can lag behind reality. New houses may be on the photo and not in the data.
+- Exemptions that depend on the case are shown as "to verify".
+- Demo parcels use saved data until you refresh them. Other parcels are saved after the first fetch, with the gaps they had. Refresh to try the missing sources again.
+- Terms of use of the city services were not found. Check them before you publish an app that uses them.
+- The resolution text, the parcel geometry, your brief and, for a garden, the aerial photo go to the model provider in `MODEL`. Parcel ids, addresses and coordinates go to the public services, names of garden plants go to Wikimedia Commons and Wikipedia, and the overview map comes from OpenStreetMap.
+- The app has no login and listens only on 127.0.0.1.
+
+## License
+
+Code: [MIT](LICENSE). The files in `fixtures/` come from public registers (GUGiK, the planning register and the city of Białystok) and keep the terms of their sources.
