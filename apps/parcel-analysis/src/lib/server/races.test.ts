@@ -314,7 +314,7 @@ test("an outline with too many points is saved with fewer, so that the person ca
   }
 });
 
-test("an export of a garden does not load the photo, and counts as a task", async () => {
+test("an export of a garden does not load the photo, and one person makes three at once", async () => {
   await service.patchProject(RECT, { skillId: "garden", variants: [] });
   await service.generateLayouts(RECT);
   const files = spyOn(await import("node:fs/promises"), "readFile");
@@ -322,7 +322,7 @@ test("an export of a garden does not load the photo, and counts as a task", asyn
     const get = () => dxf(new Request(`http://localhost/x?id=${encodeURIComponent(RECT)}`));
     expect((await get()).status).toBe(200);
     expect(files.mock.calls.filter(([path]) => String(path).endsWith(".jpg"))).toEqual([]);
-    expect((await Promise.all(Array.from({ length: 9 }, get))).filter((r) => r.status === 429)).toHaveLength(3);
+    expect((await Promise.all(Array.from({ length: 9 }, get))).filter((r) => r.status === 429)).toHaveLength(6);
   } finally {
     files.mockRestore();
   }
@@ -360,4 +360,18 @@ test("what one person typed about a plot is not in the card of another", async (
   } finally {
     measured.mockRestore();
   }
+});
+
+test("a save from an old window does not write over what was saved meanwhile", async () => {
+  const save = async (skillReason: string, version?: string) => {
+    const response = await project(new Request("http://localhost/x", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: RECT, patch: { skillReason }, version }) }));
+    return { status: response.status, body: (await response.json()) as { version: string; error: string } };
+  };
+  const first = await save("a", "");
+  expect(first.status).toBe(200);
+  const second = await save("b", first.body.version);
+  expect(second.status).toBe(200);
+  const old = await save("c", first.body.version);
+  expect([old.status, old.body.error]).toEqual([412, expect.stringContaining("zmienił się")]);
+  expect((await service.loadProject(RECT)).skillReason).toBe("b");
 });

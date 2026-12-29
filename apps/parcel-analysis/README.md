@@ -93,7 +93,7 @@ A rule passes only when its data is there. When a source did not answer, or the 
 [Agent Hub](../../README.md) uses this agent in its chat. This app works without it. The hub sends a signed token of the person for whom it works. A guest, who has no account, uses the agent only through the hub: its chat, and the editor in its frame.
 
 - `GET /api/agent`: name, model state, graph of the agent and the address of the editor.
-- `POST /api/agent/chat` with `{ text, last, selected, skills }`: one answer as an AI SDK UI message stream. `data-step` parts come while the work goes on.
+- `POST /api/agent/chat` with `{ text, last, selected, skills }`: one answer as an AI SDK UI message stream. `data-step` parts come while the work goes on. At the end, also after a failure, one `data-usage` part `{ model, input, output }` for each model says how many tokens the answer took.
 - `/?embed=1&at=<lng>,<lat>,<zoom>`: the map in a frame, without `at` the whole country. The picked plot goes to the hub as `{ type: "pick", parcel }`. A `data-map` part asks the hub to show it.
 - `/?embed=1&parcel=<id>`: the editor in a frame. Only the hub may show it, at the address in `HUB_URL` (`http://127.0.0.1:3040` without the setting). The setting is read when the app runs, not when it is built. When you give the hub another port, set `HUB_URL` too. The frame tells the hub which layout is open, and waits while the agent works on the plot.
 

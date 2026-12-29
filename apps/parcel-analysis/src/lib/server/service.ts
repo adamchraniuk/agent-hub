@@ -35,6 +35,7 @@ import { asTask, inTurn, shared, type Size } from "./gate";
 import { countFetch } from "./limits";
 import { owner } from "./owner";
 import { store } from "./store";
+import { counted } from "./usage";
 
 const LOCAL = join(process.cwd(), ".local");
 const CACHE = join(LOCAL, "cache");
@@ -146,7 +147,7 @@ export async function loadDrawing(id: string): Promise<{ image: string; box: Dra
 /** Lines on a drawing need a better eye than the smallest model has. */
 const drawingModel = (): ModelCall => {
   const spec = process.env.DRAWING_MODEL?.trim() || (modelName() === "claude-code:haiku" ? "claude-code:sonnet" : modelName());
-  return inTurn(spec === "fake:demo" ? fakeCall : resolveCall(spec, process.env));
+  return inTurn(counted(spec, spec === "fake:demo" ? fakeCall : resolveCall(spec, process.env)));
 };
 
 /** Finds the zone and the building lines on the official drawing, where the municipality gives them in no other form. */
@@ -185,6 +186,15 @@ const fresh = (id: string) => emptyProject(id, DEMO_PARCELS.find((p) => p.id ===
 
 export const loadProject = async (id: string): Promise<Project> => (await store().get(owner(), id)) ?? fresh(id);
 
+export class ProjectChanged extends Error {}
+
+/** `seen` is the version that the person changed. Without the check an old window would write over what the agent or another window saved. */
+export const saveChanges = (id: string, patch: ProjectPatch, seen: string | undefined): Promise<Project> =>
+  patchProject(id, (now) => {
+    if (seen !== undefined && seen !== (now.version ?? "")) throw new ProjectChanged(say("Projekt zmienił się w międzyczasie w innym oknie albo w czacie. Pokazuję aktualny, a ostatnia zmiana stąd nie została zapisana.", "The project was changed meanwhile in another window or in the chat. This is the present one, and the last change from here was not saved."));
+    return patch;
+  });
+
 /** A patch that depends on the project gets the one that is saved at that moment, and may refuse by throwing. */
 export const patchProject = async (id: string, patch: ProjectPatch | ((now: Project) => ProjectPatch)): Promise<Project> =>
   store().change(owner(), id, (saved) => {
@@ -208,7 +218,7 @@ export function modelStatus(): { ready: boolean; fake: boolean; name: string; me
   }
 }
 
-const model = (size?: Size): ModelCall => inTurn(isFakeModel() ? fakeCall : resolveCall(modelName(), process.env), size);
+const model = (size?: Size): ModelCall => inTurn(counted(modelName(), isFakeModel() ? fakeCall : resolveCall(modelName(), process.env)), size);
 
 /** The files are named by the last part of the address, which other towns use too, so only the addresses of the demo plots may lead to them. */
 async function demoResolution(url: string): Promise<string[] | null> {
@@ -229,7 +239,7 @@ async function resolutionPages(url: string): Promise<string[]> {
 /** Reading a message is a small task, so on the Claude login a small model does it. */
 export const commandModel = (): ModelCall => {
   const spec = process.env.COMMAND_MODEL?.trim() || (modelName().startsWith("claude-code:") ? "claude-code:haiku" : modelName());
-  return inTurn(spec === "fake:demo" ? fakeCall : resolveCall(spec, process.env), "small");
+  return inTurn(counted(spec, spec === "fake:demo" ? fakeCall : resolveCall(spec, process.env)), "small");
 };
 
 /** Finds the plot that a message is about. `onlyPlace` is true when it asks for nothing more. */

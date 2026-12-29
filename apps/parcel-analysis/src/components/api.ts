@@ -21,9 +21,13 @@ export interface AppState {
   team: string[];
 }
 
+export class Refused extends Error {
+  constructor(message: string, readonly status: number) { super(message); }
+}
+
 async function read<T>(response: Response): Promise<T> {
   const data = (await response.json().catch(() => ({ error: say(`Błąd serwera (${response.status}).`, `Server error (${response.status}).`) }))) as T & { error?: string };
-  if (!response.ok) throw new Error(data.error ?? say(`Błąd serwera (${response.status}).`, `Server error (${response.status}).`));
+  if (!response.ok) throw new Refused(data.error ?? say(`Błąd serwera (${response.status}).`, `Server error (${response.status}).`), response.status);
   return data;
 }
 const send = <T,>(method: string, path: string, body: unknown) =>
@@ -36,7 +40,16 @@ export const api = {
   drawing: (id: string) => fetch(`/api/drawing?id=${encodeURIComponent(id)}`).then((r) => read<PlanLayer>(r)),
   parcelAt: (lng: number, lat: number) => fetch(`/api/parcel-at?lng=${lng}&lat=${lat}`).then((r) => read<Located["places"][number]>(r)),
   find: (text: string) => fetch(`/api/find?q=${encodeURIComponent(text)}`).then((r) => read<Located>(r)),
-  save: (id: string, patch: ProjectPatch) => send<Project>("PUT", "project", { id, patch }),
+  save: (id: string, patch: ProjectPatch, version: string) => send<Project>("PUT", "project", { id, patch, version }),
+  /** A link would open the text of a refusal in the place of the editor. */
+  download: async (id: string, variant: number, kind: "dxf" | "pdf") => {
+    const response = await fetch(`/api/export/${kind}?id=${encodeURIComponent(id)}&variant=${variant}`);
+    if (!response.ok) return void (await read(response));
+    const url = URL.createObjectURL(await response.blob());
+    const link = Object.assign(document.createElement("a"), { href: url, download: /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? `plot.${kind}` });
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  },
   zoning: (id: string) => send<Project>("POST", "zoning", { id }),
   pictures: (names: string[]) => send<PlantPictures>("POST", "plant-pictures", { names }),
   suggest: (id: string) => send<Project>("POST", "suggest", { id }),

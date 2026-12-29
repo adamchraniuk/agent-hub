@@ -88,6 +88,12 @@ test.describe(() => {
     await expect(canvas).toHaveAttribute("data-ready", "true");
     await page.waitForTimeout(500);
     const first = await canvas.screenshot({ path: "test-results/14-walk.png" });
+    const shape = () => canvas.evaluate((c) => { const { width, height } = c as HTMLCanvasElement; const box = c.getBoundingClientRect(); return { off: Math.abs(width / height - box.width / box.height), width: box.width }; });
+    const wide = (await shape()).width;
+    await page.setViewportSize({ width: 900, height: 700 });
+    await expect.poll(async () => { const now = await shape(); return now.width < wide && now.off < 0.02; }).toBe(true);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect.poll(async () => { const now = await shape(); return now.width === wide && now.off < 0.02; }).toBe(true);
     await page.keyboard.down("ArrowUp");
     await page.waitForTimeout(700);
     await page.keyboard.up("ArrowUp");
@@ -105,5 +111,23 @@ test.describe(() => {
     await page.keyboard.press("Escape");
     await expect(canvas).toHaveCount(0);
     expect(errors).toEqual([]);
+  });
+});
+
+test.describe(() => {
+  test.use({ storageState: ownState(5) });
+  test("a second window does not write over a change from the first one", async ({ page, context }) => {
+    await garden(page);
+    const other = await context.newPage();
+    await other.goto(`/?parcel=${encodeURIComponent(PLOT)}`);
+    for (const [window, tidy] of [[page, true], [other, false]] as const) {
+      await window.getByRole("tab", { name: "Układ" }).click();
+      await window.getByLabel("Element", { exact: true }).selectOption({ index: 1 });
+      const saved = window.waitForResponse((r) => r.url().endsWith("/api/project"));
+      await window.getByLabel("Położenie X").fill(tidy ? "3" : "4");
+      expect((await saved).status()).toBe(tidy ? 200 : 412);
+    }
+    await expect(other.getByRole("alert").first()).toContainText("zmienił się w międzyczasie");
+    await expect(other.getByLabel("Położenie X")).toHaveValue("3");
   });
 });

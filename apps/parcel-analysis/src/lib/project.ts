@@ -35,6 +35,8 @@ export interface Project {
   assumptions: Assumptions;
   zoning: Zoning | null;
   /** Read by the user from the drawing of the plan, where no service gives it. */
+  /** New at every save. */
+  version?: string;
   zoneSymbol?: string;
   /** The person rejected the building lines that the model read. */
   withoutReadLines?: boolean;

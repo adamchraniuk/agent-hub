@@ -30,7 +30,6 @@ interface Props {
   onPlant: (s: Species, bed: LayoutElement) => void;
   onCount: (id: string, plant: number, by: number) => void;
   skills: Skill[];
-  parcelId: string;
   project: Project;
   checks: CheckResult[];
   active: number;
@@ -41,12 +40,13 @@ interface Props {
   onSelect: (id: string) => void;
   onMove: (id: string, change: Partial<LayoutElement>) => void;
   onRemove: (id: string) => void;
+  onDownload: (kind: "dxf" | "pdf") => void;
   onUndo: (id: string) => void;
   onRevise: (request: string) => Promise<boolean>;
   onTask: (title: string, about: string) => void;
 }
 
-export function LayoutTab({ garden, card, moment, armed, onArm, onPlant, onCount, skills, parcelId, project, checks, active, selected, busy, ready, onActive, onSelect, onMove, onRemove, onUndo, onRevise, onTask }: Props) {
+export function LayoutTab({ garden, card, moment, armed, onArm, onPlant, onCount, skills, project, checks, active, selected, busy, ready, onActive, onSelect, onMove, onRemove, onDownload, onUndo, onRevise, onTask }: Props) {
   const say = useSay();
   const language = useLanguage();
   const [request, setRequest] = useState("");
@@ -110,8 +110,8 @@ export function LayoutTab({ garden, card, moment, armed, onArm, onPlant, onCount
         <p>{variant.layout.rationale}</p>
         <p><small>{variant.edited ? say("Zmieniony ręcznie. ", "Changed by hand. ") : ""}{say("Poprawki agenta:", "Corrections by the agent:")} {variant.corrections}.</small></p>
         <div className="row">
-          <a className="button" href={`/api/export/dxf?id=${encodeURIComponent(parcelId)}&variant=${active}`}>{say("Pobierz DXF", "Download DXF")}</a>
-          <a className="button" href={`/api/export/pdf?id=${encodeURIComponent(parcelId)}&variant=${active}`}>{say("Pobierz PDF", "Download PDF")}</a>
+          <button type="button" onClick={() => onDownload("dxf")}>{say("Pobierz DXF", "Download DXF")}</button>
+          <button type="button" onClick={() => onDownload("pdf")}>{say("Pobierz PDF", "Download PDF")}</button>
         </div>
       </section>
       {garden && <Palette armed={armed} bed={selected && (selected.kind === "bed" || selected.kind === "hedge") ? selected : null} disabled={busy} onArm={onArm} onPlant={onPlant} />}

@@ -79,7 +79,7 @@ test.describe(() => {
     await expect(page.getByRole("button", { name: "Natural garden" })).toBeVisible();
     expect(await leftover(page.locator("body"))).toEqual([]);
     await page.screenshot({ path: "test-results/en-garden.png" });
-    const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "Download PDF" }).click()]);
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download PDF" }).click()]);
     await download.saveAs("test-results/en-garden.pdf");
     expect((await readFile("test-results/en-garden.pdf")).length).toBeGreaterThan(5000);
   });

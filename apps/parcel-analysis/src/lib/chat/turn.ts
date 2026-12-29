@@ -13,6 +13,7 @@ import { PARCEL_IN_TEXT } from "../parcelId";
 import type { Project, ProjectPatch } from "../project";
 import { asTask } from "../server/gate";
 import { shownError } from "../server/respond";
+import { type ModelUsage, withUsage } from "../server/usage";
 import { command, generateLayouts, LayoutRefused, loadCard, locate, loadProject, patchProject, readZoning, reviseLayout, suggest } from "../server/service";
 import { loadSkills } from "../skills";
 import { replyLanguage } from "../textLanguage";
@@ -44,7 +45,7 @@ export interface MapData {
   at: Point | null;
   zoom: number;
 }
-export type ChatMessage = UIMessage<never, { status: { text: string }; step: Step; parcel: ParcelCardData; map: MapData; choices: { label: string; send: string }[] }>;
+export type ChatMessage = UIMessage<never, { status: { text: string }; usage: ModelUsage; step: Step; parcel: ParcelCardData; map: MapData; choices: { label: string; send: string }[] }>;
 type Chunk = InferUIMessageChunk<ChatMessage>;
 
 /** The reason was saved in the language of the screen at that time, so another language gets only the fact. */
@@ -58,7 +59,7 @@ export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<
   let doing = say("Pracuję.", "Working.");
   return createUIMessageStream<ChatMessage>({
     onError: shownError,
-    execute: ({ writer }) => withHubSkills(fromHub, () => asTask(async () => {
+    execute: ({ writer }) => withUsage(() => withHubSkills(fromHub, () => asTask(async () => {
       const status = (words: string) => {
         doing = words;
         writer.write({ type: "data-status", data: { text: words }, transient: true });
@@ -224,6 +225,6 @@ export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<
       show();
       const { layout } = project.variants[index]!;
       reply(() => `${isDeepStrictEqual(layout.elements, before.elements) ? say(`Rysunek wariantu „${shownName(layout.name)}” zostaje bez zmian.`, `The drawing of the variant “${shownName(layout.name)}” stays as it was.`) : say(`Zmieniłem wariant „${shownName(layout.name)}”.`, `I have changed the variant “${shownName(layout.name)}”.`)} ${layout.rationale}`);
-    }, (waits) => writer.write({ type: "data-status", data: { text: waits ? say("Czekam na wolny model.", "Waiting for a free model.") : doing }, transient: true }))),
+    }, (waits) => writer.write({ type: "data-status", data: { text: waits ? say("Czekam na wolny model.", "Waiting for a free model.") : doing }, transient: true }))), (data) => writer.write({ type: "data-usage", data, transient: true })),
   });
 }

@@ -14,7 +14,7 @@ import type { Project, ProjectPatch, Variant } from "@/lib/project";
 import { checkLayout, zoneAllows } from "@/lib/rules/check";
 import type { Point } from "@/lib/geo/polygon";
 import type { LayoutElement, ParcelCard } from "@/lib/types";
-import { api, type AppState } from "./api";
+import { api, type AppState, Refused } from "./api";
 import { CardTab } from "./CardTab";
 import { DecisionTab } from "./DecisionTab";
 import { Drawing } from "./Drawing";
@@ -55,12 +55,17 @@ export function Workspace({ hub }: { hub: string }) {
 
   const fail = (e: unknown) => setError(e instanceof Error ? e.message : String(e));
 
+  const version = useRef("");
+  const reload = useRef<(id: string) => Promise<void>>(async () => {});
   const flush = useCallback(() => {
     const p = pending.current;
     if (p) {
       clearTimeout(p.timer);
       pending.current = null;
-      queue.current = queue.current.then(() => api.save(p.id, p.patch)).catch(fail);
+      queue.current = queue.current.then(() => api.save(p.id, p.patch, version.current)).then((saved) => { version.current = saved.version ?? ""; }, (e: unknown) => {
+        if (!(e instanceof Refused) || e.status !== 412 || current.current !== p.id) return fail(e);
+        void reload.current(p.id).then(() => fail(e));
+      });
     }
     return queue.current;
   }, []);
@@ -95,6 +100,7 @@ export function Workspace({ hub }: { hub: string }) {
       setCard(data.card);
       setMap(false);
       if (!framed.current) history.replaceState(null, "", `?parcel=${encodeURIComponent(id)}`);
+      version.current = data.project.version ?? "";
       setProject(pending.current?.id === id ? ({ ...data.project, ...pending.current.patch } as Project) : data.project);
       if (stay || framed.current) {
         const { variants, zoning } = data.project;
@@ -108,6 +114,7 @@ export function Workspace({ hub }: { hub: string }) {
       if (wanted.current === id) setBusy(null);
     }
   }, [flush]);
+  reload.current = (id) => open(id, false, true);
 
   useEffect(() => {
     api.state().then((s) => {
@@ -139,6 +146,7 @@ export function Workspace({ hub }: { hub: string }) {
       await flush();
       const { notice, ...next } = await action(id);
       if (current.current === id) {
+        version.current = next.version ?? "";
         setProject(next);
         if (notice) setError(notice);
       }
@@ -301,9 +309,9 @@ export function Workspace({ hub }: { hub: string }) {
                 </section>
               </>
             )}
-            {tab === "layout" && <LayoutTab garden={garden} skills={app.skills} parcelId={card.id} project={project} checks={checks} active={active} selected={elements.find((e) => e.id === selected) ?? null} busy={busy !== null} ready={app.model.ready}
+            {tab === "layout" && <LayoutTab garden={garden} skills={app.skills} project={project} checks={checks} active={active} selected={elements.find((e) => e.id === selected) ?? null} busy={busy !== null} ready={app.model.ready}
               onActive={(i) => { setActive(i); setSelected(null); }} onSelect={(id) => setSelected(id || null)} moment={moment} armed={armed} card={card} onArm={(s) => { setNotice(""); setArmed(s); }} onPlant={(s, bed) => plant(s, insideOf(bed))} onCount={count}
-              onMove={move} onRemove={remove} onUndo={(id) => edit((all, v) => undoEdit(v.base ?? all, all, id))} onTask={addTask}
+              onMove={move} onRemove={remove} onDownload={(kind) => void flush().then(() => api.download(card.id, active, kind)).catch(fail)} onUndo={(id) => edit((all, v) => undoEdit(v.base ?? all, all, id))} onTask={addTask}
               onRevise={(request) => work("revise", (id) => api.revise(id, active, request))} />}
             {tab === "decision" && <DecisionTab project={project} team={app.team} onDecision={(decision) => save({ decision })} onTasks={(tasks) => save({ tasks })} />}
           </div>

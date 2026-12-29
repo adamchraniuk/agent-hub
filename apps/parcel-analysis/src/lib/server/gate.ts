@@ -30,10 +30,10 @@ const limitsNow = (): Limits => ({
 
 interface Pool { calls: Map<string, number>; waiting: Waiting[] }
 interface Waiting { person: string; go: () => void }
-interface Gate { limits: Limits; tasks: Map<string, number>; pools: Record<Size, Pool>; running: Map<string, Promise<unknown>> }
+interface Gate { limits: Limits; tasks: Map<string, number>; exports: Map<string, number>; pools: Record<Size, Pool>; running: Map<string, Promise<unknown>> }
 const pool = (): Pool => ({ calls: new Map(), waiting: [] });
 const holder = globalThis as { parcelGate?: Gate };
-const gate = (): Gate => (holder.parcelGate ??= { limits: limitsNow(), tasks: new Map(), pools: { large: pool(), small: pool() }, running: new Map() });
+const gate = (): Gate => (holder.parcelGate ??= { limits: limitsNow(), tasks: new Map(), exports: new Map(), pools: { large: pool(), small: pool() }, running: new Map() });
 
 const count = (of: Map<string, number>, person: string) => of.get(person) ?? 0;
 function add(to: Map<string, number>, person: string, by: 1 | -1) {
@@ -67,6 +67,20 @@ export async function asTask<T>(work: () => Promise<T>, tell?: (waits: boolean) 
     return await inTask.run({ running: 0, waiting: 0, told: false, tell }, work);
   } finally {
     add(tasks, person, -1);
+  }
+}
+
+const [EXPORTS_OF_ONE, EXPORTS_OF_ALL] = [3, 10];
+/** Files to download ask no model, so they take no place of the people who work with the agent. */
+export async function asExport<T>(work: () => Promise<T>): Promise<T> {
+  const person = owner();
+  const { exports } = gate();
+  if (count(exports, person) >= EXPORTS_OF_ONE || [...exports.values()].reduce((a, b) => a + b, 0) >= EXPORTS_OF_ALL) throw new Busy(say("Robi się już kilka plików. Spróbuj ponownie za chwilę.", "Several files are being made already. Try again in a moment."));
+  add(exports, person, 1);
+  try {
+    return await work();
+  } finally {
+    add(exports, person, -1);
   }
 }
 
