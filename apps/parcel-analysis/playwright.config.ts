@@ -23,7 +23,7 @@ export default defineConfig({
   }, {
     command: `bunx next start -H 127.0.0.1 -p ${port}`,
     url: `http://127.0.0.1:${port}/api/state`,
-    env: { AUTH_URL: `http://127.0.0.1:${AUTH_PORT}`, MODEL: "fake:demo", DATABASE_URL, HUB_URL: HOST },
+    env: { AUTH_URL: `http://127.0.0.1:${AUTH_PORT}`, MODEL: "fake:demo", IMAGE_MODEL: "fake:demo", DATABASE_URL, HUB_URL: HOST },
     reuseExistingServer: false,
   }],
 });

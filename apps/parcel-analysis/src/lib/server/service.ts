@@ -6,6 +6,7 @@ import { isDeepStrictEqual } from "node:util";
 import { type Both, inSpoken, say } from "language";
 import { fakeCall } from "@/testing/fakeModel";
 import { type Command, MEANING, readCommand } from "../agent/command";
+import { readDrawing } from "../agent/drawing";
 import { skilled } from "../agent/hubSkills";
 import { LayoutRefused, runLayout, suggestSkill } from "../agent/layout";
 import { DEFAULT_MODEL, type ModelCall, ModelUnavailable, resolveCall } from "../agent/model";
@@ -23,7 +24,8 @@ import { emptyProject, type Project, type ProjectPatch, savable } from "../proje
 import { loadSkills } from "../skills";
 import { inBialystok, PARCEL_ID } from "../parcelId";
 import { fetchParcel } from "../sources/fetchParcel";
-import { fetchOrthophoto, isJpeg } from "../sources/orthophoto";
+import { fetchOrthophoto, isBlank, isJpeg } from "../sources/orthophoto";
+import { cutDrawing, type DrawingCut } from "../sources/planDrawing";
 import { readResolution } from "../sources/resolution";
 import { ParcelNotFound } from "../sources/uldk";
 import type { ParcelCard, ParcelSources, Zoning } from "../types";
@@ -65,7 +67,8 @@ export async function loadCard(id: string, refresh = false): Promise<{ card: Par
   requireParcelId(id);
   const [cached, fixed] = dataFiles(id);
   const known = await loadProject(id);
-  const cardOf = (data: string, fromFixture: boolean) => withUser(cardFrom(data, fromFixture), known);
+  const reading = (await text(join(CACHE, `${fixtureName(id)}.plan.json`))) ?? (await text(join(FIXTURES, "parcels", `${fixtureName(id)}.plan.json`)));
+  const cardOf = (data: string, fromFixture: boolean) => withUser(cardFrom(data, fromFixture, reading), known);
   const saved = async () => {
     const live = await text(cached);
     if (live) return cardOf(live, false);
@@ -93,6 +96,73 @@ export async function loadCard(id: string, refresh = false): Promise<{ card: Par
   }
 }
 
+const savedSources = async (id: string) => {
+  const [cached, fixed] = dataFiles(id);
+  return (await json<ParcelSources>(cached)) ?? json<ParcelSources>(fixed);
+};
+
+const VIEWS = { layer: { margin: 25, outlined: false }, near: { margin: 25, outlined: true }, wide: { margin: 120, outlined: true } };
+type Cuts = Record<keyof typeof VIEWS, DrawingCut>;
+type Placed = Omit<DrawingCut, "image">;
+
+/** Each cut is made once and kept: the servers of municipalities refuse a computer that asks for much at a time. */
+const planCuts = (id: string) =>
+  shared(`plan ${id}`, async (): Promise<Cuts> => {
+    const names = Object.keys(VIEWS) as (keyof Cuts)[];
+    const file = (folder: string, end: string) => join(folder, `${fixtureName(id)}.plan-${end}`);
+    for (const folder of [join(FIXTURES, "parcels"), CACHE]) {
+      const places = await json<Record<keyof Cuts, Placed>>(file(folder, "cuts.json"));
+      if (places && names.every((n) => existsSync(file(folder, `${n}.png`))))
+        return Object.fromEntries(await Promise.all(names.map(async (n) => [n, { ...places[n], image: new Uint8Array(await readFile(file(folder, `${n}.png`))) }]))) as Cuts;
+    }
+    await loadCard(id);
+    let sources = (await savedSources(id))!;
+    const inForce = () => sources.localPlans.filter((p) => p.inForce).toSorted((a, b) => b.share - a.share)[0];
+    if (inForce() && !inForce()!.drawings) {
+      await loadCard(id, true);
+      sources = (await savedSources(id))!;
+    }
+    if (inForce() && !inForce()!.drawings) throw new Error(say("Rejestr Urbanistyczny nie odpowiada", "the planning register does not answer"));
+    if (inForce()?.drawings?.length) countFetch(owner());
+    for (const sheet of inForce()?.drawings ?? []) {
+      const cuts = await cutDrawing(sheet, sources.polygon, sources.crs ?? "EPSG:2179", names.map((n) => VIEWS[n]));
+      if (!cuts) continue;
+      await Promise.all(names.map((n, i) => writeWhole(file(CACHE, `${n}.png`), cuts[i]!.image)));
+      await writeWhole(file(CACHE, "cuts.json"), JSON.stringify(Object.fromEntries(names.map((n, i) => [n, { box: cuts[i]!.box, width: cuts[i]!.width, height: cuts[i]!.height }]))));
+      return Object.fromEntries(names.map((n, i) => [n, cuts[i]!])) as Cuts;
+    }
+    throw new DrawingMissing(say("rejestr nie podaje rysunku planu dla tej działki", "the register gives no drawing of the plan for this plot"));
+  });
+
+/** The plan's drawing around the plot, to lay under the editor. */
+export async function loadDrawing(id: string): Promise<{ image: string; box: DrawingCut["box"] }> {
+  requireParcelId(id);
+  const { card } = await loadCard(id);
+  const { image, box } = (await planCuts(id)).layer;
+  const [ox, oy] = card.origin;
+  return { image: `data:image/png;base64,${Buffer.from(image).toString("base64")}`, box: { minX: box.minX - ox, maxX: box.maxX - ox, minY: box.minY - oy, maxY: box.maxY - oy } };
+}
+
+/** Lines on a drawing need a better eye than the smallest model has. */
+const drawingModel = (): ModelCall => {
+  const spec = process.env.DRAWING_MODEL?.trim() || (modelName() === "claude-code:haiku" ? "claude-code:sonnet" : modelName());
+  return inTurn(spec === "fake:demo" ? fakeCall : resolveCall(spec, process.env));
+};
+
+/** Finds the zone and the building lines on the official drawing, where the municipality gives them in no other form. */
+async function readPlanDrawing(id: string, plan: string, documentUrl: string | null, signal?: AbortSignal, live?: Note): Promise<void> {
+  const started = performance.now();
+  const { near, wide } = await planCuts(id);
+  const sources = (await savedSources(id))!;
+  const act = sources.localPlans.filter((p) => p.inForce).toSorted((a, b) => b.share - a.share)[0]!;
+  const pages = documentUrl ? await resolutionPages(documentUrl).then((all) => (all.some((p) => p.trim().length > 200) ? all : null), () => null) : null;
+  const { reading, rejected } = await readDrawing(drawingModel(), act.id, sources.polygon, near, wide, pages, signal);
+  live?.({ title: say("Odczyt rysunku planu", "Reading the plan's drawing"), detail: reading.zones.map((z) => `${z.symbol} ${Math.round(z.share)}%`).join(", ") || say(`Plan ${plan}: nie rozpoznano strefy.`, `Plan ${plan}: the zone was not recognised.`), path: ["chat", "extractZoning", "plan", "extractZoning", "model", "extractZoning"], ms: Math.round(performance.now() - started), ...(reading.zones.length && { tone: "ok" as const }) });
+  if (!reading.zones.length)
+    throw new DrawingMissing(rejected.length ? say(`model odczytał z rysunku symbol ${rejected.join(", ")}, ale nie ma go w uchwale`, `the model read the symbol ${rejected.join(", ")} from the drawing, but the resolution does not have it`) : say("model nie rozpoznał symbolu strefy na rysunku planu", "the model did not recognise the zone symbol on the drawing of the plan"));
+  await writeWhole(join(CACHE, `${fixtureName(id)}.plan.json`), JSON.stringify(reading));
+}
+
 const DAY_MS = 86_400_000;
 
 export async function loadOrthophoto(id: string): Promise<Uint8Array> {
@@ -102,7 +172,7 @@ export async function loadOrthophoto(id: string): Promise<Uint8Array> {
   const recent = existsSync(standard) && Date.now() - (await stat(standard)).mtimeMs < DAY_MS;
   for (const path of [join(FIXTURES, "parcels", name), join(CACHE, name), ...(recent ? [standard] : [])]) {
     const saved = existsSync(path) ? new Uint8Array(await readFile(path)) : null;
-    if (saved && isJpeg(saved)) return saved;
+    if (saved && isJpeg(saved) && !isBlank(saved)) return saved;
   }
   const [ox, oy] = card.origin;
   const b = bounds(card.polygon[0]!);
@@ -121,6 +191,10 @@ export const patchProject = async (id: string, patch: ProjectPatch | ((now: Proj
     const now = saved ?? fresh(id);
     return { ...now, ...(typeof patch === "function" ? patch(now) : patch) } as Project;
   }, fresh(id));
+
+export class DrawingMissing extends Error {
+  override name = "DrawingMissing";
+}
 
 export const modelName = () => process.env.MODEL?.trim() || DEFAULT_MODEL;
 export const isFakeModel = () => modelName() === "fake:demo";
@@ -192,7 +266,18 @@ export async function command(id: string, text: string, selected: number, signal
 }
 
 export async function readZoning(id: string, signal?: AbortSignal, live?: Note): Promise<Project & { notice: string }> {
-  const { card } = await loadCard(id);
+  let { card } = await loadCard(id);
+  let unread = "";
+  if (card.localPlan && !card.localPlan.zone && card.localPlan.drawing) {
+    try {
+      await readPlanDrawing(id, card.localPlan.plan, card.localPlan.documentUrl, signal, live);
+      ({ card } = await loadCard(id));
+    } catch (error) {
+      if (signal?.aborted || error instanceof ModelUnavailable) throw error;
+      if (!(error instanceof DrawingMissing)) console.error(error);
+      unread = say(`Nie udało się odczytać rysunku planu: ${error instanceof Error ? error.message : String(error)}`, `The drawing of the plan could not be read: ${error instanceof Error ? error.message : String(error)}`).slice(0, 300);
+    }
+  }
   const project = await loadProject(id);
   const started = performance.now();
   const done = (path: string[]) => live?.({ title: say("Odczyt planu", "Reading the plan"), detail: say("Kod sprawdza, czy cytaty są w uchwale.", "Code checks that the quotes are in the resolution."), path: ["chat", "extractZoning", ...path, "store", "extractZoning", "chat"], ms: Math.round(performance.now() - started), tone: "ok" });
@@ -206,7 +291,7 @@ export async function readZoning(id: string, signal?: AbortSignal, live?: Note):
     return { ...saved, notice };
   };
   if (!card.localPlan?.zone || !card.localPlan.documentUrl) {
-    const saved = await save(zoningFromGeneralPlan(card.generalPlan));
+    const saved = await save({ ...zoningFromGeneralPlan(card.generalPlan), ...(unread && { unread }) });
     done([]);
     return saved;
   }

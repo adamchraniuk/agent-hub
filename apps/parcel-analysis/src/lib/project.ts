@@ -36,6 +36,8 @@ export interface Project {
   zoning: Zoning | null;
   /** Read by the user from the drawing of the plan, where no service gives it. */
   zoneSymbol?: string;
+  /** The person rejected the building lines that the model read. */
+  withoutReadLines?: boolean;
   skillId: string | null;
   skillReason: string;
   variants: Variant[];
@@ -60,7 +62,7 @@ const place = z.number().min(-10_000).max(10_000);
 const part = z.number().min(-1).max(1);
 const tooLarge = { error: () => say("Układ jest zbyt złożony: ma za dużo elementów, narożników, przecięć albo roślin.", "The layout is too complex: it has too many elements, corners, crossings or plants.") };
 
-const elementsSchema: z.ZodType<LayoutElement[]> = z.array(z.object({
+export const elementsSchema: z.ZodType<LayoutElement[]> = z.array(z.object({
     id: text(60).min(1), kind: z.enum(ELEMENT_KINDS), label: text(80),
     x: place, y: place, width: z.number().positive().max(500), depth: z.number().positive().max(500), rotation: z.number().finite(),
     storeys: z.number().int().positive().max(10).optional(), height: z.number().positive().max(100).optional(), dwellings: z.number().int().min(0).max(50).optional(),
@@ -102,7 +104,7 @@ export const projectPatch = z.object({
     acceptedBy: z.literal("agent").optional(),
     unread: text(300).optional(),
   }).nullable(),
-  zoneSymbol: text(40),
+  zoneSymbol: text(40), withoutReadLines: z.boolean(),
   skillId: text(80).nullable(), skillReason: text(500),
   variants: z.array(z.object({ layout: layoutSchema, corrections: z.number().int().min(0), edited: z.boolean(), base: elementsSchema.optional() })).max(4),
   decision: z.object({ verdict: z.enum(["continue", "hold", "reject"]), reason: text(1500).trim().min(1, { error: () => say("Podaj powód decyzji.", "Give a reason for the decision.") }), person: text(100), at: text(40) }).nullable(),

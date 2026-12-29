@@ -159,6 +159,24 @@ describe("a parcel with a source that fails", () => {
   });
 });
 
+test("a register that does not list the sheets of a plan once is not taken for a plan without a drawing", async () => {
+  const before = network.getMockImplementation()!;
+  let broken = true;
+  const act = '<wfs:member><app-mpzp:AktPlanowaniaPrzestrzennego><app-mpzp:lokalnyId>1</app-mpzp:lokalnyId><app-mpzp:tytul>Plan</app-mpzp:tytul><app-mpzp:legal xlink:href="x/ProcessStepGeneralValue/legalForce"/><app-mpzp:rysunek xlink:href="a/RysunekAktuPlanowaniaPrzestrzennego/7"/><gml:Polygon><gml:exterior><gml:LinearRing><gml:posList>779000 589000 781000 589000 781000 591000 779000 591000 779000 589000</gml:posList></gml:LinearRing></gml:exterior></gml:Polygon></app-mpzp:AktPlanowaniaPrzestrzennego></wfs:member>';
+  network.mockImplementation((async (input: unknown, init?: RequestInit) => {
+    const url = String(input);
+    if (url.includes("RysunekAktu") && broken) throw new Error("timeout");
+    if (url.includes("AktPlanowaniaPrzestrzennego") && !url.includes("RysunekAktu")) return new Response(`<wfs:FeatureCollection numberMatched="1">${act}</wfs:FeatureCollection>`);
+    return before(input as string, init);
+  }) as typeof fetch);
+  const { card } = await service.loadCard(LIVE);
+  expect(card.localPlan).toMatchObject({ title: "Plan", drawing: true });
+  await expect(service.loadDrawing(LIVE)).rejects.toThrow(/nie odpowiada|does not answer/);
+  broken = false;
+  await expect(service.loadDrawing(LIVE)).rejects.toThrow(/nie podaje rysunku|gives no drawing/);
+  expect((await service.loadCard(LIVE)).card.localPlan).toMatchObject({ drawing: false });
+});
+
 test("an answer that is not a photo is not kept", async () => {
   const photo = () => orthophoto(new Request(`http://localhost/x?id=${LIVE}`));
   answers.photo = new TextEncoder().encode("<ServiceExceptionReport/>");

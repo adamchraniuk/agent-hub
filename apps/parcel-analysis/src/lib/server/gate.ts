@@ -110,19 +110,21 @@ function leave(size: Size, person: string) {
   }
 }
 
-export const inTurn = (call: ModelCall, size: Size = "large"): ModelCall => async (request) => {
+export async function turn<T>(size: Size, signal: AbortSignal | undefined, work: () => Promise<T>): Promise<T> {
   const person = owner();
   const task = inTask.getStore();
-  await enter(size, person, request.signal);
+  await enter(size, person, signal);
   changed(task, 1, 0);
   try {
-    request.signal?.throwIfAborted();
-    return await call(request);
+    signal?.throwIfAborted();
+    return await work();
   } finally {
     changed(task, -1, 0);
     leave(size, person);
   }
-};
+}
+
+export const inTurn = (call: ModelCall, size: Size = "large"): ModelCall => (request) => turn(size, request.signal, () => call(request));
 
 /** The same work asked for again while it runs is done once, for everybody. */
 export function shared<T>(name: string, work: () => Promise<T>): Promise<T> {

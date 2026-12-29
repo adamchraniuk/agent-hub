@@ -1,0 +1,109 @@
+import { expect, type Page, test } from "@playwright/test";
+import { ownState } from "./setup";
+
+const PLOT = "206101_1.0013.366/46";
+
+async function garden(page: Page) {
+  await page.goto(`/?parcel=${encodeURIComponent(PLOT)}`);
+  await page.getByRole("tab", { name: "Zamierzenie" }).click();
+  await page.getByRole("radio", { name: /Ogród/ }).check();
+  await page.getByRole("button", { name: "Zaprojektuj dwa warianty ogrodu" }).click();
+  await expect(page.getByTestId("garden-list")).toBeVisible();
+}
+
+test.describe(() => {
+  test.use({ storageState: ownState(1) });
+  test("plants come from the palette by dragging, by clicking and by the keyboard, and can be counted and undone", async ({ page }) => {
+    await garden(page);
+    const parts = page.getByTestId("garden-list").locator(".parts li");
+    const count = await parts.count();
+    const palette = page.getByTestId("palette");
+    const bed = page.locator(".garden.bed").first();
+    await palette.getByRole("button", { name: /Funkia/ }).dragTo(bed);
+    const notice = page.locator(".notice");
+    await expect(notice).toContainText(/Posadzono: Funkia|jest pełna/);
+
+    await palette.getByLabel("Rodzaj").selectOption("tree");
+    await expect(palette.getByRole("button", { name: /Funkia/ })).toHaveCount(0);
+    await palette.getByRole("button", { name: /Klon palmowy/ }).click();
+    await expect(page.locator(".arming")).toContainText("Klon palmowy");
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".arming")).toHaveCount(0);
+    await palette.getByRole("button", { name: /Klon palmowy/ }).click();
+    const box = (await page.getByTestId("drawing").boundingBox())!;
+    let planted = false;
+    for (const [u, v] of [[0.5, 0.5], [0.45, 0.6], [0.55, 0.4], [0.5, 0.7], [0.6, 0.6], [0.4, 0.4], [0.5, 0.3]] as const) {
+      await page.mouse.click(box.x + box.width * u, box.y + box.height * v);
+      if ((planted = (await parts.count()) === count + 1)) break;
+    }
+    expect(planted).toBe(true);
+    await expect(page.getByTestId("edits")).toContainText("Klon palmowy dodane");
+
+    await parts.getByRole("button", { name: /Rabata/ }).first().click();
+    const counts = page.locator(".counts li").first();
+    const before = Number(await counts.locator("strong").textContent());
+    await counts.getByRole("button", { name: /Mniej/ }).click();
+    await expect(counts.locator("strong")).toHaveText(String(before - 1));
+    await page.screenshot({ path: "test-results/11-palette.png" });
+    await page.getByRole("button", { name: "Cofnij: Klon palmowy" }).click();
+    await expect(parts).toHaveCount(count);
+  });
+});
+
+test.describe(() => {
+  test.use({ storageState: ownState(2) });
+  test("the drawing shows seasons, age, shadows and hours of sun", async ({ page }) => {
+    await garden(page);
+    await page.getByLabel("Pora roku, wiek i słońce").check();
+    await expect(page.getByTestId("shadows")).toBeVisible();
+    const crown = page.locator(".garden.tree .ground").first();
+    const width = async () => (await crown.boundingBox())!.width;
+    const time = page.getByRole("group", { name: "Czas w ogrodzie" });
+    await time.getByLabel("Wiek ogrodu").fill("20");
+    const grown = await width();
+    await page.screenshot({ path: "test-results/12-shadows.png" });
+    await time.getByLabel("Wiek ogrodu").fill("0");
+    await expect.poll(width).toBeLessThan(grown * 0.6);
+    const plant = page.locator(".plant").first();
+    const summer = await plant.getAttribute("fill");
+    await time.getByLabel("Miesiąc").fill("11");
+    await expect(plant).not.toHaveAttribute("fill", summer!);
+    await time.getByLabel("Miesiąc").fill("6");
+    await page.getByLabel("Warstwa słońca").selectOption("hours");
+    await expect(page.getByTestId("sun-map").locator("rect").first()).toBeAttached();
+    await page.screenshot({ path: "test-results/13-sun.png" });
+    await time.getByLabel("Godzina").fill("22");
+    await expect(time).toContainText("noc");
+  });
+});
+
+test.describe(() => {
+  test.use({ storageState: ownState(3) });
+  test("the 3D garden can be walked, and its view becomes a picture", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await garden(page);
+    await page.getByRole("button", { name: "Spacer 3D" }).click();
+    const canvas = page.getByTestId("walk");
+    await expect(canvas).toHaveAttribute("data-ready", "true");
+    await page.waitForTimeout(500);
+    const first = await canvas.screenshot({ path: "test-results/14-walk.png" });
+    await page.keyboard.down("ArrowUp");
+    await page.waitForTimeout(700);
+    await page.keyboard.up("ArrowUp");
+    expect((await canvas.screenshot({ path: "test-results/15-walk.png" })).equals(first)).toBe(false);
+    await page.getByRole("button", { name: "Z góry" }).click();
+    await page.waitForTimeout(300);
+    await canvas.screenshot({ path: "test-results/16-above.png" });
+    await page.getByRole("button", { name: "Pokaż jak na zdjęciu", expanded: false }).last().click();
+    const panel = page.getByTestId("photo-panel");
+    await panel.getByRole("button", { name: "Zrób obraz z tego widoku" }).click();
+    await expect(panel.getByRole("img", { name: "Ogród jak na zdjęciu" })).toBeVisible();
+    const [view] = await Promise.all([page.waitForEvent("download"), panel.getByRole("button", { name: "Pobierz widok" }).click()]);
+    expect(view.suggestedFilename()).toBe("widok-ogrodu.jpg");
+    await page.screenshot({ path: "test-results/17-photo.png" });
+    await page.keyboard.press("Escape");
+    await expect(canvas).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+});

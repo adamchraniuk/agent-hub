@@ -1,4 +1,5 @@
 import { plantsOf } from "@/lib/garden/plants";
+import { formOf, grownPart, lookOf, type Moment } from "@/lib/garden/growth";
 import type { Furniture, LayoutElement } from "@/lib/types";
 
 export const PLANT_COLORS = ["#5f8f4e", "#a56fb0", "#d98aa0", "#e2b84a", "#6fa8a0", "#c9704f", "#8d9f3f", "#7d86c4", "#b9b58a", "#4e7a66"];
@@ -63,8 +64,15 @@ function Car({ w, d }: { w: number; d: number }) {
 }
 
 /** The drawing of one garden element on top of its ground shape. */
-export function GardenDetails({ element: e, colors }: { element: LayoutElement; colors: Map<string, string> }) {
+export function GardenDetails({ element: e, colors, moment = null }: { element: LayoutElement; colors: Map<string, string>; moment?: Moment | null }) {
   const place = `translate(${e.x} ${-e.y}) rotate(${-e.rotation})`;
+  if (moment && (e.kind === "bed" || e.kind === "hedge"))
+    return <>{plantsOf(e).map((p, i) => {
+      const plant = e.plants![p.plant]!;
+      const form = formOf(plant);
+      const look = lookOf(plant.name, moment.month, form);
+      return <circle key={i} cx={p.at[0]} cy={-p.at[1]} r={p.radius * 0.94 * (look.gone ? 0.15 : e.existing ? 1 : grownPart(form, moment.years))} fill={look.fill} className={look.bare ? "plant bare" : "plant"} />;
+    })}</>;
   if (e.kind === "bed" || e.kind === "hedge")
     return <>{plantsOf(e).map((p, i) => <circle key={i} cx={p.at[0]} cy={-p.at[1]} r={p.radius * 0.94} fill={colors.get(e.plants![p.plant]!.name.toLowerCase()) ?? "#5f8f4e"} className="plant" />)}</>;
   if (e.kind === "furniture") return <g transform={place} className="item"><Item item={e.item} w={e.width} d={e.depth} /></g>;

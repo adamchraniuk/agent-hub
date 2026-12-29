@@ -5,10 +5,14 @@ import { LanguageSwitch, useLanguage, useSay } from "language/react";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EMPTY_VALUES, gardenZoning } from "@/lib/agent/zoning";
 import { withUser } from "@/lib/card";
+import { type Species, speciesById } from "@/lib/garden/catalogue";
+import type { Moment } from "@/lib/garden/growth";
+import { changeCount, insideOf, plantAt } from "@/lib/garden/planting";
 import { undoEdit } from "@/lib/edits";
 import { skillDescription, skillTitle } from "@/lib/names";
 import type { Project, ProjectPatch, Variant } from "@/lib/project";
 import { checkLayout, zoneAllows } from "@/lib/rules/check";
+import type { Point } from "@/lib/geo/polygon";
 import type { LayoutElement, ParcelCard } from "@/lib/types";
 import { api, type AppState } from "./api";
 import { CardTab } from "./CardTab";
@@ -17,7 +21,9 @@ import { Drawing } from "./Drawing";
 import { LayoutTab } from "./LayoutTab";
 import { MapPicker, type MapStart } from "./MapPicker";
 import { PlanTab } from "./PlanTab";
+import { START } from "./TimeBar";
 import { useHost } from "./useHost";
+import { Walk } from "./Walk";
 
 const TABS = { card: { pl: "Karta", en: "Card" }, plan: { pl: "Plan", en: "Plan" }, intent: { pl: "Zamierzenie", en: "Brief" }, layout: { pl: "Układ", en: "Layout" }, decision: { pl: "Decyzja", en: "Decision" } } satisfies Record<string, Both>;
 type Tab = keyof typeof TABS;
@@ -35,8 +41,12 @@ export function Workspace({ hub }: { hub: string }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   const [map, setMap] = useState(false);
+  const [moment, setMoment] = useState<Moment | null>(null);
+  const [armed, setArmed] = useState<Species | null>(null);
+  const [walk, setWalk] = useState<{ photo: boolean } | null>(null);
+  const [notice, setNotice] = useState("");
   const [start, setStart] = useState<MapStart | null>(null);
-  const card = useMemo(() => plain && (project ? withUser(plain, project) : plain), [plain, project?.zoneSymbol, project?.assumptions]);
+  const card = useMemo(() => plain && (project ? withUser(plain, project) : plain), [plain, project?.zoneSymbol, project?.withoutReadLines, project?.assumptions]);
   const current = useRef("");
   const wanted = useRef("");
   const framed = useRef(false);
@@ -73,6 +83,9 @@ export function Workspace({ hub }: { hub: string }) {
       setActive(0);
       setSelected(null);
       setPicking(false);
+      setArmed(null);
+      setWalk(null);
+      setNotice("");
     }
     try {
       await flush();
@@ -144,6 +157,11 @@ export function Workspace({ hub }: { hub: string }) {
     () => (card && project && skill && (project.zoning || garden) ? project.variants.map((v) => checkLayout(card, gardenZoning(project.zoning, card), skill.rules, project.assumptions, v.layout, project.brief)) : []),
     [card, project, skill, garden],
   );
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(""), 7000);
+    return () => clearTimeout(timer);
+  }, [notice]);
   const onKey = useRef<(e: KeyboardEvent) => void>(() => {});
   useEffect(() => {
     const listen = (e: KeyboardEvent) => onKey.current(e);
@@ -172,7 +190,24 @@ export function Workspace({ hub }: { hub: string }) {
     edit((all) => all.filter((e) => e.id !== id));
     setSelected(null);
   };
+  const plant = (species: Species, at: Point) => {
+    if (busy || host.busy || !variant) return;
+    const next = plantAt(card, variant.layout.elements, species, at);
+    if ("problem" in next) return setNotice(next.problem);
+    edit(() => next.elements);
+    setSelected(next.id);
+    setArmed(null);
+    setTab("layout");
+    setNotice(say(`Posadzono: ${species.name.pl}, ${next.count} szt.`, `Planted: ${species.name.en}, ${next.count} pcs.`));
+  };
+  const count = (id: string, plant: number, by: number) => {
+    const next = changeCount(elements, id, plant, by);
+    setNotice(next ? "" : say("Rabata jest pełna, więcej roślin się nie zmieści.", "The bed is full, no more plants fit in it."));
+    if (next) edit(() => next);
+  };
   onKey.current = (e) => {
+    if (e.key === "Escape" && armed) return setArmed(null);
+    if (walk) return;
     const typing = e.target instanceof HTMLElement && e.target.closest("input, textarea");
     if ((e.key !== "Backspace" && e.key !== "Delete") || typing || map || busy || host.busy || tab !== "layout" || !elements.some((x) => x.id === selected)) return;
     e.preventDefault();
@@ -206,7 +241,7 @@ export function Workspace({ hub }: { hub: string }) {
       </header>}
       {error && <p className="error" role="alert">{error} <button type="button" onClick={() => setError("")}>{say("Ukryj", "Hide")}</button></p>}
       <div className="columns" inert={host.busy}>
-        <Drawing key={card.id} garden={garden} card={card} elements={elements} failing={marked("fail")} verify={marked("verify")} selected={selected} access={project.assumptions.access} picking={picking} zones={skill?.rules.zones}
+        <Drawing key={card.id} garden={garden} card={card} elements={elements} moment={moment} armed={armed} notice={notice} onMoment={setMoment} onPlant={(id, at) => { const species = speciesById(id); if (species) plant(species, at); }} onOpen3D={(photo) => { setArmed(null); setWalk({ photo }); }} failing={marked("fail")} verify={marked("verify")} selected={selected} access={project.assumptions.access} picking={picking} zones={skill?.rules.zones}
           onSelect={(id) => { setSelected(id); if (id) setTab("layout"); }} onMove={move}
           onPick={(p) => { save({ assumptions: { access: [Math.round(p[0] * 100) / 100, Math.round(p[1] * 100) / 100] } }); setPicking(false); }} />
         <aside className="panel" aria-busy={busy !== null}>
@@ -215,8 +250,15 @@ export function Workspace({ hub }: { hub: string }) {
           </nav>
           <div className="content" key={card.id}>
             {tab === "card" && <CardTab card={card} tasks={project.tasks} busy={busy !== null} onRefresh={() => void open(card.id, true)} onTask={addTask} />}
-            {tab === "plan" && <PlanTab card={card} zoneSymbol={project.zoneSymbol ?? ""} onZone={(zoneSymbol) => save({ zoneSymbol })} zoning={project.zoning} buildingType={project.brief.buildingType} canRead={app.model.ready} message={app.model.message} busy={busy === "zoning"}
-              onRead={() => void work("zoning", api.zoning)} onChange={(zoning) => save({ zoning })}
+            {tab === "plan" && <PlanTab card={card} zoneSymbol={project.zoneSymbol ?? ""} onZone={(zoneSymbol) => save({ zoneSymbol })} withLines={!project.withoutReadLines} onLines={(on) => save({ withoutReadLines: !on })} zoning={project.zoning} buildingType={project.brief.buildingType} canRead={app.model.ready} message={app.model.message} busy={busy === "zoning"}
+              onRead={() => void work("zoning", async (id) => {
+                const next = await api.zoning(id);
+                if (card.localPlan?.zoneByUser) {
+                  const { card: read } = await api.parcel(id);
+                  if (current.current === id) setCard(read);
+                }
+                return next;
+              })} onChange={(zoning) => save({ zoning })}
               onManual={() => save({ zoning: { origin: "manual", quotes: [], conditions: [], allowedBuildings: [], values: EMPTY_VALUES, confirmed: false } })} />}
             {tab === "intent" && (
               <>
@@ -260,12 +302,14 @@ export function Workspace({ hub }: { hub: string }) {
               </>
             )}
             {tab === "layout" && <LayoutTab garden={garden} skills={app.skills} parcelId={card.id} project={project} checks={checks} active={active} selected={elements.find((e) => e.id === selected) ?? null} busy={busy !== null} ready={app.model.ready}
-              onActive={(i) => { setActive(i); setSelected(null); }} onSelect={(id) => setSelected(id || null)} onMove={move} onRemove={remove} onUndo={(id) => edit((all, v) => undoEdit(v.base ?? all, all, id))} onTask={addTask}
+              onActive={(i) => { setActive(i); setSelected(null); }} onSelect={(id) => setSelected(id || null)} moment={moment} armed={armed} card={card} onArm={(s) => { setNotice(""); setArmed(s); }} onPlant={(s, bed) => plant(s, insideOf(bed))} onCount={count}
+              onMove={move} onRemove={remove} onUndo={(id) => edit((all, v) => undoEdit(v.base ?? all, all, id))} onTask={addTask}
               onRevise={(request) => work("revise", (id) => api.revise(id, active, request))} />}
             {tab === "decision" && <DecisionTab project={project} team={app.team} onDecision={(decision) => save({ decision })} onTasks={(tasks) => save({ tasks })} />}
           </div>
         </aside>
       </div>
+      {walk && variant && <Walk card={card} elements={variant.layout.elements} variant={active} moment={moment ?? START} pictures={app.pictures} photo={walk.photo} onMoment={setMoment} onFlush={flush} onClose={() => setWalk(null)} />}
       {map && (
         <Dialog title={say("Zmień działkę", "Change the plot")} onClose={() => setMap(false)}>
           <MapPicker start={{ at: null, zoom: 6 }} card={card} busy={busy !== null} parcels={app.parcels} onPick={choose} />

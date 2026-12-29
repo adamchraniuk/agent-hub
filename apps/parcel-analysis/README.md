@@ -41,6 +41,16 @@ The eval needs the key of every model in `evals/config.json`, or choose one with
 
 **Garden:** for a parcel with a house choose the skill **Ogród**. The agent gets the aerial photo and returns a terrace, paths, beds, trees, furniture and a carport at real size. Beds have a plant list with the number and the grown width of each plant, and code checks that they fit. The Plan tab is not needed. The list of plants to buy shows a picture of each one, with its author and license.
 
+On the finished garden you can:
+
+- **drag plants from a palette** of 45 common species into a bed or onto the lawn. Code sets the number and the spacing, and refuses what does not fit;
+- **move through the year and the years**: flowering, autumn colours, bare branches, and sizes from planting to grown;
+- **see the shadow** at any hour, or the **hours of sun** in a day. Plants with clearly too much or too little sun in June are listed;
+- **walk through it in 3D** (Three.js, no model), or look from above;
+- **show it as a photo**: an image model (`IMAGE_MODEL`) paints over the 3D view. Without one, download the view and its description and paste both into ChatGPT or Gemini.
+
+The drawing stays the source of truth. Growth, seasons and light needs come from the catalogue in `src/lib/garden/catalogue.ts` and are estimates.
+
 1. **Karta** (Card): dimensions, zoning, gaps, sources. The app starts with a map: type an address, coordinates, or a precinct and a number, or click. The plot is marked, and **Analizuj tę działkę** opens it.
 2. **Plan**: the model reads the resolution. Each value has a quote and a page, and code rejects a quote that is not in the document. You confirm the values. A value that you change, or any value without a local plan, is shown as your assumption. A PDF made before you confirm says so.
 3. **Zamierzenie** (Brief): what to build, an assumed access point, the skill.
@@ -64,10 +74,11 @@ skills/<id>/SKILL.md + rules.json ───────────────�
 ```
 
 - `src/lib/geo/`: polygon operations and measurements.
-- `src/lib/sources/`: ULDK, EGiB, NMT and orthophoto from GUGiK, the planning register, and the city's plan layers.
+- `src/lib/sources/`: ULDK, EGiB, NMT and orthophoto from GUGiK, the planning register with the drawings of plans, and one city's plan layers. Addresses taken from a register go through `publicHttp.ts`, which refuses local networks at every redirect.
 - `src/lib/locate.ts`: from an address, a point or a number to a plot. In the chat the model only copies the place out of the message, and the registers search. Several matches are offered, none opens the map.
 - `src/lib/rules/check.ts`: every rule. The same code runs in the agent loop and in the browser.
 - `src/lib/agent/`: zoning extraction, the layout loop, the eval.
+- `src/lib/garden/`: plant catalogue, spacing, growth, seasons, position of the sun and shadows. `src/components/scene3d.ts` builds the 3D garden from the same data.
 - `src/lib/export/`: DXF R12 in metres of the PL-2000 zone of the plot (EPSG:2176 to 2179), PDF to scale on A3. Both name the assumptions, broken rules and rules to verify; in the DXF they are on the layer NOTES.
 - `src/lib/server/store.ts`: storage behind a small interface, Postgres, one project for each person and plot.
 
@@ -92,7 +103,8 @@ A model reads what a message asks for (`COMMAND_MODEL`). Words sent by buttons a
 
 - Dimensions come from public register geometry. They are not a survey, and a licensed surveyor must confirm them.
 - "Meets the checked rules" is not legal compliance. The app lists what it does not check, such as fire safety, sunlight and utilities.
-- Zones, building lines and land use come from the city only in Białystok. Elsewhere the app finds the local plan and its resolution, but you type the zone symbol from the plan's drawing in the **Plan** tab. Until then it uses the general plan.
+- Few cities publish zones as data. Elsewhere a model reads the zone symbol and the building lines from the official drawing of the plan. That is a reading, not a register entry: the card says so and shows the drawing as a layer to compare. In a check of 20 plots in Szczecin it named the right zone for 17, left 2 open and gave only a road zone for 1 (Sonnet, compared by eye). Where the drawing cannot be downloaded or read, you type the symbol in the **Plan** tab, and until then the app uses the general plan.
+- Shadows assume flat ground. Building heights are assumed from the number of storeys, and trees outside the design are not known.
 - Some counties do not publish which plots are roads. Then the app takes the axis of the street from the address register: 14 of 15 plots picked this way were roads, but only 14 of 31 roads were found (6 towns, 2026-12-29). When it finds none, you point to the access.
 - "No local plan" is said only when the municipality has entered plans in the national register. Otherwise the card asks to check with the municipality.
 - The building register can lag behind reality. New houses may be on the photo and not in the data.
@@ -104,7 +116,7 @@ A model reads what a message asks for (`COMMAND_MODEL`). Words sent by buttons a
 - Exemptions that depend on the case are shown as "to verify".
 - Demo parcels use saved data until you refresh them. Other parcels are saved after the first fetch, with the gaps they had. Refresh to try the missing sources again.
 - Terms of use of the city services were not found. Check them before you publish an app that uses them.
-- The resolution text, the parcel geometry, your brief and, for a garden, the aerial photo go to the model provider in `MODEL`. Parcel ids, addresses and coordinates go to the public services, names of garden plants go to Wikimedia Commons and Wikipedia, and the overview map comes from OpenStreetMap.
+- The resolution text, the parcel geometry, your brief the part of the plan's drawing around the plot (to `DRAWING_MODEL`) and, for a garden, the aerial photo go to the model provider in `MODEL`. A realistic picture sends the 3D view and the list of plants to `IMAGE_MODEL`, without the address. Parcel ids, addresses and coordinates go to the public services, names of garden plants go to Wikimedia Commons and Wikipedia, and the overview map comes from OpenStreetMap.
 - An element that you removed by hand can come back after a new request when the agent gives it another id and names it in the other language.
 - The app listens only on 127.0.0.1.
 

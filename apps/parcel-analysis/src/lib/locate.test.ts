@@ -116,5 +116,5 @@ test("what no service gives is said, and what the user adds is used", async () =
 
 test("a resolution is read only from a public address", async () => {
   registers({});
-  for (const url of ["http://bip.example.pl/a.pdf", "https://127.0.0.1/a.pdf", "https://localhost/a.pdf", "https://example.com/a.pdf"]) expect(readResolution(url)).rejects.toThrow("adres uchwały");
+  for (const url of ["http://bip.example.pl/a.pdf", "https://127.0.0.1/a.pdf", "https://localhost/a.pdf", "https://192.168.0.1/a.pdf", "https://[::1]/a.pdf", "https://router.local/a.pdf", "https://bip.gov.pl:8443/a.pdf", "https://a:b@bip.gov.pl/a.pdf"]) expect(readResolution(url)).rejects.toThrow("adres uchwały");
 });

@@ -4,7 +4,7 @@ import { plotArea } from "../card";
 import { area, areaOf, bounds, intersect, type Point, type Polygon, subtract } from "../geo/polygon";
 import { frame, smooth, trimBeds } from "../rules/garden";
 import type { Skill } from "../skills";
-import { ORTHOPHOTO_MARGIN } from "../sources/orthophoto";
+import { ORTHOPHOTO_MARGIN } from "../geo/photo";
 import { type Assumptions, type Brief, FURNITURE, type Layout, type LayoutElement, type ParcelCard, type Zoning } from "../types";
 
 const KINDS = ["terrace", "path", "drive", "parking", "carport", "gazebo", "shed", "bed", "hedge", "tree", "water", "furniture"] as const;

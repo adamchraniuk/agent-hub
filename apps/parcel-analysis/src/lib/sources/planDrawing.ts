@@ -1,0 +1,119 @@
+import { crc32, deflateSync } from "node:zlib";
+import { say } from "language";
+import { BaseClient, BaseResponse, fromCustomClient, type GeoTIFFImage } from "geotiff";
+import { bounds, type Point, type Polygon, segments } from "../geo/polygon";
+import { projectPolygon, type SurveyCrs } from "../geo/projection";
+import { getPublic, isPublic, type PublicAnswer } from "./publicHttp";
+
+/** The official drawing of a local plan: a GeoTIFF that the municipality has to enter in the national register. */
+export interface PlanDrawing {
+  url: string;
+  crs: SurveyCrs;
+}
+/** A cut from the drawing. `box` says where it lies, in the system of the plot. */
+export interface DrawingCut {
+  image: Uint8Array;
+  box: { minX: number; minY: number; maxX: number; maxY: number };
+  width: number;
+  height: number;
+}
+
+const MAX_SIDE = 1400;
+const TIMEOUT_MS = 60_000;
+/** One part of a drawing. Whole drawings are never read. */
+const MAX_PART = 40_000_000;
+/** Source pixels that one cut may take into memory. */
+const MAX_PIXELS = 16_000_000;
+
+class Part extends BaseResponse {
+  constructor(private readonly answer: PublicAnswer) { super(); }
+  override get status() { return this.answer.status; }
+  override getHeader(name: string) { return this.answer.headers[name.toLowerCase()]; }
+  override async getData() { return this.answer.body.slice().buffer as ArrayBuffer; }
+}
+class PublicClient extends BaseClient {
+  constructor(url: string, private readonly get: typeof getPublic) { super(url); }
+  override async request({ headers, signal }: RequestInit = {}) {
+    return new Part(await this.get(this.url, { headers: Object.fromEntries(new Headers(headers)), maxBytes: MAX_PART, signal: signal ?? AbortSignal.timeout(TIMEOUT_MS) }));
+  }
+}
+const OUTLINE = [255, 0, 255] as const;
+
+export function encodePng(rgb: Uint8Array, width: number, height: number): Uint8Array {
+  const rows = Buffer.alloc((width * 3 + 1) * height);
+  for (let y = 0; y < height; y++) Buffer.from(rgb.buffer, rgb.byteOffset + y * width * 3, width * 3).copy(rows, y * (width * 3 + 1) + 1);
+  const chunk = (type: string, data: Uint8Array) => {
+    const body = Buffer.concat([Buffer.from(type, "latin1"), data]);
+    const out = Buffer.alloc(body.length + 8);
+    out.writeUInt32BE(data.length, 0);
+    body.copy(out, 4);
+    out.writeUInt32BE(crc32(body), body.length + 4);
+    return out;
+  };
+  const head = Buffer.alloc(13);
+  head.writeUInt32BE(width, 0);
+  head.writeUInt32BE(height, 4);
+  head.set([8, 2, 0, 0, 0], 8);
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", head), chunk("IDAT", deflateSync(rows)), chunk("IEND", Buffer.alloc(0))]);
+}
+
+function drawLine(rgb: Uint8Array, width: number, height: number, [ax, ay]: Point, [bx, by]: Point) {
+  const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay)));
+  for (let i = 0; i <= n; i++) {
+    const [x, y] = [Math.round(ax + ((bx - ax) * i) / n), Math.round(ay + ((by - ay) * i) / n)];
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++)
+      if (x + dx >= 0 && x + dx < width && y + dy >= 0 && y + dy < height) rgb.set(OUTLINE, ((y + dy) * width + x + dx) * 3);
+  }
+}
+
+/** Reads only the parts of the drawing around the plot, because whole drawings take up to several hundred megabytes. Null when the plot is not on this sheet. */
+export async function cutDrawing(drawing: PlanDrawing, plot: Polygon, plotCrs: SurveyCrs, views: { margin: number; outlined: boolean }[], get = getPublic): Promise<DrawingCut[] | null> {
+  if (!isPublic(new URL(drawing.url))) throw new Error(say("adres rysunku planu nie prowadzi do publicznej strony", "the address of the plan's drawing does not lead to a public page"));
+  const signal = AbortSignal.timeout(TIMEOUT_MS);
+  const file = await fromCustomClient(new PublicClient(drawing.url, get), { allowFullFile: false }, signal);
+  const image = await file.getImage();
+  const own = projectPolygon(plot, plotCrs, drawing.crs);
+  const [left, bottom, right, top] = image.getBoundingBox() as [number, number, number, number];
+  const [w, h] = [image.getWidth(), image.getHeight()];
+  const [perX, perY] = [w / (right - left), h / (top - bottom)];
+  const b = bounds(own[0]!);
+  if (b.minX < left || b.maxX > right || b.minY < bottom || b.maxY > top) return null;
+  const places = views.map(({ margin }) => {
+    const window = [
+      Math.max(0, Math.floor((b.minX - margin - left) * perX)), Math.max(0, Math.floor((top - b.maxY - margin) * perY)),
+      Math.min(w, Math.ceil((b.maxX + margin - left) * perX)), Math.min(h, Math.ceil((top - b.minY + margin) * perY)),
+    ] as [number, number, number, number];
+    const [cw, ch] = [window[2] - window[0], window[3] - window[1]];
+    const scale = Math.min(1, MAX_SIDE / Math.max(cw, ch));
+    return { window, scale, width: Math.round(cw * scale), height: Math.round(ch * scale) };
+  });
+  const least = Math.min(...places.map((p) => p.scale));
+  const sizes: GeoTIFFImage[] = [image];
+  const count = least <= 0.5 ? await file.getImageCount() : 1;
+  for (let i = 1; i < count; i++) {
+    const smaller = await file.getImage(i);
+    if (smaller.getSamplesPerPixel() !== image.getSamplesPerPixel() || Math.abs(smaller.getWidth() / smaller.getHeight() / (w / h) - 1) > 0.02) continue;
+    if (smaller.getWidth() / w < least * 0.99) break;
+    sizes.unshift(smaller);
+  }
+  const load = async ({ window, scale, width, height }: (typeof places)[number]) => {
+    const source = sizes.find((s) => s.getWidth() / w >= scale * 0.99) ?? image;
+    const [sw, sh] = [source.getWidth(), source.getHeight()];
+    const part = [Math.floor((window[0] / w) * sw), Math.floor((window[1] / h) * sh), Math.min(sw, Math.ceil((window[2] / w) * sw)), Math.min(sh, Math.ceil((window[3] / h) * sh))];
+    if ((part[2]! - part[0]!) * (part[3]! - part[1]!) > MAX_PIXELS) throw new Error(say("działka jest za duża, żeby odczytać rysunek jej planu", "the plot is too large to read the drawing of its plan"));
+    return Uint8Array.from((await source.readRGB({ window: part, width, height, resampleMethod: "bilinear", interleave: true, signal })) as unknown as ArrayLike<number>);
+  };
+  const read = new Map<number, Promise<Uint8Array>>();
+  views.forEach(({ margin }, i) => read.has(margin) || read.set(margin, load(places[i]!)));
+  return Promise.all(views.map(async ({ margin, outlined }, i) => {
+    const { window, scale, width, height } = places[i]!;
+    const rgb = (await read.get(margin)!).slice();
+    if (outlined) {
+      const at = ([x, y]: Point): Point => [((x - left) * perX - window[0]) * scale, ((top - y) * perY - window[1]) * scale];
+      for (const [a, z] of own.flatMap(segments)) drawLine(rgb, width, height, at(a), at(z));
+    }
+    const edge = { minX: left + window[0] / perX, maxX: left + window[2] / perX, maxY: top - window[1] / perY, minY: top - window[3] / perY };
+    const box = drawing.crs === plotCrs ? edge : bounds(projectPolygon([[[edge.minX, edge.minY], [edge.maxX, edge.minY], [edge.maxX, edge.maxY], [edge.minX, edge.maxY]]], drawing.crs, plotCrs)[0]!);
+    return { image: encodePng(rgb, width, height), box, width, height };
+  }));
+}
