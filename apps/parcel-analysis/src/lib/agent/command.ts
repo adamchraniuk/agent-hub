@@ -43,10 +43,16 @@ export function fromButton(text: string, id: string): Action | null {
   if (is(BUTTONS.zoning)) return "zoning";
   return is(BUTTONS.layout) || AGAIN.test(text.trim()) ? "layout" : null;
 }
-/** Only the user's own words may replace layouts that exist, whatever the model has read. */
+const REPLACE = /(?<!\p{L})(?:od nowa|od zera|zastąp\p{L}*|from scratch|start(?:ing)? over|start(?:ing)? again|replac(?:e|ing))(?!\p{L})/giu;
+/** "I don't want you to ... start over" denies from far away, while "without a garage" denies only what stands next to it. */
+const DENIED = /(?<!\p{L})(?:nie|not|never|cannot|dont|\p{L}+n['’]t)(?!\p{L})|(?<!\p{L})(?:bez|without|no\s+need|instead\s+of|rather\s+than)\s+(?:\p{L}+\s+){0,2}$/iu;
+const DENIED_AFTER = /^(?:\s+(?:nie|(?:is\s+)?not|isn['’]t)(?!\p{L})|[\s,]*\?+\s*(?:nie|no)(?!\p{L})|\s*,\s*(?:nie|no)\s*(?:[,.!?]|$))/iu;
+/** A comma ends the clause, but not in "nie chcę, żebyś ..." */
+const CLAUSE_END = /[.;:!?\n]|,(?!\s*(?:że|żeby\p{L}*|aby\p{L}*|by\p{L}{0,3}|that)(?!\p{L}))|(?<!\p{L})(?:ale|tylko|więc|but|so)(?!\p{L})/iu;
+/** Only the user's own words may replace layouts that exist, whatever the model has read. In doubt the app asks. */
 export const wantsReplaced = (text: string) =>
-  AGAIN.test(text.trim()) || /(?<!(?<!\p{L})(?:nie|bez)\s+(?:\p{L}+\s+){0,2})(?<!\p{L})(?:od nowa|od zera|zastąp\p{L}*)(?!\p{L})/iu.test(text)
-  || /(?<!\b(?:not|never|without|cannot|dont|\w+n['’]t|no\s+need|instead\s+of|rather\s+than)\s+(?:\w+\s+){0,2})\b(?:from scratch|start over|start again|replac(?:e|ing))\b/iu.test(text);
+  AGAIN.test(text.trim()) || [...text.matchAll(REPLACE)].some(({ 0: phrase, index }) =>
+    !DENIED.test(text.slice(0, index).split(CLAUSE_END).at(-1)!) && !DENIED_AFTER.test(text.slice(index + phrase.length)));
 
 const SYSTEM = `A person works on one plot of land in a chat next to a drawing. You get what is known about the plot and their message. Say what the message asks for. You do not design anything.
 

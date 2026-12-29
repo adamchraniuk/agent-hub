@@ -68,7 +68,7 @@ test("the model writes in the language of the message, and the rest follows the 
 });
 
 test("the language of a message is read from its words, and stays open when nothing tells", () => {
-  for (const text of ["Zrób to ciszej", "Zrob to ciszej", "do 20000 zł", "gierki na monitorze full hd, max 9 tys", "Biorę ten tańszy", "PC do gier w 4K"]) expect([text, languageOfText(text)]).toEqual([text, "pl"]);
+  for (const text of ["Zrób to ciszej", "Zrob to ciszej", "do 20000 zł", "gierki na monitorze full hd, max 9 tys", "Biorę ten tańszy", "PC do gier w 4K", "do biura", "cos do grafiki", "do nauki i internetu", "PC do pracy, 5000", "cos lepszego do montazu", "wiecej RAM", "tanszy"]) expect([text, languageOfText(text)]).toEqual([text, "pl"]);
   for (const text of ["Make it quieter", "up to 20000 zł", "I’ll take the cheaper one", "Do you have a stronger card?", "I have an 850 W power supply", "Gaming computer for 1440p"]) expect([text, languageOfText(text)]).toEqual([text, "en"]);
   expect(languageOfText("RTX 5070, 9000 zł")).toBeUndefined();
 });
