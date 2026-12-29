@@ -234,7 +234,7 @@ export class HubStore {
   }
 
   runs(filter: { agentId?: string; conversationId?: string } = {}, limit = 200): RunRecord[] {
-    return this.db.prepare(`SELECT record_json AS json, mark, status, review_json AS review FROM runs WHERE (?1 IS NULL OR agent_id = ?1) AND (?2 IS NULL OR conversation_id = ?2) ORDER BY started_at DESC LIMIT ?3`)
+    return this.db.prepare(`SELECT record_json AS json, mark, status, review_json AS review FROM runs WHERE (?1 IS NULL OR agent_id = ?1) AND (?2 IS NULL OR conversation_id = ?2) ORDER BY started_at DESC, rowid DESC LIMIT ?3`)
       .all(filter.agentId ?? null, filter.conversationId ?? null, limit).map(HubStore.record);
   }
 
@@ -261,7 +261,7 @@ export class HubStore {
   }
 
   toFix(): RunRecord[] {
-    return this.db.prepare("SELECT record_json AS json, mark, status, review_json AS review FROM runs WHERE mark = 'bad' AND fixed = 0 ORDER BY started_at DESC").all().map(HubStore.record);
+    return this.db.prepare("SELECT record_json AS json, mark, status, review_json AS review FROM runs WHERE mark = 'bad' AND fixed = 0 ORDER BY started_at DESC, rowid DESC").all().map(HubStore.record);
   }
 }
 
