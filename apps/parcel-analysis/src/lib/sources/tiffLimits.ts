@@ -1,7 +1,7 @@
 import { promisify } from "node:util";
 import { inflate } from "node:zlib";
 import { say } from "language";
-import { addDecoder, BaseDecoder, type GeoTIFF, type GeoTIFFImage } from "geotiff";
+import { addDecoder, BaseDecoder, type GeoTIFF, type GeoTIFFImage, type ImageFileDirectory } from "geotiff";
 
 const LZW = 5;
 const PLAIN = 1;
@@ -10,6 +10,8 @@ const DEFLATE = [8, 32946];
 const MAX_TILE = 16_000_000;
 const MAX_READ = 400_000_000;
 const MAX_TILES = 10_000;
+/** Unpacked bytes that are asked for together. */
+const MAX_GROUP = 32_000_000;
 /** The most that a file may ask for at once. */
 const MAX_SLICE = 24_000_000;
 
@@ -17,9 +19,26 @@ export class BadDrawing extends Error {
   constructor(what: string) { super(say(`plik z rysunkiem planu jest nietypowy (${what})`, `the file with the plan's drawing is unusual (${what})`)); }
 }
 
+type SizeTag = "RowsPerStrip" | "ImageWidth" | "TileWidth" | "ImageLength" | "TileLength" | "PlanarConfiguration" | "Predictor";
 type Parameters = ConstructorParameters<typeof BaseDecoder>[0];
-const sizeOf = ({ tileWidth, tileHeight, bitsPerSample, planarConfiguration }: Parameters) =>
-  tileWidth * tileHeight * (typeof bitsPerSample === "number" || planarConfiguration === 2 ? 1 : bitsPerSample.length);
+function sizeOf({ tileWidth, tileHeight, bitsPerSample, planarConfiguration }: Parameters): number {
+  const size = tileWidth * tileHeight * (typeof bitsPerSample === "number" || planarConfiguration === 2 ? 1 : bitsPerSample.length);
+  if (!(size <= MAX_TILE)) throw new BadDrawing("tile");
+  return size;
+}
+/** A strip may say that it has more rows than the image. The largest number there is is the default of the format. */
+async function parametersOf(file: ImageFileDirectory): Promise<Parameters> {
+  const number = async (tag: SizeTag) => Number(await file.loadValue(tag) ?? NaN);
+  const strips = file.hasTag("StripOffsets");
+  const rows = strips ? await number("RowsPerStrip") : 0;
+  return {
+    tileWidth: await number(strips ? "ImageWidth" : "TileWidth"),
+    tileHeight: strips ? Math.min(rows || Infinity, await number("ImageLength")) : await number("TileLength"),
+    bitsPerSample: Array.from(await file.loadValue("BitsPerSample") as ArrayLike<number>),
+    planarConfiguration: await number("PlanarConfiguration") || 1,
+    predictor: await number("Predictor") || 1,
+  };
+}
 
 /** Unpacks LZW as TIFF writes it, into at most `size` bytes. Each string of the table is a place in what is already unpacked, so no input can make it loop. */
 export function unpackLzw(data: Uint8Array, size: number): Uint8Array {
@@ -70,9 +89,9 @@ class Lzw extends BaseDecoder {
 class Deflate extends BaseDecoder {
   override decodeBlock(buffer: ArrayBufferLike) { return inTurn(async () => Uint8Array.from(await unzip(new Uint8Array(buffer), { maxOutputLength: sizeOf(this.parameters) + 1024 })).buffer); }
 }
-addDecoder(PLAIN, async () => Plain);
-addDecoder(LZW, async () => Lzw);
-addDecoder(DEFLATE, async () => Deflate);
+addDecoder(PLAIN, async () => Plain, parametersOf);
+addDecoder(LZW, async () => Lzw, parametersOf);
+addDecoder(DEFLATE, async () => Deflate, parametersOf);
 
 /** The library believes each length that a file gives. */
 export function limitReads(file: GeoTIFF): void {
@@ -84,8 +103,8 @@ export function limitReads(file: GeoTIFF): void {
   };
 }
 
-/** Checks what the image says about itself before the tiles of the window are read. */
-export async function checkTiles(image: GeoTIFFImage, window: number[]): Promise<void> {
+/** Checks what the image says about itself before the tiles of the window are read. Gives the unpacked size of a tile. */
+export async function checkTiles(image: GeoTIFFImage, window: number[]): Promise<number> {
   const file = image.fileDirectory;
   const samples = image.getSamplesPerPixel();
   const bits = Array.from((await file.loadValue("BitsPerSample") ?? []) as ArrayLike<number>);
@@ -108,4 +127,29 @@ export async function checkTiles(image: GeoTIFFImage, window: number[]): Promise
   });
   const packed = await Promise.all(places.map(async (i) => Number(await file.loadValueIndexed(name, i))));
   if (packed.some((bytes) => !(bytes >= 0 && bytes <= size * 1.5 + 1024))) throw new BadDrawing("tile");
+  return size;
+}
+
+/** The library asks for all tiles of the window at once and holds them all. This lets it have them in groups, and none after the signal. */
+export function readInGroups(image: GeoTIFFImage, size: number, signal: AbortSignal): void {
+  const most = Math.min(256, Math.max(1, Math.floor(MAX_GROUP / size)));
+  const read = image.getTileOrStrip.bind(image);
+  const waiting: (() => Promise<unknown>)[] = [];
+  let busy = false;
+  const run = async () => {
+    busy = true;
+    while (waiting.length) await Promise.allSettled(waiting.splice(0, most).map((go) => go()));
+    busy = false;
+  };
+  image.getTileOrStrip = (...args) => new Promise((done, fail) => {
+    waiting.push(async () => {
+      try {
+        signal.throwIfAborted();
+        done(await read(...args));
+      } catch (error) {
+        fail(error);
+      }
+    });
+    if (!busy) { busy = true; queueMicrotask(() => void run()); }
+  });
 }

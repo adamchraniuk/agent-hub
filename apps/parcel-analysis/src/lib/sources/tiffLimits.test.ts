@@ -27,14 +27,16 @@ function lzw(data: Uint8Array): Uint8Array {
   return Uint8Array.from({ length: Math.ceil(out.length / 8) }, (_, i) => out.slice(i * 8, i * 8 + 8).reduce((sum, bit, k) => sum | (bit << (7 - k)), 0));
 }
 
-interface Sheet { width?: number; height?: number; compression?: number; bits?: number[]; tile?: [number, number]; packed: Uint8Array; bytes?: number; next?: "itself"; tags?: [number, number, number, number][] }
+interface Sheet { width?: number; height?: number; compression?: number; bits?: number[]; tile?: [number, number]; strips?: number; packed: Uint8Array; bytes?: number; next?: "itself"; tags?: [number, number, number, number][] }
 /** A drawing of 300 by 300 m whose tiles all point to the same bytes. */
-function sheet({ width = 600, height = 600, compression = 1, bits = [8, 8, 8], tile = [600, 600], packed, bytes = packed.length, next, tags = [] }: Sheet): Uint8Array {
+function sheet({ width = 600, height = 600, compression = 1, bits = [8, 8, 8], tile = [600, 600], strips, packed, bytes = packed.length, next, tags = [] }: Sheet): Uint8Array {
   const tiles = Math.ceil(width / tile[0]) * Math.ceil(height / tile[1]);
   const size = { 3: 2, 4: 4, 12: 8 } as Record<number, number>;
   const list: [number, number, number[]][] = [
     [256, 4, [width]], [257, 4, [height]], [258, 3, bits], [259, 3, [compression]], [262, 3, [bits.length < 3 ? 1 : 2]], [277, 3, [bits.length]], [284, 3, [1]],
-    [322, 4, [tile[0]]], [323, 4, [tile[1]]], [324, 4, Array<number>(tiles).fill(0)], [325, 4, Array<number>(tiles).fill(bytes)],
+    ...(strips === undefined
+      ? [[322, 4, [tile[0]]], [323, 4, [tile[1]]], [324, 4, Array<number>(tiles).fill(0)], [325, 4, Array<number>(tiles).fill(bytes)]]
+      : [[273, 4, [0]], [278, 4, [strips]], [279, 4, [bytes]]]) as [number, number, number[]][],
     [33550, 12, [300 / width, 300 / height, 0]], [33922, 12, [0, 0, 0, 8_500_000, 5_900_300, 0]], [34735, 3, [1, 1, 0, 2, 1024, 0, 1, 1, 3072, 0, 1, 2179]],
   ];
   const head = 8 + 2 + list.length * 12 + 4;
@@ -45,7 +47,7 @@ function sheet({ width = 600, height = 600, compression = 1, bits = [8, 8, 8], t
   out.set([0x49, 0x49, 42, 0, 8, 0, 0, 0]);
   view.setUint16(8, list.length, true);
   let free = head;
-  list.find(([tag]) => tag === 324)![2].fill(head + extra);
+  list.find(([tag]) => tag === (strips === undefined ? 324 : 273))![2].fill(head + extra);
   list.forEach(([tag, type, values], i) => {
     const at = 10 + i * 12;
     const length = values.length * size[type]!;
@@ -61,13 +63,14 @@ function sheet({ width = 600, height = 600, compression = 1, bits = [8, 8, 8], t
 }
 
 const plot: Polygon = [[[8_500_100, 5_900_100], [8_500_120, 5_900_100], [8_500_120, 5_900_130], [8_500_100, 5_900_130]]];
-const cut = (file: Uint8Array, margin = 25) => {
-  const get: typeof getPublic = async (_, { headers }) => {
+const cut = (file: Uint8Array, margin = 25, { wait = 0, timeout = 60_000 } = {}) => {
+  const get: typeof getPublic = async (_, { headers, signal }) => {
+    await new Promise((next, fail) => { setTimeout(next, wait); signal.addEventListener("abort", () => fail(signal.reason)); });
     const [, from, to] = /bytes=(\d+)-(\d+)/.exec(new Headers(headers).get("range") ?? "") ?? [];
     const body = file.slice(Number(from), Number(to) + 1);
     return { status: 206, body, headers: { "content-range": `bytes ${from}-${Number(from) + body.length - 1}/${file.length}`, "content-type": "image/tiff" } };
   };
-  return cutDrawing({ url: "https://plany.example.pl/a.tif", crs: "EPSG:2179" }, plot, "EPSG:2179", [{ margin, outlined: false }], get);
+  return cutDrawing({ url: "https://plany.example.pl/a.tif", crs: "EPSG:2179" }, plot, "EPSG:2179", [{ margin, outlined: false }], get, timeout);
 };
 /** Codes of 12 bits after the table is full, as in a file made to loop. */
 const codes = (list: number[]) => {
@@ -93,12 +96,26 @@ test("the same drawing comes out of each way of packing that is read", async () 
   expect(images[2]).toEqual(images[0]!);
 });
 
+test("a file with one strip of the default height is read", async () => {
+  const [whole] = (await cut(sheet({ packed: picture })))!;
+  for (const [compression, packed] of [[1, picture], [5, lzw(picture)], [8, deflateSync(picture)]] as const)
+    expect((await cut(sheet({ strips: 4_294_967_295, compression, packed })))![0]!.image).toEqual(whole!.image);
+});
+
+test("a slow server holds a place in the line no longer than the limit, also before the first tile", async () => {
+  const started = performance.now();
+  await expect(cut(sheet({ packed: picture }), 25, { wait: 5_000, timeout: 200 })).rejects.toThrow(/na czas|in time/);
+  await expect(cut(sheet({ packed: picture }), 25, { wait: 150, timeout: 200 })).rejects.toThrow(/na czas|in time/);
+  expect(performance.now() - started).toBeLessThan(1_500);
+});
+
 test("a file made to stop the server is refused quickly, and other work goes on", async () => {
   const bad: Record<string, Uint8Array> = {
     "no tile fits": sheet({ width: 40_000, compression: 5, tile: [40_000, 200], packed: lzw(new Uint8Array(20_000)) }),
     "LZW with a code that is not there": sheet({ compression: 5, packed: codes([256, 65, 4093 & 511, 300]) }),
     "deflate larger than its tile": sheet({ compression: 8, packed: deflateSync(new Uint8Array(60_000_000)) }),
     "many wide tiles of the same bytes": sheet({ width: 2_000_000, compression: 5, tile: [2_000_000, 1], packed: lzw(new Uint8Array(20_000)) }),
+    "a strip with more rows than the image": sheet({ width: 1_000, height: 300, strips: 100_000, compression: 8, packed: deflateSync(new Uint8Array(100_000_000)) }),
     "PackBits": sheet({ compression: 32773, packed: new Uint8Array(1000).fill(129) }),
     "JPEG": sheet({ compression: 7, packed: new Uint8Array([0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0xff, 0xff, 0xff, 0xff, 3]) }),
     "an empty tile of an impossible size": sheet({ tile: [4_000_000_000, 4_000_000_000], packed: new Uint8Array(8), bytes: 0 }),

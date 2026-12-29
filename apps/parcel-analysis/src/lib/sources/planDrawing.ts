@@ -5,7 +5,7 @@ import { bounds, type Point, type Polygon, segments } from "../geo/polygon";
 import { projectPolygon, type SurveyCrs } from "../geo/projection";
 import { line } from "./line";
 import { getPublic, isPublic, type PublicAnswer } from "./publicHttp";
-import { checkTiles, limitReads } from "./tiffLimits";
+import { BadDrawing, checkTiles, limitReads, readInGroups } from "./tiffLimits";
 
 /** The official drawing of a local plan: a GeoTIFF that the municipality has to enter in the national register. */
 export interface PlanDrawing {
@@ -24,6 +24,9 @@ const MAX_SIDE = 1400;
 const TIMEOUT_MS = 60_000;
 /** One part of a drawing. Whole drawings are never read. */
 const MAX_PART = 40_000_000;
+/** For one cut. Real drawings need up to 20 requests and a few megabytes, with long strips some more. */
+const MAX_REQUESTS = 500;
+const MAX_BYTES = 100_000_000;
 /** Source pixels that one cut may take into memory. */
 const MAX_PIXELS = 16_000_000;
 
@@ -37,9 +40,16 @@ class Part extends BaseResponse {
   override async getData() { return this.answer.body.slice().buffer as ArrayBuffer; }
 }
 class PublicClient extends BaseClient {
-  constructor(url: string, private readonly get: typeof getPublic) { super(url); }
-  override async request({ headers, signal }: RequestInit = {}) {
-    return new Part(await this.get(this.url, { headers: Object.fromEntries(new Headers(headers)), maxBytes: MAX_PART, signal: signal ?? AbortSignal.timeout(TIMEOUT_MS) }));
+  private asked = 0;
+  private bytes = 0;
+  constructor(url: string, private readonly get: typeof getPublic, private readonly signal: AbortSignal) { super(url); }
+  /** The library passes no signal when it reads what the file says about itself, so the one of the whole cut is used. */
+  override async request({ headers }: RequestInit = {}) {
+    this.signal.throwIfAborted();
+    if (++this.asked > MAX_REQUESTS || this.bytes > MAX_BYTES) throw new BadDrawing("size");
+    const answer = await this.get(this.url, { headers: Object.fromEntries(new Headers(headers)), maxBytes: MAX_PART, signal: this.signal });
+    this.bytes += answer.body.length;
+    return new Part(answer);
   }
 }
 const OUTLINE = [255, 0, 255] as const;
@@ -77,14 +87,25 @@ const BLOCKS = { blockSize: 65_536, cacheSize: 400 };
 const inLine = line(2, 4, 40);
 
 /** Reads only the parts of the drawing around the plot, because whole drawings take up to several hundred megabytes. Null when the plot is not on this sheet. */
-export async function cutDrawing(drawing: PlanDrawing, plot: Polygon, plotCrs: SurveyCrs, views: { margin: number; outlined: boolean }[], get = getPublic): Promise<DrawingCut[] | null> {
+export async function cutDrawing(drawing: PlanDrawing, plot: Polygon, plotCrs: SurveyCrs, views: { margin: number; outlined: boolean }[], get = getPublic, timeout = TIMEOUT_MS): Promise<DrawingCut[] | null> {
   if (!isPublic(new URL(drawing.url))) throw new Error(say("adres rysunku planu nie prowadzi do publicznej strony", "the address of the plan's drawing does not lead to a public page"));
-  return inLine(new URL(drawing.url).hostname, () => cut(drawing, plot, plotCrs, views, get));
+  return inLine(new URL(drawing.url).hostname, async () => {
+    const limit = new AbortController();
+    const timer = setTimeout(() => limit.abort(new Error(say("rysunek planu nie wczytał się na czas", "the drawing of the plan did not load in time"))), timeout);
+    try {
+      return await Promise.race([
+        cut(drawing, plot, plotCrs, views, get, limit.signal),
+        new Promise<never>((_, fail) => limit.signal.addEventListener("abort", () => fail(limit.signal.reason), { once: true })),
+      ]);
+    } finally {
+      clearTimeout(timer);
+      limit.abort();
+    }
+  });
 }
 
-async function cut(drawing: PlanDrawing, plot: Polygon, plotCrs: SurveyCrs, views: { margin: number; outlined: boolean }[], get: typeof getPublic): Promise<DrawingCut[] | null> {
-  const signal = AbortSignal.timeout(TIMEOUT_MS);
-  const file = await fromCustomClient(new PublicClient(drawing.url, get), { allowFullFile: false, ...BLOCKS }, signal);
+async function cut(drawing: PlanDrawing, plot: Polygon, plotCrs: SurveyCrs, views: { margin: number; outlined: boolean }[], get: typeof getPublic, signal: AbortSignal): Promise<DrawingCut[] | null> {
+  const file = await fromCustomClient(new PublicClient(drawing.url, get, signal), { allowFullFile: false, ...BLOCKS }, signal);
   limitReads(file);
   const image = await file.getImage();
   const own = projectPolygon(plot, plotCrs, drawing.crs);
@@ -114,19 +135,22 @@ async function cut(drawing: PlanDrawing, plot: Polygon, plotCrs: SurveyCrs, view
     if (smaller.getWidth() / w < least * 0.99) break;
     sizes.unshift(smaller);
   }
+  const grouped = new Set<GeoTIFFImage>();
   const load = async ({ window, scale, width, height }: (typeof places)[number]) => {
     const source = sizes.find((s) => s.getWidth() / w >= scale * 0.99) ?? image;
     const [sw, sh] = [source.getWidth(), source.getHeight()];
     const part = [Math.floor((window[0] / w) * sw), Math.floor((window[1] / h) * sh), Math.min(sw, Math.ceil((window[2] / w) * sw)), Math.min(sh, Math.ceil((window[3] / h) * sh))];
     if ((part[2]! - part[0]!) * (part[3]! - part[1]!) > MAX_PIXELS) throw new Error(say("działka jest za duża, żeby odczytać rysunek jej planu", "the plot is too large to read the drawing of its plan"));
-    await checkTiles(source, part);
+    const size = await checkTiles(source, part);
+    if (!grouped.has(source)) readInGroups(source, size, signal);
+    grouped.add(source);
     return Uint8Array.from((await source.readRGB({ window: part, width, height, resampleMethod: "bilinear", interleave: true, signal })) as unknown as ArrayLike<number>);
   };
-  const read = new Map<number, Promise<Uint8Array>>();
-  views.forEach(({ margin }, i) => read.has(margin) || read.set(margin, load(places[i]!)));
-  return Promise.all(views.map(async ({ margin, outlined }, i) => {
+  const read = new Map<number, Uint8Array>();
+  for (const [i, { margin }] of views.entries()) if (!read.has(margin)) read.set(margin, await load(places[i]!));
+  return views.map(({ margin, outlined }, i) => {
     const { window, scale, width, height } = places[i]!;
-    const rgb = (await read.get(margin)!).slice();
+    const rgb = read.get(margin)!.slice();
     if (outlined) {
       const at = ([x, y]: Point): Point => [((x - left) * perX - window[0]) * scale, ((top - y) * perY - window[1]) * scale];
       for (const [a, z] of own.flatMap(segments)) drawLine(rgb, width, height, at(a), at(z));
@@ -134,5 +158,5 @@ async function cut(drawing: PlanDrawing, plot: Polygon, plotCrs: SurveyCrs, view
     const edge = { minX: left + window[0] / perX, maxX: left + window[2] / perX, maxY: top - window[1] / perY, minY: top - window[3] / perY };
     const box = drawing.crs === plotCrs ? edge : bounds(projectPolygon([[[edge.minX, edge.minY], [edge.maxX, edge.minY], [edge.maxX, edge.maxY], [edge.minX, edge.maxY]]], drawing.crs, plotCrs)[0]!);
     return { image: encodePng(rgb, width, height), box, width, height };
-  }));
+  });
 }
