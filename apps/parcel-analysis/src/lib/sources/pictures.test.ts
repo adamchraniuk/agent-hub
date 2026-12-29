@@ -1,8 +1,9 @@
-import { afterEach, expect, spyOn, test } from "bun:test";
+import { afterAll, afterEach, expect, spyOn, test } from "bun:test";
 import { download, findPictures, type Picture, showsVariety, speciesOf } from "./pictures";
 
 const network = spyOn(globalThis, "fetch");
 afterEach(() => { network.mockReset(); });
+afterAll(() => { network.mockRestore(); });
 
 test("a picture is of the variety only when the plant and the whole variety name agree", () => {
   const grass = { latin: "Calamagrostis acutiflora", variety: "Karl Foerster" };
