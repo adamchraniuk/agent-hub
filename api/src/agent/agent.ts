@@ -1,11 +1,8 @@
 import {
-  convertToModelMessages,
-  createUIMessageStreamResponse,
   generateText,
   isStepCount,
   Output,
   streamText,
-  toUIMessageStream,
   type LanguageModel,
   type ModelMessage,
   type UIDataTypes,
@@ -67,7 +64,7 @@ export function modelCartridgeHint(
   };
 }
 
-const skillsSchema = z.array(z.object({ name: z.string().min(1).max(80), description: z.string().max(300), content: z.string().min(1).max(6000) })).max(10);
+export const skillsSchema = z.array(z.object({ name: z.string().min(1).max(80), description: z.string().max(300), content: z.string().min(1).max(6000) })).max(10);
 type Skills = z.infer<typeof skillsSchema>;
 
 /** Skills become a part of the system prompt, so whoever can send them can change what the assistant does. */
@@ -128,87 +125,3 @@ export function runAgent(
   });
 }
 
-export function chatAvailable(env: Env): boolean {
-  return resolveModel(env.CHAT_MODEL, "CHAT_MODEL", env).ok;
-}
-
-export type HandleChatOptions = Omit<RunAgentOptions, "model" | "messages" | "skills" | "abortSignal"> & {
-  /** Takes precedence over `env`. */
-  model?: LanguageModel;
-  env?: Env;
-  /** Called with the whole chat, the new answer included, after each response that completed; not after a failed or aborted one. */
-  onConversation?: (chat: { chatId: string; messages: AgentMessage[] }) => void;
-};
-
-const chatBody = z.object({
-  id: z.string().min(1).optional(),
-  messages: z.array(z.looseObject({ role: z.string(), parts: z.array(z.unknown()) })).min(1),
-  skills: skillsSchema.optional(),
-});
-
-export async function handleChat(request: Request, options: HandleChatOptions): Promise<Response> {
-  const { model: injected, env = {}, onConversation, ...rest } = options;
-  let model = injected;
-  if (!model) {
-    const resolved = resolveModel(env.CHAT_MODEL, "CHAT_MODEL", env);
-    if (!resolved.ok) return Response.json({ error: resolved.reason }, { status: 503 });
-    model = resolved.model;
-  }
-
-  const body = chatBody.safeParse(await request.json().catch(() => undefined));
-  if (!body.success) {
-    return Response.json({ error: "The request body must be { messages: UIMessage[] }" }, { status: 400 });
-  }
-  const messages = body.data.messages as unknown as AgentMessage[];
-  if (messages.length > MAX_MESSAGES) {
-    return Response.json(
-      { error: `This chat has more than ${MAX_MESSAGES} messages. Start a new chat.` },
-      { status: 400 },
-    );
-  }
-  const tooLong = messages.some(
-    (message) =>
-      message.role === "user" &&
-      message.parts.some((part) => part.type === "text" && String(part.text).length > MAX_TEXT_PART_CHARS),
-  );
-  if (tooLong) {
-    return Response.json(
-      { error: `A message is longer than ${MAX_TEXT_PART_CHARS} characters. Shorten it and send it again.` },
-      { status: 400 },
-    );
-  }
-  // `useChat` sends its chat id; a hand-written client may not, and the first message id is as stable.
-  const chatId = body.data.id ?? messages[0]?.id;
-
-  const today = rest.today ?? new Date();
-  const tools = createTools(rest.deps, rest.onToolCall, today, {
-    cartridgeHint: rest.cartridgeHint ?? modelCartridgeHint(model),
-  });
-  const modelMessages = await convertToModelMessages(messages, { tools });
-  // The SDK calls a response completed when only a later step of it failed.
-  let failed = false;
-  const result = runAgent({
-    ...rest,
-    today,
-    model,
-    messages: modelMessages,
-    skills: acceptsSkills(env) ? body.data.skills : [],
-    abortSignal: request.signal,
-    onError: (error) => {
-      failed = true;
-      rest.onError?.(error);
-    },
-  }, tools);
-  return createUIMessageStreamResponse({
-    stream: toUIMessageStream({
-      stream: result.stream,
-      originalMessages: messages,
-      onError: () => "The assistant could not finish this answer. Try again in a moment.",
-      // Tool errors (unknown SKU, an account that could not be confirmed) are written to be safe to show the customer.
-      redactToolErrors: false,
-      onEnd: ({ messages: all, outcome }) => {
-        if (chatId && outcome.status === "completed" && !failed) onConversation?.({ chatId, messages: all });
-      },
-    }),
-  });
-}

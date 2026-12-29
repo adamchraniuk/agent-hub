@@ -118,7 +118,7 @@ When a tool refuses, it throws a `ToolRefusal` (`api/src/backoffice/refusal.ts`)
 | `POST /api/stock-requests` | body `{ sku, reason }`; staff open a recount request, or get the open one for that product; `404 { error }` for an unknown SKU |
 | `POST /api/stock-requests/:id/resolve` | body `{ countedOnHand }`, returns the resolved request; `404 { error }` for an unknown id |
 
-A recount can no longer be started from the chat: a customer has no business asking the warehouse to count. The routes live in `api/src/backoffice/routes.ts`.
+A recount can no longer be started from the chat: a customer has no business asking the warehouse to count. The routes live in `api/src/backoffice/backoffice.controller.ts`.
 
 To try a tool without a model, `bun run tool <toolName> '<json input>'` runs it against the data files and prints the output (`--today 2026-12-17` fixes the date; `requestOrder` and `amendOrderRequest` run only with `--approve`; several tools in one run share the same stores, so a request can be sent, amended and cancelled, with `$LAST` standing for the id of the last request touched):
 
@@ -373,10 +373,27 @@ Replay walks a saved conversation through the graph one step at a time (`GET /ap
 data/      Northdesk products, stock, supply terms, customers and orders; agent scenarios; golden rules and sample conversations
 scripts/   data generator; `tool.ts`, which runs one chat tool from the command line
 shared/    types used by the API and the panel
-api/       Bun server: sales agent and its back-office stores, scenarios, conversation quality and its judges, evaluations, the Flow graph
+api/       NestJS server on Bun: sales agent and its back-office stores, scenarios, conversation quality and its judges, evaluations, the Flow graph
 web/       Vue 3 panel: sales chat, back office, Quality, Scenarios and Flow views
 evals/     generated results
 ```
+
+## API modules
+
+The API is a NestJS application that runs on Bun. `api/src/main.ts` starts it, `api/src/app.module.ts` lists its modules, and each area has its own folder:
+
+| Module | Routes | What it owns |
+|---|---|---|
+| `core/` | `/api/config` | environment, clock, chat model, body validation, the `{ error }` answer |
+| `backoffice/` | `/api/stock`, `/api/stock-requests`, `/api/order-requests` | the back-office stores (`BACKOFFICE`) |
+| `chat/` | `/api/chat` | the streamed answer, chat limits, the log and saving to Quality (`CHAT_OBSERVER`) |
+| `quality/` | `/api/quality` | the Quality store (`QUALITY_STORE`) and the judges (`RULE_JUDGES`) |
+| `scenarios/` | `/api/scenarios`, `/api/scenarios/batches` | the scenarios store (`SCENARIO_STORE`) |
+| `flow/` | `/api/flow` | nothing; it reads the stores of the other modules |
+
+A controller names the route and the zod schema of its body, a service holds the rules and throws Nest's HTTP exceptions, and the module says which store it gets. The rules of the domain (`availability.ts`, `orderRequests.ts`, `evaluator.ts` and so on) do not import Nest, so the evaluations and the command-line tools use them without a server. The stores are interfaces, so they are injected by the tokens in each `tokens.ts`.
+
+To add a module: write `<name>.module.ts`, `<name>.controller.ts` and `<name>.service.ts` in a new folder, add the module to `app.module.ts`, and test it with `openApp` from `api/src/testing/app.ts`, which starts the whole application with stores in memory.
 
 ## Limits
 

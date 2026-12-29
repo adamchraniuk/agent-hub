@@ -200,13 +200,13 @@ const FIXED_NODES: FlowNode[] = [
   {
     id: "chatRoute",
     label: "POST /api/chat",
-    sublabel: "handleChat · limits",
+    sublabel: "ChatService · limits",
     kind: "route",
     x: COLUMN[1],
     y: 190,
     description:
       "Validates the body, refuses more than 60 messages or a customer text part over 4000 characters, converts UI messages to model messages and streams runAgent back as UI messages. After a completed answer it saves the whole chat to Quality.",
-    code: ["api/src/agent/agent.ts#L111", "api/src/server.ts#L69"],
+    code: ["api/src/chat/chat.service.ts#L24", "api/src/chat/chat.controller.ts"],
   },
   {
     id: "scenariosRoutes",
@@ -216,7 +216,7 @@ const FIXED_NODES: FlowNode[] = [
     x: COLUMN[1],
     y: 350,
     description: "Lists, edits and runs scenarios, keeps the last runs and batch baselines.",
-    code: ["api/src/scenarios/routes.ts#L193"],
+    code: ["api/src/scenarios/scenarios.controller.ts", "api/src/scenarios/scenarios.service.ts#L92"],
   },
   {
     id: "qualityRoutes",
@@ -226,7 +226,7 @@ const FIXED_NODES: FlowNode[] = [
     x: COLUMN[1],
     y: 520,
     description: "Conversations, Golden Rules, labels, evaluations and rule suggestions.",
-    code: ["api/src/quality/routes.ts#L178", "api/src/quality/routes.ts#L227"],
+    code: ["api/src/quality/quality.controller.ts", "api/src/quality/quality.service.ts#L69", "api/src/quality/quality.service.ts#L103"],
   },
   {
     id: "backofficeRoutes",
@@ -237,7 +237,7 @@ const FIXED_NODES: FlowNode[] = [
     y: 780,
     description:
       "Staff routes: list and decide order requests (stored in SQLite .local/backoffice.sqlite), list stock, request and resolve recounts (in memory, reseeded at start).",
-    code: ["api/src/backoffice/routes.ts"],
+    code: ["api/src/backoffice/backoffice.controller.ts", "api/src/backoffice/backoffice.service.ts"],
   },
   {
     id: "chatModel",
@@ -259,7 +259,7 @@ const FIXED_NODES: FlowNode[] = [
     y: 190,
     description:
       "The agent loop. Each step sends the conversation to the model; a tool call is validated with Zod, run, and its result goes back to the model as the next step. Stops after 8 steps, or earlier when the model answers with text or a tool waits for the customer's approval. Before a confirmation card is shown, the app stops a second requestOrder or amendOrderRequest in the same step, any call whose e-mail, NIP, postal code, city, street or phone the customer never wrote, and a typed address whose postal code is not in its city; the reason goes back to the model and the customer sees nothing.",
-    code: ["api/src/agent/agent.ts#L77", "api/src/agent/approval.ts"],
+    code: ["api/src/agent/agent.ts#L104", "api/src/agent/approval.ts"],
   },
   {
     id: "scenarioRunner",
@@ -318,7 +318,7 @@ const FIXED_NODES: FlowNode[] = [
 
 const GROUPS: FlowGroup[] = [
   { id: "browser", label: "Browser · Vue 3", x: 10, y: 14, width: 190, height: 814 },
-  { id: "server", label: "Bun API · one process", x: 215, y: 14, width: 895, height: 814 },
+  { id: "server", label: "NestJS API on Bun · one process", x: 215, y: 14, width: 895, height: 814 },
   { id: "tools", label: "Agent tools · TypeScript", x: 680, y: 72, width: 190, height: 590 },
   { id: "state", label: "Back office state", x: 910, y: 72, width: 190, height: 660 },
 ];
@@ -460,7 +460,7 @@ const PRESETS: FlowPreset[] = [
     steps: [
       {
         title: "The chat was saved",
-        detail: "After each completed answer, handleChat stores the whole chat with its tool calls as CH-<chat id>.",
+        detail: "After each completed answer, ChatService stores the whole chat with its tool calls as CH-<chat id>.",
         hops: hopsThrough("chatRoute", "qualityDb"),
       },
       {

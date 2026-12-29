@@ -64,7 +64,7 @@ bun run eval:agent     # plays every scenario on CHAT_MODEL; uses its quota
 
 [Reference](docs/REFERENCE.md): tools, rules, scenarios, evaluations and limits.
 
-Stack: Bun, TypeScript, Vercel AI SDK, Vue 3, SQLite.
+Stack: Bun, TypeScript, NestJS, Vercel AI SDK, Vue 3, SQLite.
 
 ## License
 

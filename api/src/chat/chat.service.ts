@@ -1,0 +1,73 @@
+import { BadRequestException, Inject, Injectable, ServiceUnavailableException } from "@nestjs/common";
+import { convertToModelMessages, toUIMessageStream } from "ai";
+import { acceptsSkills, MAX_MESSAGES, MAX_TEXT_PART_CHARS, runAgent } from "../agent/agent.ts";
+import { type AgentDeps, createTools } from "../agent/tools.ts";
+import type { CartridgeHint } from "../backoffice/compatibility.ts";
+import { BACKOFFICE } from "../backoffice/tokens.ts";
+import { CHAT_MODEL, CLOCK, type Clock, ENV, type Env } from "../core/tokens.ts";
+import type { ResolvedModel } from "../llm.ts";
+import type { ChatObserver } from "./observer.ts";
+import type { ChatBody } from "./schema.ts";
+import { CARTRIDGE_HINT, CHAT_OBSERVER } from "./tokens.ts";
+
+@Injectable()
+export class ChatService {
+  constructor(
+    @Inject(BACKOFFICE) private readonly deps: AgentDeps,
+    @Inject(CHAT_MODEL) private readonly chat: ResolvedModel,
+    @Inject(CARTRIDGE_HINT) private readonly cartridgeHint: CartridgeHint | null,
+    @Inject(CHAT_OBSERVER) private readonly observer: ChatObserver,
+    @Inject(ENV) private readonly env: Env,
+    @Inject(CLOCK) private readonly now: Clock,
+  ) {}
+
+  async answer({ id, messages, skills }: ChatBody, abortSignal: AbortSignal) {
+    if (!this.chat.ok) throw new ServiceUnavailableException(this.chat.reason);
+    refuseOversized(messages);
+    // `useChat` sends its chat id; a hand-written client may not, and the first message id is as stable.
+    const chatId = id ?? messages[0]?.id;
+    const { model } = this.chat;
+    const { deps, observer } = this;
+    const today = this.now();
+    const tools = createTools(deps, observer.onToolCall, today, { cartridgeHint: this.cartridgeHint ?? undefined });
+    // The SDK calls a response completed when only a later step of it failed.
+    let failed = false;
+    const result = runAgent(
+      {
+        deps,
+        model,
+        today,
+        abortSignal,
+        messages: await convertToModelMessages(messages, { tools }),
+        skills: acceptsSkills(this.env) ? skills : [],
+        onError: (error) => {
+          failed = true;
+          observer.onError(error);
+        },
+      },
+      tools,
+    );
+    return toUIMessageStream({
+      stream: result.stream,
+      originalMessages: messages,
+      onError: () => "The assistant could not finish this answer. Try again in a moment.",
+      // Tool errors (unknown SKU, an account that could not be confirmed) are written to be safe to show the customer.
+      redactToolErrors: false,
+      onEnd: ({ messages: all, outcome }) => {
+        if (chatId && outcome.status === "completed" && !failed) observer.onConversation({ chatId, messages: all });
+      },
+    });
+  }
+}
+
+function refuseOversized(messages: ChatBody["messages"]): void {
+  if (messages.length > MAX_MESSAGES) {
+    throw new BadRequestException(`This chat has more than ${MAX_MESSAGES} messages. Start a new chat.`);
+  }
+  const tooLong = messages.some(
+    ({ role, parts }) => role === "user" && parts.some((part) => part.type === "text" && String(part.text).length > MAX_TEXT_PART_CHARS),
+  );
+  if (tooLong) {
+    throw new BadRequestException(`A message is longer than ${MAX_TEXT_PART_CHARS} characters. Shorten it and send it again.`);
+  }
+}

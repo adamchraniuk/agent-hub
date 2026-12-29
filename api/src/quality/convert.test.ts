@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { simulateReadableStream } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
-import { handleChat, type AgentMessage } from "../agent/agent.ts";
+import type { AgentMessage } from "../agent/agent.ts";
+import { postChat } from "../testing/app.ts";
 import { COUNT_DAY, createDeps } from "../agent/fixtures.ts";
 import { conversationFromChat, truncate, turnsFromMessages } from "./convert.ts";
 
@@ -147,15 +148,12 @@ function chatModel() {
 
 async function post(body: unknown, model = chatModel()) {
   const recorded: { chatId: string; messages: AgentMessage[] }[] = [];
-  const response = await handleChat(
-    new Request("http://localhost/api/chat", { method: "POST", body: JSON.stringify(body) }),
-    { deps: createDeps(), model, today: COUNT_DAY, onConversation: (chat) => recorded.push(chat), onError: () => {} },
-  );
+  const response = await postChat(body, { deps: createDeps(), model, today: COUNT_DAY, onConversation: (chat) => recorded.push(chat), onError: () => {} });
   await response.text();
   return recorded;
 }
 
-test("handleChat hands over the finished chat under the id the client sent", async () => {
+test("the chat hands over the finished chat under the id the client sent", async () => {
   const messages = [{ id: "m1", role: "user", parts: [{ type: "text", text: "Do we have A4 copy paper?" }] }];
   const recorded = await post({ id: "chat-7", messages });
   expect(recorded).toHaveLength(1);

@@ -5,7 +5,8 @@ import { join } from "node:path";
 import type { GoldenRule, RuleOutcome } from "../../../shared/types.ts";
 import { customerChat, rule } from "../quality/fixtures.ts";
 import type { JudgeRunsView } from "../quality/judgeRuns.ts";
-import { handleQuality } from "../quality/routes.ts";
+import { JUDGE_RUNS_DIR } from "../quality/tokens.ts";
+import { openApp } from "../testing/app.ts";
 import { createMemoryQualityStore } from "../quality/store.ts";
 import type { RuleJudge } from "../quality/ruleJudge.ts";
 import type { SampleConversation } from "../quality/store.ts";
@@ -156,21 +157,14 @@ test("the sign test needs more than a handful of flips, and Wilson intervals sta
 test("the Quality API lists stored runs, newest first, and each judge's latest run against its baseline", async () => {
   const { dir, deps, cleanup } = workspace();
   try {
-    const empty = await handleQuality(new Request("http://localhost/api/quality/runs"), ["runs"], {
-      store: createMemoryQualityStore(),
-      judges: [],
-      judgeRunsDir: join(dir, "runs"),
-    });
-    expect(await empty?.json()).toEqual({ runs: [], baselines: {}, comparisons: [] });
+    const { send } = await openApp(new Map([[JUDGE_RUNS_DIR, join(dir, "runs")]]));
+    const empty = await send<JudgeRunsView>("GET", "quality/runs");
+    expect(empty.body).toEqual({ runs: [], baselines: {}, comparisons: [] });
 
     await main(["--set-baseline"], deps([judge(faithful)]));
     await main([], deps([judge((conversationId, ruleId) => (ruleId === "GR-019" ? "kept" : labelOf(conversationId, ruleId)))]));
-    const response = await handleQuality(new Request("http://localhost/api/quality/runs"), ["runs"], {
-      store: createMemoryQualityStore(),
-      judges: [],
-      judgeRunsDir: join(dir, "runs"),
-    });
-    const view = (await response?.json()) as JudgeRunsView;
+    const response = await send<JudgeRunsView>("GET", "quality/runs");
+    const view = response.body;
     expect(view.runs.map((run) => [run.isBaseline, run.all.compared, run.all.agreed])).toEqual([
       [false, 60, 47],
       [true, 60, 60],
