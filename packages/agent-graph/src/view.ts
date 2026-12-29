@@ -24,7 +24,7 @@ export function draw(graph: AgentGraph): Drawing {
     way,
     links: graph.edges.flatMap((e) => {
       const shape = way(e, e);
-      return shape ? [{ ...e, key: edgeKey(e.from, e.to), d: shape.d }] : [];
+      return shape ? [{ ...e, key: `${e.from}>${e.to}`, d: shape.d }] : [];
     }),
   };
 }
@@ -35,13 +35,13 @@ export function highlight({ links, way }: Drawing, { focus, selected, walked }: 
   const walkedLinks = new Set(walked.map((h) => edgeKey(h.from, h.to)));
   const walkedNodes = new Set(walked.flatMap((h) => [h.from, h.to]));
   const hop = walked.at(-1);
-  const link = hop && links.find((l) => l.key === edgeKey(hop.from, hop.to));
+  const link = hop && links.find((l) => edgeKey(l.from, l.to) === edgeKey(hop.from, hop.to));
   const shape = hop && link ? way(link, hop) : null;
   return {
     active: shape && link && hop ? { ...shape, label: link.from === hop.from ? link.label : "returns" } : null,
     linkClass(l: Link): string {
       const touches = !!focus && (l.from === focus || l.to === focus);
-      const isWalked = walkedLinks.has(l.key);
+      const isWalked = walkedLinks.has(edgeKey(l.from, l.to));
       return names("edge", l.secondary && "secondary", touches && "focus", isWalked && "walked", ((near && !touches) || (walked.length > 0 && !isWalked && !touches)) && "dim");
     },
     nodeClass(n: GraphNode): string {

@@ -62,3 +62,8 @@ test("faults of a graph are found", () => {
   const bad = define({ width: 300, height: 100, groups: [], nodes: [{ id: "a", label: "a", kind: "ui", x: 100, y: 50 }, { id: "b", label: "b", kind: "ui", x: 150, y: 50 }, { id: "b", label: "b", kind: "ui", x: 400, y: 50 }], edges: [["a", "b"], ["b", "a"], ["a", "c"]] });
   expect(problems(bad)).toEqual(["b is there twice", "b is off the canvas", "a overlaps b", "a - c joins a box that does not exist", "a - b is linked twice"]);
 });
+
+test("links there and back are two links", () => {
+  const both = define({ ...graph, edges: [["you", "api", "message"], ["api", "you", "answer"]] });
+  expect(new Set(draw(both).links.map((l) => l.key)).size).toBe(2);
+});

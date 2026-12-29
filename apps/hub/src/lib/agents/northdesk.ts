@@ -29,11 +29,11 @@ const flowStep = z.looseObject({ title: z.string(), detail: z.string().optional(
 const flow = z.looseObject({
   width: z.number(), height: z.number(),
   groups: z.array(z.object({ id: z.string(), label: z.string(), x: z.number(), y: z.number(), width: z.number(), height: z.number() })),
-  nodes: z.array(z.looseObject({
+  nodes: z.array(z.object({
     id: z.string(), label: z.string(), sub: z.string().optional(), kind: z.enum(["actor", "ui", "route", "agent", "model", "tool", "state", "storage"]), x: z.number(), y: z.number(),
     what: z.string(), code: z.array(z.string()), modelText: z.string().optional(), needsApproval: z.boolean().optional(),
   })),
-  edges: z.array(z.looseObject({ from: z.string(), to: z.string(), label: z.string(), secondary: z.boolean().optional() })),
+  edges: z.array(z.object({ from: z.string(), to: z.string(), label: z.string(), secondary: z.boolean().optional() })),
   presets: z.array(z.looseObject({ id: z.string(), label: z.string(), description: z.string(), steps: z.array(flowStep) })),
 });
 const recorded = z.array(z.looseObject({ id: z.string(), title: z.string(), startedAt: z.string(), source: z.string() }));
