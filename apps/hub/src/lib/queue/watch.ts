@@ -21,6 +21,7 @@ interface Followed {
 
 /** The conversation as the page should show it: all of it first, then every change, until the page closes. */
 export async function* watch(store: HubStore, redis: Redis, conversationId: string, closed: AbortSignal): AsyncGenerator<TalkEvent> {
+  if (closed.aborted) return;
   // A blocking read holds its connection, so each page needs its own.
   const reader = redis.duplicate({ enableOfflineQueue: true });
   reader.on("error", () => {});

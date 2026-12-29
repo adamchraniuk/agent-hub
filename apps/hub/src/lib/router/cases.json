@@ -68,11 +68,13 @@
   {"kind": "english", "active": null, "text": "I have a plot and I want a garden on it", "expected": "parcel"},
   {"kind": "english", "active": "pc-builder", "text": "make it quieter", "expected": "pc-builder"},
   {"kind": "two", "active": null, "text": "My chcemy papier A4 i komputer do gier", "expected": "northdesk+pc-builder"},
-  {"kind": "garden", "text": "Usuń altanę", "active": "northdesk", "expected": "parcel"},
-  {"kind": "garden", "text": "W ogrodzie zamień żywopłot na płot", "active": "writing", "expected": "parcel"},
-  {"kind": "garden", "text": "Dodaj oczko wodne w rogu", "active": "northdesk", "expected": "parcel"},
-  {"kind": "garden", "text": "Więcej kwiatów przy tarasie", "active": "pc-builder", "expected": "parcel"},
-  {"kind": "garden", "text": "Make the lawn bigger", "active": "writing", "expected": "parcel"},
-  {"kind": "garden", "text": "Popraw projekt, za mało cienia", "active": "parcel", "expected": "parcel"},
-  {"kind": "garden", "text": "Usuń altanę i dodaj warzywnik", "active": null, "expected": "parcel"}
+  {"kind": "garden", "open": true, "text": "Usuń altanę", "active": "northdesk", "expected": "parcel"},
+  {"kind": "garden", "open": true, "text": "W ogrodzie zamień żywopłot na płot", "active": "writing", "expected": "parcel"},
+  {"kind": "garden", "open": true, "text": "Dodaj oczko wodne w rogu", "active": "northdesk", "expected": "parcel"},
+  {"kind": "garden", "open": true, "text": "Więcej kwiatów przy tarasie", "active": "pc-builder", "expected": "parcel"},
+  {"kind": "garden", "open": true, "text": "Make the lawn bigger", "active": "writing", "expected": "parcel"},
+  {"kind": "garden", "open": true, "text": "Popraw projekt, za mało cienia", "active": "parcel", "expected": "parcel"},
+  {"kind": "garden", "text": "Usuń altanę i dodaj warzywnik", "active": null, "expected": "parcel"},
+  {"kind": "garden", "text": "A teraz to zdanie: Drzewa i kwiaty rosną szybko", "active": "writing", "expected": "writing"},
+  {"kind": "garden", "text": "Zmieści się w garażu?", "active": "pc-builder", "expected": "pc-builder"}
 ]

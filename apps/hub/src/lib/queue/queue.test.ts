@@ -241,9 +241,15 @@ test("one confirmation sends one order, even when it is sent again or delivered 
 
 test("one person cannot fill the queue, and others still can write", async () => {
   await work({ concurrency: 1, choose: async (_messages, _context, signal) => { signal.throwIfAborted(); return new Promise<never>((_, no) => signal.addEventListener("abort", () => no(signal.reason))); } });
-  const many = await Promise.all(Array.from({ length: 12 }, () => tasks.ask({ id: fresh(), text: "papier", context: {}, owner: "busy" })));
+  const sent = await Promise.allSettled(Array.from({ length: 40 }, () => tasks.ask({ id: fresh(), text: "papier", context: {}, owner: "busy" })));
+  const many = sent.flatMap((s) => (s.status === "fulfilled" ? [s.value] : []));
+  expect(many).toHaveLength(12);
   await expect(tasks.ask({ id: fresh(), text: "papier", context: {}, owner: "busy" })).rejects.toThrow("12 zadań w toku");
   const other = await tasks.ask({ id: fresh(), text: "papier", context: {}, owner: "calm" });
+  await tasks.stop(many[0]!);
+  await ends(many[0]!, "aborted");
+  many.push(await tasks.ask({ id: fresh(), text: "papier", context: {}, owner: "busy" }));
+  await expect(tasks.again(many[0]!)).rejects.toThrow("12 zadań w toku");
   for (const runId of [...many, other]) await tasks.stop(runId);
   for (const runId of many) await ends(runId, "aborted");
   await ends(await tasks.ask({ id: fresh(), text: "papier", context: {}, owner: "busy" }).then(async (runId) => { await tasks.stop(runId); return runId; }), "aborted");

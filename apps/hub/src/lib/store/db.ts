@@ -76,6 +76,15 @@ export class HubStore {
     return this.db.together((db) => work(db, on(db)), { lock: `conversation:${conversationId}` });
   }
 
+  /** A person's new tasks are counted one after another, or many sent at once would all fit under the limit. */
+  private adding(conversationId: string, owner: string, work: (db: Queries, does: ReturnType<typeof on>) => Promise<void>): Promise<void> {
+    return this.db.together(async (db) => {
+      const { open } = (await db.one<{ open: number }>(`SELECT COUNT(*) AS open FROM runs WHERE ${IS_ACTIVE} AND conversation_id IN (SELECT id FROM conversations WHERE owner = $1)`, [owner]))!;
+      if (open >= MAX_OPEN) throw new Conflict(say(`Masz już ${MAX_OPEN} zadań w toku. Poczekaj, aż któreś się skończy, albo zatrzymaj je.`, `You already have ${MAX_OPEN} tasks in progress. Wait for one to end, or stop it.`));
+      return work(db, on(db));
+    }, { lock: [`conversation:${conversationId}`, `owner:${owner}`] });
+  }
+
   ownerOf(conversationId: string): Promise<string | null> {
     return on(this.db).ownerOf(conversationId);
   }
@@ -97,12 +106,10 @@ export class HubStore {
 
   /** Writes down the message and its task before any work starts. */
   ask(run: RunRecord, question: HubMessage, title: string, owner: string): Promise<void> {
-    return this.changing(run.conversationId, async (db, does) => {
+    return this.adding(run.conversationId, owner, async (db, does) => {
       await db.run("INSERT INTO conversations (id, title, updated_at, owner) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING", [run.conversationId, title, run.startedAt, owner]);
       // The page makes up the id of a new conversation, so it may point to somebody else's.
       if ((await does.ownerOf(run.conversationId)) !== owner) throw new NotFound(noConversation());
-      const { open } = (await db.one<{ open: number }>(`SELECT COUNT(*) AS open FROM runs WHERE ${IS_ACTIVE} AND conversation_id IN (SELECT id FROM conversations WHERE owner = $1)`, [owner]))!;
-      if (open >= MAX_OPEN) throw new Conflict(say(`Masz już ${MAX_OPEN} zadań w toku. Poczekaj, aż któreś się skończy, albo zatrzymaj je.`, `You already have ${MAX_OPEN} tasks in progress. Wait for one to end, or stop it.`));
       const { turn, count } = (await db.one<{ turn: number; count: number }>("SELECT COALESCE(MAX(turn), -1) + 1 AS turn, COUNT(*) AS count FROM messages WHERE conversation_id = $1", [run.conversationId]))!;
       if (count >= MAX_MESSAGES) throw new Conflict(say("Ta rozmowa jest już za długa. Zacznij nową.", "This conversation is too long now. Start a new one."));
       await does.insertMessage(run.conversationId, question, turn, 0);
@@ -140,8 +147,10 @@ export class HubStore {
   }
 
   /** Clears an answer, so that a new task can write it again. */
-  again(run: RunRecord): Promise<void> {
-    return this.changing(run.conversationId, async (db, does) => {
+  async again(run: RunRecord): Promise<void> {
+    const owner = await this.ownerOf(run.conversationId);
+    if (!owner) throw new NotFound(noConversation());
+    return this.adding(run.conversationId, owner, async (db, does) => {
       const busy = await db.one(`SELECT 1 FROM runs WHERE conversation_id = $1 AND record ->> 'messageId' = $2 AND (${IS_ACTIVE} OR status = 'waiting') LIMIT 1`, [run.conversationId, run.messageId]);
       if (busy) throw new Conflict(say("Ta odpowiedź jeszcze powstaje albo czeka na Twoją decyzję.", "This answer is still being written or waits for your decision."));
       const old = await does.message(run.conversationId, run.messageId!);

@@ -30,6 +30,9 @@ services:
       XAI_API_KEY: ${XAI_API_KEY:-}
       JEV_API_KEY: ${JEV_API_KEY:-}
       EXTENSION_ID: ${EXTENSION_ID:-}
+      TASKS_AT_ONCE: ${TASKS_AT_ONCE:-}
+      DESK_AT_ONCE: ${DESK_AT_ONCE:-}
+      AUTH_IP_HEADER: ${AUTH_IP_HEADER:-}
     volumes:
       - data:/data
   database:

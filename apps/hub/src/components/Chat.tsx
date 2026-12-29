@@ -47,6 +47,9 @@ export function Chat({ id, exists, parcelAgent, onChanged }: Props) {
   const [closed, setClosed] = useState<string | null>(null);
   /** On a narrow screen the plot covers the chat, so it opens only when asked for. */
   const [opened, setOpened] = useState<string | null>(null);
+  const [wide, setWide] = useState(false);
+  /** A plot picked on the map, maybe while the agent still finishes its answer. */
+  const [picked, setPicked] = useState<string | null>(null);
   const narrow = useNarrow();
   const { may } = useWho();
   const [explaining, setExplaining] = useState<string | null>(null);
@@ -105,6 +108,11 @@ export function Chat({ id, exists, parcelAgent, onChanged }: Props) {
     setSending(false);
     return sent;
   };
+  useEffect(() => {
+    if (!picked || parcelBusy || sending) return;
+    setPicked(null);
+    void ask(say(`Pokaż działkę ${picked}`, `Show plot ${picked}`), "parcel");
+  }, [picked, parcelBusy, sending]);
   const decide = (messageId: string, approvalId: string, approved: boolean) => {
     pinned.current = true;
     return act(() => api("/api/decisions", { method: "POST", body: { conversationId: id, messageId, approvalId, approved } }));
@@ -228,8 +236,8 @@ export function Chat({ id, exists, parcelAgent, onChanged }: Props) {
           </div>
         </form>
       </section>
-      {plot && <ParcelPanel key={plot} agent={parcelAgent} id={parcelId ?? null} map={mapData} version={parcelState} busy={parcelBusy} onVariant={(parcel) => setVariants((v) => (v.parcel === parcel ? v : { ...v, parcel }))} onPick={(id) => void ask(say(`Pokaż działkę ${id}`, `Show plot ${id}`), "parcel")} onOther={() => void ask(say("Chcę wybrać inną działkę", "I want to choose another plot"), "parcel")}
-        onAsk={(text) => ask(text, "parcel")} note={parcelNote} problem={problem} onClose={() => { setClosed(plot); setOpened(null); }} />}
+      {plot && <ParcelPanel key={plot} agent={parcelAgent} id={parcelId ?? null} map={mapData} version={parcelState} busy={parcelBusy} onVariant={(parcel) => setVariants((v) => (v.parcel === parcel ? v : { ...v, parcel }))} onPick={setPicked} wide={wide} onWide={setWide} onOther={() => void ask(say("Chcę wybrać inną działkę", "I want to choose another plot"), "parcel")}
+        onAsk={(text) => ask(text, "parcel")} note={parcelNote} problem={problem} onClose={() => { setWide(false); setClosed(plot); setOpened(null); }} />}
     </div>
   );
 }

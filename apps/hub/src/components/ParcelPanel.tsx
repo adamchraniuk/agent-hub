@@ -23,25 +23,25 @@ interface Props {
   /** What the agent does now, or its last words. Shown on the whole screen, where the chat is covered. */
   note: string;
   problem: string;
+  /** On the whole screen. Kept by the chat, because another plot makes this panel anew. */
+  wide: boolean;
+  onWide: (wide: boolean) => void;
   onClose: () => void;
 }
 
 const PLOT = /^\d{6}_\d\.\d{4}\.(?:AR_\d+\.)?\d+(?:\/\d+)?$/;
 
-export function ParcelPanel({ agent, id, map, version, busy, onVariant, onPick, onOther, onAsk, note, problem, onClose }: Props) {
+export function ParcelPanel({ agent, id, map, version, busy, onVariant, onPick, onOther, onAsk, note, problem, wide, onWide, onClose }: Props) {
   const say = useSay();
   const frame = useRef<HTMLIFrameElement>(null);
   const [state, setState] = useState<"loading" | "ready" | "silent">("loading");
   const [attempt, setAttempt] = useState(0);
   const box = useRef<HTMLDialogElement>(null);
-  const [wide, setWide] = useState(false);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
-  /** Picked on the map, maybe while the agent still finishes its answer. */
-  const [picked, setPicked] = useState<string | null>(null);
   const { origin } = new URL(agent);
-  const latest = useRef({ version, busy, onVariant });
-  latest.current = { version, busy, onVariant };
+  const latest = useRef({ version, busy, onVariant, onPick });
+  latest.current = { version, busy, onVariant, onPick };
 
   const tell = () => frame.current?.contentWindow?.postMessage({ type: "host", busy: latest.current.busy, version: latest.current.version }, origin);
   useEffect(() => {
@@ -51,7 +51,7 @@ export function ParcelPanel({ agent, id, map, version, busy, onVariant, onPick, 
         setState("ready");
         tell();
       }
-      if (data?.type === "pick" && typeof data.parcel === "string" && PLOT.test(data.parcel)) setPicked(data.parcel);
+      if (data?.type === "pick" && typeof data.parcel === "string" && PLOT.test(data.parcel)) latest.current.onPick(data.parcel);
       if (data?.type === "open" && data.parcel === id && Number.isInteger(data.variant) && data.variant >= 0) latest.current.onVariant(data.variant);
     };
     window.addEventListener("message", listen);
@@ -60,11 +60,6 @@ export function ParcelPanel({ agent, id, map, version, busy, onVariant, onPick, 
   }, [origin, id, attempt]);
   useEffect(() => { if (state === "ready") tell(); }, [state, version, busy]);
 
-  useEffect(() => {
-    if (!picked || busy) return;
-    setPicked(null);
-    onPick(picked);
-  }, [picked, busy]);
   // The same dialog is shown in both places, because a frame moved in the document loads again and loses unsaved work.
   useEffect(() => {
     const dialog = box.current!;
@@ -83,8 +78,8 @@ export function ParcelPanel({ agent, id, map, version, busy, onVariant, onPick, 
 
   return (
     <aside className="panel parcel-panel" aria-label={say("Panel działki", "Plot panel")}>
-      <dialog ref={box} open aria-label={say("Edytor działki na całym ekranie", "Plot editor on the whole screen")} onClose={() => { if (!box.current?.open) setWide(false); }}>
-      <header className="split"><p className="heading">{id ? say(`Działka ${id}`, `Plot ${id}`) : say("Wybierz działkę", "Choose a plot")}</p>{id && <button type="button" disabled={busy} onClick={onOther}>{say("Inna działka", "Another plot")}</button>}<button type="button" className="widen" onClick={() => setWide(!wide)}>{wide ? say("Zmniejsz", "Make smaller") : say("Cały ekran", "Full screen")}</button><button type="button" onClick={onClose} aria-label={say("Zamknij panel", "Close the panel")}>✕</button></header>
+      <dialog ref={box} open aria-label={say("Edytor działki na całym ekranie", "Plot editor on the whole screen")} onClose={() => { if (!box.current?.open) onWide(false); }}>
+      <header className="split"><p className="heading">{id ? say(`Działka ${id}`, `Plot ${id}`) : say("Wybierz działkę", "Choose a plot")}</p>{id && <button type="button" disabled={busy} onClick={onOther}>{say("Inna działka", "Another plot")}</button>}<button type="button" className="widen" onClick={() => onWide(!wide)}>{wide ? say("Zmniejsz", "Make smaller") : say("Cały ekran", "Full screen")}</button><button type="button" onClick={onClose} aria-label={say("Zamknij panel", "Close the panel")}>✕</button></header>
       {state === "silent" && <p className="problem">{say("Edytor działki nie odpowiada. Sprawdź na stronie „Agenci”, czy agent działa.", "The plot editor does not answer. Check on the page “Agents” that the agent is running.")} <button type="button" className="link" onClick={() => { setState("loading"); setAttempt((n) => n + 1); }}>{say("Wczytaj ponownie", "Load again")}</button></p>}
       <iframe key={attempt} ref={frame} title={say("Edytor działki", "Plot editor")} src={`${origin}/?embed=1${id ? `&parcel=${encodeURIComponent(id)}` : map?.at ? `&at=${map.at.join(",")},${map.zoom}` : ""}`} />
       {wide && (

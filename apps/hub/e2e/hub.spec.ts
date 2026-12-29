@@ -262,8 +262,10 @@ test("a plot is picked on the map in the panel, and later changed for another on
   await expect(panel.getByText("Wybierz działkę")).toBeVisible();
   await expect(editor.getByRole("heading", { name: /^Mapa/ })).toBeVisible();
   await expect(editor.locator("#version")).not.toBeEmpty();
+  await page.getByRole("button", { name: "Cały ekran" }).click();
   await editor.getByRole("button", { name: "Wariant 1" }).click();
-  await expect(page.getByText("Działka 206101_1.0002.506/19: 1226 m²")).toBeVisible();
+  await expect(page.getByText("Działka 206101_1.0002.506/19: 1226 m²")).toHaveCount(2);
+  await page.getByRole("button", { name: "Zmniejsz" }).click();
   await expect(editor.getByRole("heading", { name: "Edytor 206101_1.0002.506/19" })).toBeVisible();
   await panel.getByRole("button", { name: "Inna działka" }).click();
   await expect(panel.getByText("Wybierz działkę")).toBeVisible();

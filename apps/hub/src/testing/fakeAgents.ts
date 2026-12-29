@@ -94,7 +94,7 @@ export function startFakeAgents(port = 0) {
         case "/northdesk/api/scenarios/batches": return Response.json([{ id: "B-1", createdAt: "2026-12-28T10:00:00Z", status: "finished", runs: 10, passed: 9, isBaseline: true, meta: { model: "test", promptHash: "p", toolsHash: "t" } }]);
         case "/northdesk/api/quality/agreement": return Response.json([]);
         case "/pc/api/agent": return Response.json({ ...pc.about, skills: true });
-        case "/pc/api/state": return Response.json({ quality: pc.quality });
+        case "/pc/api/state": return !request.headers.get("authorization") ? Response.json({ error: "Zaloguj się." }, { status: 401 }) : Response.json({ quality: pc.quality });
         case "/pc/api/agent/chat": return local(body, pcAnswer(body), request.signal);
         // This one stands for an agent from before the skills.
         case "/parcel/api/agent": return Response.json(parcel.about);
