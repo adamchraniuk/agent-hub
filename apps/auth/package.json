@@ -1,0 +1,29 @@
+{
+  "name": "auth",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "bun --watch src/main.ts",
+    "start": "bun src/main.ts",
+    "admin": "bun src/admin.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "bun --no-env-file test src"
+  },
+  "dependencies": {
+    "@nestjs/common": "^12",
+    "@nestjs/core": "^12",
+    "@nestjs/platform-express": "^12",
+    "auth-client": "workspace:*",
+    "better-auth": "^1.7.32",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@nestjs/testing": "^12",
+    "@types/bun": "^1.5.0",
+    "@types/express": "^5.0.6",
+    "typescript": "~5.9.0"
+  }
+}

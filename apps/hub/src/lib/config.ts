@@ -1,8 +1,10 @@
 import { join, resolve } from "node:path";
+import { DEFAULT_AUTH_URL } from "auth-client";
 
 const read = (name: string, fallback: string) => process.env[name]?.trim() || fallback;
 
 export const config = {
+  auth: () => read("AUTH_URL", DEFAULT_AUTH_URL),
   northdesk: () => read("NORTHDESK_URL", "http://localhost:3006"),
   pcBuilder: () => read("PC_BUILDER_URL", "http://127.0.0.1:3030"),
   parcel: () => read("PARCEL_URL", "http://127.0.0.1:3020"),

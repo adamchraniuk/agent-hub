@@ -1,4 +1,4 @@
-/** Starts everything the hub needs with one command: Redis, the worker, the hub and the agents that are not running yet. */
+/** Starts everything the hub needs with one command: the login service, Redis, the worker, the hub and the agents that are not running yet. */
 import { type ChildProcess, spawn } from "node:child_process";
 import { existsSync, mkdirSync } from "node:fs";
 import { connect as dial } from "node:net";
@@ -52,6 +52,12 @@ async function redis() {
   throw new Error("Redis nie wystartował.");
 }
 
+async function login() {
+  const address = config.auth();
+  if (await answers(address)) return console.log(`[logowanie] już działa: ${new URL(address).host}`);
+  run("logowanie", ["bun", "src/main.ts"], { cwd: config.agentFile("auth"), env: { AUTH_URL: address }, onExit: () => void setTimeout(() => void login(), RESTART_MS) });
+}
+
 const worker = () => void run("worker", ["bun", "src/worker.ts"], { onExit: () => void setTimeout(worker, RESTART_MS) });
 
 const AGENTS = [["northdesk", "northdesk-sales-assistant", config.northdesk()], ["pc-builder", "pc-builder", config.pcBuilder()], ["działki", "parcel-analysis", config.parcel()], ["tekst", "writing-assistant", config.writing()]] as const;
@@ -81,6 +87,7 @@ async function close() {
 }
 for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, () => void close());
 
+await login();
 await redis();
 worker();
 run("hub", ["node_modules/.bin/next", dev ? "dev" : "start", "-H", "127.0.0.1", "-p", hubPort], { onExit: () => void close() });

@@ -1,0 +1,125 @@
+import { createRemoteJWKSet, decodeJwt, errors, jwtVerify } from "jose";
+import { type Identity, isRole } from "./identity";
+
+export const DEFAULT_AUTH_URL = "http://127.0.0.1:3050";
+/** Who the tokens are for: every part of the system. */
+export const AUDIENCE = "agent-hub";
+export const SESSION_COOKIE = "agent-hub.session_token";
+/** A change of role or a sign-out reaches every app after this time at the latest. */
+const REMEMBER_MS = 30_000;
+const TIMEOUT_MS = 5000;
+const MAX_REMEMBERED = 1000;
+
+/** The login service does not answer, so nobody can be let in or turned away. */
+export class AuthUnavailable extends Error {
+  constructor(options?: ErrorOptions) {
+    super("Logowanie teraz nie działa. Spróbuj za chwilę.", options);
+  }
+}
+
+export interface AuthOptions {
+  url?: string;
+  /** Lets the hub act for a person whose page may be closed. Only the hub has it. */
+  serviceKey?: () => string;
+}
+
+export type Auth = ReturnType<typeof createAuth>;
+
+export function createAuth({ url = DEFAULT_AUTH_URL, serviceKey }: AuthOptions = {}) {
+  const base = new URL(url);
+  const keys = createRemoteJWKSet(new URL("/api/auth/jwks", base), { timeoutDuration: TIMEOUT_MS });
+  const remembered = new Map<string, { until: number; identity: Promise<Identity | null> }>();
+
+  async function verify(token: string): Promise<Identity | null> {
+    try {
+      const { payload } = await jwtVerify(token, keys, { issuer: base.origin, audience: AUDIENCE });
+      if (!payload.sub || !isRole(payload.role)) return null;
+      return { id: payload.sub, role: payload.role, name: String(payload.name ?? ""), guests: Array.isArray(payload.guests) ? payload.guests.map(String) : [], viaHub: payload.via === "hub" };
+    } catch (cause) {
+      if (cause instanceof errors.JWKSTimeout || !(cause instanceof errors.JOSEError)) throw new AuthUnavailable({ cause });
+      return null;
+    }
+  }
+
+  async function ask(path: string, init: RequestInit): Promise<string | null> {
+    const response = await fetch(new URL(path, base), { ...init, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(TIMEOUT_MS) })
+      .catch((cause: unknown) => { throw new AuthUnavailable({ cause }); });
+    if (response.status === 401 || response.status === 404) return null;
+    if (!response.ok) throw new AuthUnavailable();
+    return ((await response.json()) as { token: string }).token;
+  }
+
+  async function fromSession(session: string): Promise<Identity | null> {
+    const token = await ask("/api/identity/token", { headers: { cookie: `${SESSION_COOKIE}=${session}` } });
+    return token ? verify(token) : null;
+  }
+
+  function remember(session: string): Promise<Identity | null> {
+    const now = Date.now();
+    const known = remembered.get(session);
+    if (known && known.until > now) return known.identity;
+    if (remembered.size >= MAX_REMEMBERED) for (const [key, { until }] of remembered) if (until <= now || remembered.size >= MAX_REMEMBERED) remembered.delete(key);
+    const identity = fromSession(session);
+    remembered.set(session, { until: now + REMEMBER_MS, identity });
+    // A failure must not be repeated to the next request.
+    identity.catch(() => remembered.delete(session));
+    return identity;
+  }
+
+  /** The browser sends the cookie to every port of this host, so a page from another host must not use it. */
+  const foreign = (origin: string | null) => {
+    if (!origin) return false;
+    return !URL.canParse(origin) || new URL(origin).hostname !== base.hostname;
+  };
+
+  const serviceTokens = new Map<string, { until: number; token: string }>();
+
+  return {
+    /** Who sends this request; null for somebody without a session. */
+    async identify(headers: Headers): Promise<Identity | null> {
+      const bearer = /^Bearer (.+)$/i.exec(headers.get("authorization") ?? "")?.[1];
+      if (bearer) return verify(bearer);
+      const session = cookie(headers.get("cookie"), SESSION_COOKIE);
+      return session && !foreign(headers.get("origin")) ? remember(session) : null;
+    },
+
+    /** The header with which the hub does a task for a person. */
+    async actFor(id: string): Promise<{ authorization: string }> {
+      const known = serviceTokens.get(id);
+      if (known && known.until > Date.now()) return { authorization: `Bearer ${known.token}` };
+      if (!serviceKey) throw new Error("This app has no service key, so it cannot act for anybody.");
+      const token = await ask("/api/identity/act-for", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-service-key": serviceKey() },
+        body: JSON.stringify({ id }),
+      });
+      if (!token) throw new Error("Tego konta już nie ma albo jest wyłączone.");
+      serviceTokens.set(id, { token, until: Math.min((decodeJwt(token).exp ?? 0) * 1000 - REMEMBER_MS, Date.now() + REMEMBER_MS) });
+      return { authorization: `Bearer ${token}` };
+    },
+
+    /** The cookie exists for one host only: the same page under "localhost" would not see it. Null when the address is right. */
+    canonical(address: string): string | null {
+      const page = new URL(address);
+      if (page.hostname === base.hostname || !["localhost", "127.0.0.1", "[::1]"].includes(page.hostname)) return null;
+      page.hostname = base.hostname;
+      return page.href;
+    },
+    loginUrl: (back: string) => pageUrl(base, "/login", back),
+    guestUrl: (back: string) => pageUrl(base, "/guest", back),
+    origin: base.origin,
+  };
+}
+
+function pageUrl(base: URL, path: string, back: string): string {
+  const url = new URL(path, base);
+  url.searchParams.set("to", back);
+  return url.href;
+}
+
+function cookie(header: string | null, name: string): string | undefined {
+  for (const part of (header ?? "").split(";")) {
+    const at = part.indexOf("=");
+    if (at > 0 && part.slice(0, at).trim() === name) return part.slice(at + 1).trim();
+  }
+}

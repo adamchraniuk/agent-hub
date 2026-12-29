@@ -1,0 +1,38 @@
+{
+  "name": "auth-client",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Tells every app who sends a request and what they may do, from the one login service.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./nest": "./src/nest.ts",
+    "./testing": "./src/testing.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun --no-env-file test src"
+  },
+  "dependencies": {
+    "jose": "^6.3.1"
+  },
+  "peerDependencies": {
+    "@nestjs/common": "^12",
+    "@nestjs/core": "^12",
+    "rxjs": "^7.8.2"
+  },
+  "peerDependenciesMeta": {
+    "@nestjs/common": { "optional": true },
+    "@nestjs/core": { "optional": true },
+    "rxjs": { "optional": true }
+  },
+  "devDependencies": {
+    "@nestjs/common": "^12",
+    "@nestjs/core": "^12",
+    "@types/bun": "^1.5.0",
+    "@types/node": "^26.6.12",
+    "rxjs": "^7.8.2",
+    "typescript": "~5.9.0"
+  }
+}

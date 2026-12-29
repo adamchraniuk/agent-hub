@@ -1,0 +1,20 @@
+# auth-client
+
+Tells every app of the system who sends a request and what they may do. The accounts are in [apps/auth](../../apps/auth); this package only asks it and checks the answer.
+
+```ts
+import { allows, createAuth } from "auth-client";
+
+const auth = createAuth({ url: process.env.AUTH_URL });
+const who = await auth.identify(request.headers); // null: no session
+if (!who || !allows(who, "user")) { /* 401 or 403 */ }
+```
+
+- `identify` reads the session cookie or a `Bearer` token. It throws `AuthUnavailable` when the login service does not answer, so an app never takes that for a guest.
+- `actFor(id)` gives the header with which the hub does a task for a person. It needs the service key.
+- `loginUrl(back)`, `guestUrl(back)` and `canonical(address)` are the addresses for a page to redirect to.
+- `who.guests` are the guests that this person was before signing in. An app that keeps data for people gives their data to `who.id`.
+
+**NestJS:** `auth-client/nest` has `AccessGuard`, `@Access("guest" | "user" | "admin" | "anyone")` and `@Who()`. A route without `@Access` is for admins only, so a forgotten decorator closes it.
+
+**Tests:** `startTestAuth()` from `auth-client/testing` is a login service that signs real tokens for made-up people.

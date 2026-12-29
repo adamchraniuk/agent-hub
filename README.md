@@ -16,11 +16,13 @@ The agents are apps of their own and work without the hub. One that is down does
 ## Where things are
 
 ```
+apps/auth                       one login for all: accounts, roles, sessions (NestJS)
 apps/hub                        the chat, the router, the queue, skills, marks
 apps/northdesk-sales-assistant  NestJS and Vue
 apps/pc-builder                 Next.js
 apps/parcel-analysis            Next.js
 apps/writing-assistant          a server and a Chrome extension
+packages/auth-client            how each app asks who sends a request
 packages/agent-models           one MODEL setting for all: Claude Code login or an API key
 ```
 
@@ -34,7 +36,7 @@ bun run build
 bun run start      # http://127.0.0.1:3040, Ctrl+C stops everything it started
 ```
 
-One command starts the queue (Redis), the worker, the hub and the agents that are not running yet. `bun run dev` does the same in development mode, `--no-agents` leaves the agents out. Docker is not needed: the first start builds Redis from source in `node_modules` (needs `make` and a C compiler). `REDIS_URL` points to a Redis of your own. Each app has its own settings: see `.env.example` in its folder. Without a `.env` the agents use the Claude Code login; only the Northdesk chat needs `CHAT_MODEL` set first.
+One command starts the login service, the queue (Redis), the worker, the hub and the agents that are not running yet. `bun run dev` does the same in development mode, `--no-agents` leaves the agents out. Docker is not needed: the first start builds Redis from source in `node_modules` (needs `make` and a C compiler). `REDIS_URL` points to a Redis of your own. Each app has its own settings: see `.env.example` in its folder. Without a `.env` the agents use the Claude Code login; only the Northdesk chat needs `CHAT_MODEL` set first.
 
 **It is a local tool without a login.** The router uses the Claude Code login on this computer (`claude-code:haiku`), which counts towards your subscription and is only for your own local work. An API key works too, for example `ROUTER_MODEL=anthropic:<model>`; the setting comes from [agent-models](packages/agent-models), shared by every app here but Northdesk. `ROUTER_MODEL=rules` needs no model. `HUB_MODEL` can give the hub's own answers to another model.
 

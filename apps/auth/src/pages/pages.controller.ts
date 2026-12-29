@@ -1,0 +1,55 @@
+import { join } from "node:path";
+import { Controller, Get, Header, Inject, NotFoundException, Param, Query, Req, Res } from "@nestjs/common";
+import { Access } from "auth-client/nest";
+import type { Request, Response } from "express";
+import { type Accounts, ACCOUNTS } from "../accounts/accounts.ts";
+import { type Settings, SETTINGS } from "../core/settings.ts";
+import { IdentityService } from "../identity/identity.service.ts";
+import { loginPage } from "./login.ts";
+
+const ASSETS = new Set(["style.css", "login.js"]);
+
+@Controller()
+@Access("anyone")
+export class PagesController {
+  constructor(
+    private readonly identities: IdentityService,
+    @Inject(ACCOUNTS) private readonly accounts: Accounts,
+    @Inject(SETTINGS) private readonly settings: Settings,
+  ) {}
+
+  @Get(["/", "login"])
+  @Header("Cache-Control", "no-store")
+  async login(@Req() request: Request, @Query("to") to: unknown) {
+    return loginPage(await this.identities.identify(headersOf(request)), this.back(to));
+  }
+
+  /** Gives a new visitor a guest's session and sends them back. */
+  @Get("guest")
+  async guest(@Req() request: Request, @Res() response: Response, @Query("to") to: unknown) {
+    const headers = headersOf(request);
+    if (!(await this.identities.identify(headers))) {
+      const made = await this.accounts.auth.api.signInAnonymous({ headers, asResponse: true });
+      response.setHeader("Set-Cookie", made.headers.getSetCookie());
+    }
+    response.setHeader("Cache-Control", "no-store");
+    response.redirect(303, this.back(to));
+  }
+
+  @Get("assets/:name")
+  asset(@Param("name") name: string, @Res() response: Response) {
+    if (!ASSETS.has(name)) throw new NotFoundException("Nie ma takiego pliku.");
+    response.sendFile(join(import.meta.dir, "assets", name));
+  }
+
+  /** Only an app of this system may be the way back: the same host, on any port. */
+  private back(to: unknown): string {
+    if (typeof to === "string" && URL.canParse(to)) {
+      const { protocol, hostname, href, username, password } = new URL(to);
+      if (protocol === this.settings.url.protocol && hostname === this.settings.url.hostname && !username && !password) return href;
+    }
+    return this.settings.hubUrl;
+  }
+}
+
+const headersOf = (request: Request) => new Headers(request.headers.cookie ? { cookie: request.headers.cookie } : {});
