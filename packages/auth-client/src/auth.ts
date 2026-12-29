@@ -1,5 +1,5 @@
 import { createRemoteJWKSet, decodeJwt, errors, jwtVerify } from "jose";
-import { type Identity, isRole } from "./identity";
+import { allows, type Identity, isRole, mayUseAgent, type Role } from "./identity";
 
 export const DEFAULT_AUTH_URL = "http://127.0.0.1:3050";
 /** Who the tokens are for: every part of the system. */
@@ -10,12 +10,22 @@ const REMEMBER_MS = 30_000;
 const TIMEOUT_MS = 5000;
 const MAX_REMEMBERED = 1000;
 
-/** The login service does not answer, so nobody can be let in or turned away. */
-export class AuthUnavailable extends Error {
-  constructor(options?: ErrorOptions) {
-    super("Logowanie teraz nie działa. Spróbuj za chwilę.", options);
+/** Why a request goes no further, with the status for the answer. */
+export class AccessRefused extends Error {
+  constructor(readonly status: 401 | 403 | 503, message: string, options?: ErrorOptions) {
+    super(message, options);
   }
 }
+
+/** The login service does not answer, so nobody can be let in or turned away. */
+export class AuthUnavailable extends AccessRefused {
+  constructor(options?: ErrorOptions) {
+    super(503, "Logowanie teraz nie działa. Spróbuj za chwilę.", options);
+  }
+}
+
+/** "agent" is for an account, or for anybody for whom the hub works. */
+export type Needed = Role | "agent";
 
 export interface AuthOptions {
   url?: string;
@@ -74,13 +84,23 @@ export function createAuth({ url = DEFAULT_AUTH_URL, serviceKey }: AuthOptions =
 
   const serviceTokens = new Map<string, { until: number; token: string }>();
 
+  /** Who sends this request; null for somebody without a session. */
+  async function identify(headers: Headers): Promise<Identity | null> {
+    const bearer = /^Bearer (.+)$/i.exec(headers.get("authorization") ?? "")?.[1];
+    if (bearer) return verify(bearer);
+    const session = cookie(headers.get("cookie"), SESSION_COOKIE);
+    return session && !foreign(headers.get("origin")) ? remember(session) : null;
+  }
+
   return {
-    /** Who sends this request; null for somebody without a session. */
-    async identify(headers: Headers): Promise<Identity | null> {
-      const bearer = /^Bearer (.+)$/i.exec(headers.get("authorization") ?? "")?.[1];
-      if (bearer) return verify(bearer);
-      const session = cookie(headers.get("cookie"), SESSION_COOKIE);
-      return session && !foreign(headers.get("origin")) ? remember(session) : null;
+    identify,
+
+    /** The person behind a request, or `AccessRefused` for one who may not do this. */
+    async require(headers: Headers, needed: Needed): Promise<Identity> {
+      const who = await identify(headers);
+      if (!who) throw new AccessRefused(401, "Zaloguj się albo odśwież stronę.");
+      if (!(needed === "agent" ? mayUseAgent(who) : allows(who, needed))) throw new AccessRefused(403, "To konto nie ma tu dostępu.");
+      return who;
     },
 
     /** The header with which the hub does a task for a person. */

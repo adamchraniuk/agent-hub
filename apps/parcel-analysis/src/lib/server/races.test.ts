@@ -6,11 +6,13 @@ import { GET as pdf } from "@/app/api/export/pdf/route";
 import { GET as orthophoto } from "@/app/api/orthophoto/route";
 import { PUT as project } from "@/app/api/project/route";
 import * as fake from "@/testing/fakeModel";
+import { asOla, OLA, signedInAs, signedOut } from "@/testing/people";
 import { ProviderFailure } from "../agent/model";
 import type { Project } from "../project";
-import * as service from "./service";
+import * as real from "./service";
 import { sqliteStore } from "./store";
 
+const service = asOla(real);
 const RECT = "206101_1.0013.366/46";
 /** Precinct 9999 does not exist, so the files of this parcel in the local cache belong to this test only. */
 const LIVE = "206101_1.9999.1";
@@ -24,7 +26,7 @@ const network = spyOn(globalThis, "fetch");
 const agent = spyOn(fake, "fakeCall");
 const plain = fake.fakeCall;
 
-beforeAll(() => { process.env.MODEL = "fake:demo"; });
+beforeAll(() => { signedInAs(OLA); process.env.MODEL = "fake:demo"; });
 beforeEach(() => {
   removeCached();
   holder.parcelStore = sqliteStore(":memory:");
@@ -45,6 +47,7 @@ afterAll(() => {
   network.mockRestore();
   agent.mockRestore();
   delete holder.parcelStore;
+  signedOut();
   if (model === undefined) delete process.env.MODEL;
   else process.env.MODEL = model;
 });

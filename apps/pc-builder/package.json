@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "agent-models": "workspace:*",
+    "auth-client": "workspace:*",
     "ai": "7",
     "next": "16.5.3",
     "react": "^19.3.1",

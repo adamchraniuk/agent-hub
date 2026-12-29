@@ -1,20 +1,13 @@
+import { fromThisApp, gatePage } from "auth-client";
 import { type NextRequest, NextResponse } from "next/server";
+import { auth } from "@/lib/server/access";
 
-const LOCAL = /^(127\.0\.0\.1|localhost)(:\d{1,5})?$/;
+export { fromThisApp as allowed };
 
-/** The app has no login, because it runs only on its owner's computer. Other hosts and websites are turned away here. */
-export function allowed(headers: Headers): boolean {
-  const host = headers.get("host") ?? "";
-  if (!LOCAL.test(host)) return false;
-  const origin = headers.get("origin");
-  if (origin && origin !== `http://${host}`) return false;
-  const site = headers.get("sec-fetch-site");
-  const navigation = headers.get("sec-fetch-mode") === "navigate";
-  return !site || site === "same-origin" || site === "none" || navigation;
-}
-
-export function proxy(request: NextRequest) {
-  if (!allowed(request.headers)) return new NextResponse("Ta aplikacja działa tylko lokalnie.", { status: 403 });
+export async function proxy(request: NextRequest) {
+  if (!fromThisApp(request.headers)) return new NextResponse("Ta aplikacja działa tylko lokalnie.", { status: 403 });
+  const elsewhere = /^\/(api|_next)\//.test(request.nextUrl.pathname) ? null : await gatePage(auth(), request, "user");
+  if (elsewhere) return elsewhere;
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const dev = process.env.NODE_ENV === "development";
   const policy = [

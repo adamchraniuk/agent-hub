@@ -5,6 +5,7 @@ import type { Located } from "@/lib/locate";
 import type { ParcelCard } from "@/lib/types";
 
 export interface AppState {
+  account: { name: string; url: string };
   parcels: { id: string; title: string; private: boolean }[];
   skills: Skill[];
   model: { ready: boolean; fake: boolean; name: string; message: string };

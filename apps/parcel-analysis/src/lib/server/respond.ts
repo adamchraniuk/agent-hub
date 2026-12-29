@@ -1,7 +1,11 @@
+import { AccessRefused, type Identity, type Needed } from "auth-client";
 import { z } from "zod";
 import { LayoutRefused } from "../agent/layout";
 import { ModelFailure, ModelUnavailable } from "../agent/model";
 import { ParcelNotFound } from "../sources/uldk";
+import { auth } from "./access";
+import { asPerson } from "./owner";
+import { store } from "./store";
 
 /** A JSON content type forces a preflight, so another website cannot post to the local app. */
 export async function readBody<T>(request: Request, schema: z.ZodType<T>): Promise<T> {
@@ -13,11 +17,14 @@ export async function readBody<T>(request: Request, schema: z.ZodType<T>): Promi
 
 export class BadRequest extends Error {}
 
-export async function respond(work: () => Promise<Response | object>): Promise<Response> {
+export async function respond(request: Pick<Request, "headers">, needed: Needed, work: (who: Identity) => Promise<Response | object>): Promise<Response> {
   try {
-    const result = await work();
+    const who = await auth().require(request.headers, needed);
+    store().adopt(who);
+    const result = await asPerson(who.id, () => work(who));
     return result instanceof Response ? result : Response.json(result);
   } catch (error) {
+    if (error instanceof AccessRefused) return Response.json({ error: error.message }, { status: error.status });
     const { status, shown } = explain(error);
     return Response.json({ error: shown }, { status });
   }

@@ -1,20 +1,9 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { allows, AuthUnavailable, type Role } from "auth-client";
+import { allows, AuthUnavailable, fromThisApp, type Role } from "auth-client";
 import { auth } from "@/lib/access";
 import { config as hub } from "@/lib/config";
 
-const LOCAL = /^(127\.0\.0\.1|localhost)(:\d{1,5})?$/;
-
-/** The hub runs only on its owner's computer. Other hosts and websites are turned away here, before anyone is asked who they are. */
-export function allowed(headers: Headers): boolean {
-  const host = headers.get("host") ?? "";
-  if (!LOCAL.test(host)) return false;
-  const origin = headers.get("origin");
-  if (origin && origin !== `http://${host}`) return false;
-  const site = headers.get("sec-fetch-site");
-  const navigation = headers.get("sec-fetch-mode") === "navigate";
-  return !site || site === "same-origin" || site === "none" || navigation;
-}
+export { fromThisApp as allowed };
 
 const PAGES: [string, Role][] = [["/skills", "user"], ["/runs", "admin"], ["/evals", "admin"], ["/graphs", "admin"], ["/agents", "admin"]];
 
@@ -38,7 +27,7 @@ async function gate({ nextUrl, headers }: NextRequest): Promise<NextResponse | n
 }
 
 export async function proxy(request: NextRequest) {
-  if (!allowed(request.headers)) return new NextResponse("Hub działa tylko lokalnie.", { status: 403 });
+  if (!fromThisApp(request.headers)) return new NextResponse("Hub działa tylko lokalnie.", { status: 403 });
   const elsewhere = await gate(request);
   if (elsewhere) return elsewhere;
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");

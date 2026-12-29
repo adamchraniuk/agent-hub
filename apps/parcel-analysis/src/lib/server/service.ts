@@ -24,6 +24,7 @@ import { fetchOrthophoto, isJpeg } from "../sources/orthophoto";
 import { readResolution } from "../sources/resolution";
 import { ParcelNotFound } from "../sources/uldk";
 import type { ParcelCard, ParcelSources, Zoning } from "../types";
+import { owner } from "./owner";
 import { store } from "./store";
 
 const LOCAL = join(process.cwd(), ".local");
@@ -32,8 +33,9 @@ const FIXTURES = join(process.cwd(), "fixtures");
 
 const json = async <T>(path: string): Promise<T | null> => (existsSync(path) ? (JSON.parse(await readFile(path, "utf8")) as T) : null);
 
-export async function listParcels(): Promise<{ id: string; title: string; private: boolean }[]> {
-  const own = (await json<{ id: string; title: string }[]>(join(LOCAL, "private-parcels.json"))) ?? [];
+/** The plots in .local are the private ones of the computer's owner. */
+export async function listParcels(admin: boolean): Promise<{ id: string; title: string; private: boolean }[]> {
+  const own = !admin ? [] : (await json<{ id: string; title: string }[]>(join(LOCAL, "private-parcels.json"))) ?? [];
   return [...DEMO_PARCELS.map(({ id, title }) => ({ id, title, private: false })), ...own.map((p) => ({ ...p, private: true }))];
 }
 
@@ -87,12 +89,12 @@ export async function loadOrthophoto(id: string): Promise<Uint8Array> {
 }
 
 export function loadProject(id: string): Project {
-  return store().get(id) ?? emptyProject(id, DEMO_PARCELS.find((p) => p.id === id)?.skill ?? null);
+  return store().get(owner(), id) ?? emptyProject(id, DEMO_PARCELS.find((p) => p.id === id)?.skill ?? null);
 }
 
 export function patchProject(id: string, patch: ProjectPatch): Project {
   const project = { ...loadProject(id), ...patch } as Project;
-  store().put(project);
+  store().put(owner(), project);
   return project;
 }
 

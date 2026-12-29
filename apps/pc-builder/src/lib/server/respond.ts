@@ -1,6 +1,8 @@
+import { AccessRefused, type Identity, type Needed } from "auth-client";
 import { z } from "zod";
 import { NothingFits } from "../agent/build";
 import { ModelFailure, ModelUnavailable, ProviderFailure } from "../agent/model";
+import { auth } from "./access";
 
 const MAX_BODY = 20_000;
 
@@ -48,10 +50,11 @@ export function shownError(error: unknown): string {
 const KNOWN: [new (...args: never[]) => Error, number][] = [[BadRequest, 400], [NothingFits, 409], [Busy, 429], [ModelUnavailable, 503], [ModelFailure, 502], [ProviderFailure, 502]];
 
 /** Only messages written in this app reach the browser. The log gets the kind of error, never what the user wrote. */
-export async function respond(work: () => Promise<object>): Promise<Response> {
+export async function respond(request: Pick<Request, "headers">, needed: Needed, work: (who: Identity) => Promise<object>): Promise<Response> {
   try {
-    return Response.json(await work(), { headers: { "Cache-Control": "no-store" } });
+    return Response.json(await work(await auth().require(request.headers, needed)), { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
+    if (error instanceof AccessRefused) return Response.json({ error: error.message }, { status: error.status, headers: { "Cache-Control": "no-store" } });
     const known = KNOWN.find(([type]) => error instanceof type);
     if (!known) console.error("Unexpected error:", error instanceof Error ? error.name : typeof error);
     return Response.json({ error: known ? (error as Error).message : "Coś poszło nie tak. Spróbuj ponownie." }, { status: known?.[1] ?? 500, headers: { "Cache-Control": "no-store" } });

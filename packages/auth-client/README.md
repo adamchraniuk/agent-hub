@@ -19,4 +19,6 @@ if (!who || !allows(who, "user")) { /* 401 or 403 */ }
 
 "agent" (`mayUseAgent` outside NestJS) lets in an account, and a guest only when the hub works for them.
 
+**In Next.js:** `gatePage(auth, request, needed)` in `proxy.ts` sends a visitor to the login, `auth.require(headers, needed)` guards a route of the API, and `fromThisApp(headers)` refuses other hosts and websites.
+
 **Tests:** `startTestAuth()` from `auth-client/testing` is a login service that signs real tokens for made-up people.

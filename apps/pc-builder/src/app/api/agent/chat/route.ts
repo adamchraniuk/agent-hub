@@ -7,7 +7,7 @@ const MAX_BODY = 200_000;
 
 export async function POST(request: Request): Promise<Response> {
   let stream: Response | undefined;
-  const refusal = await respond(async () => {
+  const refusal = await respond(request, "agent", async () => {
     const body = await readBody(request, chatRequest, MAX_BODY);
     stream = createUIMessageStreamResponse({ stream: chatTurn(body, request.signal) });
     return {};

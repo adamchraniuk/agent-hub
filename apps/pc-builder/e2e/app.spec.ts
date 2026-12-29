@@ -6,6 +6,8 @@ test.beforeEach(async ({ page }) => {
   page.on("pageerror", (e) => problems.push(e.message));
   page.on("console", (m) => { if (m.type() === "error" && !/status of 4\d\d/.test(m.text())) problems.push(m.text()); });
   await page.goto("/");
+  // Next.js puts back the address without "#" when a page is changed before it has started.
+  await expect(page.getByRole("heading", { name: "Złóż komputer" })).toBeVisible();
 });
 test.afterEach(() => expect(problems).toEqual([]));
 

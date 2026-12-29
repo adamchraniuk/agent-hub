@@ -14,6 +14,8 @@ cp .env.example .env      # choose a model, see below
 bun run dev               # http://127.0.0.1:3020
 ```
 
+The page needs an account of the [system's login](../auth), which runs beside it: `bun run --cwd ../auth start`. Its README says how to make the first account. Each person has their own project of a plot. The data of the plot itself is public and shared.
+
 `MODEL=claude-code:opus`, the default, uses the Claude Code login on this computer. It needs no key, counts towards the limits of your subscription, and is only for your own local work: an app that serves other people needs an API key. `anthropic:<model>`, `google:<model>`, `openai:<model>` and `xai:<model>` use the key of that provider. The setting comes from [agent-models](../../packages/agent-models), shared with the other apps of this repository.
 
 `MODEL=fake:demo` needs no key. It answers from saved files, only for the four demo parcels, and the app shows that it is a test model.
@@ -60,7 +62,7 @@ skills/<id>/SKILL.md + rules.json ───────────────�
 - `src/lib/rules/check.ts`: every rule. The same code runs in the agent loop and in the browser.
 - `src/lib/agent/`: zoning extraction, the layout loop, the eval.
 - `src/lib/export/`: DXF R12 in metres of the PL-2000 zone of the plot (EPSG:2176 to 2179), PDF to scale on A3. Both name the assumptions, broken rules and rules to verify; in the DXF they are on the layer NOTES.
-- `src/lib/server/store.ts`: storage behind a small interface, SQLite in `.local/`.
+- `src/lib/server/store.ts`: storage behind a small interface, SQLite in `.local/`, one project for each person and plot.
 
 The model proposes positions and sizes. It never computes a dimension or ratio that the app shows. If three corrections do not fix a layout, or the provider stops answering after a first attempt, you get the best attempt with the broken rules listed.
 
@@ -70,7 +72,7 @@ A rule passes only when its data is there. When a source did not answer, or the 
 
 ## Use from Agent Hub
 
-[Agent Hub](../../README.md) uses this agent in its chat. This app works without it.
+[Agent Hub](../../README.md) uses this agent in its chat. This app works without it. The hub sends a signed token of the person for whom it works. A guest, who has no account, uses the agent only through the hub: its chat, and the editor in its frame.
 
 - `GET /api/agent`: name, model state, graph of the agent and the address of the editor.
 - `POST /api/agent/chat` with `{ text, last, selected, skills }`: one answer as an AI SDK UI message stream. `data-step` parts come while the work goes on.
@@ -91,7 +93,7 @@ A model reads what a message asks for (`COMMAND_MODEL`). Words sent by buttons a
 - Demo parcels use saved data until you refresh them. Other parcels are saved after the first fetch, with the gaps they had. Refresh to try the missing sources again.
 - Terms of use of the city services were not found. Check them before you publish an app that uses them.
 - The resolution text, the parcel geometry, your brief and, for a garden, the aerial photo go to the model provider in `MODEL`. Parcel ids, addresses and coordinates go to the public services, names of garden plants go to Wikimedia Commons and Wikipedia, and the overview map comes from OpenStreetMap.
-- The app has no login and listens only on 127.0.0.1.
+- The app listens only on 127.0.0.1.
 
 ## License
 

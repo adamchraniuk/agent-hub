@@ -1,7 +1,11 @@
-import { expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, test } from "bun:test";
 import { POST } from "@/app/api/agent/chat/route";
 import { hubSkills, skilled, withHubSkills } from "./hubSkills";
 import type { ModelCall } from "./model";
+import { signedIn, signedOut } from "@/testing/people";
+
+beforeAll(signedIn);
+afterAll(signedOut);
 
 const skill = { name: "Zwięźle", description: "zawsze", content: "Pisz jednym zdaniem." };
 const ask = async () => {

@@ -38,6 +38,7 @@ export const gated = (call: ModelCall): ModelCall => async (input) => {
 const model = (): ModelCall => gated(spec() === "fake:demo" ? fakeCall : resolveCall(spec(), process.env));
 
 export interface AppState {
+  account: { id: string; name: string; url: string };
   quality: Quality | null;
   catalog: Part[];
   prices: PriceInfo;
@@ -45,7 +46,7 @@ export interface AppState {
   model: { ready: boolean; fake: boolean; name: string; message: string };
 }
 
-export async function appState(): Promise<AppState> {
+export async function appState(): Promise<Omit<AppState, "account">> {
   let message = "";
   try {
     model();

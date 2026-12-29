@@ -4,15 +4,18 @@ import { POST } from "@/app/api/agent/chat/route";
 import { fromButton, readCommand, wantsReplaced } from "../agent/command";
 import { checkedByUser } from "../agent/zoning";
 import { GRAPH } from "../flow/graph";
-import { loadProject, patchProject } from "../server/service";
+import { asOla, OLA, signedInAs, signedOut } from "@/testing/people";
+import * as service from "../server/service";
 import { sqliteStore } from "../server/store";
 
+const { loadProject, patchProject } = asOla(service);
 const holder = globalThis as { parcelStore?: unknown };
 const before = process.env.MODEL;
-beforeAll(() => { process.env.MODEL = "fake:demo"; });
+beforeAll(() => { signedInAs(OLA); process.env.MODEL = "fake:demo"; });
 beforeEach(() => { holder.parcelStore = sqliteStore(":memory:"); });
 afterAll(() => {
   delete holder.parcelStore;
+  signedOut();
   if (before === undefined) delete process.env.MODEL;
   else process.env.MODEL = before;
 });

@@ -148,7 +148,7 @@ export function Workspace() {
   const choose = (id: string) => { if (card || !host.pick(id)) void open(id); };
   if (app && start && !card) return (
     <main className={host.framed ? "workspace framed" : "workspace"}>
-      {!host.framed && <header className="top"><h1>Wybierz działkę</h1><p>Dowolną w Polsce. Agent zmierzy ją, sprawdzi plan i ułoży na niej dom, usługi albo ogród.</p></header>}
+      {!host.framed && <header className="top"><h1>Wybierz działkę</h1><p>Dowolną w Polsce. Agent zmierzy ją, sprawdzi plan i ułoży na niej dom, usługi albo ogród.</p><a href={app.account.url}>{app.account.name}</a></header>}
       {error && <p className="error" role="alert">{error} <button type="button" onClick={() => setError("")}>Ukryj</button></p>}
       <MapPicker start={start} busy={busy !== null || host.busy} parcels={host.framed ? [] : app.parcels} onPick={choose} />
     </main>
@@ -196,6 +196,7 @@ export function Workspace() {
         <p><strong>{card.id}</strong> <small>{card.region}, {card.commune}</small></p>
         <button type="button" onClick={() => setMap(true)}>Zmień działkę</button>
         <span className={app.model.ready && !app.model.fake ? "model" : "model off"}>{app.model.fake ? "Model testowy: zapisane odpowiedzi" : app.model.ready ? app.model.name : "Model niedostępny"}</span>
+        <a href={app.account.url}>{app.account.name}</a>
       </header>}
       {error && <p className="error" role="alert">{error} <button type="button" onClick={() => setError("")}>Ukryj</button></p>}
       <div className="columns" inert={host.busy}>

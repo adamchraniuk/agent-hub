@@ -7,6 +7,7 @@ import { PUT as project } from "@/app/api/project/route";
 import { POST as revise } from "@/app/api/revise/route";
 import { POST as suggest } from "@/app/api/suggest/route";
 import { POST as zoning } from "@/app/api/zoning/route";
+import { OLA, signedInAs, signedOut } from "@/testing/people";
 import { DEMO_PARCELS } from "../demo";
 import type { Project } from "../project";
 import { modelStatus } from "./service";
@@ -15,11 +16,13 @@ import { sqliteStore } from "./store";
 const holder = globalThis as { parcelStore?: unknown };
 const before = process.env.MODEL;
 beforeAll(() => {
+  signedInAs(OLA);
   holder.parcelStore = sqliteStore(":memory:");
   process.env.MODEL = "fake:demo";
 });
 afterAll(() => {
   delete holder.parcelStore;
+  signedOut();
   if (before === undefined) delete process.env.MODEL;
   else process.env.MODEL = before;
 });

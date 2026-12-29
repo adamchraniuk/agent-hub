@@ -21,7 +21,7 @@ const nodes: Node[] = [
   { id: "sources", label: "Geoportal i miasto", sub: "rejestry w internecie", kind: "outside", x: X[4], y: 60, what: "Granice, budynki, plany i wysokości. Agent pyta je tylko wtedy, gdy działka nie jest jeszcze zapisana.", code: ["src/lib/sources/fetchParcel.ts"] },
   { id: "cache", label: "Zapisane działki", sub: "fixtures, .local/cache", kind: "storage", x: X[4], y: 130, what: "Działki pokazowe i pobrane wcześniej dane." },
   { id: "plan", label: "Uchwała planu", sub: "tekst z PDF", kind: "state", x: X[4], y: 270, what: "Tekst uchwały planu miejscowego. Po pierwszym pobraniu leży na dysku.", code: ["src/lib/sources/resolution.ts"] },
-  { id: "store", label: "projects.sqlite", sub: "projekt działki", kind: "storage", x: X[4], y: 440, what: "Życzenia, parametry planu i warianty każdej działki.", code: ["src/lib/server/store.ts"] },
+  { id: "store", label: "projects.sqlite", sub: "projekt działki", kind: "storage", x: X[4], y: 440, what: "Życzenia, parametry planu i warianty każdej działki, osobno dla każdej osoby.", code: ["src/lib/server/store.ts"] },
   { id: "skills", label: "Skille", sub: "reguły i priorytety", kind: "state", x: X[4], y: 560, what: "Pliki z regułami dla domu, bliźniaka, usług i ogrodu.", code: ["skills/garden/SKILL.md"] },
 ];
 const edges: Edge[] = [

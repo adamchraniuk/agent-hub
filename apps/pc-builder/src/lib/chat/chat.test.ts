@@ -1,9 +1,13 @@
-import { expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, test } from "bun:test";
 import { POST } from "@/app/api/agent/chat/route";
 import { readCommand } from "../agent/command";
 import { hops, LINKS, linkKey } from "../flow/graph";
 import { about } from "./about";
 import type { ChatCards } from "./cards";
+import { signedIn, signedOut } from "@/testing/people";
+
+beforeAll(signedIn);
+afterAll(signedOut);
 
 process.env.MODEL = "fake:demo";
 const post = (body: unknown) => POST(new Request("http://127.0.0.1/api/agent/chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }));

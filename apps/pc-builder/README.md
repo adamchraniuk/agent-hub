@@ -32,6 +32,8 @@ cp .env.example .env   # choose a model, see below
 bun run dev            # http://127.0.0.1:3030
 ```
 
+The page needs an account of the [system's login](../auth), which runs beside it: `bun run --cwd ../auth start`. Its README says how to make the first account.
+
 | Option | `MODEL` | What you need |
 |---|---|---|
 | Your Claude subscription | `claude-code:haiku` (or `sonnet`, `opus`) | [Claude Code](https://code.claude.com) installed and logged in; no API key |
@@ -56,15 +58,15 @@ Sources and licences: [NOTICE.md](NOTICE.md).
 ## Privacy
 
 - The server saves nothing that you write. Your description and builds stay in the browser tab until you close it or press "Zacznij od nowa".
-- Prices that you type stay in this browser until you remove them. They go to the local server and, as part prices, to the model.
+- Prices that you type stay in this browser until you remove them, separately for each account. They go to the local server and, as part prices, to the model.
 - The record of a run for the architecture page has no text of yours and stays in the tab.
 - The description goes to the model provider that you chose, and to nobody else. Do not write personal data in it.
 - The app has no analytics and loads nothing from other websites.
-- It listens only on this computer and has no login. Do not put it on the internet as it is. See [SECURITY.md](SECURITY.md).
+- It listens only on this computer and answers only people with an account. Do not put it on the internet as it is. See [SECURITY.md](SECURITY.md).
 
 ## Use from another app
 
-[Agent Hub](../../README.md) talks to this agent through two addresses. This app works without it.
+[Agent Hub](../../README.md) talks to this agent through two addresses. This app works without it. A guest, who has no account, uses the agent only through the hub, which sends a signed token of the person.
 
 - `GET /api/agent`: name, model state, the graph of the architecture page and a recorded run.
 - `POST /api/agent/chat` with `{ text, last, selected, skills }`: one answer as an AI SDK UI message stream. `data-step` parts come while the work goes on, `data-pcBuilds` holds ready cards, and `last` is that same data sent back with the next message, because this app saves nothing.

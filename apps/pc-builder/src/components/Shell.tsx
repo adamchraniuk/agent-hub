@@ -6,7 +6,7 @@ import type { AppState } from "@/lib/server/service";
 import { api } from "./api";
 import { Architecture } from "./Architecture";
 import { QualityView } from "./QualityView";
-import { browser, type MyPrice, tab } from "./storage";
+import { browser, type MyPrice, openStorage, tab } from "./storage";
 import { Workspace } from "./Workspace";
 
 const VIEWS = [["kreator", "Kreator"], ["architektura", "Architektura"], ["jakosc", "Jakość"]] as const;
@@ -26,9 +26,12 @@ export function Shell() {
     const follow = () => setView(VIEWS.find(([id]) => id === location.hash.slice(1))?.[0] ?? "kreator");
     follow();
     addEventListener("hashchange", follow);
-    setTraces(tab.traces<Traces>({}));
-    setMine(browser.prices());
-    api.state().then(setApp).catch((e: Error) => setError(e.message));
+    api.state().then((state) => {
+      openStorage(state.account.id);
+      setTraces(tab.traces<Traces>({}));
+      setMine(browser.prices());
+      setApp(state);
+    }).catch((e: Error) => setError(e.message));
     return () => removeEventListener("hashchange", follow);
   }, []);
 
@@ -55,6 +58,7 @@ export function Shell() {
         <h1>Złóż komputer</h1>
         <nav aria-label="Widoki">{VIEWS.map(([id, label]) => <a key={id} href={`#${id}`} aria-current={view === id ? "page" : undefined}>{label}</a>)}</nav>
         <span className={app.model.ready && !app.model.fake ? "model" : "model off"}>{app.model.fake ? "Bez modelu: odpowiedzi testowe" : app.model.ready ? app.model.name : "Model niedostępny"}</span>
+        <a href={app.account.url}>{app.account.name}</a>
       </header>
       <main>
         <div hidden={view !== "kreator"}><Workspace app={app} mine={mine} onPrice={setPrice} onTrace={trace} onClear={clear} /></div>
