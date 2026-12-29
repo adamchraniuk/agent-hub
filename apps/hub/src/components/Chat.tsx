@@ -15,7 +15,7 @@ import { useNarrow } from "./useNarrow";
 import { useWho } from "./Who";
 import { useTalk } from "./useTalk";
 import type { SalesMessage, SalesPart } from "@/lib/agents/vendor/northdesk/salesChat";
-import { AGENT_IDS, agentNames, type AgentId, type HubMessage, type RunRecord, type TaskView } from "@/lib/contract";
+import { AGENT_IDS, orderSent, agentNames, type AgentId, type HubMessage, type RunRecord, type TaskView } from "@/lib/contract";
 import { threadOf } from "@/lib/stream/thread";
 
 const examplesIn = (say: Say) => [
@@ -77,6 +77,8 @@ export function Chat({ id, exists, parcelAgent, onChanged }: Props) {
   // Each new or finished answer of this agent makes the panel load the plot again.
   const parcelState = messages.filter((m) => m.metadata?.agentId === "parcel").map((m) => `${m.metadata!.runId}${m.parts.length}${taskOf(m) ? "…" : ""}`).join();
   useEffect(() => { if (parcelBusy) setClosed(null); }, [parcelBusy]);
+  const parcelTask = tasks.find((t) => t.agentId === "parcel");
+  const parcelNote = parcelTask?.note ?? messages.findLast((m) => m.metadata?.agentId === "parcel" && m.parts.some((p) => p.type === "text"))?.parts.flatMap((p) => (p.type === "text" ? [p.text] : [])).at(-1)?.replaceAll("**", "") ?? "";
   const running = tasks.map((t) => `${t.id}${t.agentId}`).join();
   useEffect(() => { if (messages.length) onChanged(); }, [running, messages.length]);
   useEffect(() => { if (!running) setStopping(new Set()); }, [running]);
@@ -93,13 +95,15 @@ export function Chat({ id, exists, parcelAgent, onChanged }: Props) {
     }
   };
   const ask = async (text: string, chosen?: AgentId) => {
-    if (!text.trim() || sending) return;
+    if (!text.trim() || sending) return false;
     pinned.current = true;
     setSending(true);
     const own = text === draft;
     const agentId = chosen ?? (agent || undefined);
-    if (await act(() => api("/api/chat", { method: "POST", body: { id, text: text.trim(), context: { agentId, pcVariant, parcelVariant: variants.parcel } } })) && own) setDraft("");
+    const sent = await act(() => api("/api/chat", { method: "POST", body: { id, text: text.trim(), context: { agentId, pcVariant, parcelVariant: variants.parcel, parcelOpen: !!plot } } }));
+    if (sent && own) setDraft("");
     setSending(false);
+    return sent;
   };
   const decide = (messageId: string, approvalId: string, approved: boolean) => {
     pinned.current = true;
@@ -144,8 +148,9 @@ export function Chat({ id, exists, parcelAgent, onChanged }: Props) {
 
   const part = (message: HubMessage, p: HubMessage["parts"][number], i: number) => {
     const open = recent.has(message.id) && !taskOf(message);
+    const repeatable = open && !orderSent(message);
     if (p.type === "text") return p.text.trim() ? <div key={i} className="bubble"><Text text={p.text} /></div> : null;
-    if (p.type === "data-problem") return <p key={i} className="problem">{p.data.text}{open && message.metadata && <> <button type="button" className="link" onClick={() => void again(message.metadata!.runId)}>{say("Spróbuj ponownie", "Try again")}</button></>}</p>;
+    if (p.type === "data-problem") return <p key={i} className="problem">{p.data.text}{repeatable && message.metadata && <> <button type="button" className="link" onClick={() => void again(message.metadata!.runId)}>{say("Spróbuj ponownie", "Try again")}</button></>}</p>;
     if (p.type === "data-pcBuilds") return <PcCard key={i} data={p.data} chosen={pcVariant} active={message.id === pcMessage?.id} onChoose={(name) => setVariants((v) => ({ ...v, pc: { card: pcCard!, name } }))} />;
     if (p.type === "data-text") return <TextCard key={i} data={p.data} />;
     if (p.type === "data-parcel") return (
@@ -171,7 +176,7 @@ export function Chat({ id, exists, parcelAgent, onChanged }: Props) {
     const task = taskOf(message);
     /** The hub needs the user to point to an agent. */
     const asks = agentId === "hub" && decision?.decision !== "self" && decision?.decision !== "none";
-    const others = recent.has(message.id) && !waits(message) && <div className="row">{AGENT_IDS.filter((a) => a !== agentId).map((a) => <button type="button" key={a} className="round" onClick={() => void again(meta!.runId, a)}>{names[a]}</button>)}</div>;
+    const others = recent.has(message.id) && !waits(message) && !orderSent(message) && <div className="row">{AGENT_IDS.filter((a) => a !== agentId).map((a) => <button type="button" key={a} className="round" onClick={() => void again(meta!.runId, a)}>{names[a]}</button>)}</div>;
     return (
       <article key={message.id} className={`message agent-${agentId}`} aria-label={names[agentId]}>
         <span className="avatar" aria-hidden="true">{agentId === "hub" ? "A" : names[agentId][0]}</span>
@@ -224,7 +229,7 @@ export function Chat({ id, exists, parcelAgent, onChanged }: Props) {
         </form>
       </section>
       {plot && <ParcelPanel key={plot} agent={parcelAgent} id={parcelId ?? null} map={mapData} version={parcelState} busy={parcelBusy} onVariant={(parcel) => setVariants((v) => (v.parcel === parcel ? v : { ...v, parcel }))} onPick={(id) => void ask(say(`Pokaż działkę ${id}`, `Show plot ${id}`), "parcel")} onOther={() => void ask(say("Chcę wybrać inną działkę", "I want to choose another plot"), "parcel")}
-        onClose={() => { setClosed(plot); setOpened(null); }} />}
+        onAsk={(text) => ask(text, "parcel")} note={parcelNote} problem={problem} onClose={() => { setClosed(plot); setOpened(null); }} />}
     </div>
   );
 }

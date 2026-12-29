@@ -235,6 +235,18 @@ test("one confirmation sends one order, even when it is sent again or delivered 
   expect(agents.stats().orders).toBe(1);
   expect((await store.run(runId))!.ref).toStartWith("OR-");
   expect((await store.run(first))!.status).toBe("ok");
+  await expect(tasks.again(runId, "pc-builder")).rejects.toThrow("już wysłane");
+  expect((await last(id)).parts.some((p) => "state" in p && p.state === "output-available")).toBe(true);
+});
+
+test("one person cannot fill the queue, and others still can write", async () => {
+  await work({ concurrency: 1, choose: async (_messages, _context, signal) => { signal.throwIfAborted(); return new Promise<never>((_, no) => signal.addEventListener("abort", () => no(signal.reason))); } });
+  const many = await Promise.all(Array.from({ length: 12 }, () => tasks.ask({ id: fresh(), text: "papier", context: {}, owner: "busy" })));
+  await expect(tasks.ask({ id: fresh(), text: "papier", context: {}, owner: "busy" })).rejects.toThrow("12 zadań w toku");
+  const other = await tasks.ask({ id: fresh(), text: "papier", context: {}, owner: "calm" });
+  for (const runId of [...many, other]) await tasks.stop(runId);
+  for (const runId of many) await ends(runId, "aborted");
+  await ends(await tasks.ask({ id: fresh(), text: "papier", context: {}, owner: "busy" }).then(async (runId) => { await tasks.stop(runId); return runId; }), "aborted");
 });
 
 test("a card holds only its own agent, and takes no place in the queue", async () => {
@@ -366,13 +378,13 @@ const failingOnce = (method: "finish" | "claim") => {
   return flaky;
 };
 
-test("a task whose end or start could not be saved is closed without a restart, and the conversation goes on", async () => {
+test("without a restart, a task whose end could not be saved is closed, and one that could not start waits for the database", async () => {
   for (const method of ["finish", "claim"] as const) {
     const worker = await startWorker(failingOnce(method), { tidyMs: 100 });
     open.push(worker);
     const id = fresh();
     const lost = await ask(id, "papier");
-    await ends(lost, "interrupted");
+    await ends(lost, method === "claim" ? "ok" : "interrupted");
     expect(said(await last(id))).not.toBe("");
     const next = await ask(id, "toner");
     await ends(next, "ok");

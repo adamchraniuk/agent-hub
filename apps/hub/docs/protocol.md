@@ -27,6 +27,7 @@ Parts of the stream:
 | `data-status` | what is going on now |
 | `data-step` | a finished step and its way through the graph |
 | `data-pcBuilds`, `data-parcel`, `data-text` | a card |
+| `data-map` | asks the hub to show the map of plots |
 | `data-choices` | buttons |
 | text | the answer |
 
@@ -34,7 +35,7 @@ The description of an agent for the router stays in the hub (`src/lib/agents/reg
 
 ## Decisions behind the hub
 
-- Everything belongs to a person: a conversation, its tasks and its skills. Somebody else's looks like something that does not exist. An admin reads all runs and skills, but not other people's conversations.
+- Everything belongs to a person: a conversation, its tasks and its skills. Somebody else's looks like something that does not exist. An admin sees everything of the work: all runs with their requests and results, skills, and the replay of a run with its messages. The list of conversations shows only one's own.
 - A skill works only in its writer's conversations. An admin can share it with everyone, and from then on only admins change it, because it speaks to everyone's agents.
 - At most two tasks run at once, and never two for the same agent in one conversation. Choosing an agent and the hub's own answers have a queue of their own.
 - Nothing repeats by itself, so an order cannot go out twice. After a crash a task is "interrupted", and after an error there is a button to try again.

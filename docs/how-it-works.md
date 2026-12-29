@@ -82,7 +82,7 @@ flowchart LR
 
 - **The hub as an agent:** ask what it offers, who takes a matter, what is going on or what was done, or tell it to stop a task. The model reads only facts from the program, points to tasks by number, and code does the stopping. It decides by itself: what the user wants done goes to the agents at once. Only an order still needs a click on its card.
 - **Chat:** the chosen agent and the reason are above each answer. A wrong choice can be handed over to another agent.
-- **Plots:** the panel next to the chat is the agent's own editor in a frame. It waits while the agent works on the plot.
+- **Plots:** the panel next to the chat is the agent's own editor in a frame. It waits while the agent works on the plot. It also opens on the whole screen, with a field for changes that go straight to this agent.
 - **Graphs:** each agent sends a graph of how it is built, and every real run can be replayed on it.
 - **Skills:** instructions that a user writes once on the "Skills" page and gives to chosen agents. They work in that user's conversations, or in everyone's when an admin shares them. The hub sends them with each task. A saved version never changes: an edit, also going back to an old text, adds a new one. Every run keeps the versions that its agent got, so each version shows how many answers it gave and how many of them were bad.
 - **Marks:** a bad answer goes with a short reason to a list on the "Evaluations" page, and one click makes a test case of it in `apps/hub/.local/cases`. In `apps/hub`, `bun run eval` runs the cases about a wrong choice of agent, `bun run eval:hub` the ones about the hub's own answers; the others belong to the tests of the agent.

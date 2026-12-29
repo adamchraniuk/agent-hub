@@ -90,6 +90,26 @@ test("the plot editor in the panel knows when the agent works and says which lay
   await expect(editor.getByRole("heading")).toBeVisible();
 });
 
+test("the plot opens on the whole screen without loading again, and a change written there goes to its agent", async ({ page }) => {
+  await say(page, "Pokaż działkę 206101_1.0002.506/19");
+  const editor = page.frameLocator("iframe");
+  await expect(editor.locator("#version")).not.toBeEmpty();
+  const before = (await stats(page)).bodies.length;
+  await editor.locator("body").evaluate((body) => { body.dataset.kept = "yes"; });
+  const small = (await page.locator("iframe").boundingBox())!.width;
+  await page.getByRole("button", { name: "Cały ekran" }).click();
+  expect((await page.locator("iframe").boundingBox())!.width).toBeGreaterThan(small * 1.3);
+  await page.screenshot({ path: "test-results/plot-whole-screen.png" });
+  await page.getByLabel("Co zmienić").fill("Mniej kostki, więcej zieleni");
+  await page.getByRole("dialog").getByRole("button", { name: "Wyślij" }).click();
+  await expect.poll(async () => (await stats(page)).bodies.slice(before).map((b: { body: { text: string } }) => b.body.text)).toEqual(["Mniej kostki, więcej zieleni"]);
+  await expect(page.getByLabel("Co zmienić")).toHaveValue("");
+  await page.keyboard.press("Escape");
+  await expect(page.getByLabel("Co zmienić")).toHaveCount(0);
+  await expect(page.getByRole("complementary", { name: "Panel działki" })).toBeVisible();
+  await expect(editor.locator("body")).toHaveAttribute("data-kept", "yes");
+});
+
 test("Stop ends the agent's work, and the run is saved as stopped", async ({ page }) => {
   await say(page, "papier wolno");
   await expect.poll(async () => (await stats(page)).bodies.length).toBe(1);

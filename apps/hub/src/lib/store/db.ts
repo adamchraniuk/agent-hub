@@ -1,7 +1,7 @@
 import type { Identity } from "auth-client";
 import { type Database, json, openDatabase, type Queries } from "database";
 import { say } from "language";
-import { ACTIVE, type HubMessage, type Review, type RunRecord, type RunStatus } from "../contract";
+import { orderSent, ACTIVE, type HubMessage, type Review, type RunRecord, type RunStatus } from "../contract";
 import { Conflict, NotFound } from "../respond";
 import { SkillStore } from "./skills";
 
@@ -32,6 +32,8 @@ const MIGRATIONS = [
 ];
 export const openHubDatabase = (url?: string) => openDatabase({ schema: "hub", migrations: MIGRATIONS, url });
 
+/** For one person, so that nobody takes the whole queue. */
+const MAX_OPEN = 12;
 const MAX_MESSAGES = 300;
 const noConversation = () => say("Nie ma takiej rozmowy.", "There is no such conversation.");
 const emptyAnswer = ({ messageId, agentId, id }: RunRecord, asked?: string): HubMessage => ({ id: messageId!, role: "assistant", metadata: { agentId, runId: id, ...(asked && { asked }) }, parts: [] });
@@ -99,6 +101,8 @@ export class HubStore {
       await db.run("INSERT INTO conversations (id, title, updated_at, owner) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING", [run.conversationId, title, run.startedAt, owner]);
       // The page makes up the id of a new conversation, so it may point to somebody else's.
       if ((await does.ownerOf(run.conversationId)) !== owner) throw new NotFound(noConversation());
+      const { open } = (await db.one<{ open: number }>(`SELECT COUNT(*) AS open FROM runs WHERE ${IS_ACTIVE} AND conversation_id IN (SELECT id FROM conversations WHERE owner = $1)`, [owner]))!;
+      if (open >= MAX_OPEN) throw new Conflict(say(`Masz już ${MAX_OPEN} zadań w toku. Poczekaj, aż któreś się skończy, albo zatrzymaj je.`, `You already have ${MAX_OPEN} tasks in progress. Wait for one to end, or stop it.`));
       const { turn, count } = (await db.one<{ turn: number; count: number }>("SELECT COALESCE(MAX(turn), -1) + 1 AS turn, COUNT(*) AS count FROM messages WHERE conversation_id = $1", [run.conversationId]))!;
       if (count >= MAX_MESSAGES) throw new Conflict(say("Ta rozmowa jest już za długa. Zacznij nową.", "This conversation is too long now. Start a new one."));
       await does.insertMessage(run.conversationId, question, turn, 0);
@@ -140,7 +144,9 @@ export class HubStore {
     return this.changing(run.conversationId, async (db, does) => {
       const busy = await db.one(`SELECT 1 FROM runs WHERE conversation_id = $1 AND record ->> 'messageId' = $2 AND (${IS_ACTIVE} OR status = 'waiting') LIMIT 1`, [run.conversationId, run.messageId]);
       if (busy) throw new Conflict(say("Ta odpowiedź jeszcze powstaje albo czeka na Twoją decyzję.", "This answer is still being written or waits for your decision."));
-      await does.saveMessage(run.conversationId, emptyAnswer(run, (await does.message(run.conversationId, run.messageId!))?.metadata?.asked));
+      const old = await does.message(run.conversationId, run.messageId!);
+      if (old && orderSent(old)) throw new Conflict(say("Zamówienie z tej odpowiedzi jest już wysłane, więc nie można jej napisać od nowa. Napisz nową wiadomość.", "The order in this answer has already been sent, so it cannot be written again. Write a new message."));
+      await does.saveMessage(run.conversationId, emptyAnswer(run, old?.metadata?.asked));
       await does.insertRun(run);
       await does.touch(run.conversationId);
     });

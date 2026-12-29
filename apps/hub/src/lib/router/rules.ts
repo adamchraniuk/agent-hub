@@ -39,6 +39,11 @@ const WORDS: Record<AgentId, RegExp> = {
   writing: /tłumacz|ortograf|pisowni|interpunkc|literów|korekt|popraw (?:błędy|tekst)|(?:po|na) angielsk|na polski|translat|spelling|punctuation|proofread|\btypos?\b|(?:correct|fix) (?:the |my )?(?:mistakes|errors|text)|(?:in|into) (?:english|polish)\b/giu,
 };
 
+/** Things that stand or grow on a plot. No other agent works on them, so they lead here from any conversation. */
+const ON_PLOT = /altan|trawnik|żywopłot|krzew|drzew|kwiat|roślin|lawend|\btuj[aeęi]|\btui\b|oczk\p{L}* wodn|warzywnik|piaskownic|huśtawk|ognisk|\bgrill|ścieżk|ogrodzeni|\bpłot|garaż|wiat[aęy]\b|nasadze|\blawns?\b|hedge|gazebo|flower|\btrees?\b|shrub|lavender|\bpond\b|sandbox|sandpit|\bfence|\bgarage|\bplants?\b|\bpatio|pergola/iu;
+/** Words that could mean other things, so they count only when the editor of a plot is open. */
+const IN_EDITOR = /projek[tc]|wariant|układ|rabat(?:[aęy]|ach|k[aięo])\b|cieni|słoneczn|stół|krzes|ławk|oświetleni|\bdom(?:u|em)?\b|\bdesign\b|variant|layout|shade|sunny|\btable\b|chairs?\b|bench|lighting|\bhouse\b/iu;
+
 const scoresOf = (text: string) => (Object.keys(WORDS) as AgentId[]).map((id) => ({ id, score: text.match(WORDS[id])?.length ?? 0 })).toSorted((a, b) => b.score - a.score);
 /** The one agent that the words fit best; null when none does or two fit equally. */
 const best = (text: string) => { const [first, second] = scoresOf(text); return first!.score > second!.score ? first! : null; };
@@ -63,12 +68,13 @@ export function matters(text: string): { agentId: AgentId; text: string }[] | nu
 }
 
 /** Keywords, used without a model and when the model does not answer in time. */
-export function byWords(messages: HubMessage[], by: RouteDecision["by"] = "rule"): Decided {
+export function byWords(messages: HubMessage[], by: RouteDecision["by"] = "rule", context: TurnContext = {}): Decided {
   const text = textOf(messages.at(-1));
   const active = activeAgent(messages);
   if (STOP.test(text)) return toHub(by, say("Prośba o zatrzymanie pracy.", "A request to stop work."));
   const first = best(text);
   if (first) return toAgent(first.id, active, by, say("Słowa w wiadomości pasują do tego agenta.", "The words in the message fit this agent."));
+  if (!scoresOf(text)[0]!.score && (ON_PLOT.test(text) || (context.parcelOpen && IN_EDITOR.test(text)))) return toAgent("parcel", active, by, say("Wiadomość dotyczy zmiany na działce.", "The message is about a change on the plot."));
   if (active) return toAgent(active, active, by, say("Nic nie wskazuje na innego agenta, więc rozmowa trwa dalej.", "Nothing points to another agent, so the conversation goes on."));
   if (scoresOf(text)[0]!.score > 0) return { decision: "clarify", agentId: null, by, reason: say("Wiadomość pasuje do kilku agentów.", "The message fits several agents."), question: say("Kto ma się tym zająć?", "Who should take it?") };
   return { decision: "none", agentId: null, by, reason: say("Wiadomość nie pasuje do żadnego agenta.", "The message fits no agent.") };

@@ -1,5 +1,5 @@
 import { generateId, type UIMessageChunk } from "ai";
-import { UnrecoverableError, Worker } from "bullmq";
+import { DelayedError, UnrecoverableError, Worker } from "bullmq";
 import { say } from "language";
 import { inLanguage } from "language/server";
 import { actingFor } from "../access";
@@ -15,13 +15,13 @@ import { type TaskData, Tasks } from "./tasks";
 import { SHUTDOWN } from "./words";
 
 const BEAT_MS = 3000;
-const DESK_AT_ONCE = 2;
 const TIDY_MS = 10_000;
+const DATABASE_AWAY_MS = 2000;
 const cardFirst = () => say("Ten agent czeka na Twoją decyzję na karcie powyżej. Zdecyduj na niej, a potem wyślij tę wiadomość ponownie.", "This agent waits for your decision on the card above. Decide on it, and then send this message again.");
 const status = (text: string) => ({ type: "data-status", data: { text }, transient: true }) as UIMessageChunk;
 
 /** Does the tasks. Only one worker may run at a time: at the start it closes everything that an earlier one left behind. */
-export async function startWorker(store: HubStore, { concurrency = 2, choose = route, person = actingFor, hubCall, tidyMs = TIDY_MS }: { concurrency?: number; tidyMs?: number; person?: typeof actingFor; hubCall?: ModelCall; choose?: (...args: Parameters<typeof route>) => Promise<Matter[]> } = {}) {
+export async function startWorker(store: HubStore, { concurrency = 2, desk = 2, choose = route, person = actingFor, hubCall, tidyMs = TIDY_MS }: { concurrency?: number; desk?: number; tidyMs?: number; person?: typeof actingFor; hubCall?: ModelCall; choose?: (...args: Parameters<typeof route>) => Promise<Matter[]> } = {}) {
   const redis = connect({ patient: true });
   const listener = connect({ patient: true, listens: true });
   const tasks = new Tasks(store, redis);
@@ -91,16 +91,23 @@ export async function startWorker(store: HubStore, { concurrency = 2, choose = r
     await log.end(mine.id);
   }
 
-  const running = new Map<string, () => void>();
+  const running = new Map<string, Set<() => void>>();
   const serve = (queue: string, atOnce: number) => {
     // BullMQ passes the signal only to a function that declares three parameters, and one with a default value does not count.
-    const worker = new Worker<TaskData>(queue, async (job, _token, signal) => {
+    const worker = new Worker<TaskData>(queue, async (job, token, signal) => {
       const { runId } = job.data;
-      // Before the claim: a Stop that comes right after it must find the task here. A task delivered twice keeps the first one's way to stop.
+      // Before the claim: a Stop that comes right after it must find the task here. A task may be delivered twice.
       const stop = () => void worker.cancelJob(job.id!);
-      if (!running.has(runId)) running.set(runId, stop);
-      const forget = () => { if (running.get(runId) === stop) running.delete(runId); };
-      const run = await store.claim(runId).then((mine) => (mine ? store.run(runId) : null)).catch((error: unknown) => { forget(); throw error; });
+      const stops = running.get(runId) ?? new Set();
+      running.set(runId, stops.add(stop));
+      const forget = () => { stops.delete(stop); if (!stops.size && running.get(runId) === stops) running.delete(runId); };
+      const run = await store.claim(runId).then((mine) => (mine ? store.run(runId) : null)).catch(async (error: Error) => {
+        forget();
+        // The database is away. Nothing has begun yet, and only one claim succeeds, so the task can wait for its return.
+        console.error("Claim:", error.message);
+        await job.moveToDelayed(Date.now() + DATABASE_AWAY_MS, token);
+        throw new DelayedError();
+      });
       if (!run) {
         forget();
         throw new UnrecoverableError("This task has already been taken or stopped");
@@ -124,13 +131,13 @@ export async function startWorker(store: HubStore, { concurrency = 2, choose = r
     worker.on("error", (error) => console.error("Worker:", error.message));
     return worker;
   };
-  const workers = [serve(QUEUE, concurrency), serve(DESK, DESK_AT_ONCE)];
+  const workers = [serve(QUEUE, concurrency), serve(DESK, desk)];
 
   /** Stop may arrive just after the task went back to a queue, and the task may leave the queue while we look. */
   const stop = async (runId: string) => {
     const waits = async () => { const run = await store.run(runId); return run?.status === "queued" && (await tasks.drop(run)); };
     if (await waits()) return;
-    running.get(runId)?.();
+    for (const end of running.get(runId) ?? []) end();
     await waits();
   };
   listener.on("message", (_channel, runId) => void stop(runId).catch((error: Error) => console.error("Stop:", error.message)));

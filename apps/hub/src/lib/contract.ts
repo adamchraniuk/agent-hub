@@ -105,6 +105,8 @@ export interface TurnContext {
   agentId?: AgentId;
   pcVariant?: string;
   parcelVariant?: number;
+  /** The editor of a plot is open next to the conversation. */
+  parcelOpen?: boolean;
 }
 
 /** The person for whom the hub works, with the headers that tell it to an agent. */
@@ -266,3 +268,6 @@ export interface AgentAdapter {
   run: (turn: Turn) => Promise<void>;
   evals: (who: Acting) => Promise<EvalView[]>;
 }
+
+/** The customer confirmed the card and the agent sent the order: writing this answer again would hide it. */
+export const orderSent = (message: HubMessage): boolean => message.parts.some((p) => "approval" in p && p.approval?.approved === true && !p.approval.isAutomatic && p.state === "output-available");

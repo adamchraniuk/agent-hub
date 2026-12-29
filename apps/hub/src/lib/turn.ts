@@ -17,7 +17,7 @@ const MAX_RESULT = 600;
 export const chatRequest = z.object({
   id: z.string().min(1).max(80),
   text: z.string().trim().min(1, { error: () => say("Wiadomość jest pusta.", "The message is empty.") }).max(MAX_TEXT, { error: () => say(`Wiadomość może mieć najwyżej ${MAX_TEXT} znaków.`, `A message may have at most ${MAX_TEXT} characters.`) }),
-  context: z.object({ agentId: z.enum(AGENT_IDS).optional(), pcVariant: z.string().max(80).optional(), parcelVariant: z.number().int().min(0).max(10).optional() }).default({}),
+  context: z.object({ agentId: z.enum(AGENT_IDS).optional(), pcVariant: z.string().max(80).optional(), parcelVariant: z.number().int().min(0).max(10).optional(), parcelOpen: z.boolean().optional() }).default({}),
 });
 
 /** The agent's own number of what it made, so that the log points to it instead of copying it. */
