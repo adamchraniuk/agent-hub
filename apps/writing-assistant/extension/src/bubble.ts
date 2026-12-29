@@ -1,0 +1,274 @@
+import type { Change, CheckWarning, CorrectResult, TranslateResult } from "../../shared/types.ts";
+import { anchorNode, anchorRect, anchorSegments, canReplace, correctedAnchor, replaceAnchor, type Anchor, type Replacement } from "./anchor.ts";
+import { clamp, createOverlay, showOverlay, topFor } from "./overlay.ts";
+
+async function copy(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.style.cssText = "position:fixed;top:0;left:0;opacity:0";
+    document.body.append(area);
+    area.select();
+    const copied = document.execCommand("copy");
+    area.remove();
+    return copied;
+  }
+}
+
+const LANGUAGE_LABELS = { pl: "PL", en: "EN" } as const;
+
+function describeWarning(warning: CheckWarning): string {
+  const labels = { number: "liczba", url: "adres", email: "e-mail", term: "termin", format: "formatowanie" } as const;
+  if (warning.kind === "format") return labels.format;
+  return `${labels[warning.kind]} „${warning.value}”`;
+}
+
+const BUBBLE_WIDTH = 380;
+
+const STYLE = `
+  :host { all: initial; }
+  .bubble {
+    box-sizing: border-box; width: min(${BUBBLE_WIDTH}px, calc(100vw - 16px)); padding: 12px 14px;
+    background: #fff; color: #1d2433; border: 1px solid #d0d5dd; border-radius: 10px;
+    box-shadow: 0 8px 24px rgba(16, 24, 40, 0.18);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 12px; color: #475467; }
+  header strong { color: #1d2433; }
+  .direction { margin-left: auto; font-weight: 600; }
+  .close { border: 0; background: none; font-size: 18px; line-height: 1; cursor: pointer; color: #475467; padding: 0 2px; }
+  .text { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 240px; overflow: auto; }
+  .muted { color: #475467; }
+  .error { color: #b42318; }
+  .note, .warning { margin-top: 8px; padding: 6px 8px; border-radius: 6px; font-size: 13px; }
+  .note { background: #f2f4f7; }
+  .warning { background: #fef3f2; color: #b42318; }
+  .actions { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+  .actions button {
+    font: inherit; font-size: 13px; padding: 4px 12px; border-radius: 6px; cursor: pointer;
+    border: 1px solid #d0d5dd; background: #fff; color: #1d2433;
+  }
+  .actions button.primary { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+  .actions button:disabled { opacity: 0.5; cursor: default; }
+  .changes { margin: 10px 0 0; padding: 0; list-style: none; max-height: 200px; overflow: auto; }
+  .changes label { display: flex; gap: 8px; padding: 5px 0; border-top: 1px solid #eaecf0; cursor: pointer; }
+  .changes label.blocked { cursor: default; }
+  .changes input { margin: 3px 0 0; }
+  .changes .reason { font-size: 12px; color: #475467; }
+  .changes .blocked .reason { color: #b42318; }
+  del { color: #b42318; }
+  ins { color: #067647; text-decoration: none; font-weight: 600; }
+  .status { font-size: 12px; color: #475467; }
+`;
+
+/** Shows where an insertion goes: a lone comma in the list would not say it. */
+function precedingWord(anchor: Anchor, change: Change): string {
+  const segment = (anchorSegments(anchor) ?? [anchor.text])[change.segment] ?? "";
+  return segment.slice(0, change.start).match(/\S+\s*$/)?.[0] ?? "";
+}
+
+export class Bubble {
+  private readonly host: HTMLElement;
+  private readonly root: ShadowRoot;
+  private readonly onKey = (event: KeyboardEvent) => {
+    if (event.key === "Escape") this.close();
+  };
+
+  constructor(
+    private readonly anchor: Anchor | undefined,
+    private readonly onClose: () => void,
+  ) {
+    ({ host: this.host, root: this.root } = createOverlay("absolute"));
+    showOverlay(this.host, anchorNode(this.anchor));
+    document.addEventListener("keydown", this.onKey, true);
+  }
+
+  close(): void {
+    document.removeEventListener("keydown", this.onKey, true);
+    this.host.remove();
+    this.onClose();
+  }
+
+  showLoading(label: string): void {
+    this.render([this.paragraph(label, "muted")]);
+  }
+
+  showError(message: string): void {
+    this.render([this.paragraph(message, "error")]);
+  }
+
+  showTranslation(result: TranslateResult): void {
+    if (result.status === "unsupported_language") return this.showUnsupported();
+    const direction = `${LANGUAGE_LABELS[result.sourceLanguage]} → ${LANGUAGE_LABELS[result.targetLanguage]}`;
+    const parts: HTMLElement[] = [this.paragraph(result.translation, "text")];
+    if (result.notes) parts.push(this.paragraph(`Uwaga: ${result.notes}`, "note"));
+    if (result.warnings.length > 0) {
+      const missing = result.warnings.map(describeWarning).join(", ");
+      parts.push(this.paragraph(`Sprawdź tłumaczenie, brakuje w nim: ${missing}. Zastąpienie jest wyłączone.`, "warning"));
+    }
+    const replacement = (): Replacement => ({ text: result.translation, segments: result.segments });
+    parts.push(this.actions(replacement, result.warnings.length === 0).element);
+    this.render(parts, direction);
+  }
+
+  showCorrection(result: CorrectResult): void {
+    if (result.status === "unsupported_language") return this.showUnsupported();
+    const direction = LANGUAGE_LABELS[result.language];
+    const notes = result.notes ? [this.paragraph(`Uwaga: ${result.notes}`, "note")] : [];
+    if (result.changes.length === 0 || !this.anchor) {
+      this.render([this.paragraph("Nie znaleziono błędów.", "muted"), ...notes], direction);
+      return;
+    }
+
+    const anchor = this.anchor;
+    const accepted = new Set(result.changes.filter((change) => change.warnings.length === 0));
+    const replacement = (): Replacement => correctedAnchor(anchor, [...accepted]);
+    const preview = this.paragraph(replacement().text, "text");
+    const { element: actions, replaceButton } = this.actions(replacement, true);
+
+    const list = document.createElement("ul");
+    list.className = "changes";
+    for (const change of result.changes) {
+      list.append(
+        this.changeRow(change, precedingWord(anchor, change), (checked) => {
+          if (checked) accepted.add(change);
+          else accepted.delete(change);
+          preview.textContent = replacement().text;
+          if (replaceButton) replaceButton.disabled = accepted.size === 0;
+        }),
+      );
+    }
+    if (replaceButton) replaceButton.disabled = accepted.size === 0;
+    this.render([preview, list, ...notes, actions], direction);
+  }
+
+  private showUnsupported(): void {
+    this.showError("Obsługujemy tylko polski i angielski. Ten tekst zostaje bez zmian.");
+  }
+
+  private changeRow(change: Change, preceding: string, onToggle: (checked: boolean) => void): HTMLElement {
+    const blocked = change.warnings.length > 0;
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.checked = !blocked;
+    checkbox.disabled = blocked;
+    checkbox.addEventListener("change", () => onToggle(checkbox.checked));
+
+    const edit = document.createElement("div");
+    if (!change.before) edit.append(preceding);
+    if (change.before) edit.append(this.edit("del", change.before));
+    if (change.before && change.after) edit.append(" → ");
+    if (change.after) edit.append(this.edit("ins", change.after));
+    const reason = blocked ? `Zablokowana, bo gubi: ${change.warnings.map(describeWarning).join(", ")}` : change.reason;
+    const description = document.createElement("div");
+    description.append(edit, this.paragraph(reason, "reason"));
+
+    const label = document.createElement("label");
+    if (blocked) label.className = "blocked";
+    label.append(checkbox, description);
+    const row = document.createElement("li");
+    row.append(label);
+    return row;
+  }
+
+  private edit(tag: "del" | "ins", text: string): HTMLElement {
+    const element = document.createElement(tag);
+    element.textContent = text.trim() === "" ? "␣" : text;
+    return element;
+  }
+
+  private actions(
+    replacement: () => Replacement,
+    allowReplace: boolean,
+  ): { element: HTMLElement; replaceButton?: HTMLButtonElement } {
+    const element = document.createElement("div");
+    element.className = "actions";
+    const status = this.paragraph("", "status");
+    const anchor = this.anchor;
+    let replaceButton: HTMLButtonElement | undefined;
+    if (anchor && allowReplace && canReplace(anchor)) {
+      replaceButton = this.button("Zastąp", true, () => {
+        const outcome = replaceAnchor(anchor, replacement());
+        if (!outcome.replaced) status.textContent = outcome.problem;
+        else if (outcome.undo) this.showReplaced(outcome.undo);
+        else this.close();
+      });
+      element.append(replaceButton);
+    } else if (anchor?.kind === "page" && anchor.insideEditable) {
+      status.textContent = "Tego zaznaczenia nie da się podmienić: skopiuj i wklej ręcznie.";
+    }
+    element.append(
+      this.button("Kopiuj", false, async () => {
+        status.textContent = (await copy(replacement().text)) ? "Skopiowano." : "Nie udało się skopiować.";
+      }),
+      status,
+    );
+    return { element, replaceButton };
+  }
+
+  private showReplaced(undo: () => boolean): void {
+    const element = document.createElement("div");
+    element.className = "actions";
+    const status = this.paragraph("", "status");
+    element.append(
+      this.button("Cofnij", false, () => {
+        if (undo()) this.close();
+        else status.textContent = "Tekst się zmienił, nie można cofnąć.";
+      }),
+      status,
+    );
+    this.render([this.paragraph("Zastąpiono z zachowaniem formatowania.", "muted"), element]);
+  }
+
+  private render(parts: HTMLElement[], direction = ""): void {
+    const style = document.createElement("style");
+    style.textContent = STYLE;
+    const box = document.createElement("div");
+    box.className = "bubble";
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-label", "Writing Assistant");
+
+    const header = document.createElement("header");
+    const title = document.createElement("strong");
+    title.textContent = "Writing Assistant";
+    const directionLabel = this.paragraph(direction, "direction");
+    const close = this.button("×", false, () => this.close());
+    close.className = "close";
+    close.setAttribute("aria-label", "Zamknij");
+    header.append(title, directionLabel, close);
+
+    box.append(header, ...parts);
+    this.root.replaceChildren(style, box);
+    this.position();
+  }
+
+  private position(): void {
+    const rect = anchorRect(this.anchor);
+    const left = clamp(rect.left, BUBBLE_WIDTH, innerWidth);
+    this.host.style.top = `${topFor(rect, this.host.offsetHeight, innerHeight) + scrollY}px`;
+    this.host.style.left = `${left + scrollX}px`;
+  }
+
+  private paragraph(text: string, className: string): HTMLElement {
+    const element = document.createElement("div");
+    element.className = className;
+    element.textContent = text;
+    return element;
+  }
+
+  private button(label: string, primary: boolean, onClick: () => void): HTMLButtonElement {
+    const element = document.createElement("button");
+    element.type = "button";
+    element.textContent = label;
+    if (primary) element.className = "primary";
+    // Keeps the page's focus and selection while the bubble is clicked.
+    element.addEventListener("mousedown", (event) => event.preventDefault());
+    element.addEventListener("click", (event) => {
+      if (event.isTrusted) onClick();
+    });
+    return element;
+  }
+}

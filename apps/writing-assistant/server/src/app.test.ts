@@ -1,0 +1,88 @@
+import { expect, test } from "bun:test";
+import { createApp, type AppDeps } from "./app.ts";
+import { loadRules } from "./harness/prompt.ts";
+import { jsonModel, silentModel } from "./harness/testModel.ts";
+
+const rules = loadRules();
+const EXTENSION = "chrome-extension://abcdefghijklmnopabcdefghijklmnop";
+
+function app(overrides: Partial<AppDeps> = {}) {
+  const lines: string[] = [];
+  const { model } = jsonModel({ sourceLanguage: "pl", translation: "Secret plan for 2027", notes: "" });
+  const handler = createApp({
+    model: { ok: true, model, spec: "test:model" },
+    rules,
+    log: (line) => lines.push(line),
+    ...overrides,
+  });
+  return { handler, lines };
+}
+
+function post(body: unknown, origin: string | null = EXTENSION, path = "/api/translate"): Request {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (origin) headers.Origin = origin;
+  return new Request(`http://127.0.0.1:3010${path}`, { method: "POST", headers, body: JSON.stringify(body) });
+}
+
+test("the extension gets a translation, and the log has no page text", async () => {
+  const { handler, lines } = app();
+  const response = await handler(post({ text: "Tajny plan na 2027", pageUrl: "https://intranet.example/x" }));
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ status: "translated", translation: "Secret plan for 2027" });
+  expect(lines).toHaveLength(1);
+  expect(lines[0]).toContain("pl→en");
+  expect(lines.join()).not.toMatch(/Tajny|Secret|intranet/);
+});
+
+test("a web page or a request without an origin is refused", async () => {
+  const { handler } = app();
+  expect((await handler(post({ text: "Tak" }, "https://evil.example"))).status).toBe(403);
+  expect((await handler(post({ text: "Tak" }, null))).status).toBe(403);
+});
+
+test("with EXTENSION_ID only that extension is answered", async () => {
+  const { handler } = app({ extensionId: "abcdefghijklmnopabcdefghijklmnop" });
+  expect((await handler(post({ text: "Tak" }))).status).toBe(200);
+  expect((await handler(post({ text: "Tak" }, "chrome-extension://otherotherotherotherotherotherot"))).status).toBe(403);
+});
+
+test("empty, too long and malformed bodies are refused", async () => {
+  const { handler } = app();
+  expect((await handler(post({ text: "   " }))).status).toBe(400);
+  expect((await handler(post({ text: "a".repeat(5001) }))).status).toBe(400);
+  expect((await handler(post({ words: "Tak" }))).status).toBe(400);
+});
+
+test("without a model the server says what to set", async () => {
+  const { handler } = app({ model: { ok: false, reason: "TRANSLATE_MODEL is not set in .env" } });
+  const response = await handler(post({ text: "Tak" }));
+  expect(response.status).toBe(503);
+  expect(await response.json()).toEqual({ error: "TRANSLATE_MODEL is not set in .env" });
+});
+
+test("a model timeout becomes 504", async () => {
+  const { handler, lines } = app({ model: { ok: true, model: silentModel(), spec: "test:slow" }, timeoutMs: 20 });
+  expect((await handler(post({ text: "Tak" }))).status).toBe(504);
+  expect(lines[0]).toContain("translate failed TimeoutError");
+});
+
+test("health names the model and the rules version", async () => {
+  const { handler } = app();
+  const response = await handler(new Request("http://127.0.0.1:3010/api/health"));
+  expect(await response.json()).toEqual({ ok: true, model: "test:model", rulesVersion: rules.version });
+});
+
+test("correction has its own route, the same origin check and a log without page text", async () => {
+  const { model } = jsonModel({ language: "pl", segments: ["Tajny plan"], changes: [], notes: "" });
+  const { handler, lines } = app({ model: { ok: true, model, spec: "test:model" } });
+  const response = await handler(post({ text: "Tajny pln" }, EXTENSION, "/api/correct"));
+  expect(await response.json()).toMatchObject({ status: "corrected", changes: [{ before: "pln", after: "plan" }] });
+  expect(lines[0]).toContain("correct pl changes=1");
+  expect(lines.join()).not.toMatch(/Tajny/);
+  expect((await handler(post({ text: "Tak" }, "https://evil.example", "/api/correct"))).status).toBe(403);
+});
+
+test("segments that do not make up the text are refused", async () => {
+  const { handler } = app();
+  expect((await handler(post({ text: "Ala ma kota", segments: ["Ala", "kota"] }))).status).toBe(400);
+});

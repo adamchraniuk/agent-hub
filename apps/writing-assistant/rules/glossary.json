@@ -1,0 +1,10 @@
+{
+  "keep": ["Intrano", "Intrano Knowledge", "Intrano Tasks", "Intrano Search", "Microsoft Teams", "Microsoft 365", "SharePoint"],
+  "translate": [
+    { "pl": "komunikacja wewnętrzna", "en": "internal communications" },
+    { "pl": "baza wiedzy", "en": "knowledge base" },
+    { "pl": "intranet", "en": "intranet" },
+    { "pl": "właściciel treści", "en": "content owner" },
+    { "pl": "dział kadr", "en": "HR department" }
+  ]
+}

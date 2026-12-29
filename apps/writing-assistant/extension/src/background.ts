@@ -1,0 +1,117 @@
+import { SERVER_URL, type CorrectResult, type ErrorBody, type TranslateResult } from "../../shared/types.ts";
+import type { Action, FloatingOffMessage, RequestMessage, RequestReply, RunMessage, StartMessage } from "./messages.ts";
+
+const MENU: Record<Action, string> = { translate: "Przetłumacz (PL ↔ EN)", correct: "Popraw" };
+const FLOATING_ID = "writing-assistant-floating";
+const ALL_PAGES = { origins: ["http://*/*", "https://*/*"] };
+// Below Chrome's 30 s limit for a fetch response in a service worker, above the server's 15 s model limit.
+const FETCH_TIMEOUT_MS = 25_000;
+const RETRY: Record<Action, string> = {
+  translate: "Nie udało się przetłumaczyć, spróbuj ponownie.",
+  correct: "Nie udało się poprawić, spróbuj ponownie.",
+};
+
+function isAction(value: unknown): value is Action {
+  return value === "translate" || value === "correct";
+}
+
+chrome.runtime.onInstalled.addListener(async () => {
+  await chrome.contextMenus.removeAll();
+  for (const action of ["correct", "translate"] as const) {
+    chrome.contextMenus.create({ id: action, title: MENU[action], contexts: ["selection"] });
+  }
+  // An extension update clears registered scripts but keeps the granted access.
+  if (await chrome.permissions.contains(ALL_PAGES)) await registerFloating();
+});
+
+chrome.contextMenus.onClicked.addListener((info, tab) => {
+  if (!isAction(info.menuItemId) || tab?.id === undefined) return;
+  void run(info.menuItemId, tab.id, info.frameId ?? 0, info.selectionText ?? "");
+});
+
+chrome.action.onClicked.addListener(async (tab) => {
+  // The first await has to be the request: Chrome accepts it only directly after the click.
+  if (!(await chrome.permissions.request(ALL_PAGES))) return;
+  const active = await chrome.scripting.getRegisteredContentScripts({ ids: [FLOATING_ID] });
+  if (active.length > 0) await disableFloating();
+  else await enableFloating(tab.id);
+});
+
+async function registerFloating(): Promise<void> {
+  const active = await chrome.scripting.getRegisteredContentScripts({ ids: [FLOATING_ID] });
+  if (active.length > 0) return;
+  await chrome.scripting.registerContentScripts([
+    { id: FLOATING_ID, js: ["dist/floating.js"], matches: ALL_PAGES.origins, allFrames: true, runAt: "document_idle" },
+  ]);
+}
+
+async function enableFloating(tabId: number | undefined): Promise<void> {
+  await registerFloating();
+  if (tabId === undefined) return;
+  await chrome.scripting
+    .executeScript({ target: { tabId, allFrames: true }, files: ["dist/floating.js"] })
+    .catch(() => undefined);
+}
+
+async function disableFloating(): Promise<void> {
+  await chrome.scripting.unregisterContentScripts({ ids: [FLOATING_ID] });
+  const off: FloatingOffMessage = { type: "wa:floating-off" };
+  const tabs = await chrome.tabs.query({});
+  await Promise.all(tabs.map((tab) => tab.id !== undefined && chrome.tabs.sendMessage(tab.id, off).catch(() => undefined)));
+  await chrome.permissions.remove(ALL_PAGES);
+}
+
+async function run(action: Action, tabId: number, frameId: number, selectionText: string): Promise<void> {
+  try {
+    await chrome.scripting.executeScript({ target: { tabId, frameIds: [frameId] }, files: ["dist/content.js"] });
+    const start: StartMessage = { type: "wa:start", action, selectionText };
+    await chrome.tabs.sendMessage(tabId, start, { frameId });
+    await chrome.action.setBadgeText({ tabId, text: "" });
+    await chrome.action.setTitle({ tabId, title: chrome.runtime.getManifest().action?.default_title ?? "" });
+  } catch (cause) {
+    const reason = cause instanceof Error ? cause.message : String(cause);
+    await chrome.action.setBadgeBackgroundColor({ tabId, color: "#b42318" });
+    await chrome.action.setBadgeText({ tabId, text: "!" });
+    await chrome.action.setTitle({
+      tabId,
+      title: `Writing Assistant nie ma dostępu do tej strony lub ramki, więc tekst nie został wysłany.\n${reason}`,
+    });
+  }
+}
+
+chrome.runtime.onMessage.addListener((message: RunMessage | RequestMessage, sender, sendResponse) => {
+  if (message?.type === "wa:run") {
+    if (sender.tab?.id !== undefined) void run(message.action, sender.tab.id, sender.frameId ?? 0, message.selectionText);
+    return;
+  }
+  if (message?.type !== "wa:request") return;
+  void requestResult(message).then(sendResponse);
+  return true;
+});
+
+async function requestResult({ action, request }: RequestMessage): Promise<RequestReply> {
+  const retry = RETRY[action];
+  try {
+    const response = await fetch(`${SERVER_URL}/api/${action}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(request),
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    });
+    const body = (await response.json().catch(() => undefined)) as
+      | TranslateResult
+      | CorrectResult
+      | ErrorBody
+      | undefined;
+    if (!response.ok || !body || "error" in body) {
+      const detail = body && "error" in body ? body.error : `HTTP ${response.status}`;
+      return { ok: false, error: `${retry} (${detail})` };
+    }
+    return { ok: true, action, result: body } as RequestReply;
+  } catch (cause) {
+    if (cause instanceof Error && cause.name === "TimeoutError") {
+      return { ok: false, error: `${retry} (serwer nie odpowiedział w ${FETCH_TIMEOUT_MS / 1000} s)` };
+    }
+    return { ok: false, error: `${retry} (brak połączenia z ${SERVER_URL}; uruchom serwer: bun run dev)` };
+  }
+}

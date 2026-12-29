@@ -1,0 +1,13 @@
+{
+  "name": "writing-assistant-server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "agent-models": "github:adamchraniuk/agent-models#v0.1.0",
+    "ai": "^7.0.0",
+    "zod": "^4.0.0"
+  }
+}
