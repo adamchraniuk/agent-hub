@@ -16,6 +16,7 @@
     "dev": "bun run --cwd apps/hub dev",
     "build": "bun run --filter './apps/*' build",
     "test": "bun run --filter './apps/*' --filter './packages/*' test",
+    "test:e2e": "bun run --cwd apps/hub e2e && bun run --cwd apps/pc-builder e2e && bun run --cwd apps/parcel-analysis e2e && bun run --cwd apps/writing-assistant e2e",
     "typecheck": "bun run --filter './apps/*' --filter './packages/*' typecheck"
   }
 }

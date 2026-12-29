@@ -115,11 +115,10 @@ export function turnStream({ run, messages, person, refusal, hub }: TurnInput, s
       }
     },
     onEnd({ responseMessage }) {
-      store.saveMessage(conversationId, responseMessage);
-      store.saveRun({
+      store.finish({
         ...run, ...end, status: end.status === "ok" && waits(responseMessage) ? "waiting" : end.status, steps, ...(skills.length && { skills: skills.map(({ id, version, name }) => ({ id, version, name })) }), ms: Math.round(performance.now() - started) + decision.ms,
         result: textOf(responseMessage).slice(0, MAX_RESULT) || undefined, ref: agentRef(responseMessage),
-      });
+      }, responseMessage);
     },
   });
 }

@@ -1,5 +1,5 @@
 import type { UIMessageChunk } from "ai";
-import type { RunRecord, RunStatus } from "../contract";
+import type { HubMessage, RunRecord, RunStatus } from "../contract";
 import type { HubStore } from "../store/db";
 import { fold } from "./fold";
 import type { RunLog } from "./log";
@@ -9,10 +9,11 @@ import { interruptedText } from "./words";
 export async function settle(store: HubStore, log: RunLog, run: RunRecord, status: Extract<RunStatus, "aborted" | "interrupted">): Promise<void> {
   const saved = run.messageId ? store.message(run.conversationId, run.messageId) : null;
   const text = interruptedText(!!run.decides);
+  let message: HubMessage | null = null;
   if (saved) {
     const ending = (status === "aborted" ? { type: "message-metadata", messageMetadata: { ...saved.metadata, agentId: run.agentId, runId: run.id, stopped: true } } : { type: "data-problem", data: { text } }) as UIMessageChunk;
-    store.saveMessage(run.conversationId, await fold([...(await log.all(run.id)), ending], saved));
+    message = await fold([...(await log.all(run.id)), ending], saved);
   }
-  store.saveRun({ ...run, status, error: status === "interrupted" ? text : undefined });
+  store.finish({ ...run, status, error: status === "interrupted" ? text : undefined }, message);
   await log.end(run.id);
 }

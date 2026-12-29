@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { RunRecord } from "../contract";
 import { HubStore } from "./db";
 
 test("conversations saved by the previous version keep their messages and an open card", () => {
@@ -71,4 +72,16 @@ test("a guest's work goes to their account, and what is older than accounts goes
   store.adopt({ id: "boss", role: "admin", guests: [] });
   expect([store.ownerOf("new"), store.ownerOf("old")]).toEqual(["ola", "boss"]);
   rmSync(folder, { recursive: true, force: true });
+});
+
+test("an answer and the end of its task are saved together or not at all", () => {
+  const store = new HubStore(":memory:");
+  const run = { id: "r1", conversationId: "c1", messageId: "a", agentId: "northdesk", route: null, status: "queued", startedAt: "2026-12-29T10:00:00Z", ms: 1, steps: [] } as never as RunRecord;
+  store.ask(run, { id: "u", role: "user", parts: [{ type: "text", text: "papier" }] }, "T", "ola");
+  const answer = { ...store.message("c1", "a")!, parts: [{ type: "text" as const, text: "Mamy papier." }] };
+  expect(() => store.finish({ ...run, status: "ok", ms: 1n as never }, answer)).toThrow();
+  expect(store.talk("c1")).toMatchObject({ messages: [{ id: "u" }, { id: "a", parts: [] }], runs: [{ id: "r1" }] });
+  store.finish({ ...run, status: "ok" }, answer);
+  expect(store.talk("c1")).toEqual({ messages: [expect.objectContaining({ id: "u" }), answer], runs: [] });
+  expect(store.talk("none")).toBeNull();
 });
