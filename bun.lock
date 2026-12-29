@@ -13,6 +13,7 @@
         "@nestjs/platform-express": "^12",
         "auth-client": "workspace:*",
         "better-auth": "^1.7.32",
+        "language": "workspace:*",
         "reflect-metadata": "^0.2.2",
         "rxjs": "^7.8.2",
         "zod": "^4.0.0",
@@ -34,6 +35,7 @@
         "auth-client": "workspace:*",
         "bullmq": "6.9.3",
         "ioredis": "5.11.1",
+        "language": "workspace:*",
         "next": "16.5.3",
         "react": "19.3.1",
         "react-dom": "19.3.1",
@@ -53,6 +55,7 @@
       "name": "northdesk",
       "dependencies": {
         "agent-graph": "workspace:*",
+        "language": "workspace:*",
       },
       "devDependencies": {
         "@types/bun": "^1.3.0",
@@ -72,6 +75,7 @@
         "agent-graph": "workspace:*",
         "ai": "^7.0.0",
         "auth-client": "workspace:*",
+        "language": "workspace:*",
         "reflect-metadata": "^0.2.2",
         "rxjs": "^7.8.2",
         "zod": "^4.0.0",
@@ -87,6 +91,7 @@
         "@ai-sdk/vue": "^4.0.0",
         "agent-graph": "workspace:*",
         "ai": "^7.0.0",
+        "language": "workspace:*",
         "vue": "^3.5.0",
       },
       "devDependencies": {
@@ -103,6 +108,7 @@
         "ai": "^7",
         "auth-client": "workspace:*",
         "dejavu-fonts-ttf": "^2.37.3",
+        "language": "workspace:*",
         "leaflet": "^1.9.4",
         "next": "16.5.3",
         "pdfkit": "^0.21.0",
@@ -132,6 +138,7 @@
         "agent-models": "workspace:*",
         "ai": "7",
         "auth-client": "workspace:*",
+        "language": "workspace:*",
         "next": "16.5.3",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
@@ -157,6 +164,9 @@
     },
     "apps/writing-assistant/extension": {
       "name": "writing-assistant-extension",
+      "dependencies": {
+        "language": "workspace:*",
+      },
       "devDependencies": {
         "@types/chrome": "*",
       },
@@ -168,6 +178,7 @@
         "agent-models": "workspace:*",
         "ai": "^7.0.0",
         "auth-client": "workspace:*",
+        "language": "workspace:*",
         "zod": "^4.0.0",
       },
     },
@@ -220,6 +231,7 @@
       "version": "0.1.0",
       "dependencies": {
         "jose": "^6.3.1",
+        "language": "workspace:*",
       },
       "devDependencies": {
         "@nestjs/common": "^12",
@@ -238,6 +250,23 @@
         "@nestjs/common",
         "@nestjs/core",
         "rxjs",
+      ],
+    },
+    "packages/language": {
+      "name": "language",
+      "version": "0.1.0",
+      "devDependencies": {
+        "@types/bun": "^1.5.0",
+        "@types/node": "^26.6.12",
+        "@types/react": "^19",
+        "react": "^19",
+        "typescript": "~5.9.0",
+      },
+      "peerDependencies": {
+        "react": "^19",
+      },
+      "optionalPeers": [
+        "react",
       ],
     },
   },
@@ -719,6 +748,8 @@
     "json-schema": ["json-schema@0.4.0", "", {}, "sha512-es94M3nTIfsEPisRafak+HDLfHXnKBhV3vU5eqPcS3flIWqcxJWgXHXiey3YrpaNsanY5ei1VoYEbOzijuq9BA=="],
 
     "kysely": ["kysely@0.29.10", "", {}, "sha512-iA90P/U8gpUd2LNn3rm4Y+aZnOdBkN+AWzHHgBPe8tVNC3BtOvmMY1uYngwFSK/bZ71a9b6EXY8hoEwAt2rgNA=="],
+
+    "language": ["language@workspace:packages/language"],
 
     "leaflet": ["leaflet@1.9.4", "", {}, "sha512-nxS1ynzJOmOlHp+iL3FyWqK89GtNL8U8rvlMOsQdTTssxZwCXh8N2NB3GDQOL+YR3XnWyZAxwQixURb+FA74PA=="],
 

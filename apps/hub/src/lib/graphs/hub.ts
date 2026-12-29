@@ -1,5 +1,6 @@
 import { type AgentGraph, define } from "agent-graph";
-import { AGENT_NAMES, isActive, type RunRecord, type RunStep } from "../contract";
+import { say } from "language";
+import { agentNames, isActive, type RunRecord, type RunStep } from "../contract";
 
 const X = [108, 324, 544, 764, 992, 1212] as const;
 
@@ -44,12 +45,14 @@ export const hubGraph: AgentGraph = define({
   ],
 });
 
-const ENDING: Partial<Record<RunRecord["status"], string>> = { ok: "Odpowiedź wraca do czatu", waiting: "Karta czeka na Twoją decyzję", aborted: "Zatrzymane przez Ciebie", interrupted: "Praca przerwana" };
+const endings = (): Partial<Record<RunRecord["status"], string>> => ({ ok: say("Odpowiedź wraca do czatu", "The answer goes back to the chat"), waiting: say("Karta czeka na Twoją decyzję", "A card waits for your decision"), aborted: say("Zatrzymane przez Ciebie", "Stopped by you"), interrupted: say("Praca przerwana", "Work interrupted") });
 
 export function hubSteps(run: RunRecord): RunStep[] {
   const agent = run.agentId;
+  const names = agentNames(say);
+  const ending = endings()[run.status];
   const adapter = agent === "northdesk" ? "to-northdesk" : "to-agents";
-  const start = [{ title: "Zlecenie zapisane", detail: run.request, path: ["user", "chat", "chatRoute", "db"] }, { title: "Zadanie w kolejce", path: ["chatRoute", "queue"] }];
+  const start = [{ title: say("Zlecenie zapisane", "Task saved"), detail: run.request, path: ["user", "chat", "chatRoute", "db"] }, { title: say("Zadanie w kolejce", "Task in the queue"), path: ["chatRoute", "queue"] }];
   if (!run.route) return start;
   const byRule = run.route.by === "rule";
   const chooser = byRule ? ["rules"] : ["router", "rules"];
@@ -57,15 +60,15 @@ export function hubSteps(run: RunRecord): RunStep[] {
   const good = run.status === "ok" || run.status === "waiting";
   const known = [
     ...start,
-    { title: `Decyzja: ${AGENT_NAMES[agent]}`, detail: run.route.reason, path: ["queue", "worker", "rules", ...(byRule ? [] : ["router"])], ms: run.route.ms },
+    { title: say(`Decyzja: ${names[agent]}`, `Decision: ${names[agent]}`), detail: run.route.reason, path: ["queue", "worker", "rules", ...(byRule ? [] : ["router"])], ms: run.route.ms },
   ];
   if (isActive(run.status)) return known;
   return [
     ...known,
-    ...(agent === "hub" ? [{ title: "Hub odpowiada sam", detail: run.error, ...(good ? {} : { tone: "error" as const }), path: [chooser[0]!, "self"] }, ...run.steps, { title: ENDING[run.status] ?? "Hub zgłosił błąd", path: ["self", ...back] }] : [
-      { title: `Pracuje agent: ${AGENT_NAMES[agent]}`, detail: `Kroki u agenta: ${run.steps.length}.`, path: [chooser[0]!, adapter, agent] },
-      { title: ENDING[run.status] ?? "Agent zgłosił błąd", detail: run.error, tone: good ? "ok" as const : "error" as const, path: [agent, adapter, ...back] },
+    ...(agent === "hub" ? [{ title: say("Hub odpowiada sam", "The hub answers by itself"), detail: run.error, ...(good ? {} : { tone: "error" as const }), path: [chooser[0]!, "self"] }, ...run.steps, { title: ending ?? say("Hub zgłosił błąd", "The hub reported an error"), path: ["self", ...back] }] : [
+      { title: say(`Pracuje agent: ${names[agent]}`, `Agent at work: ${names[agent]}`), detail: say(`Kroki u agenta: ${run.steps.length}.`, `Steps at the agent: ${run.steps.length}.`), path: [chooser[0]!, adapter, agent] },
+      { title: ending ?? say("Agent zgłosił błąd", "The agent reported an error"), detail: run.error, tone: good ? "ok" as const : "error" as const, path: [agent, adapter, ...back] },
     ]),
-    { title: "Wynik zapisany", path: ["worker", "db"] },
+    { title: say("Wynik zapisany", "Result saved"), path: ["worker", "db"] },
   ];
 }

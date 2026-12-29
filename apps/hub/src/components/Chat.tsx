@@ -1,5 +1,7 @@
 "use client";
 
+import type { Say } from "language";
+import { useSay } from "language/react";
 import Link from "next/link";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { api, messageOf, seconds, useApi } from "./api";
@@ -13,12 +15,14 @@ import { useNarrow } from "./useNarrow";
 import { useWho } from "./Who";
 import { useTalk } from "./useTalk";
 import type { SalesMessage, SalesPart } from "@/lib/agents/vendor/northdesk/salesChat";
-import { AGENT_IDS, AGENT_NAMES, type AgentId, type HubMessage, type RunRecord, type TaskView } from "@/lib/contract";
+import { AGENT_IDS, agentNames, type AgentId, type HubMessage, type RunRecord, type TaskView } from "@/lib/contract";
 import { threadOf } from "@/lib/stream/thread";
 
-const EXAMPLES = ["Potrzebuję 30 ryz papieru A4", "Komputer do gier w 1440p do 9000 zł", "Znajdź działkę: Białystok, Słonimska 1", "Przetłumacz na angielski: Spotkanie przełożone na piątek", "Zamów 10 ryz papieru i złóż komputer do biura do 5000 zł"];
-const DECIDED = { rule: "reguła", model: "router", "rules-fallback": "słowa kluczowe, router nie odpowiedział" };
-const LETTERS: Record<AgentId | "hub", string> = { northdesk: "Z", "pc-builder": "K", parcel: "D", writing: "T", hub: "A" };
+const examplesIn = (say: Say) => [
+  say("Potrzebuję 30 ryz papieru A4", "I need 30 reams of A4 paper"), say("Komputer do gier w 1440p do 9000 zł", "A gaming PC for 1440p, up to 9000 zł"), say("Znajdź działkę: Białystok, Słonimska 1", "Find the plot: Białystok, Słonimska 1"),
+  say("Przetłumacz na angielski: Spotkanie przełożone na piątek", "Translate into Polish: The meeting has been moved to Friday"), say("Zamów 10 ryz papieru i złóż komputer do biura do 5000 zł", "Order 10 reams of paper and build an office PC up to 5000 zł"),
+];
+const decidedIn = (say: Say) => ({ rule: say("reguła", "rule"), model: "router", "rules-fallback": say("słowa kluczowe, router nie odpowiedział", "keywords, the router did not answer") });
 type Mark = "good" | "bad";
 
 const waits = (message: HubMessage) => message.parts.some((p) => "state" in p && p.state === "approval-requested" && !p.approval.isAutomatic);
@@ -34,6 +38,9 @@ interface Props {
 }
 
 export function Chat({ id, exists, parcelAgent, onChanged }: Props) {
+  const say = useSay();
+  const names = agentNames(say);
+  const decided = decidedIn(say);
   const [draft, setDraft] = useState("");
   const [agent, setAgent] = useState<AgentId | "">("");
   const [variants, setVariants] = useState<{ pc?: { card: string; name: string }; parcel: number }>({ parcel: 0 });
@@ -138,14 +145,14 @@ export function Chat({ id, exists, parcelAgent, onChanged }: Props) {
   const part = (message: HubMessage, p: HubMessage["parts"][number], i: number) => {
     const open = recent.has(message.id) && !taskOf(message);
     if (p.type === "text") return p.text.trim() ? <div key={i} className="bubble"><Text text={p.text} /></div> : null;
-    if (p.type === "data-problem") return <p key={i} className="problem">{p.data.text}{open && message.metadata && <> <button type="button" className="link" onClick={() => void again(message.metadata!.runId)}>Spróbuj ponownie</button></>}</p>;
+    if (p.type === "data-problem") return <p key={i} className="problem">{p.data.text}{open && message.metadata && <> <button type="button" className="link" onClick={() => void again(message.metadata!.runId)}>{say("Spróbuj ponownie", "Try again")}</button></>}</p>;
     if (p.type === "data-pcBuilds") return <PcCard key={i} data={p.data} chosen={pcVariant} active={message.id === pcMessage?.id} onChoose={(name) => setVariants((v) => ({ ...v, pc: { card: pcCard!, name } }))} />;
     if (p.type === "data-text") return <TextCard key={i} data={p.data} />;
     if (p.type === "data-parcel") return (
-      <div key={i} className="card plot-line"><span><strong>Działka {p.data.parcelId}</strong><small>{Math.round(p.data.area)} m² · {p.data.zone ?? "bez strefy"} · warianty: {p.data.variants}{p.data.zoningRead && !p.data.zoningConfirmed ? " · parametry czekają na zatwierdzenie" : ""}</small></span>{p.data.parcelId === parcelId && !plot && <button type="button" onClick={openPanel}>Otwórz panel</button>}</div>
+      <div key={i} className="card plot-line"><span><strong>{say("Działka", "Plot")} {p.data.parcelId}</strong><small>{Math.round(p.data.area)} m² · {p.data.zone ?? say("bez strefy", "no zone")} · {say("warianty", "variants")}: {p.data.variants}{p.data.zoningRead && !p.data.zoningConfirmed ? say(" · parametry czekają na zatwierdzenie", " · the parameters wait for approval") : ""}</small></span>{p.data.parcelId === parcelId && !plot && <button type="button" onClick={openPanel}>{say("Otwórz panel", "Open the panel")}</button>}</div>
     );
     if (p.type === "data-map") return (
-      <div key={i} className="card plot-line"><span><strong>Mapa działek</strong><small>{p.data.label || "cała Polska"}</small></span>{`${message.id}${i}` === target && !plot && <button type="button" onClick={openPanel}>Otwórz mapę</button>}</div>
+      <div key={i} className="card plot-line"><span><strong>{say("Mapa działek", "Map of plots")}</strong><small>{p.data.label || say("cała Polska", "the whole of Poland")}</small></span>{`${message.id}${i}` === target && !plot && <button type="button" onClick={openPanel}>{say("Otwórz mapę", "Open the map")}</button>}</div>
     );
     if (p.type === "data-choices") return <div key={i} className="row">{p.data.map((c) => <button type="button" className="round" key={c.send} disabled={!open} onClick={() => void ask(c.send, c.agentId ?? (message.metadata?.agentId === "hub" ? undefined : message.metadata?.agentId))}>{c.label}</button>)}</div>;
     if (p.type.startsWith("tool-")) {
@@ -164,29 +171,29 @@ export function Chat({ id, exists, parcelAgent, onChanged }: Props) {
     const task = taskOf(message);
     /** The hub needs the user to point to an agent. */
     const asks = agentId === "hub" && decision?.decision !== "self" && decision?.decision !== "none";
-    const others = recent.has(message.id) && !waits(message) && <div className="row">{AGENT_IDS.filter((a) => a !== agentId).map((a) => <button type="button" key={a} className="round" onClick={() => void again(meta!.runId, a)}>{AGENT_NAMES[a]}</button>)}</div>;
+    const others = recent.has(message.id) && !waits(message) && <div className="row">{AGENT_IDS.filter((a) => a !== agentId).map((a) => <button type="button" key={a} className="round" onClick={() => void again(meta!.runId, a)}>{names[a]}</button>)}</div>;
     return (
-      <article key={message.id} className={`message agent-${agentId}`} aria-label={AGENT_NAMES[agentId]}>
-        <span className="avatar" aria-hidden="true">{LETTERS[agentId]}</span>
+      <article key={message.id} className={`message agent-${agentId}`} aria-label={names[agentId]}>
+        <span className="avatar" aria-hidden="true">{agentId === "hub" ? "A" : names[agentId][0]}</span>
         <div className="parts">
-          <p className="by"><strong>{AGENT_NAMES[agentId]}</strong>{decision && <span title={decision.reason}>{decision.decision === "handoff" ? `${decision.reason} · ` : ""}{DECIDED[decision.by]}{decision.by === "rule" ? "" : ` ${seconds(decision.ms)}`}</span>}</p>
-          {meta?.asked && <p className="quiet">Sprawa: „{meta.asked}”</p>}
+          <p className="by"><strong>{names[agentId]}</strong>{decision && <span title={decision.reason}>{decision.decision === "handoff" ? `${decision.reason} · ` : ""}{decided[decision.by]}{decision.by === "rule" ? "" : ` ${seconds(decision.ms)}`}</span>}</p>
+          {meta?.asked && <p className="quiet">{say("Sprawa: „", "Matter: “")}{meta.asked}”</p>}
           {message.parts.map((p, i) => part(message, p, i))}
           {task && (
             <p className="bubble typing" role="status"><span className="dots" aria-hidden="true"><i /><i /><i /></span>{task.note}
-              <button type="button" className="link" disabled={stopping.has(task.id)} aria-label={`Zatrzymaj: ${AGENT_NAMES[agentId]}`} onClick={() => void halt(task)}>{stopping.has(task.id) ? "Zatrzymuję…" : "Zatrzymaj"}</button></p>
+              <button type="button" className="link" disabled={stopping.has(task.id)} aria-label={say(`Zatrzymaj: ${names[agentId]}`, `Stop: ${names[agentId]}`)} onClick={() => void halt(task)}>{stopping.has(task.id) ? say("Zatrzymuję…", "Stopping…") : say("Zatrzymaj", "Stop")}</button></p>
           )}
-          {!task && meta?.stopped && <p className="quiet">Zatrzymane. {agentId === "hub" ? "Żaden agent nie zaczął pracy." : "Ta odpowiedź może być niepełna."}</p>}
+          {!task && meta?.stopped && <p className="quiet">{say("Zatrzymane.", "Stopped.")} {agentId === "hub" ? say("Żaden agent nie zaczął pracy.", "No agent began to work.") : say("Ta odpowiedź może być niepełna.", "This answer may be incomplete.")}</p>}
           {!task && meta && asks && others}
           {!task && meta && explaining === meta.runId && <BadForm runId={meta.runId} agentId={agentId} review={history.data?.find((r) => r.id === meta.runId)?.review} onSaved={() => { setExplaining(null); history.reload(); }} />}
           {!task && meta && (
             <footer>
-              <span className="seg" role="group" aria-label="Twoja ocena">
-                <button type="button" aria-pressed={markOf(meta.runId) === "good"} aria-label="Dobra odpowiedź" onClick={() => mark(meta.runId, "good")}>Dobra</button>
-                <button type="button" className="bad" aria-pressed={markOf(meta.runId) === "bad"} aria-label="Zła odpowiedź" onClick={() => mark(meta.runId, "bad")}>Zła</button>
+              <span className="seg" role="group" aria-label={say("Twoja ocena", "Your mark")}>
+                <button type="button" aria-pressed={markOf(meta.runId) === "good"} aria-label={say("Dobra odpowiedź", "Good answer")} onClick={() => mark(meta.runId, "good")}>{say("Dobra", "Good")}</button>
+                <button type="button" className="bad" aria-pressed={markOf(meta.runId) === "bad"} aria-label={say("Zła odpowiedź", "Bad answer")} onClick={() => mark(meta.runId, "bad")}>{say("Zła", "Bad")}</button>
               </span>
-              {may("admin") && <Link href={`/runs/${meta.runId}`}>Przebieg</Link>}
-              {!asks && others && <details><summary>Zły agent?</summary>{others}</details>}
+              {may("admin") && <Link href={`/runs/${meta.runId}`}>{say("Przebieg", "Run")}</Link>}
+              {!asks && others && <details><summary>{say("Zły agent?", "Wrong agent?")}</summary>{others}</details>}
             </footer>
           )}
         </div>
@@ -196,27 +203,27 @@ export function Chat({ id, exists, parcelAgent, onChanged }: Props) {
 
   return (
     <div className={plot ? "talk with-panel" : "talk"}>
-      <section className="chat" aria-label="Czat">
+      <section className="chat" aria-label={say("Czat", "Chat")}>
         <div className="messages" ref={list} onScroll={(e) => follow(e.currentTarget)}><div>
           {!messages.length && !exists && (
-            <div className="welcome"><h1>Dzień dobry! W czym mogę pomóc?</h1><p>Napisz, czego potrzebujesz. Hub sam wybierze agenta.</p>
-              <div className="row">{EXAMPLES.map((e) => <button type="button" className="round" key={e} onClick={() => void ask(e)}>{e}</button>)}</div></div>
+            <div className="welcome"><h1>{say("Dzień dobry! W czym mogę pomóc?", "Hello! How can I help?")}</h1><p>{say("Napisz, czego potrzebujesz. Hub sam wybierze agenta.", "Write what you need. The hub chooses the agent.")}</p>
+              <div className="row">{examplesIn(say).map((e) => <button type="button" className="round" key={e} onClick={() => void ask(e)}>{e}</button>)}</div></div>
           )}
           {messages.map(show)}
-          {offline && <p className="problem">Hub nie odpowiada. Połączę się ponownie, gdy wróci.</p>}
+          {offline && <p className="problem">{say("Hub nie odpowiada. Połączę się ponownie, gdy wróci.", "The hub does not answer. The page will connect again when it is back.")}</p>}
           {problem && <p className="problem">{problem}</p>}
         </div></div>
         <form className="composer" onSubmit={submit}>
-          <div className="composer-box"><textarea ref={input} aria-label="Wiadomość" rows={1} maxLength={4000} value={draft} placeholder="Napisz wiadomość…" onChange={(e) => setDraft(e.target.value)}
+          <div className="composer-box"><textarea ref={input} aria-label={say("Wiadomość", "Message")} rows={1} maxLength={4000} value={draft} placeholder={say("Napisz wiadomość…", "Write a message…")} onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void ask(draft); } }} />
-            <button type="submit" className="primary" disabled={!draft.trim() || sending}>Wyślij</button>
+            <button type="submit" className="primary" disabled={!draft.trim() || sending}>{say("Wyślij", "Send")}</button>
           </div>
-          <div className="under"><span>Enter wysyła · Shift+Enter to nowa linia</span>
-            <label>Agent: <select value={agent} onChange={(e) => setAgent(e.target.value as AgentId | "")}><option value="">wybierz automatycznie</option>{AGENT_IDS.map((a) => <option key={a} value={a}>{AGENT_NAMES[a]}</option>)}</select></label>
+          <div className="under"><span>{say("Enter wysyła · Shift+Enter to nowa linia", "Enter sends · Shift+Enter makes a new line")}</span>
+            <label>Agent: <select value={agent} onChange={(e) => setAgent(e.target.value as AgentId | "")}><option value="">{say("wybierz automatycznie", "choose automatically")}</option>{AGENT_IDS.map((a) => <option key={a} value={a}>{names[a]}</option>)}</select></label>
           </div>
         </form>
       </section>
-      {plot && <ParcelPanel key={plot} agent={parcelAgent} id={parcelId ?? null} map={mapData} version={parcelState} busy={parcelBusy} onVariant={(parcel) => setVariants((v) => (v.parcel === parcel ? v : { ...v, parcel }))} onPick={(id) => void ask(`Pokaż działkę ${id}`, "parcel")} onOther={() => void ask("Chcę wybrać inną działkę", "parcel")}
+      {plot && <ParcelPanel key={plot} agent={parcelAgent} id={parcelId ?? null} map={mapData} version={parcelState} busy={parcelBusy} onVariant={(parcel) => setVariants((v) => (v.parcel === parcel ? v : { ...v, parcel }))} onPick={(id) => void ask(say(`Pokaż działkę ${id}`, `Show plot ${id}`), "parcel")} onOther={() => void ask(say("Chcę wybrać inną działkę", "I want to choose another plot"), "parcel")}
         onClose={() => { setClosed(plot); setOpened(null); }} />}
     </div>
   );

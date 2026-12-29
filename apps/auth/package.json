@@ -16,6 +16,7 @@
     "@nestjs/platform-express": "^12",
     "auth-client": "workspace:*",
     "better-auth": "^1.7.32",
+    "language": "workspace:*",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
     "zod": "^4.0.0"

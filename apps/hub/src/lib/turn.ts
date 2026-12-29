@@ -1,7 +1,8 @@
 import { createUIMessageStream, type UIMessageChunk } from "ai";
+import { say } from "language";
 import { z } from "zod";
 import { agentById, statusOf } from "./agents/registry";
-import { type Acting, AGENT_IDS, AGENT_NAMES, type HubMessage, type RunRecord, type RunStatus, type RunStep, type Skill, type SkillOwner } from "./contract";
+import { type Acting, AGENT_IDS, agentNames, type HubMessage, type RunRecord, type RunStatus, type RunStep, type Skill, type SkillOwner } from "./contract";
 import { AgentProblem } from "./http";
 import { type HubTurn, hubTurn } from "./hub";
 import { interruptedText, SHUTDOWN } from "./queue/words";
@@ -15,7 +16,7 @@ const MAX_RESULT = 600;
 
 export const chatRequest = z.object({
   id: z.string().min(1).max(80),
-  text: z.string().trim().min(1, "Wiadomość jest pusta.").max(MAX_TEXT, `Wiadomość może mieć najwyżej ${MAX_TEXT} znaków.`),
+  text: z.string().trim().min(1, { error: () => say("Wiadomość jest pusta.", "The message is empty.") }).max(MAX_TEXT, { error: () => say(`Wiadomość może mieć najwyżej ${MAX_TEXT} znaków.`, `A message may have at most ${MAX_TEXT} characters.`) }),
   context: z.object({ agentId: z.enum(AGENT_IDS).optional(), pcVariant: z.string().max(80).optional(), parcelVariant: z.number().int().min(0).max(10).optional() }).default({}),
 });
 
@@ -55,7 +56,7 @@ export function turnStream({ run, messages, person, refusal, hub }: TurnInput, s
   let end: { status: RunStatus; error?: string } = { status: "ok" };
   const usable = (agent: SkillOwner, who: Acting) => {
     const { chosen, left } = store.skills.for(agent, who.id);
-    if (left.length) steps.push({ title: "Za dużo skilli", detail: `Agent przyjmuje najwyżej ${MAX_ACTIVE}. Pominięte: ${left.map((s) => s.name).join(", ")}.`, path: [] });
+    if (left.length) steps.push({ title: say("Za dużo skilli", "Too many skills"), detail: `${say(`Agent przyjmuje najwyżej ${MAX_ACTIVE}. Pominięte`, `The agent takes at most ${MAX_ACTIVE}. Left out`)}: ${left.map((s) => s.name).join(", ")}.`, path: [] });
     return chosen;
   };
 
@@ -71,7 +72,7 @@ export function turnStream({ run, messages, person, refusal, hub }: TurnInput, s
         if (!run.decides) writer.write({ type: "data-route", data: decision });
         if (refusal) {
           writeText(writer, refusal);
-          writer.write({ type: "data-choices", data: [{ label: "Wyślij ponownie", send: run.request ?? "" }] });
+          writer.write({ type: "data-choices", data: [{ label: say("Wyślij ponownie", "Send again"), send: run.request ?? "" }] });
           return finish("ok");
         }
         if (agentId === "hub" && decision.decision === "clarify") {
@@ -79,7 +80,7 @@ export function turnStream({ run, messages, person, refusal, hub }: TurnInput, s
           return finish("ok");
         }
         const owner = store.ownerOf(conversationId);
-        if (!owner) throw new AgentProblem("Ta rozmowa nie ma właściciela. Zacznij nową.");
+        if (!owner) throw new AgentProblem(say("Ta rozmowa nie ma właściciela. Zacznij nową.", "This conversation has no owner. Start a new one."));
         const who = await person(owner);
         // The guest has signed in since then, so the conversation is already the account's.
         if (who.id !== owner) store.adopt({ id: who.id, role: who.role, guests: [owner] });
@@ -90,12 +91,12 @@ export function turnStream({ run, messages, person, refusal, hub }: TurnInput, s
           skills = usable("hub", who);
           await hubTurn({ run, who, skills, messages: mine, store, writer, signal, step: (step) => void steps.push(step), stop: async () => false, start: async () => {}, ...hub });
         } else {
-          writeStatus(writer, `${AGENT_NAMES[agentId]}: agent pracuje.`);
+          writeStatus(writer, `${agentNames(say)[agentId]}: ${say("agent pracuje.", "the agent is working.")}`);
           const agent = agentById(agentId);
           skills = usable(agentId, who);
           if (skills.length) {
             const { up, skills: accepts } = await statusOf(agent, who);
-            if (up && !accepts) steps.push({ title: "Agent nie przyjmuje skilli", detail: "Odpowiada bez nich, bo działa w starszej wersji albo ma je wyłączone.", path: [] });
+            if (up && !accepts) steps.push({ title: say("Agent nie przyjmuje skilli", "The agent takes no skills"), detail: say("Odpowiada bez nich, bo działa w starszej wersji albo ma je wyłączone.", "It answers without them, because it runs in an older version or has them turned off."), path: [] });
             if (!accepts) skills = [];
           }
           const thread = threadOf(messages, agentId, saved.id);
@@ -109,7 +110,7 @@ export function turnStream({ run, messages, person, refusal, hub }: TurnInput, s
         }
         const lost = signal.aborted;
         if (!lost && !(error instanceof AgentProblem)) console.error("Turn failed:", error instanceof z.ZodError ? "unexpected data" : error);
-        const shown = lost ? interruptedText(!!run.decides) : error instanceof AgentProblem ? error.message : "Coś poszło nie tak w hubie. Spróbuj ponownie.";
+        const shown = lost ? interruptedText(!!run.decides) : error instanceof AgentProblem ? error.message : say("Coś poszło nie tak w hubie. Spróbuj ponownie.", "Something went wrong in the hub. Try again.");
         writer.write({ type: "data-problem", data: { text: shown } });
         finish(lost ? "interrupted" : "error", shown);
       }

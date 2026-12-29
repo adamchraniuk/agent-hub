@@ -10,6 +10,7 @@
     "agent-models": "workspace:*",
     "ai": "^7.0.0",
     "auth-client": "workspace:*",
+    "language": "workspace:*",
     "zod": "^4.0.0"
   }
 }

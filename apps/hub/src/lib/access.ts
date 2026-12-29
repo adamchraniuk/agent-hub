@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
 import { AccessRefused, allows, type Auth, AuthUnavailable, createAuth, type Identity, type Role } from "auth-client";
+import { say } from "language";
+import { languageHeaders } from "language/server";
 import { config } from "./config";
 import type { Acting } from "./contract";
 import { AgentProblem } from "./http";
@@ -14,8 +16,8 @@ export async function person(request: Pick<Request, "headers">, needed: Role): P
   const who = await auth().identify(request.headers).catch((error: unknown) => {
     throw error instanceof AuthUnavailable ? new Unavailable(error.message) : error;
   });
-  if (!who) throw new NotSignedIn("Zaloguj się albo odśwież stronę.");
-  if (!allows(who, needed)) throw new Forbidden("To konto nie ma tu dostępu.");
+  if (!who) throw new NotSignedIn(say("Zaloguj się albo odśwież stronę.", "Sign in or refresh the page."));
+  if (!allows(who, needed)) throw new Forbidden(say("To konto nie ma tu dostępu.", "This account has no access here."));
   store().adopt(who);
   return who;
 }
@@ -26,9 +28,9 @@ export async function actingFor(id: string): Promise<Acting> {
     const headers = await auth().actFor(id);
     const who = await auth().identify(new Headers(headers));
     if (!who) throw new AuthUnavailable();
-    return { id: who.id, role: who.role, headers };
+    return { id: who.id, role: who.role, headers: { ...headers, ...languageHeaders() } };
   } catch (cause) {
     if (!(cause instanceof AccessRefused)) console.error("Acting for a person failed:", cause);
-    throw new AgentProblem(cause instanceof AccessRefused ? cause.message : "Logowanie teraz nie działa.", { cause });
+    throw new AgentProblem(cause instanceof AccessRefused ? cause.message : say("Logowanie teraz nie działa.", "Signing in does not work now."), { cause });
   }
 }

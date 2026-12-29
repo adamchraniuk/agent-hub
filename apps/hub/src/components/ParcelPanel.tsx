@@ -1,5 +1,6 @@
 "use client";
 
+import { useSay } from "language/react";
 import { useEffect, useRef, useState } from "react";
 import type { MapData } from "@/lib/contract";
 
@@ -23,6 +24,7 @@ interface Props {
 const PLOT = /^\d{6}_\d\.\d{4}\.(?:AR_\d+\.)?\d+(?:\/\d+)?$/;
 
 export function ParcelPanel({ agent, id, map, version, busy, onVariant, onPick, onOther, onClose }: Props) {
+  const say = useSay();
   const frame = useRef<HTMLIFrameElement>(null);
   const [state, setState] = useState<"loading" | "ready" | "silent">("loading");
   const [attempt, setAttempt] = useState(0);
@@ -48,10 +50,10 @@ export function ParcelPanel({ agent, id, map, version, busy, onVariant, onPick, 
   useEffect(() => { if (state === "ready") tell(); }, [state, version, busy]);
 
   return (
-    <aside className="panel parcel-panel" aria-label="Panel działki">
-      <header className="split"><p className="heading">{id ? `Działka ${id}` : "Wybierz działkę"}</p>{id && <button type="button" disabled={busy} onClick={onOther}>Inna działka</button>}<button type="button" onClick={onClose} aria-label="Zamknij panel">✕</button></header>
-      {state === "silent" && <p className="problem">Edytor działki nie odpowiada. Sprawdź na stronie „Agenci”, czy agent działa. <button type="button" className="link" onClick={() => { setState("loading"); setAttempt((n) => n + 1); }}>Wczytaj ponownie</button></p>}
-      <iframe key={attempt} ref={frame} title="Edytor działki" src={`${origin}/?embed=1${id ? `&parcel=${encodeURIComponent(id)}` : map?.at ? `&at=${map.at.join(",")},${map.zoom}` : ""}`} />
+    <aside className="panel parcel-panel" aria-label={say("Panel działki", "Plot panel")}>
+      <header className="split"><p className="heading">{id ? say(`Działka ${id}`, `Plot ${id}`) : say("Wybierz działkę", "Choose a plot")}</p>{id && <button type="button" disabled={busy} onClick={onOther}>{say("Inna działka", "Another plot")}</button>}<button type="button" onClick={onClose} aria-label={say("Zamknij panel", "Close the panel")}>✕</button></header>
+      {state === "silent" && <p className="problem">{say("Edytor działki nie odpowiada. Sprawdź na stronie „Agenci”, czy agent działa.", "The plot editor does not answer. Check on the page “Agents” that the agent is running.")} <button type="button" className="link" onClick={() => { setState("loading"); setAttempt((n) => n + 1); }}>{say("Wczytaj ponownie", "Load again")}</button></p>}
+      <iframe key={attempt} ref={frame} title={say("Edytor działki", "Plot editor")} src={`${origin}/?embed=1${id ? `&parcel=${encodeURIComponent(id)}` : map?.at ? `&at=${map.at.join(",")},${map.zoom}` : ""}`} />
     </aside>
   );
 }

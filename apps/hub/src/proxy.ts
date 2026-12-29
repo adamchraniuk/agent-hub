@@ -1,3 +1,4 @@
+import { languageOf, sayIn } from "language";
 import { type NextRequest, NextResponse } from "next/server";
 import { allows, AuthUnavailable, fromThisApp, type Role } from "auth-client";
 import { auth } from "@/lib/access";
@@ -22,12 +23,12 @@ async function gate({ nextUrl, headers }: NextRequest): Promise<NextResponse | n
     return NextResponse.redirect(new URL("/", here));
   } catch (error) {
     if (!(error instanceof AuthUnavailable)) throw error;
-    return new NextResponse(`${error.message} Hub uruchamia logowanie poleceniem „bun run start”.`, { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+    return new NextResponse(sayIn(languageOf(headers))("Logowanie teraz nie działa. Hub uruchamia je poleceniem „bun run start”.", "Signing in does not work now. The hub starts it with “bun run start”."), { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
   }
 }
 
 export async function proxy(request: NextRequest) {
-  if (!fromThisApp(request.headers)) return new NextResponse("Hub działa tylko lokalnie.", { status: 403 });
+  if (!fromThisApp(request.headers)) return new NextResponse(sayIn(languageOf(request.headers))("Hub działa tylko lokalnie.", "The hub works only on this computer."), { status: 403, headers: { "Content-Type": "text/plain; charset=utf-8" } });
   const elsewhere = await gate(request);
   if (elsewhere) return elsewhere;
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");

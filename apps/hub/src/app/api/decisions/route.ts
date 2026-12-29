@@ -6,7 +6,7 @@ import { store } from "@/lib/store/db";
 
 const id = z.string().min(1).max(200);
 const body = z.object({ conversationId: id, messageId: id, approvalId: id, approved: z.boolean() });
-export const POST = (request: Request) => respond(async () => {
+export const POST = (request: Request) => respond(request, async () => {
   const { id: owner } = await person(request, "guest");
   const decision = await readBody(request, body);
   store().mustOwn(decision.conversationId, owner);

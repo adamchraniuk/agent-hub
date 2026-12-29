@@ -4,7 +4,7 @@ import { store } from "@/lib/store/db";
 
 export const dynamic = "force-dynamic";
 export const GET = (request: Request) =>
-  respond(async () => {
+  respond(request, async () => {
     const query = new URL(request.url).searchParams;
     const conversation = query.get("conversation");
     // The chat shows the owner's marks. The log of everybody's work is for admins.

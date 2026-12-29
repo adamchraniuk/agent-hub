@@ -1,3 +1,4 @@
+import { say, spoken } from "language";
 import { z } from "zod";
 import { agents } from "../agents/registry";
 import { config } from "../config";
@@ -10,21 +11,21 @@ const TIMEOUT_MS = 20_000;
 const HISTORY = 6;
 const MAX_TEXT = 1500;
 
-const choice = z.strictObject({
+const choiceIn = () => z.strictObject({
   matters: z.array(z.strictObject({
     target: z.enum([...AGENT_IDS, "hub", "unclear", "none"]),
     text: z.string().describe("The words of the last message that belong to this matter, copied exactly. The whole message when there is one matter."),
-    reason: z.string().describe("One short sentence in Polish, shown to the user."),
+    reason: z.string().describe(`One short sentence in ${{ pl: "Polish", en: "English" }[spoken()]}, shown to the user.`),
   })).min(1).max(AGENT_IDS.length + 2),
-  question: z.string().nullable().describe("In Polish. Only for unclear: what to ask the user."),
+  question: z.string().nullable().describe("In the language of the last message. Only for unclear: what to ask the user."),
 });
 
 const system = () => `You decide who answers the user's last message. You never answer it yourself.
 
-${agents.map((a) => `<agent id="${a.id}">\n${a.description}\nExamples: ${a.examples.join(" | ")}\nNot for: ${a.notFor.join(" | ")}\n</agent>`).join("\n")}
+${agents.map((a) => `<agent id="${a.id}">\n${a.description}\nExamples: ${[...a.examples.pl, ...a.examples.en].join(" | ")}\nNot for: ${a.notFor.join(" | ")}\n</agent>`).join("\n")}
 <agent id="hub">
-The manager of these agents. Answers about the team itself: a greeting alone, what services there are, what the team can do, who takes a kind of matter, what is in progress now, what the team did lately. Stops work in progress. Takes "tak", "zrób to" and similar after its own proposal, and a request to pass something between agents.
-Examples: Jakie usługi oferujesz? | Kto się u was zajmuje tłumaczeniem? | Co teraz robicie? | Zatrzymaj projekt działki
+The manager of these agents. Answers about the team itself: a greeting alone, what services there are, what the team can do, who takes a kind of matter, what is in progress now, what the team did lately. Stops work in progress. Takes "tak", "zrób to", "yes" and similar after its own proposal, and a request to pass something between agents.
+Examples: Jakie usługi oferujesz? | Kto się u was zajmuje tłumaczeniem? | Co teraz robicie? | Zatrzymaj projekt działki | What services do you offer? | What are you working on?
 Not for: a request that a specialist can take now, also when it is worded as a question ("Macie papier A4?"), the user's orders, builds, plots or texts
 </agent>
 
@@ -70,13 +71,13 @@ function partFor(agentId: AgentId | "hub", part: string, whole: string): string 
 async function byModel(call: ModelCall, messages: HubMessage[], signal: AbortSignal): Promise<{ decided: Decided; text?: string }[]> {
   const active = activeAgent(messages);
   const whole = textOf(messages.at(-1));
-  const { matters: found, question } = await call({ system: system(), prompt: routerPrompt(messages), schema: choice, signal: AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]) });
+  const { matters: found, question } = await call({ system: system(), prompt: routerPrompt(messages), schema: choiceIn(), signal: AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]) });
   const forAgents = found.flatMap((m, i) => (m.target === "none" || m.target === "unclear" || found.findIndex((o) => o.target === m.target) !== i ? [] : [{ ...m, target: m.target }]));
   const to = (m: (typeof forAgents)[number]) => (m.target === "hub" ? toHub("model", m.reason) : toAgent(m.target, active, "model", m.reason));
   if (forAgents.length > 1) return forAgents.map((m) => ({ decided: to(m), text: partFor(m.target, m.text, whole) }));
   if (forAgents[0]) return [{ decided: to(forAgents[0]) }];
   const { target, reason } = found[0]!;
-  return [{ decided: target === "none" ? { decision: "none", agentId: null, by: "model", reason } : { decision: "clarify", agentId: null, by: "model", reason, question: question?.trim() || "Kto ma się tym zająć?" } }];
+  return [{ decided: target === "none" ? { decision: "none", agentId: null, by: "model", reason } : { decision: "clarify", agentId: null, by: "model", reason, question: question?.trim() || say("Kto ma się tym zająć?", "Who should take it?") } }];
 }
 
 /** The matters in the user's last message, each with the agent that takes it. */
@@ -86,7 +87,7 @@ export async function route(messages: HubMessage[], context: TurnContext, signal
   const fromWords = (by?: RouteDecision["by"]) => {
     const split = matters(textOf(messages.at(-1)));
     const active = activeAgent(messages);
-    return timed(split ? split.map((m) => ({ decided: toAgent(m.agentId, active, by ?? "rule", "Słowa w tej części wiadomości pasują do tego agenta."), text: m.text })) : [{ decided: byWords(messages, by) }]);
+    return timed(split ? split.map((m) => ({ decided: toAgent(m.agentId, active, by ?? "rule", say("Słowa w tej części wiadomości pasują do tego agenta.", "The words in this part of the message fit this agent.")), text: m.text })) : [{ decided: byWords(messages, by) }]);
   };
   const sure = certain(messages, context);
   if (sure) return timed([{ decided: sure }]);

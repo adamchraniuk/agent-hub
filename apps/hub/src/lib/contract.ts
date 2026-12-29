@@ -1,10 +1,13 @@
 import type { AgentGraph, GraphHop } from "agent-graph";
 import type { UIMessage, UIMessageStreamWriter } from "ai";
 import type { Role } from "auth-client";
+import type { Both, Language, Say } from "language";
 
 export const AGENT_IDS = ["northdesk", "pc-builder", "parcel", "writing"] as const;
 export type AgentId = (typeof AGENT_IDS)[number];
-export const AGENT_NAMES: Record<AgentId | "hub", string> = { northdesk: "Zamówienia z hurtowni", "pc-builder": "Składanie komputera", parcel: "Działki", writing: "Tłumaczenie i korekta", hub: "Hub" };
+export const agentNames = (say: Say): Record<AgentId | "hub", string> => ({
+  northdesk: say("Zamówienia z hurtowni", "Office supplies"), "pc-builder": say("Składanie komputera", "PC builder"), parcel: say("Działki", "Plots of land"), writing: say("Tłumaczenie i korekta", "Translation and correction"), hub: "Hub",
+});
 
 export interface RouteDecision {
   /** "self": the message is for the hub itself. "none": for nobody in the team, and the hub says so. */
@@ -161,6 +164,8 @@ export interface RunRecord {
   conversationId: string;
   /** The answer that this task writes. Missing in runs saved before the task log. */
   messageId?: string;
+  /** In which the user reads the hub. The steps and messages of the task are written in it. Missing in runs from before the choice. */
+  language?: Language;
   /** What the page showed when the user wrote. */
   context?: TurnContext;
   /** The task carries the user's decision on a card in an answer that already exists. */
@@ -251,11 +256,11 @@ export interface Turn {
 export interface AgentAdapter {
   id: AgentId;
   url: () => string;
-  /** What it does for the user, in Polish. The hub says it when asked about its services. */
-  offers: string;
+  /** What it does for the user. The hub says it when asked about its services. */
+  offers: Both;
   /** The router reads it. */
   description: string;
-  examples: string[];
+  examples: Both<string[]>;
   notFor: string[];
   status: (who: Acting) => Promise<AgentStatus>;
   run: (turn: Turn) => Promise<void>;

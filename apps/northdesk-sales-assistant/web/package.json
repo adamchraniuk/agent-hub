@@ -12,6 +12,7 @@
     "@ai-sdk/vue": "^4.0.0",
     "agent-graph": "workspace:*",
     "ai": "^7.0.0",
+    "language": "workspace:*",
     "vue": "^3.5.0"
   },
   "devDependencies": {

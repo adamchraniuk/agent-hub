@@ -19,6 +19,7 @@
     "agent-models": "workspace:*",
     "ai": "7",
     "auth-client": "workspace:*",
+    "language": "workspace:*",
     "next": "16.5.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

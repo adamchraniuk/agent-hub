@@ -1,5 +1,7 @@
 "use client";
 
+import type { Say } from "language";
+import { useSay } from "language/react";
 import Link from "next/link";
 import { use, useState } from "react";
 import { api, messageOf, useApi, when } from "@/components/api";
@@ -7,9 +9,10 @@ import { useWho } from "@/components/Who";
 import { SettingsFields, SkillForm, type SkillSettings, type SkillWords } from "@/components/SkillFields";
 import type { SkillVersion, SkillView } from "@/lib/contract";
 
-const uses = ({ used, bad }: SkillVersion) => (used ? `odpowiedzi: ${used}${bad ? `, w tym złych: ${bad}` : ""}` : "jeszcze nieużyta");
+const uses = ({ used, bad }: SkillVersion, say: Say) => (used ? `${say("odpowiedzi", "answers")}: ${used}${bad ? `, ${say("w tym złych", "bad ones")}: ${bad}` : ""}` : say("jeszcze nieużyta", "not used yet"));
 
 export default function SkillPage({ params }: { params: Promise<{ id: string }> }) {
+  const say = useSay();
   const { id } = use(params);
   const url = `/api/skills/${encodeURIComponent(id)}`;
   const { data: skill, error, reload, set } = useApi<SkillView>(url);
@@ -28,25 +31,25 @@ export default function SkillPage({ params }: { params: Promise<{ id: string }> 
   const settings = (next: SkillSettings) => act(() => { set({ ...skill!, ...next }); return api(url, { method: "PATCH", body: next }); });
   return (
     <main className="stack">
-      <p><Link href="/skills">← Skille</Link></p>
+      <p><Link href="/skills">{say("← Skille", "← Skills")}</Link></p>
       {(problem || error) && <p className="problem" role="alert">{problem || error}</p>}
       {skill && (
         <>
-          <h1 className="heading">{skill.name}<span className="flag">v{skill.version}</span>{skill.shared && <span className="flag">dla wszystkich</span>}<span className={`flag ${skill.enabled ? "good" : ""}`}>{skill.enabled ? "włączony" : "wyłączony"}</span></h1>
-          {fixed && <p className="note">Administrator udostępnił ten skill wszystkim, więc tylko on może go zmieniać.</p>}
+          <h1 className="heading">{skill.name}<span className="flag">v{skill.version}</span>{skill.shared && <span className="flag">{say("dla wszystkich", "for everyone")}</span>}<span className={`flag ${skill.enabled ? "good" : ""}`}>{skill.enabled ? say("włączony", "on") : say("wyłączony", "off")}</span></h1>
+          {fixed && <p className="note">{say("Administrator udostępnił ten skill wszystkim, więc tylko on może go zmieniać.", "An admin shared this skill with everyone, so only an admin can change it.")}</p>}
           <div className="skill">
-            {fixed ? <section className="panel"><h2>Treść</h2><p className="quiet">{skill.description}</p><pre>{skill.content}</pre></section> : <SkillForm key={skill.version} noted start={skill} action={`Zapisz jako v${skill.version + 1}`} onSave={publish} />}
+            {fixed ? <section className="panel"><h2>{say("Treść", "Content")}</h2><p className="quiet">{skill.description}</p><pre>{skill.content}</pre></section> : <SkillForm key={skill.version} noted start={skill} action={say(`Zapisz jako v${skill.version + 1}`, `Save as v${skill.version + 1}`)} onSave={publish} />}
             <div className="stack-inner">
-              <section className="panel" aria-label="Ustawienia"><h2>Ustawienia</h2><p className="quiet">Działają od razu i nie tworzą wersji.</p>
+              <section className="panel" aria-label={say("Ustawienia", "Settings")}><h2>{say("Ustawienia", "Settings")}</h2><p className="quiet">{say("Działają od razu i nie tworzą wersji.", "They work at once and make no version.")}</p>
                 <SettingsFields value={{ enabled: skill.enabled, shared: skill.shared, agents: skill.agents }} disabled={busy || fixed} onChange={(next) => void settings(next)} /></section>
-              <section className="panel" aria-label="Historia wersji"><h2>Historia wersji</h2>
+              <section className="panel" aria-label={say("Historia wersji", "History of versions")}><h2>{say("Historia wersji", "History of versions")}</h2>
                 <ol className="timeline versions">{skill.versions.map((v) => (
                   <li key={v.version} className={v.version === skill.version ? "" : "past"}>
-                    <div><strong>v{v.version}{v.version === skill.version && " · obecna"}</strong><small>{when(v.createdAt)}</small></div>
+                    <div><strong>v{v.version}{v.version === skill.version && say(" · obecna", " · current")}</strong><small>{when(v.createdAt)}</small></div>
                     {v.note && <p>{v.note}</p>}
-                    <small>{uses(v)}</small>
-                    <details><summary>Pokaż treść</summary><p className="quiet">{v.name}. {v.description}</p><pre>{v.content}</pre></details>
-                    {!fixed && v.version !== skill.version && <button type="button" disabled={busy} onClick={() => void act(() => publish({ name: v.name, description: v.description, content: v.content, note: `Przywrócona treść v${v.version}` }))}>Przywróć</button>}
+                    <small>{uses(v, say)}</small>
+                    <details><summary>{say("Pokaż treść", "Show the content")}</summary><p className="quiet">{v.name}. {v.description}</p><pre>{v.content}</pre></details>
+                    {!fixed && v.version !== skill.version && <button type="button" disabled={busy} onClick={() => void act(() => publish({ name: v.name, description: v.description, content: v.content, note: say(`Przywrócona treść v${v.version}`, `Restored content of v${v.version}`) }))}>{say("Przywróć", "Restore")}</button>}
                   </li>
                 ))}</ol></section>
             </div>

@@ -79,6 +79,7 @@ h1.heading { margin: .35rem 0; text-transform: none; letter-spacing: 0; color: v
 .facts dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .facts.totals dd { text-align: right; }
 .facts .total { font-size: 1.1rem; font-weight: 700; }
+.account .seg { justify-self: start; margin-bottom: .4rem; }
 .seg { display: inline-flex; }
 .seg button { border-radius: 0; margin-right: -1px; padding: .1rem .5rem; font-size: .78rem; }
 .seg button:first-child { border-radius: 6px 0 0 6px; }

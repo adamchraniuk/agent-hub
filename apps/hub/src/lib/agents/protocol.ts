@@ -1,8 +1,9 @@
+import { say } from "language";
 import { parseJsonEventStream, type UIMessageChunk, uiMessageChunkSchema } from "ai";
 import { z } from "zod";
 import type { AgentGraph } from "agent-graph";
 import type { Acting, AgentAdapter, AgentId, HubData, HubWriter, RunStep, TurnContext } from "../contract";
-import { AGENT_NAMES } from "../contract";
+import { agentNames } from "../contract";
 import { AgentProblem, askAgent, problemFrom, reach } from "../http";
 import { lastData } from "../stream/thread";
 import { writeStatus } from "../stream/write";
@@ -38,14 +39,14 @@ const about = z.object({
   example: z.object({ date: text, steps: z.array(step) }).nullable(),
 });
 export type AgentAbout = z.infer<typeof about>;
-export const aboutAgent = (agent: AgentAdapter, who: Acting, signal?: AbortSignal): Promise<AgentAbout> => askAgent(`${agent.url()}/api/agent`, AGENT_NAMES[agent.id], about, { signal, headers: who.headers });
+export const aboutAgent = (agent: AgentAdapter, who: Acting, signal?: AbortSignal): Promise<AgentAbout> => askAgent(`${agent.url()}/api/agent`, agentNames(say)[agent.id], about, { signal, headers: who.headers });
 
 /** Passes on the agent's answer as it comes. Returns the errors that the agent reported in it. */
 async function passOn(body: ReadableStream<Uint8Array>, name: string, writer: HubWriter, note: (step: RunStep) => void): Promise<string[]> {
   const failed: string[] = [];
   let status = "";
   const chunks = parseJsonEventStream({ stream: body, schema: uiMessageChunkSchema }) as unknown as AsyncIterable<{ success: true; value: UIMessageChunk } | { success: false }>;
-  const unknown = () => new AgentProblem(`Agent „${name}” odpowiedział w nieznanym formacie. Mógł się zmienić od czasu, gdy powstał hub.`);
+  const unknown = () => new AgentProblem(say(`Agent „${name}” odpowiedział w nieznanym formacie. Mógł się zmienić od czasu, gdy powstał hub.`, `The agent “${name}” answered in an unknown format. It may have changed since the hub was made.`));
   for await (const parsed of chunks) {
     if (!parsed.success) throw unknown();
     const chunk = parsed.value;
@@ -58,7 +59,7 @@ async function passOn(body: ReadableStream<Uint8Array>, name: string, writer: Hu
       const done = step.safeParse(chunk.data);
       if (!done.success) throw unknown();
       note(done.data);
-      if (status) writeStatus(writer, `${status} Ostatni krok: ${done.data.title}.`);
+      if (status) writeStatus(writer, say(`${status} Ostatni krok: ${done.data.title}.`, `${status} Last step: ${done.data.title}.`));
     } else if (chunk.type.startsWith("data-")) {
       const { type, id, data } = chunk as { type: `data-${Card}`; id?: string; data: unknown };
       const card = CARDS[type.slice("data-".length) as Card]?.safeParse(data);
@@ -78,7 +79,6 @@ interface Local extends Omit<AgentAdapter, "status" | "run"> {
 
 /** An agent that speaks the common protocol: `GET /api/agent` and `POST /api/agent/chat`. */
 export function localAgent({ card, selected, ...own }: Local): AgentAdapter {
-  const name = AGENT_NAMES[own.id];
   const agent: AgentAdapter = {
     ...own,
     async status(who) {
@@ -86,14 +86,15 @@ export function localAgent({ card, selected, ...own }: Local): AgentAdapter {
       return { up: true, modelReady: model.ready, skills, model: model.name, message: model.message || undefined };
     },
     async run({ thread, text, context, skills, who, writer, step, signal }) {
+      const name = agentNames(say)[own.id];
       const response = await reach(`${own.url()}/api/agent/chat`, name, {
         method: "POST", headers: { ...who.headers, "Content-Type": "application/json" }, body: JSON.stringify({ text, last: lastData(thread, card) ?? null, selected: selected?.(context), ...(skills.length && { skills }) }), signal,
       });
-      if (response.status === 404) throw new AgentProblem(`Agent „${name}” działa w starej wersji, bez czatu dla huba. Zaktualizuj go i uruchom ponownie.`);
+      if (response.status === 404) throw new AgentProblem(say(`Agent „${name}” działa w starej wersji, bez czatu dla huba. Zaktualizuj go i uruchom ponownie.`, `The agent “${name}” runs in an old version, without a chat for the hub. Update it and start it again.`));
       if (!response.ok || !response.body) throw await problemFrom(response, name);
       const failed = await passOn(response.body, name, writer, step).catch((error) => {
         if (signal.aborted || error instanceof AgentProblem) throw error;
-        throw new AgentProblem(`Agent „${name}” przerwał odpowiedź w połowie. Spróbuj ponownie.`, { cause: error });
+        throw new AgentProblem(say(`Agent „${name}” przerwał odpowiedź w połowie. Spróbuj ponownie.`, `The agent “${name}” broke off in the middle of the answer. Try again.`), { cause: error });
       });
       if (failed.length) throw new AgentProblem(failed.join(" "));
     },

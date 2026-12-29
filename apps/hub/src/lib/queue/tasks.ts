@@ -1,5 +1,6 @@
 import { generateId } from "ai";
 import { Queue } from "bullmq";
+import { say, spoken } from "language";
 import type { Redis } from "ioredis";
 import type { AgentId, RunRecord, TalkEvent, TurnContext } from "../contract";
 import { Conflict, NotFound, Unavailable } from "../respond";
@@ -8,7 +9,7 @@ import { textOf, untilQuestion } from "../stream/thread";
 import { RunLog } from "./log";
 import { ALIVE, CANCEL, connect, DAY, DESK, QUEUE } from "./redis";
 import { settle } from "./settle";
-import { watch, WORKER_DOWN } from "./watch";
+import { watch, workerDown } from "./watch";
 
 export interface TaskData {
   runId: string;
@@ -16,7 +17,7 @@ export interface TaskData {
 
 const TITLE = 80;
 const CONNECT_MS = 1500;
-const NO_REDIS = "Kolejka zadań nie działa. Uruchom hub poleceniem „bun run start”.";
+const noRedis = () => say("Kolejka zadań nie działa. Uruchom hub poleceniem „bun run start”.", "The queue of tasks is not running. Start the hub with “bun run start”.");
 
 /** Hands tasks over to the worker, follows them and stops them. */
 export class Tasks {
@@ -33,8 +34,8 @@ export class Tasks {
 
   private async ready(): Promise<void> {
     for (let left = CONNECT_MS; this.redis.status !== "ready" && left > 0; left -= 50) await new Promise((done) => setTimeout(done, 50));
-    const alive = await this.redis.exists(ALIVE).catch(() => { throw new Unavailable(NO_REDIS); });
-    if (!alive) throw new Unavailable(WORKER_DOWN);
+    const alive = await this.redis.exists(ALIVE).catch(() => { throw new Unavailable(noRedis()); });
+    if (!alive) throw new Unavailable(workerDown());
   }
 
   /** A task may be queued again: for its agent, once the hub has chosen one, and after it waited for that agent. */
@@ -52,15 +53,15 @@ export class Tasks {
     try {
       await this.enqueue(run);
     } catch {
-      await settle(this.store, this.log, run, "interrupted").catch(() => this.store.saveRun({ ...run, status: "error", error: NO_REDIS }));
-      throw new Unavailable(NO_REDIS);
+      await settle(this.store, this.log, run, "interrupted").catch(() => this.store.saveRun({ ...run, status: "error", error: noRedis() }));
+      throw new Unavailable(noRedis());
     }
     await this.log.changed(run.conversationId);
     return run.id;
   }
 
   private create(rest: Pick<RunRecord, "conversationId" | "messageId"> & Partial<RunRecord>): RunRecord {
-    return { id: generateId(), agentId: "hub", route: null, status: "queued", startedAt: new Date().toISOString(), ms: 0, steps: [], ...rest };
+    return { id: generateId(), agentId: "hub", route: null, status: "queued", startedAt: new Date().toISOString(), ms: 0, steps: [], language: spoken(), ...rest };
   }
 
   async ask({ id, text, context, owner }: { id: string; text: string; context: TurnContext; owner: string }): Promise<string> {
@@ -73,8 +74,8 @@ export class Tasks {
   async decide({ conversationId, messageId, approvalId, approved }: { conversationId: string; messageId: string; approvalId: string; approved: boolean }): Promise<string> {
     await this.ready();
     const agentId = this.store.message(conversationId, messageId)?.metadata?.agentId;
-    if (!agentId || agentId === "hub") throw new NotFound("Nie ma takiej karty.");
-    const run = this.create({ conversationId, messageId, agentId, decides: true, request: approved ? "Potwierdzenie na karcie" : "Odmowa na karcie", route: { decision: "stay", agentId, by: "rule", reason: "Odpowiedź na kartę tego agenta.", ms: 0 } });
+    if (!agentId || agentId === "hub") throw new NotFound(say("Nie ma takiej karty.", "There is no such card."));
+    const run = this.create({ conversationId, messageId, agentId, decides: true, request: approved ? say("Potwierdzenie na karcie", "Confirmed on the card") : say("Odmowa na karcie", "Refused on the card"), route: { decision: "stay", agentId, by: "rule", reason: say("Odpowiedź na kartę tego agenta.", "An answer to the card of this agent."), ms: 0 } });
     this.store.decide(run, approvalId, approved);
     return this.start(run);
   }
@@ -82,15 +83,15 @@ export class Tasks {
   /** Writes an answer again: with the same agent, or with the one that the user chose. */
   async again(runId: string, chosen?: AgentId): Promise<string> {
     const old = this.store.run(runId);
-    if (!old?.messageId) throw new NotFound("Tej odpowiedzi nie da się powtórzyć. Wyślij wiadomość jeszcze raz.");
+    if (!old?.messageId) throw new NotFound(say("Tej odpowiedzi nie da się powtórzyć. Wyślij wiadomość jeszcze raz.", "This answer cannot be repeated. Send the message once more."));
     await this.ready();
     const message = this.store.message(old.conversationId, old.messageId);
     const question = untilQuestion(this.store.messages(old.conversationId) ?? [], old.messageId).at(-1);
-    if (!message || !question) throw new Conflict("Tej odpowiedzi już nie ma.");
+    if (!message || !question) throw new Conflict(say("Tej odpowiedzi już nie ma.", "This answer no longer exists."));
     const agentId = chosen ?? (old.agentId === "hub" ? undefined : old.agentId);
     const run = this.create({
       conversationId: old.conversationId, messageId: old.messageId, context: old.context, request: message.metadata?.asked ?? textOf(question),
-      ...(agentId && { agentId, route: { decision: agentId === old.agentId ? "stay" as const : "handoff" as const, agentId, by: "rule" as const, reason: chosen ? "Agent wybrany ręcznie." : "Powtórzone na Twoją prośbę.", ms: 0 } }),
+      ...(agentId && { agentId, route: { decision: agentId === old.agentId ? "stay" as const : "handoff" as const, agentId, by: "rule" as const, reason: chosen ? say("Agent wybrany ręcznie.", "Agent chosen by hand.") : say("Powtórzone na Twoją prośbę.", "Repeated at your request."), ms: 0 } }),
     });
     this.store.again(run);
     return this.start(run);
@@ -114,7 +115,7 @@ export class Tasks {
     return true;
   }
   private async halt(run: RunRecord): Promise<void> {
-    if (!(await this.drop(run))) await this.redis.publish(CANCEL, run.id).catch(() => { throw new Unavailable(NO_REDIS); });
+    if (!(await this.drop(run))) await this.redis.publish(CANCEL, run.id).catch(() => { throw new Unavailable(noRedis()); });
   }
   async stop(runId: string): Promise<boolean> {
     const run = this.store.active().find((r) => r.id === runId);

@@ -1,3 +1,4 @@
+import { say } from "language";
 import type { AgentAbout } from "../agents/protocol";
 import { type AgentGraph, hops, linked } from "agent-graph";
 import type { AgentId, GraphSource, GraphStep, GraphView, RunRecord, RunStep } from "../contract";
@@ -18,13 +19,13 @@ export function runGraph(store: HubStore, id: "hub" | Exclude<AgentId, "northdes
   const listed = runs.slice(0, RUNS);
   const asked = runs.find((r) => `run:${r.id}` === wanted);
   if (asked && !listed.includes(asked)) listed.push(asked);
-  const item = (r: RunRecord) => ({ value: `run:${r.id}`, label: titles.get(r.conversationId) ?? "Rozmowa", at: r.startedAt });
+  const item = (r: RunRecord) => ({ value: `run:${r.id}`, label: titles.get(r.conversationId) ?? say("Rozmowa", "Conversation"), at: r.startedAt });
   const sources: GraphSource[] = [
-    ...(listed.length ? [{ group: "Twoje przebiegi", items: listed.map(item) }] : []),
-    ...(example ? [{ group: "Przykład", items: [{ value: EXAMPLE, label: "Prawdziwy przebieg z projektu", at: example.date }] }] : []),
+    ...(listed.length ? [{ group: say("Twoje przebiegi", "Your runs"), items: listed.map(item) }] : []),
+    ...(example ? [{ group: say("Przykład", "Example"), items: [{ value: EXAMPLE, label: say("Prawdziwy przebieg z projektu", "A real run from the project"), at: example.date }] }] : []),
   ];
   const run = asked ?? (example && wanted === EXAMPLE ? undefined : listed[0]);
   if (run) return { graph, sources, source: `run:${run.id}`, steps: (id === "hub" ? hubSteps(run) : run.steps).map((s) => toGraphStep(graph, s)) };
   if (example) return { graph, sources, source: EXAMPLE, steps: example.steps.map((s) => toGraphStep(graph, s)) };
-  return { graph, sources, source: "", steps: [], note: "Nie ma jeszcze przebiegu. Napisz coś w czacie, a tu odtworzysz jego kroki." };
+  return { graph, sources, source: "", steps: [], note: say("Nie ma jeszcze przebiegu. Napisz coś w czacie, a tu odtworzysz jego kroki.", "There is no run yet. Write something in the chat, and you can replay its steps here.") };
 }

@@ -1,3 +1,5 @@
+import { languageOf, say } from "language";
+import { inLanguage } from "language/server";
 import { z } from "zod";
 import { AgentProblem } from "./http";
 
@@ -13,21 +15,22 @@ const MAX_BODY = 4_000_000;
 
 /** A JSON content type forces a preflight, so another website cannot post to the local app. */
 export async function readBody<T>(request: Request, schema: z.ZodType<T>): Promise<T> {
-  if (!request.headers.get("content-type")?.startsWith("application/json")) throw new BadRequest("Oczekiwano application/json.");
-  if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY) throw new BadRequest("Zapytanie jest za duże.");
+  if (!request.headers.get("content-type")?.startsWith("application/json")) throw new BadRequest(say("Oczekiwano application/json.", "Expected application/json."));
+  if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY) throw new BadRequest(say("Zapytanie jest za duże.", "The request is too big."));
   const parsed = schema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) throw new BadRequest(parsed.error.issues[0]?.code === "invalid_type" ? "Nieprawidłowe dane." : (parsed.error.issues[0]?.message ?? "Nieprawidłowe dane."));
+  if (!parsed.success) throw new BadRequest(parsed.error.issues[0]?.code === "invalid_type" ? say("Nieprawidłowe dane.", "Invalid data.") : (parsed.error.issues[0]?.message ?? say("Nieprawidłowe dane.", "Invalid data.")));
   return parsed.data;
 }
 
 const STATUS: [new (...args: never[]) => Error, number][] = [[BadRequest, 400], [NotSignedIn, 401], [Forbidden, 403], [NotFound, 404], [Conflict, 409], [Unavailable, 503], [AgentProblem, 502]];
-export async function respond(work: () => Promise<Response | object> | Response | object): Promise<Response> {
+/** Answers in the language of the person who asks. */
+export const respond = (request: Pick<Request, "headers">, work: () => Promise<Response | object> | Response | object): Promise<Response> => inLanguage(languageOf(request.headers), async () => {
   try {
     const result = await work();
     return result instanceof Response ? result : Response.json(result, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     const status = STATUS.find(([type]) => error instanceof type)?.[1];
     if (!status) console.error("Request failed:", error);
-    return Response.json({ error: status ? (error as Error).message : "Coś poszło nie tak. Spróbuj ponownie." }, { status: status ?? 500 });
+    return Response.json({ error: status ? (error as Error).message : say("Coś poszło nie tak. Spróbuj ponownie.", "Something went wrong. Try again.") }, { status: status ?? 500 });
   }
-}
+});
