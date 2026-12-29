@@ -64,7 +64,7 @@ The [login of the whole system](../auth) knows who asks. Without it the API answ
 | Chat in this panel | | yes | yes |
 | Back office, Quality, Scenarios, Flow | | | yes |
 
-This is a local demo: do not put it on the internet as it is.
+The API listens only on this computer (`127.0.0.1`) and answers only the panel and local programs such as the hub; other hosts and websites get 403. To run it on another machine, set `API_HOST`, `ALLOWED_HOSTS` and `ALLOWED_ORIGINS`, see [.env.example](.env.example). Do not put it on the internet as it is.
 
 ## Test
 
