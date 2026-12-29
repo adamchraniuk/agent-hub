@@ -11,8 +11,15 @@ const TIMEOUT_MS = 5000;
 /** Well above the 1000 people at once for whom the system is planned. */
 const MAX_REMEMBERED = 10_000;
 
+/** Next.js puts a copy of this file into each of its bundles, so "instanceof" has to know the errors of another copy by name. */
+const named = (error: unknown, names: string[]) => error instanceof Error && names.includes(error.name);
+
 /** Why a request goes no further, with the status for the answer. */
 export class AccessRefused extends Error {
+  override name = "AccessRefused";
+  static [Symbol.hasInstance](error: unknown): boolean {
+    return named(error, ["AccessRefused", "AuthUnavailable"]);
+  }
   constructor(readonly status: 401 | 403 | 503, message: string, options?: ErrorOptions) {
     super(message, options);
   }
@@ -20,6 +27,10 @@ export class AccessRefused extends Error {
 
 /** The login service does not answer, so nobody can be let in or turned away. */
 export class AuthUnavailable extends AccessRefused {
+  override name = "AuthUnavailable";
+  static override [Symbol.hasInstance](error: unknown): boolean {
+    return named(error, ["AuthUnavailable"]);
+  }
   constructor(options?: ErrorOptions) {
     super(503, "Logowanie teraz nie działa. Spróbuj za chwilę.", options);
   }

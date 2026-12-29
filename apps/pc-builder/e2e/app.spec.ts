@@ -158,3 +158,12 @@ test("the quality page shows the charts and all results", async ({ page }) => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   }
 });
+
+test("somebody without a session is sent to the login, and the API says why it refuses", async ({ playwright, baseURL }) => {
+  const visitor = await playwright.request.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
+  const page = await visitor.get("/", { maxRedirects: 0 });
+  expect([page.status(), page.headers().location]).toEqual([307, expect.stringContaining("/login?to=")]);
+  const state = await visitor.get("/api/state");
+  expect([state.status(), await state.json()]).toEqual([401, { error: "Zaloguj się albo odśwież stronę." }]);
+  await visitor.dispose();
+});

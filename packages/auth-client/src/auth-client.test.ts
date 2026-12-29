@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { AuthUnavailable, createAuth } from "./index";
+import { AccessRefused, AuthUnavailable, createAuth } from "./index";
 import { startTestAuth, type TestAuth } from "./testing";
 
 let service: TestAuth;
@@ -59,4 +59,15 @@ test("pages move to the host that has the cookie", () => {
   expect(client.canonical("http://localhost:3040/skills?a=1")).toBe("http://127.0.0.1:3040/skills?a=1");
   expect(client.canonical("http://127.0.0.1:3040/")).toBeNull();
   expect(client.loginUrl("http://127.0.0.1:3040/skills")).toBe(`${service.url}/login?to=http%3A%2F%2F127.0.0.1%3A3040%2Fskills`);
+});
+
+test("a refusal is known also when it comes from another copy of this code", async () => {
+  const path = "./auth.ts?copy";
+  const other = (await import(path)) as typeof import("./auth");
+  expect(other.AccessRefused).not.toBe(AccessRefused);
+  const refused = await other.createAuth({ url: service.url }).require(new Headers(), "user").catch((error: unknown) => error);
+  expect(refused instanceof AccessRefused).toBe(true);
+  expect(refused instanceof AuthUnavailable).toBe(false);
+  expect(new other.AuthUnavailable() instanceof AuthUnavailable).toBe(true);
+  expect(new Error("x") instanceof AccessRefused).toBe(false);
 });
