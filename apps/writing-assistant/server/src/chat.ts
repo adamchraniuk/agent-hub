@@ -1,5 +1,6 @@
 import { createUIMessageStream, createUIMessageStreamResponse, generateId, type LanguageModel, type UIMessage } from "ai";
 import { type Both, inSpoken, say } from "language";
+import { inLanguage } from "language/server";
 import { z } from "zod";
 import { applyChanges } from "../../shared/changes.ts";
 import { type CheckWarning, type Language, MAX_TEXT_LENGTH } from "../../shared/types.ts";
@@ -61,10 +62,11 @@ export async function chatResponse(request: Request, model: LanguageModel, own: 
     onError: shown,
     async execute({ writer }) {
       const status = (text: string) => writer.write({ type: "data-status", data: { text }, transient: true });
-      const reply = (text: string) => {
+      /** The answer is in the language of the message, the statuses and cards in that of the screen. */
+      const reply = (text: () => string) => {
         const id = generateId();
         writer.write({ type: "text-start", id });
-        writer.write({ type: "text-delta", id, delta: text });
+        writer.write({ type: "text-delta", id, delta: inLanguage(command.language, text) });
         writer.write({ type: "text-end", id });
       };
       const timed = async <T>(title: string, detail: string, path: string[], work: Promise<T>): Promise<T> => {
@@ -76,18 +78,18 @@ export async function chatResponse(request: Request, model: LanguageModel, own: 
 
       status(say("Sprawdzam, co zrobić z tekstem.", "Checking what to do with the text."));
       const command = await timed(say("Model znajduje polecenie", "The model finds the request"), say("Tekst wycina kod, więc nie zmieni się w nim ani litera.", "Code cuts out the text, so not a letter of it changes."), ["hub", "chat", "readCommand", "model", "readCommand", "chat"], readCommand(model, message, last?.result, signal));
-      if (command.action === "other") return reply(say("Umiem przetłumaczyć tekst między polskim a angielskim oraz poprawić błędy. Napisz „Przetłumacz:” albo „Popraw:” i wklej tekst.", "I can translate a text between Polish and English and correct mistakes. Write “Translate:” or “Correct:” and paste the text."));
-      if (!command.text) return reply(command.action === "translate" ? say("Wklej tekst, który mam przetłumaczyć.", "Paste the text that I should translate.") : say("Wklej tekst, który mam poprawić.", "Paste the text that I should correct."));
-      if (command.text.length > MAX_TEXT_LENGTH) return reply(say(`Tekst może mieć najwyżej ${MAX_TEXT_LENGTH} znaków. Podziel go na części.`, `The text can have at most ${MAX_TEXT_LENGTH} characters. Divide it into parts.`));
+      if (command.action === "other") return reply(() => say("Umiem przetłumaczyć tekst między polskim a angielskim oraz poprawić błędy. Napisz „Przetłumacz:” albo „Popraw:” i wklej tekst.", "I can translate a text between Polish and English and correct mistakes. Write “Translate:” or “Correct:” and paste the text."));
+      if (!command.text) return reply(() => command.action === "translate" ? say("Wklej tekst, który mam przetłumaczyć.", "Paste the text that I should translate.") : say("Wklej tekst, który mam poprawić.", "Paste the text that I should correct."));
+      if (command.text.length > MAX_TEXT_LENGTH) return reply(() => say(`Tekst może mieć najwyżej ${MAX_TEXT_LENGTH} znaków. Podziel go na części.`, `The text can have at most ${MAX_TEXT_LENGTH} characters. Divide it into parts.`));
       const request = { text: command.text };
-      const other = () => reply(say("Obsługuję tylko teksty po polsku i po angielsku.", "I work only with texts in Polish and English."));
+      const other = () => reply(() => say("Obsługuję tylko teksty po polsku i po angielsku.", "I work only with texts in Polish and English."));
 
       if (command.action === "translate") {
         status(say("Tłumaczę.", "Translating."));
         const done = await timed(say("Tłumaczenie", "Translation"), say("Kod sprawdza, czy nic nie zginęło.", "Code checks that nothing was lost."), ["chat", "translate", "rules", "translate", "model", "translate", "checks", "translate", "chat", "hub"], translate({ model, rules, request: { ...request, target: command.target }, notesIn: command.language, timeoutMs, signal }));
         if (done.status !== "translated") return other();
         writer.write({ type: "data-text", data: { title: inSpoken(TRANSLATED[done.targetLanguage]), result: done.translation, changes: [], notes: written(done.notes), warnings: inWords(done.warnings) } });
-        return reply(done.warnings.length ? say("Przetłumaczyłem, ale w wyniku czegoś brakuje. Sprawdź uwagi na karcie.", "The translation is ready, but something is missing from it. See the remarks on the card.") : say("Gotowe.", "Done."));
+        return reply(() => done.warnings.length ? say("Przetłumaczyłem, ale w wyniku czegoś brakuje. Sprawdź uwagi na karcie.", "The translation is ready, but something is missing from it. See the remarks on the card.") : say("Gotowe.", "Done."));
       }
 
       status(say("Poprawiam i zapisuję powód każdej zmiany.", "Correcting and noting the reason for each change."));
@@ -98,7 +100,7 @@ export async function chatResponse(request: Request, model: LanguageModel, own: 
         title: say("Poprawiony tekst", "Corrected text"), result: applyChanges(command.text, kept), notes: written(done.notes), warnings: [],
         changes: done.changes.map(({ before, after, reason, warnings }) => ({ before, after, reason, blocked: warnings.length ? say(`Pominięta, bo zniknęłoby: ${inWords(warnings).join(", ")}`, `Left out, because this would be lost: ${inWords(warnings).join(", ")}`) : "" })),
       } });
-      reply(kept.length ? say(`Poprawki: ${kept.length}.`, `Corrections: ${kept.length}.`) : say("Nie znalazłem błędów.", "I found no mistakes."));
+      reply(() => kept.length ? say(`Poprawki: ${kept.length}.`, `Corrections: ${kept.length}.`) : say("Nie znalazłem błędów.", "I found no mistakes."));
     },
   });
   return createUIMessageStreamResponse({ stream });

@@ -96,7 +96,7 @@ test("with English chosen, steps, cards and replies are in English", async () =>
   expect(corrected.card).toMatchObject({ title: "Corrected text", result: "A secret plan for 2027" });
   expect(corrected.card.changes[1].blocked).toBe("Left out, because this would be lost: number “2027”");
   expect(corrected.text).toBe("Corrections: 1.");
-  for (const [answer, text] of [[command({ action: "other" }), "Write a poem"], [command({ instruction: "Translate" }), "Translate"], [command({ action: "correct", instruction: "Correct" }), "Correct"]] as const) {
+  for (const [answer, text] of [[command({ language: "en", action: "other" }), "Write a poem"], [command({ language: "en", instruction: "Translate" }), "Translate"], [command({ language: "en", action: "correct", instruction: "Correct" }), "Correct"]] as const) {
     const done = await say([answer], text, null, ENGLISH);
     expect(done.text).not.toBe("");
     expect(done.text).not.toMatch(POLISH);
@@ -111,6 +111,8 @@ test("the model explains in the language of the request, not of the screen or of
   };
   expect(await explains("en", "Correct the mistakes: Wczoraj poszłem", LOCAL)).toBe("English");
   expect(await explains("pl", "Popraw: I has a cat", ENGLISH)).toBe("Polish");
+  const polish = await say([command({ instruction: "Przetłumacz" })], "Przetłumacz", null, ENGLISH);
+  expect([polish.text, polish.steps]).toEqual(["Wklej tekst, który mam przetłumaczyć.", ["The model finds the request"]]);
 });
 
 test("an English request is cut off like a Polish one", () => {

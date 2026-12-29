@@ -1,13 +1,17 @@
 import { isDeepStrictEqual } from "node:util";
 import { createUIMessageStream, generateId, type InferUIMessageChunk, type UIMessage } from "ai";
+import { say, spoken } from "language";
+import { inLanguage } from "language/server";
 import { z } from "zod";
 import { hubSkills, withHubSkills } from "../agent/hubSkills";
 import { ModelFailure } from "../agent/model";
+import { buildKey, buildName } from "../buildNames";
 import { type Note, type Step, throughHub } from "../flow/trace";
 import { zl } from "../rules";
 import { shownError } from "../server/respond";
 import { command, loadCatalog, type Proposals, propose, revise, understand } from "../server/service";
 import { loadSkills } from "../skills";
+import { languageOfText } from "../textLanguage";
 import { KINDS } from "../types";
 import { type ChatCards, type ChatState, chatState, inWords, withCards } from "./cards";
 
@@ -33,10 +37,11 @@ export function chatTurn({ text, last, selected, skills: fromHub }: z.infer<type
       const [catalog, skills] = [await loadCatalog(), await loadSkills()];
       const status = (words: string) => writer.write({ type: "data-status", data: { text: words }, transient: true });
       const live: Note = (step) => writer.write({ type: "data-step", data: throughHub(step), transient: true });
-      const say = (words: string) => {
+      /** The answer is in the language of the message, the statuses and cards in that of the screen. */
+      const tell = (words: () => string) => {
         const id = generateId();
         writer.write({ type: "text-start", id });
-        writer.write({ type: "text-delta", id, delta: words });
+        writer.write({ type: "text-delta", id, delta: inLanguage(language, words) });
         writer.write({ type: "text-end", id });
       };
       const show = (state: ChatState): ChatCards => {
@@ -47,53 +52,57 @@ export function chatTurn({ text, last, selected, skills: fromHub }: z.infer<type
       const totals = (data: ChatCards) => data.cards.map((c) => `**${c.name}**: ${c.total}`).join(", ");
       const tooLittle = (known: ChatState, { shortage }: Extract<Proposals, { shortage: unknown }>) => {
         show({ ...known, proposals: undefined, shortage, lost: [], question: null });
-        say(`Budżet jest za mały. Najtańszy pasujący zestaw kosztuje ${zl(shortage.price)}, czyli brakuje ${zl(shortage.missing)}. Podaj wyższą kwotę albo zmień wymagania.`);
+        tell(() => say(`Budżet jest za mały. Najtańszy pasujący zestaw kosztuje ${zl(shortage.price)}, czyli brakuje ${zl(shortage.missing)}. Podaj wyższą kwotę albo zmień wymagania.`, `The budget is too small. The cheapest build that works costs ${zl(shortage.price)}, so ${zl(shortage.missing)} is missing. Give a higher amount or change the requirements.`));
       };
 
-      const chosen = last?.proposals?.find((p) => p.name === (selected ?? last.chosen)) ?? last?.proposals?.[0];
+      const called = (name: string | null | undefined) => (name ? last?.proposals?.find((p) => buildKey(p.name) === buildKey(name)) : undefined);
+      const only = (data: ChatCards, name: string) => totals({ ...data, cards: data.cards.filter((c) => buildKey(c.name) === buildKey(name)) });
+      const language = languageOfText(text) ?? languageOfText(last?.text ?? "") ?? spoken();
+
+      const chosen = called(selected ?? last?.chosen) ?? last?.proposals?.[0];
       let words = text;
       let amount: number | null = null;
       if (last) {
-        status("Sprawdzam, czego dotyczy wiadomość.");
-        const names = last.proposals?.map((p) => p.name) ?? [];
-        const asked = await command({ shown: inWords(withCards(catalog, skills, last), chosen?.name), builds: names }, text, signal, live);
-        if (asked.action === "question") return say(asked.answer);
+        status(say("Sprawdzam, czego dotyczy wiadomość.", "Checking what the message is about."));
+        const names = last.proposals?.map((p) => buildName(p.name)) ?? [];
+        const asked = await command({ shown: inWords(withCards(catalog, skills, last), chosen && buildName(chosen.name)), builds: names }, text, signal, live);
+        if (asked.action === "question") return tell(() => asked.answer);
         amount = asked.budget;
 
-        const target = last.proposals?.find((p) => p.name === asked.build) ?? chosen;
+        const target = called(asked.build) ?? chosen;
         if (asked.action === "choose" && target && last.proposals) {
           const data = show({ ...last, chosen: target.name });
-          return say(`Wybrany: ${totals({ ...data, cards: data.cards.filter((c) => c.name === target.name) })}. Zmiany będą dotyczyć tego zestawu. Zakupów nie robię, lista części jest na karcie.`);
+          return tell(() => `${say("Wybrany", "Chosen")}: ${only(data, target.name)}. ${say("Zmiany będą dotyczyć tego zestawu. Zakupów nie robię, lista części jest na karcie.", "Changes will apply to this build. I do not buy anything, the list of parts is on the card.")}`);
         }
         if (asked.action === "change" && target) {
-          status(`Poprawiam zestaw „${target.name}”. To trwa zwykle od 20 do 90 sekund.`);
+          status(say(`Poprawiam zestaw „${target.name}”. To trwa zwykle od 20 do 90 sekund.`, `Correcting the build “${buildName(target.name)}”. This usually takes 20 to 90 seconds.`));
           const needs = { ...last.needs, ...(amount !== null && { budget: amount }) };
-          const answer = await revise(needs, last.fixed, {}, target.build, target.name, text.slice(0, MAX_REQUEST), signal, live);
+          const answer = await revise(needs, last.fixed, {}, target.build, target.name, text.slice(0, MAX_REQUEST), signal, live, language);
           if ("shortage" in answer) return tooLittle({ ...last, needs }, answer);
           const changed = answer.proposals[0];
-          if (!changed) throw new ModelFailure("Agent nie zwrócił poprawionego zestawu.");
+          if (!changed) throw new ModelFailure(say("Agent nie zwrócił poprawionego zestawu.", "The agent did not return a corrected build."));
           const data = show({ ...last, needs, chosen: target.name, proposals: last.proposals!.map((p) => (p === target ? { ...changed, name: target.name, reasons: changed.reasons as Record<string, string> } : p)), lost: [], question: null });
           const same = KINDS.every((kind) => isDeepStrictEqual(changed.build[kind], target.build[kind]));
-          return say(`${same ? "Agent nie zmienił żadnej części." : "Zmieniłem jeden zestaw."} ${totals({ ...data, cards: data.cards.filter((c) => c.name === target.name) })}. ${changed.summary}`);
+          return tell(() => `${same ? say("Agent nie zmienił żadnej części.", "The agent changed no part.") : say("Zmieniłem jeden zestaw.", "I changed one build.")} ${only(data, target.name)}. ${changed.summary}`);
         }
         // After a missing budget or one that was too small, the new message completes the earlier description.
         if (asked.action === "change" || asked.action === "choose") words = `${last.text}\n${text}`.slice(-MAX_TEXT);
       }
 
-      status("Odczytuję, czego potrzebujesz.");
+      status(say("Odczytuję, czego potrzebujesz.", "Reading what you need."));
       const read = await understand(words.slice(-MAX_TEXT), signal, live);
       const needs = { ...read.needs, ...(amount !== null && { budget: amount }) };
       const known: ChatState = { text: words, needs, fixed: read.owned, lost: [], question: read.question };
       if (needs.budget === null) {
-        const question = read.question ?? "Ile możesz wydać?";
+        const question = read.question ?? inLanguage(language, () => say("Ile możesz wydać?", "How much can you spend?"));
         show({ ...known, question });
-        return say(question);
+        return tell(() => question);
       }
-      status("Układam dwa zestawy i sprawdzam, czy części do siebie pasują. To trwa zwykle od 20 do 90 sekund.");
-      const answer = await propose(needs, read.owned, {}, signal, live);
+      status(say("Układam dwa zestawy i sprawdzam, czy części do siebie pasują. To trwa zwykle od 20 do 90 sekund.", "Putting together two builds and checking that the parts fit. This usually takes 20 to 90 seconds."));
+      const answer = await propose(needs, read.owned, {}, signal, live, language);
       if ("shortage" in answer) return tooLittle(known, answer);
       const data = show({ ...known, proposals: answer.proposals.map((p) => ({ ...p, reasons: p.reasons as Record<string, string> })), lost: answer.lost });
-      say(`Gotowe. ${totals(data)}. Wybierz zestaw na karcie i napisz, co w nim zmienić.${answer.lost.length ? ` Nie powstał: ${answer.lost.join(", ")}.` : ""}`);
+      tell(() => `${say("Gotowe", "Done")}. ${totals(data)}. ${say("Wybierz zestaw na karcie i napisz, co w nim zmienić.", "Choose a build on the card and write what to change in it.")}${answer.lost.length ? ` ${say("Nie powstał", "Not made")}: ${answer.lost.map(buildName).join(", ")}.` : ""}`);
     }),
   });
 }

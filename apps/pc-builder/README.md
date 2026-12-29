@@ -1,6 +1,6 @@
 # pc-builder
 
-An agent that helps a private person choose the parts of a desktop computer. You write in plain Polish what the computer is for and how much you can spend. You get two complete builds, the reasons, and a check that the parts fit together.
+An agent that helps a private person choose the parts of a desktop computer. You write in plain Polish or English what the computer is for and how much you can spend. You get two complete builds, the reasons, and a check that the parts fit together.
 
 This is a proof of concept that runs on your own computer.
 
@@ -18,7 +18,7 @@ This is a proof of concept that runs on your own computer.
 |---|---|
 | ![Architecture](docs/images/architecture.png) | ![Quality](docs/images/quality.png) |
 
-Latest evaluation: [15 descriptions on Claude Haiku](evals/results.md), one run each. It checks rules and budget, not whether an expert would choose the same parts.
+Latest evaluation: [16 descriptions on Claude Haiku](evals/results.md), one run each. It checks rules and budget, not whether an expert would choose the same parts.
 
 ## Run
 
@@ -57,12 +57,16 @@ Sources and licences: [NOTICE.md](NOTICE.md).
 
 ## Privacy
 
-- The server saves nothing that you write. Your description and builds stay in the browser tab until you close it or press "Zacznij od nowa".
+- The server saves nothing that you write. Your description and builds stay in the browser tab until you close it or press "Zacznij od nowa" ("Start again").
 - Prices that you type stay in this browser until you remove them, separately for each account. They go to the local server and, as part prices, to the model.
 - The record of a run for the architecture page has no text of yours and stays in the tab.
 - The description goes to the model provider that you chose, and to nobody else. Do not write personal data in it.
 - The app has no analytics and loads nothing from other websites.
 - It listens only on this computer and answers only people with an account. Do not put it on the internet as it is. See [SECURITY.md](SECURITY.md).
+
+## Languages
+
+Screens, errors, checks and steps are in Polish or English, as the person chose with "PL" and "EN" ([language](../../packages/language)). The model writes the reasons and the summary in the language of the person's own words, also when the screens are in the other one. A build keeps one name as its key, so it is found again after a switch. What was already written stays in its language.
 
 ## Use from another app
 
@@ -80,7 +84,7 @@ bun run test                       # unit tests, no model
 bun run typecheck
 bun run build && bun run e2e       # browser tests, built-in test model
 bun run eval                       # real model, uses your limit; writes evals/results.md
-bun run eval:commands              # real model: what 13 chat messages mean, each twice
+bun run eval:commands              # real model: what 21 chat messages mean, each twice
 ```
 
 ## License

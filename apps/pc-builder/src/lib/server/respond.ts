@@ -1,4 +1,6 @@
 import { AccessRefused, type Identity, type Needed } from "auth-client";
+import { languageOf, say } from "language";
+import { inLanguage } from "language/server";
 import { z } from "zod";
 import { NothingFits } from "../agent/build";
 import { ModelFailure, ModelUnavailable, ProviderFailure } from "../agent/model";
@@ -18,7 +20,7 @@ async function limitedText(request: Request, max: number): Promise<string> {
     size += part.value.byteLength;
     if (size > max) {
       await reader!.cancel();
-      throw new BadRequest("Zapytanie jest za długie.");
+      throw new BadRequest(say("Zapytanie jest za długie.", "The request is too long."));
     }
     text += decoder.decode(part.value, { stream: true });
   }
@@ -27,16 +29,16 @@ async function limitedText(request: Request, max: number): Promise<string> {
 
 /** A JSON content type forces a preflight, so another website cannot post to the local app. */
 export async function readBody<T>(request: Request, schema: z.ZodType<T>, max = MAX_BODY): Promise<T> {
-  if (!request.headers.get("content-type")?.startsWith("application/json")) throw new BadRequest("Oczekiwano application/json.");
+  if (!request.headers.get("content-type")?.startsWith("application/json")) throw new BadRequest(say("Oczekiwano application/json.", "Expected application/json."));
   const text = await limitedText(request, max);
   let body: unknown;
   try {
     body = JSON.parse(text);
   } catch {
-    throw new BadRequest("Nieprawidłowe dane.");
+    throw new BadRequest(say("Nieprawidłowe dane.", "Invalid data."));
   }
   const parsed = schema.safeParse(body);
-  if (!parsed.success) throw new BadRequest("Nieprawidłowe dane.");
+  if (!parsed.success) throw new BadRequest(say("Nieprawidłowe dane.", "Invalid data."));
   return parsed.data;
 }
 
@@ -44,19 +46,19 @@ export async function readBody<T>(request: Request, schema: z.ZodType<T>, max = 
 export function shownError(error: unknown): string {
   if (KNOWN.some(([type]) => error instanceof type)) return (error as Error).message;
   console.error("Unexpected error:", error instanceof Error ? error.name : typeof error);
-  return "Coś poszło nie tak. Spróbuj ponownie.";
+  return say("Coś poszło nie tak. Spróbuj ponownie.", "Something went wrong. Try again.");
 }
 
 const KNOWN: [new (...args: never[]) => Error, number][] = [[BadRequest, 400], [NothingFits, 409], [Busy, 429], [ModelUnavailable, 503], [ModelFailure, 502], [ProviderFailure, 502]];
 
-/** Only messages written in this app reach the browser. The log gets the kind of error, never what the user wrote. */
-export async function respond(request: Pick<Request, "headers">, needed: Needed, work: (who: Identity) => Promise<object>): Promise<Response> {
+/** Answers in the language that the person chose. Only messages written in this app reach the browser. The log gets the kind of error, never what the user wrote. */
+export const respond = (request: Pick<Request, "headers">, needed: Needed, work: (who: Identity) => Promise<object>): Promise<Response> => inLanguage(languageOf(request.headers), async () => {
   try {
     return Response.json(await work(await auth().require(request.headers, needed)), { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     if (error instanceof AccessRefused) return Response.json({ error: error.message }, { status: error.status, headers: { "Cache-Control": "no-store" } });
     const known = KNOWN.find(([type]) => error instanceof type);
     if (!known) console.error("Unexpected error:", error instanceof Error ? error.name : typeof error);
-    return Response.json({ error: known ? (error as Error).message : "Coś poszło nie tak. Spróbuj ponownie." }, { status: known?.[1] ?? 500, headers: { "Cache-Control": "no-store" } });
+    return Response.json({ error: known ? (error as Error).message : say("Coś poszło nie tak. Spróbuj ponownie.", "Something went wrong. Try again.") }, { status: known?.[1] ?? 500, headers: { "Cache-Control": "no-store" } });
   }
-}
+});

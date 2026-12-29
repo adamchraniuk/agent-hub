@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import cases from "../evals/cases.json" with { type: "json" };
 
 const problems: string[] = [];
 test.beforeEach(async ({ page }) => {
@@ -150,7 +151,7 @@ test("the quality page shows the charts and all results", async ({ page }) => {
   await page.goto("/#jakosc");
   await expect(page.getByRole("img", { name: /Cena obu zestawów/ })).toBeVisible();
   await page.getByText("Wszystkie wyniki w tabeli").click();
-  await expect(page.locator("tbody tr")).toHaveCount(15);
+  await expect(page.locator("tbody tr")).toHaveCount(cases.length);
   await page.screenshot({ path: "test-results/6-quality.png", fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   for (const view of ["jakosc", "architektura"]) {

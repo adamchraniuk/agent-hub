@@ -1,4 +1,5 @@
-import example from "../flow/example.json";
+import { say } from "language";
+import { example } from "../flow/example";
 import { liveGraph } from "../flow/graph";
 import { appState } from "../server/service";
 
@@ -6,10 +7,10 @@ import { appState } from "../server/service";
 export async function about() {
   const { model, catalog, prices } = await appState();
   return {
-    protocol: 1, id: "pc-builder", name: "Składanie komputera",
+    protocol: 1, id: "pc-builder", name: say("Składanie komputera", "Building a computer"),
     model: { ready: model.ready, name: model.name, message: model.message },
     skills: true,
     graph: liveGraph({ model: model.name, parts: catalog.length, pricesTo: prices.to }),
-    example: { date: example.date, steps: example.steps },
+    example: { date: example.date, steps: example.steps() },
   };
 }

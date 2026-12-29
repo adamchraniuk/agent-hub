@@ -1,13 +1,18 @@
 import { type GraphNodeKind, hops } from "agent-graph";
 import { GraphCanvas } from "agent-graph/react";
+import { type Both, inSpoken, localeOf, say, spoken } from "language";
 import { useEffect, useMemo, useState } from "react";
-import example from "@/lib/flow/example.json";
+import { day } from "@/lib/day";
+import { example } from "@/lib/flow/example";
 import { liveGraph } from "@/lib/flow/graph";
 import type { Step } from "@/lib/flow/trace";
 import type { AppState } from "@/lib/server/service";
 import type { Traces } from "./Shell";
 
-const LEGEND: [GraphNodeKind, string][] = [["ui", "Ekran"], ["route", "Wejście na serwer"], ["agent", "Kod"], ["model", "Model językowy"], ["state", "Dane"], ["outside", "Internet"]];
+const LEGEND: [GraphNodeKind, Both][] = [
+  ["ui", { pl: "Ekran", en: "Screen" }], ["route", { pl: "Wejście na serwer", en: "Way into the server" }], ["agent", { pl: "Kod", en: "Code" }],
+  ["model", { pl: "Model językowy", en: "Language model" }], ["state", { pl: "Dane", en: "Data" }], ["outside", { pl: "Internet", en: "Internet" }],
+];
 const HOP_MS = 650;
 
 export function Architecture({ app, traces }: { app: AppState; traces: Traces }) {
@@ -15,9 +20,9 @@ export function Architecture({ app, traces }: { app: AppState; traces: Traces })
   const nameOf = (id: string) => graph.nodes.find((n) => n.id === id)?.label ?? id;
   const runs = useMemo(() => {
     const own: { name: string; steps: Step[] }[] = [];
-    if (traces.needs || traces.builds) own.push({ name: "Twój ostatni dobór", steps: [...(traces.needs ?? []), ...(traces.builds ?? [])] });
-    if (traces.revise) own.push({ name: "Twoje ostatnie dopasowanie", steps: traces.revise });
-    return [...own, { name: `Przykład: prawdziwy przebieg z ${example.date.split("-").reverse().join(".")}`, steps: example.steps as Step[] }];
+    if (traces.needs || traces.builds) own.push({ name: say("Twój ostatni dobór", "Your last choice of parts"), steps: [...(traces.needs ?? []), ...(traces.builds ?? [])] });
+    if (traces.revise) own.push({ name: say("Twoje ostatnie dopasowanie", "Your last change"), steps: traces.revise });
+    return [...own, { name: say(`Przykład: prawdziwy przebieg z ${day(example.date)}`, `Example: a real run from ${day(example.date)}`), steps: example.steps() }];
   }, [traces]);
   const [run, setRun] = useState(0);
   const [step, setStep] = useState<number | null>(null);
@@ -68,31 +73,31 @@ export function Architecture({ app, traces }: { app: AppState; traces: Traces })
   return (
     <div className="flow">
       <section className="ask">
-        <h2>Jak to jest połączone</h2>
-        <p><small>Model tylko wybiera części. To, czy pasują i ile kosztują, liczy kod. Kliknij element, żeby zobaczyć, co robi i w którym jest pliku.</small></p>
+        <h2>{say("Jak to jest połączone", "How it is connected")}</h2>
+        <p><small>{say("Model tylko wybiera części. To, czy pasują i ile kosztują, liczy kod. Kliknij element, żeby zobaczyć, co robi i w którym jest pliku.", "The model only chooses parts. Code works out whether they fit and what they cost. Click a box to see what it does and which file it is in.")}</small></p>
         <div className="canvas">
           <GraphCanvas graph={graph} selected={picked} onSelect={setPicked} walked={path.slice(0, hop + 1)} hopKey={`${step}-${hop}`} />
         </div>
-        <ul className="legend">{LEGEND.map(([type, label]) => <li key={type}><span className={`swatch ${type}`} />{label}</li>)}<li><span className="swatch rare" />poza zwykłym przebiegiem</li></ul>
+        <ul className="legend">{LEGEND.map(([type, label]) => <li key={type}><span className={`swatch ${type}`} />{inSpoken(label)}</li>)}<li><span className="swatch rare" />{say("poza zwykłym przebiegiem", "outside a usual run")}</li></ul>
       </section>
       <aside>
         <section className="ask">
-          <h2>Odtwórz przebieg</h2>
-          <label htmlFor="run">Przebieg<select id="run" value={run} onChange={(e) => choose(Number(e.target.value))}>{runs.map((r, i) => <option key={r.name} value={i}>{r.name}</option>)}</select></label>
+          <h2>{say("Odtwórz przebieg", "Replay a run")}</h2>
+          <label htmlFor="run">{say("Przebieg", "Run")}<select id="run" value={run} onChange={(e) => choose(Number(e.target.value))}>{runs.map((r, i) => <option key={r.name} value={i}>{r.name}</option>)}</select></label>
           <div className="row">
-            <button type="button" aria-label="Poprzedni krok" disabled={!step} onClick={() => go((step ?? 0) - 1)}>◀</button>
-            <button type="button" className="primary" onClick={play}>{playing ? "Pauza" : "Odtwórz"}</button>
-            <button type="button" aria-label="Następny krok" disabled={step === steps.length - 1} onClick={() => go(step === null ? 0 : step + 1)}>▶</button>
+            <button type="button" aria-label={say("Poprzedni krok", "Previous step")} disabled={!step} onClick={() => go((step ?? 0) - 1)}>◀</button>
+            <button type="button" className="primary" onClick={play}>{playing ? say("Pauza", "Pause") : say("Odtwórz", "Play")}</button>
+            <button type="button" aria-label={say("Następny krok", "Next step")} disabled={step === steps.length - 1} onClick={() => go(step === null ? 0 : step + 1)}>▶</button>
             <small>{step === null ? 0 : step + 1} / {steps.length}</small>
           </div>
           <ol className="steps" data-testid="steps">{steps.map((s, i) => (
-            <li key={i}><button type="button" aria-current={i === step ? "step" : undefined} onClick={() => go(i)}><span>{s.title}{s.variant && <small> · {s.variant}</small>}</span>{s.ms !== null && <small>{s.ms < 1000 ? `${s.ms} ms` : `${(s.ms / 1000).toLocaleString("pl-PL", { maximumFractionDigits: 1 })} s`}</small>}</button></li>
+            <li key={i}><button type="button" aria-current={i === step ? "step" : undefined} onClick={() => go(i)}><span>{s.title}{s.variant && <small> · {s.variant}</small>}</span>{s.ms !== null && <small>{s.ms < 1000 ? `${s.ms} ms` : `${(s.ms / 1000).toLocaleString(localeOf(spoken()), { maximumFractionDigits: 1 })} s`}</small>}</button></li>
           ))}</ol>
         </section>
         <section className="ask" aria-live="polite" data-testid="detail">
-          {detail ? <><h2>{detail.label}</h2><p>{detail.what}</p>{detail.code?.map((file) => <p key={file}><code>{file}</code></p>)}<p><small>Połączone z: {neighbours.join(", ")}</small></p></>
+          {detail ? <><h2>{detail.label}</h2><p>{detail.what}</p>{detail.code?.map((file) => <p key={file}><code>{file}</code></p>)}<p><small>{say("Połączone z", "Connected to")}: {neighbours.join(", ")}</small></p></>
             : now ? <><h2>{now.title}</h2><p>{now.detail}</p><p><small>{now.path.map(nameOf).join(" → ")}</small></p></>
-            : <p><small>Kliknij element schematu albo odtwórz przebieg. Zapis przebiegu nie zawiera Twojego opisu i zostaje w tej karcie.</small></p>}
+            : <p><small>{say("Kliknij element schematu albo odtwórz przebieg. Zapis przebiegu nie zawiera Twojego opisu i zostaje w tej karcie.", "Click a box in the graph or replay a run. The record of a run does not hold your description and stays in this tab.")}</small></p>}
         </section>
       </aside>
     </div>

@@ -1,9 +1,11 @@
+import { say } from "language";
 import { z } from "zod";
 import type { Proposal, Shortage } from "../agent/build";
+import { buildName } from "../buildNames";
 import { cost, isOwned, partOf } from "../catalog";
 import { checkBuild, zl } from "../rules";
 import type { Skill } from "../skills";
-import { type Build, buildSchema, fixedSchema, KIND_NAMES, KINDS, type Needs, needsSchema, type Part, USE_NAMES } from "../types";
+import { type Build, buildSchema, fixedSchema, kindName, KINDS, type Needs, needsSchema, type Part, useName } from "../types";
 
 /** Everything a chat needs to draw a build, already in words, so that it needs neither the catalogue nor the rules. */
 export interface BuildCard {
@@ -36,16 +38,16 @@ function cardOf(catalog: Part[], skill: Skill, needs: Needs, { name, build, reas
   const of = (status: string) => results.filter((r) => r.status === status);
   const [failed, verify] = [of("fail"), of("verify")];
   return {
-    name, total: total === null ? "brak ceny" : zl(total),
-    budget: total === null || needs.budget === null ? "" : total > needs.budget ? `${zl(total - needs.budget)} ponad budżet` : `zostaje ${zl(needs.budget - total)}`,
+    name: buildName(name), total: total === null ? say("brak ceny", "no price") : zl(total),
+    budget: total === null || needs.budget === null ? "" : total > needs.budget ? say(`${zl(total - needs.budget)} ponad budżet`, `${zl(total - needs.budget)} over the budget`) : say(`zostaje ${zl(needs.budget - total)}`, `${zl(needs.budget - total)} left`),
     lines: KINDS.flatMap((kind) => {
       const slot = build[kind];
       if (!slot) return [];
       const part = partOf(catalog, kind, slot);
-      return [{ kind: KIND_NAMES[kind], name: part?.name ?? "część spoza katalogu", reason: reasons[kind] ?? "", price: isOwned(slot) ? "już masz" : part?.price ? zl(part.price) : "brak ceny" }];
+      return [{ kind: kindName(kind), name: part?.name ?? say("część spoza katalogu", "a part outside the catalogue"), reason: reasons[kind] ?? "", price: isOwned(slot) ? say("już masz", "you have it") : part?.price ? zl(part.price) : say("brak ceny", "no price") }];
     }),
     ok: !failed.length,
-    verdict: failed.length ? `Złamane reguły: ${failed.length}` : verify.length ? `Nic się nie wyklucza, do sprawdzenia: ${verify.length}` : "Części pasują do siebie według sprawdzonych reguł",
+    verdict: failed.length ? say(`Złamane reguły: ${failed.length}`, `Broken rules: ${failed.length}`) : verify.length ? say(`Nic się nie wyklucza, do sprawdzenia: ${verify.length}`, `Nothing clashes, to check: ${verify.length}`) : say("Części pasują do siebie według sprawdzonych reguł", "The parts fit together by the rules that were checked"),
     checks: [...failed, ...verify].map(({ title, detail }) => ({ title, detail })),
   };
 }
@@ -56,7 +58,8 @@ export function withCards(catalog: Part[], skills: Skill[], state: ChatState): C
   const builds = state.proposals ?? (state.shortage ? [{ name: "Najtańszy pasujący zestaw", build: state.shortage.build as Shortage["build"], reasons: {} }] : []);
   return {
     ...state,
-    summary: [USE_NAMES[needs.use], needs.budget !== null && `do ${zl(needs.budget)}`, needs.resolution, needs.quiet && "cichy", needs.small && "mały", needs.wifi && "Wi-Fi"].filter(Boolean).join(" · "),
+    ...(state.chosen !== undefined && { chosen: buildName(state.chosen) }),
+    summary: [useName(needs.use), needs.budget !== null && say(`do ${zl(needs.budget)}`, `up to ${zl(needs.budget)}`), needs.resolution, needs.quiet && say("cichy", "quiet"), needs.small && say("mały", "small"), needs.wifi && "Wi-Fi"].filter(Boolean).join(" · "),
     cards: builds.map((b) => cardOf(catalog, skill, needs, b)),
   };
 }

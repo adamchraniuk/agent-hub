@@ -22,7 +22,7 @@ Sum: 8 640 zł, zostaje 360 zł
 Check: Części pasują do siebie według sprawdzonych reguł.`,
 };
 const jobs = [...cases, ...cases] as { text: string; action: string; build?: string; budget?: number | null; says?: string }[];
-const plain = (s: string) => s.replace(/[\s\u00a0]/g, "");
+const plain = (s: string) => s.replace(/[\s\u00a0]|(?<=\d),(?=\d{3})/g, "");
 const total = jobs.length;
 let right = 0;
 await Promise.all(Array.from({ length: 4 }, async () => {

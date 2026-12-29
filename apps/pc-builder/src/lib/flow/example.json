@@ -2,8 +2,14 @@
  "date": "2026-12-28",
  "steps": [
   {
-   "title": "Opis trafia na serwer",
-   "detail": "Strażnik wpuszcza tylko żądania z tej aplikacji na tym komputerze.",
+   "title": {
+    "pl": "Opis trafia na serwer",
+    "en": "The description goes to the server"
+   },
+   "detail": {
+    "pl": "Strażnik wpuszcza tylko żądania z tej aplikacji na tym komputerze.",
+    "en": "The guard lets in only requests from this app on this computer."
+   },
    "path": [
     "user",
     "screen",
@@ -13,8 +19,14 @@
    "ms": null
   },
   {
-   "title": "Model odczytuje potrzeby",
-   "detail": "Zwraca pola formularza. Rozpoznane części, które już masz: 0.",
+   "title": {
+    "pl": "Model odczytuje potrzeby",
+    "en": "The model reads the needs"
+   },
+   "detail": {
+    "pl": "Zwraca pola formularza. Rozpoznane części, które już masz: 0.",
+    "en": "It returns the fields of the form. Parts found that you already have: 0."
+   },
    "path": [
     "api-needs",
     "readNeeds",
@@ -26,8 +38,14 @@
    "ms": 2551
   },
   {
-   "title": "Pola wracają na ekran",
-   "detail": "Możesz je poprawić, zanim ruszy dobór.",
+   "title": {
+    "pl": "Pola wracają na ekran",
+    "en": "The fields come back to the screen"
+   },
+   "detail": {
+    "pl": "Możesz je poprawić, zanim ruszy dobór.",
+    "en": "You can correct them before the parts are chosen."
+   },
    "path": [
     "readNeeds",
     "api-needs",
@@ -38,8 +56,14 @@
    "ms": null
   },
   {
-   "title": "Wymagania trafiają na serwer",
-   "detail": "Bez Twoich cen, więc liczą się szacunkowe.",
+   "title": {
+    "pl": "Wymagania trafiają na serwer",
+    "en": "The requirements go to the server"
+   },
+   "detail": {
+    "pl": "Bez Twoich cen, więc liczą się szacunkowe.",
+    "en": "None of your own prices, so the estimates count."
+   },
    "path": [
     "screen",
     "guard",
@@ -48,8 +72,14 @@
    "ms": null
   },
   {
-   "title": "Kod liczy najtańszy zestaw",
-   "detail": "Budżet wystarcza na zestaw, który spełnia wymagania.",
+   "title": {
+    "pl": "Kod liczy najtańszy zestaw",
+    "en": "Code works out the cheapest build"
+   },
+   "detail": {
+    "pl": "Budżet wystarcza na zestaw, który spełnia wymagania.",
+    "en": "The budget is enough for a build that meets the requirements."
+   },
    "path": [
     "api-builds",
     "cheapest",
@@ -60,8 +90,14 @@
    "ms": 55
   },
   {
-   "title": "Kod wczytuje wskazówki",
-   "detail": "Plik skills/gaming: na co wydać więcej, na czym oszczędzać.",
+   "title": {
+    "pl": "Kod wczytuje wskazówki",
+    "en": "Code loads the guide"
+   },
+   "detail": {
+    "pl": "Plik skills/gaming: na co wydać więcej, na czym oszczędzać.",
+    "en": "File skills/gaming: what to spend more on and where to save."
+   },
    "path": [
     "api-builds",
     "propose",
@@ -71,8 +107,14 @@
    "ms": null
   },
   {
-   "title": "Kod wybiera kandydatów",
-   "detail": "Model dostaje 76 z 84 części. Reszta odpada, bo sama łamie regułę, nie ma ceny albo jej rodzaj jest już ustalony.",
+   "title": {
+    "pl": "Kod wybiera kandydatów",
+    "en": "Code picks the candidates"
+   },
+   "detail": {
+    "pl": "Model dostaje 76 z 84 części. Reszta odpada, bo sama łamie regułę, nie ma ceny albo jej rodzaj jest już ustalony.",
+    "en": "The model gets 76 of 84 parts. The rest drop out because they break a rule by themselves, have no price, or their kind is already decided."
+   },
    "path": [
     "propose",
     "candidates",
@@ -84,8 +126,14 @@
    "variant": "Najwięcej mocy w budżecie"
   },
   {
-   "title": "Kod wybiera kandydatów",
-   "detail": "Model dostaje 76 z 84 części. Reszta odpada, bo sama łamie regułę, nie ma ceny albo jej rodzaj jest już ustalony.",
+   "title": {
+    "pl": "Kod wybiera kandydatów",
+    "en": "Code picks the candidates"
+   },
+   "detail": {
+    "pl": "Model dostaje 76 z 84 części. Reszta odpada, bo sama łamie regułę, nie ma ceny albo jej rodzaj jest już ustalony.",
+    "en": "The model gets 76 of 84 parts. The rest drop out because they break a rule by themselves, have no price, or their kind is already decided."
+   },
    "path": [
     "propose",
     "candidates",
@@ -97,8 +145,14 @@
    "variant": "Cichy i z zapasem"
   },
   {
-   "title": "Model wybiera części",
-   "detail": "Zwraca tylko identyfikatory części i uzasadnienia, bez cen i parametrów.",
+   "title": {
+    "pl": "Model wybiera części",
+    "en": "The model chooses parts"
+   },
+   "detail": {
+    "pl": "Zwraca tylko identyfikatory części i uzasadnienia, bez cen i parametrów.",
+    "en": "It returns only part ids and reasons, without prices or specifications."
+   },
    "path": [
     "propose",
     "queue",
@@ -110,8 +164,14 @@
    "variant": "Cichy i z zapasem"
   },
   {
-   "title": "Kod sprawdza zestaw",
-   "detail": "Spełnione: 21, do sprawdzenia: 1, złamane: 0.",
+   "title": {
+    "pl": "Kod sprawdza zestaw",
+    "en": "Code checks the build"
+   },
+   "detail": {
+    "pl": "Spełnione: 21, do sprawdzenia: 1, złamane: 0.",
+    "en": "Met: 21, to check: 1, broken: 0."
+   },
    "path": [
     "propose",
     "rules",
@@ -121,8 +181,14 @@
    "variant": "Cichy i z zapasem"
   },
   {
-   "title": "Kod czyści uzasadnienia",
-   "detail": "Usunięto zdania o cenach lub dopasowaniu, bo o tym decyduje kod. Liczba tekstów: 1.",
+   "title": {
+    "pl": "Kod czyści uzasadnienia",
+    "en": "Code cleans the reasons"
+   },
+   "detail": {
+    "pl": "Usunięto zdania o cenach lub dopasowaniu, bo o tym decyduje kod. Liczba tekstów: 1.",
+    "en": "Sentences about prices or fit were removed, because code decides about those. Number of texts: 1."
+   },
    "path": [
     "propose",
     "claims",
@@ -132,8 +198,14 @@
    "variant": "Cichy i z zapasem"
   },
   {
-   "title": "Model wybiera części",
-   "detail": "Zwraca tylko identyfikatory części i uzasadnienia, bez cen i parametrów.",
+   "title": {
+    "pl": "Model wybiera części",
+    "en": "The model chooses parts"
+   },
+   "detail": {
+    "pl": "Zwraca tylko identyfikatory części i uzasadnienia, bez cen i parametrów.",
+    "en": "It returns only part ids and reasons, without prices or specifications."
+   },
    "path": [
     "propose",
     "queue",
@@ -145,8 +217,14 @@
    "variant": "Najwięcej mocy w budżecie"
   },
   {
-   "title": "Kod sprawdza zestaw",
-   "detail": "Spełnione: 21, do sprawdzenia: 1, złamane: 0.",
+   "title": {
+    "pl": "Kod sprawdza zestaw",
+    "en": "Code checks the build"
+   },
+   "detail": {
+    "pl": "Spełnione: 21, do sprawdzenia: 1, złamane: 0.",
+    "en": "Met: 21, to check: 1, broken: 0."
+   },
    "path": [
     "propose",
     "rules",
@@ -156,8 +234,14 @@
    "variant": "Najwięcej mocy w budżecie"
   },
   {
-   "title": "Kod czyści uzasadnienia",
-   "detail": "Nie było zdań do usunięcia.",
+   "title": {
+    "pl": "Kod czyści uzasadnienia",
+    "en": "Code cleans the reasons"
+   },
+   "detail": {
+    "pl": "Nie było zdań do usunięcia.",
+    "en": "There were no sentences to remove."
+   },
    "path": [
     "propose",
     "claims",
@@ -167,8 +251,14 @@
    "variant": "Najwięcej mocy w budżecie"
   },
   {
-   "title": "Zestawy wracają na ekran",
-   "detail": "Ekran jeszcze raz sprawdza je tymi samymi regułami, także po każdej Twojej zmianie.",
+   "title": {
+    "pl": "Zestawy wracają na ekran",
+    "en": "The builds come back to the screen"
+   },
+   "detail": {
+    "pl": "Ekran jeszcze raz sprawdza je tymi samymi regułami, także po każdej Twojej zmianie.",
+    "en": "The screen checks them again with the same rules, also after each change you make."
+   },
    "path": [
     "propose",
     "api-builds",

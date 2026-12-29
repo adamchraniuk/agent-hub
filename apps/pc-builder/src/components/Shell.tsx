@@ -1,5 +1,6 @@
 "use client";
 
+import { LanguageSwitch, useSay } from "language/react";
 import { useEffect, useState } from "react";
 import type { Step } from "@/lib/flow/trace";
 import type { AppState } from "@/lib/server/service";
@@ -9,13 +10,14 @@ import { QualityView } from "./QualityView";
 import { browser, type MyPrice, openStorage, tab } from "./storage";
 import { Workspace } from "./Workspace";
 
-const VIEWS = [["kreator", "Kreator"], ["architektura", "Architektura"], ["jakosc", "Jakość"]] as const;
+const VIEWS = [["kreator", { pl: "Kreator", en: "Builder" }], ["architektura", { pl: "Architektura", en: "Architecture" }], ["jakosc", { pl: "Jakość", en: "Quality" }]] as const;
 type View = (typeof VIEWS)[number][0];
 export type Traces = Partial<Record<"needs" | "builds" | "revise", Step[]>>;
 
 const today = () => new Date().toLocaleDateString("sv-SE");
 
 export function Shell() {
+  const say = useSay();
   const [app, setApp] = useState<AppState | null>(null);
   const [error, setError] = useState("");
   const [view, setView] = useState<View>("kreator");
@@ -51,13 +53,14 @@ export function Shell() {
     setTraces({});
   };
 
-  if (!app) return <main className="loading">{error ? <p className="error" role="alert">{error}</p> : <p>Wczytuję katalog…</p>}</main>;
+  if (!app) return <main className="loading">{error ? <p className="error" role="alert">{error}</p> : <p>{say("Wczytuję katalog…", "Loading the catalogue…")}</p>}</main>;
   return (
     <>
       <header className="top">
-        <h1>Złóż komputer</h1>
-        <nav aria-label="Widoki">{VIEWS.map(([id, label]) => <a key={id} href={`#${id}`} aria-current={view === id ? "page" : undefined}>{label}</a>)}</nav>
-        <span className={app.model.ready && !app.model.fake ? "model" : "model off"}>{app.model.fake ? "Bez modelu: odpowiedzi testowe" : app.model.ready ? app.model.name : "Model niedostępny"}</span>
+        <h1>{say("Złóż komputer", "Build a computer")}</h1>
+        <nav aria-label={say("Widoki", "Views")}>{VIEWS.map(([id, { pl, en }]) => <a key={id} href={`#${id}`} aria-current={view === id ? "page" : undefined}>{say(pl, en)}</a>)}</nav>
+        <span className={app.model.ready && !app.model.fake ? "model" : "model off"}>{app.model.fake ? say("Bez modelu: odpowiedzi testowe", "No model: test answers") : app.model.ready ? app.model.name : say("Model niedostępny", "Model not available")}</span>
+        <LanguageSwitch className="seg" />
         <a href={app.account.url}>{app.account.name}</a>
       </header>
       <main>
