@@ -63,10 +63,14 @@ function sheet({ width = 600, height = 600, compression = 1, bits = [8, 8, 8], t
 }
 
 const plot: Polygon = [[[8_500_100, 5_900_100], [8_500_120, 5_900_100], [8_500_120, 5_900_130], [8_500_100, 5_900_130]]];
-const cut = (file: Uint8Array, margin = 25, { wait = 0, timeout = 60_000 } = {}) => {
+const cut = (file: Uint8Array, margin = 25, { wait = 0, timeout = 60_000, whole = 0, broken = new Set<number>(), asked = { times: 0 } } = {}) => {
   const get: typeof getPublic = async (_, { headers, signal }) => {
     await new Promise((next, fail) => { setTimeout(next, wait); signal.addEventListener("abort", () => fail(signal.reason)); });
+    asked.times++;
+    if (broken.delete(asked.times)) throw new Error("read ECONNRESET");
+    if (whole) return { status: whole, body: file, headers: { "content-type": "image/tiff" } };
     const [, from, to] = /bytes=(\d+)-(\d+)/.exec(new Headers(headers).get("range") ?? "") ?? [];
+    if (Number(to) >= file.length && Number(from) > 0) return { status: 416, body: new Uint8Array(), headers: {} };
     const body = file.slice(Number(from), Number(to) + 1);
     return { status: 206, body, headers: { "content-range": `bytes ${from}-${Number(from) + body.length - 1}/${file.length}`, "content-type": "image/tiff" } };
   };
@@ -100,6 +104,17 @@ test("a file with one strip of the default height is read", async () => {
   const [whole] = (await cut(sheet({ packed: picture })))!;
   for (const [compression, packed] of [[1, picture], [5, lzw(picture)], [8, deflateSync(picture)]] as const)
     expect((await cut(sheet({ strips: 4_294_967_295, compression, packed })))![0]!.image).toEqual(whole!.image);
+});
+
+test("a server that sends the whole file each time, or breaks a connection once, still gives the drawing", async () => {
+  const file = sheet({ packed: lzw(picture), compression: 5 });
+  const [right] = (await cut(file))!;
+  for (const whole of [200, 206]) {
+    const asked = { times: 0 };
+    expect((await cut(file, 25, { whole, asked }))![0]!.image).toEqual(right!.image);
+    expect(asked.times).toBe(1);
+  }
+  expect((await cut(file, 25, { broken: new Set([1]) }))![0]!.image).toEqual(right!.image);
 });
 
 test("a slow server holds a place in the line no longer than the limit, also before the first tile", async () => {

@@ -10,8 +10,8 @@ const DEFLATE = [8, 32946];
 const MAX_TILE = 16_000_000;
 const MAX_READ = 400_000_000;
 const MAX_TILES = 10_000;
-/** Unpacked bytes that are asked for together. */
-const MAX_GROUP = 32_000_000;
+/** Unpacked bytes that are asked for together. All of them have to fit in the cache of the source at once. */
+const MAX_GROUP = 16_000_000;
 /** The most that a file may ask for at once. */
 const MAX_SLICE = 24_000_000;
 
@@ -87,7 +87,13 @@ class Lzw extends BaseDecoder {
   override decodeBlock(buffer: ArrayBufferLike) { return inTurn(() => unpackLzw(new Uint8Array(buffer), sizeOf(this.parameters)).buffer); }
 }
 class Deflate extends BaseDecoder {
-  override decodeBlock(buffer: ArrayBufferLike) { return inTurn(async () => Uint8Array.from(await unzip(new Uint8Array(buffer), { maxOutputLength: sizeOf(this.parameters) + 1024 })).buffer); }
+  override decodeBlock(buffer: ArrayBufferLike) {
+    return inTurn(async () => {
+      const most = sizeOf(this.parameters) + 1024;
+      const out = await unzip(new Uint8Array(buffer), { maxOutputLength: most, chunkSize: most });
+      return out.byteOffset === 0 ? out.buffer : out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength);
+    });
+  }
 }
 addDecoder(PLAIN, async () => Plain, parametersOf);
 addDecoder(LZW, async () => Lzw, parametersOf);
@@ -97,6 +103,10 @@ addDecoder(DEFLATE, async () => Deflate, parametersOf);
 export function limitReads(file: GeoTIFF): void {
   const { source } = file;
   const fetch = source.fetch.bind(source);
+  // The library leaves the failure of each block that nobody waits for any more without a handler.
+  const { blockRequests } = source as unknown as { blockRequests: Map<number, Promise<void>> };
+  const keep = blockRequests.set.bind(blockRequests);
+  blockRequests.set = (id, request) => { request.catch(() => {}); return keep(id, request); };
   source.fetch = async (slices, signal) => {
     if (slices.some(({ offset, length }) => !(offset >= 0 && length >= 0 && length <= MAX_SLICE))) throw new BadDrawing("length");
     return fetch(slices, signal);
@@ -131,25 +141,38 @@ export async function checkTiles(image: GeoTIFFImage, window: number[]): Promise
 }
 
 /** The library asks for all tiles of the window at once and holds them all. This lets it have them in groups, and none after the signal. */
-export function readInGroups(image: GeoTIFFImage, size: number, signal: AbortSignal): void {
+export function readInGroups(file: GeoTIFF, image: GeoTIFFImage, size: number, signal: AbortSignal): void {
   const most = Math.min(256, Math.max(1, Math.floor(MAX_GROUP / size)));
   const read = image.getTileOrStrip.bind(image);
-  const waiting: (() => Promise<unknown>)[] = [];
+  const waiting: { index: number; go: () => Promise<unknown> }[] = [];
+  const directory = image.fileDirectory;
+  const [across, down] = [Math.ceil(image.getWidth() / image.getTileWidth()), Math.ceil(image.getHeight() / image.getTileHeight())];
+  /** One question for the whole group. Left alone, the library asks for each strip apart, and some servers then break the connection. */
+  const fetchGroup = async (group: typeof waiting) => {
+    const kind = image.isTiled ? "Tile" : "Strip";
+    const slices = await Promise.all(group.map(async ({ index }) => ({ offset: Number(await directory.loadValueIndexed(`${kind}Offsets`, index)), length: Number(await directory.loadValueIndexed(`${kind}ByteCounts`, index)) })));
+    await file.source.fetch(slices.filter((s) => s.length > 0), signal);
+  };
   let busy = false;
   const run = async () => {
     busy = true;
-    while (waiting.length) await Promise.allSettled(waiting.splice(0, most).map((go) => go()));
+    while (waiting.length) {
+      const group = waiting.splice(0, most);
+      if (!signal.aborted) await fetchGroup(group).catch(() => {});
+      await Promise.allSettled(group.map(({ go }) => go()));
+    }
     busy = false;
   };
   image.getTileOrStrip = (...args) => new Promise((done, fail) => {
-    waiting.push(async () => {
+    const [x, y, sample] = args;
+    waiting.push({ index: (image.planarConfiguration === 2 ? sample * across * down : 0) + y * across + x, go: async () => {
       try {
         signal.throwIfAborted();
         done(await read(...args));
       } catch (error) {
         fail(error);
       }
-    });
+    } });
     if (!busy) { busy = true; queueMicrotask(() => void run()); }
   });
 }
