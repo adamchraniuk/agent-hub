@@ -1,5 +1,6 @@
 import type { Project, ProjectPatch } from "@/lib/project";
 import type { Skill } from "@/lib/skills";
+import type { PlantPictures } from "@/lib/server/pictures";
 import type { Located } from "@/lib/locate";
 import type { ParcelCard } from "@/lib/types";
 
@@ -26,6 +27,7 @@ export const api = {
   find: (text: string) => fetch(`/api/find?q=${encodeURIComponent(text)}`).then((r) => read<Located>(r)),
   save: (id: string, patch: ProjectPatch) => send<Project>("PUT", "project", { id, patch }),
   zoning: (id: string) => send<Project>("POST", "zoning", { id }),
+  pictures: (names: string[]) => send<PlantPictures>("POST", "plant-pictures", { names }),
   suggest: (id: string) => send<Project>("POST", "suggest", { id }),
   layouts: (id: string) => send<Project & { notice: string }>("POST", "layouts", { id }),
   revise: (id: string, variant: number, request: string) => send<Project>("POST", "revise", { id, variant, request }),

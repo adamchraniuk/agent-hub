@@ -101,6 +101,30 @@ test.describe.serial("on the first demo parcel", () => {
     await expect(page.getByTestId("findings")).toContainText("Altana przy podjeździe");
   });
 
+  test("plants to buy have pictures, which say whose they are and when they show another variety", async ({ page }) => {
+    const photo = { author: "Jan Testowy", license: "CC BY-SA 4.0", page: "https://commons.wikimedia.org/wiki/File:X.jpg" };
+    let asked = 0;
+    await page.route("**/api/plant-pictures", (route) => {
+      const { names } = route.request().postDataJSON() as { names: string[] };
+      const [first, second, third] = names as [string, string, string];
+      return route.fulfill({ json: asked++ ? { found: { [first]: { ...photo, ofVariety: true }, [second]: { ...photo, ofVariety: false } }, pending: [] } : { found: { [first]: { ...photo, ofVariety: true } }, pending: [second, third] } });
+    });
+    await page.route("**/api/plant-pictures?name=*", async (route) => route.fulfill({ contentType: "image/jpeg", body: await readFile("fixtures/parcels/206101_1.0002.506-19.jpg") }));
+    await open(page, SERVICE, "3574,5 m²");
+    await tab(page, "Zamierzenie");
+    await page.getByRole("radio", { name: /Ogród/ }).check();
+    await page.getByRole("button", { name: "Zaprojektuj dwa warianty ogrodu" }).click();
+    const rows = page.locator(".plants tbody tr");
+    await expect(rows.nth(1).getByRole("button")).toBeVisible();
+    await expect(rows.nth(2).getByRole("img", { name: "Brak zdjęcia" })).toBeVisible();
+    await rows.nth(0).getByRole("button").click();
+    await expect(page.getByRole("dialog")).toContainText("Fot. Jan Testowy, CC BY-SA 4.0");
+    await expect(page.getByRole("dialog")).not.toContainText("nie tej odmiany");
+    await page.getByRole("button", { name: "Zamknij" }).click();
+    await rows.nth(1).getByRole("button").click();
+    await expect(page.getByRole("dialog")).toContainText("nie tej odmiany");
+  });
+
   test("a garden is designed without the plan, shows sizes and plants, and the drawing zooms and moves", async ({ page }) => {
     await open(page, RECT, "1911,8 m²");
     await tab(page, "Zamierzenie");

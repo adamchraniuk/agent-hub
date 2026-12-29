@@ -28,7 +28,8 @@ The saved resolutions leave out the annexes, because those name private persons 
 | General plan zones, resolution links | Rejestr Urbanistyczny WFS, `https://rejestr-urbanistyczny.gov.pl/uslugi-sieciowe/app-pog/wfs` and `app-mpzp/wfs` |
 | Resolution text | PDFs at `https://dokumenty.um.bialystok.pl/urbapp/` |
 | Terrain height | `https://services.gugik.gov.pl/nmt/` |
-| Orthophoto | Geoportal WMS, `https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMS/HighResolution` |
+| Orthophoto | Geoportal WMS, `https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMS/HighResolution`; `StandardResolution` when it does not answer |
+| Plant pictures | Wikimedia Commons (by variety), then Polish and English Wikipedia (by species). Kept in `.local/cache/plants` with author and license |
 
 Traps found while checking:
 

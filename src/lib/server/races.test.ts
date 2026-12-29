@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, spyOn, test } from "bun:test";
-import { existsSync, rmSync } from "node:fs";
+import { existsSync, rmSync, utimesSync } from "node:fs";
 import { join } from "node:path";
 import { GET as dxf } from "@/app/api/export/dxf/route";
 import { GET as pdf } from "@/app/api/export/pdf/route";
@@ -15,7 +15,7 @@ const RECT = "206101_1.0013.366/46";
 /** Precinct 9999 does not exist, so the files of this parcel in the local cache belong to this test only. */
 const LIVE = "206101_1.9999.1";
 const cached = (kind: string) => join(process.cwd(), ".local", "cache", `${LIVE}.${kind}`);
-const removeCached = () => ["json", "jpg"].forEach((kind) => rmSync(cached(kind), { force: true }));
+const removeCached = () => ["json", "jpg", "standard.jpg"].forEach((kind) => rmSync(cached(kind), { force: true }));
 
 const holder = globalThis as { parcelStore?: unknown };
 const model = process.env.MODEL;
@@ -124,6 +124,27 @@ test("an answer that is not a photo is not kept", async () => {
   expect(existsSync(cached("jpg"))).toBe(false);
   answers.photo = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1]);
   expect((await photo()).status).toBe(200);
+  expect(existsSync(cached("jpg"))).toBe(true);
+});
+
+test("the standard photo stands in for the detailed one and does not take its place", async () => {
+  const photo = async () => new Uint8Array(await (await orthophoto(new Request(`http://localhost/x?id=${LIVE}`))).arrayBuffer()).at(-1);
+  await service.loadCard(LIVE);
+  const before = network.getMockImplementation()!;
+  network.mockImplementation((async (input: unknown) => {
+    if (String(input).includes("HighResolution")) throw new Error("timeout");
+    return new Response(new Uint8Array([0xff, 0xd8, 0xff, 7]));
+  }) as typeof fetch);
+  expect(await photo()).toBe(7);
+  expect(existsSync(cached("jpg"))).toBe(false);
+  network.mockImplementation(before);
+  answers.requests = 0;
+  expect(await photo()).toBe(7);
+  expect(answers.requests).toBe(0);
+  const old = new Date(Date.now() - 2 * 86_400_000);
+  utimesSync(cached("standard.jpg"), old, old);
+  answers.photo = new Uint8Array([0xff, 0xd8, 0xff, 9]);
+  expect(await photo()).toBe(9);
   expect(existsSync(cached("jpg"))).toBe(true);
 });
 

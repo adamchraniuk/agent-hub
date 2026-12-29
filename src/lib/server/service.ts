@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { fakeCall } from "@/testing/fakeModel";
@@ -20,8 +20,7 @@ import { emptyProject, type Project, type ProjectPatch } from "../project";
 import { loadSkills } from "../skills";
 import { inBialystok, PARCEL_ID } from "../parcelId";
 import { fetchParcel } from "../sources/fetchParcel";
-import { fetchBytes } from "../sources/http";
-import { orthophotoUrl } from "../sources/orthophoto";
+import { fetchOrthophoto, isJpeg } from "../sources/orthophoto";
 import { readResolution } from "../sources/resolution";
 import { ParcelNotFound } from "../sources/uldk";
 import type { ParcelCard, ParcelSources, Zoning } from "../types";
@@ -68,21 +67,22 @@ export async function loadCard(id: string, refresh = false): Promise<{ card: Par
   }
 }
 
-const isJpeg = (file: Uint8Array) => file[0] === 0xff && file[1] === 0xd8 && file[2] === 0xff;
+const DAY_MS = 86_400_000;
 
 export async function loadOrthophoto(id: string): Promise<Uint8Array> {
   const { card } = await loadCard(id);
   const name = `${fixtureName(id)}.jpg`;
-  for (const path of [join(FIXTURES, "parcels", name), join(CACHE, name)]) {
+  const standard = join(CACHE, `${fixtureName(id)}.standard.jpg`);
+  const recent = existsSync(standard) && Date.now() - (await stat(standard)).mtimeMs < DAY_MS;
+  for (const path of [join(FIXTURES, "parcels", name), join(CACHE, name), ...(recent ? [standard] : [])]) {
     const saved = existsSync(path) ? new Uint8Array(await readFile(path)) : null;
     if (saved && isJpeg(saved)) return saved;
   }
   const [ox, oy] = card.origin;
   const b = bounds(card.polygon[0]!);
-  const image = await fetchBytes(orthophotoUrl({ minX: b.minX + ox, minY: b.minY + oy, maxX: b.maxX + ox, maxY: b.maxY + oy }, card.crs));
-  if (!isJpeg(image)) throw new Error("Geoportal nie zwrócił zdjęcia lotniczego.");
+  const { image, detailed } = await fetchOrthophoto({ minX: b.minX + ox, minY: b.minY + oy, maxX: b.maxX + ox, maxY: b.maxY + oy }, card.crs);
   await mkdir(CACHE, { recursive: true });
-  await writeFile(join(CACHE, name), image);
+  await writeFile(detailed ? join(CACHE, name) : standard, image);
   return image;
 }
 
@@ -123,7 +123,7 @@ async function resolutionPages(url: string): Promise<string[]> {
 }
 
 /** Reading a message is a small task, so on the Claude login a small model does it. */
-const commandModel = (): ModelCall => {
+export const commandModel = (): ModelCall => {
   const spec = process.env.COMMAND_MODEL?.trim() || (modelName().startsWith("claude-code:") ? "claude-code:haiku" : modelName());
   return spec === "fake:demo" ? fakeCall : resolveCall(spec, process.env);
 };

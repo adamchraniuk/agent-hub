@@ -121,3 +121,6 @@ summary { cursor: pointer; padding: .3rem 0; }
 .pick-saved { padding: .6rem 1rem; background: var(--card); border-top: 1px solid var(--line); } .pick-saved .row { display: flex; flex-wrap: wrap; gap: .4rem; }
 .workspace:has(> .pick) { height: 100dvh; }
 .pick form .primary { margin: 0; }
+.plants td { vertical-align: middle; } .plants td:nth-child(n+3) { white-space: nowrap; } .photo { display: block; width: 3.5rem; height: 3.5rem; padding: 0; border: 0; border-radius: 6px; overflow: hidden; background: var(--line); } .photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.photo.loading { animation: photo 1.2s ease-in-out infinite alternate; } @keyframes photo { to { opacity: .4; } } @media (prefers-reduced-motion: reduce) { .photo.loading { animation: none; } }
+.plant-dialog { width: min(520px, 92vw); max-height: 90vh; border: 0; border-radius: 10px; padding: 0; } .plant-dialog::backdrop { background: rgb(15 23 32 / .5); } .plant-dialog > img { width: 100%; max-height: 55vh; object-fit: contain; display: block; background: var(--line); } .plant-dialog > div { padding: .8rem 1rem 1rem; } .plant-dialog h3 { margin-top: 0; }

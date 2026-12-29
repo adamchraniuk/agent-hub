@@ -3,6 +3,7 @@ import { type FormEvent, useState } from "react";
 import { editsSince, editText } from "@/lib/edits";
 import { sizeText } from "@/lib/garden/labels";
 import { plantList } from "@/lib/garden/plants";
+import { PlantPicture, usePictures } from "./PlantPicture";
 import { GARDEN_NOT_CHECKED } from "@/lib/rules/garden";
 import { PLANT_COLORS } from "./GardenElement";
 import type { Project } from "@/lib/project";
@@ -32,6 +33,8 @@ interface Props {
 
 export function LayoutTab({ garden, parcelId, project, checks, active, selected, busy, ready, onActive, onSelect, onMove, onRemove, onUndo, onRevise, onTask }: Props) {
   const [request, setRequest] = useState("");
+  const plants = garden ? plantList(project.variants[active]?.layout.elements ?? []) : [];
+  const pictures = usePictures(plants.map((p) => p.name));
   const check = checks[active];
   const variant = project.variants[active];
   if (!check || !variant) return <section><h2>Układ</h2><p>Nie ma jeszcze wariantów. Wypełnij zakładkę „Zamierzenie” i wygeneruj układ.</p></section>;
@@ -59,7 +62,6 @@ export function LayoutTab({ garden, parcelId, project, checks, active, selected,
   );
   const area = (key: "lawn" | "planted" | "paved" | "roofed") => (c: CheckResult) => `${num(c.metrics.garden?.[key] ?? 0, 1)} m²`;
   const broken: [string, (c: CheckResult) => string] = ["Naruszone reguły", (c) => String(c.results.filter((r) => r.status === "fail").length)];
-  const plants = garden ? plantList(variant.layout.elements) : [];
   const ROWS: [string, (c: CheckResult) => string][] = garden ? [
     ["Trawnik", area("lawn")], ["Rabaty i żywopłoty", area("planted")], ["Nawierzchnie", area("paved")], ["Zadaszenia", area("roofed")], ["Zieleń", (c) => `${num(c.metrics.green, 1)}%`], broken,
   ] : [
@@ -100,8 +102,8 @@ export function LayoutTab({ garden, parcelId, project, checks, active, selected,
             <li key={e.id}><button type="button" className={e.id === selected?.id ? "on" : ""} onClick={() => onSelect(e.id)}><span>{e.label}{e.existing ? " (istnieje)" : ""}</span><small>{sizeText(e)}</small></button></li>
           ))}</ol>
           <h3>Rośliny do kupienia</h3>
-          <table><thead><tr><th>Roślina</th><th>Sztuk</th><th>Szer.</th><th>Wys.</th></tr></thead><tbody>{plants.map((p) => (
-            <tr key={`${p.name}${p.spread}`}><td><i className="dot" style={{ background: PLANT_COLORS[[...new Set(plants.map((x) => x.name.toLowerCase()))].indexOf(p.name.toLowerCase()) % PLANT_COLORS.length] }} />{p.name}<br /><small>{p.places.join(", ")}</small></td><td>{p.count}</td><td>{num(p.spread, 1)} m</td><td>{num(p.height, 1)} m</td></tr>
+          <table className="plants"><thead><tr><th>Zdjęcie</th><th>Roślina</th><th>Sztuk</th><th>Szer.</th><th>Wys.</th></tr></thead><tbody>{plants.map((p) => (
+            <tr key={`${p.name}${p.spread}`}><td><PlantPicture plant={p} picture={pictures.found[p.name]} loading={pictures.pending.includes(p.name)} /></td><td><i className="dot" style={{ background: PLANT_COLORS[[...new Set(plants.map((x) => x.name.toLowerCase()))].indexOf(p.name.toLowerCase()) % PLANT_COLORS.length] }} />{p.name}<br /><small>{p.places.join(", ")}</small></td><td>{p.count}</td><td>{num(p.spread, 1)} m</td><td>{num(p.height, 1)} m</td></tr>
           ))}</tbody></table>
         </section>
       )}

@@ -14,7 +14,7 @@ await Promise.all(
     const sources = await fetchParcel(id);
     if (sources.failures.length) throw new Error(`${id}: ${JSON.stringify(sources.failures)}`);
     await Bun.write(`fixtures/parcels/${fixtureName(id)}.json`, `${JSON.stringify(sources)}\n`);
-    await Bun.write(`fixtures/parcels/${fixtureName(id)}.jpg`, await fetchBytes(orthophotoUrl(bounds(sources.polygon[0]!), sources.crs!)));
+    await Bun.write(`fixtures/parcels/${fixtureName(id)}.jpg`, await fetchBytes(orthophotoUrl(bounds(sources.polygon[0]!), sources.crs!, "HighResolution")));
     for (const plan of sources.localPlans) if (plan.documentUrl) documents.add(plan.documentUrl);
     console.log(id, "zones", sources.zones.length, "lines", sources.buildingLines.length, "plans", sources.localPlans.map((p) => `${p.id}:${p.share.toFixed(2)}`).join(" ") || "-", "general", sources.generalPlan?.zone);
   }),

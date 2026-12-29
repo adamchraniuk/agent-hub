@@ -30,7 +30,7 @@ The eval needs the key of every model in `evals/config.json`, or choose one with
 
 ## Path through the app
 
-**Garden:** for a parcel with a house choose the skill **Ogród**. The agent gets the aerial photo and returns a terrace, paths, beds, trees, furniture and a carport at real size. Beds have a plant list with the number and the grown width of each plant, and code checks that they fit. The Plan tab is not needed.
+**Garden:** for a parcel with a house choose the skill **Ogród**. The agent gets the aerial photo and returns a terrace, paths, beds, trees, furniture and a carport at real size. Beds have a plant list with the number and the grown width of each plant, and code checks that they fit. The Plan tab is not needed. The list of plants to buy shows a picture of each one, with its author and license.
 
 1. **Karta**: dimensions, zoning, gaps, sources. The app starts with a map: type an address, coordinates, or a precinct and a number, or click. The plot is marked, and **Analizuj tę działkę** opens it.
 2. **Plan**: the model reads the resolution. Each value has a quote and a page, and code rejects a quote that is not in the document. You confirm the values. A value that you change, or any value without a local plan, is shown as your assumption. A PDF made before you confirm says so.
@@ -86,7 +86,7 @@ A model reads what a message asks for (`COMMAND_MODEL`). Words sent by buttons a
 - Exemptions that depend on the case are shown as "to verify".
 - Demo parcels use saved data until you refresh them. Other parcels are saved after the first fetch, with the gaps they had. Refresh to try the missing sources again.
 - Terms of use of the city services were not found. Check them before you publish an app that uses them.
-- The resolution text, the parcel geometry, your brief and, for a garden, the aerial photo go to the model provider in `MODEL`. Parcel ids, addresses and coordinates go to the public services, and the overview map comes from OpenStreetMap.
+- The resolution text, the parcel geometry, your brief and, for a garden, the aerial photo go to the model provider in `MODEL`. Parcel ids, addresses and coordinates go to the public services, names of garden plants go to Wikimedia Commons and Wikipedia, and the overview map comes from OpenStreetMap.
 - The app has no login and listens only on 127.0.0.1.
 
 ## License
