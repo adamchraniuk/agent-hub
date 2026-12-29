@@ -6,10 +6,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@ai-sdk/anthropic": "^4.0.0",
-    "@ai-sdk/google": "^4.0.0",
-    "@ai-sdk/openai": "^4.0.0",
-    "@ai-sdk/xai": "^4.0.0",
+    "agent-models": "github:adamchraniuk/agent-models#v0.1.0",
     "ai": "^7.0.0",
     "zod": "^4.0.0"
   }

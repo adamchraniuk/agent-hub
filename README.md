@@ -8,7 +8,7 @@ A demo: a Chrome extension takes the text you select on any page and sends it to
 
 ```sh
 bun install
-cp .env.example .env      # set TRANSLATE_MODEL and the key of its provider
+cp .env.example .env      # choose a model, see below
 bun run build:extension   # writes extension/dist
 bun run dev               # server on http://127.0.0.1:3010
 bun test
@@ -20,7 +20,7 @@ bun run eval:commands     # what 11 chat messages ask for, each twice
 bun run eval --rpm 12     # paced, for free API tiers (Gemini free tier allows 15 requests a minute)
 ```
 
-`TRANSLATE_MODEL=claude-code:opus` uses the Claude Code login on this computer instead of an API key. It counts towards the limits of your subscription, and is only for your own local work: an app that serves other people needs an API key. The evals take it too: `bun run eval --model claude-code:opus`.
+`TRANSLATE_MODEL=claude-code:haiku`, the default, uses the Claude Code login on this computer instead of an API key. It counts towards the limits of your subscription, and is only for your own local work: an app that serves other people needs an API key. `anthropic:<model>`, `google:<model>`, `openai:<model>` and `xai:<model>` use the key of that provider. The setting comes from [agent-models](https://github.com/adamchraniuk/agent-models), which all the agents share. The evals take the same values: `bun run eval --model claude-code:opus`.
 
 Load the extension: open `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and select the `extension/` folder. Copy the extension id into `EXTENSION_ID` in `.env` and restart the server; from then on the server answers only that extension.
 

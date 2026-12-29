@@ -19,10 +19,7 @@
     "server": {
       "name": "writing-assistant-server",
       "dependencies": {
-        "@ai-sdk/anthropic": "^4.0.0",
-        "@ai-sdk/google": "^4.0.0",
-        "@ai-sdk/openai": "^4.0.0",
-        "@ai-sdk/xai": "^4.0.0",
+        "agent-models": "github:adamchraniuk/agent-models#v0.1.0",
         "ai": "^7.0.0",
         "zod": "^4.0.0",
       },
@@ -56,6 +53,8 @@
     "@vercel/oidc": ["@vercel/oidc@3.2.0", "", {}, "sha512-UycprH3T6n3jH0k44NHMa7pnFHGu/N05MjojYr+Mc6I7obkoLIJujSWwin1pCvdy/eOxrI/l3uDLQsmcrOb4ug=="],
 
     "@workflow/serde": ["@workflow/serde@4.1.0", "", {}, "sha512-pav4F2BoirECWR7Nf1TKt+2eETcBj7jj4cBefQ8VXQCA6NPkaKeLfj/zMgi+3zYV5ZIBT4GuUiphsj0/b9hPQQ=="],
+
+    "agent-models": ["agent-models@github:adamchraniuk/agent-models#655d31e", { "dependencies": { "@ai-sdk/anthropic": "^4.0.120", "@ai-sdk/google": "^4.0.139", "@ai-sdk/openai": "^4.0.134", "@ai-sdk/xai": "^4.0.59" }, "peerDependencies": { "ai": "^7.0.0", "zod": "^4.0.0" } }, "adamchraniuk-agent-models-655d31e", "sha512-WlOsgtC2dtRNO1F/Cf/vpKJzqCYuS943DLZTV4LnE/HP7SFLHETGHd0O2tFo+gU5amHqhHzfVD0Yh+SWol+axg=="],
 
     "ai": ["ai@7.1.5", "", { "dependencies": { "@ai-sdk/gateway": "4.0.167", "@ai-sdk/provider": "4.0.40", "@ai-sdk/provider-utils": "5.0.92" }, "peerDependencies": { "zod": "^3.25.76 || ^4.1.8" } }, "sha512-6d/PNtC8xld2BgqLedvrjTfGuR3i8Blw3kWFdQzUb2cvYBgtujIqrE5qMG1uHdMZfLkUipUBHmGYdNLO4gKWyg=="],
 
