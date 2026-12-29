@@ -1,4 +1,5 @@
 import { Controller, Get, Inject, NotFoundException, Param } from "@nestjs/common";
+import { Access } from "auth-client/nest";
 import type { FlowGraph } from "../../../shared/types.ts";
 import { type AgentDeps, createTools, TOOL_APPROVAL } from "../agent/tools.ts";
 import { BACKOFFICE } from "../backoffice/tokens.ts";
@@ -7,6 +8,7 @@ import { QUALITY_STORE } from "../quality/tokens.ts";
 import { buildFlowGraph } from "./graph.ts";
 import { replayConversation } from "./replay.ts";
 
+@Access("admin")
 @Controller("flow")
 export class FlowController {
   constructor(

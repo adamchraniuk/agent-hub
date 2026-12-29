@@ -12,4 +12,6 @@ export interface Identity {
 }
 
 export const allows = (identity: Identity, needed: Role): boolean => ROLES.indexOf(identity.role) >= ROLES.indexOf(needed);
+/** A guest comes to an agent only through the hub. An account may also open the agent's own page. */
+export const mayUseAgent = (identity: Identity): boolean => identity.viaHub || allows(identity, "user");
 export const isRole = (value: unknown): value is Role => ROLES.includes(value as Role);

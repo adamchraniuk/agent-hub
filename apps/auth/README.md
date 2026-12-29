@@ -16,7 +16,8 @@ The command asks for the password. For an account that exists it sets a new pass
 |---|---|---|---|
 | Chat and own conversations | yes | yes | yes |
 | Own skills | | yes | yes |
-| Everything else: runs, graphs, marks, accounts, the agents' panels | | | yes |
+| Chat on the agents' own pages | | yes | yes |
+| Everything else: runs, graphs, marks, accounts, Northdesk's back office | | | yes |
 
 A guest is a visitor without an account, known by a cookie for 30 days. After signing in, what the guest made belongs to the account.
 

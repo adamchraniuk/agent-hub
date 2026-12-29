@@ -1,8 +1,10 @@
 import { Body, Controller, Get, HttpCode, Param, Post } from "@nestjs/common";
+import { Access } from "auth-client/nest";
 import { BackofficeService } from "./backoffice.service.ts";
 import { type CountBody, countBody, type DecisionBody, decisionBody, type StockRequestBody, stockRequestBody } from "./schema.ts";
 
 /** Staff routes: stock, recount requests and order requests. */
+@Access("admin")
 @Controller()
 export class BackofficeController {
   constructor(private readonly backoffice: BackofficeService) {}

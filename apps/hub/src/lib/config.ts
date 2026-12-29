@@ -5,7 +5,7 @@ const read = (name: string, fallback: string) => process.env[name]?.trim() || fa
 
 export const config = {
   auth: () => read("AUTH_URL", DEFAULT_AUTH_URL),
-  northdesk: () => read("NORTHDESK_URL", "http://localhost:3006"),
+  northdesk: () => read("NORTHDESK_URL", "http://127.0.0.1:3006"),
   pcBuilder: () => read("PC_BUILDER_URL", "http://127.0.0.1:3030"),
   parcel: () => read("PARCEL_URL", "http://127.0.0.1:3020"),
   writing: () => read("WRITING_URL", "http://127.0.0.1:3010"),

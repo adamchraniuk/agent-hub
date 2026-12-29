@@ -7,6 +7,7 @@ import type {
   FlowGraph,
   FlowReplay,
   GoldenRule,
+  Me,
   OrderRequest,
   QualityConfig,
   RuleLabel,
@@ -49,6 +50,7 @@ async function request<T>(path: string, body?: unknown): Promise<T> {
 }
 
 export const api = {
+  me: () => request<Me>("/me"),
   config: () => request<AppConfig>("/config"),
   flow: {
     graph: () => request<FlowGraph>("/flow"),

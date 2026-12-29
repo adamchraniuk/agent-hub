@@ -63,7 +63,7 @@ flowchart LR
   Auth -- signed token --> Worker
 ```
 
-The agents' own panels and APIs get the login one by one. Those that still have none: Northdesk, pc-builder, parcel-analysis, writing-assistant.
+The agents' own panels and APIs get the login one by one. Northdesk has it. Those that still have none: pc-builder, parcel-analysis, writing-assistant.
 
 ## How a task goes
 

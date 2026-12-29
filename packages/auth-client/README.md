@@ -15,6 +15,8 @@ if (!who || !allows(who, "user")) { /* 401 or 403 */ }
 - `loginUrl(back)`, `guestUrl(back)` and `canonical(address)` are the addresses for a page to redirect to.
 - `who.guests` are the guests that this person was before signing in. An app that keeps data for people gives their data to `who.id`.
 
-**NestJS:** `auth-client/nest` has `AccessGuard`, `@Access("guest" | "user" | "admin" | "anyone")` and `@Who()`. A route without `@Access` is for admins only, so a forgotten decorator closes it.
+**NestJS:** `auth-client/nest` has `AccessGuard`, `@Access("guest" | "user" | "admin" | "agent" | "anyone")` and `@Who()`. A route without `@Access` is for admins only, so a forgotten decorator closes it.
+
+"agent" (`mayUseAgent` outside NestJS) lets in an account, and a guest only when the hub works for them.
 
 **Tests:** `startTestAuth()` from `auth-client/testing` is a login service that signs real tokens for made-up people.

@@ -1,12 +1,15 @@
 import { type CanActivate, createParamDecorator, type ExecutionContext, ForbiddenException, ServiceUnavailableException, UnauthorizedException } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import { type Auth, AuthUnavailable } from "./auth";
-import { allows, type Identity, type Role } from "./identity";
+import { allows, type Identity, mayUseAgent, type Role } from "./identity";
 
 type Asked = { headers: Record<string, string | string[] | undefined>; identity?: Identity };
 
-/** The least role that may use a route, or "anyone" for a route without a login. On a controller it covers all its routes. */
-export const Access = Reflector.createDecorator<Role | "anyone">();
+/**
+ * The least role that may use a route. "agent" is for an account, or for anybody for whom the hub works; "anyone" is a route without a login.
+ * On a controller it covers all its routes.
+ */
+export const Access = Reflector.createDecorator<Role | "agent" | "anyone">();
 
 /** The person who sent the request. */
 export const Who = createParamDecorator((_: unknown, context: ExecutionContext) => context.switchToHttp().getRequest<Asked>().identity);
@@ -24,7 +27,7 @@ export class AccessGuard implements CanActivate {
       throw error instanceof AuthUnavailable ? new ServiceUnavailableException(error.message) : error;
     });
     if (!identity) throw new UnauthorizedException("Zaloguj się.");
-    if (!allows(identity, needed)) throw new ForbiddenException("To konto nie ma tu dostępu.");
+    if (!(needed === "agent" ? mayUseAgent(identity) : allows(identity, needed))) throw new ForbiddenException("To konto nie ma tu dostępu.");
     request.identity = identity;
     return true;
   }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, watch } from "vue";
-import type { AppConfig } from "../../shared/types.ts";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import type { AppConfig, Me } from "../../shared/types.ts";
 import { api } from "./api.ts";
 import { backOfficeBadge, refreshBackOffice } from "./backOffice.ts";
 import BackOfficePanel from "./components/BackOfficePanel.vue";
@@ -8,7 +8,11 @@ import ChatPanel from "./components/ChatPanel.vue";
 import FlowPanel from "./components/flow/FlowPanel.vue";
 import QualityPanel from "./components/quality/QualityPanel.vue";
 import ScenariosPanel from "./components/scenarios/ScenariosPanel.vue";
+import SignIn from "./components/SignIn.vue";
 
+const me = ref<Me>();
+const signedIn = computed(() => me.value?.who != null && me.value.who.role !== "guest");
+const staff = computed(() => me.value?.who?.role === "admin");
 const config = ref<AppConfig>();
 const view = ref<"sales" | "backoffice" | "quality" | "scenarios" | "flow">("sales");
 const topbar = ref<HTMLElement>();
@@ -24,16 +28,19 @@ async function guard(action: () => Promise<void>) {
 }
 
 function refreshBackOfficeQuietly() {
+  if (!staff.value) return;
   void refreshBackOffice().catch(() => undefined);
 }
 
 onMounted(() =>
   guard(async () => {
+    me.value = await api.me();
+    if (!signedIn.value) return;
     const loads = await Promise.allSettled([
       api.config().then((loaded) => {
         config.value = loaded;
       }),
-      refreshBackOffice(),
+      staff.value ? refreshBackOffice() : undefined,
     ]);
     const failed = loads.find((load) => load.status === "rejected");
     if (failed) throw failed.reason;
@@ -56,7 +63,7 @@ onUnmounted(() => topbarSize.disconnect());
 <template>
   <header ref="topbar" class="topbar app-topbar">
     <h1 class="brand"><span class="brand-mark" aria-hidden="true">N</span>Northdesk</h1>
-    <nav aria-label="Sections">
+    <nav v-if="staff" aria-label="Sections">
       <button
         lang="pl"
         :class="{ active: view === 'sales' }"
@@ -97,12 +104,14 @@ onUnmounted(() => topbarSize.disconnect());
         Flow
       </button>
     </nav>
+    <a v-if="me && signedIn" class="account" :href="`${me.login}/login`">{{ me.who?.name }}</a>
   </header>
 
-  <p v-if="error && view !== 'sales'" class="error" role="alert">{{ error }}</p>
+  <p v-if="error && (view !== 'sales' || !signedIn)" class="error" role="alert">{{ error }}</p>
 
   <!-- v-show, not v-if: the conversation and a pending approval must survive tab switches. -->
-  <main v-show="view === 'sales'" class="sales-chat">
+  <SignIn v-if="me && !signedIn" :me="me" />
+  <main v-if="signedIn" v-show="view === 'sales'" class="sales-chat">
     <ChatPanel
       :available="config?.chatAvailable ?? false"
       :active="view === 'sales'"
@@ -151,6 +160,10 @@ onUnmounted(() => topbarSize.disconnect());
 
 .app-topbar nav {
   flex-wrap: wrap;
+}
+
+.account {
+  margin-left: auto;
 }
 
 .app-topbar nav button.active {

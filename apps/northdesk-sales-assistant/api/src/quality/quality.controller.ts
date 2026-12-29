@@ -1,4 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post } from "@nestjs/common";
+import { Access } from "auth-client/nest";
 import { QualityService } from "./quality.service.ts";
 import {
   type CreateBody,
@@ -14,6 +15,7 @@ import {
   updateBody,
 } from "./schema.ts";
 
+@Access("admin")
 @Controller("quality")
 export class QualityController {
   constructor(private readonly quality: QualityService) {}

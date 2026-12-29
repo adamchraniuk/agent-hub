@@ -1,4 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post } from "@nestjs/common";
+import { Access } from "auth-client/nest";
 import { ScenariosService } from "./scenarios.service.ts";
 import {
   type RunBody,
@@ -13,6 +14,7 @@ import {
 } from "./schema.ts";
 import type { ScenarioDraft, ScenarioPatch } from "./types.ts";
 
+@Access("admin")
 @Controller("scenarios")
 export class ScenariosController {
   constructor(private readonly scenarios: ScenariosService) {}

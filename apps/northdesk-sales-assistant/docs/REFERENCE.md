@@ -9,7 +9,7 @@ The data is synthetic: a fictional Polish office-supplies wholesaler, "Northdesk
 ```sh
 bun install
 cp .env.example .env   # fill in keys; .env is gitignored
-bun run dev            # API on :3006, panel on http://localhost:5176
+bun run dev            # API on :3006, panel on http://127.0.0.1:5176; needs the login service, see README
 bun test
 bun run eval:agent     # runs the sales agent scenarios on CHAT_MODEL, writes evals/agent-results.md
 bun run eval:rules     # asks each available judge the golden-rule questions about the sample conversations, writes evals/rules-results.md
@@ -386,7 +386,7 @@ The API is a NestJS application that runs on Bun. `api/src/main.ts` starts it, `
 
 | Module | Routes | What it owns |
 |---|---|---|
-| `core/` | `/api/config` | environment, clock, chat model, body validation, the `{ error }` answer |
+| `core/` | `/api/config`, `/api/me` | environment, clock, chat model, the login (`AUTH`) and its guard, body validation, the `{ error }` answer |
 | `backoffice/` | `/api/stock`, `/api/stock-requests`, `/api/order-requests` | the back-office stores (`BACKOFFICE`) |
 | `customers/` | `/api/customers` | nothing; it reads the back-office stores |
 | `chat/` | `/api/chat` | the streamed answer, chat limits, the log and saving to Quality (`CHAT_OBSERVER`) |
@@ -395,6 +395,8 @@ The API is a NestJS application that runs on Bun. `api/src/main.ts` starts it, `
 | `flow/` | `/api/flow` | nothing; it reads the stores of the other modules |
 
 A controller names the route and the zod schema of its body, a service holds the rules and throws Nest's HTTP exceptions, and the module says which store it gets. The rules of the domain (`availability.ts`, `orderRequests.ts`, `evaluator.ts` and so on) do not import Nest, so the evaluations and the command-line tools use them without a server. The stores are interfaces, so they are injected by the tokens in each `tokens.ts`.
+
+Every route is for an admin's session unless its controller says otherwise with `@Access` from [auth-client](../../../packages/auth-client): `chat` and `config` are for accounts and for the hub (`"agent"`), `me` for anyone. `api/src/core/access.test.ts` reads all routes from Nest and checks each role. `skills` in a chat request count only when the hub sends it.
 
 To add a module: write `<name>.module.ts`, `<name>.controller.ts` and `<name>.service.ts` in a new folder, add the module to `app.module.ts`, and test it with `openApp` from `api/src/testing/app.ts`, which starts the whole application with stores in memory.
 

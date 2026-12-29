@@ -1,19 +1,24 @@
 import { Global, Module } from "@nestjs/common";
-import { APP_FILTER, APP_PIPE } from "@nestjs/core";
+import { APP_FILTER, APP_GUARD, APP_PIPE } from "@nestjs/core";
+import { type Auth, createAuth } from "auth-client";
+import { AccessGuard } from "auth-client/nest";
 import { resolveModel } from "../llm.ts";
 import { ConfigController } from "./config.controller.ts";
 import { ErrorFilter } from "./error.filter.ts";
-import { CHAT_MODEL, CLOCK, ENV, type Env } from "./tokens.ts";
+import { MeController } from "./me.controller.ts";
+import { AUTH, CHAT_MODEL, CLOCK, ENV, type Env } from "./tokens.ts";
 import { validationPipe } from "./validation.ts";
 
-/** What every module needs: the environment, the clock, the chat model, and one way to validate and to report errors. */
+/** What every module needs: the environment, the clock, the chat model, the login, and one way to validate and to report errors. */
 @Global()
 @Module({
-  controllers: [ConfigController],
+  controllers: [ConfigController, MeController],
   providers: [
     { provide: ENV, useValue: process.env },
     { provide: CLOCK, useValue: () => new Date() },
     { provide: CHAT_MODEL, useFactory: (env: Env) => resolveModel(env.CHAT_MODEL, "CHAT_MODEL", env), inject: [ENV] },
+    { provide: AUTH, useFactory: (env: Env) => createAuth({ url: env.AUTH_URL }), inject: [ENV] },
+    { provide: APP_GUARD, useFactory: (auth: Auth) => new AccessGuard(auth), inject: [AUTH] },
     { provide: APP_PIPE, useValue: validationPipe },
     { provide: APP_FILTER, useClass: ErrorFilter },
   ],

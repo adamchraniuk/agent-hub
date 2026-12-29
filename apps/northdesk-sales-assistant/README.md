@@ -34,8 +34,10 @@ In this folder:
 
 ```sh
 bun install
-cp .env.example .env   # choose a model, see below
-bun run dev            # panel on http://localhost:5176, API on :3006
+cp .env.example .env                      # choose a model, see below
+bun run --cwd ../auth admin you@example.com   # once: the first account
+bun run --cwd ../auth start               # the login, in its own terminal (the hub starts it too)
+bun run dev                               # panel on http://127.0.0.1:5176, API on :3006
 ```
 
 Pick one way to run the chat in `.env`:
@@ -52,7 +54,17 @@ The subscription option is for your own local use and counts towards your plan's
 
 Without a model, everything except the chat and the judges works.
 
-This is a local demo: the back office has no login, so do not put it on the internet as it is.
+## Who may do what
+
+The [login of the whole system](../auth) knows who asks. Without it the API answers 503.
+
+| | guest | user | admin |
+|---|---|---|---|
+| Chat in the hub | yes | yes | yes |
+| Chat in this panel | | yes | yes |
+| Back office, Quality, Scenarios, Flow | | | yes |
+
+This is a local demo: do not put it on the internet as it is.
 
 ## Test
 

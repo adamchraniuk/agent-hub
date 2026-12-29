@@ -1,6 +1,8 @@
 import { Controller, Get, HttpCode, Param, Post } from "@nestjs/common";
+import { Access } from "auth-client/nest";
 import { BatchesService } from "./batches.service.ts";
 
+@Access("admin")
 @Controller("scenarios/batches")
 export class BatchesController {
   constructor(private readonly batches: BatchesService) {}

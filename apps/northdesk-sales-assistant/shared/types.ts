@@ -597,3 +597,9 @@ export type FlowReplay = {
   conversation: Pick<Conversation, "id" | "title" | "source" | "startedAt" | "turns">;
   steps: FlowStep[];
 };
+
+export type Me = {
+  /** The address of the login service. */
+  login: string;
+  who: { name: string; role: "guest" | "user" | "admin" } | null;
+};

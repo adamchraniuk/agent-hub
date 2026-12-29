@@ -1,15 +1,17 @@
 import "reflect-metadata";
 import { afterAll } from "bun:test";
 import type { NestExpressApplication } from "@nestjs/platform-express";
+import { DiscoveryModule } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
 import type { LanguageModel } from "ai";
+import type { Identity } from "auth-client";
 import { createDeps } from "../agent/fixtures.ts";
 import { AppModule } from "../app.module.ts";
 import { BACKOFFICE } from "../backoffice/tokens.ts";
 import type { ChatObserver } from "../chat/observer.ts";
 import { CARTRIDGE_HINT, CHAT_OBSERVER } from "../chat/tokens.ts";
 import { configureApp } from "../core/configureApp.ts";
-import { CHAT_MODEL, CLOCK, ENV, type Env } from "../core/tokens.ts";
+import { AUTH, CHAT_MODEL, CLOCK, ENV, type Env } from "../core/tokens.ts";
 import type { ResolvedModel } from "../llm.ts";
 import { createMemoryQualityStore } from "../quality/store.ts";
 import { QUALITY_STORE, RULE_JUDGES } from "../quality/tokens.ts";
@@ -17,6 +19,9 @@ import { createMemoryScenarioStore } from "../scenarios/store.ts";
 import { SCENARIO_STORE } from "../scenarios/tokens.ts";
 import type { AgentDeps } from "../agent/tools.ts";
 import type { CartridgeHint } from "../backoffice/compatibility.ts";
+
+/** Most tests are not about who asks: they are done by an admin who works through the hub. */
+const STAFF: Identity = { id: "staff", role: "admin", name: "Staff", guests: [], viaHub: true };
 
 export type Overrides = Map<symbol, unknown>;
 const opened: NestExpressApplication[] = [];
@@ -30,13 +35,14 @@ export const scripted = (model: LanguageModel, spec = "scripted:test"): Resolved
 export async function openApp(overrides: Overrides = new Map()) {
   const values: Overrides = new Map<symbol, unknown>([
     [ENV, {}],
+    [AUTH, { origin: "http://127.0.0.1:3050", identify: async () => STAFF }],
     [BACKOFFICE, createDeps()],
     [QUALITY_STORE, createMemoryQualityStore()],
     [SCENARIO_STORE, createMemoryScenarioStore([])],
     [RULE_JUDGES, []],
     ...overrides,
   ]);
-  const builder = Test.createTestingModule({ imports: [AppModule] });
+  const builder = Test.createTestingModule({ imports: [AppModule, DiscoveryModule] });
   for (const [token, value] of values) builder.overrideProvider(token).useValue(value);
   const app = (await builder.compile()).createNestApplication<NestExpressApplication>({ logger: false });
   configureApp(app);
@@ -44,17 +50,18 @@ export async function openApp(overrides: Overrides = new Map()) {
   opened.push(app);
   const base = `${await app.getUrl()}/api`;
 
-  const request = (method: string, path: string, body?: unknown, signal?: AbortSignal | null) =>
+  const request = (method: string, path: string, body?: unknown, signal?: AbortSignal | null, headers?: Record<string, string>) =>
     fetch(`${base}/${path}`, {
       method,
       signal,
+      headers,
       ...(body !== undefined && { body: typeof body === "string" ? body : JSON.stringify(body) }),
     });
   async function send<Body = unknown>(method: string, path: string, body?: unknown) {
     const response = await request(method, path, body);
     return { status: response.status, body: (await response.json()) as Body };
   }
-  return { request, send };
+  return { app, request, send };
 }
 
 export type ChatOptions = Partial<ChatObserver> & {
