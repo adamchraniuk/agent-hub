@@ -2,7 +2,7 @@ import { say, spoken } from "language";
 import { z } from "zod";
 import { agents } from "../agents/registry";
 import { config } from "../config";
-import { AGENT_IDS, type AgentId, type HubMessage, type Matter, type RouteDecision, type TurnContext } from "../contract";
+import { AGENT_IDS, type AgentId, type HubMessage, type Matter, type ModelUsage, type RouteDecision, type TurnContext } from "../contract";
 import { type ModelCall, resolveCall } from "../model/resolve";
 import { activeAgent, textOf } from "../stream/thread";
 import { byWords, certain, type Decided, matters, toAgent, toHub } from "./rules";
@@ -69,10 +69,10 @@ function partFor(agentId: AgentId | "hub", part: string, whole: string): string 
   return own.length && own.every((w) => known.has(w)) ? part.trim() : whole;
 }
 
-async function byModel(call: ModelCall, messages: HubMessage[], context: TurnContext, signal: AbortSignal): Promise<{ decided: Decided; text?: string }[]> {
+async function byModel(call: ModelCall, messages: HubMessage[], context: TurnContext, signal: AbortSignal, used?: (usage: ModelUsage) => void): Promise<{ decided: Decided; text?: string }[]> {
   const active = activeAgent(messages);
   const whole = textOf(messages.at(-1));
-  const { matters: found, question } = await call({ system: system(), prompt: routerPrompt(messages, context), schema: choiceIn(), signal: AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]) });
+  const { matters: found, question } = await call({ system: system(), prompt: routerPrompt(messages, context), schema: choiceIn(), signal: AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]), used });
   const forAgents = found.flatMap((m, i) => (m.target === "none" || m.target === "unclear" || found.findIndex((o) => o.target === m.target) !== i ? [] : [{ ...m, target: m.target }]));
   const to = (m: (typeof forAgents)[number]) => (m.target === "hub" ? toHub("model", m.reason) : toAgent(m.target, active, "model", m.reason));
   if (forAgents.length > 1) return forAgents.map((m) => ({ decided: to(m), text: partFor(m.target, m.text, whole) }));
@@ -82,7 +82,7 @@ async function byModel(call: ModelCall, messages: HubMessage[], context: TurnCon
 }
 
 /** The matters in the user's last message, each with the agent that takes it. */
-export async function route(messages: HubMessage[], context: TurnContext, signal: AbortSignal, call = resolveCall(config.router(), process.env)): Promise<Matter[]> {
+export async function route(messages: HubMessage[], context: TurnContext, signal: AbortSignal, call = resolveCall(config.router(), process.env), used?: (usage: ModelUsage) => void): Promise<Matter[]> {
   const started = performance.now();
   const timed = (found: { decided: Decided; text?: string }[]): Matter[] => found.map(({ decided, text }) => ({ route: { ...decided, ms: Math.round(performance.now() - started) }, ...(text !== undefined && { text }) }));
   const fromWords = (by?: RouteDecision["by"]) => {
@@ -94,7 +94,7 @@ export async function route(messages: HubMessage[], context: TurnContext, signal
   if (sure) return timed([{ decided: sure }]);
   if (!call) return fromWords();
   try {
-    return timed(await byModel(call, messages, context, signal));
+    return timed(await byModel(call, messages, context, signal, used));
   } catch (error) {
     signal.throwIfAborted();
     console.error("Router model failed:", error instanceof Error ? error.name : typeof error);

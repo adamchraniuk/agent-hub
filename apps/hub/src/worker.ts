@@ -4,7 +4,7 @@ import { store } from "./lib/store/db";
 const TRIES = 8;
 const start = async (left = TRIES): Promise<Awaited<ReturnType<typeof startWorker>>> => {
   try {
-    return await startWorker(store(), { concurrency: Number(process.env.TASKS_AT_ONCE) || 2, desk: Number(process.env.DESK_AT_ONCE) || 2 });
+    return await startWorker(store(), { concurrency: Number(process.env.TASKS_AT_ONCE) || 2, desk: Number(process.env.DESK_AT_ONCE) || 2, limitMs: (Number(process.env.TASK_MINUTES) || 20) * 60_000 });
   } catch (error) {
     // After a crash the old worker's sign of life lasts a few more seconds.
     if (!left) throw error;

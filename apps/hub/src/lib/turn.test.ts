@@ -110,6 +110,32 @@ test("Stop reaches the agent", async () => {
   expect((await store.messages("c1"))!.at(-1)!.metadata).toMatchObject({ agentId: "northdesk", stopped: true });
 });
 
+const SPENT = [{ model: "small", input: 100, output: 10 }, { model: "large", input: 2000, output: 300 }];
+test("the tokens of each model are saved with the run, also after an error, and stay out of the answer", async () => {
+  const messages = await send("Komputer do gier do 9000 zł");
+  await send("Komputer do gier, usterka");
+  const runs = await store.runs();
+  expect(runs.map((r) => [r.status, r.usage])).toEqual([["error", SPENT], ["ok", SPENT]]);
+  expect(JSON.stringify(messages)).not.toContain("data-usage");
+});
+
+test("the agent's tokens add to those of the choice of the agent", async () => {
+  const run = create({ agentId: "pc-builder", usage: [{ model: "small", input: 5, output: 1 }], route: { decision: "handoff", agentId: "pc-builder", by: "model", reason: "", ms: 0 } });
+  await store.ask(run, { id: "u", role: "user", parts: [{ type: "text", text: "Komputer do gier do 9000 zł" }] }, "Test", OLA.id);
+  await perform(run);
+  expect((await store.runs())[0]!.usage).toEqual([{ model: "small", input: 105, output: 11 }, SPENT[1]!]);
+});
+
+test.each([[false, "trwała dłużej"], [true, "mogła już do niego dotrzeć"]])("work over the limit is broken off at the agent and says so (a decision: %p)", async (decides, words) => {
+  const run = create({ agentId: "northdesk", decides, route: { decision: "handoff", agentId: "northdesk", by: "rule", reason: "", ms: 0 } });
+  await store.ask(run, { id: "u", role: "user", parts: [{ type: "text", text: "papier wolno" }] }, "Test", OLA.id);
+  for await (const _ of turnStream({ run, messages: (await store.messages("c1"))!, person: asOla, limitMs: 300 }, signal(), store) as unknown as AsyncIterable<unknown>);
+  expect((await store.runs())[0]).toMatchObject({ status: "error", error: expect.stringContaining(words) });
+  expect(problem((await store.messages("c1"))!)).toContain(words);
+  for (let i = 0; i < 100 && !agents.stats().aborted; i++) await Bun.sleep(10);
+  expect(agents.stats().aborted).toBe(1);
+});
+
 test("an old approval without a result never reaches the agent again", async () => {
   await send("Zamawiam ten papier");
   const card = (await store.messages("c1"))!.at(-1)!;

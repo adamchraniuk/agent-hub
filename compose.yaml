@@ -32,6 +32,7 @@ services:
       EXTENSION_ID: ${EXTENSION_ID:-}
       TASKS_AT_ONCE: ${TASKS_AT_ONCE:-}
       DESK_AT_ONCE: ${DESK_AT_ONCE:-}
+      TASK_MINUTES: ${TASK_MINUTES:-}
       AUTH_IP_HEADER: ${AUTH_IP_HEADER:-}
     volumes:
       - data:/data

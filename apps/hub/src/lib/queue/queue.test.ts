@@ -428,3 +428,14 @@ test("a worker that cannot reach the database gives its place back at once", asy
   await expect(startWorker(away)).rejects.toThrow("away");
   await work();
 });
+
+test("the tokens of the choice of an agent are saved, and a task over its limit frees the place in the queue", async () => {
+  await work({ concurrency: 1, limitMs: 400, choose: (messages, context, signal, _, used) => { used?.({ model: "chooser", input: 40, output: 4 }); return route(messages, context, signal, null); } });
+  const [slow, next] = [fresh(), fresh()];
+  const first = await ask(slow, "Potrzebuję papieru, wolno");
+  await until(() => agents.stats().bodies.length);
+  const second = await ask(next, "Potrzebuję papieru");
+  await ends(first, "error");
+  await ends(second, "ok");
+  expect((await store.run(first))!.usage).toEqual([{ model: "chooser", input: 40, output: 4 }]);
+});
