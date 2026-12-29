@@ -12,7 +12,7 @@ import { emptyStore } from "@/testing/store";
 
 const { loadProject, patchProject } = asOla(service);
 const { fakeCall } = fake;
-const holder = globalThis as { parcelStore?: unknown };
+const holder = globalThis as { parcelStore?: unknown; parcelGate?: unknown };
 const before = process.env.MODEL;
 beforeAll(() => { signedInAs(OLA); process.env.MODEL = "fake:demo"; });
 beforeEach(async () => { holder.parcelStore = await emptyStore(); });
@@ -93,8 +93,9 @@ test("what the person does by hand while the agent works is kept", async () => {
     const change = service.patchProject;
     // The person types a limit after the agent has read the project and before it saves its own acceptance.
     const save = spyOn(service, "patchProject").mockImplementationOnce(async (...args) => { save.mockRestore(); await taller(); return change(...args); });
+    expect((await say("Ułóż warianty")).text).toContain("zostawiam Twoje");
+    expect((await loadProject(ID)).zoning).toMatchObject({ confirmed: false, values: { maxHeight: 7.5 } });
     await say("Ułóż warianty");
-    expect((await loadProject(ID)).zoning).toMatchObject({ confirmed: true, acceptedBy: "agent", values: { maxHeight: 7.5 } });
 
     const byHand = (await loadProject(ID)).variants.map((v) => ({ ...v, edited: true }));
     await patchProject(ID, { zoning: null });
@@ -146,4 +147,26 @@ test("an unknown plot is an error in the stream, and other data is refused", asy
 test("the graph names real files and its boxes do not overlap", () => {
   expect(problems(GRAPH)).toEqual([]);
   for (const file of GRAPH.nodes.flatMap((n) => n.code ?? [])) expect([file, existsSync(file)]).toEqual([file, true]);
+});
+
+test("limits typed while the agent reads the plan are not accepted for the person", async () => {
+  const agent = spyOn(fake, "fakeCall");
+  const typed = { origin: "manual" as const, quotes: [], conditions: [], allowedBuildings: [], values: { maxCoverage: 11, maxFloorAreaRatio: null, minGreen: null, maxHeight: null, parkingPerDwelling: null, parkingPer1000: null }, confirmed: false };
+  let changed = false;
+  agent.mockImplementation((async (request: Parameters<typeof fakeCall>[0]) => {
+    if (!changed && request.prompt.length > 5000) {
+      changed = true;
+      await patchProject(ID, { zoning: typed });
+    }
+    return fakeCall(request);
+  }) as typeof fakeCall);
+  try {
+    const answer = await say("Chcę dom wolnostojący z tarasem");
+    expect(changed).toBe(true);
+    expect(answer.text).toContain("zostawiam Twoje");
+    expect(answer.card).toMatchObject({ zoningConfirmed: false, variants: 0 });
+    expect((await loadProject(ID)).zoning).toEqual(typed);
+  } finally {
+    agent.mockRestore();
+  }
 });

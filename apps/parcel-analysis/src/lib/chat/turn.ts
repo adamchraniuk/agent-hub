@@ -55,10 +55,14 @@ function saidUnread(unread: string): string {
 
 /** One answer in a chat about a plot. It uses the same functions as the editor, so both see the same project. */
 export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<typeof chatRequest>, signal: AbortSignal): ReadableStream<Chunk> {
+  let doing = say("Pracuję.", "Working.");
   return createUIMessageStream<ChatMessage>({
     onError: shownError,
     execute: ({ writer }) => withHubSkills(fromHub, () => asTask(async () => {
-      const status = (words: string) => writer.write({ type: "data-status", data: { text: words }, transient: true });
+      const status = (words: string) => {
+        doing = words;
+        writer.write({ type: "data-status", data: { text: words }, transient: true });
+      };
       const live: Note = (step) => writer.write({ type: "data-step", data: step, transient: true });
       const language = replyLanguage(withoutAgain(text) || text);
       const sameLanguage = language === spoken();
@@ -77,7 +81,7 @@ export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<
       /** Names of variants, tabs and buttons are those on the screen, or the person would not find them. */
       const screen = spoken();
       const shownName = (name: string) => inLanguage(screen, () => variantName(name, known));
-      const [briefTab, pointButton] = [say("Zamierzenie", "Brief"), say("Wskaż na rysunku", "Point on the drawing")];
+      const [planTab, briefTab, pointButton] = [say("Plan", "Plan"), say("Zamierzenie", "Brief"), say("Wskaż na rysunku", "Point on the drawing")];
       let intro = () => "";
       let named = false;
       const button = id ? fromButton(text, id) : null;
@@ -128,11 +132,18 @@ export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<
 
       const readPlan = async () => {
         status(say("Czytam plan i wyciągam z niego parametry.", "Reading the plan and taking its parameters."));
-        project = await readZoning(plot, signal, live);
+        const { notice, ...saved } = await readZoning(plot, signal, live);
+        project = saved;
+        return !notice;
+      };
+      const askToConfirm = () => {
+        choose([{ label: say("Zatwierdzone, ułóż warianty", "Confirmed, lay out variants"), send: inSpoken(BUTTONS.layout) }]);
+        return reply(() => say(`Parametry planu zmieniły się w trakcie mojej pracy, więc zostawiam Twoje. Zatwierdź je w zakładce „${planTab}” i wyślij wiadomość ponownie.`, `The parameters of the plan changed while I was working, so yours stay. Confirm them in the “${planTab}” tab and send the message again.`));
       };
       if (read.action === "zoning") {
-        await readPlan();
+        const kept = !(await readPlan());
         show();
+        if (kept) return askToConfirm();
         choose([{ label: say("Ułóż warianty", "Lay out variants"), send: inSpoken(BUTTONS.layout) }]);
         const { origin, unread } = project.zoning!;
         return reply(() => intro() + (origin === "local-plan" ? say("Odczytałem parametry planu. Są w panelu obok, każdy z cytatem.", "I have read the parameters of the plan. They are in the panel beside the chat, each with a quote.")
@@ -164,7 +175,7 @@ export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<
         }
         if (!project.skillId) {
           status(say("Dobieram rodzaj projektu.", "Choosing the kind of project."));
-          project = await suggest(plot, live);
+          project = await suggest(plot, signal, live);
         }
         const use = known.find((s) => s.id === project.skillId)?.rules.use;
         const garden = use === "garden";
@@ -174,8 +185,13 @@ export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<
         }
         let accepted = () => "";
         if (!garden && !project.zoning?.confirmed) {
-          if (!project.zoning) await readPlan();
-          project = await patchProject(plot, (now) => (!now.zoning || now.zoning.confirmed ? {} : { zoning: { ...now.zoning, confirmed: true, acceptedBy: "agent", rateUse: now.brief.buildingType.trim() } }));
+          const mine = !!project.zoning || await readPlan();
+          const seen = project.zoning;
+          project = await patchProject(plot, (now) => (!mine || !now.zoning || !isDeepStrictEqual(now.zoning, seen) ? {} : { zoning: { ...now.zoning, confirmed: true, acceptedBy: "agent", rateUse: now.brief.buildingType.trim() } }));
+          if (!project.zoning?.confirmed) {
+            show();
+            return askToConfirm();
+          }
           const zoning = project.zoning;
           if (zoning?.acceptedBy === "agent") live({ title: say("Agent przyjmuje parametry planu", "The agent accepts the parameters of the plan"), detail: say("Bez pytania. Możesz je sprawdzić i poprawić w panelu.", "Without asking. You can check and correct them in the panel."), path: ["chat", "patchProject", "store", "patchProject", "chat"], ms: null });
           show();
@@ -208,6 +224,6 @@ export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<
       show();
       const { layout } = project.variants[index]!;
       reply(() => `${isDeepStrictEqual(layout.elements, before.elements) ? say(`Rysunek wariantu „${shownName(layout.name)}” zostaje bez zmian.`, `The drawing of the variant “${shownName(layout.name)}” stays as it was.`) : say(`Zmieniłem wariant „${shownName(layout.name)}”.`, `I have changed the variant “${shownName(layout.name)}”.`)} ${layout.rationale}`);
-    })),
+    }, (waits) => writer.write({ type: "data-status", data: { text: waits ? say("Czekam na wolny model.", "Waiting for a free model.") : doing }, transient: true }))),
   });
 }

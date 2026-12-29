@@ -127,7 +127,11 @@ export function buildableArea(card: ParcelCard, distance: number, allowed?: stri
   return subtract(planArea(card, allowed), card.edges.filter((e) => !e.road).map((e) => capsule(e.segment, distance)));
 }
 
-export const zoneLetters = (symbol: string) => symbol.replace(/^[\d.]+/, "").split(" ")[0]!;
+/** People type "3 MN" or "3mn" for 3MN. In a symbol with capital letters the small ones mean something else, so they stay. */
+export function zoneLetters(symbol: string): string {
+  const letters = symbol.replace(/^[\d.\s]+/, "").split(/\s/)[0]!;
+  return letters === letters.toLowerCase() ? letters.toUpperCase() : letters;
+}
 
 export function zoneAllows(card: ParcelCard, zones: string[]): boolean {
   const zone = card.localPlan?.zone || card.generalPlan?.symbol;

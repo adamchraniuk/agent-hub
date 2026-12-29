@@ -1,4 +1,4 @@
-import { area, bounds, dist, type Point, type Polygon, pointInPolygon, rectangle, type Ring, segments, segmentsCross, signedArea } from "./polygon";
+import { area, bounds, dist, distanceToSides, type Point, type Polygon, pointInPolygon, type Ring, type Segment, segments, signedArea } from "./polygon";
 
 export interface Measurements {
   area: number;
@@ -50,53 +50,95 @@ export function convexHull(points: Point[]): Ring {
   return [...half(sorted), ...half(sorted.reverse())];
 }
 
-function ringInside(ring: Ring, polygon: Polygon): boolean {
-  const center: Point = [(ring[0]![0] + ring[2]![0]) / 2, (ring[0]![1] + ring[2]![1]) / 2];
-  const inward = (p: Point): Point => [p[0] + (center[0] - p[0]) * 1e-6, p[1] + (center[1] - p[1]) * 1e-6];
-  const shrunk = ring.map(inward);
-  if (!shrunk.every((p) => pointInPolygon(p, polygon))) return false;
-  const edges = polygon.flatMap(segments);
-  if (polygon.some((r) => r.some((p) => pointInPolygon(p, [shrunk])))) return false;
-  return !segments(shrunk).some((s) => edges.some((e) => segmentsCross(s, e)));
+/** More directions than this do not make a visibly better rectangle, but each one costs a whole search. Ordinary plots have fewer. */
+const DIRECTIONS = 64;
+const HALVINGS = 14;
+
+/** The directions of the sides, from 0 to 90 degrees. Of too many, the ones with the most metres of sides, spread over all angles. */
+function directions(sides: Segment[]): number[] {
+  const lengths = new Map<number, number>();
+  for (const [p, q] of sides) {
+    const t = (Math.atan2(q[1] - p[1], q[0] - p[0]) * 180) / Math.PI;
+    const angle = Math.round((((t % 90) + 90) % 90) * 10) / 10;
+    lengths.set(angle, (lengths.get(angle) ?? 0) + dist(p, q));
+  }
+  if (lengths.size <= DIRECTIONS) return [...lengths.keys()];
+  const longest = new Map<number, number>();
+  for (const [angle, length] of lengths) {
+    const part = Math.floor((angle / 90.1) * DIRECTIONS);
+    if (length > (lengths.get(longest.get(part) ?? -1) ?? 0)) longest.set(part, angle);
+  }
+  return [...longest.values()];
+}
+
+/** How much the box with these half sides, around the origin, can grow before it meets the segment. */
+function growth(ax: number, ay: number, bx: number, by: number): number {
+  const at = (t: number) => Math.max(Math.abs(ax + (bx - ax) * t), Math.abs(ay + (by - ay) * t));
+  let least = Math.min(at(0), at(1));
+  const [dx, dy] = [bx - ax, by - ay];
+  // Between the ends the smallest box touches the segment with a corner.
+  const down = (ay - ax) / (dx - dy);
+  if (down > 0 && down < 1) least = Math.min(least, at(down));
+  const up = -(ax + ay) / (dx + dy);
+  if (up > 0 && up < 1) least = Math.min(least, at(up));
+  return least;
 }
 
 /** Search over the directions of the sides and a grid of centres. The result always fits; it can be slightly below the optimum. */
 export function largestRectangle(polygon: Polygon): Measurements["largestRectangle"] {
   const outer = polygon[0]!;
   const b = bounds(outer);
-  const angles = [...new Set(segments(outer).filter(([p, q]) => dist(p, q) > 3).map(([p, q]) => {
-    const t = (Math.atan2(q[1] - p[1], q[0] - p[0]) * 180) / Math.PI;
-    return Math.round((((t % 90) + 90) % 90) * 10) / 10;
-  }))];
-  let best = { x: 0, y: 0, width: 0, depth: 0, rotation: 0 };
-  const fits = (x: number, y: number, w: number, d: number, r: number) => ringInside(rectangle(x, y, w, d, r), polygon);
-  const grow = (x: number, y: number, r: number, ratio: number) => {
-    let low = 0;
-    let high = Math.max(b.maxX - b.minX, b.maxY - b.minY) * 1.5;
-    for (let i = 0; i < 14; i++) {
-      const mid = (low + high) / 2;
-      const [w, d] = ratio >= 1 ? [mid, mid / ratio] : [mid * ratio, mid];
-      if (fits(x, y, w, d, r)) low = mid;
-      else high = mid;
-    }
-    return ratio >= 1 ? ([low, low / ratio] as const) : ([low * ratio, low] as const);
+  const sides = segments(outer);
+  const long = sides.filter(([p, q]) => dist(p, q) > 3);
+  const edges = polygon.flatMap(segments);
+  const high = Math.max(b.maxX - b.minX, b.maxY - b.minY) * 1.5;
+  const grain = high / 2 ** HALVINGS;
+  const turned = new Map<number, Float64Array>();
+  /** The sides of the plot as they look when the rectangle stands straight. */
+  const straight = (r: number) => {
+    let flat = turned.get(r);
+    if (flat) return flat;
+    const [cos, sin] = [Math.cos((r * Math.PI) / 180), Math.sin((r * Math.PI) / 180)];
+    flat = new Float64Array(edges.flatMap((e) => e.flatMap(([x, y]) => [x * cos + y * sin, y * cos - x * sin])));
+    turned.set(r, flat);
+    return flat;
   };
-  const consider = (x: number, y: number, r: number, ratio: number) => {
-    const [width, depth] = grow(x, y, r, ratio);
+  let best = { x: 0, y: 0, width: 0, depth: 0, rotation: 0 };
+  const consider = (x: number, y: number, r: number, ratio: number, clearance: number) => {
+    const [w, d] = ratio >= 1 ? [1, 1 / ratio] : [ratio, 1];
+    const needed = Math.sqrt((best.width * best.depth) / (w * d));
+    // A rectangle holds a circle as wide as its shorter side.
+    let size = Math.min(high, (2 * clearance) / Math.min(w, d));
+    if (size * (1 + 1e-5) < needed) return;
+    const [cos, sin] = [Math.cos((r * Math.PI) / 180), Math.sin((r * Math.PI) / 180)];
+    const [u, v] = [x * cos + y * sin, y * cos - x * sin];
+    const flat = straight(r);
+    for (let i = 0; i < flat.length; i += 4) {
+      size = Math.min(size, growth(((flat[i]! - u) * 2) / w, ((flat[i + 1]! - v) * 2) / d, ((flat[i + 2]! - u) * 2) / w, ((flat[i + 3]! - v) * 2) / d));
+      if (size * (1 + 1e-5) < needed) return;
+    }
+    const low = Math.min(Math.floor((size * (1 + 1e-6)) / grain), 2 ** HALVINGS - 1) * grain;
+    const [width, depth] = ratio >= 1 ? [low, low / ratio] : [low * ratio, low];
     if (width * depth > best.width * best.depth) best = { x, y, width, depth, rotation: r };
   };
+  const clearanceAt = (p: Point) => (pointInPolygon(p, polygon) ? distanceToSides(p, edges) : 0);
   const ratios = [0.12, 0.18, 0.25, 0.35, 0.5, 0.7, 1, 1.4, 2, 2.9, 4, 5.6, 8];
   const step = Math.max(b.maxX - b.minX, b.maxY - b.minY) / 16;
-  for (const r of angles)
-    for (let x = b.minX + step / 2; x < b.maxX; x += step)
-      for (let y = b.minY + step / 2; y < b.maxY; y += step)
-        if (pointInPolygon([x, y], polygon)) for (const ratio of ratios) consider(x, y, r, ratio);
+  const centres: { x: number; y: number; clearance: number }[] = [];
+  for (let x = b.minX + step / 2; x < b.maxX; x += step)
+    for (let y = b.minY + step / 2; y < b.maxY; y += step) {
+      const clearance = clearanceAt([x, y]);
+      if (clearance > 0) centres.push({ x, y, clearance });
+    }
+  for (const r of directions(long.length ? long : sides)) for (const { x, y, clearance } of centres) for (const ratio of ratios) consider(x, y, r, ratio, clearance);
   for (let move = step / 2, spread = 1.18; move > 0.02; move /= 1.6, spread = 1 + (spread - 1) / 1.4) {
     for (let again = true, guard = 0; again && guard < 20; guard++) {
       const from = best;
       const ratio = from.width / from.depth || 1;
-      for (const [dx, dy] of [[0, 0], [move, 0], [-move, 0], [0, move], [0, -move]] as const)
-        for (const k of [1, spread, 1 / spread]) consider(from.x + dx, from.y + dy, from.rotation, ratio * k);
+      for (const [dx, dy] of [[0, 0], [move, 0], [-move, 0], [0, move], [0, -move]] as const) {
+        const clearance = clearanceAt([from.x + dx, from.y + dy]);
+        for (const k of [1, spread, 1 / spread]) consider(from.x + dx, from.y + dy, from.rotation, ratio * k, clearance);
+      }
       again = best.width * best.depth > from.width * from.depth * 1.0005;
     }
   }

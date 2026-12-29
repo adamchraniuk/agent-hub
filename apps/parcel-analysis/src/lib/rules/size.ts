@@ -1,4 +1,4 @@
-import { bounds, dist, gap, type Point, type Ring, type Segment, segments } from "../geo/polygon";
+import { bounds, dist, gap, type Point, pointToSegment, type Ring, type Segment, segments } from "../geo/polygon";
 import type { LayoutElement } from "../types";
 import { shapeOf } from "./check";
 
@@ -29,3 +29,27 @@ export function crossingsIn(rings: Ring[], most = Infinity): number {
 
 export const crossingsOf = (elements: LayoutElement[], most?: number) => crossingsIn(elements.map(shapeOf), most);
 export const layoutSize = (elements: LayoutElement[]) => ({ elements: elements.length, corners: cornersOf(elements), crossings: crossingsOf(elements), plants: plantsIn(elements) });
+
+/** The ring without the points that lie closer than `most` metres to the line between the ones that stay. */
+function withoutSmall(points: Point[], at: Point[], most: number): Point[] {
+  const keep = new Set([0, Math.floor(points.length / 2), points.length - 1]);
+  const look = (from: number, to: number) => {
+    let [far, where] = [most, -1];
+    for (let i = from + 1; i < to; i++) {
+      const away = pointToSegment(at[i]!, [at[from]!, at[to]!]);
+      if (away > far) [far, where] = [away, i];
+    }
+    if (where < 0) return;
+    keep.add(where);
+    look(from, where);
+    look(where, to);
+  };
+  const middle = Math.floor(points.length / 2);
+  look(0, middle);
+  look(middle, points.length - 1);
+  return points.filter((_, i) => keep.has(i));
+}
+
+/** Leaves out points of outlines that nobody can see at this accuracy, in metres. */
+export const lighter = (elements: LayoutElement[], most: number): LayoutElement[] =>
+  elements.map((e) => (e.outline ? { ...e, outline: withoutSmall(e.outline, e.outline.map(([u, v]) => [u * e.width, v * e.depth]), most) } : e));

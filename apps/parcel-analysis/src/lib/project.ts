@@ -1,6 +1,6 @@
 import { say } from "language";
 import { z } from "zod";
-import { cornersOf, crossingsOf, LARGEST, plantsIn } from "./rules/size";
+import { cornersOf, crossingsOf, LARGEST, lighter, plantsIn } from "./rules/size";
 import { type Assumptions, type Brief, ELEMENT_KINDS, FURNITURE, type Layout, type LayoutElement, type Zoning } from "./types";
 
 export interface Variant {
@@ -74,6 +74,15 @@ export const layoutSchema: z.ZodType<Layout> = z.object({
   name: text(80), priority: text(400), rationale: text(1500),
   elements: elementsSchema.refine((all) => crossingsOf(all, LARGEST.crossings) <= LARGEST.crossings, tooLarge),
 });
+
+/** The layout as it may be saved, with fewer points in its outlines when it has too many. Null when that is not enough. */
+export function savable(layout: Layout): Layout | null {
+  for (const most of [0, 0.001, 0.002, 0.005, 0.01, 0.02]) {
+    const next = most ? { ...layout, elements: lighter(layout.elements, most) } : layout;
+    if (layoutSchema.safeParse(next).success) return next;
+  }
+  return null;
+}
 
 const quote = { quote: text(3000), page: z.number().int().nullable(), verified: z.boolean() };
 const zoningKey = z.enum(["maxCoverage", "maxFloorAreaRatio", "minGreen", "maxHeight", "parkingPerDwelling", "parkingPer1000"]);

@@ -36,7 +36,19 @@ export type Segment = [Point, Point];
 
 export const segments = (ring: Ring): Segment[] => ring.map((p, i) => [p, ring[(i + 1) % ring.length]!]);
 
+const boxes = new WeakMap<Ring, Box>();
+/** Kept for long rings only, because a road or a boundary is asked about thousands of points. Rings are never changed in place. */
+function boxOf(ring: Ring): Box {
+  let box = boxes.get(ring);
+  if (!box) boxes.set(ring, (box = bounds(ring)));
+  return box;
+}
+
 export function pointInRing(p: Point, ring: Ring): boolean {
+  if (ring.length > 16) {
+    const box = boxOf(ring);
+    if (p[0] < box.minX || p[0] > box.maxX || p[1] < box.minY || p[1] > box.maxY) return false;
+  }
   let inside = false;
   for (let i = 0; i < ring.length; i++) {
     const a = ring[i]!;

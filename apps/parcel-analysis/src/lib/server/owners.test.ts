@@ -73,14 +73,17 @@ test("the private plots of the computer's owner are listed only for an admin", a
 });
 
 test("a page needs an account, and a guest has the editor only in the hub's frame", async () => {
-  const go = async (who: string, path: string, host = "127.0.0.1:3020") => {
-    const response = await proxy(new NextRequest(`http://${host}${path}`, { headers: { host, ...people[who] } }));
+  const go = async (who: string, path: string, host = "127.0.0.1:3020", opens?: string) => {
+    const response = await proxy(new NextRequest(`http://${host}${path}`, { headers: { host, ...people[who], ...(opens && { "sec-fetch-dest": opens }) } }));
     return response.headers.get("location") ?? response.status;
   };
   const toLogin = (path: string) => `${login.url}/login?to=${encodeURIComponent(`http://127.0.0.1:3020${path}`)}`;
   expect(await go("nobody", "/")).toBe(toLogin("/"));
   expect(await go("guest", "/")).toBe(toLogin("/"));
   expect(await go("guest", "/?embed=1")).toBe(200);
+  expect(await go("guest", "/?embed=1", undefined, "iframe")).toBe(200);
+  expect(await go("guest", "/?embed=1", undefined, "document")).toBe(toLogin("/?embed=1"));
+  expect(await go("ola", "/?embed=1", undefined, "document")).toBe(200);
   expect(await go("ola", "/")).toBe(200);
   expect(await go("ola", "/", "localhost:3020")).toBe("http://127.0.0.1:3020/");
   expect(await go("ola", "/", "evil.example")).toBe(403);
@@ -148,4 +151,24 @@ test("changes that come at once are all kept, and one that refuses leaves the pr
   expect(await reasonOf(store, "ola", OTHER)).toBe("x".repeat(20));
   await expect(store.change("ola", OTHER, () => { throw new Error("no"); })).rejects.toThrow("no");
   expect(await reasonOf(store, "ola", OTHER)).toBe("x".repeat(20));
+});
+
+test("one owner has a limited number of projects, and looking at a plot does not use it", async () => {
+  const before = process.env.MAX_PROJECTS;
+  process.env.MAX_PROJECTS = "2";
+  try {
+    const store = await emptyStore();
+    const untouched = emptyProject("c", null);
+    await store.change("ola", "a", saying("1"));
+    expect(await store.change("ola", "c", () => ({ ...untouched }), untouched)).toEqual(untouched);
+    expect(await store.get("ola", "c")).toBeNull();
+    await store.change("ola", "b", saying("2"));
+    await expect(store.change("ola", "c", saying("3"))).rejects.toThrow("projekty 2 działek");
+    await store.change("ola", "a", saying("4"));
+    await store.change("jan", "c", saying("5"));
+    expect([await reasonOf(store, "ola", "a"), await reasonOf(store, "jan", "c")]).toEqual(["4", "5"]);
+  } finally {
+    if (before === undefined) delete process.env.MAX_PROJECTS;
+    else process.env.MAX_PROJECTS = before;
+  }
 });

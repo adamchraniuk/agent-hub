@@ -1,12 +1,17 @@
+import { isDeepStrictEqual } from "node:util";
 import type { Identity } from "auth-client";
 import { type Database, json, openDatabase } from "database";
+import { say } from "language";
 import type { Project } from "../project";
+
+export class TooManyProjects extends Error {}
+const mostProjects = () => Number(/^[1-9]\d{0,5}$/.exec(process.env.MAX_PROJECTS?.trim() ?? "")?.[0] ?? 100);
 
 /** Storage behind a small interface, so that another store can replace it. */
 export interface ProjectStore {
   get(owner: string, parcelId: string): Promise<Project | null>;
-  /** Saves what `next` makes of the project as it is now. Nothing else can change the project in between, so a check inside `next` holds. */
-  change(owner: string, parcelId: string, next: (now: Project | null) => Project): Promise<Project>;
+  /** A project that is still `untouched` takes no place. Saves what `next` makes of the project as it is now. Nothing else can change the project in between, so a check inside `next` holds. */
+  change(owner: string, parcelId: string, next: (now: Project | null) => Project, untouched?: Project): Promise<Project>;
   /** Gives an account what its person made as a guest, and an admin what is older than the accounts. */
   adopt(who: Pick<Identity, "id" | "role" | "guests">): Promise<void>;
 }
@@ -41,8 +46,15 @@ export function projectStore(db: Database): ProjectStore {
 
   return {
     get: (owner, parcelId) => find(db, owner, parcelId),
-    change: (owner, parcelId, next) => db.together(async (inside) => {
-      const project = next(await find(inside, owner, parcelId));
+    change: (owner, parcelId, next, untouched) => db.together(async (inside) => {
+      const before = await find(inside, owner, parcelId);
+      const project = next(before);
+      if (!before) {
+        if (isDeepStrictEqual(project, untouched)) return project;
+        const has = await inside.one<{ count: string }>("SELECT count(*) AS count FROM projects WHERE owner = $1", [owner]);
+        const most = mostProjects();
+        if (Number(has?.count) >= most) throw new TooManyProjects(say(`Masz już projekty ${most} działek i więcej się nie zmieści. Pracuj na jednej z nich albo poproś administratora o większy limit.`, `You already have projects of ${most} plots, and there is no room for more. Work on one of them or ask the administrator for a higher limit.`));
+      }
       await save(inside, owner, { parcel_id: parcelId, data: project, updated_at: new Date().toISOString() });
       return project;
     }, { lock: owner }),

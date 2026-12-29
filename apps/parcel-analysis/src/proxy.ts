@@ -14,8 +14,8 @@ export async function proxy(request: NextRequest) {
 async function answer(request: NextRequest): Promise<Response> {
   if (!fromThisApp(request.headers)) return new NextResponse(sayIn(languageOf(request.headers))("Ta aplikacja działa tylko lokalnie.", "This app works only on this computer."), { status: 403 });
   if (/^\/(api|_next)\//.test(request.nextUrl.pathname)) return NextResponse.next();
-  // Guests have the editor only in the hub's frame, as a part of its chat.
-  const framed = request.nextUrl.searchParams.get("embed") === "1";
+  // Guests have the editor only in the hub's frame, as a part of its chat. An older browser does not say what it opens, and then the address decides.
+  const framed = request.nextUrl.searchParams.get("embed") === "1" && request.headers.get("sec-fetch-dest") !== "document";
   const elsewhere = await gatePage(auth(), request, framed ? "guest" : "user");
   // The headers of a redirect made by the platform cannot be changed.
   return elsewhere ? new NextResponse(elsewhere.body, elsewhere) : NextResponse.next();

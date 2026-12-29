@@ -87,3 +87,19 @@ test("rotated rectangles that share an edge can always be joined", () => {
     expect(areaOf(joined)).toBeCloseTo(4 * 12 + 5 * 5, 1);
   }
 });
+
+test("a boundary with many corners is measured at once", () => {
+  const wavy = (corners: number, r: number): Polygon => [Array.from({ length: corners }, (_, i): Point => {
+    const t = (i / corners) * 2 * Math.PI;
+    const k = r * (1 + 0.15 * Math.sin(7 * t));
+    return [300 + k * Math.cos(t), 300 + k * Math.sin(t)];
+  })];
+  for (const [corners, r] of [[150, 100], [300, 200]] as const) {
+    const plot = wavy(corners, r);
+    const started = performance.now();
+    const { width, depth, x, y, rotation } = measure(plot).largestRectangle;
+    expect(performance.now() - started).toBeLessThan(300);
+    expect(width * depth).toBeGreaterThan(area(plot) * 0.6);
+    expect(areaOf(subtract([[rectangle(x, y, width, depth, rotation)]], [plot]))).toBeLessThan(0.01);
+  }
+});
