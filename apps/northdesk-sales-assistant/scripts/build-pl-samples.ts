@@ -89,7 +89,7 @@ async function realise(id: string, tools: ReturnType<typeof freshTools>, request
   if (!validation.success) throw new Error(`${id}: invalid input for ${tool}: ${validation.error.message}`);
   let output: unknown;
   try {
-    output = await (chosen.execute as unknown as Execute)(validation.data, { toolCallId: id, messages: [], context: {} });
+    output = await (chosen.execute as unknown as Execute)(validation.data, { toolCallId: crypto.randomUUID(), messages: [], context: {} });
   } catch (error) {
     // The chat records `String(error)` as the tool part's errorText, so the transcript keeps that exact text.
     const errorText = String(error);

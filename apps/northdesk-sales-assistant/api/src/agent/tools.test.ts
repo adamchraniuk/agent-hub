@@ -35,7 +35,7 @@ function run<Name extends ToolName>(
     input: AgentTools[Name]["input"],
     options: { toolCallId: string; messages: []; context: object },
   ) => Promise<AgentTools[Name]["output"]>;
-  return execute(input, { toolCallId: "call-1", messages: [], context: {} });
+  return execute(input, { toolCallId: crypto.randomUUID(), messages: [], context: {} });
 }
 
 // Tuesday.
@@ -716,7 +716,7 @@ describe("requestOrder", () => {
     expect(request).toEqual({
       id: "OR-AAAAAA",
       customer: { id: "CUS-0003", company: "Copperline Law Partners", city: "Warszawa" },
-      contact: { name: "Anna Zielny", email: "office@cus-0003.example.com" },
+      contact: { email: "office@cus-0003.example.com" },
       verification: "registered_email",
       delivery: DELIVERY,
       lines: [
@@ -881,7 +881,7 @@ describe("requestOrder from someone without the registered e-mail", () => {
 
     expect(sent.request.receipt).toBeUndefined();
     const retried = await run(tools, "requestOrder", { delivery: DELIVERY, newCustomer: NEW_CUSTOMER, proof: GUEST, lines: LINES });
-    expect(retried).toEqual({ request: sent.request });
+    expect(retried).toEqual({ request: sent.request, alreadyOpen: true });
     expect(await deps.customers.list()).toHaveLength(4);
   });
 
@@ -901,7 +901,7 @@ describe("requestOrder from someone without the registered e-mail", () => {
     expect(sent.createdCustomer).toBeUndefined();
     expect(sent.request).toMatchObject({
       customer: { id: "CUS-0001" },
-      contact: { name: "Anna Zielny", email: PROOF_0001 },
+      contact: { email: PROOF_0001 },
       verification: "registered_email",
     });
 
@@ -921,7 +921,7 @@ describe("requestOrder from someone without the registered e-mail", () => {
     expect(sent.createdCustomer?.id).toBe("CUS-0004");
     expect(sent.request).toMatchObject({ verification: "new_customer", receipt: true });
     expect((await deps.customers.get("CUS-0004"))?.taxId).toBe("");
-    expect(await run(tools, "requestOrder", { delivery: DELIVERY, newCustomer: withoutTaxId, proof: GUEST, lines: LINES })).toEqual({ request: sent.request });
+    expect(await run(tools, "requestOrder", { delivery: DELIVERY, newCustomer: withoutTaxId, proof: GUEST, lines: LINES })).toEqual({ request: sent.request, alreadyOpen: true });
 
     const later = await run(tools, "requestOrder", { delivery: DELIVERY, customerId: "CUS-0004", proof: GUEST, lines: [{ sku: "WRI-BP-BLU", quantity: 1 }] });
     expect(later.request).toMatchObject({ verification: "registered_email", receipt: true });
@@ -1180,7 +1180,7 @@ describe("amendOrderRequest", () => {
       deliveryDate: "2026-12-28",
       amendedAt: "2026-12-15T09:30:00.000Z",
     });
-    expect(await deps.orderRequests.list()).toEqual([amended]);
+    expect(await deps.orderRequests.list()).toEqual([{ ...amended, contact: { name: "Anna Zielny", email: "office@cus-0003.example.com" }, click: expect.any(String), version: 1 }]);
     expect(await deps.inventory.listRequests()).toEqual([]);
   });
 
@@ -1218,6 +1218,7 @@ describe("amendOrderRequest", () => {
 
   test("refuses another customer's proof, an unknown id, products already on the request and lines that cannot be supplied, and changes nothing", async () => {
     const { tools, deps, request } = await sent();
+    const before = await deps.orderRequests.list();
     const amend = (input: Partial<AgentTools["amendOrderRequest"]["input"]>) =>
       refusal(run(tools, "amendOrderRequest", { requestId: request.id, proof: PROOF_0003, lines: [{ sku: "WRI-BP-BLU", quantity: 1 }], ...input }));
 
@@ -1242,7 +1243,7 @@ describe("amendOrderRequest", () => {
         ],
       }),
     ).toMatchObject({ code: "invalid_request" });
-    expect(await deps.orderRequests.list()).toEqual([request]);
+    expect(await deps.orderRequests.list()).toEqual(before);
   });
 
   test("refuses a request staff decided or the customer withdrew", async () => {
@@ -1475,7 +1476,7 @@ describe("nothing a chat tool returns carries warehouse internals or customer se
     expect(outputs.length).toBeGreaterThan(400);
     // A request carries the contact its sender gave in the chat, here the owner's registered e-mail; nothing
     // else of an account comes back.
-    expect(sent.request.contact).toEqual({ name: owner.contact.name, email: owner.contact.email });
+    expect(sent.request.contact).toEqual({ email: owner.contact.email });
     const withoutRequestContact: unknown = JSON.parse(
       JSON.stringify(outputs, function (this: Record<string, unknown>, key, value) {
         return key === "contact" && "verification" in this ? undefined : value;

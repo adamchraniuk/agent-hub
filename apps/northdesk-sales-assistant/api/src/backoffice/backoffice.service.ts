@@ -35,11 +35,19 @@ export class BackofficeService {
     return this.stores.orderRequests.list();
   }
 
-  async decide(id: string, decision: DecisionBody["decision"]) {
-    const result = await this.stores.orderRequests.decide(id, decision, this.now());
+  async decide(id: string, { decision, version }: DecisionBody) {
+    const result = await this.stores.orderRequests.decide(id, decision, this.now(), version);
     if (result.ok) return result.request;
     if (result.reason === "not_found") throw new NotFoundException(say(`Nie znaleziono: prośba o zamówienie ${id}`, `Not found: order request ${id}`));
     const number = id.trim().toUpperCase();
+    if (result.reason === "changed") {
+      throw new ConflictException(
+        say(
+          `Klient zmienił prośbę ${number} po jej wczytaniu. Sprawdź ją jeszcze raz i zdecyduj ponownie.`,
+          `The customer changed order request ${number} after it was loaded. Check it again and decide again.`,
+        ),
+      );
+    }
     throw new ConflictException(say(`Decyzja w sprawie prośby ${number} już zapadła`, `Order request ${number} has already been decided`));
   }
 }

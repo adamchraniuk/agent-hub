@@ -1,3 +1,5 @@
+import { warsawDay, warsawMinute } from "./day";
+
 const STALE_COUNT_DAYS = 90;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -12,11 +14,13 @@ export function pln(amount: number): string {
 }
 
 export function day(iso: string): string {
-  return iso.slice(0, 10);
+  const at = Date.parse(iso);
+  return iso.length > 10 && Number.isFinite(at) ? warsawDay(new Date(at)) : iso.slice(0, 10);
 }
 
 export function minute(iso: string): string {
-  return iso.slice(0, 16).replace("T", " ");
+  const at = Date.parse(iso);
+  return Number.isFinite(at) ? warsawMinute(new Date(at)) : iso;
 }
 
 export function isStaleCount(iso: string): boolean {
@@ -39,7 +43,7 @@ export function zl(amount: number): string {
 }
 
 export function datePl(iso: string): string {
-  const [year, month, dayOfMonth] = iso.slice(0, 10).split("-");
+  const [year, month, dayOfMonth] = day(iso).split("-");
   return year && month && dayOfMonth ? `${dayOfMonth}.${month}.${year}` : iso;
 }
 

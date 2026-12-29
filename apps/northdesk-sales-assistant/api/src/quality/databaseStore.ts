@@ -49,10 +49,10 @@ export async function openQualityStore(db: Database, seed: QualitySeed): Promise
       return bookOf([...(await workspace.read((store) => store.listConversations())), ...recorded]).listConversations();
     },
     getConversation: async (id) => (await oneRecorded(db, id))[0] ?? workspace.read((store) => store.getConversation(id)),
-    saveConversation: (conversation) =>
+    saveConversation: (conversation, guests) =>
       db.together(async (on) => {
         const isNew = await on.run("INSERT INTO conversations (data) VALUES ($1) ON CONFLICT (id) DO NOTHING", [json(conversation)]);
-        return (isNew ? undefined : await changeRecorded(on, conversation.id, (book) => book.saveConversation(conversation))) ?? conversation;
+        return isNew ? conversation : changeRecorded(on, conversation.id, (book) => book.saveConversation(conversation, guests));
       }),
     setMark: async (id, mark) =>
       (await db.together((on) => changeRecorded(on, id, (book) => book.setMark(id, mark)))) ?? workspace.change((store) => store.setMark(id, mark)),

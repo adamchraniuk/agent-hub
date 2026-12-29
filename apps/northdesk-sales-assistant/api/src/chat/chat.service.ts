@@ -7,7 +7,7 @@ import type { CartridgeHint } from "../backoffice/compatibility.ts";
 import { BACKOFFICE } from "../backoffice/tokens.ts";
 import { CHAT_MODEL, CLOCK, type Clock, ENV, type Env } from "../core/tokens.ts";
 import type { ResolvedModel } from "../llm.ts";
-import type { ChatObserver } from "./observer.ts";
+import type { ChatObserver, ChatOwner } from "./observer.ts";
 import type { ChatBody } from "./schema.ts";
 import { CARTRIDGE_HINT, CHAT_OBSERVER } from "./tokens.ts";
 
@@ -22,7 +22,7 @@ export class ChatService {
     @Inject(CLOCK) private readonly now: Clock,
   ) {}
 
-  async answer({ id, messages, skills }: ChatBody, abortSignal: AbortSignal) {
+  async answer({ id, messages, skills }: ChatBody, who: ChatOwner, abortSignal: AbortSignal) {
     if (!this.chat.ok) throw new ServiceUnavailableException(this.chat.reason());
     refuseOversized(messages);
     // `useChat` sends its chat id; a hand-written client may not, and the first message id is as stable.
@@ -56,7 +56,7 @@ export class ChatService {
       // Tool errors (unknown SKU, an account that could not be confirmed) are written to be safe to show the customer.
       redactToolErrors: false,
       onEnd: async ({ messages: all, outcome }) => {
-        if (chatId && outcome.status === "completed" && !failed) await observer.onConversation({ chatId, messages: all });
+        if (chatId && outcome.status === "completed" && !failed) await observer.onConversation({ chatId, messages: all, who });
       },
     });
   }

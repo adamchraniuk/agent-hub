@@ -2,10 +2,12 @@ import type { ModelMessage } from "ai";
 import type { AgentTools, StockItem } from "../../../shared/types.ts";
 import { englishStem, fold } from "../backoffice/catalogueText.ts";
 import { namesCompany, proofMatches } from "../backoffice/identity.ts";
+import { alreadySent } from "../backoffice/orderRequests.ts";
 import { Refusal } from "../backoffice/refusal.ts";
 import type { Desk, Stock } from "../backoffice/types.ts";
 import { customerLanguage } from "../scenarios/text.ts";
 import { inHistory, releaseConfirmation, TOOL_APPROVAL, type ApprovalOptions, type ApprovalStatus } from "./approval.ts";
+import { alreadyOpenNote } from "./modelOutput.ts";
 import { createTools, type AgentDeps } from "./tools.ts";
 
 const PACK_WORDS = /\b(opakowa\w*|op|pudel\w*|karton\w*|zestaw\w*|paczk(?!omat)\w*|paczek|komplet\w*|kpl|box(es)?|packs?|packets?|packages?|cartons?|bundles?)\b/;
@@ -190,7 +192,10 @@ function withoutWrites(deps: AgentDeps): AgentDeps {
     customers: { ...deps.customers, add: async (customer) => ({ ...customer, id: "CUS-NEW" }) },
     orderRequests: {
       ...deps.orderRequests,
-      send: async (draft, createdAt) => ({ ...draft, id: "OR-NEW", status: "open", createdAt: createdAt.toISOString() }),
+      send: async (draft, createdAt) =>
+        alreadySent(await deps.orderRequests.ofCustomer(draft.customer.id), draft) ?? {
+          request: { ...draft, id: "OR-NEW", status: "open", createdAt: createdAt.toISOString() },
+        },
       amend: async (id, change) => {
         const request = await deps.orderRequests.get(id);
         return request ? { ok: true, request: { ...request, ...change(request) } } : { ok: false, reason: "not_found" };
@@ -200,14 +205,24 @@ function withoutWrites(deps: AgentDeps): AgentDeps {
   return { ...deps, ...desk, openingAccount: (work) => work(desk) };
 }
 
+// `secondRequest` is the model's word for what the customer said, so it counts only once they have written after
+// this chat named the open request.
+function unwantedSecond(input: AgentTools["requestOrder"]["input"], output: AgentTools["requestOrder"]["output"], messages: ModelMessage[]): string | undefined {
+  if (!output.alreadyOpen) return undefined;
+  const reply = messages.findLastIndex((message) => message.role === "user");
+  const told = messages.slice(0, reply).some((message) => message.role !== "user" && JSON.stringify(message.content).includes(output.request.id));
+  return input.secondRequest && told ? undefined : `Not sent: ${alreadyOpenNote(output.request)}`;
+}
+
 /** TOOL_APPROVAL, and then a trial run: the customer never confirms a card for a request the tool would refuse. */
 export function createOrderApproval(deps: AgentDeps, today: Date) {
   const trial = createTools(withoutWrites(deps), undefined, today);
 
-  async function check(
+  async function check<Output>(
     status: ApprovalStatus,
     lines: { sku: string; quantity: number }[],
-    run: () => unknown,
+    run: () => Promise<Output>,
+    refused: (output: Output) => string | undefined,
     assumed: (said: Said, stock: Stock) => string | undefined | Promise<string | undefined>,
     { toolCallId, messages }: ApprovalOptions,
   ): Promise<ApprovalStatus> {
@@ -216,12 +231,15 @@ export function createOrderApproval(deps: AgentDeps, today: Date) {
       releaseConfirmation(messages, toolCallId);
       return { type: "denied", reason };
     };
+    let output: Output;
     try {
-      await run();
+      output = await run();
     } catch (error) {
       if (error instanceof Refusal) return deny(`Not sent, ${error.refusal.code}: ${error.refusal.message}`);
       throw error;
     }
+    const reason = refused(output);
+    if (reason) return deny(reason);
     const stock = await deps.inventory.stock();
     const guessed = await assumed(saidSoFar(messages), stock);
     if (guessed) return deny(guessed);
@@ -229,11 +247,12 @@ export function createOrderApproval(deps: AgentDeps, today: Date) {
     return pack ? deny(pack) : status;
   }
 
-  const options = ({ toolCallId, messages }: ApprovalOptions) => ({ toolCallId, messages, context: {} });
+  const tryOut = <Name extends "requestOrder" | "amendOrderRequest">(name: Name, input: AgentTools[Name]["input"], { toolCallId, messages }: ApprovalOptions) =>
+    (trial[name].execute as unknown as (input: unknown, options: object) => Promise<AgentTools[Name]["output"]>)(input, { toolCallId, messages, context: {} });
   return {
     requestOrder: (input: AgentTools["requestOrder"]["input"], call: ApprovalOptions) =>
-      check(TOOL_APPROVAL.requestOrder(input, call), input.lines, () => trial.requestOrder.execute?.(input, options(call)), async (said, stock) => (await unconfirmedCompany(input, said, deps)) ?? assumedAddress(input, said) ?? forgottenCartridge(input.lines, said, stock) ?? changedQuantity(input.lines, said, stock, input.delivery), call),
+      check(TOOL_APPROVAL.requestOrder(input, call), input.lines, () => tryOut("requestOrder", input, call), (output) => unwantedSecond(input, output, call.messages), async (said, stock) => (await unconfirmedCompany(input, said, deps)) ?? assumedAddress(input, said) ?? forgottenCartridge(input.lines, said, stock) ?? changedQuantity(input.lines, said, stock, input.delivery), call),
     amendOrderRequest: (input: AgentTools["amendOrderRequest"]["input"], call: ApprovalOptions) =>
-      check(TOOL_APPROVAL.amendOrderRequest(input, call), input.lines ?? [], () => trial.amendOrderRequest.execute?.(input, options(call)), (said, stock) => changedQuantity(input.lines ?? [], said, stock), call),
+      check(TOOL_APPROVAL.amendOrderRequest(input, call), input.lines ?? [], () => tryOut("amendOrderRequest", input, call), () => undefined, (said, stock) => changedQuantity(input.lines ?? [], said, stock), call),
   };
 }

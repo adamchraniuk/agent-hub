@@ -266,8 +266,20 @@ export type OrderRequest = {
   amendedAt?: string;
   /** The last time the customer changed the delivery address after sending; `delivery` is the new one. */
   deliveryChangedAt?: string;
+  /** The e-mail of whoever gave the new address: the sender or the account's owner. Absent on requests changed before it was kept. */
+  deliveryChangedBy?: string;
   decidedAt?: string;
+  /** Goes up with every change, so staff cannot decide on a request that is no longer the one they saw. Absent on one never changed. */
+  version?: number;
+  /** The customer's click this request came from; the same click delivered again makes no other one. */
+  click?: string;
 };
+
+/**
+ * A request as the chat gives it back. Its sender and the account's owner may both manage it, and neither sees what
+ * the other one wrote: `contact` is left out then, and of the delivery only the city stays.
+ */
+export type ChatOrderRequest = Omit<OrderRequest, "contact" | "deliveryChangedBy" | "version" | "click"> & { contact?: RequestContact };
 
 /** One account as the staff see it; orders and requests are newest first. */
 export type CustomerDetail = { customer: Customer; orders: Order[]; orderRequests: OrderRequest[] };
@@ -329,7 +341,7 @@ export type AgentTools = {
     /** `proof` is the e-mail address registered on the account; without a match the tool refuses. */
     input: { customerId: string; proof: string; limit?: number };
     /** `openRequests`: the customer's order requests from the chat that staff have not decided yet — the ones lines can still be added to. */
-    output: { customer: CustomerRef; orders: Order[]; openRequests: OrderRequest[] };
+    output: { customer: CustomerRef; orders: Order[]; openRequests: ChatOrderRequest[] };
   };
   suggestAddOns: {
     /**
@@ -377,9 +389,14 @@ export type AgentTools = {
       /** The customer asked for a receipt instead of a VAT invoice; an account without a tax id always gets one. */
       receipt?: boolean;
       relatedOrderId?: string;
+      /** The customer was told that the same request is already open, and wants another one just like it. */
+      secondRequest?: boolean;
     };
-    /** `createdCustomer`: the account this request created. */
-    output: { request: OrderRequest; createdCustomer?: CustomerRef };
+    /**
+     * `createdCustomer`: the account this request created. `alreadyOpen`: nothing was sent, and `request` is the
+     * sender's own open request that asks for the same.
+     */
+    output: { request: ChatOrderRequest; createdCustomer?: CustomerRef; alreadyOpen?: true };
   };
   /**
    * Adds lines to the customer's own open request (e.g. an add-on accepted after sending) or changes where it is delivered. Needs the customer's
@@ -390,12 +407,12 @@ export type AgentTools = {
     /** New lines, a new delivery address, or both. */
     input: { requestId: string; proof: string; lines?: { sku: string; quantity: number }[]; delivery?: DeliveryAddress };
     /** `previousExpectedDate` lets the assistant say plainly when the whole request now ships later. */
-    output: { request: OrderRequest; previousExpectedDate: string };
+    output: { request: ChatOrderRequest; previousExpectedDate: string };
   };
   /** Withdraws an open order request of that customer, with the same proof as amendOrderRequest; to change one, the customer cancels it and sends a new one. */
   cancelOrderRequest: {
     input: { requestId: string; proof: string };
-    output: { request: OrderRequest };
+    output: { request: ChatOrderRequest };
   };
 };
 
@@ -459,6 +476,8 @@ export type Conversation = {
   /** `sample` conversations ship with the repo; `chat` ones are recorded while the app runs. */
   source: "sample" | "chat";
   turns: ConversationTurn[];
+  /** The login identity of the person whose chat it is; absent on samples and on chats recorded before it was kept. */
+  owner?: string;
   /** A reviewer's overall impression; input for rule suggestions. */
   mark?: ConversationMark;
 };

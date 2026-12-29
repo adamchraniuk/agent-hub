@@ -12,7 +12,8 @@ import { createCatalogueIndex } from "./catalogue.ts";
 import { englishStem, fold } from "./catalogueText.ts";
 import { inTurn } from "../core/inTurn.ts";
 import { stored } from "../core/stored.ts";
-import { findOpenDuplicate } from "./orderRequests.ts";
+import { isoDay } from "./availability.ts";
+import { alreadySent } from "./orderRequests.ts";
 import type {
   CustomerBook,
   Desk,
@@ -80,7 +81,7 @@ export function createMemoryInventory(
   const requests: StockRequest[] = structuredClone(saved);
   for (const { sku, resolution } of requests) {
     const record = records.get(key(sku));
-    const countedAt = resolution?.resolvedAt.slice(0, 10);
+    const countedAt = resolution && isoDay(new Date(resolution.resolvedAt));
     // A count in data/stock.json made after the saved one replaces it.
     if (!record || !resolution || !countedAt || record.lastCountedAt > countedAt) continue;
     record.onHand = resolution.countedOnHand;
@@ -154,7 +155,7 @@ export function createMemoryInventory(
         resolvedAt: now.toISOString(),
       };
       record.onHand = countedOnHand;
-      record.lastCountedAt = now.toISOString().slice(0, 10);
+      record.lastCountedAt = isoDay(now);
       return structuredClone(request);
     },
   };
@@ -265,6 +266,7 @@ export function createMemoryOrderRequests(randomBytes: RandomBytes = cryptoBytes
       if (!requests.some((request) => request.id === id)) return id;
     }
   }
+  const changed = (request: OrderRequest) => { request.version = (request.version ?? 0) + 1; };
   const find = (id: string) => requests.find((item) => item.id === key(id));
   const add: OrderRequestBook["add"] = (draft, createdAt) => {
     const request: OrderRequest = {
@@ -284,11 +286,13 @@ export function createMemoryOrderRequests(randomBytes: RandomBytes = cryptoBytes
       return found && structuredClone(found);
     },
     add,
-    send: (draft, createdAt) => structuredClone(findOpenDuplicate(requests, draft)) ?? add(draft, createdAt),
-    decide(id, decision, decidedAt) {
+    send: (draft, createdAt, second) => structuredClone(alreadySent(requests, draft, second)) ?? { request: add(draft, createdAt) },
+    decide(id, decision, decidedAt, seen) {
       const request = find(id);
       if (!request) return { ok: false, reason: "not_found" };
       if (request.status !== "open") return { ok: false, reason: "already_decided" };
+      if (seen !== undefined && seen !== (request.version ?? 0)) return { ok: false, reason: "changed" };
+      changed(request);
       request.status = decision;
       request.decidedAt = decidedAt.toISOString();
       return { ok: true, request: structuredClone(request) };
@@ -298,6 +302,7 @@ export function createMemoryOrderRequests(randomBytes: RandomBytes = cryptoBytes
       if (!request) return { ok: false, reason: "not_found" };
       if (request.status === "cancelled") return { ok: true, request: structuredClone(request) };
       if (request.status !== "open") return { ok: false, reason: "already_decided" };
+      changed(request);
       request.status = "cancelled";
       request.decidedAt = cancelledAt.toISOString();
       return { ok: true, request: structuredClone(request) };
@@ -307,6 +312,7 @@ export function createMemoryOrderRequests(randomBytes: RandomBytes = cryptoBytes
       if (!request) return { ok: false, reason: "not_found" };
       if (request.status !== "open") return { ok: false, reason: "already_decided" };
       const amendment = change(structuredClone(request));
+      changed(request);
       const at = amendedAt.toISOString();
       Object.assign(request, structuredClone(amendment), { amendedAt: at }, amendment.delivery && { deliveryChangedAt: at });
       if (amendment.delivery) delete request.deliveryFromAccount;

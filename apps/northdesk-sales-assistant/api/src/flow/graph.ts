@@ -90,7 +90,7 @@ const STATE: { id: StateName; label: string; sub: string; y: number; what: strin
     y: 130,
     what:
       "Products with stock levels and recount requests. The catalogue index matches Polish and English names, units and keywords. Seeded from data/products.json and data/stock.json at start; recount requests and their counts are stored in Postgres and survive a restart.",
-    code: ["api/src/backoffice/memory.ts#L68", "api/src/backoffice/catalogue.ts", "api/src/backoffice/availability.ts#L85"],
+    code: ["api/src/backoffice/memory.ts#L69", "api/src/backoffice/catalogue.ts", "api/src/backoffice/availability.ts#L85"],
   },
   {
     id: "supply",
@@ -99,7 +99,7 @@ const STATE: { id: StateName; label: string; sub: string; y: number; what: strin
     y: 225,
     what:
       "Supplier terms (orderable, lead time, order multiple) and approved substitutes. Decide what can be brought in and when it ships. Seeded from data/supply.json and data/substitutes.json.",
-    code: ["api/src/backoffice/memory.ts#L241", "api/src/backoffice/workingDays.ts"],
+    code: ["api/src/backoffice/memory.ts#L242", "api/src/backoffice/workingDays.ts"],
   },
   {
     id: "compatibility",
@@ -117,7 +117,7 @@ const STATE: { id: StateName; label: string; sub: string; y: number; what: strin
     y: 415,
     what:
       "Customer accounts with the company's address. Matching a company, contact or tax id identifies an account; only the registered e-mail proves it, and only then does the chat see the company's street and postal code. Seeded from data/customers.json on every start; accounts that requestOrder creates for customers without one are stored in Postgres, a row for each, and survive a restart.",
-    code: ["api/src/backoffice/memory.ts#L176", "api/src/backoffice/identity.ts#L88", "api/src/backoffice/databaseStore.ts#L86"],
+    code: ["api/src/backoffice/memory.ts#L177", "api/src/backoffice/identity.ts#L88", "api/src/backoffice/databaseStore.ts#L86"],
   },
   {
     id: "orders",
@@ -125,7 +125,7 @@ const STATE: { id: StateName; label: string; sub: string; y: number; what: strin
     sub: "placed orders",
     y: 510,
     what: "Orders the customer already placed. Read-only in the chat. Seeded from data/orders.json.",
-    code: ["api/src/backoffice/memory.ts#L227"],
+    code: ["api/src/backoffice/memory.ts#L228"],
   },
   {
     id: "patterns",
@@ -134,7 +134,7 @@ const STATE: { id: StateName; label: string; sub: string; y: number; what: strin
     y: 605,
     what:
       "Built once at start from data/orders.json and data/order-archive.json: what each customer buys together, how often they reorder, and what Northdesk customers buy together.",
-    code: ["api/src/backoffice/patterns.ts#L82"],
+    code: ["api/src/backoffice/patterns.ts#L83"],
   },
   {
     id: "orderRequests",
@@ -142,8 +142,8 @@ const STATE: { id: StateName; label: string; sub: string; y: number; what: strin
     sub: "open · accepted · rejected",
     y: 700,
     what:
-      "Requests customers sent from the chat, each with the contact who sent it, how they were tied to the account (registered e-mail, confirmed in the chat, or a new account), its own delivery address (which the customer can change while the request is open) and whether staff issue a receipt instead of a VAT invoice. Staff accept or reject them in Back office. Nothing is reserved. Stored in Postgres, a row for each, so they survive a restart; the same request sent twice at once is saved once.",
-    code: ["api/src/backoffice/memory.ts#L260", "api/src/backoffice/orderRequests.ts", "api/src/backoffice/databaseStore.ts#L86"],
+      "Requests customers sent from the chat, each with the contact who sent it, how they were tied to the account (registered e-mail, confirmed in the chat, or a new account), its own delivery address (which the customer can change while the request is open) and whether staff issue a receipt instead of a VAT invoice. Staff accept or reject them in Back office. Nothing is reserved. Stored in Postgres, a row for each, so they survive a restart. One click makes one request however often it is delivered; the same order asked for again by the same sender is not sent until the customer says they want a second one. Staff decide only on the version they saw.",
+    code: ["api/src/backoffice/memory.ts#L261", "api/src/backoffice/orderRequests.ts", "api/src/backoffice/databaseStore.ts#L86"],
   },
 ];
 
@@ -238,7 +238,7 @@ const FIXED_NODES: GraphNode[] = [
     x: COLUMN[1],
     y: 780,
     what:
-      "Staff routes: list and decide order requests list stock, request and resolve recounts. Requests and recounts are stored in Postgres.",
+      "Staff routes: list and decide order requests, list stock, request and resolve recounts. Requests and recounts are stored in Postgres.",
     code: ["api/src/backoffice/backoffice.controller.ts", "api/src/backoffice/backoffice.service.ts"],
   },
   {

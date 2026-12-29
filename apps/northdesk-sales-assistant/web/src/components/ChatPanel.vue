@@ -317,6 +317,9 @@ onUnmounted(() => window.removeEventListener("scroll", onScroll));
                     />
                   </template>
                   <OrderSummary :summary="previewOrder(part.input, knowledge)" />
+                  <p v-if="part.input.secondRequest" class="approval-note">
+                    {{ say("To druga taka sama prośba: obie trafią do Northdesk osobno.", "This is a second request just like the open one: Northdesk will get both.") }}
+                  </p>
                   <p class="approval-note">
                     {{ say("Po potwierdzeniu zamówienie trafi do pracownika Northdesk, który je sprawdzi i potwierdzi.", "After you confirm, a Northdesk employee will check the order and confirm it.") }}
                   </p>

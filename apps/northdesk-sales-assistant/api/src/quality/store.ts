@@ -60,8 +60,11 @@ export interface QualityWorkspace {
   /** Newest first. */
   listConversations(): Conversation[];
   getConversation(conversationId: string): Conversation | undefined;
-  /** Replaces a conversation with the same id and keeps its mark and start time. */
-  saveConversation(conversation: Conversation): Conversation;
+  /**
+   * Replaces the owner's conversation with the same id and keeps its mark and start time. Does nothing and returns
+   * undefined when that one is not theirs. `guests`: who the owner was before signing in.
+   */
+  saveConversation(conversation: Conversation, guests?: string[]): Conversation | undefined;
   setMark(conversationId: string, mark: ConversationMark | undefined): Conversation | undefined;
 
   addEvaluation(evaluation: Omit<Evaluation, "id">): Evaluation;
@@ -249,8 +252,9 @@ export function createMemoryQualityStore(
         [...conversations.values()].sort((a, b) => b.startedAt.localeCompare(a.startedAt)),
       ),
     getConversation: (conversationId) => structuredClone(conversations.get(conversationId)),
-    saveConversation(conversation) {
+    saveConversation(conversation, guests = []) {
       const existing = conversations.get(conversation.id);
+      if (existing && (!existing.owner || ![conversation.owner, ...guests].includes(existing.owner))) return undefined;
       const saved: Conversation = structuredClone(conversation);
       if (existing) {
         saved.startedAt = existing.startedAt;

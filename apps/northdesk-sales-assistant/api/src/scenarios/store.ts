@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { isoDay } from "../backoffice/availability.ts";
 import type { Stored } from "../core/stored.ts";
 import { describeConversationExpectation } from "./describe.ts";
 import type { NewRun } from "./run.ts";
@@ -220,7 +221,7 @@ export function createMemoryScenarioStore(
     }
     scenarios.set(id, { ...scenario, origin: "seed" });
     seedApplied[id] = incoming;
-    const replacedAt = now().toISOString().slice(0, 10);
+    const replacedAt = isoDay(now());
     runs = runs.flatMap((run) => {
       if (key(run.scenarioId) !== id) return [run];
       if (run.mode === "tools") return [];

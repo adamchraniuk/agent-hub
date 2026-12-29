@@ -64,8 +64,8 @@ export const api = {
   createStockRequest: (sku: string, reason: string) =>
     request<StockRequest>("/stock-requests", { sku, reason }),
   orderRequests: () => request<OrderRequest[]>("/order-requests"),
-  decideOrderRequest: (requestId: string, decision: "accepted" | "rejected") =>
-    request<OrderRequest>(`/order-requests/${requestId}/decide`, { decision }),
+  decideOrderRequest: ({ id, version = 0 }: OrderRequest, decision: "accepted" | "rejected") =>
+    request<OrderRequest>(`/order-requests/${id}/decide`, { decision, version }),
   quality: {
     config: () => request<QualityConfig>("/quality/config"),
     rules: () => request<GoldenRule[]>("/quality/rules"),

@@ -14,7 +14,7 @@ test("Quality keeps reviews, results and rules when the database is reopened", a
 
   const first = await openQualityStore(database(), seed());
   const second = await openQualityStore(database(), seed());
-  await first.saveConversation(chat(conversationId, { source: "chat" }));
+  await first.saveConversation(chat(conversationId, { owner: "anna", source: "chat" }));
   await second.setMark(conversationId, mark);
   const rule = await first.createRule(newRule);
   await second.updateRule(rule.id, { question: "Was the quantity verified?" });
@@ -53,7 +53,7 @@ test("Quality keeps reviews, results and rules when the database is reopened", a
 
 test("a chat saved again keeps its mark and start time, and a mark on a sample is kept too", async () => {
   const store = await openQualityStore((await sharedDatabase())(), seed());
-  const recorded = chat("CH-1", { source: "chat" });
+  const recorded = chat("CH-1", { owner: "anna", source: "chat" });
   expect(await store.saveConversation(recorded)).toEqual(recorded);
   await store.setMark("CH-1", { value: "good" });
   const longer = { ...recorded, startedAt: "2027-01-01T00:00:00.000Z", turns: [...recorded.turns, ...recorded.turns] };
@@ -72,7 +72,7 @@ test("two programs at once: every chat and every rule is kept, and chats do not 
   const stores = [await openQualityStore(admin, seed()), await openQualityStore(database(), seed())];
   const version = () => admin.one<{ xmin: string }>("SELECT xmin::text FROM workspaces WHERE name = 'quality'");
   const before = await version();
-  await Promise.all(Array.from({ length: 20 }, (_, index) => stores[index % 2]!.saveConversation(chat(`CH-${index % 10}`, { source: "chat" }))));
+  await Promise.all(Array.from({ length: 20 }, (_, index) => stores[index % 2]!.saveConversation(chat(`CH-${index % 10}`, { owner: "anna", source: "chat" }))));
   expect(await version()).toEqual(before!);
   expect((await stores[0]!.listConversations()).filter((item) => item.source === "chat")).toHaveLength(10);
   const created = await Promise.all(
@@ -112,7 +112,7 @@ test("a saved database keeps its data and gains the seed's new rules and samples
     const database = await sharedDatabase();
     // Written the way the earlier version stored it: the whole workspace as one JSON snapshot.
     const old = createMemoryQualityStore(seed());
-    old.saveConversation(chat("CH-old", { source: "chat" }));
+    old.saveConversation(chat("CH-old", { owner: "anna", source: "chat" }));
     old.addEvaluation(oldEvaluation);
     old.setLabel("CH-old", "GR-001", "broken");
     await saveOldSnapshot(database(), old.snapshot());

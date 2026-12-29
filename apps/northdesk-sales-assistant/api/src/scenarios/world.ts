@@ -124,7 +124,7 @@ export function createWorld(day = DEFAULT_TODAY, options: WorldOptions = {}): Wo
         return { ok: false, input, error: message, message };
       }
       try {
-        const output = await (chosen.execute as unknown as Execute)(parsed.data, { toolCallId: "scenario", messages: [], context: {} });
+        const output = await (chosen.execute as unknown as Execute)(parsed.data, { toolCallId: crypto.randomUUID(), messages: [], context: {} });
         return { ok: true, input: parsed.data, output } as ToolCallResult<typeof name>;
       } catch (error) {
         return { ok: false, input: parsed.data, ...failure(error) };

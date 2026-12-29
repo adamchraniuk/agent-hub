@@ -39,6 +39,6 @@ export class BackofficeController {
   @Post("order-requests/:id/decide")
   @HttpCode(200)
   decide(@Param("id") id: string, @Body({ schema: decisionBody }) body: DecisionBody) {
-    return this.backoffice.decide(id, body.decision);
+    return this.backoffice.decide(id, body);
   }
 }

@@ -1,5 +1,5 @@
 import { localeOf, say, spoken } from "language";
-import { datePl, dateTimePl, percent as percentOf, piecesLine as piecesLinePl, piecesPerUnit, pln, quantityPl, unitLabelPl, type UnitSource, zl } from "./format.ts";
+import { datePl, day, dateTimePl, percent as percentOf, piecesLine as piecesLinePl, piecesPerUnit, pln, quantityPl, unitLabelPl, type UnitSource, zl } from "./format.ts";
 
 const polish = () => spoken() === "pl";
 const english = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", ...options });
@@ -9,7 +9,7 @@ const dateTimeEn = english({ timeZone: "Europe/Warsaw", hour: "2-digit", minute:
 const known = (iso: string) => !Number.isNaN(Date.parse(iso));
 
 export const money = (amount: number) => (polish() ? zl(amount) : pln(amount));
-export const date = (iso: string) => (polish() || !known(iso) ? datePl(iso) : dateEn.format(new Date(iso.slice(0, 10))));
+export const date = (iso: string) => (polish() || !known(iso) ? datePl(iso) : dateEn.format(new Date(day(iso))));
 export const dateTime = (iso: string) => (polish() || !known(iso) ? dateTimePl(iso) : dateTimeEn.format(new Date(iso)));
 export const percent = (value: number | null | undefined) => (value == null ? say("brak", "n/a") : percentOf(value));
 

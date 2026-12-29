@@ -204,7 +204,7 @@ function submitCount(requestId: string) {
               type="button"
               class="primary"
               :disabled="backOffice.pending.has(request.id)"
-              @click="decideOrderRequest(request.id, 'accepted')"
+              @click="decideOrderRequest(request, 'accepted')"
             >
               {{ say("Przyjmij", "Accept") }}
             </button>
@@ -212,7 +212,7 @@ function submitCount(requestId: string) {
               type="button"
               class="reject"
               :disabled="backOffice.pending.has(request.id)"
-              @click="decideOrderRequest(request.id, 'rejected')"
+              @click="decideOrderRequest(request, 'rejected')"
             >
               {{ say("Odrzuć", "Reject") }}
             </button>

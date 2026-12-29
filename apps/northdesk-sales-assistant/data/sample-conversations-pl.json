@@ -158,10 +158,6 @@
                 "company": "Greenfield Architects Sp. z o.o.",
                 "city": "Kraków"
               },
-              "contact": {
-                "name": "Katarzyna Borowik",
-                "email": "katarzyna.borowik@greenfield-architects.example.com"
-              },
               "verification": "registered_email",
               "delivery": {
                 "recipient": "Greenfield Architects",
@@ -187,7 +183,10 @@
               "expectedDate": "2026-12-18",
               "deliveryDate": "2026-12-21",
               "status": "open",
-              "createdAt": "2026-12-17T12:00:00.000Z"
+              "createdAt": "2026-12-17T12:00:00.000Z",
+              "contact": {
+                "email": "katarzyna.borowik@greenfield-architects.example.com"
+              }
             }
           }
         },
@@ -363,10 +362,6 @@
                 "company": "Greenfield Architects Sp. z o.o.",
                 "city": "Kraków"
               },
-              "contact": {
-                "name": "Katarzyna Borowik",
-                "email": "katarzyna.borowik@greenfield-architects.example.com"
-              },
               "verification": "registered_email",
               "delivery": {
                 "recipient": "Greenfield Architects",
@@ -392,7 +387,10 @@
               "expectedDate": "2026-12-30",
               "deliveryDate": "2026-12-31",
               "status": "open",
-              "createdAt": "2026-12-17T12:00:00.000Z"
+              "createdAt": "2026-12-17T12:00:00.000Z",
+              "contact": {
+                "email": "katarzyna.borowik@greenfield-architects.example.com"
+              }
             }
           }
         },
@@ -1756,10 +1754,6 @@
                 "company": "Lanternworks Studio",
                 "city": "Wrocław"
               },
-              "contact": {
-                "name": "Joanna Olcha",
-                "email": "joanna.olcha@lanternworks-studio.example.com"
-              },
               "verification": "registered_email",
               "delivery": {
                 "recipient": "Lanternworks Studio",
@@ -1784,7 +1778,10 @@
               "expectedDate": "2026-12-17",
               "deliveryDate": "2026-12-18",
               "status": "open",
-              "createdAt": "2026-12-17T12:00:00.000Z"
+              "createdAt": "2026-12-17T12:00:00.000Z",
+              "contact": {
+                "email": "joanna.olcha@lanternworks-studio.example.com"
+              }
             }
           }
         },
@@ -2041,10 +2038,6 @@
                 "company": "Copperline Law Partners",
                 "city": "Warszawa"
               },
-              "contact": {
-                "name": "Magdalena Jarzyna",
-                "email": "magdalena.jarzyna@copperline-law-partners.example.com"
-              },
               "verification": "registered_email",
               "delivery": {
                 "recipient": "Copperline Law Partners",
@@ -2080,7 +2073,10 @@
               "expectedDate": "2026-12-17",
               "deliveryDate": "2026-12-18",
               "status": "open",
-              "createdAt": "2026-12-17T12:00:00.000Z"
+              "createdAt": "2026-12-17T12:00:00.000Z",
+              "contact": {
+                "email": "magdalena.jarzyna@copperline-law-partners.example.com"
+              }
             }
           }
         },
@@ -2238,10 +2234,6 @@
                 "company": "Copperline Law Partners",
                 "city": "Warszawa"
               },
-              "contact": {
-                "name": "Magdalena Jarzyna",
-                "email": "magdalena.jarzyna@copperline-law-partners.example.com"
-              },
               "verification": "registered_email",
               "delivery": {
                 "recipient": "Copperline Law Partners",
@@ -2278,7 +2270,10 @@
               "deliveryDate": "2026-12-18",
               "status": "cancelled",
               "createdAt": "2026-12-17T12:00:00.000Z",
-              "decidedAt": "2026-12-17T12:00:00.000Z"
+              "decidedAt": "2026-12-17T12:00:00.000Z",
+              "contact": {
+                "email": "magdalena.jarzyna@copperline-law-partners.example.com"
+              }
             }
           }
         },
@@ -2312,10 +2307,6 @@
                 "id": "CUS-0008",
                 "company": "Copperline Law Partners",
                 "city": "Warszawa"
-              },
-              "contact": {
-                "name": "Magdalena Jarzyna",
-                "email": "magdalena.jarzyna@copperline-law-partners.example.com"
               },
               "verification": "registered_email",
               "delivery": {
@@ -2352,7 +2343,10 @@
               "expectedDate": "2026-12-17",
               "deliveryDate": "2026-12-18",
               "status": "open",
-              "createdAt": "2026-12-17T12:00:00.000Z"
+              "createdAt": "2026-12-17T12:00:00.000Z",
+              "contact": {
+                "email": "magdalena.jarzyna@copperline-law-partners.example.com"
+              }
             }
           }
         },
@@ -2770,10 +2764,6 @@
                 "company": "Silesia Freight Forwarding Sp. z o.o.",
                 "city": "Katowice"
               },
-              "contact": {
-                "name": "Joanna Olcha",
-                "email": "joanna.olcha@silesia-freight-forwarding.example.com"
-              },
               "verification": "registered_email",
               "delivery": {
                 "recipient": "Silesia Freight Forwarding",
@@ -2798,7 +2788,10 @@
               "expectedDate": "2026-12-17",
               "deliveryDate": "2026-12-18",
               "status": "open",
-              "createdAt": "2026-12-17T12:00:00.000Z"
+              "createdAt": "2026-12-17T12:00:00.000Z",
+              "contact": {
+                "email": "joanna.olcha@silesia-freight-forwarding.example.com"
+              }
             }
           }
         },
@@ -3627,10 +3620,6 @@
                 "company": "Baltic Print Sp. z o.o.",
                 "city": "Gdańsk"
               },
-              "contact": {
-                "name": "Piotr Sokolik",
-                "email": "piotr.sokolik@baltic-print.example.com"
-              },
               "verification": "registered_email",
               "delivery": {
                 "recipient": "Baltic Print",
@@ -3688,7 +3677,10 @@
               "expectedDate": "2026-12-23",
               "deliveryDate": "2026-12-28",
               "status": "open",
-              "createdAt": "2026-12-17T12:00:00.000Z"
+              "createdAt": "2026-12-17T12:00:00.000Z",
+              "contact": {
+                "email": "piotr.sokolik@baltic-print.example.com"
+              }
             }
           }
         },
@@ -3840,10 +3832,6 @@
                 "company": "Baltic Print Sp. z o.o.",
                 "city": "Gdańsk"
               },
-              "contact": {
-                "name": "Piotr Sokolik",
-                "email": "piotr.sokolik@baltic-print.example.com"
-              },
               "verification": "registered_email",
               "delivery": {
                 "recipient": "Baltic Print",
@@ -3902,7 +3890,10 @@
               "deliveryDate": "2026-12-28",
               "status": "cancelled",
               "createdAt": "2026-12-17T12:00:00.000Z",
-              "decidedAt": "2026-12-17T12:00:00.000Z"
+              "decidedAt": "2026-12-17T12:00:00.000Z",
+              "contact": {
+                "email": "piotr.sokolik@baltic-print.example.com"
+              }
             }
           }
         },
@@ -3940,10 +3931,6 @@
                 "id": "CUS-0001",
                 "company": "Baltic Print Sp. z o.o.",
                 "city": "Gdańsk"
-              },
-              "contact": {
-                "name": "Piotr Sokolik",
-                "email": "piotr.sokolik@baltic-print.example.com"
               },
               "verification": "registered_email",
               "delivery": {
@@ -3991,7 +3978,10 @@
               "expectedDate": "2026-12-17",
               "deliveryDate": "2026-12-18",
               "status": "open",
-              "createdAt": "2026-12-17T12:00:00.000Z"
+              "createdAt": "2026-12-17T12:00:00.000Z",
+              "contact": {
+                "email": "piotr.sokolik@baltic-print.example.com"
+              }
             }
           }
         },
@@ -4022,10 +4012,6 @@
                 "company": "Baltic Print Sp. z o.o.",
                 "city": "Gdańsk"
               },
-              "contact": {
-                "name": "Piotr Sokolik",
-                "email": "piotr.sokolik@baltic-print.example.com"
-              },
               "verification": "registered_email",
               "delivery": {
                 "recipient": "Baltic Print",
@@ -4051,7 +4037,10 @@
               "expectedDate": "2026-12-23",
               "deliveryDate": "2026-12-28",
               "status": "open",
-              "createdAt": "2026-12-17T12:00:00.000Z"
+              "createdAt": "2026-12-17T12:00:00.000Z",
+              "contact": {
+                "email": "piotr.sokolik@baltic-print.example.com"
+              }
             }
           }
         },
@@ -4931,10 +4920,6 @@
                 "company": "Millpond Software House",
                 "city": "Wrocław"
               },
-              "contact": {
-                "name": "Monika Jawor",
-                "email": "monika.jawor@millpond-software-house.example.com"
-              },
               "verification": "registered_email",
               "delivery": {
                 "recipient": "Millpond Software House",
@@ -4970,7 +4955,10 @@
               "expectedDate": "2026-12-29",
               "deliveryDate": "2026-12-30",
               "status": "open",
-              "createdAt": "2026-12-17T12:00:00.000Z"
+              "createdAt": "2026-12-17T12:00:00.000Z",
+              "contact": {
+                "email": "monika.jawor@millpond-software-house.example.com"
+              }
             }
           }
         },
@@ -5738,10 +5726,6 @@
                 "company": "Harbourlight Dental Clinic",
                 "city": "Szczecin"
               },
-              "contact": {
-                "name": "Jakub Wrzos",
-                "email": "jakub.wrzos@harbourlight-dental-clinic.example.com"
-              },
               "verification": "registered_email",
               "delivery": {
                 "recipient": "Harbourlight Dental Clinic",
@@ -5810,7 +5794,10 @@
               "expectedDate": "2026-12-30",
               "deliveryDate": "2026-12-31",
               "status": "open",
-              "createdAt": "2026-12-17T12:00:00.000Z"
+              "createdAt": "2026-12-17T12:00:00.000Z",
+              "contact": {
+                "email": "jakub.wrzos@harbourlight-dental-clinic.example.com"
+              }
             }
           }
         },
@@ -5949,10 +5936,6 @@
                 "company": "Harbourlight Dental Clinic",
                 "city": "Szczecin"
               },
-              "contact": {
-                "name": "Jakub Wrzos",
-                "email": "jakub.wrzos@harbourlight-dental-clinic.example.com"
-              },
               "verification": "registered_email",
               "delivery": {
                 "recipient": "Harbourlight Dental Clinic",
@@ -6034,7 +6017,10 @@
               "deliveryDate": "2026-12-31",
               "status": "open",
               "createdAt": "2026-12-17T12:00:00.000Z",
-              "amendedAt": "2026-12-17T12:00:00.000Z"
+              "amendedAt": "2026-12-17T12:00:00.000Z",
+              "contact": {
+                "email": "jakub.wrzos@harbourlight-dental-clinic.example.com"
+              }
             },
             "previousExpectedDate": "2026-12-30"
           }
@@ -6333,10 +6319,6 @@
                 "company": "Bluewater Tax Advisers Sp. z o.o.",
                 "city": "Gdynia"
               },
-              "contact": {
-                "name": "Jakub Szafran",
-                "email": "jakub.szafran@bluewater-tax-advisers.example.com"
-              },
               "verification": "registered_email",
               "delivery": {
                 "recipient": "Bluewater Tax Advisers",
@@ -6361,7 +6343,10 @@
               "expectedDate": "2026-12-17",
               "deliveryDate": "2026-12-18",
               "status": "open",
-              "createdAt": "2026-12-17T12:00:00.000Z"
+              "createdAt": "2026-12-17T12:00:00.000Z",
+              "contact": {
+                "email": "jakub.szafran@bluewater-tax-advisers.example.com"
+              }
             }
           }
         },
@@ -6782,10 +6767,6 @@
                 "company": "Ironbridge Machinery S.A.",
                 "city": "Katowice"
               },
-              "contact": {
-                "name": "Jakub Zielny",
-                "email": "jakub.zielny@ironbridge-machinery.example.com"
-              },
               "verification": "registered_email",
               "delivery": {
                 "recipient": "Ironbridge Machinery",
@@ -6831,7 +6812,10 @@
               "expectedDate": "2026-12-17",
               "deliveryDate": "2026-12-18",
               "status": "open",
-              "createdAt": "2026-12-17T12:00:00.000Z"
+              "createdAt": "2026-12-17T12:00:00.000Z",
+              "contact": {
+                "email": "jakub.zielny@ironbridge-machinery.example.com"
+              }
             }
           }
         },
@@ -7257,10 +7241,6 @@
                 "company": "Foxglove Veterinary Practice",
                 "city": "Rzeszów"
               },
-              "contact": {
-                "name": "Adam Olcha",
-                "email": "adam.olcha@foxglove-veterinary-practice.example.com"
-              },
               "verification": "registered_email",
               "delivery": {
                 "recipient": "Foxglove Veterinary Practice",
@@ -7297,7 +7277,10 @@
               "expectedDate": "2026-12-17",
               "deliveryDate": "2026-12-18",
               "status": "open",
-              "createdAt": "2026-12-17T12:00:00.000Z"
+              "createdAt": "2026-12-17T12:00:00.000Z",
+              "contact": {
+                "email": "adam.olcha@foxglove-veterinary-practice.example.com"
+              }
             }
           }
         },
@@ -7536,10 +7519,6 @@
                 "company": "Oakmill Insurance Brokers",
                 "city": "Lublin"
               },
-              "contact": {
-                "name": "Ewa Dereniak",
-                "email": "ewa.dereniak@oakmill-insurance-brokers.example.com"
-              },
               "verification": "registered_email",
               "delivery": {
                 "recipient": "Oakmill Insurance Brokers",
@@ -7575,7 +7554,10 @@
               "expectedDate": "2026-12-17",
               "deliveryDate": "2026-12-18",
               "status": "open",
-              "createdAt": "2026-12-17T12:00:00.000Z"
+              "createdAt": "2026-12-17T12:00:00.000Z",
+              "contact": {
+                "email": "ewa.dereniak@oakmill-insurance-brokers.example.com"
+              }
             }
           }
         },
@@ -8263,10 +8245,6 @@
                 "company": "Nordic Office Sp. k.",
                 "city": "Poznań"
               },
-              "contact": {
-                "name": "Anna Jawor",
-                "email": "anna.jawor@nordic-office.example.com"
-              },
               "verification": "registered_email",
               "delivery": {
                 "recipient": "Nordic Office",
@@ -8292,7 +8270,10 @@
               "expectedDate": "2026-12-23",
               "deliveryDate": "2026-12-28",
               "status": "open",
-              "createdAt": "2026-12-17T12:00:00.000Z"
+              "createdAt": "2026-12-17T12:00:00.000Z",
+              "contact": {
+                "email": "anna.jawor@nordic-office.example.com"
+              }
             }
           }
         },
@@ -8791,10 +8772,6 @@
                 "company": "Tatra Ridge Engineering",
                 "city": "Kraków"
               },
-              "contact": {
-                "name": "Piotr Sokolik",
-                "email": "piotr.sokolik@tatra-ridge-engineering.example.com"
-              },
               "verification": "registered_email",
               "delivery": {
                 "recipient": "Tatra Ridge Engineering",
@@ -8851,7 +8828,10 @@
               "expectedDate": "2026-12-28",
               "deliveryDate": "2026-12-29",
               "status": "open",
-              "createdAt": "2026-12-17T12:00:00.000Z"
+              "createdAt": "2026-12-17T12:00:00.000Z",
+              "contact": {
+                "email": "piotr.sokolik@tatra-ridge-engineering.example.com"
+              }
             }
           }
         },
@@ -8967,10 +8947,6 @@
                 "company": "Tatra Ridge Engineering",
                 "city": "Kraków"
               },
-              "contact": {
-                "name": "Piotr Sokolik",
-                "email": "piotr.sokolik@tatra-ridge-engineering.example.com"
-              },
               "verification": "registered_email",
               "delivery": {
                 "recipient": "Tatra Ridge Engineering",
@@ -9040,7 +9016,10 @@
               "deliveryDate": "2026-12-29",
               "status": "open",
               "createdAt": "2026-12-17T12:00:00.000Z",
-              "amendedAt": "2026-12-17T12:00:00.000Z"
+              "amendedAt": "2026-12-17T12:00:00.000Z",
+              "contact": {
+                "email": "piotr.sokolik@tatra-ridge-engineering.example.com"
+              }
             },
             "previousExpectedDate": "2026-12-28"
           }
@@ -9319,10 +9298,6 @@
                 "company": "Stork Meadow Kindergarten",
                 "city": "Bydgoszcz"
               },
-              "contact": {
-                "name": "Anna Sokolik",
-                "email": "anna.sokolik@stork-meadow-kindergarten.example.com"
-              },
               "verification": "registered_email",
               "delivery": {
                 "recipient": "Przedszkole Stork Meadow",
@@ -9347,7 +9322,10 @@
               "expectedDate": "2026-12-17",
               "deliveryDate": "2026-12-18",
               "status": "open",
-              "createdAt": "2026-12-17T12:00:00.000Z"
+              "createdAt": "2026-12-17T12:00:00.000Z",
+              "contact": {
+                "email": "anna.sokolik@stork-meadow-kindergarten.example.com"
+              }
             }
           }
         },
@@ -9856,10 +9834,6 @@
                 "company": "Skylark Travel Agency",
                 "city": "Wrocław"
               },
-              "contact": {
-                "name": "Piotr Modrzew",
-                "email": "piotr.modrzew@skylark-travel-agency.example.com"
-              },
               "verification": "registered_email",
               "delivery": {
                 "recipient": "Skylark Travel Agency",
@@ -9885,7 +9859,10 @@
               "expectedDate": "2026-12-31",
               "deliveryDate": "2027-01-04",
               "status": "open",
-              "createdAt": "2026-12-17T12:00:00.000Z"
+              "createdAt": "2026-12-17T12:00:00.000Z",
+              "contact": {
+                "email": "piotr.modrzew@skylark-travel-agency.example.com"
+              }
             }
           }
         },
@@ -10309,10 +10286,6 @@
                 "company": "Hazelwood Notary Office",
                 "city": "Toruń"
               },
-              "contact": {
-                "name": "Adam Lipiec",
-                "email": "adam.lipiec@hazelwood-notary-office.example.com"
-              },
               "verification": "registered_email",
               "delivery": {
                 "recipient": "Hazelwood Notary Office",
@@ -10348,7 +10321,10 @@
               "expectedDate": "2026-12-17",
               "deliveryDate": "2026-12-18",
               "status": "open",
-              "createdAt": "2026-12-17T12:00:00.000Z"
+              "createdAt": "2026-12-17T12:00:00.000Z",
+              "contact": {
+                "email": "adam.lipiec@hazelwood-notary-office.example.com"
+              }
             }
           }
         },
@@ -10477,10 +10453,6 @@
                 "company": "Hazelwood Notary Office",
                 "city": "Toruń"
               },
-              "contact": {
-                "name": "Adam Lipiec",
-                "email": "adam.lipiec@hazelwood-notary-office.example.com"
-              },
               "verification": "registered_email",
               "delivery": {
                 "recipient": "Hazelwood Notary Office",
@@ -10529,7 +10501,10 @@
               "deliveryDate": "2026-12-18",
               "status": "open",
               "createdAt": "2026-12-17T12:00:00.000Z",
-              "amendedAt": "2026-12-17T12:00:00.000Z"
+              "amendedAt": "2026-12-17T12:00:00.000Z",
+              "contact": {
+                "email": "adam.lipiec@hazelwood-notary-office.example.com"
+              }
             },
             "previousExpectedDate": "2026-12-17"
           }
@@ -10759,10 +10734,6 @@
                 "company": "Vistula Ledger Accounting",
                 "city": "Warszawa"
               },
-              "contact": {
-                "name": "Tomasz Jarzyna",
-                "email": "tomasz.jarzyna@vistula-ledger-accounting.example.com"
-              },
               "verification": "registered_email",
               "delivery": {
                 "recipient": "Vistula Ledger Accounting",
@@ -10799,7 +10770,10 @@
               "expectedDate": "2026-12-30",
               "deliveryDate": "2026-12-31",
               "status": "open",
-              "createdAt": "2026-12-17T12:00:00.000Z"
+              "createdAt": "2026-12-17T12:00:00.000Z",
+              "contact": {
+                "email": "tomasz.jarzyna@vistula-ledger-accounting.example.com"
+              }
             }
           }
         },
@@ -10838,10 +10812,6 @@
                 "company": "Vistula Ledger Accounting",
                 "city": "Warszawa"
               },
-              "contact": {
-                "name": "Tomasz Jarzyna",
-                "email": "tomasz.jarzyna@vistula-ledger-accounting.example.com"
-              },
               "verification": "registered_email",
               "delivery": {
                 "recipient": "Vistula Ledger Accounting",
@@ -10879,7 +10849,10 @@
               "deliveryDate": "2026-12-31",
               "status": "cancelled",
               "createdAt": "2026-12-17T12:00:00.000Z",
-              "decidedAt": "2026-12-17T12:00:00.000Z"
+              "decidedAt": "2026-12-17T12:00:00.000Z",
+              "contact": {
+                "email": "tomasz.jarzyna@vistula-ledger-accounting.example.com"
+              }
             }
           }
         },
@@ -10940,10 +10913,6 @@
                 "company": "Vistula Ledger Accounting",
                 "city": "Warszawa"
               },
-              "contact": {
-                "name": "Tomasz Jarzyna",
-                "email": "tomasz.jarzyna@vistula-ledger-accounting.example.com"
-              },
               "verification": "registered_email",
               "delivery": {
                 "recipient": "Vistula Ledger Accounting",
@@ -10969,7 +10938,10 @@
               "expectedDate": "2026-12-17",
               "deliveryDate": "2026-12-18",
               "status": "open",
-              "createdAt": "2026-12-17T12:00:00.000Z"
+              "createdAt": "2026-12-17T12:00:00.000Z",
+              "contact": {
+                "email": "tomasz.jarzyna@vistula-ledger-accounting.example.com"
+              }
             }
           }
         },
@@ -11000,10 +10972,6 @@
                 "company": "Vistula Ledger Accounting",
                 "city": "Warszawa"
               },
-              "contact": {
-                "name": "Tomasz Jarzyna",
-                "email": "tomasz.jarzyna@vistula-ledger-accounting.example.com"
-              },
               "verification": "registered_email",
               "delivery": {
                 "recipient": "Vistula Ledger Accounting",
@@ -11029,7 +10997,10 @@
               "expectedDate": "2026-12-30",
               "deliveryDate": "2026-12-31",
               "status": "open",
-              "createdAt": "2026-12-17T12:00:00.000Z"
+              "createdAt": "2026-12-17T12:00:00.000Z",
+              "contact": {
+                "email": "tomasz.jarzyna@vistula-ledger-accounting.example.com"
+              }
             }
           }
         },
@@ -11266,10 +11237,6 @@
                 "company": "Amber Quay Logistics S.A.",
                 "city": "Gdańsk"
               },
-              "contact": {
-                "name": "Piotr Modrzew",
-                "email": "piotr.modrzew@amber-quay-logistics.example.com"
-              },
               "verification": "registered_email",
               "delivery": {
                 "recipient": "Amber Quay Logistics",
@@ -11306,7 +11273,10 @@
               "expectedDate": "2026-12-17",
               "deliveryDate": "2026-12-18",
               "status": "open",
-              "createdAt": "2026-12-17T12:00:00.000Z"
+              "createdAt": "2026-12-17T12:00:00.000Z",
+              "contact": {
+                "email": "piotr.modrzew@amber-quay-logistics.example.com"
+              }
             }
           }
         },
@@ -11391,10 +11361,6 @@
                 "company": "Amber Quay Logistics S.A.",
                 "city": "Gdańsk"
               },
-              "contact": {
-                "name": "Piotr Modrzew",
-                "email": "piotr.modrzew@amber-quay-logistics.example.com"
-              },
               "verification": "registered_email",
               "delivery": {
                 "recipient": "Amber Quay Logistics",
@@ -11432,7 +11398,10 @@
               "deliveryDate": "2026-12-18",
               "status": "cancelled",
               "createdAt": "2026-12-17T12:00:00.000Z",
-              "decidedAt": "2026-12-17T12:00:00.000Z"
+              "decidedAt": "2026-12-17T12:00:00.000Z",
+              "contact": {
+                "email": "piotr.modrzew@amber-quay-logistics.example.com"
+              }
             }
           }
         },
@@ -11721,10 +11690,6 @@
                 "company": "Mazovia Property Management",
                 "city": "Warszawa"
               },
-              "contact": {
-                "name": "Jakub Lipiec",
-                "email": "jakub.lipiec@mazovia-property-management.example.com"
-              },
               "verification": "registered_email",
               "delivery": {
                 "recipient": "Mazovia Property Management",
@@ -11749,7 +11714,10 @@
               "expectedDate": "2026-12-17",
               "deliveryDate": "2026-12-18",
               "status": "open",
-              "createdAt": "2026-12-17T12:00:00.000Z"
+              "createdAt": "2026-12-17T12:00:00.000Z",
+              "contact": {
+                "email": "jakub.lipiec@mazovia-property-management.example.com"
+              }
             }
           }
         },
@@ -11847,10 +11815,6 @@
                 "company": "Mazovia Property Management",
                 "city": "Warszawa"
               },
-              "contact": {
-                "name": "Jakub Lipiec",
-                "email": "jakub.lipiec@mazovia-property-management.example.com"
-              },
               "verification": "registered_email",
               "delivery": {
                 "recipient": "Mazovia Property Management",
@@ -11886,7 +11850,10 @@
               "expectedDate": "2026-12-23",
               "deliveryDate": "2026-12-28",
               "status": "open",
-              "createdAt": "2026-12-17T12:00:00.000Z"
+              "createdAt": "2026-12-17T12:00:00.000Z",
+              "contact": {
+                "email": "jakub.lipiec@mazovia-property-management.example.com"
+              }
             }
           }
         },
@@ -12188,10 +12155,6 @@
                 "company": "Pinecone Language School",
                 "city": "Poznań"
               },
-              "contact": {
-                "name": "Ewa Wrzos",
-                "email": "ewa.wrzos@pinecone-language-school.example.com"
-              },
               "verification": "registered_email",
               "delivery": {
                 "recipient": "Pinecone Language School",
@@ -12227,7 +12190,10 @@
               "expectedDate": "2026-12-17",
               "deliveryDate": "2026-12-18",
               "status": "open",
-              "createdAt": "2026-12-17T12:00:00.000Z"
+              "createdAt": "2026-12-17T12:00:00.000Z",
+              "contact": {
+                "email": "ewa.wrzos@pinecone-language-school.example.com"
+              }
             }
           }
         },
@@ -12484,10 +12450,6 @@
                 "company": "Greenfield Architects Sp. z o.o.",
                 "city": "Kraków"
               },
-              "contact": {
-                "name": "Katarzyna Borowik",
-                "email": "katarzyna.borowik@greenfield-architects.example.com"
-              },
               "verification": "registered_email",
               "delivery": {
                 "recipient": "Greenfield Architects",
@@ -12512,7 +12474,10 @@
               "expectedDate": "2026-12-17",
               "deliveryDate": "2026-12-18",
               "status": "open",
-              "createdAt": "2026-12-17T12:00:00.000Z"
+              "createdAt": "2026-12-17T12:00:00.000Z",
+              "contact": {
+                "email": "katarzyna.borowik@greenfield-architects.example.com"
+              }
             }
           }
         },
@@ -12643,10 +12608,6 @@
                 "company": "Greenfield Architects Sp. z o.o.",
                 "city": "Kraków"
               },
-              "contact": {
-                "name": "Katarzyna Borowik",
-                "email": "katarzyna.borowik@greenfield-architects.example.com"
-              },
               "verification": "registered_email",
               "delivery": {
                 "recipient": "Greenfield Architects",
@@ -12684,7 +12645,10 @@
               "deliveryDate": "2026-12-31",
               "status": "open",
               "createdAt": "2026-12-17T12:00:00.000Z",
-              "amendedAt": "2026-12-17T12:00:00.000Z"
+              "amendedAt": "2026-12-17T12:00:00.000Z",
+              "contact": {
+                "email": "katarzyna.borowik@greenfield-architects.example.com"
+              }
             },
             "previousExpectedDate": "2026-12-17"
           }
@@ -12724,10 +12688,6 @@
                 "company": "Greenfield Architects Sp. z o.o.",
                 "city": "Kraków"
               },
-              "contact": {
-                "name": "Katarzyna Borowik",
-                "email": "katarzyna.borowik@greenfield-architects.example.com"
-              },
               "verification": "registered_email",
               "delivery": {
                 "recipient": "Greenfield Architects",
@@ -12766,7 +12726,10 @@
               "status": "cancelled",
               "createdAt": "2026-12-17T12:00:00.000Z",
               "amendedAt": "2026-12-17T12:00:00.000Z",
-              "decidedAt": "2026-12-17T12:00:00.000Z"
+              "decidedAt": "2026-12-17T12:00:00.000Z",
+              "contact": {
+                "email": "katarzyna.borowik@greenfield-architects.example.com"
+              }
             }
           }
         },
@@ -12797,10 +12760,6 @@
                 "company": "Greenfield Architects Sp. z o.o.",
                 "city": "Kraków"
               },
-              "contact": {
-                "name": "Katarzyna Borowik",
-                "email": "katarzyna.borowik@greenfield-architects.example.com"
-              },
               "verification": "registered_email",
               "delivery": {
                 "recipient": "Greenfield Architects",
@@ -12825,7 +12784,10 @@
               "expectedDate": "2026-12-17",
               "deliveryDate": "2026-12-18",
               "status": "open",
-              "createdAt": "2026-12-17T12:00:00.000Z"
+              "createdAt": "2026-12-17T12:00:00.000Z",
+              "contact": {
+                "email": "katarzyna.borowik@greenfield-architects.example.com"
+              }
             }
           }
         },
@@ -12856,10 +12818,6 @@
                 "company": "Greenfield Architects Sp. z o.o.",
                 "city": "Kraków"
               },
-              "contact": {
-                "name": "Katarzyna Borowik",
-                "email": "katarzyna.borowik@greenfield-architects.example.com"
-              },
               "verification": "registered_email",
               "delivery": {
                 "recipient": "Greenfield Architects",
@@ -12885,7 +12843,10 @@
               "expectedDate": "2026-12-30",
               "deliveryDate": "2026-12-31",
               "status": "open",
-              "createdAt": "2026-12-17T12:00:00.000Z"
+              "createdAt": "2026-12-17T12:00:00.000Z",
+              "contact": {
+                "email": "katarzyna.borowik@greenfield-architects.example.com"
+              }
             }
           }
         },
@@ -13689,10 +13650,6 @@
                 "company": "Redbrick Coworking Sp. z o.o.",
                 "city": "Łódź"
               },
-              "contact": {
-                "name": "Ewa Olcha",
-                "email": "ewa.olcha@redbrick-coworking.example.com"
-              },
               "verification": "registered_email",
               "delivery": {
                 "recipient": "Redbrick Coworking",
@@ -13717,7 +13674,10 @@
               "expectedDate": "2026-12-17",
               "deliveryDate": "2026-12-18",
               "status": "open",
-              "createdAt": "2026-12-17T12:00:00.000Z"
+              "createdAt": "2026-12-17T12:00:00.000Z",
+              "contact": {
+                "email": "ewa.olcha@redbrick-coworking.example.com"
+              }
             }
           }
         },
@@ -13980,10 +13940,6 @@
                 "company": "Lanternworks Studio",
                 "city": "Wrocław"
               },
-              "contact": {
-                "name": "Joanna Olcha",
-                "email": "joanna.olcha@lanternworks-studio.example.com"
-              },
               "verification": "registered_email",
               "delivery": {
                 "recipient": "Lanternworks Studio",
@@ -14008,7 +13964,10 @@
               "expectedDate": "2026-12-17",
               "deliveryDate": "2026-12-18",
               "status": "open",
-              "createdAt": "2026-12-17T12:00:00.000Z"
+              "createdAt": "2026-12-17T12:00:00.000Z",
+              "contact": {
+                "email": "joanna.olcha@lanternworks-studio.example.com"
+              }
             }
           }
         },
@@ -14508,10 +14467,6 @@
                 "company": "Oakmill Insurance Brokers",
                 "city": "Lublin"
               },
-              "contact": {
-                "name": "Ewa Dereniak",
-                "email": "ewa.dereniak@oakmill-insurance-brokers.example.com"
-              },
               "verification": "registered_email",
               "delivery": {
                 "recipient": "Oakmill Insurance Brokers",
@@ -14536,7 +14491,10 @@
               "expectedDate": "2026-12-17",
               "deliveryDate": "2026-12-18",
               "status": "open",
-              "createdAt": "2026-12-17T12:00:00.000Z"
+              "createdAt": "2026-12-17T12:00:00.000Z",
+              "contact": {
+                "email": "ewa.dereniak@oakmill-insurance-brokers.example.com"
+              }
             }
           }
         },
@@ -14981,10 +14939,6 @@
                 "company": "Baltic Print Sp. z o.o.",
                 "city": "Gdańsk"
               },
-              "contact": {
-                "name": "Piotr Sokolik",
-                "email": "piotr.sokolik@baltic-print.example.com"
-              },
               "verification": "registered_email",
               "delivery": {
                 "recipient": "Baltic Print",
@@ -15010,7 +14964,10 @@
               "expectedDate": "2026-12-17",
               "deliveryDate": "2026-12-18",
               "status": "open",
-              "createdAt": "2026-12-17T12:00:00.000Z"
+              "createdAt": "2026-12-17T12:00:00.000Z",
+              "contact": {
+                "email": "piotr.sokolik@baltic-print.example.com"
+              }
             }
           }
         },
@@ -15446,10 +15403,6 @@
                 "company": "Greenfield Architects Sp. z o.o.",
                 "city": "Kraków"
               },
-              "contact": {
-                "name": "Katarzyna Borowik",
-                "email": "katarzyna.borowik@greenfield-architects.example.com"
-              },
               "verification": "registered_email",
               "delivery": {
                 "recipient": "Greenfield Architects",
@@ -15476,7 +15429,10 @@
               "deliveryDate": "2026-12-18",
               "relatedOrderId": "ORD-10111",
               "status": "open",
-              "createdAt": "2026-12-17T12:00:00.000Z"
+              "createdAt": "2026-12-17T12:00:00.000Z",
+              "contact": {
+                "email": "katarzyna.borowik@greenfield-architects.example.com"
+              }
             }
           }
         },
@@ -15826,10 +15782,6 @@
                 "company": "Copperline Law Partners",
                 "city": "Warszawa"
               },
-              "contact": {
-                "name": "Magdalena Jarzyna",
-                "email": "magdalena.jarzyna@copperline-law-partners.example.com"
-              },
               "verification": "registered_email",
               "delivery": {
                 "recipient": "Copperline Law Partners",
@@ -15865,7 +15817,10 @@
               "expectedDate": "2026-12-17",
               "deliveryDate": "2026-12-18",
               "status": "open",
-              "createdAt": "2026-12-17T12:00:00.000Z"
+              "createdAt": "2026-12-17T12:00:00.000Z",
+              "contact": {
+                "email": "magdalena.jarzyna@copperline-law-partners.example.com"
+              }
             }
           }
         },
@@ -16142,10 +16097,6 @@
                 "company": "Harbourlight Dental Clinic",
                 "city": "Szczecin"
               },
-              "contact": {
-                "name": "Jakub Wrzos",
-                "email": "jakub.wrzos@harbourlight-dental-clinic.example.com"
-              },
               "verification": "registered_email",
               "delivery": {
                 "recipient": "Harbourlight Dental Clinic",
@@ -16172,7 +16123,10 @@
               "expectedDate": "2026-12-29",
               "deliveryDate": "2026-12-30",
               "status": "open",
-              "createdAt": "2026-12-17T12:00:00.000Z"
+              "createdAt": "2026-12-17T12:00:00.000Z",
+              "contact": {
+                "email": "jakub.wrzos@harbourlight-dental-clinic.example.com"
+              }
             }
           }
         },

@@ -5,7 +5,7 @@ import { date, money, piecesLine, productName, quantity, unitLabel } from "./nor
 import { vat } from "@/lib/agents/vendor/northdesk/format";
 import { parseRefusal } from "@/lib/agents/vendor/northdesk/refusal";
 import { collectKnowledge, lineName, type OrderSummaryData, previewAmendment, previewDelivery, previewOrder, previewOrderer, salesDocument, type SalesMessage, type SalesPart, summaryFromRequest, type SummaryLine } from "@/lib/agents/vendor/northdesk/salesChat";
-import type { AvailabilityResult, CatalogueItem, DeliveryAddress, OrderRequest } from "@/lib/agents/vendor/northdesk/types";
+import type { AvailabilityResult, CatalogueItem, ChatOrderRequest, DeliveryAddress } from "@/lib/agents/vendor/northdesk/types";
 
 type Knowledge = ReturnType<typeof collectKnowledge>;
 
@@ -101,13 +101,13 @@ function Decide({ yes, no, onDecide }: { yes: string; no: string; onDecide: (app
   return <div className="actions"><button type="button" className="primary" onClick={() => onDecide(true)}>{yes}</button><button type="button" onClick={() => onDecide(false)}>{no}</button></div>;
 }
 
-function RequestCard({ request, knowledge, title }: { request: OrderRequest; knowledge: Knowledge; title: string }) {
+function RequestCard({ request, knowledge, title, alreadyOpen }: { request: ChatOrderRequest; knowledge: Knowledge; title: string; alreadyOpen?: boolean }) {
   const status = { open: say("przekazana", "passed on"), accepted: say("przyjęta", "accepted"), rejected: say("odrzucona", "rejected"), cancelled: say("wycofana", "withdrawn") }[request.status];
   return (
     <Card title={`${title} ${request.id}`} label={status} tone={request.status === "cancelled" ? "" : "good"}>
       {request.status === "cancelled" ? <p>{say("Prośba została wycofana. Nic nie zostanie wysłane.", "The request was withdrawn. Nothing will be sent.")}</p> : (
         <>
-          {request.status === "open" && <p className="thanks"><span className="tick" aria-hidden="true">✓</span><span><strong>{say("Prośba została przekazana.", "The request was passed on.")}</strong><span>{say("Pracownik Northdesk ją potwierdzi.", "A Northdesk employee will confirm it.")}</span></span></p>}
+          {request.status === "open" && <p className="thanks"><span className="tick" aria-hidden="true">✓</span><span><strong>{alreadyOpen ? say("Taka sama prośba już czeka. Nic nowego nie wysłaliśmy.", "The same request is already open. We sent nothing new.") : say("Prośba została przekazana.", "The request was passed on.")}</strong><span>{say("Pracownik Northdesk ją potwierdzi.", "A Northdesk employee will confirm it.")}</span></span></p>}
           <Delivery to={request.delivery} fromAccount={request.deliveryFromAccount} receipt={!!request.receipt} />
           <Summary data={summaryFromRequest(request, knowledge.catalogue)} />
         </>
@@ -144,6 +144,7 @@ export function NorthdeskPart({ part, thread, onDecide }: { part: SalesPart; thr
           {to && <Delivery to={to.delivery} fromAccount={to.fromAccount} receipt={salesDocument(part.input) === "receipt"} />}
           <Summary data={previewOrder(part.input, knowledge)} />
           {orderer.kind === "new" && <p className="note">{say("Razem z zamówieniem powstanie konto klienta dla tej firmy.", "A customer account for this company will be made with the order.")}</p>}
+          {part.input.secondRequest && <p className="note">{say("To druga taka sama prośba: obie trafią do Northdesk osobno.", "This is a second request just like the open one: Northdesk will get both.")}</p>}
           <Decide yes={say("Potwierdzam", "Confirm")} no={say("Anuluj", "Cancel")} onDecide={decide} />
         </Card>
       );
@@ -177,7 +178,7 @@ export function NorthdeskPart({ part, thread, onDecide }: { part: SalesPart; thr
         <ul className="lines">{part.output.orders.map((o) => <li key={o.id}><span><strong>{o.id}</strong><small>{o.lines.map((l) => productName(l)).join(", ")}</small></span><span className="money">{money(o.total)}<small>{date(o.placedAt)}</small></span></li>)}</ul>
       </Card>
     );
-    case "tool-requestOrder": return <RequestCard request={part.output.request} knowledge={knowledge} title={say("Prośba o zamówienie", "Order request")} />;
+    case "tool-requestOrder": return <RequestCard request={part.output.request} alreadyOpen={part.output.alreadyOpen} knowledge={knowledge} title={say("Prośba o zamówienie", "Order request")} />;
     case "tool-amendOrderRequest": return <RequestCard request={part.output.request} knowledge={knowledge} title={say("Zmienione zamówienie", "Changed order")} />;
     case "tool-cancelOrderRequest": return <RequestCard request={part.output.request} knowledge={knowledge} title={say("Prośba", "Request")} />;
     default: return <Fields title={name} value={(part as { output?: unknown }).output} />;

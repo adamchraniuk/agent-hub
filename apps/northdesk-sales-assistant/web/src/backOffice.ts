@@ -56,8 +56,8 @@ async function act(key: string, action: () => Promise<unknown>): Promise<boolean
   return failure === undefined;
 }
 
-export function decideOrderRequest(requestId: string, decision: "accepted" | "rejected") {
-  return act(requestId, () => api.decideOrderRequest(requestId, decision));
+export function decideOrderRequest(request: OrderRequest, decision: "accepted" | "rejected") {
+  return act(request.id, () => api.decideOrderRequest(request, decision));
 }
 
 export function resolveStockRequest(requestId: string, countedOnHand: number) {

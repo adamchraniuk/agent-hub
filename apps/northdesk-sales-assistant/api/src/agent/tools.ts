@@ -1,9 +1,11 @@
+import { createHash } from "node:crypto";
 import { tool, type ModelMessage } from "ai";
 import { type Both, say } from "language";
 import { z } from "zod";
 import type {
   AgentTools,
   AvailabilityResult,
+  ChatOrderRequest,
   Customer,
   DeliveryAddress,
   DeviceKind,
@@ -145,6 +147,9 @@ const LABEL_ROLLS = "etykiety w rolce";
 
 const squash = (text: string) => text.toLowerCase().replace(/[^\p{L}\d]/gu, "");
 
+// The id alone is not enough: the model's provider makes it, and nothing promises that it is unique between chats.
+const clickOf = (toolCallId: string, input: unknown) => createHash("sha256").update(JSON.stringify([toolCallId, input])).digest("base64url");
+
 export function createTools(
   { inventory, customers, orders, patterns, supply, orderRequests, openingAccount, compatibility = createCompatibility(DEVICES) }: AgentDeps,
   onToolCall?: OnToolCall,
@@ -182,11 +187,26 @@ export function createTools(
     return { request, accountProven };
   }
 
-  // The company's address is account data: it goes back to the chat only for someone who proved the account
-  // with its registered e-mail. Anyone else sees the city it goes to; staff always see all of it.
-  function forChat(request: OrderRequest, accountProven: boolean): OrderRequest {
-    if (!request.deliveryFromAccount || accountProven) return request;
-    return { ...request, delivery: { ...request.delivery, street: "", postalCode: "" } };
+  // The sender and the account's owner may both manage a request, and the chat gives each back only what they wrote.
+  // The company's address is account data: it is shown to someone who proved the account with its registered e-mail.
+  // Anyone else sees the city; staff always see all of it.
+  function forChat({ contact, version, click, deliveryChangedBy, ...request }: OrderRequest, given: string, accountProven: boolean): ChatOrderRequest {
+    const email = normalizeEmail(given);
+    const sender = normalizeEmail(contact.email) === email;
+    const wroteDelivery = request.deliveryChangedAt ? deliveryChangedBy === email : sender;
+    const { recipient, street, postalCode, city, phone } = request.delivery;
+    const seesAddress = request.deliveryFromAccount ? accountProven : wroteDelivery;
+    return {
+      ...request,
+      ...(sender && { contact: request.verification === "new_customer" ? contact : { email: contact.email } }),
+      delivery: {
+        recipient: wroteDelivery ? recipient : "",
+        street: seesAddress ? street : "",
+        postalCode: seesAddress ? postalCode : "",
+        city,
+        ...(wroteDelivery && phone && { phone }),
+      },
+    };
   }
 
   function accountDelivery(customer: Customer, asked: { recipient?: string; phone?: string }): DeliveryAddress {
@@ -311,15 +331,15 @@ export function createTools(
 
   function traced<Name extends ToolName>(
     name: Name,
-    run: (input: AgentTools[Name]["input"], messages: ModelMessage[]) => AgentTools[Name]["output"] | Promise<AgentTools[Name]["output"]>,
+    run: (input: AgentTools[Name]["input"], messages: ModelMessage[], toolCallId?: string) => AgentTools[Name]["output"] | Promise<AgentTools[Name]["output"]>,
   ) {
-    return async (input: AgentTools[Name]["input"], call?: { messages?: ModelMessage[] }): Promise<AgentTools[Name]["output"]> => {
+    return async (input: AgentTools[Name]["input"], call?: { messages?: ModelMessage[]; toolCallId?: string }): Promise<AgentTools[Name]["output"]> => {
       const startedAt = performance.now();
       const trace = (rest: Pick<ToolCallTrace, "ok" | "failure">) =>
         onToolCall?.({ tool: name, input, durationMs: Math.round(performance.now() - startedAt), ...rest });
       let output: AgentTools[Name]["output"];
       try {
-        output = await run(input, call?.messages ?? []);
+        output = await run(input, call?.messages ?? [], call?.toolCallId);
       } catch (error) {
         if (error instanceof Refusal) {
           trace({ ok: false });
@@ -445,7 +465,7 @@ export function createTools(
             return namePl ? { ...line, namePl } : line;
           }),
         }));
-        const openRequests = (await orderRequests.ofCustomer(customer.id)).filter((request) => request.status === "open");
+        const openRequests = (await orderRequests.ofCustomer(customer.id)).filter((request) => request.status === "open").map((request) => forChat(request, proof, true));
         return { customer: toCustomerRef(customer), orders: recent, openRequests };
       }),
     }),
@@ -497,7 +517,7 @@ export function createTools(
           ? patterns.skusBought(customer.id).flatMap((sku) => compatibility.ownDevice(sku) ?? [])
           : [];
         const basketKinds = new Set(basket.flatMap((item) => item.fitsDevice?.kind ?? []));
-        const ownedSince = isoDay(new Date(today.getTime() - OWNED_EQUIPMENT_DAYS * 86_400_000));
+        const ownedSince = new Date(Date.parse(day) - OWNED_EQUIPMENT_DAYS * 86_400_000).toISOString().slice(0, 10);
         const ownedEquipment = customer
           ? patterns.skusBought(customer.id, ownedSince).filter((sku) => stock.get(sku)?.consumable !== true)
           : [];
@@ -555,7 +575,7 @@ export function createTools(
       }),
     }),
     requestOrder: tool({
-      description: `Sends the customer's order request to Northdesk staff, who accept or reject it; it is not an order and reserves nothing. \`proof\` is the e-mail address the customer gave in this conversation for contact about this order; a tax id or anything else that is not an e-mail address is refused. Give exactly one of \`customerId\` and \`newCustomer\`. With \`customerId\` (from identifyCustomer) the request goes to that account when \`proof\` is the e-mail registered on it, or when the customer confirmed in this conversation that this account is their company: then pass \`customerConfirmed: true\`. Without either it is refused with \`confirmation_required\`. A confirmation sends the request only; it does not unlock the account's orders or history, which still need the registered e-mail. \`newCustomer\` is for someone with no account: company, tax id (NIP, 10 digits) when they have one, city, their full name and optionally a phone; it creates the account, with \`proof\` as its registered e-mail, and returns it as \`createdCustomer\`. Without a tax id the customer gets a receipt (paragon) instead of a VAT invoice: every request under an account without a tax id has \`receipt: true\`. When that tax id or e-mail already belongs to an account it is refused with \`account_exists\`, unless \`proof\` is the e-mail registered on the account with that tax id, which sends the request to that account; after \`account_exists\` find the account with identifyCustomer (company and tax id) and ask whether that company is theirs. It is also refused when an account has the same company name; if the customer then says that company is not theirs, pass \`separateCompany: true\`. Call it only when this conversation already has an identifyCustomer result for what the customer gave and a checkAvailability result for every line with this exact SKU and quantity; re-check any line whose quantity or product changed. \`delivery\` is where the request goes: recipient, street with house number, postal code (00-000) and city, as the customer wrote them; it may differ from the account's city, e.g. when they order for someone else. When the customer asks for delivery to their company's address ("na adres firmy"), pass \`delivery: { accountAddress: true }\` instead, with \`recipient\` or \`phone\` only if they gave one; it works only with \`customerId\`, never with \`newCustomer\`, and the request then has \`deliveryFromAccount: true\`. Its \`delivery\` shows the street and postal code only when \`proof\` is the account's registered e-mail; otherwise they are empty and only the city is shown, so never read out, guess or type the company's address yourself. Pass \`receipt: true\` when the customer asked for a receipt (paragon) instead of a VAT invoice; the request then has \`receipt: true\`, as does every request under an account without a tax id. The e-mail, the NIP, the postal code, the city and the street must all be written by the customer in this conversation; the app stops a call with anything else before the customer sees it and tells you what is missing, and it also stops a typed address whose postal code does not belong to its city. Send one request at a time: a second requestOrder or amendOrderRequest in the same step is stopped, so wait for the customer's answer to the first. Every line must be suppliable in full, from stock or through its orderOption; a line that is not is refused, so offer the available quantity instead. The whole request ships on one day, the latest line's. The app asks the customer to confirm before it is sent and builds that confirmation from those results. Each line is split into what ships from stock and what has to be brought in, with the shipping and delivery dates and the net and gross totals. Repeating an identical open request returns the existing one. To top up an order the customer already placed (ORD-…, from getRecentOrders, not yet shipped), pass it as \`relatedOrderId\`: the order itself cannot be changed, but staff ship this request with it; it needs the registered e-mail as \`proof\`. ${REFUSALS}`,
+      description: `Sends the customer's order request to Northdesk staff, who accept or reject it; it is not an order and reserves nothing. \`proof\` is the e-mail address the customer gave in this conversation for contact about this order; a tax id or anything else that is not an e-mail address is refused. Give exactly one of \`customerId\` and \`newCustomer\`. With \`customerId\` (from identifyCustomer) the request goes to that account when \`proof\` is the e-mail registered on it, or when the customer confirmed in this conversation that this account is their company: then pass \`customerConfirmed: true\`. Without either it is refused with \`confirmation_required\`. A confirmation sends the request only; it does not unlock the account's orders or history, which still need the registered e-mail. \`newCustomer\` is for someone with no account: company, tax id (NIP, 10 digits) when they have one, city, their full name and optionally a phone; it creates the account, with \`proof\` as its registered e-mail, and returns it as \`createdCustomer\`. Without a tax id the customer gets a receipt (paragon) instead of a VAT invoice: every request under an account without a tax id has \`receipt: true\`. When that tax id or e-mail already belongs to an account it is refused with \`account_exists\`, unless \`proof\` is the e-mail registered on the account with that tax id, which sends the request to that account; after \`account_exists\` find the account with identifyCustomer (company and tax id) and ask whether that company is theirs. It is also refused when an account has the same company name; if the customer then says that company is not theirs, pass \`separateCompany: true\`. Call it only when this conversation already has an identifyCustomer result for what the customer gave and a checkAvailability result for every line with this exact SKU and quantity; re-check any line whose quantity or product changed. \`delivery\` is where the request goes: recipient, street with house number, postal code (00-000) and city, as the customer wrote them; it may differ from the account's city, e.g. when they order for someone else. When the customer asks for delivery to their company's address ("na adres firmy"), pass \`delivery: { accountAddress: true }\` instead, with \`recipient\` or \`phone\` only if they gave one; it works only with \`customerId\`, never with \`newCustomer\`, and the request then has \`deliveryFromAccount: true\`. Its \`delivery\` shows the street and postal code only when \`proof\` is the account's registered e-mail; otherwise they are empty and only the city is shown, so never read out, guess or type the company's address yourself. Pass \`receipt: true\` when the customer asked for a receipt (paragon) instead of a VAT invoice; the request then has \`receipt: true\`, as does every request under an account without a tax id. The e-mail, the NIP, the postal code, the city and the street must all be written by the customer in this conversation; the app stops a call with anything else before the customer sees it and tells you what is missing, and it also stops a typed address whose postal code does not belong to its city. Send one request at a time: a second requestOrder or amendOrderRequest in the same step is stopped, so wait for the customer's answer to the first. Every line must be suppliable in full, from stock or through its orderOption; a line that is not is refused, so offer the available quantity instead. The whole request ships on one day, the latest line's. The app asks the customer to confirm before it is sent and builds that confirmation from those results. Each line is split into what ships from stock and what has to be brought in, with the shipping and delivery dates and the net and gross totals. When the same sender already has an identical open request, nothing is sent and that request comes back with \`alreadyOpen: true\`: tell the customer since when it is open and ask whether they want a second one; only after they say yes call again with \`secondRequest: true\`. To top up an order the customer already placed (ORD-…, from getRecentOrders, not yet shipped), pass it as \`relatedOrderId\`: the order itself cannot be changed, but staff ship this request with it; it needs the registered e-mail as \`proof\`. ${REFUSALS}`,
       inputSchema: z.object({
         customerId: customerId.optional().describe("Customer id from an identifyCustomer result, e.g. CUS-0003; leave out with newCustomer"),
         customerConfirmed: z
@@ -593,8 +613,12 @@ export function createTools(
           .max(20)
           .optional()
           .describe("The customer's order already placed (ORD-…) this request should ship with"),
+        secondRequest: z
+          .boolean()
+          .optional()
+          .describe("true only when the customer was told that the same request is already open and said they want a second one"),
       }),
-      execute: traced("requestOrder", async (input) => {
+      execute: traced("requestOrder", async (input, _messages, toolCallId) => {
         const email = normalizeEmail(input.proof);
         if (!EMAIL.test(email)) throw new Refusal("proof_required", MESSAGES.contactEmailRequired);
         const fromAccount = "accountAddress" in input.delivery;
@@ -627,10 +651,12 @@ export function createTools(
             ...((input.receipt === true || !sender.customer.taxId.trim()) && { receipt: true as const }),
             ...priced,
             ...(related && { relatedOrderId: related.id }),
+            ...(toolCallId && { click: clickOf(toolCallId, input) }),
           };
-          const request = await desk.orderRequests.send(draft, today);
+          const { request, alreadyOpen } = await desk.orderRequests.send(draft, today, input.secondRequest === true);
           return {
-            request: forChat(request, sender.verification === "registered_email"),
+            request: forChat(request, email, sender.verification === "registered_email"),
+            ...(alreadyOpen && { alreadyOpen }),
             ...("account" in pending && { createdCustomer: toCustomerRef(sender.customer) }),
           };
         };
@@ -658,11 +684,11 @@ export function createTools(
           previousExpectedDate = current.expectedDate;
           return {
             ...(lines && draftAmendment(current, lines, stock, contextOf(stock), today)),
-            ...(address && !sameAddress && { delivery: address }),
+            ...(address && !sameAddress && { delivery: address, deliveryChangedBy: normalizeEmail(proof) }),
           };
         }, today);
         if (!result.ok) throw new Refusal("invalid_request", notOpen((await orderRequests.get(request.id)) ?? request, CHANGE));
-        return { request: forChat(result.request, accountProven), previousExpectedDate };
+        return { request: forChat(result.request, proof, accountProven), previousExpectedDate };
       }),
     }),
     cancelOrderRequest: tool({
@@ -675,7 +701,7 @@ export function createTools(
         const { request, accountProven } = await ownRequest(requestId, proof);
         const result = await orderRequests.cancel(request.id, today);
         if (!result.ok) throw new Refusal("invalid_request", notOpen((await orderRequests.get(request.id)) ?? request, WITHDRAW));
-        return { request: forChat(result.request, accountProven) };
+        return { request: forChat(result.request, proof, accountProven) };
       }),
     }),
   };

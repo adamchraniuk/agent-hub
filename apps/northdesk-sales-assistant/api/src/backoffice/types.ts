@@ -95,15 +95,18 @@ export interface Supply {
 /** SKU to the SKUs that can stand in for it, as in data/substitutes.json. */
 export type Substitutes = Record<string, string[]>;
 
-export type OrderRequestDraft = Omit<OrderRequest, "id" | "status" | "createdAt" | "decidedAt" | "amendedAt">;
+export type OrderRequestDraft = Omit<OrderRequest, "id" | "status" | "createdAt" | "decidedAt" | "amendedAt" | "version">;
 
-export type DecideResult = { ok: true; request: OrderRequest } | { ok: false; reason: "not_found" | "already_decided" };
+export type DecideResult = { ok: true; request: OrderRequest } | { ok: false; reason: "not_found" | "already_decided" | "changed" };
 
 /** The lines of a request with their totals and dates. */
 export type PricedLines = Pick<OrderRequest, "lines" | "total" | "totalGross" | "expectedDate" | "deliveryDate">;
 
 /** What a change in the chat replaces: the lines with their totals and dates, the delivery address, or both. */
-export type OrderRequestAmendment = Partial<PricedLines> & Partial<Pick<OrderRequest, "delivery">>;
+export type OrderRequestAmendment = Partial<PricedLines> & Partial<Pick<OrderRequest, "delivery" | "deliveryChangedBy">>;
+
+/** `alreadyOpen`: nothing new was sent, because this open request of the same sender asks for the same. */
+export type SentRequest = { request: OrderRequest; alreadyOpen?: true };
 
 export interface OrderRequestBook {
   /** Oldest first, like every list here. */
@@ -111,10 +114,10 @@ export interface OrderRequestBook {
   ofCustomer(customerId: string): OrderRequest[];
   get(id: string): OrderRequest | undefined;
   add(draft: OrderRequestDraft, createdAt: Date): OrderRequest;
-  /** Adds the request, or returns the customer's open one that asks for the same; two at once make one request. */
-  send(draft: OrderRequestDraft, createdAt: Date): OrderRequest;
-  /** Staff accept or reject an open request. */
-  decide(id: string, decision: "accepted" | "rejected", decidedAt: Date): DecideResult;
+  /** Adds the request unless it was sent already (see `alreadySent`); two at once make one request. `second`: the customer wants one more just like the open one. */
+  send(draft: OrderRequestDraft, createdAt: Date, second?: boolean): SentRequest;
+  /** Staff accept or reject an open request; with `seen`, only when it still has the version they looked at. */
+  decide(id: string, decision: "accepted" | "rejected", decidedAt: Date, seen?: number): DecideResult;
   /** The customer withdraws an open request; cancelling it again returns it unchanged. */
   cancel(id: string, cancelledAt: Date): DecideResult;
   /**

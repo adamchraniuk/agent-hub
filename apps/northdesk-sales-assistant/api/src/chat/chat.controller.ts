@@ -16,7 +16,7 @@ export class ChatController {
   async answer(@Body({ schema: chatBody }) body: ChatBody, @Who() who: Identity, @Res() response: Response): Promise<void> {
     const gone = new AbortController();
     response.on("close", () => gone.abort());
-    const stream = await this.chat.answer({ ...body, skills: who.viaHub ? body.skills : [] }, gone.signal);
+    const stream = await this.chat.answer({ ...body, skills: who.viaHub ? body.skills : [] }, who, gone.signal);
     pipeUIMessageStreamToResponse({ response, stream });
   }
 }

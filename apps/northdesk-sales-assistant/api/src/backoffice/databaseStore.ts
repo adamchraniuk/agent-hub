@@ -3,7 +3,7 @@ import type { Customer, OrderRequest, Product, StockRecord, StockRequest } from 
 import { hold } from "../core/database.ts";
 import { inTurn } from "../core/inTurn.ts";
 import { createMemoryCustomers, createMemoryInventory, createMemoryOrderRequests, type RandomBytes } from "./memory.ts";
-import { findOpenDuplicate } from "./orderRequests.ts";
+import { alreadySent } from "./orderRequests.ts";
 import type { CustomerBook, Customers, Desk, Inventory, OpeningAccount, OrderRequestBook, OrderRequests } from "./types.ts";
 
 type Row<Data> = { data: Data };
@@ -68,11 +68,11 @@ function deskIn(tx: Queries, seed: Customer[], randomBytes?: RandomBytes): Desk 
     orderRequests: {
       ...requests,
       add,
-      async send(draft, createdAt) {
+      async send(draft, createdAt, second) {
         await hold(tx, `requests of ${key(draft.customer.id)}`);
-        return findOpenDuplicate(await requests.ofCustomer(draft.customer.id), draft) ?? add(draft, createdAt);
+        return alreadySent(await requests.ofCustomer(draft.customer.id), draft, second) ?? { request: await add(draft, createdAt) };
       },
-      decide: (id, decision, decidedAt) => change(id, (book) => book.decide(id, decision, decidedAt)),
+      decide: (id, decision, decidedAt, seen) => change(id, (book) => book.decide(id, decision, decidedAt, seen)),
       cancel: (id, cancelledAt) => change(id, (book) => book.cancel(id, cancelledAt)),
       amend: (id, amendment, amendedAt) => change(id, (book) => book.amend(id, amendment, amendedAt)),
     },
