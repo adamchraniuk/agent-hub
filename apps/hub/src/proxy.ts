@@ -1,9 +1,11 @@
 import { type NextRequest, NextResponse } from "next/server";
+import { allows, AuthUnavailable, type Role } from "auth-client";
+import { auth } from "@/lib/access";
 import { config as hub } from "@/lib/config";
 
 const LOCAL = /^(127\.0\.0\.1|localhost)(:\d{1,5})?$/;
 
-/** The app has no login, because it runs only on its owner's computer. Other hosts and websites are turned away here. */
+/** The hub runs only on its owner's computer. Other hosts and websites are turned away here, before anyone is asked who they are. */
 export function allowed(headers: Headers): boolean {
   const host = headers.get("host") ?? "";
   if (!LOCAL.test(host)) return false;
@@ -14,8 +16,31 @@ export function allowed(headers: Headers): boolean {
   return !site || site === "same-origin" || site === "none" || navigation;
 }
 
-export function proxy(request: NextRequest) {
+const PAGES: [string, Role][] = [["/skills", "user"], ["/runs", "admin"], ["/evals", "admin"], ["/graphs", "admin"], ["/agents", "admin"]];
+
+/** Leads a visitor to a session, or away from a page that is not for them. The data behind the pages is guarded by each route of the API. */
+async function gate({ nextUrl, headers }: NextRequest): Promise<NextResponse | null> {
+  if (/^\/(api|_next)\//.test(nextUrl.pathname)) return null;
+  const here = `http://${headers.get("host")}${nextUrl.pathname}${nextUrl.search}`;
+  const right = auth().canonical(here);
+  if (right) return NextResponse.redirect(right);
+  const needed = PAGES.find(([path]) => nextUrl.pathname === path || nextUrl.pathname.startsWith(`${path}/`))?.[1] ?? "guest";
+  try {
+    const who = await auth().identify(headers);
+    if (who && allows(who, needed)) return null;
+    if (!who && needed === "guest") return NextResponse.redirect(auth().guestUrl(here));
+    if (!who || who.role === "guest") return NextResponse.redirect(auth().loginUrl(here));
+    return NextResponse.redirect(new URL("/", here));
+  } catch (error) {
+    if (!(error instanceof AuthUnavailable)) throw error;
+    return new NextResponse(`${error.message} Hub uruchamia logowanie poleceniem „bun run start”.`, { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+  }
+}
+
+export async function proxy(request: NextRequest) {
   if (!allowed(request.headers)) return new NextResponse("Hub działa tylko lokalnie.", { status: 403 });
+  const elsewhere = await gate(request);
+  if (elsewhere) return elsewhere;
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const dev = process.env.NODE_ENV === "development";
   const policy = [

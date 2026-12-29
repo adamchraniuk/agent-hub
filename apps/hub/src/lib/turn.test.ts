@@ -5,6 +5,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { startFakeAgents } from "../testing/fakeAgents";
+import { asOla, BOSS, OLA } from "../testing/people";
 import { aboutAgent } from "./agents/protocol";
 import { agentById, statusOf } from "./agents/registry";
 import { type AgentCase, caseFrom, type RouterCase, saveCase, savedCases } from "./cases";
@@ -31,12 +32,12 @@ async function perform(run: RunRecord): Promise<HubMessage[]> {
   const mine = { ...run, route: first!.route, agentId: first!.route.agentId ?? ("hub" as const) };
   store.saveRun(mine);
   store.saveMessage("c1", { ...store.message("c1", run.messageId!)!, metadata: { agentId: mine.agentId, runId: run.id } });
-  for await (const _ of turnStream({ run: mine, messages: store.messages("c1")! }, signal(), store) as unknown as AsyncIterable<unknown>);
+  for await (const _ of turnStream({ run: mine, messages: store.messages("c1")!, person: asOla }, signal(), store) as unknown as AsyncIterable<unknown>);
   return store.messages("c1")!;
 }
 function send(said: string, context: TurnContext = {}): Promise<HubMessage[]> {
   const run = create({ context, request: said });
-  store.ask(run, { id: crypto.randomUUID(), role: "user", parts: [{ type: "text", text: said }] }, "Test");
+  store.ask(run, { id: crypto.randomUUID(), role: "user", parts: [{ type: "text", text: said }] }, "Test", OLA.id);
   return perform(run);
 }
 function decide(approved: boolean): Promise<HubMessage[]> {
@@ -94,9 +95,9 @@ test("an error in the stream and an agent that is down are shown and saved", asy
 
 test("Stop reaches the agent", async () => {
   const run = create({ agentId: "northdesk", route: { decision: "handoff", agentId: "northdesk", by: "rule", reason: "", ms: 0 } });
-  store.ask(run, { id: "u", role: "user", parts: [{ type: "text", text: "papier wolno" }] }, "Test");
+  store.ask(run, { id: "u", role: "user", parts: [{ type: "text", text: "papier wolno" }] }, "Test", OLA.id);
   const stop = new AbortController();
-  const read = (async () => { for await (const _ of turnStream({ run, messages: store.messages("c1")! }, stop.signal, store) as unknown as AsyncIterable<unknown>); })();
+  const read = (async () => { for await (const _ of turnStream({ run, messages: store.messages("c1")!, person: asOla }, stop.signal, store) as unknown as AsyncIterable<unknown>); })();
   while (!agents.stats().bodies.length) await Bun.sleep(5);
   await Bun.sleep(20);
   stop.abort();
@@ -162,7 +163,7 @@ test("local agents: an error, a broken answer, an old version and strange data a
   const strange = Bun.serve({ port: 0, fetch: (request) => (request.url.includes("/old/") ? new Response("", { status: 404 }) : new Response(`data: {"type":"data-pcBuilds","data":{"cards":"<b>"}}\n\n`))});
   process.env.PC_BUILDER_URL = `http://127.0.0.1:${strange.port}/old`;
   expect(problem(await send("Komputer"))).toContain("starej wersji");
-  expect(await statusOf(agentById("pc-builder"))).toMatchObject({ up: false });
+  expect(await statusOf(agentById("pc-builder"), OLA)).toMatchObject({ up: false });
   process.env.PC_BUILDER_URL = `http://127.0.0.1:${strange.port}/new`;
   expect(problem(await send("Komputer"))).toContain("nieznanym formacie");
   process.env.PC_BUILDER_URL = agents.urls.PC_BUILDER_URL;
@@ -208,7 +209,7 @@ test("a replay loses no link: every step walks along the graph that the agent se
   for (const run of runs) {
     if (run.agentId !== "hub" && run.agentId !== "northdesk") {
       expect(run.steps.length).toBeGreaterThan(0);
-      const view = runGraph(store, run.agentId, `run:${run.id}`, await aboutAgent(agentById(run.agentId)));
+      const view = runGraph(store, run.agentId, `run:${run.id}`, await aboutAgent(agentById(run.agentId), BOSS));
       expect(view.steps.map((s) => s.hops)).toEqual(run.steps.map((s) => hops(s.path)));
     }
     expect(runGraph(store, "hub", `run:${run.id}`).steps.map((s) => s.hops)).toEqual(hubSteps(run).map((s) => hops(s.path)));
@@ -216,10 +217,10 @@ test("a replay loses no link: every step walks along the graph that the agent se
 });
 
 test("an agent with a recorded example shows it before the first run", async () => {
-  const view = runGraph(store, "pc-builder", null, await aboutAgent(agentById("pc-builder")));
+  const view = runGraph(store, "pc-builder", null, await aboutAgent(agentById("pc-builder"), BOSS));
   expect(view.source).toBe("example");
   expect(view.steps.length).toBeGreaterThan(5);
-  expect(runGraph(store, "parcel", null, await aboutAgent(agentById("parcel")))).toMatchObject({ source: "", steps: [] });
+  expect(runGraph(store, "parcel", null, await aboutAgent(agentById("parcel"), BOSS))).toMatchObject({ source: "", steps: [] });
 });
 
 test("a bad answer becomes a case: for the router when another agent should answer, else for its agent", async () => {
@@ -247,10 +248,10 @@ test("a bad answer becomes a case: for the router when another agent should answ
 
 test("an agent gets its skills, the run keeps their versions, and an agent from before the skills works without them", async () => {
   const skill = { name: "Zwięźle", description: "zawsze", content: "Pisz krótko.", note: "" };
-  const id = store.skills.create(skill, { enabled: true, agents: ["northdesk", "writing", "parcel"] });
+  const id = store.skills.create(skill, { enabled: true, shared: true, agents: ["northdesk", "writing", "parcel"] }, BOSS);
   await send("Potrzebuję papieru");
   expect(agents.stats().bodies.at(-1)!.body.skills).toEqual([{ id, version: 1, name: "Zwięźle", description: "zawsze", content: "Pisz krótko." }]);
-  store.skills.publish(id, 1, { ...skill, content: "Pisz jednym zdaniem." });
+  store.skills.publish(id, 1, { ...skill, content: "Pisz jednym zdaniem." }, BOSS);
   await send("Popraw błędy: Wczoraj poszłem do sklepu", { agentId: "writing" });
   expect(agents.stats().bodies.at(-1)!.body.skills).toMatchObject([{ version: 2, content: "Pisz jednym zdaniem." }]);
   await send("Pokaż działkę 206101_1.0002.506/19", { agentId: "parcel" });

@@ -1,4 +1,5 @@
 import type { UIMessage, UIMessageStreamWriter } from "ai";
+import type { Role } from "auth-client";
 
 export const AGENT_IDS = ["northdesk", "pc-builder", "parcel", "writing"] as const;
 export type AgentId = (typeof AGENT_IDS)[number];
@@ -102,6 +103,13 @@ export interface TurnContext {
   parcelVariant?: number;
 }
 
+/** The person for whom the hub works, with the headers that tell it to an agent. */
+export interface Acting {
+  id: string;
+  role: Role;
+  headers: Record<string, string>;
+}
+
 /** Who can use a skill. */
 export type SkillOwner = AgentId | "hub";
 /** An instruction that the user keeps in the hub for the agents. */
@@ -117,6 +125,10 @@ export interface SkillRow extends Omit<Skill, "content"> {
   enabled: boolean;
   agents: SkillOwner[];
   updatedAt: string;
+  /** Works in everyone's conversations. Otherwise only in those of the person who wrote it. */
+  shared: boolean;
+  /** Written by the person who is asking. */
+  mine: boolean;
 }
 export interface SkillVersion extends Omit<Skill, "id"> {
   note: string;
@@ -259,6 +271,7 @@ export interface Turn {
   text: string;
   context: TurnContext;
   skills: Skill[];
+  who: Acting;
   writer: HubWriter;
   step: (step: RunStep) => void;
   signal: AbortSignal;
@@ -273,7 +286,7 @@ export interface AgentAdapter {
   description: string;
   examples: string[];
   notFor: string[];
-  status: () => Promise<AgentStatus>;
+  status: (who: Acting) => Promise<AgentStatus>;
   run: (turn: Turn) => Promise<void>;
-  evals: () => Promise<EvalView[]>;
+  evals: (who: Acting) => Promise<EvalView[]>;
 }

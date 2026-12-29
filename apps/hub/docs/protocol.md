@@ -2,6 +2,8 @@
 
 An agent that works in the hub gives two addresses. The stream is an AI SDK UI message stream.
 
+Every request carries `Authorization: Bearer <token>` with the person for whom the hub works. The token comes from the login service and says `via: "hub"`. The agent checks it with [auth-client](../../../packages/auth-client) and keeps what it saves for that person.
+
 ## `GET /api/agent`
 
 `{ protocol: 1, model: { ready, name, message }, skills, graph, example }`
@@ -31,6 +33,8 @@ The description of an agent for the router stays in the hub (`src/lib/agents/reg
 
 ## Decisions behind the hub
 
+- Everything belongs to a person: a conversation, its tasks and its skills. Somebody else's looks like something that does not exist. An admin reads all runs and skills, but not other people's conversations.
+- A skill works only in its writer's conversations. An admin can share it with everyone, and from then on only admins change it, because it speaks to everyone's agents.
 - At most two tasks run at once, and never two for the same agent in one conversation. Choosing an agent and the hub's own answers have a queue of their own.
 - Nothing repeats by itself, so an order cannot go out twice. After a crash a task is "interrupted", and after an error there is a button to try again.
 - Agents decide on their own and say what they assumed. They ask only before sending an order, before deleting changes made by hand, and when they cannot start without an answer.

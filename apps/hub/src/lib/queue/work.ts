@@ -1,5 +1,6 @@
 import { generateId, type UIMessageChunk } from "ai";
 import { UnrecoverableError, Worker } from "bullmq";
+import { actingFor } from "../access";
 import type { Matter, RunRecord } from "../contract";
 import type { ModelCall } from "../model/resolve";
 import { route } from "../router";
@@ -17,7 +18,7 @@ const CARD_FIRST = "Ten agent czeka na Twoją decyzję na karcie powyżej. Zdecy
 const status = (text: string) => ({ type: "data-status", data: { text }, transient: true }) as UIMessageChunk;
 
 /** Does the tasks. Only one worker may run at a time: at the start it closes everything that an earlier one left behind. */
-export async function startWorker(store: HubStore, { concurrency = 2, choose = route, hubCall }: { concurrency?: number; hubCall?: ModelCall; choose?: (...args: Parameters<typeof route>) => Promise<Matter[]> } = {}) {
+export async function startWorker(store: HubStore, { concurrency = 2, choose = route, person = actingFor, hubCall }: { concurrency?: number; person?: typeof actingFor; hubCall?: ModelCall; choose?: (...args: Parameters<typeof route>) => Promise<Matter[]> } = {}) {
   const redis = connect({ patient: true });
   const listener = connect({ patient: true, listens: true });
   const tasks = new Tasks(store, redis);
@@ -77,7 +78,7 @@ export async function startWorker(store: HubStore, { concurrency = 2, choose = r
     if (entry === "park") return log.append(mine.id, status("Czeka, aż ten agent skończy poprzednią sprawę."));
     const messages = store.messages(mine.conversationId);
     if (!messages) return;
-    const chunks = turnStream({ run: mine, messages, refusal: entry === "card" ? CARD_FIRST : undefined, hub: { stop: (id) => tasks.stop(id), start: (work) => add(mine, work.map(({ agentId, send }) => ({ route: { decision: "handoff", agentId, by: "model", reason: "Zlecone przez hub.", ms: 0 }, text: send }))), ...(hubCall && { call: hubCall }) } }, signal, store) as unknown as AsyncIterable<UIMessageChunk>;
+    const chunks = turnStream({ run: mine, messages, person, refusal: entry === "card" ? CARD_FIRST : undefined, hub: { stop: (id) => tasks.stop(id), start: (work) => add(mine, work.map(({ agentId, send }) => ({ route: { decision: "handoff", agentId, by: "model", reason: "Zlecone przez hub.", ms: 0 }, text: send }))), ...(hubCall && { call: hubCall }) } }, signal, store) as unknown as AsyncIterable<UIMessageChunk>;
     for await (const chunk of chunks) await log.append(mine.id, chunk);
     await log.end(mine.id);
   }

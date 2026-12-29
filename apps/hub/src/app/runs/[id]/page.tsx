@@ -8,7 +8,7 @@ import { AGENT_NAMES, type RunRecord } from "@/lib/contract";
 
 export default function RunPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const { data: run, error } = useApi<RunRecord>(`/api/runs/${encodeURIComponent(id)}`);
+  const { data: run, error } = useApi<RunRecord & { mine: boolean }>(`/api/runs/${encodeURIComponent(id)}`);
   const longest = Math.max(1, ...(run?.steps.map((s) => s.ms ?? 0) ?? []));
   const graph = run && `/graphs?agent=${run.agentId}&source=${encodeURIComponent(`run:${run.id}`)}`;
   return (
@@ -27,7 +27,7 @@ export default function RunPage({ params }: { params: Promise<{ id: string }> })
             </dl>
             {run.review?.reason && <p className="note">Źle: {run.review.reason}</p>}
             {run.error && <p className="problem">{run.error}</p>}
-            <p className="row"><Link href={`/?c=${encodeURIComponent(run.conversationId)}`}>Otwórz rozmowę</Link>{graph && <Link href={graph}>Pokaż na grafie</Link>}</p>
+            <p className="row">{run.mine && <Link href={`/?c=${encodeURIComponent(run.conversationId)}`}>Otwórz rozmowę</Link>}{graph && <Link href={graph}>Pokaż na grafie</Link>}</p>
           </section>
           <section className="panel">
             <h2>Kroki</h2>

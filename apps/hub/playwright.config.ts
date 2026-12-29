@@ -1,4 +1,5 @@
 import { defineConfig } from "@playwright/test";
+import { ADMIN_STATE, AUTH_ENV } from "./e2e/login";
 
 const port = 3041;
 const agents = 3042;
@@ -6,17 +7,18 @@ const redis = 3043;
 const urls = { NORTHDESK_URL: `http://127.0.0.1:${agents}/northdesk`, PC_BUILDER_URL: `http://127.0.0.1:${agents}/pc`, PARCEL_URL: `http://127.0.0.1:${agents}/parcel`, WRITING_URL: `http://127.0.0.1:${agents}/writing` };
 export default defineConfig({
   testDir: "e2e",
+  globalSetup: "./e2e/setup.ts",
   timeout: 30_000,
   workers: 1,
   forbidOnly: !!process.env.CI,
   expect: { timeout: 8_000 },
   reporter: "line",
-  use: { screenshot: "only-on-failure", baseURL: `http://127.0.0.1:${port}`, actionTimeout: 8_000, viewport: { width: 1440, height: 900 } },
+  use: { storageState: ADMIN_STATE, screenshot: "only-on-failure", baseURL: `http://127.0.0.1:${port}`, actionTimeout: 8_000, viewport: { width: 1440, height: 900 } },
   webServer: [
     { command: `bun src/testing/fakeAgents.ts ${agents}`, url: `http://127.0.0.1:${agents}/stats`, reuseExistingServer: false },
     {
-      command: "rm -rf test-results/redis && bun scripts/start.ts --no-agents", gracefulShutdown: { signal: "SIGTERM", timeout: 8000 }, url: `http://127.0.0.1:${port}/api/conversations`, reuseExistingServer: false,
-      env: { ROUTER_MODEL: "rules", HUB_DB: "test-results/hub.sqlite", HUB_PORT: String(port), REDIS_URL: `redis://127.0.0.1:${redis}`, REDIS_DIR: "test-results/redis", ...urls },
+      command: "rm -rf test-results/redis test-results/*.sqlite* && bun scripts/start.ts --no-agents", gracefulShutdown: { signal: "SIGTERM", timeout: 8000 }, url: `http://127.0.0.1:${port}/api/conversations`, reuseExistingServer: false,
+      env: { ROUTER_MODEL: "rules", HUB_DB: "test-results/hub.sqlite", HUB_PORT: String(port), REDIS_URL: `redis://127.0.0.1:${redis}`, REDIS_DIR: "test-results/redis", ...AUTH_ENV, ...urls },
     },
   ],
 });

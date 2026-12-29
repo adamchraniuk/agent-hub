@@ -63,10 +63,10 @@ export class Tasks {
     return { id: generateId(), agentId: "hub", route: null, status: "queued", startedAt: new Date().toISOString(), ms: 0, steps: [], ...rest };
   }
 
-  async ask({ id, text, context }: { id: string; text: string; context: TurnContext }): Promise<string> {
+  async ask({ id, text, context, owner }: { id: string; text: string; context: TurnContext; owner: string }): Promise<string> {
     await this.ready();
     const run = this.create({ conversationId: id, messageId: generateId(), context, request: text });
-    this.store.ask(run, { id: generateId(), role: "user", parts: [{ type: "text", text }] }, text.slice(0, TITLE));
+    this.store.ask(run, { id: generateId(), role: "user", parts: [{ type: "text", text }] }, text.slice(0, TITLE), owner);
     return this.start(run);
   }
 

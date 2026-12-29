@@ -1,3 +1,4 @@
+import { actingFor, person } from "@/lib/access";
 import { agents } from "@/lib/agents/registry";
 import { AGENT_IDS, AGENT_NAMES, type EvalView } from "@/lib/contract";
 import { AgentProblem } from "@/lib/http";
@@ -12,12 +13,13 @@ function marks(): EvalView {
     const mine = runs.filter((r) => r.agentId === id);
     return mine.length ? [{ subject: AGENT_NAMES[id], passed: mine.filter((r) => r.mark === "good").length, total: mine.length }] : [];
   });
-  return { source: "hub", title: "Twoje oceny odpowiedzi", ...(rows.length ? { rows } : { missing: "Oceń odpowiedź w czacie, a wynik pojawi się tutaj." }) };
+  return { source: "hub", title: "Oceny odpowiedzi w czacie", ...(rows.length ? { rows } : { missing: "Oceń odpowiedź w czacie, a wynik pojawi się tutaj." }) };
 }
 
-export const GET = () =>
+export const GET = (request: Request) =>
   respond(async () => {
-    const views = await Promise.all(agents.map((a) => a.evals().catch((error): EvalView[] => {
+    const who = await actingFor((await person(request, "admin")).id);
+    const views = await Promise.all(agents.map((a) => a.evals(who).catch((error): EvalView[] => {
       if (!(error instanceof AgentProblem)) throw error;
       return [{ source: a.id, title: AGENT_NAMES[a.id], missing: error.message }];
     })));

@@ -30,7 +30,7 @@ test("conversations saved by the previous version keep their messages and an ope
 test("a bad answer stays on the list to fix until it is fixed, and a changed mark forgets the reason", () => {
   const store = new HubStore(":memory:");
   const run = { id: "r1", conversationId: "c1", messageId: "a", agentId: "northdesk", route: null, status: "queued", startedAt: "2026-12-29T10:00:00Z", ms: 1, steps: [] } as never;
-  store.ask(run, { id: "u", role: "user", parts: [{ type: "text", text: "papier" }] }, "T");
+  store.ask(run, { id: "u", role: "user", parts: [{ type: "text", text: "papier" }] }, "T", "ola");
   store.review("r1", { reason: "za wcześnie" });
   expect(store.run("r1")!.review).toBeUndefined();
   store.mark("r1", "bad");
@@ -43,4 +43,32 @@ test("a bad answer stays on the list to fix until it is fixed, and a changed mar
   store.mark("r1", "good");
   expect(store.run("r1")!.review).toBeUndefined();
   expect(store.fixed("r1")).toBe(false);
+});
+
+test("a conversation belongs to who began it, also when somebody else sends its id", () => {
+  const store = new HubStore(":memory:");
+  const ask = (id: string, owner: string) => store.ask({ id, conversationId: "c1", messageId: `a${id}`, agentId: "northdesk", route: null, status: "queued", startedAt: "2026-12-29T10:00:00Z", ms: 1, steps: [] }, { id: `q${id}`, role: "user", parts: [] }, "T", owner);
+  ask("r1", "ola");
+  expect(() => ask("r2", "jan")).toThrow("Nie ma takiej rozmowy.");
+  expect(store.messages("c1")).toHaveLength(2);
+  expect([store.conversations("ola").length, store.conversations("jan").length]).toEqual([1, 0]);
+  expect([store.runs({ owner: "ola" }).length, store.runs({ owner: "jan" }).length, store.activeOf("jan").length]).toEqual([1, 0, 0]);
+  expect(() => store.mustOwn("c1", "jan")).toThrow("Nie ma takiej rozmowy.");
+  expect(() => store.mustOwn("c1", "ola")).not.toThrow();
+});
+
+test("a guest's work goes to their account, and what is older than accounts goes to an admin only", () => {
+  const folder = mkdtempSync(join(tmpdir(), "hub-db-"));
+  const path = join(folder, "hub.sqlite");
+  const store = new HubStore(path);
+  const ask = (n: string) => store.ask({ id: n, conversationId: n, messageId: `a${n}`, agentId: "hub", route: null, status: "ok", startedAt: "2026-12-29T10:00:00Z", ms: 1, steps: [] }, { id: `q${n}`, role: "user", parts: [] }, "T", "guest-1");
+  ask("new"); ask("old");
+  const raw = new DatabaseSync(path);
+  raw.exec("UPDATE conversations SET owner = NULL WHERE id = 'old'");
+  raw.close();
+  store.adopt({ id: "ola", role: "user", guests: ["guest-1", "guest-2"] });
+  expect([store.ownerOf("new"), store.ownerOf("old")]).toEqual(["ola", null]);
+  store.adopt({ id: "boss", role: "admin", guests: [] });
+  expect([store.ownerOf("new"), store.ownerOf("old")]).toEqual(["ola", "boss"]);
+  rmSync(folder, { recursive: true, force: true });
 });

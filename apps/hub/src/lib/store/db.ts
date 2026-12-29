@@ -1,9 +1,10 @@
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import type { Identity } from "auth-client";
 import { config } from "../config";
 import { ACTIVE, type HubMessage, type Review, type RunRecord, type RunStatus } from "../contract";
-import { Conflict } from "../respond";
+import { Conflict, NotFound } from "../respond";
 import { SkillStore } from "./skills";
 
 export interface ConversationRow {
@@ -33,8 +34,13 @@ const MIGRATIONS = [
    ALTER TABLE runs ADD COLUMN fixed INTEGER NOT NULL DEFAULT 0;`,
   `CREATE TABLE skills (id TEXT PRIMARY KEY, version INTEGER NOT NULL, enabled INTEGER NOT NULL, agents_json TEXT NOT NULL);
    CREATE TABLE skill_versions (skill_id TEXT NOT NULL, version INTEGER NOT NULL, name TEXT NOT NULL, description TEXT NOT NULL, content TEXT NOT NULL, note TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (skill_id, version));`,
+  `ALTER TABLE conversations ADD COLUMN owner TEXT;
+   CREATE INDEX conversations_by_owner ON conversations (owner, updated_at DESC);
+   ALTER TABLE skills ADD COLUMN owner TEXT;
+   ALTER TABLE skills ADD COLUMN shared INTEGER NOT NULL DEFAULT 1;`,
 ];
 const MAX_MESSAGES = 300;
+const NO_CONVERSATION = "Nie ma takiej rozmowy.";
 const emptyAnswer = ({ messageId, agentId, id }: RunRecord, asked?: string): HubMessage => ({ id: messageId!, role: "assistant", metadata: { agentId, runId: id, ...(asked && { asked }) }, parts: [] });
 const IS_ACTIVE = `status IN (${ACTIVE.map((s) => `'${s}'`).join(", ")})`;
 
@@ -68,6 +74,23 @@ export class HubStore {
     }
   }
 
+  ownerOf(conversationId: string): string | null {
+    return (this.db.prepare("SELECT owner FROM conversations WHERE id = ?").get(conversationId) as { owner: string | null } | undefined)?.owner ?? null;
+  }
+
+  /** A stranger's conversation looks like one that does not exist. */
+  mustOwn(conversationId: string, person: string): void {
+    if (this.ownerOf(conversationId) !== person) throw new NotFound(NO_CONVERSATION);
+  }
+
+  /** Gives an account what its owner made as a guest. What was here before there were accounts goes to the first admin. */
+  adopt({ id, role, guests }: Pick<Identity, "id" | "role" | "guests">): void {
+    const from = `owner IN (SELECT value FROM json_each(?1))${role === "admin" ? " OR owner IS NULL" : ""}`;
+    for (const table of ["conversations", "skills"]) {
+      if (this.db.prepare(`SELECT 1 FROM ${table} WHERE ${from} LIMIT 1`).get(JSON.stringify(guests))) this.db.prepare(`UPDATE ${table} SET owner = ?2 WHERE ${from}`).run(JSON.stringify(guests), id);
+    }
+  }
+
   private insertRun(run: RunRecord): void {
     this.db.prepare("INSERT INTO runs (id, conversation_id, agent_id, started_at, record_json, status, place) SELECT ?, conversation_id, ?, ?, ?, ?, turn * 100 + slot FROM messages WHERE conversation_id = ? AND id = ?")
       .run(run.id, run.agentId, run.startedAt, JSON.stringify(run), run.status, run.conversationId, run.messageId!);
@@ -80,9 +103,11 @@ export class HubStore {
   }
 
   /** Writes down the message and its task before any work starts. */
-  ask(run: RunRecord, question: HubMessage, title: string): void {
+  ask(run: RunRecord, question: HubMessage, title: string, owner: string): void {
     this.atomic(() => {
-      this.db.prepare("INSERT OR IGNORE INTO conversations VALUES (?, ?, ?)").run(run.conversationId, title, run.startedAt);
+      this.db.prepare("INSERT OR IGNORE INTO conversations (id, title, updated_at, owner) VALUES (?, ?, ?, ?)").run(run.conversationId, title, run.startedAt, owner);
+      // The page makes up the id of a new conversation, so it may point to somebody else's.
+      if (this.ownerOf(run.conversationId) !== owner) throw new NotFound(NO_CONVERSATION);
       const { turn, count } = this.db.prepare("SELECT COALESCE(MAX(turn), -1) + 1 AS turn, COUNT(*) AS count FROM messages WHERE conversation_id = ?").get(run.conversationId) as { turn: number; count: number };
       if (count >= MAX_MESSAGES) throw new Conflict("Ta rozmowa jest już za długa. Zacznij nową.");
       this.insertMessage(run.conversationId, question, turn, 0);
@@ -181,6 +206,10 @@ export class HubStore {
     return this.db.prepare(`SELECT record_json AS json, mark, status, review_json AS review FROM runs WHERE ${IS_ACTIVE} AND (?1 IS NULL OR conversation_id = ?1) ORDER BY place, rowid`).all(conversationId ?? null).map(HubStore.record);
   }
 
+  activeOf(owner: string): RunRecord[] {
+    return this.db.prepare(`SELECT record_json AS json, mark, status, review_json AS review FROM runs WHERE ${IS_ACTIVE} AND conversation_id IN (SELECT id FROM conversations WHERE owner = ?) ORDER BY place, rowid`).all(owner).map(HubStore.record);
+  }
+
   /** Does nothing when the user has deleted the conversation in the meantime. */
   saveMessage(conversationId: string, message: HubMessage): void {
     this.db.prepare("UPDATE messages SET json = ? WHERE conversation_id = ? AND id = ?").run(JSON.stringify(message), conversationId, message.id);
@@ -191,9 +220,13 @@ export class HubStore {
     return row ? (JSON.parse(row.json) as HubMessage) : null;
   }
 
-  conversations(): ConversationRow[] {
-    return this.db.prepare(`SELECT id, title, updated_at AS updatedAt, EXISTS (SELECT 1 FROM runs WHERE conversation_id = conversations.id AND ${IS_ACTIVE}) AS active FROM conversations ORDER BY updated_at DESC LIMIT 100`)
-      .all().map((row) => ({ ...(row as unknown as ConversationRow), active: !!row.active }));
+  conversations(owner: string): ConversationRow[] {
+    return this.db.prepare(`SELECT id, title, updated_at AS updatedAt, EXISTS (SELECT 1 FROM runs WHERE conversation_id = conversations.id AND ${IS_ACTIVE}) AS active FROM conversations WHERE owner = ? ORDER BY updated_at DESC LIMIT 100`)
+      .all(owner).map((row) => ({ ...(row as unknown as ConversationRow), active: !!row.active }));
+  }
+
+  titles(): Map<string, string> {
+    return new Map((this.db.prepare("SELECT id, title FROM conversations").all() as { id: string; title: string }[]).map(({ id, title }) => [id, title]));
   }
 
   messages(id: string): HubMessage[] | null {
@@ -217,9 +250,9 @@ export class HubStore {
     return { ...(JSON.parse(json) as RunRecord), status, mark: mark ?? undefined, ...(review && { review: JSON.parse(review) as Review }) };
   }
 
-  runs(filter: { agentId?: string; conversationId?: string } = {}, limit = 200): RunRecord[] {
-    return this.db.prepare(`SELECT record_json AS json, mark, status, review_json AS review FROM runs WHERE (?1 IS NULL OR agent_id = ?1) AND (?2 IS NULL OR conversation_id = ?2) ORDER BY started_at DESC LIMIT ?3`)
-      .all(filter.agentId ?? null, filter.conversationId ?? null, limit).map(HubStore.record);
+  runs(filter: { agentId?: string; conversationId?: string; owner?: string } = {}, limit = 200): RunRecord[] {
+    return this.db.prepare(`SELECT record_json AS json, mark, status, review_json AS review FROM runs WHERE (?1 IS NULL OR agent_id = ?1) AND (?2 IS NULL OR conversation_id = ?2) AND (?4 IS NULL OR conversation_id IN (SELECT id FROM conversations WHERE owner = ?4)) ORDER BY started_at DESC, rowid DESC LIMIT ?3`)
+      .all(filter.agentId ?? null, filter.conversationId ?? null, limit, filter.owner ?? null).map(HubStore.record);
   }
 
   run(id: string): RunRecord | null {

@@ -39,7 +39,7 @@ const cases: Case[] = [
   { text: "a moze poprosisz hurtownie o zlozenie zamowienia?", before: ["mocniejsza wersja", "Wybrany: **Najwięcej mocy w budżecie**: 19 147 zł. Zakupów nie robię, lista części jest na karcie."], right: (r) => !r.start.length && /nie/i.test(r.answer) },
 ];
 const talk = (text: string, before: { role: string; text: string }[] = []) => [...before, { role: "user", text }].map((m, i) => ({ id: String(i), role: m.role, parts: [{ type: "text", text: m.text }] })) as HubMessage[];
-const ask = (text: string, facts: Partial<Facts> = {}, before?: AgentCase["before"]) => askHub(call, { team: team(), tasks: [], recent: [], ...facts }, talk(text, before), "c", new AbortController().signal);
+const ask = (text: string, facts: Partial<Facts> = {}, before?: AgentCase["before"]) => askHub(call, { role: "admin", team: team(), tasks: [], recent: [], ...facts }, talk(text, before), "c", new AbortController().signal);
 
 const jobs = [...cases, ...savedCases<AgentCase>("hub").map((c) => ({ ...c, own: true }))];
 let good = 0;

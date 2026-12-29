@@ -1,5 +1,5 @@
 import { config } from "../config";
-import type { AgentAdapter, AgentId, AgentStatus } from "../contract";
+import type { Acting, AgentAdapter, AgentId, AgentStatus } from "../contract";
 import { markdownEvals, pcEvals } from "./evals";
 import { northdesk } from "./northdesk";
 import { localAgent } from "./protocol";
@@ -38,4 +38,4 @@ export const agents: AgentAdapter[] = [
 export const agentById = (id: AgentId): AgentAdapter => agents.find((a) => a.id === id)!;
 
 const DOWN: AgentStatus = { up: false, modelReady: false, message: "Nie odpowiada." };
-export const statusOf = (agent: AgentAdapter): Promise<AgentStatus> => agent.status().catch(() => DOWN);
+export const statusOf = (agent: AgentAdapter, who: Acting): Promise<AgentStatus> => agent.status(who).catch(() => DOWN);

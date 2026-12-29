@@ -1,7 +1,7 @@
 import { parseJsonEventStream, uiMessageChunkSchema } from "ai";
 import { z } from "zod";
 import { config } from "../config";
-import type { AgentAdapter, GraphView, HubMessage, RunStep } from "../contract";
+import type { Acting, AgentAdapter, GraphView, HubMessage, RunStep } from "../contract";
 import { AgentProblem, askAgent, problemFrom, reach } from "../http";
 import { INTERNAL_TOOLS } from "@/components/northdeskNames";
 
@@ -42,9 +42,9 @@ const CONVERSATIONS = 60;
 export const northdeskConversation = (hubConversationId: string) => `conversation:CH-${hubConversationId}`;
 
 /** The agent draws its own graph and replays its own conversations; the hub only shows them. */
-export async function northdeskGraph(wanted: string | null): Promise<GraphView> {
+export async function northdeskGraph(wanted: string | null, { headers }: Acting): Promise<GraphView> {
   const base = `${config.northdesk()}/api`;
-  const [found, conversations] = await Promise.all([askAgent(`${base}/flow`, NAME, flow), askAgent(`${base}/quality/conversations`, NAME, recorded)]);
+  const [found, conversations] = await Promise.all([askAgent(`${base}/flow`, NAME, flow, { headers }), askAgent(`${base}/quality/conversations`, NAME, recorded, { headers })]);
   const graph = {
     width: found.width, height: found.height, groups: found.groups, edges: found.edges.map(({ from, to, label, secondary }) => ({ from, to, label, secondary })),
     nodes: found.nodes.map((n) => ({ id: n.id, label: n.label, sub: n.sublabel, kind: n.kind, x: n.x, y: n.y, what: n.description, code: n.code, modelText: n.modelDescription, needsApproval: n.needsApproval })),
@@ -60,7 +60,7 @@ export async function northdeskGraph(wanted: string | null): Promise<GraphView> 
   if (preset) return { graph, sources, source, steps: preset.steps, note: preset.description };
   if (!source.startsWith("conversation:")) return { graph, sources, source: "", steps: [], note: "Wybierz rozmowę, żeby odtworzyć jej kroki." };
   try {
-    const { steps, conversation } = await askAgent(`${base}/flow/conversations/${encodeURIComponent(source.slice("conversation:".length))}`, NAME, replay);
+    const { steps, conversation } = await askAgent(`${base}/flow/conversations/${encodeURIComponent(source.slice("conversation:".length))}`, NAME, replay, { headers });
     const said = (turn?: number) => { const t = turn === undefined ? undefined : conversation.turns[turn]; return t?.type === "message" ? t.text : undefined; };
     return { graph, sources, source, steps: steps.map(({ turn, ...step }) => ({ ...step, detail: said(turn) ?? step.detail })) };
   } catch (error) {
@@ -77,15 +77,15 @@ export const northdesk: AgentAdapter = {
   examples: ["Potrzebuję 30 ryz papieru A4", "Jaki toner pasuje do Brother HL-L2350DW?", "Pokaż moje ostatnie zamówienia"],
   notFor: ["choosing parts for a desktop computer", "plots of land, houses and gardens"],
 
-  async status() {
-    const { chatAvailable, acceptsSkills } = await askAgent(`${config.northdesk()}/api/config`, NAME, z.looseObject({ chatAvailable: z.boolean(), acceptsSkills: z.boolean().optional() }), { signal: AbortSignal.timeout(3000) });
+  async status({ headers }) {
+    const { chatAvailable, acceptsSkills } = await askAgent(`${config.northdesk()}/api/config`, NAME, z.looseObject({ chatAvailable: z.boolean(), acceptsSkills: z.boolean().optional() }), { headers, signal: AbortSignal.timeout(3000) });
     return { up: true, modelReady: chatAvailable, skills: acceptsSkills, message: chatAvailable ? undefined : "Agent działa, ale nie ma ustawionego modelu." };
   },
 
-  async run({ conversationId, thread, skills, writer, step, signal }) {
+  async run({ conversationId, thread, skills, who, writer, step, signal }) {
     if (thread.length > MAX_THREAD) throw new AgentProblem("Ta rozmowa z Northdesk jest już za długa. Zacznij nową rozmowę.");
     const response = await reach(`${config.northdesk()}/api/chat`, NAME, {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: conversationId, messages: forNorthdesk(thread), ...(skills.length && { skills }) }), signal,
+      method: "POST", headers: { ...who.headers, "Content-Type": "application/json" }, body: JSON.stringify({ id: conversationId, messages: forNorthdesk(thread), ...(skills.length && { skills }) }), signal,
     });
     if (!response.ok || !response.body) throw await problemFrom(response, NAME);
 
@@ -114,10 +114,10 @@ export const northdesk: AgentAdapter = {
     if (failed.length) throw new AgentProblem("Northdesk nie dokończył odpowiedzi. Spróbuj ponownie za chwilę.");
   },
 
-  async evals() {
+  async evals({ headers }) {
     const [batches, rows] = await Promise.all([
-      askAgent(`${config.northdesk()}/api/scenarios/batches`, NAME, z.array(batch)),
-      askAgent(`${config.northdesk()}/api/quality/agreement`, NAME, agreement),
+      askAgent(`${config.northdesk()}/api/scenarios/batches`, NAME, z.array(batch), { headers }),
+      askAgent(`${config.northdesk()}/api/quality/agreement`, NAME, agreement, { headers }),
     ]);
     const finished = batches.filter((b) => b.status === "finished").toSorted((a, b) => b.createdAt.localeCompare(a.createdAt));
     return [

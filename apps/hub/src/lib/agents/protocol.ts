@@ -1,6 +1,6 @@
 import { parseJsonEventStream, type UIMessageChunk, uiMessageChunkSchema } from "ai";
 import { z } from "zod";
-import type { AgentAdapter, AgentGraph, AgentId, HubData, HubWriter, RunStep, TurnContext } from "../contract";
+import type { Acting, AgentAdapter, AgentGraph, AgentId, HubData, HubWriter, RunStep, TurnContext } from "../contract";
 import { AGENT_NAMES } from "../contract";
 import { AgentProblem, askAgent, problemFrom, reach } from "../http";
 import { lastData } from "../stream/thread";
@@ -37,7 +37,7 @@ const about = z.object({
   example: z.object({ date: text, steps: z.array(step) }).nullable(),
 });
 export type AgentAbout = z.infer<typeof about>;
-export const aboutAgent = (agent: AgentAdapter, signal?: AbortSignal): Promise<AgentAbout> => askAgent(`${agent.url()}/api/agent`, AGENT_NAMES[agent.id], about, { signal });
+export const aboutAgent = (agent: AgentAdapter, who: Acting, signal?: AbortSignal): Promise<AgentAbout> => askAgent(`${agent.url()}/api/agent`, AGENT_NAMES[agent.id], about, { signal, headers: who.headers });
 
 /** Passes on the agent's answer as it comes. Returns the errors that the agent reported in it. */
 async function passOn(body: ReadableStream<Uint8Array>, name: string, writer: HubWriter, note: (step: RunStep) => void): Promise<string[]> {
@@ -80,13 +80,13 @@ export function localAgent({ card, selected, ...own }: Local): AgentAdapter {
   const name = AGENT_NAMES[own.id];
   const agent: AgentAdapter = {
     ...own,
-    async status() {
-      const { model, skills } = await aboutAgent(agent, AbortSignal.timeout(STATUS_MS));
+    async status(who) {
+      const { model, skills } = await aboutAgent(agent, who, AbortSignal.timeout(STATUS_MS));
       return { up: true, modelReady: model.ready, skills, model: model.name, message: model.message || undefined };
     },
-    async run({ thread, text, context, skills, writer, step, signal }) {
+    async run({ thread, text, context, skills, who, writer, step, signal }) {
       const response = await reach(`${own.url()}/api/agent/chat`, name, {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, last: lastData(thread, card) ?? null, selected: selected?.(context), ...(skills.length && { skills }) }), signal,
+        method: "POST", headers: { ...who.headers, "Content-Type": "application/json" }, body: JSON.stringify({ text, last: lastData(thread, card) ?? null, selected: selected?.(context), ...(skills.length && { skills }) }), signal,
       });
       if (response.status === 404) throw new AgentProblem(`Agent „${name}” działa w starej wersji, bez czatu dla huba. Zaktualizuj go i uruchom ponownie.`);
       if (!response.ok || !response.body) throw await problemFrom(response, name);

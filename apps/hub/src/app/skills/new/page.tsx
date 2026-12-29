@@ -8,7 +8,7 @@ import { OWNERS, SettingsFields, SkillForm, type SkillSettings } from "@/compone
 
 export default function NewSkillPage() {
   const router = useRouter();
-  const [settings, setSettings] = useState<SkillSettings>({ enabled: true, agents: OWNERS });
+  const [settings, setSettings] = useState<SkillSettings>({ enabled: true, shared: false, agents: OWNERS });
   return (
     <main className="stack">
       <p><Link href="/skills">← Skille</Link></p>

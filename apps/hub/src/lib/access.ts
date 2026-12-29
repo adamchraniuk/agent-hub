@@ -1,0 +1,33 @@
+import { readFileSync } from "node:fs";
+import { allows, type Auth, AuthUnavailable, createAuth, type Identity, type Role } from "auth-client";
+import { config } from "./config";
+import type { Acting } from "./contract";
+import { AgentProblem } from "./http";
+import { Forbidden, NotSignedIn, Unavailable } from "./respond";
+import { store } from "./store/db";
+
+const shared = globalThis as typeof globalThis & { hubAuth?: Auth };
+export const auth = () => (shared.hubAuth ??= createAuth({ url: config.auth(), serviceKey: () => process.env.AUTH_SERVICE_KEY?.trim() || readFileSync(config.serviceKeyFile(), "utf8").trim() }));
+
+/** The person behind a request, or an error for one who may not do this. Every route of the API begins with it. */
+export async function person(request: Pick<Request, "headers">, needed: Role): Promise<Identity> {
+  const who = await auth().identify(request.headers).catch((error: unknown) => {
+    throw error instanceof AuthUnavailable ? new Unavailable(error.message) : error;
+  });
+  if (!who) throw new NotSignedIn("Zaloguj się albo odśwież stronę.");
+  if (!allows(who, needed)) throw new Forbidden("To konto nie ma tu dostępu.");
+  store().adopt(who);
+  return who;
+}
+
+/** What the hub needs to work for a person whose page may be closed. */
+export async function actingFor(id: string): Promise<Acting> {
+  try {
+    const headers = await auth().actFor(id);
+    const who = await auth().identify(new Headers(headers));
+    if (!who) throw new AuthUnavailable();
+    return { id: who.id, role: who.role, headers };
+  } catch (cause) {
+    throw new AgentProblem(cause instanceof Error ? cause.message : "Logowanie teraz nie działa.", { cause });
+  }
+}

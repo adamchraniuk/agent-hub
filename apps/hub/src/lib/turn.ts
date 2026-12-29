@@ -1,11 +1,12 @@
 import { createUIMessageStream, type UIMessageChunk } from "ai";
 import { z } from "zod";
 import { agentById, statusOf } from "./agents/registry";
-import { AGENT_IDS, AGENT_NAMES, type HubMessage, type RunRecord, type RunStatus, type RunStep, type Skill } from "./contract";
+import { type Acting, AGENT_IDS, AGENT_NAMES, type HubMessage, type RunRecord, type RunStatus, type RunStep, type Skill, type SkillOwner } from "./contract";
 import { AgentProblem } from "./http";
 import { type HubTurn, hubTurn } from "./hub";
 import { interruptedText, SHUTDOWN } from "./queue/words";
 import type { HubStore } from "./store/db";
+import { MAX_ACTIVE } from "./store/skills";
 import { textOf, threadOf, untilQuestion } from "./stream/thread";
 import { writeStatus, writeText } from "./stream/write";
 
@@ -34,6 +35,8 @@ export interface TurnInput {
   /** Already assigned: its route says who answers. */
   run: RunRecord;
   messages: HubMessage[];
+  /** Asked for only when the work begins, because the permission it brings is short-lived. */
+  person: (owner: string) => Promise<Acting>;
   /** The hub answers with this instead of the agent. */
   refusal?: string;
   /** What the hub needs for its own answers. */
@@ -41,7 +44,7 @@ export interface TurnInput {
 }
 
 /** One answer, from the chosen agent to the saved result. It runs in the worker, not in the page's request. */
-export function turnStream({ run, messages, refusal, hub }: TurnInput, signal: AbortSignal, store: HubStore): ReadableStream<UIMessageChunk> {
+export function turnStream({ run, messages, person, refusal, hub }: TurnInput, signal: AbortSignal, store: HubStore): ReadableStream<UIMessageChunk> {
   const { conversationId, agentId, context = {} } = run;
   const decision = run.route!;
   const saved = messages.find((m) => m.id === run.messageId)!;
@@ -50,6 +53,11 @@ export function turnStream({ run, messages, refusal, hub }: TurnInput, signal: A
   const steps: RunStep[] = [];
   let skills: Skill[] = [];
   let end: { status: RunStatus; error?: string } = { status: "ok" };
+  const usable = (agent: SkillOwner, who: Acting) => {
+    const { chosen, left } = store.skills.for(agent, who.id);
+    if (left.length) steps.push({ title: "Za dużo skilli", detail: `Agent przyjmuje najwyżej ${MAX_ACTIVE}. Pominięte: ${left.map((s) => s.name).join(", ")}.`, path: [] });
+    return chosen;
+  };
 
   return createUIMessageStream<HubMessage>({
     originalMessages: [saved],
@@ -64,25 +72,34 @@ export function turnStream({ run, messages, refusal, hub }: TurnInput, signal: A
         if (refusal) {
           writeText(writer, refusal);
           writer.write({ type: "data-choices", data: [{ label: "Wyślij ponownie", send: run.request ?? "" }] });
-        } else if (agentId === "hub" && decision.decision === "clarify") {
+          return finish("ok");
+        }
+        if (agentId === "hub" && decision.decision === "clarify") {
           writeText(writer, decision.question!);
-        } else if (agentId === "hub") {
+          return finish("ok");
+        }
+        const owner = store.ownerOf(conversationId);
+        if (!owner) throw new AgentProblem("Ta rozmowa nie ma właściciela. Zacznij nową.");
+        const who = await person(owner);
+        // The guest has signed in since then, so the conversation is already the account's.
+        if (who.id !== owner) store.adopt({ id: who.id, role: who.role, guests: [owner] });
+        if (agentId === "hub") {
           const { asked } = saved.metadata ?? {};
           const question = untilQuestion(messages, saved.id);
           const mine = asked ? [...question.slice(0, -1), { ...question.at(-1)!, parts: [{ type: "text" as const, text: asked }] }] : question;
-          skills = store.skills.for("hub");
-          await hubTurn({ run, skills, messages: mine, store, writer, signal, step: (step) => void steps.push(step), stop: async () => false, start: async () => {}, ...hub });
+          skills = usable("hub", who);
+          await hubTurn({ run, who, skills, messages: mine, store, writer, signal, step: (step) => void steps.push(step), stop: async () => false, start: async () => {}, ...hub });
         } else {
           writeStatus(writer, `${AGENT_NAMES[agentId]}: agent pracuje.`);
           const agent = agentById(agentId);
-          skills = store.skills.for(agentId);
+          skills = usable(agentId, who);
           if (skills.length) {
-            const { up, skills: accepts } = await statusOf(agent);
+            const { up, skills: accepts } = await statusOf(agent, who);
             if (up && !accepts) steps.push({ title: "Agent nie przyjmuje skilli", detail: "Odpowiada bez nich, bo działa w starszej wersji albo ma je wyłączone.", path: [] });
             if (!accepts) skills = [];
           }
           const thread = threadOf(messages, agentId, saved.id);
-          await agent.run({ conversationId, thread, text: textOf(thread.findLast((m) => m.role === "user")), context, skills, writer, signal, step: (step) => void steps.push(step) });
+          await agent.run({ conversationId, thread, text: textOf(thread.findLast((m) => m.role === "user")), context, skills, who, writer, signal, step: (step) => void steps.push(step) });
         }
         finish("ok");
       } catch (error) {

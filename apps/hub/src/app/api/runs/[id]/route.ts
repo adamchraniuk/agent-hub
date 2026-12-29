@@ -1,16 +1,19 @@
+import { person } from "@/lib/access";
 import { z } from "zod";
 import { AGENT_IDS } from "@/lib/contract";
-import { NotFound, readBody, respond } from "@/lib/respond";
+import { mustOwnRun } from "@/lib/ownRun";
+import { Forbidden, NotFound, readBody, respond } from "@/lib/respond";
 import { store } from "@/lib/store/db";
 
 type Params = { params: Promise<{ id: string }> };
 const missing = () => new NotFound("Nie ma takiego przebiegu.");
 
-export const GET = (_: Request, { params }: Params) =>
+export const GET = (request: Request, { params }: Params) =>
   respond(async () => {
+    const who = await person(request, "admin");
     const run = store().run((await params).id);
     if (!run) throw missing();
-    return run;
+    return { ...run, mine: store().ownerOf(run.conversationId) === who.id };
   });
 
 const body = z.union([
@@ -20,8 +23,11 @@ const body = z.union([
 ]);
 export const PATCH = (request: Request, { params }: Params) =>
   respond(async () => {
+    const who = await person(request, "guest");
     const change = await readBody(request, body);
     const { id } = await params;
+    if ("fixed" in change && who.role !== "admin") throw new Forbidden("Listę odpowiedzi do poprawy prowadzi administrator.");
+    if (who.role !== "admin") mustOwnRun(id, who.id);
     if (!("fixed" in change ? store().fixed(id) : store().mark(id, change.mark))) throw missing();
     // Other words mean another test case.
     if ("reason" in change) store().review(id, { reason: change.reason || undefined, rightAgent: change.rightAgent ?? undefined, caseAt: undefined });

@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Queue } from "bullmq";
+import { startTestAuth, type TestAuth } from "auth-client/testing";
 import { startFakeAgents } from "../../testing/fakeAgents";
 import { startRedis } from "../../testing/redis";
 import type { HubMessage, TaskView } from "../contract";
@@ -15,6 +16,7 @@ import { startWorker } from "./work";
 const agents = startFakeAgents();
 const folder = mkdtempSync(join(tmpdir(), "hub-test-"));
 const HUB_DB = join(folder, "hub.sqlite");
+let login: TestAuth;
 let redis: Awaited<ReturnType<typeof startRedis>>;
 let store: HubStore;
 let tasks: Tasks;
@@ -24,7 +26,9 @@ const children: Bun.Subprocess[] = [];
 
 beforeAll(async () => {
   redis = await startRedis();
-  Object.assign(process.env, agents.urls, { ROUTER_MODEL: "rules", REDIS_URL: redis.url });
+  login = await startTestAuth({ serviceKey: "test-key" });
+  login.signIn({ role: "user", id: "ola" });
+  Object.assign(process.env, agents.urls, { AUTH_URL: login.url, AUTH_SERVICE_KEY: "test-key", ROUTER_MODEL: "rules", REDIS_URL: redis.url });
   store = new HubStore(HUB_DB);
   tasks = new Tasks(store);
 });
@@ -39,6 +43,7 @@ afterEach(async () => {
 afterAll(async () => {
   await tasks.close();
   agents.stop();
+  await login.stop();
   await redis.stop();
   rmSync(folder, { recursive: true, force: true });
 });
@@ -53,7 +58,7 @@ const program = async () => {
   return child;
 };
 const fresh = () => `c${++conversation}`;
-const ask = (id: string, text: string) => tasks.ask({ id, text, context: {} });
+const ask = (id: string, text: string) => tasks.ask({ id, text, context: {}, owner: "ola" });
 const until = async (done: () => unknown) => { for (let i = 0; i < 400 && !(await done()); i++) await Bun.sleep(20); expect(await done()).toBeTruthy(); };
 const ends = (runId: string, status: string) => until(() => store.run(runId)?.status === status);
 const last = (id: string) => store.messages(id)!.at(-1)!;

@@ -10,6 +10,7 @@ import { PcCard } from "./PcCard";
 import { Text } from "./Text";
 import { TextCard } from "./TextCard";
 import { useNarrow } from "./useNarrow";
+import { useWho } from "./Who";
 import { useTalk } from "./useTalk";
 import type { SalesMessage, SalesPart } from "@/lib/agents/vendor/northdesk/salesChat";
 import { AGENT_IDS, AGENT_NAMES, type AgentId, type HubMessage, type RunRecord, type TaskView } from "@/lib/contract";
@@ -40,6 +41,7 @@ export function Chat({ id, exists, parcelAgent, onChanged }: Props) {
   /** On a narrow screen the plot covers the chat, so it opens only when asked for. */
   const [opened, setOpened] = useState<string | null>(null);
   const narrow = useNarrow();
+  const { may } = useWho();
   const [explaining, setExplaining] = useState<string | null>(null);
   const [marks, setMarks] = useState<Record<string, Mark | null>>({});
   const [problem, setProblem] = useState("");
@@ -183,7 +185,7 @@ export function Chat({ id, exists, parcelAgent, onChanged }: Props) {
                 <button type="button" aria-pressed={markOf(meta.runId) === "good"} aria-label="Dobra odpowiedź" onClick={() => mark(meta.runId, "good")}>Dobra</button>
                 <button type="button" className="bad" aria-pressed={markOf(meta.runId) === "bad"} aria-label="Zła odpowiedź" onClick={() => mark(meta.runId, "bad")}>Zła</button>
               </span>
-              <Link href={`/runs/${meta.runId}`}>Przebieg</Link>
+              {may("admin") && <Link href={`/runs/${meta.runId}`}>Przebieg</Link>}
               {!asks && others && <details><summary>Zły agent?</summary>{others}</details>}
             </footer>
           )}

@@ -1,0 +1,132 @@
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { startTestAuth, type TestAuth } from "auth-client/testing";
+import { NextRequest } from "next/server";
+import { startFakeAgents } from "../../testing/fakeAgents";
+import { store } from "../../lib/store/db";
+import { proxy } from "../../proxy";
+
+/** Who may use each route: the least role, or "owner" for the person whose conversation it is. A new route has to be added here. */
+const ROUTES: Record<string, "guest" | "user" | "admin" | "owner" | "owner or admin"> = {
+  "GET agents": "user",
+  "POST chat": "guest",
+  "GET conversations": "guest",
+  "DELETE conversations/[id]": "owner",
+  "GET conversations/[id]/events": "owner",
+  "POST decisions": "owner",
+  "GET evals": "admin",
+  "GET graphs/[agentId]": "admin",
+  "GET runs": "admin",
+  "GET runs/[id]": "admin",
+  "PATCH runs/[id]": "owner or admin",
+  "POST runs/[id]/again": "owner",
+  "POST runs/[id]/case": "admin",
+  "POST runs/[id]/stop": "owner or admin",
+  "GET skills": "user",
+  "POST skills": "user",
+  "GET skills/[id]": "user",
+  "POST skills/[id]": "user",
+  "PATCH skills/[id]": "user",
+};
+const BODIES: Record<string, unknown> = {
+  "POST decisions": { conversationId: "c-ola", messageId: "a", approvalId: "x", approved: true },
+  "PATCH runs/[id]": { mark: "good" },
+  "POST runs/[id]/again": {},
+};
+
+const agents = startFakeAgents();
+const folder = mkdtempSync(join(tmpdir(), "hub-access-"));
+const people: Record<string, Record<string, string>> = { nobody: {} };
+let login: TestAuth;
+const before = { ...process.env };
+
+beforeAll(async () => {
+  login = await startTestAuth({ serviceKey: "test-key" });
+  // The store and the login of the hub live as long as the process, so another test file must not have made them earlier.
+  Object.assign(globalThis, { hubStore: undefined, hubAuth: undefined, hubTasks: undefined });
+  Object.assign(process.env, agents.urls, { AUTH_URL: login.url, AUTH_SERVICE_KEY: "test-key", HUB_DB: join(folder, "hub.sqlite"), ROUTER_MODEL: "rules" });
+  people.guest = login.signIn({ role: "guest", id: "guest" });
+  people.jan = login.signIn({ role: "user", id: "jan" });
+  people.ola = login.signIn({ role: "user", id: "ola" });
+  people.admin = login.signIn({ role: "admin", id: "boss" });
+  store().ask({ id: "r-ola", conversationId: "c-ola", messageId: "a", agentId: "northdesk", route: null, status: "ok", startedAt: "2026-12-29T10:00:00Z", ms: 1, steps: [], request: "Papier Oli" }, { id: "q", role: "user", parts: [{ type: "text", text: "Papier Oli" }] }, "Papier Oli", "ola");
+  store().skills.create({ name: "Oli", description: "zawsze", content: "Tajne", note: "" }, { enabled: true, shared: false, agents: ["parcel"] }, { id: "ola", role: "user" });
+});
+afterAll(async () => {
+  agents.stop();
+  await login.stop();
+  for (const name of ["AUTH_URL", "AUTH_SERVICE_KEY", "HUB_DB", ...Object.keys(agents.urls)]) if (before[name] === undefined) delete process.env[name]; else process.env[name] = before[name];
+  Object.assign(globalThis, { hubStore: undefined, hubAuth: undefined, hubTasks: undefined });
+  rmSync(folder, { recursive: true, force: true });
+});
+
+async function call(who: string, name: string, { id = name.includes("skills/") ? "oli" : name.includes("conversations/") ? "c-ola" : "r-ola", query = "", body = BODIES[name] }: { id?: string; query?: string; body?: unknown } = {}): Promise<Response> {
+  const [method, path] = name.split(" ") as [string, string];
+  const route = (await import(`./${path}/route.ts`)) as Record<string, (request: Request, context: object) => Promise<Response>>;
+  const headers = { ...people[who], ...(method !== "GET" && { "Content-Type": "application/json" }) };
+  return route[method]!(new Request(`http://127.0.0.1:3040/api/${path}${query}`, { method, headers, ...(method !== "GET" && method !== "DELETE" && { body: JSON.stringify(body ?? {}) }) }), { params: Promise.resolve({ id, agentId: "hub" }) });
+}
+const statuses = async (name: string) => Object.fromEntries(await Promise.all(["nobody", "guest", "jan", "admin"].map(async (who) => [who, (await call(who, name)).status])));
+
+test("every route of the API is on the list", async () => {
+  const found: string[] = [];
+  for await (const file of new Bun.Glob("**/route.ts").scan(import.meta.dir)) {
+    const route = (await import(`./${file}`)) as object;
+    found.push(...Object.keys(route).filter((name) => /^[A-Z]+$/.test(name)).map((method) => `${method} ${file.replace("/route.ts", "")}`));
+  }
+  expect(found.toSorted()).toEqual(Object.keys(ROUTES).toSorted());
+});
+
+for (const [name, needed] of Object.entries(ROUTES)) {
+  test(`${name}: ${needed}`, async () => {
+    const got = await statuses(name);
+    expect(got.nobody).toBe(401);
+    if (needed === "admin") expect(got).toMatchObject({ guest: 403, jan: 403 });
+    if (needed === "user") expect(got.guest).toBe(403);
+    if (needed.startsWith("owner")) expect(got).toMatchObject({ guest: 404, jan: 404 });
+    if (needed === "owner") expect(got.admin).toBe(404);
+    if (needed !== "owner") expect([401, 403]).not.toContain(got.admin!);
+    if (needed === "guest") expect([401, 403]).not.toContain(got.guest!);
+  });
+}
+
+test("a person sees only their own conversations, runs and skills", async () => {
+  const read = async (who: string, name: string, options = {}) => (await call(who, name, options)).json();
+  expect(await read("ola", "GET conversations")).toHaveLength(1);
+  expect(await read("jan", "GET conversations")).toEqual([]);
+  expect(await read("admin", "GET conversations")).toEqual([]);
+  expect(await read("ola", "GET runs", { query: "?conversation=c-ola" })).toHaveLength(1);
+  expect((await call("jan", "GET runs", { query: "?conversation=c-ola" })).status).toBe(404);
+  expect((await call("ola", "GET runs", { query: "?fix=1" })).status).toBe(403);
+  expect(await read("ola", "GET skills")).toHaveLength(1);
+  expect(await read("jan", "GET skills")).toEqual([]);
+  expect((await call("jan", "GET skills/[id]")).status).toBe(404);
+  expect(JSON.stringify(await read("jan", "GET skills/[id]"))).not.toContain("Tajne");
+});
+
+test("the owner marks an answer, but the list to fix is for admins", async () => {
+  expect((await call("ola", "PATCH runs/[id]", { body: { mark: "bad" } })).status).toBe(200);
+  expect((await call("ola", "PATCH runs/[id]", { body: { fixed: true } })).status).toBe(403);
+  expect((await call("admin", "PATCH runs/[id]", { body: { fixed: true } })).status).toBe(200);
+});
+
+test("pages lead a visitor to a session, and away from what is not for them", async () => {
+  const go = async (who: string, path: string, host = "127.0.0.1:3040") => {
+    const response = await proxy(new NextRequest(`http://${host}${path}`, { headers: { host, ...people[who] } }));
+    return response.headers.get("location") ?? response.status;
+  };
+  const back = (path: string) => encodeURIComponent(`http://127.0.0.1:3040${path}`);
+  expect(await go("nobody", "/?c=1")).toBe(`${login.url}/guest?to=${back("/?c=1")}`);
+  expect(await go("nobody", "/skills/oli")).toBe(`${login.url}/login?to=${back("/skills/oli")}`);
+  expect(await go("guest", "/")).toBe(200);
+  expect(await go("guest", "/runs")).toBe(`${login.url}/login?to=${back("/runs")}`);
+  expect(await go("jan", "/skills")).toBe(200);
+  for (const path of ["/runs", "/runs/r-ola", "/evals", "/graphs", "/agents"]) {
+    expect(await go("jan", path)).toBe("http://127.0.0.1:3040/");
+    expect(await go("admin", path)).toBe(200);
+  }
+  expect(await go("admin", "/skills", "localhost:3040")).toBe("http://127.0.0.1:3040/skills");
+  expect(await go("admin", "/", "evil.example")).toBe(403);
+});

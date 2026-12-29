@@ -2,6 +2,8 @@ import { z } from "zod";
 import { AgentProblem } from "./http";
 
 export class BadRequest extends Error {}
+export class NotSignedIn extends Error {}
+export class Forbidden extends Error {}
 export class NotFound extends Error {}
 export class Conflict extends Error {}
 /** A part of the hub that must run is down; the message says how to start it. */
@@ -18,7 +20,7 @@ export async function readBody<T>(request: Request, schema: z.ZodType<T>): Promi
   return parsed.data;
 }
 
-const STATUS: [new (...args: never[]) => Error, number][] = [[BadRequest, 400], [NotFound, 404], [Conflict, 409], [Unavailable, 503], [AgentProblem, 502]];
+const STATUS: [new (...args: never[]) => Error, number][] = [[BadRequest, 400], [NotSignedIn, 401], [Forbidden, 403], [NotFound, 404], [Conflict, 409], [Unavailable, 503], [AgentProblem, 502]];
 export async function respond(work: () => Promise<Response | object> | Response | object): Promise<Response> {
   try {
     const result = await work();

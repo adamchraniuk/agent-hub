@@ -40,6 +40,7 @@ summary { cursor: pointer; font-size: .88rem; }
 .sidebar nav a { padding: .45rem .6rem; border-radius: 6px; color: inherit; text-decoration: none; }
 .sidebar nav a:hover { background: var(--bg); }
 .sidebar nav a[aria-current] { background: var(--soft); color: var(--accent); font-weight: 600; box-shadow: inset 3px 0 0 var(--accent); }
+.account { display: grid; gap: .1rem; margin: auto 0 0; padding: .75rem .6rem 0; border-top: 1px solid var(--line); font-size: .88rem; overflow-wrap: anywhere; }
 a.button { padding: .4rem .65rem; border-radius: 6px; text-decoration: none; }
 a.button.primary { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
 a.button.primary:hover { filter: brightness(1.08); }
@@ -312,6 +313,7 @@ progress::-moz-progress-bar { background: var(--accent); }
   .sidebar nav, .sidebar nav div { display: flex; gap: .2rem; }
   .sidebar nav { max-width: 100%; overflow-x: auto; }
   .sidebar nav small { display: none; }
+  .account { display: flex; gap: .5rem; margin: 0 0 0 auto; padding: 0; border: 0; }
   .sidebar nav a[aria-current] { box-shadow: none; }
   .bad-form { grid-template-columns: minmax(0, 1fr); }
   .talk.with-panel { grid-template-columns: minmax(0, 1fr); }

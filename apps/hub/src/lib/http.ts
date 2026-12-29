@@ -19,10 +19,10 @@ export async function reach(url: string, agent: string, init: RequestInit): Prom
   }
 }
 
-export async function askAgent<T>(url: string, agent: string, schema: z.ZodType<T>, init: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
+export async function askAgent<T>(url: string, agent: string, schema: z.ZodType<T>, init: { method?: string; body?: unknown; signal?: AbortSignal; headers?: Record<string, string> } = {}): Promise<T> {
   const response = await reach(url, agent, {
     method: init.method ?? (init.body === undefined ? "GET" : "POST"),
-    headers: init.body === undefined ? undefined : { "Content-Type": "application/json" },
+    headers: { ...init.headers, ...(init.body !== undefined && { "Content-Type": "application/json" }) },
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
     signal: init.signal,
   });

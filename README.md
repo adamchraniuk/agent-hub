@@ -33,12 +33,37 @@ You need [Bun](https://bun.sh) and [Claude Code](https://code.claude.com) instal
 ```sh
 bun install
 bun run build
+bun run --cwd apps/auth admin you@example.com   # once: the first account
 bun run start      # http://127.0.0.1:3040, Ctrl+C stops everything it started
 ```
 
 One command starts the login service, the queue (Redis), the worker, the hub and the agents that are not running yet. `bun run dev` does the same in development mode, `--no-agents` leaves the agents out. Docker is not needed: the first start builds Redis from source in `node_modules` (needs `make` and a C compiler). `REDIS_URL` points to a Redis of your own. Each app has its own settings: see `.env.example` in its folder. Without a `.env` the agents use the Claude Code login; only the Northdesk chat needs `CHAT_MODEL` set first.
 
-**It is a local tool without a login.** The router uses the Claude Code login on this computer (`claude-code:haiku`), which counts towards your subscription and is only for your own local work. An API key works too, for example `ROUTER_MODEL=anthropic:<model>`; the setting comes from [agent-models](packages/agent-models), shared by every app here but Northdesk. `ROUTER_MODEL=rules` needs no model. `HUB_MODEL` can give the hub's own answers to another model.
+**It is a local tool.** The hub answers only at `127.0.0.1`. The router uses the Claude Code login on this computer (`claude-code:haiku`), which counts towards your subscription and is only for your own local work. An API key works too, for example `ROUTER_MODEL=anthropic:<model>`; the setting comes from [agent-models](packages/agent-models), shared by every app here but Northdesk. `ROUTER_MODEL=rules` needs no model. `HUB_MODEL` can give the hub's own answers to another model.
+
+## Who may do what
+
+One login works in the whole system. [apps/auth](apps/auth) keeps the accounts, and every app checks who asks with [auth-client](packages/auth-client).
+
+| | guest | user | admin |
+|---|---|---|---|
+| Chat and own conversations | yes | yes | yes |
+| Own skills | | yes | yes |
+| Shared skills, runs, graphs, marks, agents, accounts | | | yes |
+
+A visitor is a guest at once, without signing in. After signing in, the guest's conversations go to the account. Conversations and skills from before the accounts go to the first admin who signs in.
+
+```mermaid
+flowchart LR
+  Browser -- one cookie for all --> Hub
+  Browser -- one cookie for all --> Panels[Agents' own panels]
+  Hub -- who is it? --> Auth[(auth, 3050)]
+  Panels -- who is it? --> Auth
+  Worker -- token of the person --> Agent
+  Auth -- signed token --> Worker
+```
+
+The agents' own panels and APIs get the login one by one. Those that still have none: Northdesk, pc-builder, parcel-analysis, writing-assistant.
 
 ## How a task goes
 
@@ -72,7 +97,7 @@ flowchart LR
 
   ![A run replayed on the agent's graph](apps/hub/docs/graph.png)
 
-- **Skills:** instructions that the user writes once on the "Skille" page and gives to chosen agents. The hub sends them with each task. A saved version never changes: an edit, also going back to an old text, adds a new one. Every run keeps the versions that its agent got, so each version shows how many answers it gave and how many of them were bad.
+- **Skills:** instructions that a user writes once on the "Skille" page and gives to chosen agents. They work in that user's conversations, or in everyone's when an admin shares them. The hub sends them with each task. A saved version never changes: an edit, also going back to an old text, adds a new one. Every run keeps the versions that its agent got, so each version shows how many answers it gave and how many of them were bad.
 - **Marks:** a bad answer goes with a short reason to a list on the "Oceny" page, and one click makes a test case of it in `apps/hub/.local/cases`. In `apps/hub`, `bun run eval` runs the cases about a wrong choice of agent, `bun run eval:hub` the ones about the hub's own answers; the others belong to the tests of the agent.
 - **Phone:** the list of conversations and the plot open over the chat.
 
@@ -82,7 +107,7 @@ An agent needs two addresses, `GET /api/agent` and `POST /api/agent/chat`, and a
 
 ## What the hub saves
 
-Conversations, the task log and your marks are in `apps/hub/.local/hub.sqlite`, and test cases in `apps/hub/.local/cases`, both outside git. Deleting a conversation deletes its runs, but not the test cases made from it. The agents save on their side what they always save.
+Conversations with their owners, the task log and the marks are in `apps/hub/.local/hub.sqlite`, and test cases in `apps/hub/.local/cases`, both outside git. Deleting a conversation deletes its runs, but not the test cases made from it. The agents save on their side what they always save.
 
 ## Checks
 

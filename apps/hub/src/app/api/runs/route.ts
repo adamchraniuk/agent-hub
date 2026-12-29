@@ -1,10 +1,15 @@
+import { person } from "@/lib/access";
 import { respond } from "@/lib/respond";
 import { store } from "@/lib/store/db";
 
 export const dynamic = "force-dynamic";
 export const GET = (request: Request) =>
-  respond(() => {
+  respond(async () => {
     const query = new URL(request.url).searchParams;
+    const conversation = query.get("conversation");
+    // The chat shows the owner's marks. The log of everybody's work is for admins.
+    const who = await person(request, conversation ? "guest" : "admin");
+    if (conversation && who.role !== "admin") store().mustOwn(conversation, who.id);
     if (query.has("fix")) return store().toFix();
-    return store().runs({ agentId: query.get("agent") ?? undefined, conversationId: query.get("conversation") ?? undefined });
+    return store().runs({ agentId: query.get("agent") ?? undefined, conversationId: conversation ?? undefined });
   });

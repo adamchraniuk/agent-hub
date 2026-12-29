@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, expect, test } from "bun:test";
 import { startFakeAgents } from "../testing/fakeAgents";
+import { asOla, BOSS, JAN, OLA } from "../testing/people";
 import { type AgentCase, caseFrom, type RouterCase } from "./cases";
 import type { HubMessage, RunRecord } from "./contract";
 import { hops, runGraph } from "./graphs";
@@ -17,12 +18,12 @@ beforeEach(() => { agents.reset(); store = new HubStore(":memory:"); });
 let count = 0;
 const save = (request: string, rest: Partial<RunRecord> = {}): RunRecord => {
   const run: RunRecord = { id: `r${++count}`, conversationId: "c1", messageId: `m${count}`, agentId: "hub", route: { decision: "self", agentId: null, by: "model", reason: "x", ms: 0 }, status: "running", startedAt: new Date().toISOString(), ms: 0, steps: [], request, ...rest };
-  store.ask(run, { id: `q${count}`, role: "user", parts: [{ type: "text", text: request }] }, "Test");
+  store.ask(run, { id: `q${count}`, role: "user", parts: [{ type: "text", text: request }] }, "Test", OLA.id);
   return run;
 };
 const answer = async (run: RunRecord, call: ModelCall | null, stopped: string[] = [], started: object[] = []) => {
   const hub = { call, stop: async (id: string) => { stopped.push(id); return id !== "gone"; }, start: async (work: object[]) => { started.push(...work); } };
-  for await (const _ of turnStream({ run, messages: store.messages(run.conversationId)!, hub }, new AbortController().signal, store) as unknown as AsyncIterable<unknown>);
+  for await (const _ of turnStream({ run, messages: store.messages(run.conversationId)!, person: asOla, hub }, new AbortController().signal, store) as unknown as AsyncIterable<unknown>);
   return store.message(run.conversationId, run.messageId!)!;
 };
 const text = (m: HubMessage) => m.parts.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("\n");
@@ -107,8 +108,8 @@ test("a bad answer of the hub becomes a case for the hub, or for the router when
 });
 
 test("the hub's own model gets the hub's skills", async () => {
-  store.skills.create({ name: "Zwięźle", description: "zawsze", content: "Pisz jednym zdaniem.", note: "" }, { enabled: true, agents: ["hub"] });
-  store.skills.create({ name: "Nie dla huba", description: "zawsze", content: "Inne.", note: "" }, { enabled: true, agents: ["parcel"] });
+  store.skills.create({ name: "Zwięźle", description: "zawsze", content: "Pisz jednym zdaniem.", note: "" }, { enabled: true, shared: true, agents: ["hub"] }, BOSS);
+  store.skills.create({ name: "Nie dla huba", description: "zawsze", content: "Inne.", note: "" }, { enabled: true, shared: true, agents: ["parcel"] }, BOSS);
   let system = "";
   const run = save("Co potrafisz?");
   await answer(run, (async (request: { system: string }) => { system = request.system; return { answer: "Dużo.", delegate: [], start: [], stop: [] }; }) as unknown as ModelCall);

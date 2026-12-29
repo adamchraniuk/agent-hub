@@ -12,6 +12,7 @@ export const config = {
   router: (): string => read("ROUTER_MODEL", "claude-code:haiku"),
   hub: (): string => read("HUB_MODEL", config.router()),
   redis: () => read("REDIS_URL", "redis://127.0.0.1:6390"),
+  serviceKeyFile: () => config.agentFile(join("auth", ".local", "service.key")),
   db: () => read("HUB_DB", join(".local", "hub.sqlite")),
   agentFile: (path: string) => resolve(/* turbopackIgnore: true */ read("AGENTS_DIR", ".."), path),
 };
