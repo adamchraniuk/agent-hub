@@ -3,6 +3,8 @@ import { inSpoken, LANGUAGE_COOKIE, languageOf, say } from "language";
 import { inLanguage } from "language/server";
 import { z } from "zod";
 import { MAX_SEGMENTS, MAX_TEXT_LENGTH, type CorrectResult, type ErrorBody, type HealthBody, type TranslateResult } from "../../shared/types.ts";
+import { hostOf } from "../../shared/page.ts";
+import { BodyTooLong, readJson } from "./body.ts";
 import { chatResponse, fromLocalProgram } from "./chat.ts";
 import { GRAPH } from "./graph.ts";
 import { correct, SegmentMismatchError } from "./harness/correct.ts";
@@ -15,11 +17,14 @@ export type AppDeps = {
   auth: Pick<Auth, "require" | "origin">;
   model: ResolvedModel;
   rules: Rules;
-  /** When set, only this extension is answered; otherwise any chrome-extension:// origin. */
+  /** Only this extension is answered. Without it none is, because any other one could use the session of the person. */
   extensionId?: string;
   timeoutMs?: number;
   log?: (line: string) => void;
 };
+
+/** Every character of the text can take six bytes in JSON, and the text comes twice, whole and in segments. */
+const MAX_BODY = 100_000;
 
 const requestBody = z
   .object({
@@ -29,9 +34,12 @@ const requestBody = z
     .refine((text) => text.trim().length > 0, "text is empty"),
   segments: z.array(z.string()).min(1).max(MAX_SEGMENTS).optional(),
   target: z.enum(["pl", "en"]).optional(),
+  pageHost: z.string().max(2000).optional(),
+  /** The whole address, from an extension older than 0.3.0. */
   pageUrl: z.string().max(2000).optional(),
 })
-  .refine(({ text, segments }) => !segments || gapsBetween(text, segments) !== undefined, "segments do not match text");
+  .refine(({ text, segments }) => !segments || gapsBetween(text, segments) !== undefined, "segments do not match text")
+  .transform(({ pageHost, pageUrl, ...request }) => ({ ...request, pageHost: hostOf(pageHost ?? pageUrl ?? "") }));
 
 type Action = { name: string; run: (options: TranslateOptions) => Promise<TranslateResult | CorrectResult> };
 
@@ -51,8 +59,7 @@ function error(message: string, status: number): Response {
 }
 
 function originAllowed(origin: string | null, extensionId: string | undefined): boolean {
-  if (!origin) return false;
-  return extensionId ? origin === `chrome-extension://${extensionId}` : origin.startsWith("chrome-extension://");
+  return !!extensionId && origin === `chrome-extension://${extensionId}`;
 }
 
 /** The bubble of the extension is in the browser's language, because we agreed to ask for no permission to read the choice. The answer has to match. */
@@ -109,13 +116,16 @@ export function createApp(deps: AppDeps): (request: Request) => Promise<Response
     const action = ACTIONS[pathname];
     if (action && request.method === "POST") {
       if (!originAllowed(request.headers.get("origin"), deps.extensionId)) {
+        if (!deps.extensionId && request.headers.get("origin")?.startsWith("chrome-extension://")) {
+          return error(say("Serwer nie zna jeszcze tej wtyczki. Skopiuj jej identyfikator z chrome://extensions, wpisz go jako EXTENSION_ID w pliku .env i uruchom serwer ponownie.", "The server does not know this extension yet. Copy its id from chrome://extensions, set it as EXTENSION_ID in the .env file and restart the server."), 403);
+        }
         return error(say("Przyjmuję zapytania tylko od wtyczki Writing Assistant.", "Requests are accepted only from the Writing Assistant extension."), 403);
       }
       const refused = await refusal(headers, "user");
       if (refused) return refused;
       if (!deps.model.ok) return error(inSpoken(deps.model.reason), 503);
 
-      const parsed = requestBody.safeParse(await request.json().catch(() => undefined));
+      const parsed = requestBody.safeParse(await readJson(request, MAX_BODY));
       if (!parsed.success) {
         return error(say(`Nieprawidłowe dane: tekst musi mieć 1–${MAX_TEXT_LENGTH} znaków i zgadzać się ze swoimi fragmentami.`, `Invalid request: the text must have 1–${MAX_TEXT_LENGTH} characters and match its segments.`), 400);
       }
@@ -146,9 +156,18 @@ export function createApp(deps: AppDeps): (request: Request) => Promise<Response
     return error(say("Nie znaleziono.", "Not found."), 404);
   }
 
+  async function answerOrRefuse(request: Request, pathname: string, headers: Headers): Promise<Response> {
+    try {
+      return await answer(request, pathname, headers);
+    } catch (cause) {
+      if (cause instanceof BodyTooLong) return error(say("Zapytanie jest za długie.", "The request is too long."), 413);
+      throw cause;
+    }
+  }
+
   return (request) => {
     const { pathname } = new URL(request.url);
     const headers = ACTIONS[pathname] ? withoutChoice(request.headers) : request.headers;
-    return inLanguage(languageOf(headers), () => answer(request, pathname, headers));
+    return inLanguage(languageOf(headers), () => answerOrRefuse(request, pathname, headers));
   };
 }

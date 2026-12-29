@@ -6,7 +6,8 @@ import { loadRules } from "./harness/prompt.ts";
 import { jsonModel, silentModel } from "./harness/testModel.ts";
 
 const rules = loadRules();
-const EXTENSION = "chrome-extension://abcdefghijklmnopabcdefghijklmnop";
+const EXTENSION_ID = "abcdefghijklmnopabcdefghijklmnop";
+const EXTENSION = `chrome-extension://${EXTENSION_ID}`;
 
 function app(overrides: Partial<AppDeps> = {}) {
   const lines: string[] = [];
@@ -15,6 +16,7 @@ function app(overrides: Partial<AppDeps> = {}) {
     auth: { origin: "http://127.0.0.1:3050", require: async () => ({ id: "ola", role: "user", name: "Ola", guests: [], viaHub: false }) },
     model: { ok: true, model, spec: "test:model" },
     rules,
+    extensionId: EXTENSION_ID,
     log: (line) => lines.push(line),
     ...overrides,
   });
@@ -49,10 +51,45 @@ test("a web page or a request without an origin is refused", async () => {
   expect((await handler(post({ text: "Tak" }, null))).status).toBe(403);
 });
 
-test("with EXTENSION_ID only that extension is answered", async () => {
-  const { handler } = app({ extensionId: "abcdefghijklmnopabcdefghijklmnop" });
+test("only the extension named in EXTENSION_ID is answered", async () => {
+  const { handler } = app();
   expect((await handler(post({ text: "Tak" }))).status).toBe(200);
   expect((await handler(post({ text: "Tak" }, "chrome-extension://otherotherotherotherotherotherot"))).status).toBe(403);
+});
+
+test("until EXTENSION_ID is set every extension is refused before its session is looked at, and hears what to do", async () => {
+  const seen: (string | null)[] = [];
+  const auth = { origin: "http://127.0.0.1:3050", require: async (headers: Headers) => { seen.push(headers.get("origin")); return { id: "ola", role: "user" as const, name: "Ola", guests: [], viaHub: false }; } };
+  const { handler } = app({ extensionId: undefined, auth });
+  for (const [language, words] of [["pl", "wpisz go jako EXTENSION_ID"], ["en", "set it as EXTENSION_ID"]] as const) {
+    const response = await handler(speaking(language, post({ text: "Tak" })));
+    expect([response.status, await response.json()]).toEqual([403, { error: expect.stringContaining(words) }]);
+  }
+  expect(seen).toEqual([]);
+  const agent = (headers: Record<string, string>) => handler(new Request("http://127.0.0.1:3010/api/agent", { headers }));
+  expect((await agent({})).status).toBe(200);
+  await agent({ Origin: EXTENSION });
+  expect(seen).toEqual([null, EXTENSION]);
+});
+
+test("only the host of the page goes to the model, also from an older extension that sends the address", async () => {
+  const { model, prompts } = jsonModel({ sourceLanguage: "pl", translation: "Yes", notes: "" });
+  const { handler } = app({ model: { ok: true, model, spec: "test:model" } });
+  for (const page of [{ pageUrl: "https://ola:pass@intranet.example:8080/people/kowalski?token=abc#pay" }, { pageHost: "intranet.example/people/kowalski?token=abc" }, { pageHost: "intranet.example" }, { pageUrl: "about:blank" }]) expect((await handler(post({ text: "Tak", ...page }))).status).toBe(200);
+  expect(prompts.map((prompt) => prompt.match(/<page_host>\s*(?:\\n)?([^\\\s]*)/)?.[1])).toEqual(["intranet.example", "intranet.example", "intranet.example", undefined]);
+  expect(prompts.join()).not.toMatch(/kowalski|token|pass@|blank/);
+});
+
+test("the longest allowed text is read, and a longer body is refused before it is read whole", async () => {
+  const { model } = jsonModel({ sourceLanguage: "pl", segments: ["Yes"], notes: "" });
+  const { handler } = app({ model: { ok: true, model, spec: "test:model" } });
+  const text = "\u0001".repeat(4999) + "a";
+  expect((await handler(post({ text, segments: [text], pageHost: "a.example" }))).status).toBe(200);
+  let sent = 0;
+  const body = new ReadableStream({ pull(out) { sent++; if (sent > 1000) out.close(); else out.enqueue(new Uint8Array(10_000).fill(32)); } });
+  const response = await handler(new Request("http://127.0.0.1:3010/api/translate", { method: "POST", headers: { Origin: EXTENSION, "Content-Type": "application/json" }, body }));
+  expect([response.status, await response.json()]).toEqual([413, { error: "Zapytanie jest za długie." }]);
+  expect(sent).toBeLessThan(50);
 });
 
 test("empty, too long and malformed bodies are refused", async () => {

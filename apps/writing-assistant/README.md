@@ -26,7 +26,7 @@ bun run eval --rpm 12     # paced, for free API tiers (Gemini free tier allows 1
 
 The extension works for people with an account of the [system's login](../auth), which runs beside the server and keeps the accounts in the shared database: `bun run --cwd ../.. database` and `bun run --cwd ../auth start`, each in its own terminal. Its README says how to make the first account. Without a session the bubble shows a link to the login page. The browser keeps one session for the extension, the hub and the other agents.
 
-Load the extension: open `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and select the `extension/` folder. Copy the extension id into `EXTENSION_ID` in `.env` and restart the server; from then on the server answers only that extension.
+Load the extension: open `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and select the `extension/` folder. Copy the extension id into `EXTENSION_ID` in `.env` and restart the server. The server answers only that extension; until the id is set it refuses every extension, and the bubble says what to do. The chat in the hub does not need the id.
 
 Use: select text on a page, right-click, choose **Przetłumacz (PL ↔ EN)** or **Popraw**.
 
@@ -61,7 +61,7 @@ right-click ─► service worker ─► injects content script into the frame w
 [Agent Hub](../../README.md) uses this agent in its chat. The extension works without it.
 
 - `GET /api/agent`: name, model state and the graph of the agent.
-- `POST /api/agent/chat` with `{ text, last }`: one answer as an AI SDK UI message stream, with a `data-text` card.
+- `POST /api/agent/chat` with `{ text, last, selected, skills }`: one answer as an AI SDK UI message stream, with a `data-text` card. `last` is the data of the last card or `null`. `selected` is optional and not used here. `skills` is an optional list of at most ten instructions from the hub, each `{ name, description, content }`, that are added to the rules for the text.
 
 A model finds which words of a message are the request. Code cuts them off, so the model cannot change the text before the work starts. A change that would lose a number, an address or a name is left out of the corrected text and shown on the card. The hub sends a signed token of the person for whom it works. The chat address answers only programs on this computer: a request with an `Origin` header, which every website and extension sends, is refused.
 
@@ -79,7 +79,7 @@ The [language package](../../packages/language) holds the choice, and both texts
 - Editors that keep their own document model (for example ProseMirror or Lexical) may reject a formatted replacement; this is not tested.
 - Formatted segments keep their order, so a translation cannot move a link to another place in the sentence.
 - `evals/results.md` and `evals/results-correct.md` are one run on `claude-code:opus` from 2026-12-29. Other models can do worse.
-- The selected text and the page URL go to the model provider named in `TRANSLATE_MODEL`. The server log has no page text.
+- The selected text and the host of the page (for example `example.com`, without the rest of the address) go to the model provider named in `TRANSLATE_MODEL`. The server log has no page text.
 - The server listens on `127.0.0.1:3010` only; the port is fixed because the extension's `host_permissions` name it.
 
 ## License

@@ -24,5 +24,5 @@ Bun.serve({
 console.log(`writing-assistant server on ${SERVER_URL}, rules ${rules.version}`);
 console.log(model.ok ? `model: ${model.spec}` : `model unavailable: ${model.reason.en}`);
 if (!extensionId) {
-  console.warn("EXTENSION_ID is not set: answering any chrome-extension:// origin. Set it in .env after loading the extension.");
+  console.warn("EXTENSION_ID is not set, so the extension is refused; the hub works. Load the extension, copy its id from chrome://extensions to EXTENSION_ID in .env and restart the server.");
 }

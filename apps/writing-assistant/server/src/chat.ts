@@ -4,6 +4,7 @@ import { inLanguage } from "language/server";
 import { z } from "zod";
 import { applyChanges } from "../../shared/changes.ts";
 import { type CheckWarning, type Language, MAX_TEXT_LENGTH } from "../../shared/types.ts";
+import { readJson } from "./body.ts";
 import { readCommand } from "./harness/command.ts";
 import { correct, SegmentMismatchError } from "./harness/correct.ts";
 import { type Rules, withSkills } from "./harness/prompt.ts";
@@ -11,6 +12,9 @@ import { EmptyTranslationError, translate } from "./harness/translate.ts";
 
 /** A chat can wait longer than the bubble next to a selection. */
 const TIMEOUT_MS = 60_000;
+
+/** The hub sends the whole last card and up to ten skills with each message. */
+const MAX_BODY = 1_000_000;
 
 const chatRequest = z.strictObject({
   text: z.string().max(MAX_TEXT_LENGTH + 500).refine((text) => text.trim().length > 0),
@@ -52,7 +56,7 @@ const LOCAL = /^(?:127\.0\.0\.1|localhost)(?::\d{1,5})?$/;
 export const fromLocalProgram = (headers: Headers) => !headers.get("origin") && LOCAL.test(headers.get("host") ?? "") && !!headers.get("content-type")?.startsWith("application/json");
 
 export async function chatResponse(request: Request, model: LanguageModel, own: Rules, timeoutMs = TIMEOUT_MS): Promise<Response | null> {
-  const parsed = chatRequest.safeParse(await request.json().catch(() => undefined));
+  const parsed = chatRequest.safeParse(await readJson(request, MAX_BODY));
   if (!parsed.success) return null;
   const { text: message, last, skills } = parsed.data;
   const rules = withSkills(own, skills);
