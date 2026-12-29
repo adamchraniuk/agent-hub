@@ -35,9 +35,11 @@ bun run dev            # http://127.0.0.1:3030
 | Your Claude subscription | `claude-code:haiku` (or `sonnet`, `opus`) | [Claude Code](https://code.claude.com) installed and logged in; no API key |
 | Anthropic | `anthropic:claude-haiku-5-5` | `ANTHROPIC_API_KEY` |
 | Google | `google:<model id>` | `GOOGLE_GENERATIVE_AI_API_KEY` |
+| OpenAI | `openai:<model id>` | `OPENAI_API_KEY` |
+| xAI | `xai:<model id>` | `XAI_API_KEY` |
 | No model | `fake:demo` | nothing; answers come from saved rules |
 
-The subscription option is for your own local use and counts towards your plan's limits. An app that serves other people needs an API key.
+The subscription option is for your own local use and counts towards your plan's limits. An app that serves other people needs an API key. The setting comes from [agent-models](https://github.com/adamchraniuk/agent-models), which all the agents share.
 
 ## Prices and specifications
 

@@ -5,7 +5,7 @@ import { fakeCall } from "@/testing/fakeModel";
 import { type BuildInput, type Proposal, proposeBuild, type Shortage, shortage, VARIANTS } from "../agent/build";
 import { type ChatFacts, type Command, MEANING, readCommand } from "../agent/command";
 import { skilled } from "../agent/hubSkills";
-import { type ModelCall, ModelUnavailable, resolveCall } from "../agent/model";
+import { DEFAULT_MODEL, type ModelCall, ModelUnavailable, resolveCall } from "../agent/model";
 import { type ReadNeeds, readNeeds } from "../agent/needs";
 import { type Note, recorder, type Step } from "../flow/trace";
 import { withMyPrices } from "../catalog";
@@ -18,7 +18,7 @@ let parts: Promise<Part[]> | undefined;
 const json = async (file: string): Promise<unknown> => JSON.parse(await readFile(join(process.cwd(), "catalog", file), "utf8"));
 export const loadCatalog = () => (parts ??= json("parts.json").then((data) => z.array(partSchema).parse(data)));
 
-const spec = () => process.env.MODEL?.trim() || "claude-code:haiku";
+const spec = () => process.env.MODEL?.trim() || DEFAULT_MODEL;
 const MAX_CALLS = 2;
 let calls = 0;
 const waiting: (() => void)[] = [];
