@@ -38,7 +38,7 @@ export async function* watch(store: HubStore, redis: Redis, conversationId: stri
     let followed: Followed[] = [];
 
     const load = async (): Promise<TalkEvent | null> => {
-      const talk = store.talk(conversationId);
+      const talk = await store.talk(conversationId);
       if (!talk) return null;
       const { messages, runs } = talk;
       followed = await Promise.all(runs.flatMap((run) => {

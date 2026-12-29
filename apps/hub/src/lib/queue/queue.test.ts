@@ -1,21 +1,20 @@
 import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { Queue } from "bullmq";
+import type { Database } from "database";
+import { testDatabase } from "database/testing";
 import { startTestAuth, type TestAuth } from "auth-client/testing";
 import { startFakeAgents } from "../../testing/fakeAgents";
 import { startRedis } from "../../testing/redis";
 import type { HubMessage, TaskView } from "../contract";
 import { route } from "../router";
-import { HubStore } from "../store/db";
+import { HubStore, openHubDatabase } from "../store/db";
 import { ALIVE, connect, QUEUE } from "./redis";
 import { Tasks } from "./tasks";
 import { startWorker } from "./work";
 
 const agents = startFakeAgents();
-const folder = mkdtempSync(join(tmpdir(), "hub-test-"));
-const HUB_DB = join(folder, "hub.sqlite");
+let DATABASE_URL: string;
+let db: Database;
 let login: TestAuth;
 let redis: Awaited<ReturnType<typeof startRedis>>;
 let store: HubStore;
@@ -29,7 +28,9 @@ beforeAll(async () => {
   login = await startTestAuth({ serviceKey: "test-key" });
   login.signIn({ role: "user", id: "ola" });
   Object.assign(process.env, agents.urls, { AUTH_URL: login.url, AUTH_SERVICE_KEY: "test-key", ROUTER_MODEL: "rules", REDIS_URL: redis.url });
-  store = new HubStore(HUB_DB);
+  DATABASE_URL = await testDatabase();
+  db = openHubDatabase(DATABASE_URL);
+  store = new HubStore(db);
   tasks = new Tasks(store);
 });
 afterEach(async () => {
@@ -45,12 +46,12 @@ afterAll(async () => {
   agents.stop();
   await login.stop();
   await redis.stop();
-  rmSync(folder, { recursive: true, force: true });
+  await db.close();
 });
 
 const work = async (...args: Parameters<typeof startWorker> extends [unknown, ...infer R] ? R : never) => { const w = await startWorker(store, ...args); open.push(w); return w; };
 const program = async () => {
-  const child = Bun.spawn(["bun", "--no-env-file", "src/worker.ts"], { env: { ...process.env, HUB_DB }, stdout: "pipe", stderr: "ignore" });
+  const child = Bun.spawn(["bun", "--no-env-file", "src/worker.ts"], { env: { ...process.env, DATABASE_URL }, stdout: "pipe", stderr: "ignore" });
   children.push(child);
   const reader = child.stdout.getReader();
   await reader.read();
@@ -60,9 +61,9 @@ const program = async () => {
 const fresh = () => `c${++conversation}`;
 const ask = (id: string, text: string) => tasks.ask({ id, text, context: {}, owner: "ola" });
 const until = async (done: () => unknown) => { for (let i = 0; i < 400 && !(await done()); i++) await Bun.sleep(20); expect(await done()).toBeTruthy(); };
-const ends = (runId: string, status: string) => until(() => store.run(runId)?.status === status);
-const last = (id: string) => store.messages(id)!.at(-1)!;
-const confirm = (id: string, messageId = last(id).id) => tasks.decide({ conversationId: id, messageId, approvalId: "approval-1", approved: true });
+const ends = (runId: string, status: string) => until(async () => (await store.run(runId))?.status === status);
+const last = async (id: string) => (await store.messages(id))!.at(-1)!;
+const confirm = async (id: string, messageId?: string) => tasks.decide({ conversationId: id, messageId: messageId ?? (await last(id)).id, approvalId: "approval-1", approved: true });
 const said = (message: HubMessage) => message.parts.flatMap((p) => (p.type === "text" ? [p.text] : p.type === "data-problem" ? [p.data.text] : [])).join(" ");
 /** An open page: keeps the newest picture of the conversation. */
 function page(id: string) {
@@ -85,7 +86,7 @@ function page(id: string) {
 test("without the worker nothing is accepted or saved", async () => {
   const id = fresh();
   await expect(ask(id, "papier")).rejects.toThrow("Program wykonujący zadania nie działa");
-  expect(store.messages(id)).toBeNull();
+  expect(await store.messages(id)).toBeNull();
 });
 
 test("the work goes on without a page, and a page opened later gets the whole answer", async () => {
@@ -95,8 +96,8 @@ test("the work goes on without a page, and a page opened later gets the whole an
   await ends(runId, "ok");
   const { view, close } = page(id);
   await until(() => view.events);
-  expect(view).toMatchObject({ messages: store.messages(id)!, tasks: [] });
-  expect(store.run(runId)).toMatchObject({ agentId: "northdesk", request: "Potrzebuję papieru", result: "Mamy ten papier na zamówienie." });
+  expect(view).toMatchObject({ messages: (await store.messages(id))!, tasks: [] });
+  expect(await store.run(runId)).toMatchObject({ agentId: "northdesk", request: "Potrzebuję papieru", result: "Mamy ten papier na zamówienie." });
   await close();
 });
 
@@ -129,15 +130,15 @@ test("closing the page does not stop the agent, and Stop does", async () => {
   expect(await tasks.stop(runId)).toBe(true);
   await until(() => agents.stats().aborted === 1);
   await ends(runId, "aborted");
-  expect(last(id).metadata).toMatchObject({ stopped: true });
+  expect((await last(id)).metadata).toMatchObject({ stopped: true });
 });
 
 test("two matters in one message: two answers in its order, each agent reads only its part", async () => {
   await work();
   const id = fresh();
   await ask(id, "Zamów 10 ryz papieru i złóż komputer do biura do 5000 zł");
-  await until(() => store.messages(id)!.length === 3 && !store.active(id).length);
-  expect(store.messages(id)!.slice(1).map((m) => [m.metadata!.agentId, m.metadata!.asked])).toEqual([["northdesk", "Zamów 10 ryz papieru"], ["pc-builder", "złóż komputer do biura do 5000 zł"]]);
+  await until(async () => (await store.messages(id))!.length === 3 && !(await store.active(id)).length);
+  expect((await store.messages(id))!.slice(1).map((m) => [m.metadata!.agentId, m.metadata!.asked])).toEqual([["northdesk", "Zamów 10 ryz papieru"], ["pc-builder", "złóż komputer do biura do 5000 zł"]]);
   const { bodies } = agents.stats();
   expect(JSON.stringify(bodies.find((b) => b.path === "/northdesk/api/chat"))).not.toContain("komputer");
   expect(bodies.find((b) => b.path === "/pc/api/agent/chat")!.body.text).toBe("złóż komputer do biura do 5000 zł");
@@ -147,12 +148,12 @@ test("stopping one matter leaves the other alone", async () => {
   await work();
   const id = fresh();
   const first = await ask(id, "Zamów papier wolno i złóż komputer do gier do 9000 zł");
-  await until(() => store.messages(id)!.length === 3 && store.active(id).length === 1);
-  expect(store.run(first)!.status).toBe("running");
+  await until(async () => (await store.messages(id))!.length === 3 && (await store.active(id)).length === 1);
+  expect((await store.run(first))!.status).toBe("running");
   await tasks.stop(first);
   await ends(first, "aborted");
-  expect(last(id).metadata!.stopped).toBeUndefined();
-  expect(last(id).parts.some((p) => p.type === "data-pcBuilds")).toBe(true);
+  expect((await last(id)).metadata!.stopped).toBeUndefined();
+  expect((await last(id)).parts.some((p) => p.type === "data-pcBuilds")).toBe(true);
 });
 
 test("the same agent does one thing at a time in a conversation, in the order of the messages, and does not hold up others", async () => {
@@ -162,10 +163,10 @@ test("the same agent does one thing at a time in a conversation, in the order of
   await until(() => agents.stats().bodies.length === 1);
   const second = await ask(id, "A ile kosztuje papier A3?");
   const third = await ask(id, "Jeszcze toner proszę");
-  await until(() => store.parked(second) && store.parked(third));
+  await until(async () => await store.parked(second) && await store.parked(third));
   const other = await ask(id, "Komputer do gier do 9000 zł");
   await ends(other, "ok");
-  expect(store.run(second)!.status).toBe("queued");
+  expect((await store.run(second))!.status).toBe("queued");
   await tasks.stop(first);
   await ends(third, "ok");
   await ends(second, "ok");
@@ -180,11 +181,11 @@ test("two tasks run at once, the third waits and can be stopped before it starts
   for (const id of ids) runs.push(await ask(id, "papier wolno"));
   await until(() => agents.stats().bodies.length === 2);
   await Bun.sleep(100);
-  expect(runs.map((r) => store.run(r)!.status)).toEqual(["running", "running", "queued"]);
+  expect(await Promise.all(runs.map(async (r) => (await store.run(r))!.status))).toEqual(["running", "running", "queued"]);
   await tasks.stop(runs[2]!);
-  expect(last(ids[2]!).metadata).toMatchObject({ stopped: true });
+  expect((await last(ids[2]!)).metadata).toMatchObject({ stopped: true });
   await Promise.all(runs.slice(0, 2).map((r) => tasks.stop(r)));
-  await until(() => !store.active().length);
+  await until(async () => !(await store.active()).length);
   expect(agents.stats().bodies).toHaveLength(2);
 });
 
@@ -196,21 +197,21 @@ test("the hub answers while both places for agents are taken, and its Stop reach
   const third = await ask(fresh(), "papier wolno");
   const id = fresh();
   await ends(await ask(id, "Zatrzymaj pierwsze zamówienie"), "ok");
-  expect(said(last(id))).toStartWith("Zatrzymuję: **Zamówienia z hurtowni**");
-  await until(() => [one, two].filter((r) => store.run(r)!.status === "aborted").length === 1);
-  await until(() => store.run(third)!.status === "running" && agents.stats().bodies.length === 3);
+  expect(said((await last(id)))).toStartWith("Zatrzymuję: **Zamówienia z hurtowni**");
+  await until(async () => (await Promise.all([one, two].map((r) => store.run(r)))).filter((r) => r!.status === "aborted").length === 1);
+  await until(async () => (await store.run(third))!.status === "running" && agents.stats().bodies.length === 3);
   await Promise.all([one, two, third].map((r) => tasks.stop(r)));
-  await until(() => !store.active().length);
+  await until(async () => !(await store.active()).length);
 });
 
 test("work that the hub begins itself gets its own answer under the hub's, and the agent reads the hub's words", async () => {
   await work({ choose: async () => [{ route: { decision: "self", agentId: null, by: "model", reason: "", ms: 0 } }], hubCall: (async () => ({ answer: "Już.", delegate: [], stop: [], start: [{ agentId: "pc-builder", send: "Komputer do gier do 9000 zł" }] })) as never });
   const id = fresh();
   await ask(id, "Tak, zrób to");
-  await until(() => store.messages(id)!.length === 3 && !store.active(id).length);
-  expect(store.messages(id)!.map((m) => m.metadata?.agentId)).toEqual([undefined, "hub", "pc-builder"] as never);
+  await until(async () => (await store.messages(id))!.length === 3 && !(await store.active(id)).length);
+  expect((await store.messages(id))!.map((m) => m.metadata?.agentId)).toEqual([undefined, "hub", "pc-builder"] as never);
   expect(agents.stats().bodies.at(-1)!.body.text).toBe("Komputer do gier do 9000 zł");
-  expect(last(id).parts.some((p) => p.type === "data-pcBuilds")).toBe(true);
+  expect((await last(id)).parts.some((p) => p.type === "data-pcBuilds")).toBe(true);
 });
 
 test("one confirmation sends one order, even when it is sent again or delivered again", async () => {
@@ -218,12 +219,12 @@ test("one confirmation sends one order, even when it is sent again or delivered 
   const id = fresh();
   const first = await ask(id, "Zamawiam ten papier");
   await ends(first, "waiting");
-  const card = last(id).id;
+  const card = (await last(id)).id;
   const both = await Promise.allSettled([confirm(id, card), confirm(id, card)]);
   expect(both.map((r) => r.status).toSorted()).toEqual(["fulfilled", "rejected"]);
   const runId = (both.find((r) => r.status === "fulfilled") as PromiseFulfilledResult<string>).value;
   await ends(runId, "ok");
-  expect(last(id).id).toBe(card);
+  expect((await last(id)).id).toBe(card);
   await expect(confirm(id, card)).rejects.toThrow("już wysłana");
   const connection = connect({ patient: true });
   const queue = new Queue(QUEUE, { connection });
@@ -232,23 +233,23 @@ test("one confirmation sends one order, even when it is sent again or delivered 
   await queue.close();
   connection.disconnect();
   expect(agents.stats().orders).toBe(1);
-  expect(store.run(runId)!.ref).toStartWith("OR-");
-  expect(store.run(first)!.status).toBe("ok");
+  expect((await store.run(runId))!.ref).toStartWith("OR-");
+  expect((await store.run(first))!.status).toBe("ok");
 });
 
 test("a card holds only its own agent, and takes no place in the queue", async () => {
   await work({ concurrency: 1 });
   const id = fresh();
   await ends(await ask(id, "Zamawiam ten papier"), "waiting");
-  const card = last(id).id;
+  const card = (await last(id)).id;
   await ends(await ask(id, "Komputer do gier do 9000 zł"), "ok");
   await ends(await ask(id, "A macie toner?"), "ok");
-  expect(said(last(id))).toContain("czeka na Twoją decyzję");
+  expect(said((await last(id)))).toContain("czeka na Twoją decyzję");
   expect(agents.stats().bodies.filter((b) => b.path === "/northdesk/api/chat")).toHaveLength(1);
   await ends(await confirm(id, card), "ok");
   expect(agents.stats().orders).toBe(1);
   await ends(await ask(id, "A macie toner?"), "ok");
-  expect(said(last(id))).toContain("Mamy ten papier");
+  expect(said((await last(id)))).toContain("Mamy ten papier");
 });
 
 test("an answer can be written again by the same agent or by another one, but not while it waits for a decision", async () => {
@@ -260,8 +261,8 @@ test("an answer can be written again by the same agent or by another one, but no
   await ends(again, "error");
   const other = await tasks.again(again, "pc-builder");
   await ends(other, "ok");
-  expect(store.messages(id)).toHaveLength(2);
-  expect(last(id).metadata).toMatchObject({ agentId: "pc-builder", runId: other });
+  expect(await store.messages(id)).toHaveLength(2);
+  expect((await last(id)).metadata).toMatchObject({ agentId: "pc-builder", runId: other });
   const waiting = await ask(id, "Zamawiam ten papier");
   await ends(waiting, "waiting");
   await expect(tasks.again(waiting)).rejects.toThrow("czeka na Twoją decyzję");
@@ -277,27 +278,27 @@ test("Stop before the router has chosen an agent leaves a conversation that goes
   await until(() => choosing);
   hold = false;
   const next = await ask(id, "Jednak potrzebuję papieru");
-  await until(() => store.parked(next));
+  await until(async () => await store.parked(next));
   await tasks.stop(runId);
   await ends(next, "ok");
-  expect(store.messages(id)![1]).toMatchObject({ parts: [], metadata: { agentId: "hub", stopped: true } });
+  expect((await store.messages(id))![1]).toMatchObject({ parts: [], metadata: { agentId: "hub", stopped: true } });
 });
 
 test("a worker killed while an order is being sent: the order goes out once and the user is told", async () => {
   const first = await program();
   const id = fresh();
   await ends(await ask(id, "Zamawiam ten papier wolno"), "waiting");
-  const card = last(id).id;
+  const card = (await last(id)).id;
   const runId = await confirm(id, card);
   await until(() => agents.stats().orders === 1);
   const { view, close } = page(id);
   first.kill("SIGKILL");
   await first.exited;
-  expect(store.run(runId)!.status).toBe("running");
+  expect((await store.run(runId))!.status).toBe("running");
   await program();
   await ends(runId, "interrupted");
   await until(() => view.messages.length && said(view.messages.at(-1)!).includes("mogła już dotrzeć"));
-  expect(said(last(id))).toContain("mogła już dotrzeć");
+  expect(said((await last(id)))).toContain("mogła już dotrzeć");
   await expect(confirm(id, card)).rejects.toThrow("już wysłana");
   await Bun.sleep(300);
   expect(agents.stats().orders).toBe(1);
@@ -310,12 +311,12 @@ test("a task that waited for its agent when the worker died is done by the next 
   const slow = await ask(id, "papier wolno");
   await until(() => agents.stats().bodies.length === 1);
   const parked = await ask(id, "Potrzebuję papieru");
-  await until(() => store.parked(parked));
+  await until(async () => await store.parked(parked));
   first.kill("SIGKILL");
   await first.exited;
   await program();
   await ends(parked, "ok");
-  expect(store.run(slow)!.status).toBe("interrupted");
+  expect((await store.run(slow))!.status).toBe("interrupted");
 }, 30_000);
 
 test("closing the worker marks its task as interrupted, not as stopped by the user", async () => {
@@ -324,7 +325,7 @@ test("closing the worker marks its task as interrupted, not as stopped by the us
   await until(() => agents.stats().bodies.length === 1);
   await worker.close();
   open.splice(0);
-  expect(store.run(runId)!.status).toBe("interrupted");
+  expect((await store.run(runId))!.status).toBe("interrupted");
 });
 
 test("only one worker runs at a time", async () => {
@@ -339,9 +340,9 @@ test("deleting a conversation while two agents work leaves nothing behind", asyn
   await until(() => agents.stats().bodies.length === 1);
   await ask(id, "toner");
   await tasks.stopAll(id);
-  store.deleteConversation(id);
+  await store.deleteConversation(id);
   await Bun.sleep(150);
-  expect(store.messages(id)).toBeNull();
-  expect(store.run(runId)).toBeNull();
+  expect(await store.messages(id)).toBeNull();
+  expect(await store.run(runId)).toBeNull();
   expect(agents.stats().bodies).toHaveLength(1);
 });

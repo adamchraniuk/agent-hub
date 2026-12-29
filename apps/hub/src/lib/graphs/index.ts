@@ -12,13 +12,13 @@ const RUNS = 40;
 const EXAMPLE = "example";
 
 /** The replay for the hub itself, or for one agent, drawn on the graph that the agent sent. */
-export function runGraph(store: HubStore, id: "hub" | Exclude<AgentId, "northdesk">, wanted: string | null, agent?: Pick<AgentAbout, "graph" | "example">): GraphView {
+export async function runGraph(store: HubStore, id: "hub" | Exclude<AgentId, "northdesk">, wanted: string | null, agent?: Pick<AgentAbout, "graph" | "example">): Promise<GraphView> {
   const { graph, example } = agent ?? { graph: hubGraph, example: null };
-  const titles = store.titles();
-  const runs = store.runs({ agentId: id === "hub" ? undefined : id }).filter((r) => id === "hub" || r.steps.length);
+  const runs = (await store.runs({ agentId: id === "hub" ? undefined : id })).filter((r) => id === "hub" || r.steps.length);
   const listed = runs.slice(0, RUNS);
   const asked = runs.find((r) => `run:${r.id}` === wanted);
   if (asked && !listed.includes(asked)) listed.push(asked);
+  const titles = await store.titles(listed.map((r) => r.conversationId));
   const item = (r: RunRecord) => ({ value: `run:${r.id}`, label: titles.get(r.conversationId) ?? say("Rozmowa", "Conversation"), at: r.startedAt });
   const sources: GraphSource[] = [
     ...(listed.length ? [{ group: say("Twoje przebiegi", "Your runs"), items: listed.map(item) }] : []),

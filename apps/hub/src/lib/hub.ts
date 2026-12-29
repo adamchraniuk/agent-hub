@@ -146,7 +146,7 @@ export async function hubTurn({ run, who, messages, skills, store, writer, signa
   writeStatus(writer, say("Sprawdzam, kto działa i co jest w toku.", "Checking who is running and what is in progress."));
   const started = performance.now();
   const team = await Promise.all(agents.map(async (a) => { const { up, modelReady } = await statusOf(a, who); return { id: a.id, works: up && modelReady }; }));
-  const facts: Facts = { role: who.role, team, tasks: store.activeOf(who.id).filter((r) => r.id !== run.id), recent: store.runs({ owner: who.id }, RECENT + 5).filter((r) => r.id !== run.id && !isActive(r.status)).slice(0, RECENT) };
+  const facts: Facts = { role: who.role, team, tasks: (await store.activeOf(who.id)).filter((r) => r.id !== run.id), recent: (await store.runs({ owner: who.id }, RECENT + 5)).filter((r) => r.id !== run.id && !isActive(r.status)).slice(0, RECENT) };
   step({ title: say("Hub sprawdza zespół i zadania", "The hub checks the team and the tasks"), detail: say(`Działa agentów: ${team.filter((a) => a.works).length} z ${team.length}. Zadań w toku: ${facts.tasks.length}.`, `Agents running: ${team.filter((a) => a.works).length} of ${team.length}. Tasks in progress: ${facts.tasks.length}.`), path: ["self", "db"], ms: Math.round(performance.now() - started) });
   signal.throwIfAborted();
 

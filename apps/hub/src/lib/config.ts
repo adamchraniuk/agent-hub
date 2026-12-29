@@ -13,6 +13,7 @@ export const config = {
   hub: (): string => read("HUB_MODEL", config.router()),
   redis: () => read("REDIS_URL", "redis://127.0.0.1:6390"),
   serviceKeyFile: () => config.agentFile(join("auth", ".local", "service.key")),
-  db: () => read("HUB_DB", join(".local", "hub.sqlite")),
+  /** Cases that an admin makes from bad answers. They are files of the project, for `bun run eval`. */
+  cases: () => read("CASES_DIR", join(".local", "cases")),
   agentFile: (path: string) => resolve(/* turbopackIgnore: true */ read("AGENTS_DIR", ".."), path),
 };

@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, jest, spyOn, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { testDatabase } from "database/testing";
 import { startTestAuth, type TestAuth } from "auth-client/testing";
 import { NextRequest } from "next/server";
 import { startFakeAgents } from "../../testing/fakeAgents";
@@ -37,7 +38,6 @@ const BODIES: Record<string, unknown> = {
 };
 
 const agents = startFakeAgents();
-const folder = mkdtempSync(join(tmpdir(), "hub-access-"));
 const people: Record<string, Record<string, string>> = { nobody: {} };
 let login: TestAuth;
 const before = { ...process.env };
@@ -46,20 +46,19 @@ beforeAll(async () => {
   login = await startTestAuth({ serviceKey: "test-key" });
   // The store and the login of the hub live as long as the process, so another test file must not have made them earlier.
   Object.assign(globalThis, { hubStore: undefined, hubAuth: undefined, hubTasks: undefined });
-  Object.assign(process.env, agents.urls, { AUTH_URL: login.url, AUTH_SERVICE_KEY: "test-key", HUB_DB: join(folder, "hub.sqlite"), ROUTER_MODEL: "rules" });
+  Object.assign(process.env, agents.urls, { AUTH_URL: login.url, AUTH_SERVICE_KEY: "test-key", DATABASE_URL: await testDatabase(), ROUTER_MODEL: "rules" });
   people.guest = login.signIn({ role: "guest", id: "guest" });
   people.jan = login.signIn({ role: "user", id: "jan" });
   people.ola = login.signIn({ role: "user", id: "ola" });
   people.admin = login.signIn({ role: "admin", id: "boss" });
-  store().ask({ id: "r-ola", conversationId: "c-ola", messageId: "a", agentId: "northdesk", route: null, status: "ok", startedAt: "2026-12-29T10:00:00Z", ms: 1, steps: [], request: "Papier Oli" }, { id: "q", role: "user", parts: [{ type: "text", text: "Papier Oli" }] }, "Papier Oli", "ola");
-  store().skills.create({ name: "Oli", description: "zawsze", content: "Tajne", note: "" }, { enabled: true, shared: false, agents: ["parcel"] }, { id: "ola", role: "user" });
+  await store().ask({ id: "r-ola", conversationId: "c-ola", messageId: "a", agentId: "northdesk", route: null, status: "ok", startedAt: "2026-12-29T10:00:00Z", ms: 1, steps: [], request: "Papier Oli" }, { id: "q", role: "user", parts: [{ type: "text", text: "Papier Oli" }] }, "Papier Oli", "ola");
+  await store().skills.create({ name: "Oli", description: "zawsze", content: "Tajne", note: "" }, { enabled: true, shared: false, agents: ["parcel"] }, { id: "ola", role: "user" });
 });
 afterAll(async () => {
   agents.stop();
   await login.stop();
-  for (const name of ["AUTH_URL", "AUTH_SERVICE_KEY", "HUB_DB", ...Object.keys(agents.urls)]) if (before[name] === undefined) delete process.env[name]; else process.env[name] = before[name];
+  for (const name of ["AUTH_URL", "AUTH_SERVICE_KEY", "DATABASE_URL", ...Object.keys(agents.urls)]) if (before[name] === undefined) delete process.env[name]; else process.env[name] = before[name];
   Object.assign(globalThis, { hubStore: undefined, hubAuth: undefined, hubTasks: undefined });
-  rmSync(folder, { recursive: true, force: true });
 });
 
 async function call(who: string, name: string, { id = name.includes("skills/") ? "oli" : name.includes("conversations/") ? "c-ola" : "r-ola", query = "", body = BODIES[name] }: { id?: string; query?: string; body?: unknown } = {}): Promise<Response> {
@@ -134,7 +133,7 @@ test("pages lead a visitor to a session, and away from what is not for them", as
 
 test("a conversation that is open on a page closes when its owner is blocked", async () => {
   people.zofia = login.signIn({ role: "user", id: "zofia" });
-  store().ask({ id: "r-z", conversationId: "c-z", messageId: "a", agentId: "northdesk", route: null, status: "ok", startedAt: "2026-12-29T10:00:00Z", ms: 1, steps: [], request: "x" }, { id: "q", role: "user", parts: [{ type: "text", text: "x" }] }, "x", "zofia");
+  await store().ask({ id: "r-z", conversationId: "c-z", messageId: "a", agentId: "northdesk", route: null, status: "ok", startedAt: "2026-12-29T10:00:00Z", ms: 1, steps: [], request: "x" }, { id: "q", role: "user", parts: [{ type: "text", text: "x" }] }, "x", "zofia");
   const shared = globalThis as { hubTasks?: unknown };
   const real = shared.hubTasks;
   shared.hubTasks = {

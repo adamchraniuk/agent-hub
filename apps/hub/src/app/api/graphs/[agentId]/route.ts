@@ -18,6 +18,6 @@ export const GET = (request: Request, { params }: { params: Promise<{ agentId: s
     const agent = agents.find((a) => a.id === agentId);
     if (!agent) throw new NotFound(say("Nie ma takiego grafu.", "There is no such graph."));
     if (agent.id !== "northdesk") return runGraph(store(), agent.id, wanted, await aboutAgent(agent, who));
-    const run = wanted?.startsWith("run:") ? store().run(wanted.slice("run:".length)) : null;
+    const run = wanted?.startsWith("run:") ? await store().run(wanted.slice("run:".length)) : null;
     return northdeskGraph(run ? northdeskConversation(run.conversationId) : wanted, who);
   });

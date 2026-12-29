@@ -54,8 +54,8 @@ export function turnStream({ run, messages, person, refusal, hub }: TurnInput, s
   const steps: RunStep[] = [];
   let skills: Skill[] = [];
   let end: { status: RunStatus; error?: string } = { status: "ok" };
-  const usable = (agent: SkillOwner, who: Acting) => {
-    const { chosen, left } = store.skills.for(agent, who.id);
+  const usable = async (agent: SkillOwner, who: Acting) => {
+    const { chosen, left } = await store.skills.for(agent, who.id);
     if (left.length) steps.push({ title: say("Za dużo skilli", "Too many skills"), detail: `${say(`Agent przyjmuje najwyżej ${MAX_ACTIVE}. Pominięte`, `The agent takes at most ${MAX_ACTIVE}. Left out`)}: ${left.map((s) => s.name).join(", ")}.`, path: [] });
     return chosen;
   };
@@ -79,21 +79,21 @@ export function turnStream({ run, messages, person, refusal, hub }: TurnInput, s
           writeText(writer, decision.question!);
           return finish("ok");
         }
-        const owner = store.ownerOf(conversationId);
+        const owner = await store.ownerOf(conversationId);
         if (!owner) throw new AgentProblem(say("Ta rozmowa nie ma właściciela. Zacznij nową.", "This conversation has no owner. Start a new one."));
         const who = await person(owner);
         // The guest has signed in since then, so the conversation is already the account's.
-        if (who.id !== owner) store.adopt({ id: who.id, role: who.role, guests: [owner] });
+        if (who.id !== owner) await store.adopt({ id: who.id, role: who.role, guests: [owner] });
         if (agentId === "hub") {
           const { asked } = saved.metadata ?? {};
           const question = untilQuestion(messages, saved.id);
           const mine = asked ? [...question.slice(0, -1), { ...question.at(-1)!, parts: [{ type: "text" as const, text: asked }] }] : question;
-          skills = usable("hub", who);
+          skills = await usable("hub", who);
           await hubTurn({ run, who, skills, messages: mine, store, writer, signal, step: (step) => void steps.push(step), stop: async () => false, start: async () => {}, ...hub });
         } else {
           writeStatus(writer, `${agentNames(say)[agentId]}: ${say("agent pracuje.", "the agent is working.")}`);
           const agent = agentById(agentId);
-          skills = usable(agentId, who);
+          skills = await usable(agentId, who);
           if (skills.length) {
             const { up, skills: accepts } = await statusOf(agent, who);
             if (up && !accepts) steps.push({ title: say("Agent nie przyjmuje skilli", "The agent takes no skills"), detail: say("Odpowiada bez nich, bo działa w starszej wersji albo ma je wyłączone.", "It answers without them, because it runs in an older version or has them turned off."), path: [] });
@@ -115,8 +115,8 @@ export function turnStream({ run, messages, person, refusal, hub }: TurnInput, s
         finish(lost ? "interrupted" : "error", shown);
       }
     },
-    onEnd({ responseMessage }) {
-      store.finish({
+    async onEnd({ responseMessage }) {
+      await store.finish({
         ...run, ...end, status: end.status === "ok" && waits(responseMessage) ? "waiting" : end.status, steps, ...(skills.length && { skills: skills.map(({ id, version, name }) => ({ id, version, name })) }), ms: Math.round(performance.now() - started) + decision.ms,
         result: textOf(responseMessage).slice(0, MAX_RESULT) || undefined, ref: agentRef(responseMessage),
       }, responseMessage);

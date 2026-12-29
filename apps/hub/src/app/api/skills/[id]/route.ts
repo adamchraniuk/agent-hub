@@ -13,13 +13,13 @@ export const POST = (request: Request, { params }: Params) =>
   respond(request, async () => {
     const who = await person(request, "user");
     const { base, text } = await readBody(request, body);
-    return { version: store().skills.publish((await params).id, base, text, who) };
+    return { version: await store().skills.publish((await params).id, base, text, who) };
   });
 
 export const PATCH = (request: Request, { params }: Params) =>
   respond(request, async () => {
     const who = await person(request, "user");
     const settings = await readBody(request, skillSettings);
-    store().skills.set((await params).id, settings, who);
+    await store().skills.set((await params).id, settings, who);
     return {};
   });

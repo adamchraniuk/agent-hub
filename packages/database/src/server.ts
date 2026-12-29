@@ -1,7 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import EmbeddedPostgres from "embedded-postgres";
 import pg from "pg";
 import { addressFile, databaseUrl, rootFolder } from "./address";
 
@@ -20,6 +19,8 @@ export interface ServerOptions {
 
 /** Postgres from npm, with its data in a folder of ours, so that nobody has to install anything. */
 export async function startServer({ folder, port, password, fast, onLost }: ServerOptions) {
+  // Loaded only here: where the database is a server of its own, the programs of Postgres are not installed.
+  const { default: EmbeddedPostgres } = await import("embedded-postgres");
   const said: string[] = [];
   const server = new EmbeddedPostgres({
     databaseDir: folder, port, user: NAME, password, persistent: true, authMethod: "scram-sha-256", autoRehydrateSymlinks: true,
