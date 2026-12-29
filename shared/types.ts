@@ -1,5 +1,6 @@
 export type AppConfig = {
   chatAvailable: boolean;
+  acceptsSkills?: boolean;
 };
 
 export type Product = {
