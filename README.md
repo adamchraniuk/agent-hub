@@ -42,6 +42,14 @@ Every real run can be replayed on the agent's own graph:
 
 You need [Docker](https://www.docker.com) and a model: an API key or a Claude subscription.
 
+**With your AI agent.** Paste this to Claude Code, Codex, Cursor or another agent that can use a terminal:
+
+```
+Run https://github.com/adamchraniuk/agent-hub for me on this computer. Clone it if it is not here, and follow its AGENTS.md step by step.
+```
+
+**By yourself:**
+
 ```sh
 cp .env.example .env            # choose the model here
 docker compose up -d --build    # http://127.0.0.1:3040
