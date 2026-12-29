@@ -206,8 +206,10 @@ test("no agent fits: the user hands the message over, marks the answer and opens
   await answers(page, "Hub").getByRole("button", { name: "Zamówienia z hurtowni" }).click();
   await expect(answers(page, "Zamówienia z hurtowni")).toBeVisible();
   await expect(answers(page, "Hub")).toHaveCount(0);
+  const saved = page.waitForResponse((r) => r.request().method() === "PATCH");
   await page.getByRole("button", { name: "Zła odpowiedź" }).click();
   await expect(page.getByRole("button", { name: "Zła odpowiedź" })).toHaveAttribute("aria-pressed", "true");
+  await saved;
   await page.getByRole("link", { name: "Przebieg", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("zła odpowiedź");
   await page.getByRole("link", { name: "Pokaż na grafie" }).click();
