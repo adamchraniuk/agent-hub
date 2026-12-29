@@ -17,19 +17,23 @@ const request = (person: string, body: unknown, signal?: AbortSignal) => new Req
 const errorsIn = (stream: string) => stream.split("\n\n").filter((l) => l.startsWith("data: {")).map((l) => JSON.parse(l.slice(6))).filter((c) => c.type === "error").map((c) => c.errorText);
 const chat = async (person: string) => errorsIn(await (await POST(request(person, { text: "Komputer do gier, do 20000 zł", last: null }))).text());
 
+const until = async (done: () => boolean) => { while (!done()) await Bun.sleep(1); };
+const waitingCalls = () => (globalThis as unknown as Record<symbol, { waiting: Set<unknown> }>)[Symbol.for("agent-models.places.pc-builder")]!.waiting.size;
+
 /** The model answers only after `open`. */
 function heldModel() {
   const plain = fake.fakeCall;
+  let asking = 0;
   const held = Promise.withResolvers<void>();
-  const agent = spyOn(fake, "fakeCall").mockImplementation((async (asked: Parameters<typeof plain>[0]) => { await held.promise; return plain(asked); }) as never);
-  return { open: held.resolve, [Symbol.dispose]: () => agent.mockRestore() };
+  const agent = spyOn(fake, "fakeCall").mockImplementation((async (asked: Parameters<typeof plain>[0]) => { asking++; await held.promise; return plain(asked); }) as never);
+  return { open: held.resolve, asking: () => asking, [Symbol.dispose]: () => agent.mockRestore() };
 }
 
 test("many people work at once, and only a second request of the same person is refused", async () => {
   named();
   using model = heldModel();
   const people = ["a", "b", "c", "d"].map(chat);
-  await Bun.sleep(5);
+  await until(() => model.asking() === 2 && waitingCalls() === 2);
   expect(await chat("a")).toEqual([BUSY]);
   const second = await readNeedsRoute(request("b", { text: "Komputer do gier" }));
   expect([second.status, await second.json()]).toEqual([429, { error: BUSY }]);
@@ -42,16 +46,17 @@ test("somebody who leaves while waiting gives the place back at once", async () 
   named();
   using model = heldModel();
   const others = ["a", "b"].map(chat);
-  await Bun.sleep(5);
+  await until(() => model.asking() === 2);
   const left = new AbortController();
   const waiting = readNeedsRoute(request("c", { text: "Komputer do gier" }, left.signal));
-  await Bun.sleep(5);
+  await until(() => waitingCalls() === 1);
   const log = spyOn(console, "error").mockImplementation(() => {});
   left.abort();
   await waiting;
+  expect(waitingCalls()).toBe(0);
   log.mockRestore();
   const again = chat("c");
-  await Bun.sleep(5);
+  await until(() => waitingCalls() === 1);
   model.open();
   expect([await again, ...(await Promise.all(others))]).toEqual([[], [], []]);
 });
