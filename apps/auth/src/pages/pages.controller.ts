@@ -6,8 +6,9 @@ import { type Accounts, ACCOUNTS } from "../accounts/accounts.ts";
 import { type Settings, SETTINGS } from "../core/settings.ts";
 import { IdentityService } from "../identity/identity.service.ts";
 import { loginPage } from "./login.ts";
+import { peoplePage } from "./people.ts";
 
-const ASSETS = new Set(["style.css", "login.js"]);
+const ASSETS = new Set(["style.css", "login.js", "people.js"]);
 
 @Controller()
 @Access("anyone")
@@ -22,6 +23,15 @@ export class PagesController {
   @Header("Cache-Control", "no-store")
   async login(@Req() request: Request, @Query("to") to: unknown) {
     return loginPage(await this.identities.identify(headersOf(request)), this.back(to));
+  }
+
+  @Get("accounts")
+  async people(@Req() request: Request, @Res() response: Response) {
+    const who = await this.identities.identify(headersOf(request));
+    response.setHeader("Cache-Control", "no-store");
+    if (who?.role === "user") return response.redirect(303, this.settings.hubUrl);
+    if (who?.role !== "admin") return response.redirect(303, `/login?to=${encodeURIComponent(`${this.settings.url.origin}/accounts`)}`);
+    response.type("html").send(peoplePage(who, this.accounts.people(), this.settings.hubUrl));
   }
 
   /** Gives a new visitor a guest's session and sends them back. */

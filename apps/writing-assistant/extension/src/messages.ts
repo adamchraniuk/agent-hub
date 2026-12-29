@@ -11,4 +11,4 @@ export type RequestMessage = { type: "wa:request"; action: Action; request: Text
 export type RequestReply =
   | { ok: true; action: "translate"; result: TranslateResult }
   | { ok: true; action: "correct"; result: CorrectResult }
-  | { ok: false; error: string };
+  | { ok: false; error: string; login?: string };

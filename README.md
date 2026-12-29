@@ -63,7 +63,7 @@ flowchart LR
   Auth -- signed token --> Worker
 ```
 
-The agents' own panels and APIs get the login one by one. Only writing-assistant still has none.
+The agents' own pages and the Chrome extension work for accounts. Guests reach the agents only through the hub. Northdesk's back office is for admins.
 
 ## How a task goes
 

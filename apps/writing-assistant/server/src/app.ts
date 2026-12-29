@@ -1,3 +1,4 @@
+import { AccessRefused, type Auth, type Needed } from "auth-client";
 import { z } from "zod";
 import { MAX_SEGMENTS, MAX_TEXT_LENGTH, type CorrectResult, type ErrorBody, type HealthBody, type TranslateResult } from "../../shared/types.ts";
 import { chatResponse, fromLocalProgram } from "./chat.ts";
@@ -9,6 +10,7 @@ import type { Rules } from "./harness/prompt.ts";
 import type { ResolvedModel } from "./llm.ts";
 
 export type AppDeps = {
+  auth: Pick<Auth, "require" | "origin">;
   model: ResolvedModel;
   rules: Rules;
   /** When set, only this extension is answered; otherwise any chrome-extension:// origin. */
@@ -58,6 +60,20 @@ function isTimeout(cause: unknown): boolean {
 export function createApp(deps: AppDeps): (request: Request) => Promise<Response> {
   const log = deps.log ?? console.log;
 
+  async function refusal(request: Request, needed: Needed): Promise<Response | null> {
+    const headers = new Headers(request.headers);
+    // The login refuses a session sent from another website. The extension is one, and its origin is checked here.
+    headers.delete("origin");
+    try {
+      await deps.auth.require(headers, needed);
+      return null;
+    } catch (cause) {
+      if (!(cause instanceof AccessRefused)) throw cause;
+      const login = cause.status === 503 ? {} : { login: `${deps.auth.origin}/login` };
+      return Response.json({ error: cause.message, ...login } satisfies ErrorBody, { status: cause.status });
+    }
+  }
+
   return async (request) => {
     const { pathname } = new URL(request.url);
 
@@ -69,11 +85,15 @@ export function createApp(deps: AppDeps): (request: Request) => Promise<Response
     }
 
     if (pathname === "/api/agent" && request.method === "GET") {
+      const refused = await refusal(request, "agent");
+      if (refused) return refused;
       const { model } = deps;
       return Response.json({ protocol: 1, id: "writing", name: "Tłumaczenie i korekta", model: { ready: model.ok, name: model.ok ? model.spec : "", message: model.ok ? "" : model.reason }, skills: true, graph: GRAPH, example: null });
     }
     if (pathname === "/api/agent/chat" && request.method === "POST") {
       if (!fromLocalProgram(request.headers)) return error("Requests are accepted only from programs on this computer", 403);
+      const refused = await refusal(request, "agent");
+      if (refused) return refused;
       if (!deps.model.ok) return error(deps.model.reason, 503);
       return (await chatResponse(request, deps.model.model, deps.rules, deps.timeoutMs)) ?? error("Nieprawidłowe dane.", 400);
     }
@@ -83,6 +103,8 @@ export function createApp(deps: AppDeps): (request: Request) => Promise<Response
       if (!originAllowed(request.headers.get("origin"), deps.extensionId)) {
         return error("Requests are accepted only from the Writing Assistant extension", 403);
       }
+      const refused = await refusal(request, "user");
+      if (refused) return refused;
       if (!deps.model.ok) return error(deps.model.reason, 503);
 
       const parsed = requestBody.safeParse(await request.json().catch(() => undefined));

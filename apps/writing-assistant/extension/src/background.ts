@@ -94,6 +94,8 @@ async function requestResult({ action, request }: RequestMessage): Promise<Reque
   try {
     const response = await fetch(`${SERVER_URL}/api/${action}`, {
       method: "POST",
+      // The session of the whole system. Chrome sends it because the manifest names this host.
+      credentials: "include",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(request),
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
@@ -104,6 +106,7 @@ async function requestResult({ action, request }: RequestMessage): Promise<Reque
       | ErrorBody
       | undefined;
     if (!response.ok || !body || "error" in body) {
+      if (body && "error" in body && body.login) return { ok: false, error: "Zaloguj się, a potem spróbuj ponownie.", login: body.login };
       const detail = body && "error" in body ? body.error : `HTTP ${response.status}`;
       return { ok: false, error: `${retry} (${detail})` };
     }

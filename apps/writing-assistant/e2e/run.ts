@@ -1,6 +1,8 @@
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createAuth } from "auth-client";
+import { startTestAuth } from "auth-client/testing";
 import { chromium, type Page } from "playwright";
 import { createApp } from "../server/src/app.ts";
 import { loadRules } from "../server/src/harness/prompt.ts";
@@ -30,6 +32,11 @@ const directory = mkdtempSync(join(tmpdir(), "writing-assistant-e2e-"));
 const extension = join(directory, "extension");
 const source = join(import.meta.dir, "../extension");
 cpSync(join(source, "dist"), join(extension, "dist"), { recursive: true });
+// The copy asks a port of its own, so the tests can run beside the real server.
+const TEST_URL = "http://127.0.0.1:3013";
+const background = readFileSync(join(extension, "dist/background.js"), "utf8");
+if (!background.includes(SERVER_URL)) throw new Error("background.js: no address of the server");
+writeFileSync(join(extension, "dist/background.js"), background.replaceAll(SERVER_URL, TEST_URL));
 // Playwright cannot look into closed shadow roots.
 for (const file of ["content.js", "floating.js"]) {
   const script = readFileSync(join(extension, "dist", file), "utf8");
@@ -37,17 +44,19 @@ for (const file of ["content.js", "floating.js"]) {
   if (opened === script || script.includes('mode: "open"')) throw new Error(`${file}: the shadow root is not closed`);
   writeFileSync(join(extension, "dist", file), opened);
 }
-const manifest = JSON.parse(readFileSync(join(source, "manifest.json"), "utf8"));
+const manifest = JSON.parse(readFileSync(join(source, "manifest.json"), "utf8").replaceAll(SERVER_URL, TEST_URL));
 manifest.host_permissions.push(...manifest.optional_host_permissions);
 delete manifest.optional_host_permissions;
 writeFileSync(join(extension, "manifest.json"), JSON.stringify(manifest));
 
+const login = await startTestAuth();
+const auth = createAuth({ url: login.url });
 const api = Bun.serve({
   hostname: "127.0.0.1",
-  port: Number(new URL(SERVER_URL).port),
+  port: Number(new URL(TEST_URL).port),
   fetch: (request) => {
     requests++;
-    return createApp({ model: { ok: true, model: model.model, spec: "test:model" }, rules, log: () => {} })(request);
+    return createApp({ auth, model: { ok: true, model: model.model, spec: "test:model" }, rules, log: () => {} })(request);
   },
 });
 const site = Bun.serve({
@@ -59,6 +68,10 @@ const context = await chromium.launchPersistentContext(join(directory, "profile"
   channel: "chromium",
   args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
 });
+
+const [name, value] = login.signIn({ role: "user" }).cookie.split("=") as [string, string];
+const signIn = () => context.addCookies([{ name, value, domain: "127.0.0.1", path: "/", httpOnly: true, sameSite: "Lax" }]);
+await signIn();
 
 function expectEqual(actual: unknown, expected: unknown): void {
   if (JSON.stringify(actual) !== JSON.stringify(expected)) {
@@ -103,6 +116,17 @@ const RICH_TRANSLATION = {
 };
 
 const tests: [string, (page: Page) => Promise<void>][] = [
+  ["without a session the bubble leads to the login, and afterwards the same click works", async (page) => {
+    answerWith(CORRECTION);
+    await context.clearCookies();
+    await select(page, "field");
+    await button(page, "Popraw").click();
+    expectEqual(await page.getByRole("link", { name: "Otwórz logowanie" }).getAttribute("href"), `${login.url}/login`);
+    await signIn();
+    await select(page, "field");
+    await button(page, "Popraw").click();
+    await page.getByRole("checkbox").first().waitFor();
+  }],
   ["Popraw applies only the accepted changes and blocks the one that loses a number", async (page) => {
     answerWith(CORRECTION);
     await select(page, "field");
@@ -235,7 +259,7 @@ try {
   }
 } finally {
   await context.close();
-  await Promise.all([api.stop(true), site.stop(true)]);
+  await Promise.all([api.stop(true), site.stop(true), login.stop()]);
   rmSync(directory, { recursive: true, force: true });
 }
 console.log(`${tests.length - failed}/${tests.length} passed`);

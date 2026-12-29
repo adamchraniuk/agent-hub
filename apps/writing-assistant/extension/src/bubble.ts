@@ -96,8 +96,14 @@ export class Bubble {
     this.render([this.paragraph(label, "muted")]);
   }
 
-  showError(message: string): void {
-    this.render([this.paragraph(message, "error")]);
+  showError(message: string, login?: string): void {
+    const parts: HTMLElement[] = [this.paragraph(message, "error")];
+    if (login) {
+      const link = document.createElement("a");
+      Object.assign(link, { href: login, target: "_blank", rel: "noopener", textContent: "Otwórz logowanie" });
+      parts.push(link);
+    }
+    this.render(parts);
   }
 
   showTranslation(result: TranslateResult): void {

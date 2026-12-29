@@ -55,7 +55,8 @@ export type CorrectResult =
   | { status: "corrected"; language: Language; changes: Change[]; notes: string; rulesVersion: string }
   | { status: "unsupported_language"; rulesVersion: string };
 
-export type ErrorBody = { error: string };
+/** `login` is the address of the login page, when signing in would help. */
+export type ErrorBody = { error: string; login?: string };
 
 export type HealthBody = {
   ok: boolean;

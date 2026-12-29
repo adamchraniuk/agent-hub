@@ -12,8 +12,10 @@ export const ACCOUNTS = Symbol("ACCOUNTS");
 export const MIN_PASSWORD = 10;
 const DAY = 24 * 60 * 60;
 
+export type Person = { id: string; name: string; email: string; role: string | null; banned: 0 | 1 };
+
 /** Accounts, sessions and roles. Better Auth keeps the passwords and cookies; nothing here handles them by hand. */
-export async function openAccounts({ url, database, secret, signInsPerMinute }: Settings) {
+export async function openAccounts({ url, database, secret, signInsPerMinute, ipHeader }: Settings) {
   if (database !== ":memory:") mkdirSync(dirname(database), { recursive: true, mode: 0o700 });
   const db = new Database(database);
   db.run("PRAGMA journal_mode = WAL");
@@ -27,9 +29,8 @@ export async function openAccounts({ url, database, secret, signInsPerMinute }: 
     telemetry: { enabled: false },
     emailAndPassword: { enabled: true, disableSignUp: true, minPasswordLength: MIN_PASSWORD },
     session: { expiresIn: 30 * DAY, updateAge: DAY },
-    // No proxy stands in front of the service, so an address in a header would only be a way around the limit.
     rateLimit: { enabled: true, storage: "database", customRules: { "/sign-in/email": { window: 60, max: signInsPerMinute } } },
-    advanced: { cookiePrefix: "agent-hub", useSecureCookies: false, ipAddress: { ipAddressHeaders: [] } },
+    advanced: { cookiePrefix: "agent-hub", useSecureCookies: url.protocol === "https:", ipAddress: { ipAddressHeaders: ipHeader ? [ipHeader] : [] } },
     // Tokens come from /api/identity, guests from /guest, and nobody signs in as somebody else.
     disabledPaths: ["/token", "/sign-in/anonymous", "/delete-anonymous-user", "/admin/impersonate-user", "/admin/stop-impersonating", "/admin/remove-user"],
     plugins: [
@@ -39,6 +40,8 @@ export async function openAccounts({ url, database, secret, signInsPerMinute }: 
     ],
   });
   await (await getMigrations(auth.options)).runMigrations();
-  return { auth, guests, close: () => db.close() };
+  /** Accounts only: guests come and go by themselves. */
+  const people = () => db.query<Person, []>("SELECT id, name, email, role, coalesce(banned, 0) AS banned FROM user WHERE coalesce(isAnonymous, 0) = 0 ORDER BY name COLLATE NOCASE, email").all();
+  return { auth, guests, people, close: () => db.close() };
 }
 export type Accounts = Awaited<ReturnType<typeof openAccounts>>;

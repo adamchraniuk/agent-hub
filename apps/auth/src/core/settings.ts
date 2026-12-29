@@ -13,6 +13,8 @@ export interface Settings {
   /** Whoever has it may act for any person. The hub reads it from the same file. */
   serviceKey: string;
   signInsPerMinute: number;
+  /** The header in which a proxy in front of the service gives the visitor's address. Without a proxy anyone could write it, so it is off. */
+  ipHeader?: string;
 }
 
 export const SETTINGS = Symbol("SETTINGS");
@@ -24,9 +26,10 @@ export function readSettings(env: Env = process.env, folder = resolve(import.met
     url: new URL(env.AUTH_URL?.trim() || DEFAULT_AUTH_URL),
     hubUrl: env.HUB_URL?.trim() || "http://127.0.0.1:3040/",
     database: env.AUTH_DB?.trim() || join(folder, "auth.sqlite"),
-    secret: ownKey(join(folder, "cookie.key")),
+    secret: env.AUTH_SECRET?.trim() || ownKey(join(folder, "cookie.key")),
     serviceKey: env.AUTH_SERVICE_KEY?.trim() || ownKey(join(folder, "service.key")),
     signInsPerMinute: 10,
+    ipHeader: env.AUTH_IP_HEADER?.trim() || undefined,
   };
 }
 

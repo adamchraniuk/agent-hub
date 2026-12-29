@@ -8,12 +8,13 @@ import { loadRules } from "./harness/prompt.ts";
 import { jsonModel, silentModel } from "./harness/testModel.ts";
 
 const rules = loadRules();
+const HUB = { origin: "", require: async () => ({ id: "g", role: "guest" as const, name: "", guests: [], viaHub: true }) };
 const LOCAL = { "Content-Type": "application/json", Host: "127.0.0.1:3010" };
 const linked = new Set(GRAPH.edges.flatMap((e) => [`${e.from}|${e.to}`, `${e.to}|${e.from}`]));
 
 async function say(answers: unknown[], text: string, last: object | null = null, headers: Record<string, string> = LOCAL) {
   const { model, prompts } = jsonModel(...answers);
-  const app = createApp({ model: { ok: true, model, spec: "test:model" }, rules, log: () => {} });
+  const app = createApp({ auth: HUB, model: { ok: true, model, spec: "test:model" }, rules, log: () => {} });
   const response = await app(new Request("http://127.0.0.1:3010/api/agent/chat", { method: "POST", headers, body: JSON.stringify({ text, last }) }));
   const chunks = (await response.text()).split("\n\n").filter((l) => l.startsWith("data: {")).map((l) => JSON.parse(l.slice(6)));
   for (const { data } of chunks.filter((c) => c.type === "data-step")) for (const [i, to] of data.path.slice(1).entries()) expect([data.path[i], to, linked.has(`${data.path[i]}|${to}`)]).toEqual([data.path[i], to, true]);
@@ -61,7 +62,7 @@ test("websites, other hosts and other data are refused", async () => {
 test("a silent model ends with a message", async () => {
   const log = console.error;
   console.error = () => {};
-  const app = createApp({ model: { ok: true, model: silentModel(), spec: "x" }, rules, timeoutMs: 20, log: () => {} });
+  const app = createApp({ auth: HUB, model: { ok: true, model: silentModel(), spec: "x" }, rules, timeoutMs: 20, log: () => {} });
   const response = await app(new Request("http://127.0.0.1:3010/api/agent/chat", { method: "POST", headers: LOCAL, body: JSON.stringify({ text: "Tak", last: null }) }));
   expect(await response.text()).toContain("nie odpowiedział na czas");
   console.error = log;
@@ -77,7 +78,7 @@ test("the graph names real files and its boxes do not overlap", () => {
 
 test("skills from the hub are added to the rules for the text, and not to the reading of the message", async () => {
   const { model, prompts } = jsonModel(command({ instruction: "Przetłumacz:" }), { sourceLanguage: "pl", translation: "Hello", notes: "" });
-  const app = createApp({ model: { ok: true, model, spec: "test:model" }, rules, log: () => {} });
+  const app = createApp({ auth: HUB, model: { ok: true, model, spec: "test:model" }, rules, log: () => {} });
   const send = (content: string) => app(new Request("http://127.0.0.1:3010/api/agent/chat", { method: "POST", headers: LOCAL, body: JSON.stringify({ text: "Przetłumacz: Cześć", last: null, skills: [{ id: "formalnie", version: 2, name: "Formalnie", description: "w listach", content }] }) }));
   await (await send("Write formally.")).text();
   expect(prompts.map((p) => p.includes("Write formally."))).toEqual([false, true]);

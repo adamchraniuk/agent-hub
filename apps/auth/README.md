@@ -8,7 +8,7 @@ One login for the hub and every agent. NestJS on [Better Auth](https://better-au
 bun run --cwd apps/auth admin you@example.com
 ```
 
-The command asks for the password. For an account that exists it sets a new password and gives the admin role, so it also helps when the password is lost. Nobody can register alone: the other accounts are made by an admin.
+The command asks for the password. For an account that exists it sets a new password and gives the admin role, so it also helps when the password is lost. Nobody can register alone: the other accounts are made by an admin, at `/accounts`. There an admin also changes a role, blocks an account, and sets a new password.
 
 ## Roles
 
@@ -47,7 +47,13 @@ The apps do this with [auth-client](../../packages/auth-client).
 |---|---|
 | `src/accounts` | Better Auth: accounts, sessions, roles, and which guest became which account |
 | `src/identity` | The tokens for the other apps |
-| `src/pages` | `/login`, and `/guest`, which gives a visitor a guest's session and sends them back |
+| `src/pages` | `/login`, `/accounts` for admins, and `/guest`, which gives a visitor a guest's session and sends them back |
 | `src/core` | Settings, validation, errors, the check of the address |
+
+## On a server
+
+The apps answer only on this computer today. What the login already has for a server: over `https://` the cookie is secure, `AUTH_SECRET` and `AUTH_SERVICE_KEY` replace the files with keys, and `AUTH_IP_HEADER` makes the limit of sign-ins count for each visitor behind a proxy.
+
+What is missing: apps on subdomains (the cookie and the checks of the origin work for one host), and a database for several copies of the service.
 
 `bun run test` runs the whole service over HTTP with a database in memory.

@@ -8,7 +8,8 @@ export const SESSION_COOKIE = "agent-hub.session_token";
 /** A change of role or a sign-out reaches every app after this time at the latest. */
 const REMEMBER_MS = 30_000;
 const TIMEOUT_MS = 5000;
-const MAX_REMEMBERED = 1000;
+/** Well above the 1000 people at once for whom the system is planned. */
+const MAX_REMEMBERED = 10_000;
 
 /** Why a request goes no further, with the status for the answer. */
 export class AccessRefused extends Error {
@@ -37,6 +38,8 @@ export type Auth = ReturnType<typeof createAuth>;
 
 export function createAuth({ url = DEFAULT_AUTH_URL, serviceKey }: AuthOptions = {}) {
   const base = new URL(url);
+  // Better Auth adds the prefix to a cookie that only HTTPS may carry.
+  const cookieName = base.protocol === "https:" ? `__Secure-${SESSION_COOKIE}` : SESSION_COOKIE;
   const keys = createRemoteJWKSet(new URL("/api/auth/jwks", base), { timeoutDuration: TIMEOUT_MS });
   const remembered = new Map<string, { until: number; identity: Promise<Identity | null> }>();
 
@@ -60,7 +63,7 @@ export function createAuth({ url = DEFAULT_AUTH_URL, serviceKey }: AuthOptions =
   }
 
   async function fromSession(session: string): Promise<Identity | null> {
-    const token = await ask("/api/identity/token", { headers: { cookie: `${SESSION_COOKIE}=${session}` } });
+    const token = await ask("/api/identity/token", { headers: { cookie: `${cookieName}=${session}` } });
     return token ? verify(token) : null;
   }
 
@@ -68,7 +71,7 @@ export function createAuth({ url = DEFAULT_AUTH_URL, serviceKey }: AuthOptions =
     const now = Date.now();
     const known = remembered.get(session);
     if (known && known.until > now) return known.identity;
-    if (remembered.size >= MAX_REMEMBERED) for (const [key, { until }] of remembered) if (until <= now || remembered.size >= MAX_REMEMBERED) remembered.delete(key);
+    makeRoom(remembered, now);
     const identity = fromSession(session);
     remembered.set(session, { until: now + REMEMBER_MS, identity });
     // A failure must not be repeated to the next request.
@@ -88,7 +91,7 @@ export function createAuth({ url = DEFAULT_AUTH_URL, serviceKey }: AuthOptions =
   async function identify(headers: Headers): Promise<Identity | null> {
     const bearer = /^Bearer (.+)$/i.exec(headers.get("authorization") ?? "")?.[1];
     if (bearer) return verify(bearer);
-    const session = cookie(headers.get("cookie"), SESSION_COOKIE);
+    const session = cookie(headers.get("cookie"), cookieName);
     return session && !foreign(headers.get("origin")) ? remember(session) : null;
   }
 
@@ -114,6 +117,7 @@ export function createAuth({ url = DEFAULT_AUTH_URL, serviceKey }: AuthOptions =
         body: JSON.stringify({ id }),
       });
       if (!token) throw new Error("Tego konta już nie ma albo jest wyłączone.");
+      makeRoom(serviceTokens, Date.now());
       serviceTokens.set(id, { token, until: Math.min((decodeJwt(token).exp ?? 0) * 1000 - REMEMBER_MS, Date.now() + REMEMBER_MS) });
       return { authorization: `Bearer ${token}` };
     },
@@ -129,6 +133,16 @@ export function createAuth({ url = DEFAULT_AUTH_URL, serviceKey }: AuthOptions =
     guestUrl: (back: string) => pageUrl(base, "/guest", back),
     origin: base.origin,
   };
+}
+
+/** Drops what is out of date, and then the oldest entries, when a memory is full. */
+function makeRoom(memory: Map<string, { until: number }>, now: number): void {
+  if (memory.size < MAX_REMEMBERED) return;
+  for (const [key, { until }] of memory) if (until <= now) memory.delete(key);
+  for (const key of memory.keys()) {
+    if (memory.size < MAX_REMEMBERED) return;
+    memory.delete(key);
+  }
 }
 
 function pageUrl(base: URL, path: string, back: string): string {

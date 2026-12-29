@@ -52,7 +52,7 @@ async function start(action: Action, selectionText: string): Promise<void> {
     reply = { ok: false, error: "Wtyczka została przeładowana. Odśwież stronę i spróbuj ponownie." };
   }
   if (run !== currentRun || bubble !== opened) return;
-  if (!reply.ok) opened.showError(reply.error);
+  if (!reply.ok) opened.showError(reply.error, reply.login);
   else if (reply.action === "translate") opened.showTranslation(reply.result);
   else opened.showCorrection(reply.result);
 }

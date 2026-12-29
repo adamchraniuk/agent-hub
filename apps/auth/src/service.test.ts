@@ -107,3 +107,39 @@ test("a request to sign in from a page of another site is refused", async () => 
   const response = await request("/api/auth/sign-in/email", { json: { email: "iza@example.com", password: PASSWORD }, headers: { origin: "https://evil.example", cookie: "a=b" } });
   expect(response.status).toBe(403);
 });
+
+test("only an admin opens the list of accounts, and guests are not on it", async () => {
+  await accounts.auth.api.createUser({ body: { email: "zly@example.com", password: PASSWORD, name: "<b>zly", role: "user" } });
+  await addPerson("szefowa@example.com", "admin");
+  await addPerson("kasia@example.com");
+  const open = (cookie: string) => request("/accounts", { headers: { cookie } });
+  expect((await open("")).headers.get("location")).toStartWith("/login?to=");
+  expect((await open(await guest())).headers.get("location")).toStartWith("/login?to=");
+  expect((await open(await signIn("kasia@example.com"))).headers.get("location")).toBe("http://127.0.0.1:3040/");
+  const html = await (await open(await signIn("szefowa@example.com"))).text();
+  expect(html).toContain("kasia@example.com");
+  expect(html).not.toContain("Gość");
+  expect(html).not.toContain("<b>zly");
+});
+
+test("the changes on that page work at once for the person's session", async () => {
+  await addPerson("dyrektor@example.com", "admin");
+  const boss = await signIn("dyrektor@example.com");
+  const change = (path: string, json: unknown, cookie = boss) => request(`/api/auth/admin/${path}`, { json, headers: { cookie } });
+  const made = await change("create-user", { name: "Zoe", email: "zoe@example.com", password: PASSWORD, role: "user" });
+  const { user } = (await made.json()) as { user: { id: string } };
+  expect(((await (await change("create-user", { name: "Zoe", email: "zoe@example.com", password: PASSWORD, role: "user" })).json()) as { code: string }).code).toStartWith("USER_ALREADY_EXISTS");
+  expect(((await (await change("set-user-password", { userId: user.id, newPassword: "krótkie" })).json()) as { code: string }).code).toBe("PASSWORD_TOO_SHORT");
+  let zoe = await signIn("zoe@example.com");
+  expect((await change("set-role", { userId: user.id, role: "admin" }, zoe)).status).toBe(403);
+  await change("set-role", { userId: user.id, role: "admin" });
+  expect((await who(zoe))?.role).toBe("admin");
+  await change("ban-user", { userId: user.id });
+  expect(await who(zoe)).toBeNull();
+  await change("unban-user", { userId: user.id });
+  zoe = await signIn("zoe@example.com");
+  await change("set-user-password", { userId: user.id, newPassword: "zupełnie nowe hasło" });
+  await change("revoke-user-sessions", { userId: user.id });
+  expect(await who(zoe)).toBeNull();
+  expect(await signIn("zoe@example.com")).toBe("");
+});

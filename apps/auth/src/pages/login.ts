@@ -1,7 +1,7 @@
 import type { Identity } from "auth-client";
 import { escape, page } from "./html.ts";
 
-const ROLE_NAMES = { guest: "gość", user: "użytkownik", admin: "admin" } as const;
+export const ROLE_NAMES = { guest: "gość", user: "użytkownik", admin: "admin" } as const;
 
 export function loginPage(who: Identity | null, back: string): string {
   const to = escape(back);
@@ -9,7 +9,7 @@ export function loginPage(who: Identity | null, back: string): string {
     return page("Twoje konto", "login.js", `<main class="panel" data-back="${to}">
 <h1>Twoje konto</h1>
 <p>Zalogowano jako <strong>${escape(who.name)}</strong> (${ROLE_NAMES[who.role]}).</p>
-<p class="row"><a class="button primary" href="${to}">Wróć</a><button type="button" id="sign-out">Wyloguj</button></p>
+<p class="row"><a class="button primary" href="${to}">Wróć</a>${who.role === "admin" ? `<a class="button" href="/accounts">Konta</a>` : ""}<button type="button" id="sign-out">Wyloguj</button></p>
 <p id="problem" class="problem" role="alert" hidden></p>
 </main>`);
   }

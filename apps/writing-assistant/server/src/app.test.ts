@@ -1,4 +1,6 @@
 import { expect, test } from "bun:test";
+import { AuthUnavailable, createAuth } from "auth-client";
+import { startTestAuth } from "auth-client/testing";
 import { createApp, type AppDeps } from "./app.ts";
 import { loadRules } from "./harness/prompt.ts";
 import { jsonModel, silentModel } from "./harness/testModel.ts";
@@ -10,6 +12,7 @@ function app(overrides: Partial<AppDeps> = {}) {
   const lines: string[] = [];
   const { model } = jsonModel({ sourceLanguage: "pl", translation: "Secret plan for 2027", notes: "" });
   const handler = createApp({
+    auth: { origin: "http://127.0.0.1:3050", require: async () => ({ id: "ola", role: "user", name: "Ola", guests: [], viaHub: false }) },
     model: { ok: true, model, spec: "test:model" },
     rules,
     log: (line) => lines.push(line),
@@ -85,4 +88,27 @@ test("correction has its own route, the same origin check and a log without page
 test("segments that do not make up the text are refused", async () => {
   const { handler } = app();
   expect((await handler(post({ text: "Ala ma kota", segments: ["Ala", "kota"] }))).status).toBe(400);
+});
+
+test("the extension needs an account, and a guest gets here only through the hub", async () => {
+  const login = await startTestAuth({ serviceKey: "key" });
+  const auth = createAuth({ url: login.url, serviceKey: () => "key" });
+  const { handler } = app({ auth });
+  const translate = (headers: Record<string, string>) => handler(new Request("http://127.0.0.1:3010/api/translate", { method: "POST", headers: { Origin: EXTENSION, ...headers }, body: JSON.stringify({ text: "Tak" }) }));
+  const guest = login.signIn({ role: "guest", id: "g" });
+  const nobody = await translate({});
+  expect([nobody.status, await nobody.json()]).toEqual([401, expect.objectContaining({ login: `${login.url}/login` })]);
+  expect((await translate(guest)).status).toBe(403);
+  expect((await translate(login.signIn({ role: "user" }))).status).toBe(200);
+  const agent = async (headers: Record<string, string>) => (await handler(new Request("http://127.0.0.1:3010/api/agent", { headers }))).status;
+  expect([await agent({}), await agent(guest), await agent(await auth.actFor("g"))]).toEqual([401, 403, 200]);
+  await login.stop();
+});
+
+test("without the login service the text goes nowhere", async () => {
+  const { handler, lines } = app({ auth: { origin: "http://127.0.0.1:3050", require: async () => { throw new AuthUnavailable(); } } });
+  const response = await handler(post({ text: "Tak" }));
+  expect(response.status).toBe(503);
+  expect(await response.json()).not.toHaveProperty("login");
+  expect(lines).toEqual([]);
 });

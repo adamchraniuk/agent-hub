@@ -1,3 +1,4 @@
+import { createAuth } from "auth-client";
 import { SERVER_URL } from "../../shared/types.ts";
 import { createApp } from "./app.ts";
 import { loadRules } from "./harness/prompt.ts";
@@ -8,7 +9,7 @@ const rules = loadRules();
 const model = resolveModel(process.env.TRANSLATE_MODEL, "TRANSLATE_MODEL", process.env);
 const extensionId = process.env.EXTENSION_ID?.trim() || undefined;
 
-const app = createApp({ model, rules, extensionId });
+const app = createApp({ auth: createAuth({ url: process.env.AUTH_URL?.trim() || undefined }), model, rules, extensionId });
 Bun.serve({
   hostname,
   port: Number(port),
