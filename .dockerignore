@@ -13,6 +13,5 @@
 **/playwright-report
 **/*.log
 **/*.tsbuildinfo
-**/*.sqlite*
 **/*.pem
 **/*.key
