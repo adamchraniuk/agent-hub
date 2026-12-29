@@ -11,6 +11,7 @@ const LATER = ["complete", "picture", "cooling", "gpu-needed"];
 
 /** The cheapest complete build that meets the needs, whatever the budget. Null when the catalogue has none. */
 export function cheapestBuild(catalog: Part[], fixed: Fixed, needs: Needs, minimums: Minimums): { build: Build; price: number } | null {
+  if (ORDER.some((kind) => fixed[kind] === null && kind !== "gpu" && kind !== "cooler")) return null;
   const free = { ...needs, budget: null };
   const start = fixedBuild(fixed);
   const spent = cost(catalog, start);
@@ -18,9 +19,9 @@ export function cheapestBuild(catalog: Part[], fixed: Fixed, needs: Needs, minim
   // A rule that the user's own choices break must not make every build impossible. The screen still shows it.
   const accepted = new Set(broken(checkBuild(catalog, start, free, minimums)).map((r) => r.id).filter((id) => !LATER.includes(id)));
   if (fixed.gpu === null) accepted.add("gpu-needed");
-  const byId = new Map(catalog.map((p) => [p.id, p]));
+  const known = new Map(catalog.toReversed().map((p) => [`${p.kind} ${p.id}`, p]));
   /** Only the parts in the build go to the rules, because each check looks its parts up in this list. */
-  const partsIn = (build: Build) => Object.values(build).flatMap((slot) => (slot && "id" in slot ? (byId.get(slot.id) ?? []) : []));
+  const partsIn = (build: Build) => Object.entries(build).flatMap(([kind, slot]) => (slot && "id" in slot ? (known.get(`${kind} ${slot.id}`) ?? []) : []));
   const brokenIn = (build: Build) => broken(checkBuild(partsIn(build), build, free, minimums)).map((r) => r.id).filter((id) => !accepted.has(id));
   const fails = (build: Build, done: boolean) => brokenIn(build).some((id) => done || !LATER.includes(id));
   const slot = (part: Part) => ({ id: part.id, owned: false });
@@ -29,10 +30,15 @@ export function cheapestBuild(catalog: Part[], fixed: Fixed, needs: Needs, minim
     .sort((a, b) => a.price! - b.price!)])) as Options;
   const pairs = new Map<string, boolean>();
   const fit = (a: Part, b: Part) => {
-    const key = `${a.id} ${b.id}`;
-    const known = pairs.get(key) ?? !fails({ ...start, [a.kind]: slot(a), [b.kind]: slot(b) }, false);
-    pairs.set(key, known);
-    return known;
+    const key = `${a.kind} ${a.id} ${b.kind} ${b.id}`;
+    let fits = pairs.get(key);
+    if (fits === undefined) {
+      // A card of unknown power turns a failed "power" into "verify", so before the card is chosen that rule proves nothing.
+      const open = !("gpu" in fixed) && a.kind !== "gpu" && b.kind !== "gpu";
+      fits = !brokenIn({ ...start, [a.kind]: slot(a), [b.kind]: slot(b) }).some((id) => !LATER.includes(id) && !(open && id === "power"));
+      pairs.set(key, fits);
+    }
+    return fits;
   };
   /** The least that the kinds from this step on can cost. A processor may need a card for the picture or a cooler. */
   const least = (step: number, build: Build, left: Options) => {
