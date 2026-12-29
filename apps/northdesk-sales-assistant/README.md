@@ -52,7 +52,7 @@ The subscription option is for your own local use and counts towards your plan's
 
 Without a model, everything except the chat and the judges works.
 
-This is a local demo: the back office has no login, so do not put it on the internet as it is.
+The API listens only on this computer (`127.0.0.1`) and answers only the panel and local programs such as the hub; other hosts and websites get 403. To run it on another machine, set `API_HOST`, `ALLOWED_HOSTS` and `ALLOWED_ORIGINS`, see [.env.example](.env.example). There is no login yet, so do not put it on the internet as it is.
 
 ## Test
 

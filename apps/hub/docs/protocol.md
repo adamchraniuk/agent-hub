@@ -36,5 +36,5 @@ The description of an agent for the router stays in the hub (`src/lib/agents/reg
 - Agents decide on their own and say what they assumed. They ask only before sending an order, before deleting changes made by hand, and when they cannot start without an answer.
 - Orders and plot projects stay with the agents, and their version is the true one.
 - An agent gets the full text of all its skills (at most 10, 6000 characters each), after its own rules. Skills do not affect the reading of data, such as the requirements of a computer or the parameters of a plan.
-- Northdesk accepts skills only with `ACCEPT_SKILLS=1`, which the hub sets when it starts the agent, because that API is not limited to this computer.
+- Northdesk accepts skills only with `ACCEPT_SKILLS=1`, which the hub sets when it starts the agent, because its API can be opened to other machines (`API_HOST`), where customers could reach it. By default it answers only this computer.
 - Northdesk has a stream of its own from before this protocol, so its cards and types are copied in `src/lib/agents/vendor/northdesk`.

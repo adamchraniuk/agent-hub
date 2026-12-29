@@ -8,7 +8,7 @@ import { AppModule } from "../app.module.ts";
 import { BACKOFFICE } from "../backoffice/tokens.ts";
 import type { ChatObserver } from "../chat/observer.ts";
 import { CARTRIDGE_HINT, CHAT_OBSERVER } from "../chat/tokens.ts";
-import { configureApp } from "../core/configureApp.ts";
+import { configureApp, listen } from "../core/configureApp.ts";
 import { CHAT_MODEL, CLOCK, ENV, type Env } from "../core/tokens.ts";
 import type { ResolvedModel } from "../llm.ts";
 import { createMemoryQualityStore } from "../quality/store.ts";
@@ -40,7 +40,7 @@ export async function openApp(overrides: Overrides = new Map()) {
   for (const [token, value] of values) builder.overrideProvider(token).useValue(value);
   const app = (await builder.compile()).createNestApplication<NestExpressApplication>({ logger: false });
   configureApp(app);
-  await app.listen(0, "127.0.0.1");
+  await listen(app, 0);
   opened.push(app);
   const base = `${await app.getUrl()}/api`;
 
@@ -48,13 +48,13 @@ export async function openApp(overrides: Overrides = new Map()) {
     fetch(`${base}/${path}`, {
       method,
       signal,
-      ...(body !== undefined && { body: typeof body === "string" ? body : JSON.stringify(body) }),
+      ...(body !== undefined && { headers: { "Content-Type": "application/json" }, body: typeof body === "string" ? body : JSON.stringify(body) }),
     });
   async function send<Body = unknown>(method: string, path: string, body?: unknown) {
     const response = await request(method, path, body);
     return { status: response.status, body: (await response.json()) as Body };
   }
-  return { request, send };
+  return { app, base, request, send };
 }
 
 export type ChatOptions = Partial<ChatObserver> & {
