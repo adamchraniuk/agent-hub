@@ -20,6 +20,7 @@ const PAGE = `<!doctype html><meta charset="utf-8"><body style="margin:40px;font
 <textarea id="english">The office is opn at 9.</textarea>
 <dialog id="dialog"><textarea id="modal">Do jutra</textarea></dialog>`;
 
+const ASKS_LANGUAGE = "globalThis.chrome?.i18n?.getUILanguage()";
 const rules = loadRules();
 let model = jsonModel({});
 let requests = 0;
@@ -65,11 +66,27 @@ const site = Bun.serve({
   port: 0,
   fetch: () => new Response(PAGE, { headers: { "Content-Type": "text/html" } }),
 });
-const open = (locale: string) => chromium.launchPersistentContext(join(directory, locale), {
-  channel: "chromium",
-  locale,
-  args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
-});
+/** The extension asks for Chrome's own language. Linux takes it from the start command, macOS only from the settings of the whole computer, so there the copy gets it as text. */
+function extensionIn(locale: string): string {
+  if (process.platform !== "darwin") return extension;
+  const copy = join(directory, `extension-${locale}`);
+  cpSync(extension, copy, { recursive: true });
+  for (const name of ["background.js", "content.js", "floating.js"]) {
+    const code = readFileSync(join(copy, "dist", name), "utf8");
+    if (!code.includes(ASKS_LANGUAGE)) throw new Error(`${name}: does not ask for the language`);
+    writeFileSync(join(copy, "dist", name), code.replaceAll(ASKS_LANGUAGE, JSON.stringify(locale)));
+  }
+  return copy;
+}
+const open = (locale: string) => {
+  const folder = extensionIn(locale);
+  return chromium.launchPersistentContext(join(directory, locale), {
+    channel: "chromium",
+    locale,
+    env: { ...process.env, LANGUAGE: locale },
+    args: [`--disable-extensions-except=${folder}`, `--load-extension=${folder}`],
+  });
+};
 let context = await open("pl-PL");
 
 const [name, value] = login.signIn({ role: "user" }).cookie.split("=") as [string, string];

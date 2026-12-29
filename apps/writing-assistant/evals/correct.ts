@@ -5,7 +5,7 @@ import type { CorrectResult } from "../shared/types.ts";
 import { correct } from "../server/src/harness/correct.ts";
 import { loadRules } from "../server/src/harness/prompt.ts";
 import cases from "./correct-cases.json";
-import { cell, languageModel, latency, modelSpec, runAll } from "./runner.ts";
+import { cell, languageModel, latency, modelSpec, runAll, wrongLanguage } from "./runner.ts";
 
 type Case = {
   id: string;
@@ -16,6 +16,7 @@ type Case = {
   /** The text has no errors, so any change is unneeded. */
   clean?: boolean;
   unsupported?: boolean;
+  notesIn?: "pl" | "en";
 };
 
 type Outcome = { testCase: Case; result?: CorrectResult; corrected: string; ms: number; problems: string[] };
@@ -35,6 +36,7 @@ function problemsOf(testCase: Case, result: CorrectResult, corrected: string): s
   if (result.status === "unsupported_language") return ["detected other"];
   if (testCase.clean) return result.changes.map(({ before, after }) => `unneeded: "${before}" → "${after}"`);
   return [
+    ...(testCase.notesIn ? wrongLanguage([...result.changes.map(({ reason }) => reason), result.notes], testCase.notesIn) : []),
     ...(testCase.mustContain ?? []).filter((text) => !corrected.includes(text)).map((text) => `missing "${text}"`),
     ...(testCase.mustNotContain ?? []).filter((text) => corrected.includes(text)).map((text) => `still has "${text}"`),
     ...result.changes.flatMap(({ warnings }) => warnings.map(({ kind, value }) => `blocked: ${kind} ${value}`)),
@@ -46,7 +48,7 @@ async function runCase(testCase: Case): Promise<Outcome> {
   const started = performance.now();
   try {
     const { text, segments } = testCase;
-    const result = await correct({ model: languageModel, rules, request: { text, segments } });
+    const result = await correct({ model: languageModel, rules, request: { text, segments }, notesIn: testCase.notesIn });
     const ms = performance.now() - started;
     const corrected = correctedText(testCase, result);
     return { testCase, result, corrected, ms, problems: problemsOf(testCase, result, corrected) };

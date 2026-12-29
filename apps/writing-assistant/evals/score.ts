@@ -9,6 +9,7 @@ export type Case = {
   /** Words of the target language; at least one has to appear. */
   anyOf?: string[];
   mustNotEqual?: string[];
+  notesIn?: "pl" | "en";
   /** Number of lines the translation must keep. */
   lines?: number;
 };
