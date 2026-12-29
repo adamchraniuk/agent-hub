@@ -1,0 +1,19 @@
+[
+  { "text": "Zrób to ciszej", "action": "change" },
+  { "text": "Czy da się dać lepszą kartę?", "action": "change" },
+  { "text": "W tym drugim zamień dysk na 2 TB", "action": "change", "build": "Cichy i z zapasem" },
+  { "text": "Budżet jednak do 8 tys.", "action": "change", "budget": 8000 },
+  { "text": "Mogę dołożyć 1000 zł, wykorzystaj to na procesor", "action": "change", "budget": 10000 },
+  { "text": "Karta może kosztować najwyżej 3000 zł", "action": "change", "budget": null },
+  { "text": "Za dużo świateł, wolałbym coś skromniejszego", "action": "change" },
+  { "text": "Zacznijmy od nowa: komputer do biura do 4000 zł", "action": "new", "budget": 4000 },
+  { "text": "Potrzebuję jeszcze jednego komputera, dla córki do szkoły", "action": "new" },
+  { "text": "dobry zestaw, chce go", "action": "choose", "build": "Najwięcej mocy w budżecie" },
+  { "text": "mocniejsza wersja", "action": "choose", "build": "Najwięcej mocy w budżecie" },
+  { "text": "Biorę ten tańszy", "action": "choose", "build": "Cichy i z zapasem" },
+  { "text": "Zrób mocniejszą wersję", "action": "change" },
+  { "text": "Ile kosztuje karta w tym zestawie?", "action": "question", "says": "2 899" },
+  { "text": "Czym różnią się te dwa zestawy?", "action": "question" },
+  { "text": "Ile klatek będę miał w Cyberpunku?", "action": "question" },
+  { "text": "Dzięki, wygląda dobrze", "action": "question" }
+]

@@ -1,0 +1,59 @@
+import { z } from "zod";
+import { NothingFits } from "../agent/build";
+import { ModelFailure, ModelUnavailable, ProviderFailure } from "../agent/model";
+
+const MAX_BODY = 20_000;
+
+export class BadRequest extends Error {}
+export class Busy extends Error {}
+
+async function limitedText(request: Request, max: number): Promise<string> {
+  const decoder = new TextDecoder();
+  let size = 0;
+  let text = "";
+  const reader = request.body?.getReader();
+  for (let part = await reader?.read(); part && !part.done; part = await reader!.read()) {
+    size += part.value.byteLength;
+    if (size > max) {
+      await reader!.cancel();
+      throw new BadRequest("Zapytanie jest za długie.");
+    }
+    text += decoder.decode(part.value, { stream: true });
+  }
+  return text + decoder.decode();
+}
+
+/** A JSON content type forces a preflight, so another website cannot post to the local app. */
+export async function readBody<T>(request: Request, schema: z.ZodType<T>, max = MAX_BODY): Promise<T> {
+  if (!request.headers.get("content-type")?.startsWith("application/json")) throw new BadRequest("Oczekiwano application/json.");
+  const text = await limitedText(request, max);
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    throw new BadRequest("Nieprawidłowe dane.");
+  }
+  const parsed = schema.safeParse(body);
+  if (!parsed.success) throw new BadRequest("Nieprawidłowe dane.");
+  return parsed.data;
+}
+
+/** For a stream, which has already answered with 200 when an error comes. */
+export function shownError(error: unknown): string {
+  if (KNOWN.some(([type]) => error instanceof type)) return (error as Error).message;
+  console.error("Unexpected error:", error instanceof Error ? error.name : typeof error);
+  return "Coś poszło nie tak. Spróbuj ponownie.";
+}
+
+const KNOWN: [new (...args: never[]) => Error, number][] = [[BadRequest, 400], [NothingFits, 409], [Busy, 429], [ModelUnavailable, 503], [ModelFailure, 502], [ProviderFailure, 502]];
+
+/** Only messages written in this app reach the browser. The log gets the kind of error, never what the user wrote. */
+export async function respond(work: () => Promise<object>): Promise<Response> {
+  try {
+    return Response.json(await work(), { headers: { "Cache-Control": "no-store" } });
+  } catch (error) {
+    const known = KNOWN.find(([type]) => error instanceof type);
+    if (!known) console.error("Unexpected error:", error instanceof Error ? error.name : typeof error);
+    return Response.json({ error: known ? (error as Error).message : "Coś poszło nie tak. Spróbuj ponownie." }, { status: known?.[1] ?? 500, headers: { "Cache-Control": "no-store" } });
+  }
+}
