@@ -56,8 +56,8 @@ export class HubStore {
     this.skills = new SkillStore(this.db, (work) => this.atomic(work));
   }
 
-  private atomic<T>(work: () => T): T {
-    this.db.exec("BEGIN IMMEDIATE");
+  private atomic<T>(work: () => T, begin = "BEGIN IMMEDIATE"): T {
+    this.db.exec(begin);
     try {
       const result = work();
       this.db.exec("COMMIT");
@@ -210,6 +210,22 @@ export class HubStore {
 
   saveRun(run: RunRecord): void {
     this.db.prepare("UPDATE runs SET agent_id = ?, status = ?, record_json = ? WHERE id = ?").run(run.agentId, run.status, JSON.stringify(run), run.id);
+  }
+
+  /** Ends a task together with its answer: a page that sees the whole answer must not see the task as still at work. */
+  finish(run: RunRecord, message: HubMessage | null): void {
+    this.atomic(() => {
+      if (message) this.saveMessage(run.conversationId, message);
+      this.saveRun(run);
+    });
+  }
+
+  /** The messages and the tasks at work from the same moment. */
+  talk(conversationId: string): { messages: HubMessage[]; runs: RunRecord[] } | null {
+    return this.atomic(() => {
+      const messages = this.messages(conversationId);
+      return messages && { messages, runs: this.active(conversationId) };
+    }, "BEGIN");
   }
 
   private static record(row: unknown): RunRecord {
