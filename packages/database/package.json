@@ -1,0 +1,29 @@
+{
+  "name": "database",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The one Postgres of the whole system: a schema for each app, its migrations and transactions.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./server": "./src/server.ts",
+    "./testing": "./src/testing.ts",
+    "./preload": "./src/preload.ts"
+  },
+  "scripts": {
+    "start": "bun src/serve.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "bun --no-env-file test src"
+  },
+  "dependencies": {
+    "embedded-postgres": "18.7.0-beta.19",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8",
+    "typescript": "~5.9.0"
+  }
+}
