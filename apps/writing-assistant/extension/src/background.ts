@@ -1,25 +1,33 @@
 import { SERVER_URL, type CorrectResult, type ErrorBody, type TranslateResult } from "../../shared/types.ts";
+import { LANGUAGE, say } from "./language.ts";
 import type { Action, FloatingOffMessage, RequestMessage, RequestReply, RunMessage, StartMessage } from "./messages.ts";
 
-const MENU: Record<Action, string> = { translate: "Przetłumacz (PL ↔ EN)", correct: "Popraw" };
+const MENU: Record<Action, string> = { translate: say("Przetłumacz (PL ↔ EN)", "Translate (PL ↔ EN)"), correct: say("Popraw", "Correct") };
 const FLOATING_ID = "writing-assistant-floating";
 const ALL_PAGES = { origins: ["http://*/*", "https://*/*"] };
 // Below Chrome's 30 s limit for a fetch response in a service worker, above the server's 15 s model limit.
 const FETCH_TIMEOUT_MS = 25_000;
 const RETRY: Record<Action, string> = {
-  translate: "Nie udało się przetłumaczyć, spróbuj ponownie.",
-  correct: "Nie udało się poprawić, spróbuj ponownie.",
+  translate: say("Nie udało się przetłumaczyć, spróbuj ponownie.", "The translation failed. Try again."),
+  correct: say("Nie udało się poprawić, spróbuj ponownie.", "The correction failed. Try again."),
 };
 
 function isAction(value: unknown): value is Action {
   return value === "translate" || value === "correct";
 }
 
-chrome.runtime.onInstalled.addListener(async () => {
+async function createMenu(): Promise<void> {
   await chrome.contextMenus.removeAll();
   for (const action of ["correct", "translate"] as const) {
-    chrome.contextMenus.create({ id: action, title: MENU[action], contexts: ["selection"] });
+    chrome.contextMenus.create({ id: action, title: MENU[action], contexts: ["selection"] }, () => void chrome.runtime.lastError);
   }
+}
+
+// Chrome keeps the menu between runs, and the language of the browser may have changed since. After an update both
+// events come at once, and the second `create` finds the item already there.
+chrome.runtime.onStartup.addListener(createMenu);
+chrome.runtime.onInstalled.addListener(async () => {
+  await createMenu();
   // An extension update clears registered scripts but keeps the granted access.
   if (await chrome.permissions.contains(ALL_PAGES)) await registerFloating();
 });
@@ -74,7 +82,7 @@ async function run(action: Action, tabId: number, frameId: number, selectionText
     await chrome.action.setBadgeText({ tabId, text: "!" });
     await chrome.action.setTitle({
       tabId,
-      title: `Writing Assistant nie ma dostępu do tej strony lub ramki, więc tekst nie został wysłany.\n${reason}`,
+      title: say(`Writing Assistant nie ma dostępu do tej strony lub ramki, więc tekst nie został wysłany.\n${reason}`, `Writing Assistant has no access to this page or frame, so the text was not sent.\n${reason}`),
     });
   }
 }
@@ -96,7 +104,7 @@ async function requestResult({ action, request }: RequestMessage): Promise<Reque
       method: "POST",
       // The session of the whole system. Chrome sends it because the manifest names this host.
       credentials: "include",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "Accept-Language": LANGUAGE },
       body: JSON.stringify(request),
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     });
@@ -106,15 +114,15 @@ async function requestResult({ action, request }: RequestMessage): Promise<Reque
       | ErrorBody
       | undefined;
     if (!response.ok || !body || "error" in body) {
-      if (body && "error" in body && body.login) return { ok: false, error: "Zaloguj się, a potem spróbuj ponownie.", login: body.login };
+      if (body && "error" in body && body.login) return { ok: false, error: say("Zaloguj się, a potem spróbuj ponownie.", "Sign in, then try again."), login: body.login };
       const detail = body && "error" in body ? body.error : `HTTP ${response.status}`;
       return { ok: false, error: `${retry} (${detail})` };
     }
     return { ok: true, action, result: body } as RequestReply;
   } catch (cause) {
     if (cause instanceof Error && cause.name === "TimeoutError") {
-      return { ok: false, error: `${retry} (serwer nie odpowiedział w ${FETCH_TIMEOUT_MS / 1000} s)` };
+      return { ok: false, error: say(`${retry} (serwer nie odpowiedział w ${FETCH_TIMEOUT_MS / 1000} s)`, `${retry} (the server did not answer within ${FETCH_TIMEOUT_MS / 1000} s)`) };
     }
-    return { ok: false, error: `${retry} (brak połączenia z ${SERVER_URL}; uruchom serwer: bun run dev)` };
+    return { ok: false, error: say(`${retry} (brak połączenia z ${SERVER_URL}; uruchom serwer: bun run dev)`, `${retry} (no connection to ${SERVER_URL}; start the server: bun run dev)`) };
   }
 }

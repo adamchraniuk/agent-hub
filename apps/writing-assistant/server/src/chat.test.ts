@@ -19,9 +19,9 @@ async function say(answers: unknown[], text: string, last: object | null = null,
   const response = await app(new Request("http://127.0.0.1:3010/api/agent/chat", { method: "POST", headers, body: JSON.stringify({ text, last }) }));
   const chunks = (await response.text()).split("\n\n").filter((l) => l.startsWith("data: {")).map((l) => JSON.parse(l.slice(6)));
   for (const { data } of chunks.filter((c) => c.type === "data-step")) for (const [i, to] of data.path.slice(1).entries()) expect([data.path[i], to, linked.has(`${data.path[i]}|${to}`)]).toEqual([data.path[i], to, true]);
-  return { status: response.status, prompts, card: chunks.find((c) => c.type === "data-text")?.data, text: chunks.filter((c) => c.type === "text-delta").map((c) => c.delta).join(" ") };
+  return { status: response.status, prompts, steps: chunks.filter((c) => c.type === "data-step").map((c) => c.data.title), card: chunks.find((c) => c.type === "data-text")?.data, text: chunks.filter((c) => c.type === "text-delta").map((c) => c.delta).join(" ") };
 }
-const command = (rest: object) => ({ action: "translate", target: null, instruction: "", previous: false, ...rest });
+const command = (rest: object) => ({ action: "translate", target: null, instruction: "", previous: false, language: "pl", ...rest });
 
 test("the request is cut off, the rest is translated and checked", async () => {
   const done = await say([command({ instruction: "Przetłumacz na angielski:" }), { sourceLanguage: "pl", translation: "Meeting at 10, room 5", notes: '""' }], "Przetłumacz na angielski: Spotkanie o 10, sala 5");
@@ -82,4 +82,50 @@ test("skills from the hub are added to the rules for the text, and not to the re
   expect(prompts.map((p) => p.includes("Write formally."))).toEqual([false, true]);
   expect(rules.translateSystem).not.toContain("Write formally.");
   expect((await send("x".repeat(6001))).status).toBe(400);
+});
+
+const ENGLISH = { ...LOCAL, "Accept-Language": "en" };
+const POLISH = /[ąćęłńóśźż„]/i;
+
+test("with English chosen, steps, cards and replies are in English", async () => {
+  const translated = await say([command({ language: "en", instruction: "Translate into Polish:", target: "pl" }), { sourceLanguage: "en", translation: "Spotkanie o 10", notes: "" }], "Translate into Polish: Meeting at 10, room 5", null, ENGLISH);
+  expect(translated.steps).toEqual(["The model finds the request", "Translation"]);
+  expect(translated.card).toMatchObject({ title: "Translation into Polish", warnings: ["number “5”"] });
+  expect(translated.text).toContain("something is missing");
+  const corrected = await say([command({ language: "en", action: "correct", instruction: "Correct the mistakes:" }), { language: "en", segments: ["A secret plan for tomorrow"], changes: [{ before: "pln", after: "plan", reason: "typo" }], notes: "" }], "Correct the mistakes: A secret pln for 2027", null, ENGLISH);
+  expect(corrected.card).toMatchObject({ title: "Corrected text", result: "A secret plan for 2027" });
+  expect(corrected.card.changes[1].blocked).toBe("Left out, because this would be lost: number “2027”");
+  expect(corrected.text).toBe("Corrections: 1.");
+  for (const [answer, text] of [[command({ action: "other" }), "Write a poem"], [command({ instruction: "Translate" }), "Translate"], [command({ action: "correct", instruction: "Correct" }), "Correct"]] as const) {
+    const done = await say([answer], text, null, ENGLISH);
+    expect(done.text).not.toBe("");
+    expect(done.text).not.toMatch(POLISH);
+  }
+});
+
+test("the model explains in the language of the request, not of the screen or of the text", async () => {
+  const explains = async (language: string, message: string, headers: Record<string, string>) => {
+    const instruction = message.slice(0, message.indexOf(":") + 1);
+    const { prompts } = await say([command({ action: "correct", language, instruction }), { language: "pl", segments: ["Tak"], changes: [], notes: "" }], message, null, headers);
+    return prompts[1]!.match(/Language of the reasons and notes: (\w+)/)?.[1];
+  };
+  expect(await explains("en", "Correct the mistakes: Wczoraj poszłem", LOCAL)).toBe("English");
+  expect(await explains("pl", "Popraw: I has a cat", ENGLISH)).toBe("Polish");
+});
+
+test("an English request is cut off like a Polish one", () => {
+  expect(textWithout("Translate into Polish: “The office is closed.”", "Translate into Polish:")).toBe("The office is closed.");
+  expect(textWithout("Correct the mistakes: ‘I don’t has a cat’", "Correct the mistakes:")).toBe("I don’t has a cat");
+  expect(textWithout("Ala ma kota. Translate this", "Translate this")).toBe("Ala ma kota.");
+  expect(textWithout("Compare: ‘A’ and ‘B’", "Compare:")).toBe("‘A’ and ‘B’");
+});
+
+test("an error after the start of the stream is in English too", async () => {
+  const log = console.error;
+  console.error = () => {};
+  const app = createApp({ auth: HUB, model: { ok: true, model: silentModel(), spec: "x" }, rules, timeoutMs: 20, log: () => {} });
+  const response = await app(new Request("http://127.0.0.1:3010/api/agent/chat", { method: "POST", headers: ENGLISH, body: JSON.stringify({ text: "Yes", last: null }) }));
+  await Bun.sleep(40);
+  expect(await response.text()).toContain("did not answer in time");
+  console.error = log;
 });

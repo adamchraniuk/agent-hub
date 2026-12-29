@@ -1,0 +1,8 @@
+{
+  "description": {
+    "message": "Poprawia zaznaczony tekst albo tłumaczy go między polskim a angielskim przez lokalny serwer writing-assistant."
+  },
+  "button": {
+    "message": "Writing Assistant: włącz lub wyłącz przycisk przy zaznaczeniu"
+  }
+}

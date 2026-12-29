@@ -17,6 +17,7 @@ const PAGE = `<!doctype html><meta charset="utf-8"><body style="margin:40px;font
 <input id="short" maxlength="20" value="Hej wszystkim">
 <p id="read">Do zobaczenia</p>
 <textarea id="bottom" style="position:fixed;bottom:4px;left:40px">Do jutra</textarea>
+<textarea id="english">The office is opn at 9.</textarea>
 <dialog id="dialog"><textarea id="modal">Do jutra</textarea></dialog>`;
 
 const rules = loadRules();
@@ -31,7 +32,7 @@ const answerWith = (answer: unknown) => {
 const directory = mkdtempSync(join(tmpdir(), "writing-assistant-e2e-"));
 const extension = join(directory, "extension");
 const source = join(import.meta.dir, "../extension");
-cpSync(join(source, "dist"), join(extension, "dist"), { recursive: true });
+for (const folder of ["dist", "_locales"]) cpSync(join(source, folder), join(extension, folder), { recursive: true });
 // The copy asks a port of its own, so the tests can run beside the real server.
 const TEST_URL = "http://127.0.0.1:3013";
 const background = readFileSync(join(extension, "dist/background.js"), "utf8");
@@ -64,10 +65,12 @@ const site = Bun.serve({
   port: 0,
   fetch: () => new Response(PAGE, { headers: { "Content-Type": "text/html" } }),
 });
-const context = await chromium.launchPersistentContext(join(directory, "profile"), {
+const open = (locale: string) => chromium.launchPersistentContext(join(directory, locale), {
   channel: "chromium",
+  locale,
   args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
 });
+let context = await open("pl-PL");
 
 const [name, value] = login.signIn({ role: "user" }).cookie.split("=") as [string, string];
 const signIn = () => context.addCookies([{ name, value, domain: "127.0.0.1", path: "/", httpOnly: true, sameSite: "Lax" }]);
@@ -114,6 +117,54 @@ const RICH_TRANSLATION = {
   segments: ["See the", "rules", "today.", "Until tomorrow"],
   notes: "",
 };
+
+/** Everything that the extension shows now: its overlays are the only shadow roots on the page. */
+const shown = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll("*")].flatMap((element) => [...(element.shadowRoot?.querySelectorAll<HTMLElement>(".bar, .bubble") ?? [])].map((box) => `${box.innerText} ${[...box.querySelectorAll("[aria-label]")].map((e) => e.ariaLabel).join(" ")}`)).join("\n"),
+  );
+async function expectEnglish(page: Page): Promise<void> {
+  const text = await shown(page);
+  if (!text.trim() || /[ąćęłńóśźż„]|Popraw|Kopiuj|Cofnij|Zamknij|Uwaga|liczba|adres/i.test(text)) throw new Error(`not in English: ${text}`);
+}
+
+const englishTests: typeof tests = [
+  ["in an English browser the login, the buttons and the list of changes are in English", async (page) => {
+    answerWith({ language: "en", segments: ["The office is open at 10."], changes: [{ before: "opn", after: "open", reason: "typo" }], notes: "Check the hour." });
+    await context.clearCookies();
+    await select(page, "english");
+    await expectEnglish(page);
+    await button(page, "Correct").click();
+    await page.getByRole("link", { name: "Open the login page" }).waitFor();
+    await expectEnglish(page);
+    await signIn();
+    // The hub's choice must not mix a second language into the bubble.
+    await context.addCookies([{ name: "agent-hub.language", value: "pl", domain: "127.0.0.1", path: "/" }]);
+    await select(page, "english");
+    await button(page, "Correct").click();
+    await page.getByText("Blocked, because it loses: number “9”").waitFor();
+    await page.getByText("Note: Check the hour.").waitFor();
+    await expectEnglish(page);
+    if (!model.prompts[0]!.includes("Language of the reasons and notes: English")) throw new Error("the reasons were not asked for in English");
+    await button(page, "Replace").click();
+    expectEqual(await page.locator("#english").inputValue(), "The office is open at 9.");
+  }],
+  ["in an English browser a translation, its undo and an error of the server are in English", async (page) => {
+    answerWith(RICH_TRANSLATION);
+    await select(page, "rich");
+    await button(page, "Translate").click();
+    await button(page, "Copy").waitFor();
+    await expectEnglish(page);
+    await button(page, "Replace").click();
+    await button(page, "Undo").waitFor();
+    await expectEnglish(page);
+    answerWith({ sourceLanguage: "en", translation: "", notes: "" });
+    await select(page, "english");
+    await button(page, "Translate").click();
+    await page.getByText("The translation failed. Try again. (The model returned an empty translation.)").waitFor();
+    await expectEnglish(page);
+  }],
+];
 
 const tests: [string, (page: Page) => Promise<void>][] = [
   ["without a session the bubble leads to the login, and afterwards the same click works", async (page) => {
@@ -236,14 +287,23 @@ setTimeout(() => {
   process.exit(1);
 }, 60_000).unref();
 
-let failed = 0;
-try {
+async function extensionReady(): Promise<void> {
   const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker"));
   // Right after the start the worker can exist before its extension APIs do.
   const registered = () =>
     worker.evaluate(async () => (await chrome.scripting?.getRegisteredContentScripts())?.length ?? 0);
   while ((await registered()) === 0) await Bun.sleep(50);
-  for (const [name, run] of tests) {
+}
+
+let failed = 0;
+try {
+  await extensionReady();
+  for (const [name, run] of [...tests, ...englishTests]) {
+    if (run === englishTests[0]![1]) {
+      await context.close();
+      context = await open("en-GB");
+      await extensionReady();
+    }
     const page = await context.newPage();
     page.setDefaultTimeout(5000);
     try {
@@ -262,5 +322,5 @@ try {
   await Promise.all([api.stop(true), site.stop(true), login.stop()]);
   rmSync(directory, { recursive: true, force: true });
 }
-console.log(`${tests.length - failed}/${tests.length} passed`);
+console.log(`${tests.length + englishTests.length - failed}/${tests.length + englishTests.length} passed`);
 process.exit(failed ? 1 : 0);

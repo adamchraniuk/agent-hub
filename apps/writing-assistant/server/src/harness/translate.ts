@@ -1,6 +1,7 @@
 import { generateText, Output, type LanguageModel } from "ai";
+import { spoken } from "language";
 import { z } from "zod";
-import type { CheckWarning, TranslateRequest, TranslateResult } from "../../../shared/types.ts";
+import type { CheckWarning, Language, TranslateRequest, TranslateResult } from "../../../shared/types.ts";
 import { checkTranslation } from "./checks.ts";
 import { retryPrompt, translatePrompt, type Rules } from "./prompt.ts";
 import { gapsBetween, joinSegments, sameShape, withOriginalSpacing } from "../../../shared/segments.ts";
@@ -27,6 +28,8 @@ export type TranslateOptions = {
   model: LanguageModel;
   rules: Rules;
   request: TranslateRequest;
+  /** The language of the notes, by default that of the screen. */
+  notesIn?: Language;
   timeoutMs?: number;
   /** Ends the work earlier, for example when the user stops it. */
   signal?: AbortSignal;
@@ -34,10 +37,10 @@ export type TranslateOptions = {
 
 type Translated = Extract<TranslateResult, { status: "translated" }>;
 
-export async function translate({ model, rules, request, timeoutMs, signal }: TranslateOptions): Promise<TranslateResult> {
+export async function translate({ model, rules, request, notesIn = spoken(), timeoutMs, signal }: TranslateOptions): Promise<TranslateResult> {
   const timeout = AbortSignal.timeout(timeoutMs ?? MODEL_TIMEOUT_MS);
   const abortSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
-  const prompt = translatePrompt(request);
+  const prompt = translatePrompt(request, notesIn);
 
   const attempt = async (attemptPrompt: string): Promise<TranslateResult> => {
     const call = { model, system: rules.translateSystem, prompt: attemptPrompt, abortSignal };

@@ -18,7 +18,7 @@ bun run typecheck
 bun run e2e               # the extension in Chromium with a fake model; first: bunx playwright install chromium
 bun run eval              # 32 translation cases through the same harness, writes evals/results.md
 bun run eval:correct      # 25 correction cases, writes evals/results-correct.md
-bun run eval:commands     # what 11 chat messages ask for, each twice
+bun run eval:commands     # what 16 chat messages ask for, each twice
 bun run eval --rpm 12     # paced, for free API tiers (Gemini free tier allows 15 requests a minute)
 ```
 
@@ -64,6 +64,13 @@ right-click ─► service worker ─► injects content script into the frame w
 - `POST /api/agent/chat` with `{ text, last }`: one answer as an AI SDK UI message stream, with a `data-text` card.
 
 A model finds which words of a message are the request. Code cuts them off, so the model cannot change the text before the work starts. A change that would lose a number, an address or a name is left out of the corrected text and shown on the card. The hub sends a signed token of the person for whom it works. The chat address answers only programs on this computer: a request with an `Origin` header, which every website and extension sends, is refused.
+
+## Polish and English
+
+The [language package](../../packages/language) holds the choice, and both texts stand side by side in the code. This has nothing to do with the language of the text you work on.
+
+- **Chat in the hub:** steps, cards and fixed replies follow the choice in the hub. The reasons and notes that the model writes follow the language of your request: "Correct the mistakes: ..." gets English reasons, also for a Polish text.
+- **Extension:** everything in the bubble, with the model's reasons and the server's errors, follows the language of the browser: Polish in a Polish one, English in any other. It does not follow the choice in the hub, because reading that cookie needs one more permission.
 
 ## Limits of the demo
 

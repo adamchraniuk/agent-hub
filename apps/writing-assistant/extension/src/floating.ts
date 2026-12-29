@@ -1,3 +1,4 @@
+import { say } from "./language.ts";
 import type { Action, FloatingOffMessage, RunMessage } from "./messages.ts";
 import { clamp, createOverlay, showOverlay } from "./overlay.ts";
 import { isTextField } from "./selection.ts";
@@ -20,7 +21,7 @@ const style = document.createElement("style");
 style.textContent = STYLE;
 const bar = document.createElement("div");
 bar.className = "bar";
-bar.append(actionButton("Popraw", "correct"), actionButton("Przetłumacz", "translate"));
+bar.append(actionButton(say("Popraw", "Correct"), "correct"), actionButton(say("Przetłumacz", "Translate"), "translate"));
 root.append(style, bar);
 
 function selectedText(): string {

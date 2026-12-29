@@ -83,15 +83,15 @@ function selectedText(request: TextRequest): string {
     .join("\n\n");
 }
 
-export function translatePrompt(request: TranslateRequest): string {
+export function translatePrompt(request: TranslateRequest, notesIn: Language): string {
   const direction = request.target
     ? `Target language: ${NAMES[request.target]} ("${request.target}").`
     : 'Target language: the other one of the pair. Polish ("pl") text goes into English, English ("en") text goes into Polish.';
-  return `${direction}\n\n${selectedText(request)}`;
+  return `${direction}\nLanguage of the notes: ${NAMES[notesIn]}.\n\n${selectedText(request)}`;
 }
 
-export function correctPrompt(request: TextRequest): string {
-  return selectedText({ ...request, segments: request.segments ?? [request.text] });
+export function correctPrompt(request: TextRequest, notesIn: Language): string {
+  return `Language of the reasons and notes: ${NAMES[notesIn]}.\n\n${selectedText({ ...request, segments: request.segments ?? [request.text] })}`;
 }
 
 export function retryPrompt(original: string, answer: string, warnings: CheckWarning[]): string {

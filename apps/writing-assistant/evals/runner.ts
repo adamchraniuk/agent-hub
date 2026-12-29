@@ -12,7 +12,7 @@ const spec = flag("--model") ?? process.env.TRANSLATE_MODEL;
 const rpm = Number(flag("--rpm") ?? 0);
 const model = resolveModel(spec, "TRANSLATE_MODEL", process.env);
 if (!model.ok) {
-  console.error(model.reason);
+  console.error(model.reason.en);
   process.exit(1);
 }
 export const { model: languageModel, spec: modelSpec } = model;

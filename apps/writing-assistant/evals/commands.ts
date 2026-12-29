@@ -15,9 +15,14 @@ const CASES: Case[] = [
   ["popraw to jeszcze", "correct", "Jutro wolne.", undefined, "Jutro wolne."],
   ["Napisz mi maila do szefa o urlopie", "other"],
   ["Przetłumacz na niemiecki: Dzień dobry", "other"],
+  ["Translate into Polish: The meeting is moved to Friday at 10.", "translate", "The meeting is moved to Friday at 10.", "pl"],
+  ["Correct the mistakes: Wczoraj poszłem do sklepu po mleko", "correct", "Wczoraj poszłem do sklepu po mleko"],
+  ["Jutro wolne. Translate this into English, please", "translate", "Jutro wolne.", "en"],
+  ["now in English", "translate", "Jutro wolne.", "en", "Jutro wolne."],
+  ["Write an email to my boss about a holiday", "other"],
 ];
 const resolved = resolveModel(process.env.TRANSLATE_MODEL?.trim() || "claude-code:haiku", "TRANSLATE_MODEL", process.env);
-if (!resolved.ok) throw new Error(resolved.reason);
+if (!resolved.ok) throw new Error(resolved.reason.en);
 const { model, spec } = resolved;
 const jobs = [...CASES, ...CASES];
 const total = jobs.length;

@@ -1,6 +1,7 @@
 import { applyChanges } from "../../shared/changes.ts";
 import { joinSegments, withOriginalSpacing } from "../../shared/segments.ts";
 import { MAX_SEGMENTS, type Change } from "../../shared/types.ts";
+import { say } from "./language.ts";
 import { isTextField, sameCharacters } from "./selection.ts";
 
 /** The selected part of one text node, with the whole text of the node at the time of the click. */
@@ -146,7 +147,7 @@ export function canReplace(anchor: Anchor): boolean {
 
 type Outcome = { replaced: true; undo?: () => boolean } | { replaced: false; problem: string };
 
-const CHANGED: Outcome = { replaced: false, problem: "Tekst się zmienił, uruchom ponownie." };
+const CHANGED: Outcome = { replaced: false, problem: say("Tekst się zmienił, uruchom ponownie.", "The text has changed. Run it again.") };
 
 /** Replaces only when the whole field or every text node is as it was when the anchor was saved. */
 export function replaceAnchor(anchor: Anchor, replacement: Replacement): Outcome {
@@ -163,7 +164,7 @@ function replaceInField(anchor: Extract<Anchor, { kind: "field" }>, text: string
   if (!element.isConnected || element.value !== value) return CHANGED;
   // Chrome's insertText would cut the text to maxlength without an error.
   if (element.maxLength >= 0 && value.length - (end - start) + text.length > element.maxLength) {
-    return { replaced: false, problem: `Tekst jest za długi dla tego pola (limit ${element.maxLength} znaków).` };
+    return { replaced: false, problem: say(`Tekst jest za długi dla tego pola (limit ${element.maxLength} znaków).`, `The text is too long for this field (limit: ${element.maxLength} characters).`) };
   }
   element.focus();
   element.setSelectionRange(start, end);
