@@ -152,7 +152,7 @@ export async function runLayout(
   const written = (layout: Layout) => (garden ? gardenText(layout.elements) : JSON.stringify(layout.elements));
   const ask = async (text: string): Promise<{ layout: Layout; usage: Usage }> => {
     if (garden) {
-      const { value, usage } = await call({ system: GARDEN_SYSTEM, prompt: text, schema: gardenAnswer, photo, signal });
+      const { value, usage } = await call({ system: GARDEN_SYSTEM, prompt: text, schema: gardenAnswer, images: photo && [{ data: photo, mediaType: "image/jpeg" }], signal });
       return { layout: toGarden(value, card, variant), usage };
     }
     const { value, usage } = await call({ system: SYSTEM, prompt: text, schema: layoutAnswer, signal });

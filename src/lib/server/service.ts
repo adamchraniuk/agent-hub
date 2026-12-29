@@ -6,7 +6,7 @@ import { fakeCall } from "@/testing/fakeModel";
 import { type Command, MEANING, readCommand } from "../agent/command";
 import { skilled } from "../agent/hubSkills";
 import { LayoutRefused, runLayout, suggestSkill } from "../agent/layout";
-import { type ModelCall, ModelUnavailable, resolveCall } from "../agent/model";
+import { DEFAULT_MODEL, type ModelCall, ModelUnavailable, resolveCall } from "../agent/model";
 import { readPlace } from "../agent/place";
 import { extractZoning, gardenZoning, zoningFromGeneralPlan } from "../agent/zoning";
 import { buildCard, withUser } from "../card";
@@ -96,7 +96,7 @@ export function patchProject(id: string, patch: ProjectPatch): Project {
   return project;
 }
 
-export const modelName = () => process.env.MODEL?.trim() ?? "";
+export const modelName = () => process.env.MODEL?.trim() || DEFAULT_MODEL;
 export const isFakeModel = () => modelName() === "fake:demo";
 
 export function modelStatus(): { ready: boolean; fake: boolean; name: string; message: string } {

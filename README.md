@@ -8,9 +8,11 @@ Demo plots, data sources with their traps, and the legal rules: [docs/data-and-r
 
 ```sh
 bun install
-cp .env.example .env      # set MODEL and the key of its provider
+cp .env.example .env      # choose a model, see below
 bun run dev               # http://127.0.0.1:3020
 ```
+
+`MODEL=claude-code:opus`, the default, uses the Claude Code login on this computer. It needs no key, counts towards the limits of your subscription, and is only for your own local work: an app that serves other people needs an API key. `anthropic:<model>`, `google:<model>`, `openai:<model>` and `xai:<model>` use the key of that provider. The setting comes from [agent-models](https://github.com/adamchraniuk/agent-models), which all the agents share.
 
 `MODEL=fake:demo` needs no key. It answers from saved files, only for the four demo parcels, and the app shows that it is a test model.
 
@@ -24,7 +26,7 @@ bun run eval:places       # real model: which place a message names, each twice
 bun run eval --model fake:demo   # dry run of the eval, no key and no report file
 ```
 
-`bun run eval --model claude-code:opus --runs 1` uses the Claude Code login on this computer instead of an API key. It counts towards the limits of your subscription, and the cost column shows $0. `MODEL=claude-code:opus` does the same in the app. Use it only for your own local work: an app that serves other people needs an API key.
+`bun run eval --model claude-code:opus --runs 1` uses the Claude Code login on this computer instead of an API key. It counts towards the limits of your subscription, and the cost column shows $0.
 
 The eval needs the key of every model in `evals/config.json`, or choose one with `--model google:gemini-4-neon`. The config also holds the prices, the number of runs and the cost limit. No new call starts above the limit.
 

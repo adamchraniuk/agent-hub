@@ -15,8 +15,7 @@
     "eval:places": "bun --no-env-file evals/places.ts"
   },
   "dependencies": {
-    "@ai-sdk/anthropic": "^4",
-    "@ai-sdk/google": "^4",
+    "agent-models": "github:adamchraniuk/agent-models#v0.1.0",
     "ai": "^7",
     "dejavu-fonts-ttf": "^2.37.3",
     "leaflet": "^1.9.4",

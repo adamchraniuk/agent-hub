@@ -6,7 +6,7 @@ import { editsSince } from "../edits";
 import { rectangle } from "../geo/polygon";
 import type { LayoutElement, ParcelCard } from "../types";
 import { describeTask, LayoutRefused, MAX_CORRECTIONS, runLayout, suggestSkill } from "./layout";
-import { type ModelCall, modelCall, ModelFailure, ProviderFailure, resolveModel } from "./model";
+import { type ModelCall, modelCall, ModelFailure, ProviderFailure, resolveCall } from "./model";
 
 let skills: Skill[];
 let skill: Skill;
@@ -158,7 +158,7 @@ describe("skill suggestion", () => {
 });
 
 test("model settings are explained when something is missing", () => {
-  expect(() => resolveModel("", {})).toThrow("MODEL");
-  expect(() => resolveModel("google:gemini-4-neon", {})).toThrow("GOOGLE_GENERATIVE_AI_API_KEY");
-  expect(() => resolveModel("other:x", {})).toThrow("other");
+  expect(() => resolveCall("", {})).toThrow("MODEL");
+  expect(() => resolveCall("google:gemini-4-neon", {})).toThrow("GOOGLE_GENERATIVE_AI_API_KEY");
+  expect(() => resolveCall("other:x", {})).toThrow("Nieznany dostawca");
 });
