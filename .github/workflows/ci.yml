@@ -28,3 +28,40 @@ jobs:
       - name: Northdesk sample conversations are up to date
         run: bun run build-pl-samples -- --check
         working-directory: apps/northdesk-sales-assistant
+
+  browser:
+    name: browser (${{ matrix.app }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { app: hub, browser: --only-shell }
+          - { app: pc-builder, browser: --only-shell }
+          - { app: parcel-analysis, browser: --only-shell }
+          # The headless shell cannot load extensions, so this one needs the full Chromium.
+          - { app: writing-assistant, browser: --no-shell }
+    env:
+      REDISMS_SYSTEM_BINARY: /usr/bin/redis-server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - if: matrix.app == 'hub'
+        run: sudo apt-get update && sudo apt-get install -y redis-server && sudo systemctl stop redis-server
+      - run: bun install --frozen-lockfile
+      - run: bunx playwright install --with-deps ${{ matrix.browser }} chromium
+        working-directory: apps/${{ matrix.app }}
+      - run: bun run --cwd apps/${{ matrix.app }} build
+      - run: bun run --cwd apps/${{ matrix.app }} e2e
+        env:
+          E2E_SCREENSHOTS: test-results
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-${{ matrix.app }}
+          path: apps/${{ matrix.app }}/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
