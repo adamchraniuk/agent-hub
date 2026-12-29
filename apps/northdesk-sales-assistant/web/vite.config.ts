@@ -4,7 +4,7 @@ import { defineConfig } from "vite";
 export default defineConfig({
   plugins: [vue()],
   server: {
-    // The login cookie belongs to the host 127.0.0.1, so the panel must open there; localhost still reaches it.
+    // The API accepts the panel only from this port, so another free port would break every save.
     host: "127.0.0.1",
     port: 5176,
     strictPort: true,

@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import type { AddressInfo } from "node:net";
 import { networkInterfaces } from "node:os";
 import { openApp } from "../testing/app.ts";
+import { networkGuard } from "./networkGuard.ts";
 import { ENV } from "./tokens.ts";
 
 const PANEL = "http://localhost:5176";
@@ -73,4 +74,14 @@ test("the address, hosts and page origins come from the environment", async () =
   expect(await status({ Host: "10.0.0.5" })).toBe(200);
   expect(await status({ Host: "localhost" })).toBe(403);
   expect(await status({ Host: "10.0.0.5", Origin: PANEL })).toBe(403);
+});
+
+test("the settings may be written with a port, capitals or a slash, and a wrong one stops the start", async () => {
+  const other = await openApp(new Map([[ENV, { ALLOWED_HOSTS: "API.Internal:443", ALLOWED_ORIGINS: "https://Panel.internal/" }]]));
+  const status = async (headers: Record<string, string>) => (await fetch(`${other.base}/config`, { headers })).status;
+  expect(await status({ Host: "api.internal", Origin: "https://panel.internal" })).toBe(200);
+  expect(await status({ Host: "API.INTERNAL" })).toBe(200);
+  expect(await status({ Host: "api.internal", Origin: "null" })).toBe(403);
+  for (const origin of ["panel.internal", "null", "file:///panel"]) expect(() => networkGuard({ ALLOWED_ORIGINS: origin })).toThrow("ALLOWED_ORIGINS");
+  expect(() => networkGuard({ ALLOWED_HOSTS: "https://api.internal" })).toThrow("ALLOWED_HOSTS");
 });
