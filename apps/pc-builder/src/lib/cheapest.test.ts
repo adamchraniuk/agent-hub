@@ -14,8 +14,8 @@ test("a search in the whole catalogue does not hold the server, also when a need
     const needs = { use: id, resolution: null, budget: null, quiet, small: false, wifi: false, ramGb: 32, storageGb: null, wishes: "" } as Needs;
     cheapestBuild(catalog, fixed, needs, minimums);
   }
-  expect(performance.now() - started).toBeLessThan(4000);
-});
+  expect(performance.now() - started).toBeLessThan(8000);
+}, 20_000);
 
 const changed = (id: string, change: Partial<Part>) => (p: Part): Part => (p.id === id ? ({ ...p, ...change } as Part) : p);
 

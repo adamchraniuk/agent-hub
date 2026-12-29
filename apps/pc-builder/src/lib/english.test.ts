@@ -129,6 +129,12 @@ test("errors, model messages and the description of the agent follow the choice"
 });
 
 test("an error inside a stream is in the language of the person", async () => {
-  const busy = await Promise.all([1, 2, 3].map(() => chat("en", "I want a computer for games, up to 20000 zł")));
-  expect(busy.flatMap((c) => c.errors)).toEqual(["The agent is already working. Wait until it is done."]);
+  const plain = fake.fakeCall;
+  const refused = Promise.withResolvers<void>();
+  const agent = spyOn(fake, "fakeCall").mockImplementation((async (request: Parameters<typeof plain>[0]) => { await refused.promise; return plain(request); }) as never);
+  try {
+    const chats = [1, 2, 3].map(() => chat("en", "I want a computer for games, up to 20000 zł"));
+    void Promise.race(chats).then(() => refused.resolve());
+    expect((await Promise.all(chats)).flatMap((c) => c.errors)).toEqual(["The agent is already working. Wait until it is done."]);
+  } finally { agent.mockRestore(); }
 });
