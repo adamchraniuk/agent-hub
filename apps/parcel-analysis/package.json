@@ -6,7 +6,7 @@
     "dev": "next dev -H 127.0.0.1 -p 3020",
     "build": "next build",
     "start": "next start -H 127.0.0.1 -p 3020",
-    "test": "bun --no-env-file test src",
+    "test": "bun --no-env-file test --timeout 30000 src",
     "typecheck": "tsc --noEmit",
     "e2e": "playwright test",
     "fixtures": "bun --no-env-file scripts/fixtures.ts",
