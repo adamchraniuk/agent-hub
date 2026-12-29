@@ -19,7 +19,7 @@ import { AGENT_IDS, agentNames, type AgentId, type HubMessage, type RunRecord, t
 import { threadOf } from "@/lib/stream/thread";
 
 const examplesIn = (say: Say) => [
-  say("Potrzebuję 30 ryz papieru A4", "I need 30 reams of A4 paper"), say("Komputer do gier w 1440p do 9000 zł", "A gaming PC for 1440p, up to 9000 zł"), say("Znajdź działkę: Białystok, Słonimska 1", "Find the plot: Białystok, Słonimska 1"),
+  say("Potrzebuję 30 ryz papieru A4", "I need 30 reams of A4 paper"), say("Komputer do gier w 1440p do 9000 zł", "A gaming PC for 1440p, up to 9000 zł"), say("Znajdź działkę: Szczecin, Jagiellońska 1", "Find the plot: Szczecin, Jagiellońska 1"),
   say("Przetłumacz na angielski: Spotkanie przełożone na piątek", "Translate into Polish: The meeting has been moved to Friday"), say("Zamów 10 ryz papieru i złóż komputer do biura do 5000 zł", "Order 10 reams of paper and build an office PC up to 5000 zł"),
 ];
 const decidedIn = (say: Say) => ({ rule: say("reguła", "rule"), model: "router", "rules-fallback": say("słowa kluczowe, router nie odpowiedział", "keywords, the router did not answer") });

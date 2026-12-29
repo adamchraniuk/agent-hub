@@ -12,7 +12,7 @@
   { "text": "Czym różnią się te warianty?", "layouts": true, "action": "question", "says": "taras" },
   { "text": "Ile kosztuje budowa takiego domu?", "layouts": true, "action": "question" },
   { "text": "Dzięki, wygląda dobrze", "layouts": true, "action": "show" },
-  { "text": "Pokaż działkę przy Słonimskiej 1 w Białymstoku", "layouts": true, "action": "find" },
+  { "text": "Pokaż działkę przy Jagiellońskiej 1 w Szczecinie", "layouts": true, "action": "find" },
   { "text": "Chcę wybrać inną działkę", "layouts": true, "action": "find" },
   { "text": "Zaprojektuj ogród na działce Zakopane, Krupówki 20", "layouts": false, "action": "find" },
   { "text": "Przesuń podjazd bliżej ulicy Lipowej", "layouts": true, "action": "revise" },
@@ -21,5 +21,5 @@
   { "text": "Design a garden here", "layouts": true, "action": "layout", "skill": "garden" },
   { "text": "Lay out a detached house with a terrace on the plot", "layouts": false, "action": "layout", "skill": "detached-house" },
   { "text": "What height does the plan allow?", "layouts": true, "action": "question", "says": "9" },
-  { "text": "Find the plot: Białystok, Słonimska 1", "layouts": true, "action": "find" }
+  { "text": "Find the plot: Szczecin, Jagiellońska 1", "layouts": true, "action": "find" }
 ]

@@ -119,7 +119,7 @@ function addressForms(words: string): string[] {
 const ENGLISH_START = /^(?:please\s+)?(?:(?:find|show|open)(?:\s+me)?\s+(?:(?:the|a|my)\s+)?(?:(?:plot|parcel|address)(?!\p{L}))?|(?:the\s+)?(?:plot|parcel|address)(?=\s*:|\s+(?:at|on|in)\s))\s*:?\s*(?:(?:at|on|in)\s+)?/iu;
 const ENGLISH_PLOT = /^(?:(?:the\s+)?(?:plot|parcel)\s+)?(?:(?:no|number)\.?\s+)?(\d+(?:\/\d+)?)[\s,]+(?:in\s+)?(?:the\s+)?(?:precinct|district)\s+([^,]+?)(?:(?:,\s*|\s+in\s+)(\p{L}[^,]*))?$/iu;
 const ENGLISH_PLOT_LAST = /^(?:(\p{L}[^,]*),\s*)?(?:precinct|district)\s+([^,]+?)[\s,]+(?:plot|parcel)\s+(?:(?:no|number)\.?\s+)?(\d+(?:\/\d+)?)$/iu;
-/** "Plot 137, district Bacieczki". The words in the register are Polish, but the words around them need not be. */
+/** "Plot 12, district Pogodno 5". The words in the register are Polish, but the words around them need not be. */
 export function englishPlot(text: string): Pick<PlaceQuery, "city" | "precinct" | "plot"> | null {
   const words = text.replace(ENGLISH_START, "");
   const first = ENGLISH_PLOT.exec(words);

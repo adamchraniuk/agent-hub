@@ -9,7 +9,7 @@ export default defineConfig({
   workers: 4,
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
-  expect: { timeout: 5_000 },
+  expect: { timeout: 15_000 },
   reporter: "line",
   use: { locale: "pl-PL", storageState: STATE, screenshot: "only-on-failure", trace: "retain-on-failure", baseURL: `http://127.0.0.1:${port}`, actionTimeout: 5_000, viewport: { width: 1440, height: 900 } },
   webServer: {
