@@ -179,7 +179,7 @@ async function cut(drawing: PlanDrawing, plot: Polygon, plotCrs: SurveyCrs, view
   const load = async ({ window, scale, width, height }: (typeof places)[number]) => {
     const source = sizes.find((s) => s.getWidth() / w >= scale * 0.99) ?? image;
     const [sw, sh] = [source.getWidth(), source.getHeight()];
-    const part = [Math.floor((window[0] / w) * sw), Math.floor((window[1] / h) * sh), Math.min(sw, Math.ceil((window[2] / w) * sw)), Math.min(sh, Math.ceil((window[3] / h) * sh))];
+    const part = [Math.floor((window[0] * sw) / w), Math.floor((window[1] * sh) / h), Math.min(sw, Math.ceil((window[2] * sw) / w)), Math.min(sh, Math.ceil((window[3] * sh) / h))];
     if ((part[2]! - part[0]!) * (part[3]! - part[1]!) > MAX_PIXELS) throw new Error(say("działka jest za duża, żeby odczytać rysunek jej planu", "the plot is too large to read the drawing of its plan"));
     const size = await checkTiles(source, part);
     if (!grouped.has(source)) readInGroups(file, source, size, signal);

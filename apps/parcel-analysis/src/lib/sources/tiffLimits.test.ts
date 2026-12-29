@@ -168,6 +168,21 @@ test("at each edge and corner of the sheet every pixel lies where the drawing ha
   }
 }, 30_000);
 
+test("a cut of the full drawing is copied and never stretched", async () => {
+  const size = 300;
+  const color = (x: number, y: number) => [x & 255, y & 255, ((x >> 8) << 4) | (y >> 8)];
+  const file = sheet({ width: size, height: size, tile: [size, size], packed: Uint8Array.from({ length: size * size * 3 }, (_, i) => color(Math.floor(i / 3) % size, Math.floor(i / 3 / size))[i % 3]!) });
+  for (const x of [240, 245, 251]) for (const y of [26, 45, 240]) {
+    const [west, south] = [8_500_000 + x, 5_900_000 + y];
+    const [one] = (await cut(file, 25, { at: [[[west, south], [west + 20, south], [west + 20, south + 20], [west, south + 20]]] }))!;
+    const [left, top] = [x - 25, Math.max(0, size - y - 45)];
+    const at = pixelsOf(one!.image, one!.width, one!.height);
+    let wrong = 0;
+    for (let py = 0; py < one!.height; py++) for (let px = 0; px < one!.width; px++) if (at(px, py).join() !== color(left + px, top + py).join()) wrong++;
+    expect([x, y, one!.box.minX - 8_500_000, wrong]).toEqual([x, y, left, 0]);
+  }
+});
+
 test("a tile shorter than it says shows nothing of the server's memory", async () => {
   const size: [number, number] = [304, 304];
   const files = [[8, deflateSync(new Uint8Array(10).fill(7))], [5, lzw(new Uint8Array(10).fill(7))]] as const;
