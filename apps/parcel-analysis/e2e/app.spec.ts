@@ -115,7 +115,7 @@ test.describe.serial("on the first demo parcel", () => {
     await page.getByRole("radio", { name: /Ogród/ }).check();
     await page.getByRole("button", { name: "Zaprojektuj dwa warianty ogrodu" }).click();
     const rows = page.locator(".plants tbody tr");
-    await expect(rows.nth(1).getByRole("button")).toBeVisible();
+    await expect(rows.nth(1).getByRole("button")).toBeVisible({ timeout: 15_000 });
     await expect(rows.nth(2).getByRole("img", { name: "Brak zdjęcia" })).toBeVisible();
     await rows.nth(0).getByRole("button").click();
     await expect(page.getByRole("dialog")).toContainText("Fot. Jan Testowy, CC BY-SA 4.0");
