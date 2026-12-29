@@ -54,13 +54,35 @@ test("a budget that is too small shows the cheapest build, and a higher amount c
   expect((await say("dobrze, 20000 zł", short.data)).data.proposals).toHaveLength(2);
 });
 
+test("code adds a difference to the budget, and the model only copies it", async () => {
+  const read = async (answer: object, budget: number | null = 9000) => (await readCommand((async () => ({ action: "change", budget: null, budgetChange: null, build: null, answer: null, ...answer })) as never, { shown: "", builds: [], budget }, "x")).budget;
+  expect([await read({ budgetChange: 1000 }), await read({ budgetChange: -500 }), await read({ budget: 8000 }), await read({}), await read({ budgetChange: 1000 }, null)]).toEqual([10_000, 8500, 8000, null, null]);
+  expect(await read({ budget: 1000, budgetChange: 1000 })).toBe(10_000);
+  const { data } = await say("Komputer do gier do 20000 zł");
+  expect((await say("Daj 1000 zł więcej", data)).data.needs.budget).toBe(21_000);
+  expect((await say("1500 zł mniej", data)).data.needs.budget).toBe(18_500);
+  const short = await say("Komputer do gier do 2000 zł");
+  expect((await say("18000 zł więcej", short.data)).data.needs.budget).toBe(20_000);
+});
+
+test("a budget outside the limits is refused in words, and nothing is built with another amount", async () => {
+  const first = await say("Komputer do gier do 300 zł");
+  expect([first.text, first.data.needs.budget, first.data.cards]).toEqual([expect.stringMatching(/od 500 zł do 100.000 zł.*300 zł/), null, []]);
+  const built = await say("20000 zł", first.data);
+  expect([built.data.needs.budget, built.data.question, built.data.proposals!.length]).toEqual([20_000, null, 2]);
+  const changed = await say("Budżet 300 zł", built.data);
+  expect([changed.data, changed.text]).toEqual([undefined as never, expect.stringContaining("od 500 zł")]);
+  const other = await say("Nowy komputer do biura do 200000 zł", built.data);
+  expect([other.data.needs, other.text]).toEqual([expect.objectContaining({ use: "office", budget: null }), expect.stringContaining("od 500 zł")]);
+});
+
 test("data in another shape is refused", async () => {
   expect((await post({ text: "x", last: { needs: {} } })).status).toBe(400);
   expect((await post({ text: "", last: null })).status).toBe(400);
 });
 
 test("an answer with a number that is not on the screen is not shown", async () => {
-  const ask = (answer: string) => readCommand((async () => ({ action: "question", budget: null, build: "x", answer })) as never, { shown: "Karta: 1 234,50 zł, 12 GB", builds: ["A"] }, "ile?");
+  const ask = (answer: string) => readCommand((async () => ({ action: "question", budget: null, budgetChange: null, build: "x", answer })) as never, { shown: "Karta: 1 234,50 zł, 12 GB", builds: ["A"], budget: null }, "ile?");
   expect((await ask("Karta kosztuje 1234,50 zł.")).answer).toBe("Karta kosztuje 1234,50 zł.");
   expect(await ask("Zagrasz w 144 klatkach.")).toMatchObject({ build: null, answer: null });
 });

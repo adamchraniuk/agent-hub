@@ -14,29 +14,14 @@ import { withMyPrices } from "../catalog";
 import { type Quality, qualitySchema } from "../quality";
 import { loadSkills, type Skill } from "../skills";
 import { type Build, type Fixed, type MyPrices, type Needs, type Part, partSchema, type PriceInfo, priceInfoSchema } from "../types";
-import { Busy } from "./respond";
+import { cachedFile } from "./fileCache";
+import { gated } from "./places";
 
-let parts: Promise<Part[]> | undefined;
-const json = async (file: string): Promise<unknown> => JSON.parse(await readFile(join(process.cwd(), "catalog", file), "utf8"));
-export const loadCatalog = () => (parts ??= json("parts.json").then((data) => z.array(partSchema).parse(data)));
+const inCatalog = (file: string) => join(process.cwd(), "catalog", file);
+export const loadCatalog = cachedFile(inCatalog("parts.json"), (text) => z.array(partSchema).parse(JSON.parse(text)));
+const loadPrices = cachedFile(inCatalog("prices.json"), (text) => priceInfoSchema.parse(JSON.parse(text)));
 
 const spec = () => process.env.MODEL?.trim() || DEFAULT_MODEL;
-const MAX_CALLS = 2;
-let calls = 0;
-const waiting: (() => void)[] = [];
-/** Every call uses the owner's limit or money, so at most two run at a time and the rest wait. */
-export const gated = (call: ModelCall): ModelCall => async (input) => {
-  if (calls >= MAX_CALLS) await new Promise<void>((go) => waiting.push(go));
-  else calls++;
-  try {
-    input.signal?.throwIfAborted();
-    return await call(input);
-  } finally {
-    const next = waiting.shift();
-    if (next) next();
-    else calls--;
-  }
-};
 const model = (): ModelCall => gated(spec() === "fake:demo" ? fakeCall : resolveCall(spec(), process.env));
 
 export interface AppState {
@@ -56,40 +41,27 @@ export async function appState(): Promise<Omit<AppState, "account">> {
     message = error instanceof ModelUnavailable ? error.message : say("Model jest niedostępny.", "The model is not available.");
   }
   const quality = await readFile(join(process.cwd(), "evals", "results.json"), "utf8").then((text) => qualitySchema.parse(JSON.parse(text)), () => null);
-  return { quality, catalog: await loadCatalog(), prices: priceInfoSchema.parse(await json("prices.json")), skills: await loadSkills(), model: { ready: !message, fake: spec() === "fake:demo", name: message ? "" : spec(), message } };
-}
-
-let running = 0;
-const MAX_RUNNING = 2;
-/** A loop in a browser tab must not queue up many requests. */
-async function limited<T>(work: () => Promise<T>): Promise<T> {
-  if (running >= MAX_RUNNING) throw new Busy(say("Agent już pracuje. Poczekaj, aż skończy.", "The agent is already working. Wait until it is done."));
-  running++;
-  try {
-    return await work();
-  } finally {
-    running--;
-  }
+  return { quality, catalog: await loadCatalog(), prices: await loadPrices(), skills: await loadSkills(), model: { ready: !message, fake: spec() === "fake:demo", name: message ? "" : spec(), message } };
 }
 
 export type Traced<T> = T & { trace: Step[] };
 
-export const understand = async (text: string, signal?: AbortSignal, live?: Note): Promise<Traced<ReadNeeds>> => limited(async () => {
+export const understand = async (text: string, signal?: AbortSignal, live?: Note, budget: number | null = null): Promise<Traced<ReadNeeds>> => {
   const { trace, note } = recorder(live);
   note({ title: say("Opis trafia na serwer", "The description goes to the server"), detail: say("Strażnik wpuszcza tylko żądania z tego komputera.", "The guard lets in only requests from this computer."), path: ["user", "screen", "guard", "api-needs"], ms: null });
   const started = performance.now();
-  const read = await readNeeds(model(), await loadCatalog(), text, signal);
+  const read = await readNeeds(model(), await loadCatalog(), text, signal, budget);
   note({ title: say("Model odczytuje potrzeby", "The model reads the needs"), detail: say(`Zwraca pola formularza. Rozpoznane części, które już masz: ${Object.keys(read.owned).length}.`, `It returns the fields of the form. Parts found that you already have: ${Object.keys(read.owned).length}.`), path: ["api-needs", "readNeeds", "queue", "model", "queue", "readNeeds"], ms: Math.round(performance.now() - started) });
   note({ title: say("Pola wracają na ekran", "The fields come back to the screen"), detail: say("Możesz je poprawić, zanim ruszy dobór.", "You can correct them before the parts are chosen."), path: ["readNeeds", "api-needs", "guard", "screen", "tab"], ms: null });
   return { ...read, trace };
-});
+};
 
-export const command = (state: ChatFacts, text: string, signal?: AbortSignal, live?: Note): Promise<Command> => limited(async () => {
+export const command = async (state: ChatFacts, text: string, signal?: AbortSignal, live?: Note): Promise<Command> => {
   const started = performance.now();
   const read = await readCommand(skilled(model()), state, text, signal);
   live?.({ title: say("Model rozumie polecenie", "The model understands the request"), detail: inSpoken(MEANING[read.action]), path: ["hub", "guard", "api-agent", "readCommand", "queue", "model", "queue", "readCommand", "api-agent"], ms: Math.round(performance.now() - started) });
   return read;
-});
+};
 
 const inputFor = async (needs: Needs, fixed: Fixed, mine: MyPrices): Promise<Pick<BuildInput, "catalog" | "needs" | "fixed" | "skill">> => ({
   catalog: withMyPrices(await loadCatalog(), mine), needs, fixed, skill: (await loadSkills()).find((s) => s.id === needs.use)!,
@@ -112,7 +84,7 @@ function begin(route: string, input: Prepared, mine: MyPrices, note: Note): Shor
 const shown = (route: string): Step => ({ title: say("Zestawy wracają na ekran", "The builds come back to the screen"), detail: say("Ekran jeszcze raz sprawdza je tymi samymi regułami, także po każdej Twojej zmianie.", "The screen checks them again with the same rules, also after each change you make."), path: ["propose", route, "guard", "screen", "tab"], ms: null });
 
 /** `language` is that of the person's own words, for the reasons and the summary. */
-export const propose = (needs: Needs, fixed: Fixed, mine: MyPrices, signal?: AbortSignal, live?: Note, language?: Language): Promise<Proposals> => limited(async () => {
+export const propose = async (needs: Needs, fixed: Fixed, mine: MyPrices, signal?: AbortSignal, live?: Note, language?: Language): Promise<Proposals> => {
   const call = skilled(model());
   const input = await inputFor(needs, fixed, mine);
   const { trace, note } = recorder(live);
@@ -123,9 +95,9 @@ export const propose = (needs: Needs, fixed: Fixed, mine: MyPrices, signal?: Abo
   if (!proposals.length) throw (runs[0] as PromiseRejectedResult).reason;
   note(shown("api-builds"));
   return { proposals, lost: VARIANTS.filter((_, i) => runs[i]!.status === "rejected").map((v) => v.name), trace };
-});
+};
 
-export const revise = (needs: Needs, fixed: Fixed, mine: MyPrices, current: Build, name: string, request: string, signal?: AbortSignal, live?: Note, language?: Language): Promise<Proposals> => limited(async () => {
+export const revise = async (needs: Needs, fixed: Fixed, mine: MyPrices, current: Build, name: string, request: string, signal?: AbortSignal, live?: Note, language?: Language): Promise<Proposals> => {
   const call = skilled(model());
   const input = await inputFor(needs, fixed, mine);
   const { trace, note } = recorder(live);
@@ -135,4 +107,4 @@ export const revise = (needs: Needs, fixed: Fixed, mine: MyPrices, current: Buil
   const proposals = [await proposeBuild(call, { ...input, variant, current, request, language, signal, note })];
   note(shown("api-revise"));
   return { proposals, lost: [], trace };
-});
+};

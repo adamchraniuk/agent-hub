@@ -61,9 +61,11 @@ export type Build = z.infer<typeof buildSchema>;
 export const fixedSchema = z.partialRecord(z.enum(KINDS), slotSchema.nullable());
 export type Fixed = z.infer<typeof fixedSchema>;
 
+export const BUDGET = { min: 500, max: 100_000 } as const;
+
 export const needsSchema = z.strictObject({
   use: z.enum(USES),
-  budget: z.number().int().min(500).max(100_000).nullable(),
+  budget: z.number().int().min(BUDGET.min).max(BUDGET.max).nullable(),
   resolution: z.enum(RESOLUTIONS).nullable(),
   quiet: z.boolean(),
   small: z.boolean(),

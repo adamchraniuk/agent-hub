@@ -4,6 +4,8 @@
   { "text": "W tym drugim zamień dysk na 2 TB", "action": "change", "build": "Cichy i z zapasem" },
   { "text": "Budżet jednak do 8 tys.", "action": "change", "budget": 8000 },
   { "text": "Mogę dołożyć 1000 zł, wykorzystaj to na procesor", "action": "change", "budget": 10000 },
+  { "text": "Zejdź z ceną o 500 zł", "action": "change", "budget": 8500 },
+  { "text": "You can spend 1500 zł more", "action": "change", "budget": 10500 },
   { "text": "Karta może kosztować najwyżej 3000 zł", "action": "change", "budget": null },
   { "text": "Za dużo świateł, wolałbym coś skromniejszego", "action": "change" },
   { "text": "Zacznijmy od nowa: komputer do biura do 4000 zł", "action": "new", "budget": 4000 },

@@ -47,7 +47,7 @@ The subscription option is for your own local use and counts towards your plan's
 
 ## Prices and specifications
 
-- **The prices in this repository are samples:** rounded, and not kept up to date. `bun run prices` replaces them on your computer with estimates for the latest week: typical prices in US shops, converted at the National Bank of Poland rate with Polish VAT added. A Polish shop can charge a different price.
+- **The prices in this repository are samples:** rounded, and not kept up to date. `bun run prices` replaces them on your computer with estimates for the latest week: typical prices in US shops, converted at the National Bank of Poland rate with Polish VAT added. A running app picks them up without a restart. A Polish shop can charge a different price.
 - **Prices from Polish shops** you add yourself: each part has a link to a Ceneo search and a field for the price you found. Your prices replace the estimates in the sum, the budget and the next proposals. The app itself reads nothing from shops.
 - **Cooler prices** were read by hand from Polish shops and are not refreshed.
 - **Specifications** were read from manufacturers' pages, or from a shop listing when the manufacturer's page could not be read. Each part links to its source. A value that was not found is left empty. Check the important ones before you buy. Where sources disagree, the lower value is used.
@@ -75,7 +75,11 @@ Screens, errors, checks and steps are in Polish or English, as the person chose 
 - `GET /api/agent`: name, model state, the graph of the architecture page and a recorded run.
 - `POST /api/agent/chat` with `{ text, last, selected, skills }`: one answer as an AI SDK UI message stream. `data-step` parts come while the work goes on, `data-pcBuilds` holds ready cards, and `last` is that same data sent back with the next message, because this app saves nothing.
 
-A model reads what the next message means: a change, a new computer or a question. An answer with a number that is not on the cards is not shown.
+A model reads what the next message means: a change, a new computer or a question. An answer with a number that is not on the cards is not shown. From "1000 zł more" the model takes only the difference, and code adds it to the budget. A budget outside 500 to 100,000 zł is refused in words, never changed quietly.
+
+## Many people at once
+
+At most two model calls run at a time, and the others wait. One person has one piece of work at a time, and a whole chat turn counts as one; a second request gets "The agent is already working". At most ten people are served or wait, and the next one hears that the queue is full. Whoever leaves gives the place back, also while waiting.
 
 ## Test
 
@@ -84,7 +88,7 @@ bun run test                       # unit tests, no model
 bun run typecheck
 bun run build && bun run e2e       # browser tests, built-in test model
 bun run eval                       # real model, uses your limit; writes evals/results.md
-bun run eval:commands              # real model: what 21 chat messages mean, each twice
+bun run eval:commands              # real model: what 23 chat messages mean, each twice
 ```
 
 ## License

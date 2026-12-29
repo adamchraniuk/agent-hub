@@ -6,9 +6,11 @@ import { z } from "zod";
 import { unsure } from "../agent/command";
 import { hubSkills, withHubSkills } from "../agent/hubSkills";
 import { ModelFailure } from "../agent/model";
+import { budgetProblem } from "../budget";
 import { buildKey, buildName } from "../buildNames";
 import { type Note, type Step, throughHub } from "../flow/trace";
 import { zl } from "../rules";
+import { forPerson } from "../server/places";
 import { shownError } from "../server/respond";
 import { command, loadCatalog, type Proposals, propose, revise, understand } from "../server/service";
 import { loadSkills } from "../skills";
@@ -31,10 +33,10 @@ export type ChatMessage = UIMessage<never, { status: { text: string }; step: Ste
 type Chunk = InferUIMessageChunk<ChatMessage>;
 
 /** One answer in a chat: what is being done, the cards and the text. */
-export function chatTurn({ text, last, selected, skills: fromHub }: z.infer<typeof chatRequest>, signal: AbortSignal): ReadableStream<Chunk> {
+export function chatTurn({ text, last, selected, skills: fromHub }: z.infer<typeof chatRequest>, signal: AbortSignal, person: string): ReadableStream<Chunk> {
   return createUIMessageStream<ChatMessage>({
     onError: shownError,
-    execute: ({ writer }) => withHubSkills(fromHub, async () => {
+    execute: ({ writer }) => withHubSkills(fromHub, () => forPerson(person, async () => {
       const [catalog, skills] = [await loadCatalog(), await loadSkills()];
       const status = (words: string) => writer.write({ type: "data-status", data: { text: words }, transient: true });
       const live: Note = (step) => writer.write({ type: "data-step", data: throughHub(step), transient: true });
@@ -63,13 +65,13 @@ export function chatTurn({ text, last, selected, skills: fromHub }: z.infer<type
 
       const chosen = called(selected ?? last?.chosen) ?? last?.proposals?.[0];
       let words = text;
-      let amount: number | null = null;
+      let budget: number | null = null;
       if (last) {
         status(say("Sprawdzam, czego dotyczy wiadomość.", "Checking what the message is about."));
         const names = last.proposals?.map((p) => buildName(p.name)) ?? [];
-        const asked = await command({ shown: inWords(withCards(catalog, skills, last), chosen && buildName(chosen.name)), builds: names }, text, signal, live);
+        const asked = await command({ shown: inWords(withCards(catalog, skills, last), chosen && buildName(chosen.name)), builds: names, budget: last.needs.budget }, text, signal, live);
         if (asked.action === "question") return tell(() => asked.answer ?? unsure());
-        amount = asked.budget;
+        budget = asked.budget;
 
         const target = called(asked.build) ?? chosen;
         if (asked.action === "choose" && target && last.proposals) {
@@ -77,8 +79,10 @@ export function chatTurn({ text, last, selected, skills: fromHub }: z.infer<type
           return tell(() => `${say("Wybrany", "Chosen")}: ${only(data, target.name)}. ${say("Zmiany będą dotyczyć tego zestawu. Zakupów nie robię, lista części jest na karcie.", "Changes will apply to this build. I do not buy anything, the list of parts is on the card.")}`);
         }
         if (asked.action === "change" && target) {
+          const problem = inLanguage(language, () => (budget === null ? null : budgetProblem(budget)));
+          if (problem) return tell(() => problem);
           status(say(`Poprawiam zestaw „${target.name}”. To trwa zwykle od 20 do 90 sekund.`, `Correcting the build “${buildName(target.name)}”. This usually takes 20 to 90 seconds.`));
-          const needs = { ...last.needs, ...(amount !== null && { budget: amount }) };
+          const needs = { ...last.needs, ...(budget !== null && { budget }) };
           const answer = await revise(needs, last.fixed, {}, target.build, target.name, text.slice(0, MAX_REQUEST), signal, live, language);
           if ("shortage" in answer) return tooLittle({ ...last, needs }, answer);
           const changed = answer.proposals[0];
@@ -88,12 +92,15 @@ export function chatTurn({ text, last, selected, skills: fromHub }: z.infer<type
           return tell(() => `${same ? say("Agent nie zmienił żadnej części.", "The agent changed no part.") : say("Zmieniłem jeden zestaw.", "I changed one build.")} ${only(data, target.name)}. ${changed.summary}`);
         }
         // After a missing budget or one that was too small, the new message completes the earlier description.
-        if (asked.action === "change" || asked.action === "choose") words = `${last.text}\n${text}`.slice(-MAX_TEXT);
+        if (asked.action === "change" || asked.action === "choose") {
+          words = `${last.text}\n${text}`.slice(-MAX_TEXT);
+          budget ??= last.needs.budget;
+        }
       }
 
       status(say("Odczytuję, czego potrzebujesz.", "Reading what you need."));
-      const read = await understand(words.slice(-MAX_TEXT), signal, live);
-      const needs = { ...read.needs, ...(amount !== null && { budget: amount }) };
+      const read = await understand(words.slice(-MAX_TEXT), signal, live, budget);
+      const { needs } = read;
       const known: ChatState = { text: words, needs, fixed: read.owned, lost: [], question: read.question };
       if (needs.budget === null) {
         const question = read.question ?? inLanguage(language, () => say("Ile możesz wydać?", "How much can you spend?"));
@@ -105,6 +112,6 @@ export function chatTurn({ text, last, selected, skills: fromHub }: z.infer<type
       if ("shortage" in answer) return tooLittle(known, answer);
       const data = show({ ...known, proposals: answer.proposals.map((p) => ({ ...p, reasons: p.reasons as Record<string, string> })), lost: answer.lost });
       tell(() => `${say("Gotowe", "Done")}. ${totals(data)}. ${say("Wybierz zestaw na karcie i napisz, co w nim zmienić.", "Choose a build on the card and write what to change in it.")}${answer.lost.length ? ` ${say("Nie powstał", "Not made")}: ${answer.lost.map(buildName).join(", ")}.` : ""}`);
-    }),
+    })),
   });
 }

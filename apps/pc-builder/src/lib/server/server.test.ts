@@ -7,7 +7,7 @@ import { NextRequest } from "next/server";
 import { allowed, proxy } from "@/proxy";
 import { ProviderFailure } from "../agent/model";
 import { readBody, respond } from "./respond";
-import { gated } from "./service";
+import { gated } from "./places";
 
 const holder = globalThis as Record<string, unknown>;
 const post = (body: string, type = "application/json") => new Request("http://127.0.0.1/api", { method: "POST", headers: { "content-type": type }, body });
