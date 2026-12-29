@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
-import { AUDIENCE, SESSION_COOKIE } from "./auth";
+import { AUDIENCE, SESSION_COOKIE, TOKEN_KIND } from "./auth";
 import type { Identity, Role } from "./identity";
 
 export type TestPerson = Partial<Identity> & { role: Role };
@@ -15,7 +15,7 @@ export async function startTestAuth(options: { port?: number; serviceKey?: strin
   let origin = "";
 
   const sign = ({ id, role, name, guests, viaHub }: Identity, expires = "5m") =>
-    new SignJWT({ role, name, guests, ...(viaHub && { via: "hub" }) }).setProtectedHeader({ alg: "EdDSA", kid: "test" }).setSubject(id).setIssuer(origin).setAudience(AUDIENCE).setIssuedAt().setExpirationTime(expires).sign(privateKey);
+    new SignJWT({ kind: TOKEN_KIND, role, name, guests, ...(viaHub && { via: "hub" }) }).setProtectedHeader({ alg: "EdDSA", kid: "test" }).setSubject(id).setIssuer(origin).setAudience(AUDIENCE).setIssuedAt().setExpirationTime(expires).sign(privateKey);
 
   const server = createServer((request, response) => {
     void (async () => {
@@ -52,6 +52,8 @@ export async function startTestAuth(options: { port?: number; serviceKey?: strin
   return {
     url: origin,
     signIn,
+    /** Ends all sessions of a person, as blocking the account does. */
+    block(id: string) { for (const [session, person] of sessions) if (person.id === id) sessions.delete(session); },
     sign,
     /** The paths that the apps have asked for. */
     asked,

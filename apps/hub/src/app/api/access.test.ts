@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, jest, spyOn, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -100,6 +100,7 @@ test("a person sees only their own conversations, runs and skills", async () => 
   expect(await read("ola", "GET runs", { query: "?conversation=c-ola" })).toHaveLength(1);
   expect((await call("jan", "GET runs", { query: "?conversation=c-ola" })).status).toBe(404);
   expect((await call("ola", "GET runs", { query: "?fix=1" })).status).toBe(403);
+  for (const query of ["?conversation=c-ola&fix=1", "?conversation=c-ola&fix"]) expect((await call("ola", "GET runs", { query })).status).toBe(403);
   expect(await read("ola", "GET skills")).toHaveLength(1);
   expect(await read("jan", "GET skills")).toEqual([]);
   expect((await call("jan", "GET skills/[id]")).status).toBe(404);
@@ -129,4 +130,49 @@ test("pages lead a visitor to a session, and away from what is not for them", as
   }
   expect(await go("admin", "/skills", "localhost:3040")).toBe("http://127.0.0.1:3040/skills");
   expect(await go("admin", "/", "evil.example")).toBe(403);
+});
+
+test("a conversation that is open on a page closes when its owner is blocked", async () => {
+  people.zofia = login.signIn({ role: "user", id: "zofia" });
+  store().ask({ id: "r-z", conversationId: "c-z", messageId: "a", agentId: "northdesk", route: null, status: "ok", startedAt: "2026-12-29T10:00:00Z", ms: 1, steps: [], request: "x" }, { id: "q", role: "user", parts: [{ type: "text", text: "x" }] }, "x", "zofia");
+  const shared = globalThis as { hubTasks?: unknown };
+  const real = shared.hubTasks;
+  shared.hubTasks = {
+    async *watch(_: string, closed: AbortSignal) {
+      yield { type: "state", messages: [], tasks: [] };
+      await new Promise((done) => closed.addEventListener("abort", done, { once: true }));
+    },
+  };
+  jest.useFakeTimers();
+  try {
+    const reader = (await call("zofia", "GET conversations/[id]/events", { id: "c-z" })).body!.getReader();
+    expect((await reader.read()).done).toBe(false);
+    let closed = false;
+    const end = reader.read().then(({ done }) => { closed = done; });
+    const pass = async () => {
+      jest.advanceTimersByTime(31_000);
+      for (let i = 0; i < 200 && !closed; i++) await new Promise((done) => setImmediate(done));
+    };
+    await pass();
+    expect(closed).toBe(false);
+    login.block("zofia");
+    await pass();
+    expect(closed).toBe(true);
+    await end;
+  } finally {
+    jest.useRealTimers();
+    shared.hubTasks = real;
+  }
+});
+
+test("a failure of the login does not show the files of this computer", async () => {
+  const shared = globalThis as { hubAuth?: unknown };
+  const real = shared.hubAuth;
+  const logged = spyOn(console, "error").mockImplementation(() => {});
+  shared.hubAuth = { actFor: async () => { throw new Error("ENOENT: /Users/someone/service.key"); } };
+  const { actingFor } = await import("../../lib/access");
+  await expect(actingFor("ola")).rejects.toThrow(/^Logowanie teraz nie działa\.$/);
+  shared.hubAuth = real;
+  logged.mockRestore();
+  await expect(actingFor("nobody-like-this")).rejects.toThrow("Tego konta już nie ma");
 });

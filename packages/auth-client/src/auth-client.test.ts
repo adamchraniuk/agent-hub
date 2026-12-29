@@ -8,7 +8,7 @@ afterAll(() => service.stop());
 const auth = (serviceKey?: () => string) => createAuth({ url: service.url, serviceKey });
 
 test("a session says who it is, and is asked about once", async () => {
-  const headers = new Headers({ ...service.signIn({ role: "user", id: "u1", guests: ["g1"] }), origin: "http://127.0.0.1:3040" });
+  const headers = new Headers({ ...service.signIn({ role: "user", id: "u1", guests: ["g1"] }), origin: "http://127.0.0.1:3040", host: "127.0.0.1:3040" });
   const client = auth();
   service.asked.length = 0;
   expect(await client.identify(headers)).toEqual({ id: "u1", role: "user", name: "user", guests: ["g1"], viaHub: false });
@@ -16,22 +16,24 @@ test("a session says who it is, and is asked about once", async () => {
   expect(service.asked.filter((path) => path === "/api/identity/token")).toHaveLength(1);
 });
 
-test("nobody without a session, with an unknown one, or from a page of another host", async () => {
+test("nobody without a session, with an unknown one, or from a page of another address", async () => {
   const session = service.signIn({ role: "admin" });
   expect(await auth().identify(new Headers())).toBeNull();
   expect(await auth().identify(new Headers({ cookie: "agent-hub.session_token=made-up" }))).toBeNull();
-  for (const origin of ["https://evil.example", "http://localhost:3040", "null"]) expect(await auth().identify(new Headers({ ...session, origin }))).toBeNull();
+  for (const origin of ["https://evil.example", "http://localhost:3040", "http://127.0.0.1:5176", "http://127.0.0.1", "null"]) expect(await auth().identify(new Headers({ ...session, origin, host: "127.0.0.1:3040" }))).toBeNull();
+  const panel = createAuth({ url: service.url, origins: ["http://127.0.0.1:5176"] });
+  expect((await panel.identify(new Headers({ ...session, origin: "http://127.0.0.1:5176", host: "127.0.0.1:3006" })))?.role).toBe("admin");
 });
 
-test("a token of another service, for another audience, expired or changed is not accepted", async () => {
-  const person = { id: "a", role: "admin" as const, name: "a", guests: [], viaHub: false };
+test("a token of another service, for another audience, expired, changed or not from the hub is not accepted", async () => {
+  const person = { id: "a", role: "admin" as const, name: "a", guests: [], viaHub: true };
   const other = await startTestAuth();
   const good = await service.sign(person);
   const [head, , signature] = good.split(".");
-  const forged = `${head}.${btoa(JSON.stringify({ sub: "x", role: "admin", iss: service.url, aud: "agent-hub" })).replaceAll("=", "")}.${signature}`;
+  const forged = `${head}.${btoa(JSON.stringify({ kind: "identity", via: "hub", sub: "x", role: "admin", iss: service.url, aud: "agent-hub" })).replaceAll("=", "")}.${signature}`;
   const read = (token: string) => auth().identify(new Headers({ authorization: `Bearer ${token}` }));
   expect((await read(good))?.role).toBe("admin");
-  for (const token of [await other.sign(person), await service.sign(person, "-1m"), forged, "nonsense"]) expect(await read(token)).toBeNull();
+  for (const token of [await other.sign(person), await service.sign(person, "-1m"), await service.sign({ ...person, viaHub: false }), forged, "nonsense"]) expect(await read(token)).toBeNull();
   await other.stop();
 });
 

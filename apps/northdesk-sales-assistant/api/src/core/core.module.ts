@@ -6,6 +6,7 @@ import { resolveModel } from "../llm.ts";
 import { ConfigController } from "./config.controller.ts";
 import { ErrorFilter } from "./error.filter.ts";
 import { MeController } from "./me.controller.ts";
+import { panelOrigins } from "./networkGuard.ts";
 import { AUTH, CHAT_MODEL, CLOCK, ENV, type Env } from "./tokens.ts";
 import { validationPipe } from "./validation.ts";
 
@@ -17,7 +18,7 @@ import { validationPipe } from "./validation.ts";
     { provide: ENV, useValue: process.env },
     { provide: CLOCK, useValue: () => new Date() },
     { provide: CHAT_MODEL, useFactory: (env: Env) => resolveModel(env.CHAT_MODEL, "CHAT_MODEL", env), inject: [ENV] },
-    { provide: AUTH, useFactory: (env: Env) => createAuth({ url: env.AUTH_URL }), inject: [ENV] },
+    { provide: AUTH, useFactory: (env: Env) => createAuth({ url: env.AUTH_URL, origins: panelOrigins(env) }), inject: [ENV] },
     { provide: APP_GUARD, useFactory: (auth: Auth) => new AccessGuard(auth), inject: [AUTH] },
     { provide: APP_PIPE, useValue: validationPipe },
     { provide: APP_FILTER, useClass: ErrorFilter },

@@ -4,6 +4,8 @@ import { allows, type Identity, isRole, mayUseAgent, type Role } from "./identit
 export const DEFAULT_AUTH_URL = "http://127.0.0.1:3050";
 /** Who the tokens are for: every part of the system. */
 export const AUDIENCE = "agent-hub";
+/** Only the login's own tokens say this. Better Auth can sign others with the same key, where a guest looks like a user. */
+export const TOKEN_KIND = "identity";
 export const SESSION_COOKIE = "agent-hub.session_token";
 /** A change of role or a sign-out reaches every app after this time at the latest. */
 const REMEMBER_MS = 30_000;
@@ -43,11 +45,13 @@ export interface AuthOptions {
   url?: string;
   /** Lets the hub act for a person whose page may be closed. Only the hub has it. */
   serviceKey?: () => string;
+  /** Full addresses of other pages that may use a session here, such as a panel with a server of its own. */
+  origins?: string[];
 }
 
 export type Auth = ReturnType<typeof createAuth>;
 
-export function createAuth({ url = DEFAULT_AUTH_URL, serviceKey }: AuthOptions = {}) {
+export function createAuth({ url = DEFAULT_AUTH_URL, serviceKey, origins = [] }: AuthOptions = {}) {
   const base = new URL(url);
   // Better Auth adds the prefix to a cookie that only HTTPS may carry.
   const cookieName = base.protocol === "https:" ? `__Secure-${SESSION_COOKIE}` : SESSION_COOKIE;
@@ -57,7 +61,7 @@ export function createAuth({ url = DEFAULT_AUTH_URL, serviceKey }: AuthOptions =
   async function verify(token: string): Promise<Identity | null> {
     try {
       const { payload } = await jwtVerify(token, keys, { issuer: base.origin, audience: AUDIENCE });
-      if (!payload.sub || !isRole(payload.role)) return null;
+      if (payload.kind !== TOKEN_KIND || !payload.sub || !isRole(payload.role)) return null;
       return { id: payload.sub, role: payload.role, name: String(payload.name ?? ""), guests: Array.isArray(payload.guests) ? payload.guests.map(String) : [], viaHub: payload.via === "hub" };
     } catch (cause) {
       if (cause instanceof errors.JWKSTimeout || !(cause instanceof errors.JOSEError)) throw new AuthUnavailable({ cause });
@@ -90,10 +94,11 @@ export function createAuth({ url = DEFAULT_AUTH_URL, serviceKey }: AuthOptions =
     return identity;
   }
 
-  /** The browser sends the cookie to every port of this host, so a page from another host must not use it. */
-  const foreign = (origin: string | null) => {
-    if (!origin) return false;
-    return !URL.canParse(origin) || new URL(origin).hostname !== base.hostname;
+  /** The browser sends the cookie to every port of this host, so a page from another port must not use it either. */
+  const foreign = (headers: Headers) => {
+    const origin = headers.get("origin");
+    if (!origin || origins.includes(origin)) return false;
+    return !URL.canParse(origin) || new URL(origin).host !== headers.get("host");
   };
 
   const serviceTokens = new Map<string, { until: number; token: string }>();
@@ -101,9 +106,13 @@ export function createAuth({ url = DEFAULT_AUTH_URL, serviceKey }: AuthOptions =
   /** Who sends this request; null for somebody without a session. */
   async function identify(headers: Headers): Promise<Identity | null> {
     const bearer = /^Bearer (.+)$/i.exec(headers.get("authorization") ?? "")?.[1];
-    if (bearer) return verify(bearer);
+    if (bearer) {
+      // A person's own token would outlive a sign-out or a block, so a person comes only with the session.
+      const who = await verify(bearer);
+      return who?.viaHub ? who : null;
+    }
     const session = cookie(headers.get("cookie"), cookieName);
-    return session && !foreign(headers.get("origin")) ? remember(session) : null;
+    return session && !foreign(headers) ? remember(session) : null;
   }
 
   return {
@@ -127,7 +136,7 @@ export function createAuth({ url = DEFAULT_AUTH_URL, serviceKey }: AuthOptions =
         headers: { "content-type": "application/json", "x-service-key": serviceKey() },
         body: JSON.stringify({ id }),
       });
-      if (!token) throw new Error("Tego konta już nie ma albo jest wyłączone.");
+      if (!token) throw new AccessRefused(403, "Tego konta już nie ma albo jest wyłączone.");
       makeRoom(serviceTokens, Date.now());
       serviceTokens.set(id, { token, until: Math.min((decodeJwt(token).exp ?? 0) * 1000 - REMEMBER_MS, Date.now() + REMEMBER_MS) });
       return { authorization: `Bearer ${token}` };

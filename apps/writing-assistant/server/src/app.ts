@@ -62,8 +62,8 @@ export function createApp(deps: AppDeps): (request: Request) => Promise<Response
 
   async function refusal(request: Request, needed: Needed): Promise<Response | null> {
     const headers = new Headers(request.headers);
-    // The login refuses a session sent from another website. The extension is one, and its origin is checked here.
-    headers.delete("origin");
+    // The login refuses a session sent from another address. The extension is one, and only it is let through here.
+    if (originAllowed(headers.get("origin"), deps.extensionId)) headers.delete("origin");
     try {
       await deps.auth.require(headers, needed);
       return null;

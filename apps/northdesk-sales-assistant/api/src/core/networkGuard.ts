@@ -21,10 +21,12 @@ function hostOf(value: string): string {
 
 export const listenAddress = (env: Env): string => env.API_HOST || "127.0.0.1";
 
+export const panelOrigins = (env: Env): string[] => list(env.ALLOWED_ORIGINS || PANEL).map(originOf);
+
 /** Turns away other hosts and other websites. The page's origin differs from the API's, because the panel's own server forwards its requests. */
 export function networkGuard(env: Env) {
   const hosts = new Set(list(env.ALLOWED_HOSTS || LOCAL_HOSTS).map(hostOf));
-  const origins = new Set(list(env.ALLOWED_ORIGINS || PANEL).map(originOf));
+  const origins = new Set(panelOrigins(env));
 
   return (request: Request, _response: Response, next: NextFunction): void => {
     const { origin, "sec-fetch-site": site } = request.headers;

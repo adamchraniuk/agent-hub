@@ -3,6 +3,7 @@ import { Body, Controller, ForbiddenException, Get, Headers as Header, HttpCode,
 import type { Identity } from "auth-client";
 import { Access, Who } from "auth-client/nest";
 import { z } from "zod";
+import { type Accounts, ACCOUNTS } from "../accounts/accounts.ts";
 import { type Settings, SETTINGS } from "../core/settings.ts";
 import { IdentityService } from "./identity.service.ts";
 
@@ -11,11 +12,12 @@ const actForBody = z.strictObject({ id: z.string().min(1).max(100) });
 /** Turns a session, or the hub's word, into a signed token that every app can check by itself. */
 @Controller("api/identity")
 export class IdentityController {
-  constructor(private readonly identities: IdentityService, @Inject(SETTINGS) private readonly settings: Settings) {}
+  constructor(private readonly identities: IdentityService, @Inject(ACCOUNTS) private readonly accounts: Accounts, @Inject(SETTINGS) private readonly settings: Settings) {}
 
   @Get("token")
   @Access("guest")
   async token(@Who() who: Identity) {
+    if (who.role === "guest") this.accounts.visits.cameBack(who.id);
     return { token: await this.identities.token(who) };
   }
 

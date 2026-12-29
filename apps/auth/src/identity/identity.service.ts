@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import type { Identity } from "auth-client";
+import { type Identity, TOKEN_KIND } from "auth-client";
 import { type Accounts, ACCOUNTS } from "../accounts/accounts.ts";
 
 type Person = { id: string; name: string; role?: string | null; isAnonymous?: boolean | null; banned?: boolean | null; banExpires?: Date | string | null };
@@ -23,7 +23,7 @@ export class IdentityService {
   }
 
   async token({ id, role, name, guests }: Identity, via?: "hub"): Promise<string> {
-    const { token } = await this.accounts.auth.api.signJWT({ body: { payload: { sub: id, role, name, guests, ...(via && { via }) } } });
+    const { token } = await this.accounts.auth.api.signJWT({ body: { payload: { kind: TOKEN_KIND, sub: id, role, name, guests, ...(via && { via }) } } });
     return token;
   }
 

@@ -10,7 +10,7 @@ const who = await auth.identify(request.headers); // null: no session
 if (!who || !allows(who, "user")) { /* 401 or 403 */ }
 ```
 
-- `identify` reads the session cookie or a `Bearer` token. It throws `AuthUnavailable` when the login service does not answer, so an app never takes that for a guest.
+- `identify` reads the session cookie, or the `Bearer` token with which the hub acts for a person. A cookie from a page on another address is ignored, unless the address is in `origins`. It throws `AuthUnavailable` when the login service does not answer, so an app never takes that for a guest.
 - `actFor(id)` gives the header with which the hub does a task for a person. It needs the service key.
 - `loginUrl(back)`, `guestUrl(back)` and `canonical(address)` are the addresses for a page to redirect to.
 - `who.guests` are the guests that this person was before signing in. An app that keeps data for people gives their data to `who.id`.

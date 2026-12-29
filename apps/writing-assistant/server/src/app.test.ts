@@ -102,6 +102,8 @@ test("the extension needs an account, and a guest gets here only through the hub
   expect((await translate(login.signIn({ role: "user" }))).status).toBe(200);
   const agent = async (headers: Record<string, string>) => (await handler(new Request("http://127.0.0.1:3010/api/agent", { headers }))).status;
   expect([await agent({}), await agent(guest), await agent(await auth.actFor("g"))]).toEqual([401, 403, 200]);
+  const admin = login.signIn({ role: "admin" });
+  expect([await agent(admin), await agent({ ...admin, Origin: "http://127.0.0.1:5176", Host: "127.0.0.1:3010" })]).toEqual([200, 401]);
   await login.stop();
 });
 

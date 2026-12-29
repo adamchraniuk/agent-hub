@@ -143,3 +143,49 @@ test("the changes on that page work at once for the person's session", async () 
   expect(await who(zoe)).toBeNull();
   expect(await signIn("zoe@example.com")).toBe("");
 });
+
+test("no answer to a person carries a token, and one that they get is of no use without the session", async () => {
+  const cookie = await guest();
+  const answer = await request("/api/auth/get-session", { headers: { cookie } });
+  expect(answer.status).toBe(200);
+  expect(answer.headers.get("set-auth-jwt")).toBeNull();
+  const { token } = (await (await request("/api/identity/token", { headers: { cookie } })).json()) as { token: string };
+  const { user } = (await answer.json()) as { user: { id: string } };
+  const signed = await accounts.auth.api.signJWT({ body: { payload: { sub: user.id, role: "user", via: "hub" } } });
+  for (const one of [token, signed.token]) expect(await client().identify(new Headers({ authorization: `Bearer ${one}` }))).toBeNull();
+});
+
+test("a password never goes into the address, also when the script does not load", async () => {
+  await addPerson("naczelna@example.com", "admin");
+  const pages = [await request("/login"), await request("/accounts", { headers: { cookie: await signIn("naczelna@example.com") } })];
+  for (const one of pages) {
+    const forms = (await one.text()).match(/<form[^>]*>/g)!;
+    expect(forms.length).toBeGreaterThan(0);
+    for (const form of forms) expect(form).toContain('method="post"');
+  }
+});
+
+test("another website cannot make guests with a picture, a frame or a script", async () => {
+  const open = (mode: string, dest: string, cookie = "") => request("/guest", { headers: { "sec-fetch-mode": mode, "sec-fetch-dest": dest, cookie } });
+  for (const [mode, dest] of [["no-cors", "image"], ["cors", "empty"], ["navigate", "iframe"]] as const) {
+    const answer = await open(mode, dest);
+    expect([answer.status, answer.headers.getSetCookie()]).toEqual([403, []]);
+  }
+  expect((await open("navigate", "document")).headers.getSetCookie()).not.toEqual([]);
+});
+
+test("guests who never came back, or whose session is over, are removed; the others and the accounts stay", async () => {
+  const here = await openService();
+  const id = async (cookie: string) => ((await (await here.request("/api/auth/get-session", { headers: { cookie } })).json()) as { user: { id: string } } | null)?.user.id;
+  const [never, back] = [await here.guest(), await here.guest()];
+  await here.request("/api/identity/token", { headers: { cookie: back } });
+  await here.addPerson("stala@example.com");
+  const day = 24 * 60 * 60 * 1000;
+  here.accounts.visits.sweep();
+  expect([await id(never), await id(back)]).toEqual([expect.any(String), expect.any(String)]);
+  here.accounts.visits.sweep(Date.now() + day);
+  expect([await id(never), await id(back)]).toEqual([undefined, expect.any(String)]);
+  here.accounts.visits.sweep(Date.now() + 40 * day);
+  expect(await id(back)).toBeUndefined();
+  expect(here.accounts.people().map(({ email }) => email)).toEqual(["stala@example.com"]);
+});

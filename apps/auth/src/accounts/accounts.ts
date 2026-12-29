@@ -7,10 +7,12 @@ import { getMigrations } from "better-auth/db/migration";
 import { admin, anonymous, jwt } from "better-auth/plugins";
 import type { Settings } from "../core/settings.ts";
 import { GuestLinks } from "./guestLinks.ts";
+import { GuestVisits } from "./guestVisits.ts";
 
 export const ACCOUNTS = Symbol("ACCOUNTS");
 export const MIN_PASSWORD = 10;
 const DAY = 24 * 60 * 60;
+const HOUR = 60 * 60 * 1000;
 
 export type Person = { id: string; name: string; email: string; role: string | null; banned: 0 | 1 };
 
@@ -36,12 +38,22 @@ export async function openAccounts({ url, database, secret, signInsPerMinute, ip
     plugins: [
       admin(),
       anonymous({ generateName: () => "Gość", onLinkAccount: ({ anonymousUser, newUser }) => guests.link(anonymousUser.user.id, newUser.user.id) }),
-      jwt({ jwt: { issuer: url.origin, audience: AUDIENCE, expirationTime: "5m" } }),
+      jwt({ disableSettingJwtHeader: true, jwt: { issuer: url.origin, audience: AUDIENCE, expirationTime: "5m" } }),
     ],
   });
   await (await getMigrations(auth.options)).runMigrations();
+  const visits = new GuestVisits(db);
+  visits.sweep();
+  const sweeping = setInterval(() => visits.sweep(), HOUR);
+  sweeping.unref();
   /** Accounts only: guests come and go by themselves. */
   const people = () => db.query<Person, []>("SELECT id, name, email, role, coalesce(banned, 0) AS banned FROM user WHERE coalesce(isAnonymous, 0) = 0 ORDER BY name COLLATE NOCASE, email").all();
-  return { auth, guests, people, close: () => db.close() };
+  return {
+    auth, guests, visits, people,
+    close: () => {
+      clearInterval(sweeping);
+      db.close();
+    },
+  };
 }
 export type Accounts = Awaited<ReturnType<typeof openAccounts>>;

@@ -5,7 +5,7 @@ import { DiscoveryModule, DiscoveryService, MetadataScanner } from "@nestjs/core
 import { createAuth } from "auth-client";
 import { startTestAuth } from "auth-client/testing";
 import { openApp } from "../testing/app.ts";
-import { AUTH } from "./tokens.ts";
+import { AUTH, ENV } from "./tokens.ts";
 
 const login = await startTestAuth({ serviceKey: "key" });
 afterAll(() => login.stop());
@@ -70,4 +70,10 @@ test("without the login service nobody gets in", async () => {
   await gone.stop();
   const closed = await openApp(new Map<symbol, unknown>([[AUTH, createAuth({ url: gone.url })]]));
   expect((await closed.request("GET", "stock", undefined, undefined, cookie)).status).toBe(503);
+});
+
+test("the panel's page may use the session, and a page on another port may not", async () => {
+  const own = await openApp(new Map<symbol, unknown>([[ENV, { AUTH_URL: login.url }]]), [AUTH]);
+  const from = async (origin: string) => (await own.request("GET", "stock", undefined, undefined, { ...admin, origin })).status;
+  expect([await from("http://127.0.0.1:5176"), await from("http://127.0.0.1:9999")]).toEqual([200, 403]);
 });

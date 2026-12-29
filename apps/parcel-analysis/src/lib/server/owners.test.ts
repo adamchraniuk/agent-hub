@@ -115,3 +115,19 @@ test("projects from before the accounts go to an admin only", () => {
   expect(store.get("boss", RECT)?.skillReason).toBe("dawny");
   rmSync(folder, { recursive: true, force: true });
 });
+
+test("when nothing is left to hand over, another program that writes does not hold up a request", () => {
+  const folder = mkdtempSync(join(tmpdir(), "parcel-"));
+  const path = join(folder, "projects.sqlite");
+  const store = sqliteStore(path);
+  store.put("ola", project("Oli"));
+  store.put("g", project("gościa"));
+  const ola = { id: "ola", role: "user" as const, guests: ["g"] };
+  store.adopt(ola);
+  const other = new DatabaseSync(path);
+  other.exec("BEGIN IMMEDIATE");
+  expect(() => store.adopt(ola)).not.toThrow();
+  other.exec("ROLLBACK");
+  other.close();
+  rmSync(folder, { recursive: true, force: true });
+});

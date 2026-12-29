@@ -32,7 +32,7 @@ afterAll(async () => {
 export const scripted = (model: LanguageModel, spec = "scripted:test"): ResolvedModel => ({ ok: true, model, spec });
 
 /** The whole app over HTTP, with stores in memory: a test must never open the databases in `.local`. */
-export async function openApp(overrides: Overrides = new Map()) {
+export async function openApp(overrides: Overrides = new Map(), real: symbol[] = []) {
   const values: Overrides = new Map<symbol, unknown>([
     [ENV, {}],
     [AUTH, { origin: "http://127.0.0.1:3050", identify: async () => STAFF }],
@@ -42,6 +42,7 @@ export async function openApp(overrides: Overrides = new Map()) {
     [RULE_JUDGES, []],
     ...overrides,
   ]);
+  for (const token of real) values.delete(token);
   const builder = Test.createTestingModule({ imports: [AppModule, DiscoveryModule] });
   for (const [token, value] of values) builder.overrideProvider(token).useValue(value);
   const app = (await builder.compile()).createNestApplication<NestExpressApplication>({ logger: false });

@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { allows, type Auth, AuthUnavailable, createAuth, type Identity, type Role } from "auth-client";
+import { AccessRefused, allows, type Auth, AuthUnavailable, createAuth, type Identity, type Role } from "auth-client";
 import { config } from "./config";
 import type { Acting } from "./contract";
 import { AgentProblem } from "./http";
@@ -28,6 +28,7 @@ export async function actingFor(id: string): Promise<Acting> {
     if (!who) throw new AuthUnavailable();
     return { id: who.id, role: who.role, headers };
   } catch (cause) {
-    throw new AgentProblem(cause instanceof Error ? cause.message : "Logowanie teraz nie działa.", { cause });
+    if (!(cause instanceof AccessRefused)) console.error("Acting for a person failed:", cause);
+    throw new AgentProblem(cause instanceof AccessRefused ? cause.message : "Logowanie teraz nie działa.", { cause });
   }
 }

@@ -42,6 +42,9 @@ export function sqliteStore(path: string): ProjectStore {
   const save = (owner: string, { parcel_id, data, updated_at }: Row) =>
     db.prepare("INSERT INTO projects VALUES (?, ?, ?, ?) ON CONFLICT(owner, parcel_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at").run(owner, parcel_id, data, updated_at);
 
+  /** Asked at every request, so it must not lock the database when nothing is left to move. */
+  const movable = db.prepare("SELECT 1 FROM projects AS a WHERE a.owner = ?1 AND NOT EXISTS (SELECT 1 FROM projects AS b WHERE b.owner = ?2 AND b.parcel_id = a.parcel_id AND b.updated_at >= a.updated_at) LIMIT 1");
+
   /** Of two projects of one plot the newer one is shown. The other stays in the database under the earlier owner. */
   const move = (from: string, to: string) => together(() => {
     const has = new Map(of(to).map((row) => [row.parcel_id, row]));
@@ -62,7 +65,7 @@ export function sqliteStore(path: string): ProjectStore {
     put: (owner, project) => void save(owner, { parcel_id: project.parcelId, data: JSON.stringify(project), updated_at: new Date().toISOString() }),
     adopt({ id, role, guests }) {
       for (const from of [...guests, ...(role === "admin" ? [NOBODY] : [])])
-        if (from !== id && db.prepare("SELECT 1 FROM projects WHERE owner = ? LIMIT 1").get(from)) move(from, id);
+        if (from !== id && movable.get(from, id)) move(from, id);
     },
   };
 }

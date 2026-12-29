@@ -16,7 +16,7 @@ export function loginPage(who: Identity | null, back: string): string {
   return page("Logowanie", "login.js", `<main class="panel" data-back="${to}">
 <h1>Zaloguj się</h1>
 <p class="quiet">Jedno konto działa w hubie i u każdego agenta.</p>
-<form id="sign-in">
+<form id="sign-in" method="post">
 <label class="field">E-mail<input name="email" type="email" autocomplete="username" required autofocus></label>
 <label class="field">Hasło<input name="password" type="password" autocomplete="current-password" required></label>
 <p id="problem" class="problem" role="alert" hidden></p>
