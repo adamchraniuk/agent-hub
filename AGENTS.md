@@ -21,7 +21,7 @@ docker compose version && docker info --format '{{.ServerVersion}}'
 
 - No project folder yet: `git clone https://github.com/adamchraniuk/agent-hub.git && cd agent-hub`
 - `docker info` fails: Docker is not installed or not running. Ask the person to install or start [Docker Desktop](https://www.docker.com), or use the way [without Docker](#without-docker).
-- These ports must be free: 3010, 3020, 3030, 3040, 3050, 5176. `lsof -nP -iTCP:3040 -sTCP:LISTEN` (macOS), `sudo ss -ltnp 'sport = :3040'` (Linux) or `netstat -ano | findstr :3040` (Windows) shows who has one. If one is taken, tell the person by which program and ask. The ports cannot be changed. If it is Agent Hub itself, it already runs: go to step 4.
+- These ports must be free: 3010, 3020, 3030, 3040, 3050, 5176 and 5491. `lsof -nP -iTCP:3040 -sTCP:LISTEN` (macOS), `sudo ss -ltnp 'sport = :3040'` (Linux) or `netstat -ano | findstr :3040` (Windows) shows who has one. If one is taken, tell the person by which program and ask. The ports cannot be changed. If it is Agent Hub itself, it already runs: go to step 4.
 
 ## 2. Choose the model
 
@@ -60,7 +60,7 @@ The first build downloads and builds everything and takes several minutes. Run t
 docker inspect --format '{{.State.Health.Status}}' "$(docker compose ps -q agent-hub)"
 ```
 
-`starting` is normal for the first minute. If it is `unhealthy`, or the container restarts, read `docker compose logs --tail 100 agent-hub`.
+`starting` is normal for the first minute. If it is `unhealthy`, or the container restarts, read `docker compose logs --tail 100` (the apps are in `agent-hub`, Postgres in `database`).
 
 ## 4. Check that it works
 
@@ -114,4 +114,4 @@ bun run build
 CHAT_MODEL=claude-code:haiku bun run start    # keeps running; Ctrl+C stops it
 ```
 
-Ask the person to run the last command in a terminal of their own: a program that you start in the background may stop when your session ends. It is ready when http://127.0.0.1:3050/login answers 200 and http://127.0.0.1:3040 answers 307. The first start builds Redis from source and may take a few minutes. The account from step 5 is made with `bun run --cwd apps/auth admin you@example.com`, while the system runs. The file `.env` from step 2 is only for Docker; for another model each app has its own `.env.example`.
+Ask the person to run the last command in a terminal of their own: a program that you start in the background may stop when your session ends. It is ready when http://127.0.0.1:3050/login answers 200 and http://127.0.0.1:3040 answers 307. Postgres comes with `bun install`. The first start builds Redis from source and may take a few minutes. The account from step 5 is made with `bun run --cwd apps/auth admin you@example.com`, while the system runs. The file `.env` from step 2 is only for Docker; for another model each app has its own `.env.example`.
