@@ -11,6 +11,7 @@ import {
 import { z } from "zod";
 import type { AgentTools } from "../../../shared/types.ts";
 import type { CartridgeHint } from "../backoffice/compatibility.ts";
+import { places } from "../core/places.ts";
 import { resolveModel } from "../llm.ts";
 import { systemPrompt } from "./prompt.ts";
 import { customerLanguage } from "../scenarios/text.ts";
@@ -49,14 +50,14 @@ export function modelCartridgeHint(
     // The device text stays out of the log: the line only says that the model was asked.
     log(`chat cartridge hint requested${kind ? ` (${kind})` : ""}`);
     try {
-      const result = await generateText({
+      const result = await places.run(() => generateText({
         model,
         system: CARTRIDGE_HINT_INSTRUCTIONS,
         prompt: `Device: ${device}\nKind: ${kind ?? "toner, ink or drum"}`,
         output: Output.object({ schema: cartridgeHintSchema }),
         maxRetries: 0,
         abortSignal: AbortSignal.timeout(timeoutMs),
-      });
+      }));
       return { codes: result.output.codes };
     } catch {
       return null;

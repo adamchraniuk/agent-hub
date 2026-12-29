@@ -1,9 +1,10 @@
 import { Global, Inject, Module, type OnApplicationShutdown } from "@nestjs/common";
-import { APP_FILTER, APP_GUARD, APP_PIPE } from "@nestjs/core";
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from "@nestjs/core";
 import { type Auth, createAuth } from "auth-client";
 import { AccessGuard } from "auth-client/nest";
 import type { Database } from "database";
 import { resolveModel } from "../llm.ts";
+import { BodyInterceptor } from "./body.interceptor.ts";
 import { ConfigController } from "./config.controller.ts";
 import { openNorthdeskDatabase } from "./database.ts";
 import { ErrorFilter } from "./error.filter.ts";
@@ -23,6 +24,7 @@ import { validationPipe } from "./validation.ts";
     { provide: CHAT_MODEL, useFactory: (env: Env) => resolveModel(env.CHAT_MODEL, "CHAT_MODEL", env), inject: [ENV] },
     { provide: AUTH, useFactory: (env: Env) => createAuth({ url: env.AUTH_URL, origins: panelOrigins(env) }), inject: [ENV] },
     { provide: APP_GUARD, useFactory: (auth: Auth) => new AccessGuard(auth), inject: [AUTH] },
+    { provide: APP_INTERCEPTOR, useClass: BodyInterceptor },
     { provide: APP_PIPE, useValue: validationPipe },
     { provide: APP_FILTER, useClass: ErrorFilter },
   ],

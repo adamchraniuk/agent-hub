@@ -63,3 +63,12 @@ test("an unknown account answers 404", async () => {
   const { send } = await openApp(undefined, [], "en");
   expect(await send("GET", "customers/CUS-9999")).toEqual({ status: 404, body: { error: "Not found: customer CUS-9999" } });
 });
+
+test("the list stops at 100 accounts, and the search finds the others", async () => {
+  const deps = createDeps();
+  const { id: _, ...draft } = ACCOUNT;
+  for (let index = 0; index < 110; index += 1) await deps.customers.add({ ...draft, taxId: String(3_000_000_000 + index), company: `Zakład ${index}` });
+  const { send } = await openApp(new Map([[BACKOFFICE, deps]]));
+  expect((await send<CustomerRef[]>("GET", "customers")).body).toHaveLength(100);
+  expect((await send<CustomerRef[]>("GET", "customers?q=zaklad+109")).body).toMatchObject([{ company: "Zakład 109" }]);
+});

@@ -2,7 +2,7 @@ import { type Database, openDatabase, type Queries } from "database";
 
 // The columns next to `data` are computed from it by Postgres, so the two can never disagree.
 // `json`, not `jsonb`, where the order of the keys matters: the seeds are compared with what was saved as text.
-const MIGRATIONS = [
+export const MIGRATIONS = [
   `
   CREATE TABLE customers (
     id TEXT GENERATED ALWAYS AS (data->>'id') STORED PRIMARY KEY,
@@ -38,6 +38,23 @@ const MIGRATIONS = [
     name TEXT PRIMARY KEY,
     snapshot JSON NOT NULL
   );
+  `,
+  `
+  ALTER TABLE conversations
+    ADD kind TEXT GENERATED ALWAYS AS (data->>'kind') STORED,
+    ADD title TEXT GENERATED ALWAYS AS (data->>'title') STORED,
+    ADD source TEXT GENERATED ALWAYS AS (data->>'source') STORED,
+    ADD started_at TEXT COLLATE "C" GENERATED ALWAYS AS (data->>'startedAt') STORED,
+    ADD turns INTEGER GENERATED ALWAYS AS (json_array_length(data->'turns')) STORED,
+    ADD mark JSON GENERATED ALWAYS AS (data->'mark') STORED;
+  CREATE INDEX conversations_newest ON conversations (started_at DESC, id COLLATE "C" DESC);
+  CREATE INDEX conversations_marked ON conversations (started_at DESC, id COLLATE "C" DESC) WHERE mark IS NOT NULL;
+
+  ALTER TABLE order_requests
+    ADD status TEXT GENERATED ALWAYS AS (data->>'status') STORED,
+    ADD decided_at TEXT COLLATE "C" GENERATED ALWAYS AS (COALESCE(data->>'decidedAt', data->>'createdAt')) STORED;
+  CREATE INDEX order_requests_open ON order_requests (number) WHERE status = 'open';
+  CREATE INDEX order_requests_decided ON order_requests (decided_at DESC, id COLLATE "C" DESC) WHERE status <> 'open';
   `,
 ];
 

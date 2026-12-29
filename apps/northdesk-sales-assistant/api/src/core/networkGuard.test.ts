@@ -48,15 +48,10 @@ test("a foreign website is refused", async () => {
   for (const site of ["cross-site", "same-site"]) expect((await get({ "Sec-Fetch-Site": site })).status).toBe(403);
 });
 
-test("a body must be application/json, up to 20 MB", async () => {
+test("a body must be application/json", async () => {
   for (const type of ["text/plain", "application/x-www-form-urlencoded", "multipart/form-data; boundary=x"]) {
     expect((await post({ "Content-Type": type })).status).toBe(415);
   }
-  const long = (length: number) => post(json, { ...RULE, title: "x".repeat(length) });
-  const readButTooLong = await long(19_000_000);
-  expect(readButTooLong.status).toBe(400);
-  expect(await readButTooLong.json()).toEqual({ error: expect.stringContaining("title") });
-  expect((await long(21_000_000)).status).toBe(413);
 });
 
 test("the API listens only on this computer", async () => {

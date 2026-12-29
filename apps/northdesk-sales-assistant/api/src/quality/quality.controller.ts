@@ -1,7 +1,9 @@
-import { Body, Controller, Get, HttpCode, Param, Post } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, Param, Post, Query } from "@nestjs/common";
 import { Access } from "auth-client/nest";
 import { QualityService } from "./quality.service.ts";
 import {
+  type ConversationsQuery,
+  conversationsQuery,
   type CreateBody,
   createBody,
   type EvaluateBody,
@@ -49,8 +51,8 @@ export class QualityController {
   }
 
   @Get("conversations")
-  conversations() {
-    return this.quality.conversations();
+  conversations(@Query({ schema: conversationsQuery }) query: ConversationsQuery) {
+    return this.quality.conversations(query);
   }
 
   @Get("conversations/:id")

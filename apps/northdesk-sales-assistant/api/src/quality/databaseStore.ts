@@ -1,13 +1,25 @@
 import { type Database, json, type Queries } from "database";
-import type { Conversation } from "../../../shared/types.ts";
+import type { Conversation, ConversationHead } from "../../../shared/types.ts";
+import { newestFirst, placeOf } from "../core/page.ts";
 import { createWorkspace } from "../core/workspace.ts";
-import { createMemoryQualityStore, type QualitySeed, type QualitySnapshot, type QualityStore, type QualityWorkspace } from "./store.ts";
+import { byStart, type ConversationQuery, createMemoryQualityStore, type QualitySeed, type QualitySnapshot, type QualityStore, type QualityWorkspace } from "./store.ts";
 
 const bookOf = (conversations: Conversation[]) =>
   createMemoryQualityStore(undefined, undefined, { ...createMemoryQualityStore().snapshot(), conversations });
 
 const recordedIn = async (on: Queries, sql: string, values?: unknown[]) => (await on.all<{ data: Conversation }>(sql, values)).map((row) => row.data);
 const oneRecorded = (on: Queries, id: string) => recordedIn(on, "SELECT data FROM conversations WHERE id = $1", [id]);
+
+async function recordedHeads(on: Queries, { limit, after, source }: ConversationQuery): Promise<ConversationHead[]> {
+  if (source === "sample") return [];
+  const start = after === undefined ? undefined : placeOf(after);
+  const rows = await on.all<ConversationHead & { mark: ConversationHead["mark"] | null }>(
+    `SELECT id, kind, title, started_at AS "startedAt", source, mark, turns FROM conversations
+     WHERE $1::text IS NULL OR (started_at, id COLLATE "C") < ($1, $2) ORDER BY started_at DESC, id COLLATE "C" DESC LIMIT $3`,
+    [start?.at, start?.id, limit],
+  );
+  return rows.map(({ mark, ...head }) => ({ ...head, ...(mark && { mark }) }));
+}
 
 /**
  * Every answer in every customer's chat saves its conversation, so recorded chats have rows of their own.
@@ -44,9 +56,17 @@ export async function openQualityStore(db: Database, seed: QualitySeed): Promise
     createRule: (rule) => workspace.change((store) => store.createRule(rule)),
     updateRule: (id, patch) => workspace.change((store) => store.updateRule(id, patch)),
     discardRule: (id) => workspace.change((store) => store.discardRule(id)),
-    async listConversations() {
-      const recorded = await recordedIn(db, "SELECT data FROM conversations ORDER BY number");
-      return bookOf([...(await workspace.read((store) => store.listConversations())), ...recorded]).listConversations();
+    async conversationPage(query) {
+      const oneMore = { ...query, limit: query.limit + 1 };
+      const [samples, recorded] = await Promise.all([workspace.read((store) => store.conversationPage(oneMore)), recordedHeads(db, oneMore)]);
+      return newestFirst([...samples.items, ...recorded], byStart, query);
+    },
+    async markedConversations() {
+      const [samples, recorded] = await Promise.all([
+        workspace.read((store) => store.markedConversations()),
+        recordedIn(db, 'SELECT data FROM conversations WHERE mark IS NOT NULL ORDER BY started_at DESC, id COLLATE "C" DESC'),
+      ]);
+      return bookOf([...samples, ...recorded]).markedConversations();
     },
     getConversation: async (id) => (await oneRecorded(db, id))[0] ?? workspace.read((store) => store.getConversation(id)),
     saveConversation: (conversation, guests) =>

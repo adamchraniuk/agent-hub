@@ -1,7 +1,7 @@
-import { Body, Controller, Get, HttpCode, Param, Post } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, Param, Post, Query } from "@nestjs/common";
 import { Access } from "auth-client/nest";
 import { BackofficeService } from "./backoffice.service.ts";
-import { type CountBody, countBody, type DecisionBody, decisionBody, type StockRequestBody, stockRequestBody } from "./schema.ts";
+import { type CountBody, countBody, type DecisionBody, decisionBody, type PageOnly, pageOnly, type StockRequestBody, stockRequestBody } from "./schema.ts";
 
 /** Staff routes: stock, recount requests and order requests. */
 @Access("admin")
@@ -32,8 +32,13 @@ export class BackofficeController {
   }
 
   @Get("order-requests")
-  orderRequests() {
-    return this.backoffice.orderRequests();
+  openOrderRequests() {
+    return this.backoffice.openOrderRequests();
+  }
+
+  @Get("order-requests/decided")
+  decidedOrderRequests(@Query({ schema: pageOnly }) query: PageOnly) {
+    return this.backoffice.decidedOrderRequests(query);
   }
 
   @Post("order-requests/:id/decide")

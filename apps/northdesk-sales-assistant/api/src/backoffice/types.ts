@@ -3,11 +3,13 @@ import type {
   Customer,
   Order,
   OrderRequest,
+  Page,
   Product,
   StockItem,
   StockRequest,
   SupplyTerms,
 } from "../../../shared/types.ts";
+import type { PageQuery } from "../core/page.ts";
 import type { Stored } from "../core/stored.ts";
 import type { Resolution } from "./catalogue.ts";
 
@@ -112,6 +114,12 @@ export interface OrderRequestBook {
   /** Oldest first, like every list here. */
   list(): OrderRequest[];
   ofCustomer(customerId: string): OrderRequest[];
+  /** Of everybody, or of one customer. */
+  open(customerId?: string): OrderRequest[];
+  /** Decided and withdrawn ones, the latest decision first. */
+  decidedPage(query: PageQuery): Page<OrderRequest>;
+  /** The latest request first. */
+  pageOfCustomer(customerId: string, query: PageQuery): Page<OrderRequest>;
   get(id: string): OrderRequest | undefined;
   add(draft: OrderRequestDraft, createdAt: Date): OrderRequest;
   /** Adds the request unless it was sent already (see `alreadySent`); two at once make one request. `second`: the customer wants one more just like the open one. */

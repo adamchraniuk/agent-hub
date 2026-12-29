@@ -7,6 +7,7 @@ import {
   ServiceUnavailableException,
 } from "@nestjs/common";
 import { say } from "language";
+import { places } from "../core/places.ts";
 import { CHAT_MODEL, CLOCK, type Clock } from "../core/tokens.ts";
 import { CUSTOMERS, PRODUCTS } from "../data.ts";
 import { buildRunMeta } from "../eval/runMeta.ts";
@@ -108,7 +109,7 @@ export class ScenariosService {
       );
     }
     const meta = buildRunMeta(this.model.spec, { now: this.now() });
-    const run = await runWithModel(scenario, this.model.model, this.model.spec, this.now);
+    const run = await runWithModel(scenario, places.model(this.model.model), this.model.spec, this.now);
     return this.store.addRun({ ...run, meta: { ...meta, finishedAt: this.now().toISOString() } });
   }
 

@@ -61,7 +61,7 @@ test("a chat saved again keeps its mark and start time, and a mark on a sample i
   expect(await store.saveConversation(longer)).toEqual(expected);
   expect(await store.getConversation("CH-1")).toEqual(expected);
   await store.setMark("SC-P01", { value: "bad" });
-  expect((await store.listConversations()).flatMap((item) => (item.mark ? [[item.id, item.mark.value]] : [])).sort()).toEqual([["CH-1", "good"], ["SC-P01", "bad"]]);
+  expect((await store.markedConversations()).map((item) => [item.id, item.mark?.value]).sort()).toEqual([["CH-1", "good"], ["SC-P01", "bad"]]);
   expect(await store.setMark("CH-404", { value: "bad" })).toBeUndefined();
   expect(await store.setLabel("CH-404", "GR-001", "kept")).toBeNull();
 });
@@ -74,12 +74,26 @@ test("two programs at once: every chat and every rule is kept, and chats do not 
   const before = await version();
   await Promise.all(Array.from({ length: 20 }, (_, index) => stores[index % 2]!.saveConversation(chat(`CH-${index % 10}`, { owner: "anna", source: "chat" }))));
   expect(await version()).toEqual(before!);
-  expect((await stores[0]!.listConversations()).filter((item) => item.source === "chat")).toHaveLength(10);
+  expect((await stores[0]!.conversationPage({ limit: 50, source: "chat" })).items).toHaveLength(10);
   const created = await Promise.all(
     Array.from({ length: 10 }, (_, index) => stores[index % 2]!.createRule({ kind: "customer_chat", title: `Rule ${index}`, statement: "s", question: "q" })),
   );
   expect(new Set(created.map((item) => item.id)).size).toBe(10);
   expect(await stores[1]!.listRules()).toHaveLength(seed().rules.length + 10);
+});
+
+test("samples and recorded chats share one list, page by page", async () => {
+  const store = await openQualityStore((await sharedDatabase())(), seed());
+  const all = (await store.conversationPage({ limit: 10 })).items.map((item) => [item.startedAt, item.id]);
+  for (const [index, [startedAt]] of all.entries()) await store.saveConversation(chat(`CH-${index}`, { source: "chat", startedAt }));
+  const ids: string[] = [];
+  for (let after: string | undefined, more = true; more; more = after !== undefined) {
+    const page = await store.conversationPage({ limit: 1, after });
+    ids.push(...page.items.map((item) => item.id));
+    after = page.next;
+  }
+  expect(ids).toEqual((await store.conversationPage({ limit: 10 })).items.map((item) => item.id));
+  expect(ids.toSorted()).toEqual([...all.map(([, id]) => id!), ...all.map((_, index) => `CH-${index}`)].sort());
 });
 
 /** The way the earlier version stored it: the whole workspace, recorded chats included, as one JSON snapshot. */
@@ -125,7 +139,7 @@ test("a saved database keeps its data and gains the seed's new rules and samples
       expect(await store.getRule("GR-019")).toMatchObject({ kind: "customer_chat", version: 1 });
       expect((await store.getConversation("SC-P05"))?.kind).toBe("customer_chat");
       expect(await store.listLabels("SC-P05")).toMatchObject([{ ruleId: "GR-019", label: "kept", source: "by_construction" }]);
-      expect((await store.listConversations()).filter((item) => item.id === "SC-P05")).toHaveLength(1);
+      expect((await store.conversationPage({ limit: 50 })).items.filter((item) => item.id === "SC-P05")).toHaveLength(1);
       expect((await store.listRules()).filter((item) => item.id === "GR-019")).toHaveLength(1);
       expect((await store.createRule({ kind: "customer_chat", title: "t", statement: "s", question: "q" })).id).toBe(
         opening === 0 ? "GR-020" : "GR-021",

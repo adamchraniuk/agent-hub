@@ -465,7 +465,7 @@ export function createTools(
             return namePl ? { ...line, namePl } : line;
           }),
         }));
-        const openRequests = (await orderRequests.ofCustomer(customer.id)).filter((request) => request.status === "open").map((request) => forChat(request, proof, true));
+        const openRequests = (await orderRequests.open(customer.id)).map((request) => forChat(request, proof, true));
         return { customer: toCustomerRef(customer), orders: recent, openRequests };
       }),
     }),

@@ -11,7 +11,7 @@ import { AppModule } from "../app.module.ts";
 import { BACKOFFICE } from "../backoffice/tokens.ts";
 import type { ChatObserver } from "../chat/observer.ts";
 import { CARTRIDGE_HINT, CHAT_OBSERVER } from "../chat/tokens.ts";
-import { configureApp, listen } from "../core/configureApp.ts";
+import { APP_OPTIONS, configureApp, listen } from "../core/configureApp.ts";
 import { AUTH, CHAT_MODEL, CLOCK, ENV, type Env } from "../core/tokens.ts";
 import { stored } from "../core/stored.ts";
 import type { ResolvedModel } from "../llm.ts";
@@ -47,7 +47,7 @@ export async function openApp(overrides: Overrides = new Map(), real: symbol[] =
   for (const token of real) values.delete(token);
   const builder = Test.createTestingModule({ imports: [AppModule, DiscoveryModule] });
   for (const [token, value] of values) builder.overrideProvider(token).useValue(value);
-  const app = (await builder.compile()).createNestApplication<NestExpressApplication>({ logger: false });
+  const app = (await builder.compile()).createNestApplication<NestExpressApplication>({ ...APP_OPTIONS, logger: false });
   configureApp(app);
   await listen(app, 0);
   opened.push(app);

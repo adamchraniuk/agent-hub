@@ -5,6 +5,7 @@ import type {
   ConversationSummary,
   Evaluation,
   GoldenRule,
+  Page,
   QualityConfig,
   RuleLabel,
   RuleOutcome,
@@ -112,11 +113,14 @@ test("rules: create, update with versioning, examples, discard only drafts", asy
 
 test("conversations are listed newest first with label counts, and a detail has the labels in effect", async () => {
   const { send } = open();
-  const list = (await send<ConversationSummary[]>("GET", "conversations")).body;
+  const list = (await send<Page<ConversationSummary>>("GET", "conversations")).body.items;
   expect(list.map((item) => [item.id, item.turns, item.labels, item.latestEvaluation])).toEqual([
     ["SC-P02", 3, 0, undefined],
     ["SC-P01", 3, 2, undefined],
   ]);
+  const ofSource = async (source: string) => (await send<Page<ConversationSummary>>("GET", `conversations?source=${source}`)).body.items.length;
+  expect([await ofSource("sample"), await ofSource("chat")]).toEqual([2, 0]);
+  for (const query of ["after=x", "source=x"]) expect((await send("GET", `conversations?${query}`)).status).toBe(400);
   const detail = (await send<ConversationDetail>("GET", "conversations/SC-P01")).body;
   expect(detail.conversation.id).toBe("SC-P01");
   expect(detail.evaluations).toEqual([]);
@@ -140,7 +144,7 @@ test("evaluate uses the requested judge, else the preferred one, else the first,
 
   const detail = (await send<ConversationDetail>("GET", "conversations/SC-P01")).body;
   expect(detail.evaluations.map((evaluation) => evaluation.id)).toEqual(["EV-0001", "EV-0002"]);
-  const summary = (await send<ConversationSummary[]>("GET", "conversations")).body.find((item) => item.id === "SC-P01");
+  const summary = (await send<Page<ConversationSummary>>("GET", "conversations")).body.items.find((item) => item.id === "SC-P01");
   expect(summary?.latestEvaluation).toMatchObject({ id: "EV-0002", judge: { provider: "model" }, score: 0, broken: 1 });
 
   const preferred = open({ preferredProvider: "model" });
@@ -287,7 +291,7 @@ test("a recorded chat: a new rule, a label and an evaluation, with evidence turn
   expect(detail.conversation.kind).toBe("customer_chat");
   expect(detail.evaluations[0]?.verdicts[0]?.evidenceTurns).toEqual([2, 3]);
   expect(detail.labels).toMatchObject([{ ruleId: "GR-008", label: "broken", source: "reviewer" }]);
-  expect((await send<ConversationSummary[]>("GET", "conversations")).body.find((item) => item.id === "CH-c1")).toMatchObject({
+  expect((await send<Page<ConversationSummary>>("GET", "conversations")).body.items.find((item) => item.id === "CH-c1")).toMatchObject({
     kind: "customer_chat",
     latestEvaluation: { broken: 1 },
   });

@@ -40,15 +40,15 @@ const TOOL_SUMMARY: Record<ToolName, string> = {
 };
 
 const TOOL_LINE: Record<ToolName, number> = {
-  findProducts: 279,
-  findCompatible: 287,
-  checkAvailability: 320,
-  identifyCustomer: 334,
-  getRecentOrders: 347,
-  suggestAddOns: 375,
-  requestOrder: 476,
-  amendOrderRequest: 551,
-  cancelOrderRequest: 574,
+  findProducts: 358,
+  findCompatible: 366,
+  checkAvailability: 410,
+  identifyCustomer: 425,
+  getRecentOrders: 445,
+  suggestAddOns: 472,
+  requestOrder: 577,
+  amendOrderRequest: 666,
+  cancelOrderRequest: 694,
 };
 
 /** Every part of the back office a tool can reach; flow/graph.test.ts checks it against what the tools really call. */
@@ -90,7 +90,7 @@ const STATE: { id: StateName; label: string; sub: string; y: number; what: strin
     y: 130,
     what:
       "Products with stock levels and recount requests. The catalogue index matches Polish and English names, units and keywords. Seeded from data/products.json and data/stock.json at start; recount requests and their counts are stored in Postgres and survive a restart.",
-    code: ["api/src/backoffice/memory.ts#L69", "api/src/backoffice/catalogue.ts", "api/src/backoffice/availability.ts#L85"],
+    code: ["api/src/backoffice/memory.ts#L70", "api/src/backoffice/catalogue.ts", "api/src/backoffice/availability.ts#L85"],
   },
   {
     id: "supply",
@@ -99,7 +99,7 @@ const STATE: { id: StateName; label: string; sub: string; y: number; what: strin
     y: 225,
     what:
       "Supplier terms (orderable, lead time, order multiple) and approved substitutes. Decide what can be brought in and when it ships. Seeded from data/supply.json and data/substitutes.json.",
-    code: ["api/src/backoffice/memory.ts#L242", "api/src/backoffice/workingDays.ts"],
+    code: ["api/src/backoffice/memory.ts#L243", "api/src/backoffice/workingDays.ts"],
   },
   {
     id: "compatibility",
@@ -117,7 +117,7 @@ const STATE: { id: StateName; label: string; sub: string; y: number; what: strin
     y: 415,
     what:
       "Customer accounts with the company's address. Matching a company, contact or tax id identifies an account; only the registered e-mail proves it, and only then does the chat see the company's street and postal code. Seeded from data/customers.json on every start; accounts that requestOrder creates for customers without one are stored in Postgres, a row for each, and survive a restart.",
-    code: ["api/src/backoffice/memory.ts#L177", "api/src/backoffice/identity.ts#L88", "api/src/backoffice/databaseStore.ts#L86"],
+    code: ["api/src/backoffice/memory.ts#L178", "api/src/backoffice/identity.ts#L126", "api/src/backoffice/databaseStore.ts#L103"],
   },
   {
     id: "orders",
@@ -125,7 +125,7 @@ const STATE: { id: StateName; label: string; sub: string; y: number; what: strin
     sub: "placed orders",
     y: 510,
     what: "Orders the customer already placed. Read-only in the chat. Seeded from data/orders.json.",
-    code: ["api/src/backoffice/memory.ts#L228"],
+    code: ["api/src/backoffice/memory.ts#L229"],
   },
   {
     id: "patterns",
@@ -143,7 +143,7 @@ const STATE: { id: StateName; label: string; sub: string; y: number; what: strin
     y: 700,
     what:
       "Requests customers sent from the chat, each with the contact who sent it, how they were tied to the account (registered e-mail, confirmed in the chat, or a new account), its own delivery address (which the customer can change while the request is open) and whether staff issue a receipt instead of a VAT invoice. Staff accept or reject them in Back office. Nothing is reserved. Stored in Postgres, a row for each, so they survive a restart. One click makes one request however often it is delivered; the same order asked for again by the same sender is not sent until the customer says they want a second one. Staff decide only on the version they saw.",
-    code: ["api/src/backoffice/memory.ts#L261", "api/src/backoffice/orderRequests.ts", "api/src/backoffice/databaseStore.ts#L86"],
+    code: ["api/src/backoffice/memory.ts#L265", "api/src/backoffice/orderRequests.ts", "api/src/backoffice/databaseStore.ts#L103"],
   },
 ];
 
@@ -208,7 +208,7 @@ const FIXED_NODES: GraphNode[] = [
     y: 190,
     what:
       "Validates the body, refuses more than 60 messages or a customer text part over 4000 characters, converts UI messages to model messages and streams runAgent back as UI messages. After a completed answer it saves the whole chat to Quality.",
-    code: ["api/src/chat/chat.service.ts#L24", "api/src/chat/chat.controller.ts"],
+    code: ["api/src/chat/chat.service.ts#L26", "api/src/chat/chat.controller.ts"],
   },
   {
     id: "scenariosRoutes",
@@ -218,7 +218,7 @@ const FIXED_NODES: GraphNode[] = [
     x: COLUMN[1],
     y: 350,
     what: "Lists, edits and runs scenarios, keeps the last runs and batch baselines.",
-    code: ["api/src/scenarios/scenarios.controller.ts", "api/src/scenarios/scenarios.service.ts#L92"],
+    code: ["api/src/scenarios/scenarios.controller.ts", "api/src/scenarios/scenarios.service.ts#L104"],
   },
   {
     id: "qualityRoutes",
@@ -228,7 +228,7 @@ const FIXED_NODES: GraphNode[] = [
     x: COLUMN[1],
     y: 520,
     what: "Conversations, Golden Rules, labels, evaluations and rule suggestions.",
-    code: ["api/src/quality/quality.controller.ts", "api/src/quality/quality.service.ts#L75", "api/src/quality/quality.service.ts#L108"],
+    code: ["api/src/quality/quality.controller.ts", "api/src/quality/quality.service.ts#L77", "api/src/quality/quality.service.ts#L117"],
   },
   {
     id: "backofficeRoutes",
@@ -261,7 +261,7 @@ const FIXED_NODES: GraphNode[] = [
     y: 190,
     what:
       "The agent loop. Each step sends the conversation to the model; a tool call is validated with Zod, run, and its result goes back to the model as the next step. Stops after 8 steps, or earlier when the model answers with text or a tool waits for the customer's approval. Before a confirmation card is shown, the app stops a second requestOrder or amendOrderRequest in the same step, any call whose e-mail, NIP, postal code, city, street or phone the customer never wrote, and a typed address whose postal code is not in its city; the reason goes back to the model and the customer sees nothing.",
-    code: ["api/src/agent/agent.ts#L104", "api/src/agent/approval.ts"],
+    code: ["api/src/agent/agent.ts#L110", "api/src/agent/approval.ts"],
   },
   {
     id: "scenarioRunner",
@@ -272,7 +272,7 @@ const FIXED_NODES: GraphNode[] = [
     y: 300,
     what:
       "Tools mode calls the tools on a separate world seeded for the scenario, without a model. Model mode plays the scenario's customer turns through the same runAgent as the chat, approvals included, on that separate world.",
-    code: ["api/src/scenarios/run.ts#L20", "api/src/scenarios/run.ts#L88", "api/src/scenarios/drive.ts"],
+    code: ["api/src/scenarios/run.ts#L20", "api/src/scenarios/run.ts#L94", "api/src/scenarios/drive.ts"],
   },
   {
     id: "scenariosDb",
@@ -293,7 +293,7 @@ const FIXED_NODES: GraphNode[] = [
     y: 520,
     what:
       "Conversations with their tool calls, marks, labels, Golden Rules and verdicts. Every completed chat answer replaces the stored copy of that chat, which has a row of its own; the rest is one snapshot. Survives a restart.",
-    code: ["api/src/quality/databaseStore.ts#L16", "api/src/quality/convert.ts"],
+    code: ["api/src/quality/databaseStore.ts#L28", "api/src/quality/convert.ts"],
   },
   {
     id: "evaluator",
@@ -314,7 +314,7 @@ const FIXED_NODES: GraphNode[] = [
     x: COLUMN[2],
     y: 710,
     what: "Jev (JEV_API_KEY) or a generative judge (JUDGE_MODEL). Gets the transcript with tool results and one rule, returns a verdict and its confidence.",
-    code: ["api/src/quality/ruleJudge.ts#L137", "api/src/judge/jev.ts#L34"],
+    code: ["api/src/quality/ruleJudge.ts#L138", "api/src/judge/jev.ts#L34"],
   },
 ];
 

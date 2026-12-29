@@ -11,6 +11,7 @@ import type {
 import { createCatalogueIndex } from "./catalogue.ts";
 import { englishStem, fold } from "./catalogueText.ts";
 import { inTurn } from "../core/inTurn.ts";
+import { newestFirst } from "../core/page.ts";
 import { stored } from "../core/stored.ts";
 import { isoDay } from "./availability.ts";
 import { alreadySent } from "./orderRequests.ts";
@@ -257,6 +258,9 @@ export type RandomBytes = (count: number) => Uint8Array;
 
 const cryptoBytes: RandomBytes = (count) => crypto.getRandomValues(new Uint8Array(count));
 
+export const byCreation = ({ createdAt, id }: OrderRequest) => ({ at: createdAt, id });
+export const byDecision = ({ decidedAt, createdAt, id }: OrderRequest) => ({ at: decidedAt ?? createdAt, id });
+
 // Ids are random, not numbered: a sequential id told anyone the next customer's request number.
 export function createMemoryOrderRequests(randomBytes: RandomBytes = cryptoBytes, initial: OrderRequest[] = []): OrderRequestBook {
   const requests: OrderRequest[] = structuredClone(initial);
@@ -281,6 +285,11 @@ export function createMemoryOrderRequests(randomBytes: RandomBytes = cryptoBytes
   return {
     list: () => structuredClone(requests),
     ofCustomer: (customerId) => structuredClone(requests.filter((request) => key(request.customer.id) === key(customerId))),
+    open: (customerId) =>
+      structuredClone(requests.filter((request) => request.status === "open" && (customerId === undefined || key(request.customer.id) === key(customerId)))),
+    decidedPage: (query) => structuredClone(newestFirst(requests.filter((request) => request.status !== "open"), byDecision, query)),
+    pageOfCustomer: (customerId, query) =>
+      structuredClone(newestFirst(requests.filter((request) => key(request.customer.id) === key(customerId)), byCreation, query)),
     get(id) {
       const found = find(id);
       return found && structuredClone(found);

@@ -68,6 +68,30 @@ test("a chat far over Express's 100 kB default is accepted", async () => {
   await response.text();
 });
 
+test("a history that tool results make too large for the model is refused before the model is called", async () => {
+  const model = scriptedModel([says("Dzień dobry!")]);
+  const { messages } = question();
+  const withResults = (parts: number) => ({
+    id: "a1",
+    role: "assistant",
+    parts: Array.from({ length: parts }, (_, index) => ({
+      type: "tool-findProducts",
+      toolCallId: `c${index}`,
+      state: "output-available",
+      input: { query: "papier" },
+      output: { matches: [], note: "x".repeat(50_000) },
+    })),
+  });
+  const post = await openChatApp({ deps: createDeps(), model, language: "en" });
+  const over = await post({ messages: [...messages, withResults(10), ...messages] });
+  expect([over.status, await over.json()]).toEqual([400, { error: expect.stringContaining("Start a new chat") }]);
+  expect(model.doStreamCalls).toHaveLength(0);
+  const within = await post({ messages: [...messages, withResults(9), ...messages] });
+  expect(within.status).toBe(200);
+  await within.text();
+  expect(model.doStreamCalls).not.toHaveLength(0);
+});
+
 test("the answer ends only once the chat is recorded, and a recording that fails does not spoil it", async () => {
   const warn = spyOn(console, "warn").mockImplementation(() => {});
   let recorded = false;

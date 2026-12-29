@@ -2,7 +2,8 @@ import { type Database, json, type Queries } from "database";
 import type { Customer, OrderRequest, Product, StockRecord, StockRequest } from "../../../shared/types.ts";
 import { hold } from "../core/database.ts";
 import { inTurn } from "../core/inTurn.ts";
-import { createMemoryCustomers, createMemoryInventory, createMemoryOrderRequests, type RandomBytes } from "./memory.ts";
+import { newestFirst, type PageQuery, placeOf } from "../core/page.ts";
+import { byCreation, byDecision, createMemoryCustomers, createMemoryInventory, createMemoryOrderRequests, type RandomBytes } from "./memory.ts";
 import { alreadySent } from "./orderRequests.ts";
 import type { CustomerBook, Customers, Desk, Inventory, OpeningAccount, OrderRequestBook, OrderRequests } from "./types.ts";
 
@@ -26,9 +27,25 @@ function customersIn(db: Queries, seed: Customer[]) {
 }
 
 function orderRequestsIn(db: Queries) {
+  /** `at`: the column or expression that orders the list. */
+  const page = async (at: string, where: string, { limit, after }: PageQuery, values: unknown[] = []) => {
+    const start = after === undefined ? undefined : placeOf(after);
+    return records<OrderRequest>(
+      db,
+      `SELECT data FROM order_requests WHERE ${where} AND ($1::text IS NULL OR (${at}, id COLLATE "C") < ($1, $2)) ORDER BY ${at} DESC, id COLLATE "C" DESC LIMIT $3`,
+      [start?.at, start?.id, limit + 1, ...values],
+    );
+  };
   return {
     list: () => records<OrderRequest>(db, "SELECT data FROM order_requests ORDER BY number"),
     ofCustomer: (id: string) => records<OrderRequest>(db, "SELECT data FROM order_requests WHERE customer_id = $1 ORDER BY number", [key(id)]),
+    open: (customerId?: string) =>
+      customerId === undefined
+        ? records<OrderRequest>(db, "SELECT data FROM order_requests WHERE status = 'open' ORDER BY number")
+        : records<OrderRequest>(db, "SELECT data FROM order_requests WHERE status = 'open' AND customer_id = $1 ORDER BY number", [key(customerId)]),
+    decidedPage: async (query: PageQuery) => newestFirst(await page("decided_at", "status <> 'open'", query), byDecision, query),
+    pageOfCustomer: async (id: string, query: PageQuery) =>
+      newestFirst(await page(`(data->>'createdAt') COLLATE "C"`, "customer_id = $4", query, [key(id)]), byCreation, query),
     get: async (id: string) => (await records<OrderRequest>(db, "SELECT data FROM order_requests WHERE id = $1", [key(id)]))[0],
   };
 }

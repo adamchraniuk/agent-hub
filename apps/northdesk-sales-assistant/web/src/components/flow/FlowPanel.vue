@@ -1,18 +1,20 @@
 <script setup lang="ts">
 import GraphCanvas from "agent-graph/vue";
 import { say } from "language";
-import { computed, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, ref, watch } from "vue";
-import type { ConversationSummary, ConversationTurn, FlowGraph as Graph, FlowStep } from "../../../../shared/types.ts";
+import { computed, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, reactive, ref, watch } from "vue";
+import type { ConversationSummary, ConversationTurn, FlowGraph as Graph, FlowStep, Page } from "../../../../shared/types.ts";
 import { customerLanguage } from "../../../../api/src/scenarios/text.ts";
 import { api } from "../../api.ts";
 import { codeRef, json } from "../../flow.ts";
 import { minute } from "../../format.ts";
+import { showFirst, showMore } from "../../paging.ts";
 
 const HOP_MS = 650;
 const STEP_PAUSE_MS = 900;
 
 const graph = ref<Graph>();
-const conversations = ref<ConversationSummary[]>([]);
+const recorded = reactive<Page<ConversationSummary>>({ items: [], next: undefined });
+const samples = ref<ConversationSummary[]>([]);
 const error = ref<string>();
 const loadingReplay = ref(false);
 
@@ -35,9 +37,6 @@ const step = computed(() => steps.value[stepIndex.value]);
 const walked = computed(() => step.value?.hops.slice(0, hopIndex.value + 1) ?? []);
 const turn = computed(() => (step.value?.turn === undefined ? undefined : turns.value[step.value.turn]));
 const preset = computed(() => graph.value?.presets.find((item) => `preset:${item.id}` === source.value));
-
-const recorded = computed(() => conversations.value.filter((item) => item.source === "chat"));
-const samples = computed(() => conversations.value.filter((item) => item.source === "sample"));
 
 const connections = computed(() => {
   const id = selected.value;
@@ -135,21 +134,35 @@ watch(speed, () => {
   if (playing.value) schedule();
 });
 
-async function loadConversations() {
-  conversations.value = await api.quality.conversations();
+async function loadRecorded() {
+  showFirst(recorded, await api.quality.conversations({ source: "chat" }));
+}
+
+async function loadSamples() {
+  const loaded = await api.quality.conversations({ source: "sample" });
+  while (loaded.next) await showMore(loaded, (after) => api.quality.conversations({ source: "sample", after }));
+  samples.value = loaded.items;
+}
+
+async function showMoreRecorded() {
+  try {
+    await showMore(recorded, (after) => api.quality.conversations({ source: "chat", after }));
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : String(cause);
+  }
 }
 
 onMounted(async () => {
   try {
-    const [loaded] = await Promise.all([api.flow.graph(), loadConversations()]);
+    const [loaded] = await Promise.all([api.flow.graph(), loadRecorded(), loadSamples()]);
     graph.value = loaded;
-    const first = recorded.value[0] ?? samples.value[0];
+    const first = recorded.items[0] ?? samples.value[0];
     if (first) source.value = `conversation:${first.id}`;
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : String(cause);
   }
 });
-onActivated(() => void loadConversations().catch(() => undefined));
+onActivated(() => void loadRecorded().catch(() => undefined));
 onDeactivated(pause);
 onUnmounted(clearTimer);
 
@@ -209,8 +222,8 @@ function speaker(current: ConversationTurn): string {
           <span class="muted">{{ say("Rozmowa lub przebieg", "Conversation or flow") }}</span>
           <select v-model="source">
             <option value="" disabled>{{ say("Wybierz…", "Choose…") }}</option>
-            <optgroup v-if="recorded.length" :label="say('Czaty nagrane w tej aplikacji', 'Chats recorded in this app')">
-              <option v-for="item in recorded" :key="item.id" :value="`conversation:${item.id}`">
+            <optgroup v-if="recorded.items.length" :label="say('Czaty nagrane w tej aplikacji', 'Chats recorded in this app')">
+              <option v-for="item in recorded.items" :key="item.id" :value="`conversation:${item.id}`">
                 {{ minute(item.startedAt) }} · {{ item.title }}
               </option>
             </optgroup>
@@ -222,8 +235,9 @@ function speaker(current: ConversationTurn): string {
             </optgroup>
           </select>
         </label>
+        <button v-if="recorded.next" type="button" @click="showMoreRecorded">{{ say("Pokaż starsze czaty na liście", "Show older chats in the list") }}</button>
         <p v-if="preset" class="muted">{{ preset.description }}</p>
-        <p v-else-if="!recorded.length && conversations.length" class="muted">
+        <p v-else-if="!recorded.items.length && samples.length" class="muted">
           {{ say("Czaty z Asystenta zamówień pojawiają się tutaj po pierwszej pełnej odpowiedzi.", "Chats from the order assistant appear here after their first completed answer.") }}
         </p>
 

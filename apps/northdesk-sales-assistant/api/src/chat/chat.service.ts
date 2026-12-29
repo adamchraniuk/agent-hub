@@ -5,6 +5,7 @@ import { acceptsSkills, MAX_MESSAGES, MAX_TEXT_PART_CHARS, runAgent } from "../a
 import { type AgentDeps, createTools } from "../agent/tools.ts";
 import type { CartridgeHint } from "../backoffice/compatibility.ts";
 import { BACKOFFICE } from "../backoffice/tokens.ts";
+import { places } from "../core/places.ts";
 import { CHAT_MODEL, CLOCK, type Clock, ENV, type Env } from "../core/tokens.ts";
 import type { ResolvedModel } from "../llm.ts";
 import type { ChatObserver, ChatOwner } from "./observer.ts";
@@ -27,7 +28,7 @@ export class ChatService {
     refuseOversized(messages);
     // `useChat` sends its chat id; a hand-written client may not, and the first message id is as stable.
     const chatId = id ?? messages[0]?.id;
-    const { model } = this.chat;
+    const model = places.model(this.chat.model);
     const { deps, observer } = this;
     const today = this.now();
     const tools = createTools(deps, observer.onToolCall, today, { cartridgeHint: this.cartridgeHint ?? undefined });

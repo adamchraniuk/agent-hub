@@ -2,7 +2,8 @@ import { ConflictException, Inject, Injectable, NotFoundException } from "@nestj
 import { say } from "language";
 import type { AgentDeps } from "../agent/tools.ts";
 import { CLOCK, type Clock } from "../core/tokens.ts";
-import type { DecisionBody, StockRequestBody } from "./schema.ts";
+import { PAGE_SIZE } from "../core/page.ts";
+import type { DecisionBody, PageOnly, StockRequestBody } from "./schema.ts";
 import { BACKOFFICE } from "./tokens.ts";
 
 @Injectable()
@@ -31,8 +32,12 @@ export class BackofficeService {
     return this.stores.inventory.resolveRequest(id, countedOnHand);
   }
 
-  orderRequests() {
-    return this.stores.orderRequests.list();
+  openOrderRequests() {
+    return this.stores.orderRequests.open();
+  }
+
+  decidedOrderRequests({ after }: PageOnly) {
+    return this.stores.orderRequests.decidedPage({ limit: PAGE_SIZE, after });
   }
 
   async decide(id: string, { decision, version }: DecisionBody) {

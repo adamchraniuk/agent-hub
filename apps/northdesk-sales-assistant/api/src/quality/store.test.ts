@@ -104,7 +104,7 @@ test("saving a conversation again replaces its turns and keeps its mark and star
   expect(saved?.startedAt).toBe("2026-12-16T09:00:00.000Z");
   expect(saved?.mark).toEqual({ value: "bad", note: "wrong figure" });
   expect(store.setMark("CH-1", undefined)?.mark).toBeUndefined();
-  expect(store.listConversations().map((conversation) => conversation.id)).toEqual(["CH-1", "SC-P02", "SC-P01"]);
+  expect(store.conversationPage({ limit: 10 }).items.map((conversation) => conversation.id)).toEqual(["CH-1", "SC-P02", "SC-P01"]);
 });
 
 test("what the store returns is a copy", () => {

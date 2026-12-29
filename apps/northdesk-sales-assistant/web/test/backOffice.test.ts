@@ -13,7 +13,7 @@ test("a decision names the version on the card, and a request that changed since
       sent.push(JSON.parse(String(init?.body)));
       return Response.json({ error: "Klient zmienił prośbę" }, { status: 409 });
     }
-    return Response.json(path.endsWith("/order-requests") ? [saved] : []);
+    return Response.json(path.endsWith("/order-requests") ? [saved] : path.endsWith("/decided") ? { items: [] } : []);
   }) as typeof fetch;
 
   await refreshBackOffice();

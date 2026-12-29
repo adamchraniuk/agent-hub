@@ -158,6 +158,15 @@ function failure(part: OrderToolPart & { errorText: string }): { sentence: strin
   return { sentence: TOOL_ERRORS[part.type], detail: part.errorText };
 }
 
+/** The AI SDK gives the whole body of a refused request as the message. */
+function reasonOf({ message }: Error): string {
+  try {
+    return (JSON.parse(message) as { error?: string }).error ?? message;
+  } catch {
+    return message;
+  }
+}
+
 function scrollToEnd() {
   if (!props.active) return;
   window.scrollTo({ top: document.documentElement.scrollHeight });
@@ -399,7 +408,7 @@ onUnmounted(() => window.removeEventListener("scroll", onScroll));
     <div v-if="error" class="chat-error" role="alert">
       <div>
         <p>{{ say("Nie udało się uzyskać odpowiedzi asystenta.", "The assistant did not answer.") }}</p>
-        <small>{{ error.message }}</small>
+        <small>{{ reasonOf(error) }}</small>
       </div>
       <button type="button" class="ghost" :disabled="busy" @click="regenerate()">
         {{ say("Ponów", "Try again") }}

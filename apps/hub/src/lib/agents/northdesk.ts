@@ -37,22 +37,21 @@ const flow = z.looseObject({
   edges: z.array(z.object({ from: z.string(), to: z.string(), label: z.string(), secondary: z.boolean().optional() })),
   presets: z.array(z.looseObject({ id: z.string(), label: z.string(), description: z.string(), steps: z.array(flowStep) })),
 });
-const recorded = z.array(z.looseObject({ id: z.string(), title: z.string(), startedAt: z.string(), source: z.string() }));
+const recorded = z.looseObject({ items: z.array(z.looseObject({ id: z.string(), title: z.string(), startedAt: z.string() })) });
 const replay = z.looseObject({ steps: z.array(flowStep), conversation: z.looseObject({ turns: z.array(z.looseObject({ type: z.string(), text: z.string().optional() })) }) });
-const CONVERSATIONS = 60;
 export const northdeskConversation = (hubConversationId: string) => `conversation:CH-${hubConversationId}`;
 
 /** The agent draws its own graph and replays its own conversations; the hub only shows them. */
 export async function northdeskGraph(wanted: string | null, { headers }: Acting): Promise<GraphView> {
   const base = `${config.northdesk()}/api`;
-  const [found, conversations] = await Promise.all([askAgent(`${base}/flow`, NAME, flow, { headers }), askAgent(`${base}/quality/conversations`, NAME, recorded, { headers })]);
+  const newest = async (source: string) => (await askAgent(`${base}/quality/conversations?source=${source}`, NAME, recorded, { headers })).items.map((c) => ({ value: `conversation:${c.id}`, label: c.title, at: c.startedAt }));
+  const [found, chats, samples] = await Promise.all([askAgent(`${base}/flow`, NAME, flow, { headers }), newest("chat"), newest("sample")]);
   const graph = {
     width: found.width, height: found.height, groups: found.groups, nodes: found.nodes, edges: found.edges,
   };
-  const items = (source: string) => conversations.filter((c) => c.source === source).slice(0, CONVERSATIONS).map((c) => ({ value: `conversation:${c.id}`, label: c.title, at: c.startedAt }));
   const sources = [
-    { group: say("Rozmowy z agentem", "Conversations with the agent"), items: items("chat") },
-    { group: say("Rozmowy przykładowe", "Sample conversations"), items: items("sample") },
+    { group: say("Rozmowy z agentem", "Conversations with the agent"), items: chats },
+    { group: say("Rozmowy przykładowe", "Sample conversations"), items: samples },
     { group: say("Inne przepływy", "Other flows"), items: found.presets.map((p) => ({ value: `preset:${p.id}`, label: p.label })) },
   ].filter((s) => s.items.length);
   const source = wanted ?? sources[0]?.items[0]?.value ?? "";

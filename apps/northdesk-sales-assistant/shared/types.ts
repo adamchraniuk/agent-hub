@@ -282,7 +282,11 @@ export type OrderRequest = {
 export type ChatOrderRequest = Omit<OrderRequest, "contact" | "deliveryChangedBy" | "version" | "click"> & { contact?: RequestContact };
 
 /** One account as the staff see it; orders and requests are newest first. */
-export type CustomerDetail = { customer: Customer; orders: Order[]; orderRequests: OrderRequest[] };
+/** A part of a list from the newest to the oldest. `next`, sent as `after`, brings the part that follows; absent on the last one. */
+export type Page<Item> = { items: Item[]; next?: string };
+
+/** `nextRequests`: there are older requests, as in `Page`. */
+export type CustomerDetail = { customer: Customer; orders: Order[]; orderRequests: OrderRequest[]; nextRequests?: string };
 
 /**
  * `matched`: the device or the cartridge code is in Northdesk's compatibility table.
@@ -537,8 +541,10 @@ export type RuleLabel = {
   labelledAt: string;
 };
 
-export type ConversationSummary = Pick<Conversation, "id" | "kind" | "title" | "startedAt" | "source" | "mark"> & {
-  turns: number;
+/** A conversation without what was said. */
+export type ConversationHead = Pick<Conversation, "id" | "kind" | "title" | "startedAt" | "source" | "mark"> & { turns: number };
+
+export type ConversationSummary = ConversationHead & {
   labels: number;
   latestEvaluation?: Pick<Evaluation, "id" | "judge" | "judgedAt" | "score"> & { broken: number };
 };

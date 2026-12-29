@@ -8,16 +8,18 @@ import {
   ServiceUnavailableException,
 } from "@nestjs/common";
 import { say } from "language";
-import type { AgreementRow, Conversation, ConversationDetail, ConversationSummary, Evaluation, GoldenRule, QualityConfig, RuleLabel } from "../../../shared/types.ts";
+import type { AgreementRow, Conversation, ConversationDetail, ConversationSummary, GoldenRule, Page, QualityConfig } from "../../../shared/types.ts";
 import { CHAT_MODEL, CLOCK, type Clock, ENV, type Env } from "../core/tokens.ts";
+import { PAGE_SIZE } from "../core/page.ts";
 import type { ResolvedModel } from "../llm.ts";
 import { computeAgreement } from "./agreement.ts";
 import { evaluateConversation, rulesFor } from "./evaluator.ts";
 import { judgeRunsView } from "./judgeRuns.ts";
 import { pickRuleJudge, type RuleJudge, ruleThreshold } from "./ruleJudge.ts";
-import type { CreateBody, LabelBody, MarkBody, UpdateBody } from "./schema.ts";
+import type { ConversationsQuery, CreateBody, LabelBody, MarkBody, UpdateBody } from "./schema.ts";
 import type { QualityStore } from "./store.ts";
 import { suggestRules } from "./suggester.ts";
+import { headOf, summarize } from "./summary.ts";
 import { JUDGE_RUNS_DIR, QUALITY_STORE, RULE_JUDGES } from "./tokens.ts";
 
 @Injectable()
@@ -59,11 +61,11 @@ export class QualityService {
     return { ok: true };
   }
 
-  async conversations(): Promise<ConversationSummary[]> {
-    const [conversations, evaluations, labels] = await Promise.all([this.store.listConversations(), this.store.listEvaluations(), this.store.listLabels()]);
+  async conversations(query: ConversationsQuery): Promise<Page<ConversationSummary>> {
+    const [page, evaluations, labels] = await Promise.all([this.store.conversationPage({ ...query, limit: PAGE_SIZE }), this.store.listEvaluations(), this.store.listLabels()]);
     const evaluationsOf = byConversation(evaluations);
     const labelsOf = byConversation(labels);
-    return conversations.map((item) => summarize(item, evaluationsOf.get(item.id), labelsOf.get(item.id)));
+    return { ...page, items: page.items.map((item) => summarize(item, evaluationsOf.get(item.id), labelsOf.get(item.id))) };
   }
 
   async conversation(id: string): Promise<ConversationDetail> {
@@ -109,7 +111,7 @@ export class QualityService {
     const conversation = await this.require(id);
     const marked = await this.store.setMark(id, value ? { value, ...(note ? { note } : {}) } : undefined);
     const [evaluations, labels] = await Promise.all([this.store.listEvaluations(id), this.store.listLabels(id)]);
-    return summarize(marked ?? conversation, evaluations, labels);
+    return summarize(headOf(marked ?? conversation), evaluations, labels);
   }
 
   async suggestRules() {
@@ -121,7 +123,7 @@ export class QualityService {
         ),
       );
     }
-    const marked = (await this.store.listConversations()).filter((item) => item.mark !== undefined);
+    const marked = await this.store.markedConversations();
     if (marked.length === 0) throw new ConflictException(
         say(
           "Żadna rozmowa nie jest oznaczona. Najpierw oznacz co najmniej jedną jako dobrą lub złą.",
@@ -163,29 +165,6 @@ function byConversation<Item extends { conversationId: string }>(items: Item[]):
   const found = new Map<string, Item[]>();
   for (const item of items) found.set(item.conversationId, [...(found.get(item.conversationId) ?? []), item]);
   return found;
-}
-
-function summarize({ id, kind, title, startedAt, source, mark, turns }: Conversation, evaluations: Evaluation[] = [], labels: RuleLabel[] = []): ConversationSummary {
-  const latest = evaluations.at(-1);
-  return {
-    id,
-    kind,
-    title,
-    startedAt,
-    source,
-    ...(mark ? { mark } : {}),
-    turns: turns.length,
-    labels: labels.length,
-    ...(latest && {
-      latestEvaluation: {
-        id: latest.id,
-        judge: latest.judge,
-        judgedAt: latest.judgedAt,
-        score: latest.score,
-        broken: latest.verdicts.filter((verdict) => verdict.outcome === "broken").length,
-      },
-    }),
-  };
 }
 
 function toExamples(value: { kept: string; broken: string } | null | undefined) {

@@ -2,6 +2,7 @@ import { generateText, Output, type LanguageModel } from "ai";
 import { z } from "zod";
 import type { RuleOutcome } from "../../../shared/types.ts";
 import { createJevJudge, type Judge, type JudgeFailure } from "../judge/index.ts";
+import { places } from "../core/places.ts";
 import { resolveModel } from "../llm.ts";
 import { evidenceCandidates, evidenceOptions, evidenceTurns, pickEvidence } from "./evidence.ts";
 import {
@@ -101,13 +102,13 @@ export function createModelRuleJudge(options: ModelRuleJudgeOptions): RuleJudge 
     model: options.modelId,
     async judge(question) {
       try {
-        const result = await generateText({
+        const result = await places.run(() => generateText({
           model: options.model,
           system: RULE_JUDGE_SYSTEM,
           prompt: modelPrompt(question),
           output: Output.object({ schema: answerSchema }),
           abortSignal: AbortSignal.timeout(timeoutMs),
-        });
+        }));
         const answer = result.output;
         const turns = evidenceTurns(answer.supporting_turns, question.state.turns.length);
         return {

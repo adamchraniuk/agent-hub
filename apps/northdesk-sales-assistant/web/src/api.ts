@@ -10,6 +10,7 @@ import type {
   GoldenRule,
   Me,
   OrderRequest,
+  Page,
   QualityConfig,
   RuleLabel,
   RuleOutcome,
@@ -50,6 +51,11 @@ async function request<T>(path: string, body?: unknown): Promise<T> {
   return data as T;
 }
 
+const query = (values: Record<string, string | undefined>) => {
+  const given = Object.entries(values).filter((entry): entry is [string, string] => entry[1] !== undefined);
+  return given.length ? `?${new URLSearchParams(given)}` : "";
+};
+
 export const api = {
   me: () => request<Me>("/me"),
   config: () => request<AppConfig>("/config"),
@@ -63,7 +69,8 @@ export const api = {
     request<StockRequest>(`/stock-requests/${requestId}/resolve`, { countedOnHand }),
   createStockRequest: (sku: string, reason: string) =>
     request<StockRequest>("/stock-requests", { sku, reason }),
-  orderRequests: () => request<OrderRequest[]>("/order-requests"),
+  openOrderRequests: () => request<OrderRequest[]>("/order-requests"),
+  decidedOrderRequests: (after?: string) => request<Page<OrderRequest>>(`/order-requests/decided${query({ after })}`),
   decideOrderRequest: ({ id, version = 0 }: OrderRequest, decision: "accepted" | "rejected") =>
     request<OrderRequest>(`/order-requests/${id}/decide`, { decision, version }),
   quality: {
@@ -76,7 +83,8 @@ export const api = {
     updateRule: (ruleId: string, patch: RulePatch) =>
       request<GoldenRule>(`/quality/rules/${ruleId}`, patch),
     discardRule: (ruleId: string) => request<{ ok: true }>(`/quality/rules/${ruleId}/discard`, {}),
-    conversations: () => request<ConversationSummary[]>("/quality/conversations"),
+    conversations: (asked: { after?: string; source?: ConversationSummary["source"] } = {}) =>
+      request<Page<ConversationSummary>>(`/quality/conversations${query(asked)}`),
     conversation: (id: string) => request<ConversationDetail>(`/quality/conversations/${id}`),
     evaluate: (id: string, provider?: string) =>
       request<Evaluation>(`/quality/conversations/${id}/evaluate`, { provider }),

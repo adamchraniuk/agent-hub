@@ -112,11 +112,12 @@ When a tool refuses, it throws a `ToolRefusal` (`api/src/backoffice/refusal.ts`)
 
 | Route | Result |
 |---|---|
-| `POST /api/chat` | UI message stream for `useChat`; `503 { error }` without a chat model; `400 { error }` for more than 60 messages or a customer message over 4,000 characters |
-| `GET /api/order-requests` | every order request |
+| `POST /api/chat` | UI message stream for `useChat`; `503 { error }` without a chat model; `400 { error }` for more than 60 messages, a customer message over 4,000 characters or a history over 500,000 characters, tool results included |
+| `GET /api/order-requests` | the open order requests, all of them, oldest first |
+| `GET /api/order-requests/decided?after=` | the decided and withdrawn ones, the latest decision first, as a [page](#lists-in-pages) |
 | `POST /api/order-requests/:id/decide` | body `{ decision: "accepted" \| "rejected", version }`, where `version` is that of the request staff looked at (0 when it has none; every change raises it); `404 { error }` for an unknown id, `409 { error }` when already decided or when the customer changed it since. The panel then loads the request again |
-| `GET /api/customers?q=` | every account as `{ id, company, city }`, by company name; `q` keeps those whose name or city holds every word, without Polish letters too |
-| `GET /api/customers/:id` | the whole account with its orders and chat requests, newest first; `404 { error }` for an unknown id. It holds the contact e-mail, which proves an account in the chat, so it is for staff only |
+| `GET /api/customers?q=` | accounts as `{ id, company, city }`, by company name, at most 100; `q` keeps those whose name or city holds every word, without Polish letters too |
+| `GET /api/customers/:id?after=` | the whole account with its orders and its chat requests, both newest first; 50 requests at once, and `nextRequests` is the `after` of the older ones; `404 { error }` for an unknown id. It holds the contact e-mail, which proves an account in the chat, so it is for staff only |
 | `GET /api/stock` | every product with its stock (staff view, with counts and reservations) |
 | `GET /api/stock-requests` | recount requests |
 | `POST /api/stock-requests` | body `{ sku, reason }`; staff open a recount request, or get the open one for that product; `404 { error }` for an unknown SKU |
@@ -330,7 +331,7 @@ All under `/api/quality`; errors are `{ error }`.
 | `POST /rules` | body `{ title, statement, question, examples? }`; a new active rule, version 1 |
 | `POST /rules/:id` | any of `{ title, statement, question, examples, status }`; `examples` with two empty strings, or `null`, removes them |
 | `POST /rules/:id/discard` | deletes a draft; `409` for any other rule |
-| `GET /conversations` | summaries, newest first |
+| `GET /conversations?after=&source=` | summaries, newest first, as a [page](#lists-in-pages); `source` (`chat` or `sample`) keeps one kind |
 | `GET /conversations/:id` | the conversation, its evaluations and the labels in effect |
 | `POST /conversations/:id/evaluate` | body `{ provider? }`; judges every active rule, four at a time. `503` without any judge, `400` for a judge that is not available, `409` without an active rule |
 | `POST /conversations/:id/labels` | body `{ ruleId, label }`, `label: null` removes the reviewer's label; returns `{ label }`, the label now in effect or `null` |
@@ -392,7 +393,7 @@ The API is a NestJS application that runs on Bun. `api/src/main.ts` starts it, `
 
 | Module | Routes | What it owns |
 |---|---|---|
-| `core/` | `/api/config`, `/api/me` | environment, clock, the database (`DATABASE`), chat model, the login (`AUTH`) and its guard, body validation, the `{ error }` answer |
+| `core/` | `/api/config`, `/api/me` | environment, clock, the queue for the model, the database (`DATABASE`), chat model, the login (`AUTH`) and its guard, reading and validation of bodies, lists in pages, the `{ error }` answer |
 | `backoffice/` | `/api/stock`, `/api/stock-requests`, `/api/order-requests` | the back-office stores (`BACKOFFICE`) |
 | `customers/` | `/api/customers` | nothing; it reads the back-office stores |
 | `chat/` | `/api/chat` | the streamed answer, chat limits, the log and saving to Quality (`CHAT_OBSERVER`) |
@@ -403,6 +404,12 @@ The API is a NestJS application that runs on Bun. `api/src/main.ts` starts it, `
 A controller names the route and the zod schema of its body, a service holds the rules and throws Nest's HTTP exceptions, and the module says which store it gets. The rules of the domain (`availability.ts`, `orderRequests.ts`, `evaluator.ts` and so on) do not import Nest, so the evaluations and the command-line tools use them without a server. The stores are interfaces, so they are injected by the tokens in each `tokens.ts`.
 
 Every route is for an admin's session unless its controller says otherwise with `@Access` from [auth-client](../../../packages/auth-client): `chat` and `config` are for accounts and for the hub (`"agent"`), `me` for anyone. `api/src/core/access.test.ts` reads all routes from Nest and checks each role. `skills` in a chat request count only when the hub sends it.
+
+The login is checked before the body is read, so only somebody signed in can make the server read a large one. A body may have 2 MB, more only where a route says so with `@BodyLimitMb` (`api/src/core/body.interceptor.ts`): an imported transcript may have 20 MB.
+
+### Lists in pages
+
+A list that grows with use comes as `{ items, next }`: 50 items from the newest, and `next`, which sent as `after` brings the 50 older ones; without `next` there are no more. The database reads one page by an index and never the whole records of a list of conversations: Postgres keeps their title, start, mark and number of turns in columns of their own.
 
 To add a module: write `<name>.module.ts`, `<name>.controller.ts` and `<name>.service.ts` in a new folder, add the module to `app.module.ts`, and test it with `openApp` from `api/src/testing/app.ts`, which starts the whole application with stores in memory.
 
@@ -423,10 +430,14 @@ The app keeps everything in the schema `northdesk` of the [shared Postgres](../.
 ## Limits
 
 - The quantity of a line already sent cannot be changed: the customer withdraws the request and sends a new one.
+- At most four model calls run at once in the whole API: the chat, the cartridge hint, the judge, rule suggestions and scenario runs share one queue (`api/src/core/places.ts`), first come, first served. An answer takes a place for each step and holds none while a tool runs or the customer decides about a card, so it can wait between steps but is never refused half-way. At most 20 customers are served or wait, and one person has at most two answers in work; the next request gets `429`. `MAX_MODEL_CALLS`, `MAX_PEOPLE` and `MAX_PER_PERSON` change the numbers.
 - "Today" is the day in Poland (`shared/day.ts`), and there is no cut-off hour: an order sent at 23:50 on a working day still says that it ships that day.
 - Stock data other than the recounts is read from `data/` at every start, and a newer count there wins over a saved recount.
 - Catalogue search knows only the words in names and keywords; a product described in other words is not found (a toner, ink or drum named with a brand or printer model is `not_found`, with only the cartridges the compatibility table lists for that brand or model as candidates, for `findCompatible` to answer), and the stemmer is a short list of endings, not a dictionary. The holiday calendar is Poland's only; supplier lead times ignore the supplier's own closing days, and the courier is assumed to deliver on the next working day everywhere.
 - The compatibility table (`data/compatibility.json`) is illustrative synthetic data with 52 printers and Northdesk's own 4 devices; a model hint for any other printer is unverified, and the assistant says so; for other devices there is no hint and the assistant asks for the size.
-- Each change in Quality and Scenarios stores a full JSON snapshot of its workspace, and changes wait for each other. The list of conversations in Quality reads all recorded chats, and looking up a customer reads all accounts created in the chat; both have no pages yet.
+- Each change in Quality and Scenarios stores a full JSON snapshot of its workspace, and changes wait for each other. Looking up a customer in the chat reads all accounts created in the chat.
+- Recorded chats are never deleted: nothing removes an old one by itself, and there is no button for it. They hold what customers wrote, contact details included, so how long to keep them is for the owner of the data to decide.
+- Rule suggestions put every marked conversation whole into one prompt, so with very many marks the prompt can outgrow the model.
+- The first start after the update that added pages computes the new columns for all recorded chats, and requests wait for it: about 18 seconds for 1 GB of chats.
 - A chat is stored again after every response, under the same id. Evaluations and labels given earlier stay attached to it although the conversation has grown since.
 - The check that a toner waiting for its printer was not forgotten reads single words. "Don't leave out the toner" and "I can't do without the toner", like "nie pomijajcie tonera", count as giving it up, so the card can come up without it. The card lists every product, and the customer confirms it.

@@ -18,12 +18,8 @@ export class ErrorFilter implements ExceptionFilter {
 }
 
 function describe(error: unknown): { status: number; message: string } {
-  // The body parser fails with the runtime's own words for a body that is not JSON.
-  if (error instanceof HttpException && error.message.startsWith("JSON Parse error")) {
-    return { status: 400, message: say("Błędne żądanie: treść musi być w formacie JSON", "Invalid request: the body must be JSON") };
-  }
   if (error instanceof HttpException) return { status: error.getStatus(), message: error.message };
-  // Express reports a body that is too large as a plain error with a status.
+  // Express reports a malformed address as a plain error with a status.
   if (error instanceof Error && "status" in error && typeof error.status === "number" && error.status < 500) {
     return { status: error.status, message: error.message };
   }
