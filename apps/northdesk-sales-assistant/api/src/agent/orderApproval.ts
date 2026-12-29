@@ -74,7 +74,7 @@ function unconfirmedCompany(input: AgentTools["requestOrder"]["input"], said: Sa
 
 const CARTRIDGE = "toner\\w*|tusz\\w*|atrament\\w*|beb(en|na|ny|now)\\w*|inks?|drums?|cartridges?";
 // "Don't forget the toner" and "no need to hurry" give nothing up, so in English the cartridge has to be named.
-const GIVEN_UP_EN = `(?<!\\b(?:do not|don['’]?t|never) )\\bforget (about )?((the|that|any) )?(\\w+ )?(${CARTRIDGE})|\\bleave out ((the|that|any) )?(\\w+ )?(${CARTRIDGE})|\\bleave ((the|that) )?(\\w+ )?(${CARTRIDGE}) out|\\b(do not|don['’]?t|no longer) (need|want) ((the|that|any) )?(\\w+ )?(${CARTRIDGE})\\b(?! (model|code|number))`;
+const GIVEN_UP_EN = `\\bleave out ((the|that|any) )?(\\w+ )?(${CARTRIDGE})|\\bleave ((the|that) )?(\\w+ )?(${CARTRIDGE}) out|\\b(do not|don['’]?t|no longer) (need|want) ((the|that|any) )?(\\w+ )?(${CARTRIDGE})\\b(?! (model|code|number))`;
 const GIVEN_UP = new RegExp(`${GIVEN_UP_EN}|\\b(bez|without) (\\w+ )?(${CARTRIDGE})|\\b(trudno|rezygnuj\\w*|pomin\\w*|pomij\\w*|nie (trzeba|potrzeb\\w*)|odpusc\\w*|sam\\w* reszt\\w*|skip|never mind|(just|only) the rest)\\b`);
 
 // Asked which printer the toner is for, a customer answered only about pencils, and the card came up without the toner.

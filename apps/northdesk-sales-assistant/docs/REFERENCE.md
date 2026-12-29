@@ -411,3 +411,4 @@ To add a module: write `<name>.module.ts`, `<name>.controller.ts` and `<name>.se
 - The compatibility table (`data/compatibility.json`) is illustrative synthetic data with 52 printers and Northdesk's own 4 devices; a model hint for any other printer is unverified, and the assistant says so; for other devices there is no hint and the assistant asks for the size.
 - Quality and Scenarios persist to local SQLite files. Each write stores a full JSON snapshot of its workspace.
 - A chat is stored again after every response, under the same id. Evaluations and labels given earlier stay attached to it although the conversation has grown since.
+- The check that a toner waiting for its printer was not forgotten reads single words. "Don't leave out the toner" and "I can't do without the toner", like "nie pomijajcie tonera", count as giving it up, so the card can come up without it. The card lists every product, and the customer confirms it.
