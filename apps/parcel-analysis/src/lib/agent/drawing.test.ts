@@ -33,6 +33,9 @@ test("a symbol counts only as the resolution writes it", () => {
   expect(namedIn("U", ["Dz. U. z 2023 r. poz. 977", "MN i U"])).toBe(false);
   expect(namedIn("U", ["tereny zabudowy usługowej, oznaczone symbolem U"])).toBe(true);
   expect(namedIn("1mn", ["teren 1MN"])).toBe(false);
+  expect(namedIn("5W", ["§ 3 ust. 5 W przypadku podziału"])).toBe(false);
+  expect(["teren 5 W", "oznaczone symbolem\n5W"].map((t) => namedIn("5W", [t]))).toEqual([true, true]);
+  expect(["oznaczone symbolem\nMN", "MN – tereny zabudowy", "TERENY MN"].map((t) => namedIn("MN", [t]))).toEqual([true, true, true]);
 });
 
 test("the use comes after the number, not from the letters of the district", () => {

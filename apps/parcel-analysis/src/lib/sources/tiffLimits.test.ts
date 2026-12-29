@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { deflateSync } from "node:zlib";
+import { type BaseDecoder, getDecoder } from "geotiff";
 import type { Polygon } from "../geo/polygon";
 import { cutDrawing } from "./planDrawing";
 import type { getPublic } from "./publicHttp";
@@ -63,15 +64,23 @@ function sheet({ width = 600, height = 600, compression = 1, bits = [8, 8, 8], t
 }
 
 const plot: Polygon = [[[8_500_100, 5_900_100], [8_500_120, 5_900_100], [8_500_120, 5_900_130], [8_500_100, 5_900_130]]];
-const cut = (file: Uint8Array, margin = 25, { wait = 0, timeout = 60_000 } = {}) => {
+interface Server { wait?: number; timeout?: number; broken?: Set<number>; asked?: { times: number }; answer?: (from: number, to: number) => { status: number; body: Uint8Array; range?: string } }
+const cut = (file: Uint8Array, margin = 25, { wait = 0, timeout = 60_000, broken, asked = { times: 0 }, answer }: Server = {}) => {
+  const proper = (from: number, to: number) => {
+    const body = file.slice(from, to + 1);
+    return to >= file.length && from > 0 ? { status: 416, body: new Uint8Array() } : { status: 206, body, range: `bytes ${from}-${from + body.length - 1}/${file.length}` };
+  };
   const get: typeof getPublic = async (_, { headers, signal }) => {
     await new Promise((next, fail) => { setTimeout(next, wait); signal.addEventListener("abort", () => fail(signal.reason)); });
+    asked.times++;
+    if (broken?.delete(asked.times)) throw new Error("read ECONNRESET");
     const [, from, to] = /bytes=(\d+)-(\d+)/.exec(new Headers(headers).get("range") ?? "") ?? [];
-    const body = file.slice(Number(from), Number(to) + 1);
-    return { status: 206, body, headers: { "content-range": `bytes ${from}-${Number(from) + body.length - 1}/${file.length}`, "content-type": "image/tiff" } };
+    const { status, body, range } = (answer ?? proper)(Number(from), Number(to)) as { status: number; body: Uint8Array; range?: string };
+    return { status, body, headers: { "content-type": "image/tiff", ...(range && { "content-range": range }) } };
   };
   return cutDrawing({ url: "https://plany.example.pl/a.tif", crs: "EPSG:2179" }, plot, "EPSG:2179", [{ margin, outlined: false }], get, timeout);
 };
+const parametersFor = ([tileWidth, tileHeight]: [number, number]) => ({ tileWidth, tileHeight, bitsPerSample: [8, 8, 8], planarConfiguration: 1, predictor: 1 }) as ConstructorParameters<typeof BaseDecoder>[0];
 /** Codes of 12 bits after the table is full, as in a file made to loop. */
 const codes = (list: number[]) => {
   let [bits, next] = [9, 258];
@@ -100,6 +109,46 @@ test("a file with one strip of the default height is read", async () => {
   const [whole] = (await cut(sheet({ packed: picture })))!;
   for (const [compression, packed] of [[1, picture], [5, lzw(picture)], [8, deflateSync(picture)]] as const)
     expect((await cut(sheet({ strips: 4_294_967_295, compression, packed })))![0]!.image).toEqual(whole!.image);
+});
+
+test("a server that sends the whole file each time, leaves out the range, or breaks a connection once, still gives the drawing", async () => {
+  const file = sheet({ packed: picture });
+  const [right] = (await cut(file))!;
+  const all = { body: file };
+  for (const answer of [() => ({ status: 200, ...all }), () => ({ status: 206, ...all }), () => ({ status: 206, ...all, range: `bytes 0-${file.length - 1}/${file.length}` })]) {
+    const asked = { times: 0 };
+    expect((await cut(file, 25, { answer, asked }))![0]!.image).toEqual(right!.image);
+    expect(asked.times).toBe(1);
+  }
+  expect((await cut(file, 25, { answer: (from, to) => ({ status: 206, body: file.slice(from, to + 1) }) }))![0]!.image).toEqual(right!.image);
+  expect((await cut(file, 25, { broken: new Set([1]) }))![0]!.image).toEqual(right!.image);
+});
+
+test("an answer with another part than the one asked for is refused", async () => {
+  const file = sheet({ packed: picture });
+  const part = (from: number, to: number) => ({ status: 206, body: file.slice(from, to + 1), range: `bytes ${from}-${Math.min(to, file.length - 1)}/${file.length}` });
+  const wrong: Server["answer"][] = [
+    (from, to) => (from ? part(from - 100, to - 100) : part(from, to)),
+    (from, to) => (from ? { ...part(from, to), body: file.slice(from, to - 500) } : part(from, to)),
+    (from, to) => (from ? part(from, to - 500) : part(from, to)),
+  ];
+  for (const answer of wrong) await expect(cut(file, 25, { answer })).rejects.toThrow();
+});
+
+test("a tile shorter than it says shows nothing of the server's memory", async () => {
+  const size: [number, number] = [304, 304];
+  const files = [[8, deflateSync(new Uint8Array(10).fill(7))], [5, lzw(new Uint8Array(10).fill(7))]] as const;
+  for (const [compression, packed] of files) for (let round = 0; round < 3; round++) {
+    for (let i = 0; i < 60; i++) Buffer.allocUnsafeSlow(304 * 304 * 3 + 1024).fill("SECRET");
+    const tile = await (await getDecoder(compression, parametersFor(size))).decode(Uint8Array.from(packed).buffer);
+    expect(new Uint8Array(tile as ArrayBuffer).subarray(10).every((b) => b === 0)).toBe(true);
+    await cut(sheet({ width: 608, height: 608, tile: size, compression, packed }));
+  }
+});
+
+test("a file whose last strip is shorter is read whole", async () => {
+  const rows = Uint8Array.from({ length: 600 * 600 * 3 }, () => 90);
+  expect(await cut(sheet({ strips: 1_000, compression: 8, packed: deflateSync(rows) }), 60)).toHaveLength(1);
 });
 
 test("a slow server holds a place in the line no longer than the limit, also before the first tile", async () => {

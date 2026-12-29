@@ -46,12 +46,14 @@ interface Options {
   headers?: Record<string, string>;
   maxBytes: number;
   signal: AbortSignal;
+  /** Told about each piece as it comes, also when the answer breaks off later. */
+  onBytes?: (count: number) => void;
 }
 
 /** Kept connections were checked when they were made. */
 const agent = new Agent({ keepAlive: true, maxSockets: PER_HOST, timeout: 15_000 });
 
-function once(url: URL, { headers, maxBytes, signal }: Options): Promise<PublicAnswer> {
+function once(url: URL, { headers, maxBytes, signal, onBytes }: Options): Promise<PublicAnswer> {
   return new Promise((done, fail) => {
     const call = request(url, {
       headers: { "User-Agent": "Mozilla/5.0 (parcel demo)", ...headers }, signal, agent,
@@ -75,6 +77,7 @@ function once(url: URL, { headers, maxBytes, signal }: Options): Promise<PublicA
       let size = 0;
       response.on("data", (chunk: Buffer) => {
         size += chunk.length;
+        onBytes?.(chunk.length);
         if (size > maxBytes) response.destroy(new Error(`larger than ${Math.round(maxBytes / 1_000_000)} MB`));
         else chunks.push(chunk);
       });

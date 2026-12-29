@@ -4,7 +4,7 @@ import { BaseClient, BaseResponse, fromCustomClient, type GeoTIFFImage } from "g
 import { bounds, type Point, type Polygon, segments } from "../geo/polygon";
 import { projectPolygon, type SurveyCrs } from "../geo/projection";
 import { line } from "./line";
-import { getPublic, isPublic, type PublicAnswer } from "./publicHttp";
+import { getPublic, isPublic, NotPublic, type PublicAnswer } from "./publicHttp";
 import { BadDrawing, checkTiles, limitReads, readInGroups } from "./tiffLimits";
 
 /** The official drawing of a local plan: a GeoTIFF that the municipality has to enter in the national register. */
@@ -24,9 +24,9 @@ const MAX_SIDE = 1400;
 const TIMEOUT_MS = 60_000;
 /** One part of a drawing. Whole drawings are never read. */
 const MAX_PART = 40_000_000;
-/** For one cut. Real drawings need up to 20 requests and a few megabytes, with long strips some more. */
+/** For one cut. Most drawings need up to 20 requests and a few megabytes, but one that is not packed can need 200 MB. */
 const MAX_REQUESTS = 500;
-const MAX_BYTES = 100_000_000;
+const MAX_BYTES = 200_000_000;
 /** Source pixels that one cut may take into memory. */
 const MAX_PIXELS = 16_000_000;
 
@@ -42,14 +42,48 @@ class Part extends BaseResponse {
 class PublicClient extends BaseClient {
   private asked = 0;
   private bytes = 0;
+  private whole: Uint8Array | null = null;
+  private length = Infinity;
   constructor(url: string, private readonly get: typeof getPublic, private readonly signal: AbortSignal) { super(url); }
   /** The library passes no signal when it reads what the file says about itself, so the one of the whole cut is used. */
   override async request({ headers }: RequestInit = {}) {
     this.signal.throwIfAborted();
-    if (++this.asked > MAX_REQUESTS || this.bytes > MAX_BYTES) throw new BadDrawing("size");
-    const answer = await this.get(this.url, { headers: Object.fromEntries(new Headers(headers)), maxBytes: MAX_PART, signal: this.signal });
-    this.bytes += answer.body.length;
-    return new Part(answer);
+    const [from, last] = (/bytes=(\d+)-(\d+)/.exec(new Headers(headers).get("range") ?? "") ?? []).slice(1).map(Number) as [number, number];
+    // Some servers refuse a part that goes past the end of the file.
+    const to = Math.min(last, this.length - 1);
+    if (this.whole) return this.part(this.whole, from, to);
+    const range = { range: `bytes=${from}-${to}` };
+    const once = async () => {
+      if (++this.asked > MAX_REQUESTS || this.bytes > MAX_BYTES) throw new BadDrawing("size");
+      let seen = 0;
+      const answer = await this.get(this.url, { headers: range, maxBytes: MAX_PART, signal: this.signal, onBytes: (count) => { seen += count; this.bytes += count; } });
+      this.bytes += answer.body.length - seen;
+      return answer;
+    };
+    const answer = await once().catch(async (error: unknown) => {
+      if (error instanceof NotPublic || error instanceof BadDrawing) throw error;
+      await new Promise((next) => setTimeout(next, 400));
+      this.signal.throwIfAborted();
+      return once();
+    });
+    if (answer.status !== 200 && answer.status !== 206) return new Part(answer);
+    const { body } = answer;
+    const said = answer.headers["content-range"];
+    const [start, end, total] = (/^bytes (\d+)-(\d+)\/(\d+|\*)$/.exec(said ?? "") ?? []).slice(1).map(Number) as [number, number, number];
+    const asked = to - from + 1;
+    // Some servers send the whole file each time, and a few of them say that it is the part.
+    if (answer.status === 200 || (said ? start === 0 && end === total - 1 && body.length === total : body.length > asked || (from === 0 && body.length < asked))) {
+      if (!/^(?:II[*+]\0|MM\0[*+])/.test(Buffer.from(body.subarray(0, 4)).toString("latin1"))) throw new BadDrawing("range");
+      this.whole = body;
+      return this.part(body, from, to);
+    }
+    if (said && (start !== from || body.length !== end - start + 1 || (end !== to && end !== total - 1) || end > to)) throw new BadDrawing("range");
+    if (total) this.length = total;
+    return this.part(body, 0, body.length, from, total || Infinity);
+  }
+  private part(file: Uint8Array, from: number, to: number, start = from, total = file.length) {
+    const body = file.subarray(from, to + 1);
+    return new Part({ status: 206, body, headers: { "content-type": "image/tiff", "content-range": `bytes ${start}-${start + body.length - 1}/${total === Infinity ? "*" : total}` } });
   }
 }
 const OUTLINE = [255, 0, 255] as const;
@@ -82,7 +116,7 @@ function drawLine(rgb: Uint8Array, width: number, height: number, [ax, ay]: Poin
 }
 
 /** Tiles of a drawing are small, so they are asked for together: about 15 requests for a plot instead of 250. */
-const BLOCKS = { blockSize: 65_536, cacheSize: 400 };
+const BLOCKS = { blockSize: 65_536, cacheSize: 600 };
 /** Whole cuts wait here, so that the time limit counts only the work. */
 const inLine = line(2, 4, 40);
 
@@ -127,8 +161,10 @@ async function cut(drawing: PlanDrawing, plot: Polygon, plotCrs: SurveyCrs, view
   const sizes: GeoTIFFImage[] = [image];
   for (let i = 1; least <= 0.5 && i < MAX_SIZES; i++) {
     const smaller = await file.getImage(i).catch((error: unknown) => {
-      if (error instanceof Error && error.message.startsWith("No image at index")) return null;
-      throw error;
+      // The end of the list, or a broken copy. The full drawing is still there.
+      signal.throwIfAborted();
+      if (error instanceof BadDrawing) throw error;
+      return null;
     });
     if (!smaller) break;
     if (smaller.getSamplesPerPixel() !== image.getSamplesPerPixel() || Math.abs(smaller.getWidth() / smaller.getHeight() / (w / h) - 1) > 0.02) continue;
@@ -142,7 +178,7 @@ async function cut(drawing: PlanDrawing, plot: Polygon, plotCrs: SurveyCrs, view
     const part = [Math.floor((window[0] / w) * sw), Math.floor((window[1] / h) * sh), Math.min(sw, Math.ceil((window[2] / w) * sw)), Math.min(sh, Math.ceil((window[3] / h) * sh))];
     if ((part[2]! - part[0]!) * (part[3]! - part[1]!) > MAX_PIXELS) throw new Error(say("działka jest za duża, żeby odczytać rysunek jej planu", "the plot is too large to read the drawing of its plan"));
     const size = await checkTiles(source, part);
-    if (!grouped.has(source)) readInGroups(source, size, signal);
+    if (!grouped.has(source)) readInGroups(file, source, size, signal);
     grouped.add(source);
     return Uint8Array.from((await source.readRGB({ window: part, width, height, resampleMethod: "bilinear", interleave: true, signal })) as unknown as ArrayLike<number>);
   };

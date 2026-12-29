@@ -39,12 +39,16 @@ const REACH_M = 2;
 const NEAR_M = 6;
 
 const letters = (symbol: string) => symbol.replace(/\s+/g, "");
-/** A symbol counts only when the resolution names it, because every zone of the drawing has its rules there. Capitals matter. One without a number, such as U, stands in any text, so it counts only beside a word for a zone. */
+/** A symbol counts only when the resolution names it, because every zone of the drawing has its rules there. Capitals matter. One without a number, such as U, or written with spaces, stands in any text ("ust. 5 W przypadku"), so it counts only beside a word for a zone. */
 export function namedIn(symbol: string, pages: string[]): boolean {
-  const spaced = [...letters(symbol)].map((c) => c.replace(/[.*+?^${}()|[\]\\/]/, "\\$&")).join("\\s*");
-  if (!spaced) return false;
-  const beside = /\d/.test(symbol) ? "" : "(?:[Tt]eren|[Ss]ymbol|[Oo]znaczon|[Ss]tref)[\\p{L}]*[^.;\\n]{0,40}?";
-  return new RegExp(`${beside}(?<![\\p{L}\\d])${spaced}(?![\\p{L}\\d])`, "u").test(pages.join("\n"));
+  const signs = [...letters(symbol)].map((c) => c.replace(/[.*+?^${}()|[\]\\/]/, "\\$&"));
+  if (!signs.length) return false;
+  const text = pages.join("\n");
+  const found = (pattern: string) => new RegExp(pattern, "u").test(text);
+  const whole = (between: string) => `(?<![\\p{L}\\d])${signs.join(between)}(?![\\p{L}\\d])`;
+  if (/\d/.test(symbol) && found(whole(""))) return true;
+  const word = "(?:[Tt]eren|TEREN|[Ss]ymbol|SYMBOL|[Oo]znaczon|OZNACZON|[Ss]tref|STREF)\\p{L}*";
+  return found(`${word}[^.;]{0,40}?${whole("\\s*")}`) || found(`${whole("\\s*")}\\s*[-–—]\\s*${word}`);
 }
 
 /** Joins lines that meet and draws their loose ends out over the boundary, so that they divide the plot as on the drawing. */

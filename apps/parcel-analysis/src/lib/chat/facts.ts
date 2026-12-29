@@ -18,7 +18,7 @@ export function factsOf(card: ParcelCard, project: Project, selected: number, sk
   return [
     `Plot ${card.id}: ${num(card.measurements.area, 0)} m², perimeter ${num(card.measurements.perimeter)} m, narrowest width ${num(card.measurements.narrowestWidth)} m`,
     `Buildings on the plot: ${card.buildings.filter((b) => b.onParcel).length}`,
-    `Zone: ${card.localPlan?.zone ? `${card.localPlan.zone} (local plan)` : card.generalPlan?.symbol ? `${card.generalPlan.symbol} (general plan, no local plan)` : "unknown"}`,
+    `Zone: ${card.localPlan?.zone ? `${card.localPlan.zone} (local plan)${card.localPlan.zoneShare === undefined ? "" : `, the main one of several zones on the plot, about ${Math.round(card.localPlan.zoneShare)}% of it`}` : card.generalPlan?.symbol ? `${card.generalPlan.symbol} (general plan, no local plan)` : "unknown"}`,
     zoning ? `Plan parameters, ${checkedByUser(zoning) ? "confirmed by the user" : zoning.confirmed ? "accepted by the agent, NOT checked by the user" : "NOT confirmed yet"}:\n${(Object.keys(PARAMETERS) as ZoningKey[]).map((key) => `- ${inSpoken(PARAMETERS[key])}: ${zoning.values[key] ?? "not given"}`).join("\n")}` : "Plan parameters: not read yet",
     project.brief.wishes && `Wishes so far: ${project.brief.wishes}`,
     project.variants.length ? `Layouts:\n${project.variants.map((v, i) => `${i + 1}. ${variantName(v.layout.name, skills)}${i === selected ? " (open on the screen)" : ""}. ${v.layout.rationale}\n${v.layout.elements.slice(0, 40).map((e) => `   - ${kindName(e.kind)} „${e.label}”: ${num(e.width, 1)} × ${num(e.depth, 1)} m`).join("\n")}`).join("\n")}` : "Layouts: none yet",
