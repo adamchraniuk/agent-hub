@@ -1,0 +1,35 @@
+{
+  "name": "agent-models",
+  "version": "0.1.0",
+  "private": true,
+  "description": "One MODEL setting for an AI agent: your Claude Code login or an API key.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" }
+  },
+  "files": ["dist"],
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "bun --no-env-file test src",
+    "try": "bun scripts/try.ts"
+  },
+  "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.120",
+    "@ai-sdk/google": "^4.0.139",
+    "@ai-sdk/openai": "^4.0.134",
+    "@ai-sdk/xai": "^4.0.59"
+  },
+  "peerDependencies": {
+    "ai": "^7.0.0",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "@types/node": "^26.6.12",
+    "ai": "^7.1.20",
+    "typescript": "~5.9.0",
+    "zod": "^4.6.7"
+  }
+}
