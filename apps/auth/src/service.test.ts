@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
-import { Database } from "bun:sqlite";
 import { createAuth } from "auth-client";
-import { GuestVisits } from "./accounts/guestVisits.ts";
+import { testDatabase } from "database/testing";
+import { openAccounts } from "./accounts/accounts.ts";
 import { makeAdmin } from "./accounts/makeAdmin.ts";
 import { openService, PASSWORD, SERVICE_KEY } from "./testing/app.ts";
 
@@ -183,25 +183,28 @@ test("guests who never came back, or whose session is over, are removed; the oth
   await here.request("/api/identity/token", { headers: { cookie: back } });
   await here.addPerson("stala@example.com");
   const day = 24 * 60 * 60 * 1000;
-  here.accounts.visits.sweep();
+  await here.accounts.visits.sweep();
   expect([await id(never), await id(back)]).toEqual([expect.any(String), expect.any(String)]);
-  here.accounts.visits.sweep(Date.now() + day);
+  await here.accounts.visits.sweep(Date.now() + day);
   expect([await id(never), await id(back)]).toEqual([undefined, expect.any(String)]);
-  here.accounts.visits.sweep(Date.now() + 40 * day);
+  await here.accounts.visits.sweep(Date.now() + 40 * day);
   expect(await id(back)).toBeUndefined();
-  expect(here.accounts.people().map(({ email }) => email)).toEqual(["stala@example.com"]);
+  expect((await here.accounts.people()).map(({ email }) => email)).toEqual(["stala@example.com"]);
 });
 
-test("guests from before the visits were written down keep their session", () => {
-  const db = new Database(":memory:");
-  db.run("CREATE TABLE user (id TEXT, isAnonymous INTEGER, createdAt TEXT)");
-  db.run("CREATE TABLE session (userId TEXT, expiresAt TEXT)");
-  db.run("CREATE TABLE account (userId TEXT)");
-  db.run("INSERT INTO user VALUES ('here', 1, '2026-12-01T00:00:00.000Z'), ('gone', 1, '2026-12-01T00:00:00.000Z')");
-  db.run("INSERT INTO session VALUES ('here', '2099-01-01T00:00:00.000Z')");
-  new GuestVisits(db).sweep();
-  new GuestVisits(db).sweep();
-  expect(db.query("SELECT id FROM user").all()).toEqual([{ id: "here" }]);
+test("copies of the service that start together share the accounts and the guests", async () => {
+  const database = await testDatabase();
+  const settings = { url: new URL("http://127.0.0.1:1"), hubUrl: "", database, secret: "a secret for tests, long enough to be one", serviceKey: "", signInsPerMinute: 10, guestsPerMinute: 10 };
+  const copies = await Promise.all([1, 2, 3].map(() => openAccounts(settings)));
+  try {
+    await makeAdmin(copies[0]!, "wspolny@example.com", PASSWORD);
+    for (const { people } of copies) expect(await people()).toMatchObject([{ email: "wspolny@example.com", role: "admin", banned: false }]);
+    await copies[1]!.guests.link("g", "a");
+    await copies[1]!.guests.link("g", "b");
+    expect(await copies[2]!.guests.accountOf("g")).toBe("a");
+  } finally {
+    await Promise.all(copies.map((copy) => copy.close()));
+  }
 });
 
 test("pages and errors speak the chosen language, also after the body of a request was read", async () => {

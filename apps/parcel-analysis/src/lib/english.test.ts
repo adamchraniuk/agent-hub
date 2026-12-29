@@ -21,7 +21,7 @@ import { named, variantName } from "./names";
 import { TEAM } from "./project";
 import { checkLayout } from "./rules/check";
 import * as service from "./server/service";
-import { sqliteStore } from "./server/store";
+import { emptyStore } from "@/testing/store";
 import { loadSkills } from "./skills";
 import { findPictures } from "./sources/pictures";
 import { languageOfText } from "./textLanguage";
@@ -32,7 +32,7 @@ const holder = globalThis as { parcelStore?: unknown };
 const before = process.env.MODEL;
 const real = globalThis.fetch;
 beforeAll(() => { signedInAs(OLA); process.env.MODEL = "fake:demo"; });
-beforeEach(() => { holder.parcelStore = sqliteStore(":memory:"); });
+beforeEach(async () => { holder.parcelStore = await emptyStore(); });
 afterAll(() => {
   globalThis.fetch = real;
   delete holder.parcelStore;
@@ -76,7 +76,7 @@ describe("the chat", () => {
     const made = await chat("Lay out a detached house with a terrace on the plot");
     expect(made.text).toContain("**More building**, **More green space**");
     expect(made.text).toContain("without your check");
-    const { variants } = loadProject(ID);
+    const { variants } = await loadProject(ID);
     expect(variants.map((v) => v.layout.name)).toEqual(["Więcej zabudowy", "Więcej zieleni"]);
     expect(variants[0]!.layout.elements.map((e) => e.label)).toContain("House");
     const changed = await chat("Make the terrace smaller in the second variant");
@@ -93,11 +93,11 @@ describe("the chat", () => {
     const read = await chat("Read the plan");
     expect(read.choices).toEqual([{ label: "Lay out variants", send: "Lay out variants" }]);
     await chat(read.choices[0].send);
-    patchProject(ID, { variants: loadProject(ID).variants.map((v) => ({ ...v, edited: true })) });
-    const kept = structuredClone(loadProject(ID).variants);
+    await patchProject(ID, { variants: (await loadProject(ID)).variants.map((v) => ({ ...v, edited: true })) });
+    const kept = structuredClone((await loadProject(ID)).variants);
     const asked = await chat("Design a house without a garage");
     expect(asked.text).toContain("changes that you made by hand");
-    expect(loadProject(ID).variants).toEqual(kept);
+    expect((await loadProject(ID)).variants).toEqual(kept);
     expect((await chat(asked.choices[0].send)).text).toStartWith("Variants ready");
     expect((await chat("How big?", { parcelId: "../x" })).errors[0]).toStartWith("The plot was not found. Give the full id");
   });
@@ -137,7 +137,7 @@ describe("a message in another language than the screen", () => {
       const read = await chat("Please read the plan again", undefined, "pl");
       for (const { text } of [nowhere, found, missing, made, changed, answered, read]) expect([text, polishIn(text)]).toEqual([text, false]);
       for (const { around } of [nowhere, found, missing, made, changed, answered]) expect([around, ENGLISH.test(around)]).toEqual([around, false]);
-      patchProject(ID, { variants: loadProject(ID).variants.map((v) => ({ ...v, edited: true })) });
+      await patchProject(ID, { variants: (await loadProject(ID)).variants.map((v) => ({ ...v, edited: true })) });
       const asked = await chat("Design a house without a garage", undefined, "pl");
       expect(asked.text).toContain("changes that you made by hand");
       expect(asked.choices[0].label).toBe("Ułóż od nowa i zastąp obecne");
@@ -173,8 +173,8 @@ describe("a message in another language than the screen", () => {
 
   test("a reason saved in the other language is not quoted in the reply", async () => {
     await chat("Read the plan");
-    const zoned = loadProject(ID).zoning!;
-    patchProject(ID, { zoning: { ...zoned, origin: "general-plan", confirmed: false, unread: "Nie udało się odczytać uchwały: dokument to skan bez tekstu" } });
+    const zoned = (await loadProject(ID)).zoning!;
+    await patchProject(ID, { zoning: { ...zoned, origin: "general-plan", confirmed: false, unread: "Nie udało się odczytać uchwały: dokument to skan bez tekstu" } });
     const made = await chat("Lay out a detached house on the plot", undefined, "pl");
     expect(made.text).toContain("The resolution could not be read.");
     expect(polishIn(made.text)).toBe(false);
@@ -290,7 +290,7 @@ test("the API, the PDF and the DXF follow the choice at the time of the request"
   expect([refused.status, await refused.json()]).toEqual([400, { error: "Give a reason for the decision." }]);
 
   await chat("Read the plan");
-  patchProject(ID, { zoning: { ...loadProject(ID).zoning!, confirmed: true }, assumptions: { access: null } });
+  await patchProject(ID, ({ zoning }) => ({ zoning: { ...zoning!, confirmed: true }, assumptions: { access: null } }));
   expect((await send(layouts, { id: ID })).status).toBe(200);
   const query = `id=${encodeURIComponent(ID)}&variant=1`;
   const text = async (headers?: Record<string, string>) => (await extractText(await getDocumentProxy(new Uint8Array(await (await get(pdf, query, headers)).arrayBuffer())), { mergePages: true })).text;

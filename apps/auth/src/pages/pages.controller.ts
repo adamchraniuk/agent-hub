@@ -37,7 +37,7 @@ export class PagesController {
     response.setHeader("Cache-Control", "no-store");
     if (who?.role === "user") return response.redirect(303, this.settings.hubUrl);
     if (who?.role !== "admin") return response.redirect(303, `/login?to=${encodeURIComponent(`${this.settings.url.origin}/accounts`)}`);
-    response.type("html").send(peoplePage(who, this.accounts.people(), this.settings.hubUrl));
+    response.type("html").send(peoplePage(who, await this.accounts.people(), this.settings.hubUrl));
   }
 
   /** Gives a new visitor a guest's session and sends them back. */

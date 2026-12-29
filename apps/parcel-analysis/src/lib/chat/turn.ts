@@ -106,7 +106,7 @@ export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<
       const { card } = await loadCard(id);
       live({ title: say("Karta działki", "Plot card"), detail: say("Wymiary liczy kod.", "Code computes the dimensions."), path: ["hub", "chat", "loadCard", "cache", "loadCard", "chat"], ms: Math.round(performance.now() - started) });
       const plot = id;
-      let project: Project = loadProject(plot);
+      let project: Project = await loadProject(plot);
       const show = () => writer.write({
         type: "data-parcel", id: `parcel-${plot}`,
         data: { parcelId: plot, area: card.measurements.area, zone: (card.localPlan?.zone || card.generalPlan?.symbol) ?? null, variants: project.variants.length, zoningRead: !!project.zoning, zoningConfirmed: !!project.zoning?.confirmed },
@@ -150,7 +150,7 @@ export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<
         const wishes = !button && wish && !project.brief.wishes.includes(wish) ? [project.brief.wishes, wish].filter(Boolean).join("\n").slice(-MAX_WISHES) : project.brief.wishes;
         const changed = { ...(wishes !== project.brief.wishes && { brief: { ...project.brief, wishes } }), ...(wanted && wanted !== project.skillId && { skillId: wanted, skillReason: say("Wybrane w czacie.", "Chosen in the chat."), variants: [] }) };
         if (Object.keys(changed).length) {
-          project = patchProject(plot, changed);
+          project = await patchProject(plot, changed);
           live({ title: say("Zapis życzeń", "Saving the wishes"), path: ["chat", "patchProject", "store", "patchProject", "chat"], ms: null });
         }
         if (!project.skillId) {
@@ -167,7 +167,7 @@ export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<
         if (!garden && !project.zoning?.confirmed) {
           if (!project.zoning) await readPlan();
           const zoning = project.zoning!;
-          project = patchProject(plot, { zoning: { ...zoning, confirmed: true, acceptedBy: "agent", rateUse: project.brief.buildingType.trim() } });
+          project = await patchProject(plot, { zoning: { ...zoning, confirmed: true, acceptedBy: "agent", rateUse: project.brief.buildingType.trim() } });
           live({ title: say("Agent przyjmuje parametry planu", "The agent accepts the parameters of the plan"), detail: say("Bez pytania. Możesz je sprawdzić i poprawić w panelu.", "Without asking. You can check and correct them in the panel."), path: ["chat", "patchProject", "store", "patchProject", "chat"], ms: null });
           show();
           accepted = () => {

@@ -26,7 +26,7 @@ export const respond = (request: Pick<Request, "headers">, needed: Needed, work:
 async function answer(request: Pick<Request, "headers">, needed: Needed, work: Work): Promise<Response> {
   try {
     const who = await auth().require(request.headers, needed);
-    store().adopt(who);
+    await store().adopt(who);
     const result = await asPerson(who.id, () => work(who));
     return result instanceof Response ? result : Response.json(result);
   } catch (error) {

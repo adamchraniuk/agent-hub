@@ -7,13 +7,13 @@ import { checkedByUser } from "../agent/zoning";
 import { GRAPH } from "../flow/graph";
 import { asOla, OLA, signedInAs, signedOut } from "@/testing/people";
 import * as service from "../server/service";
-import { sqliteStore } from "../server/store";
+import { emptyStore } from "@/testing/store";
 
 const { loadProject, patchProject } = asOla(service);
 const holder = globalThis as { parcelStore?: unknown };
 const before = process.env.MODEL;
 beforeAll(() => { signedInAs(OLA); process.env.MODEL = "fake:demo"; });
-beforeEach(() => { holder.parcelStore = sqliteStore(":memory:"); });
+beforeEach(async () => { holder.parcelStore = await emptyStore(); });
 afterAll(() => {
   delete holder.parcelStore;
   signedOut();
@@ -31,7 +31,7 @@ async function say(text: string, selected?: number, last: object | null = { parc
   for (const s of steps) for (const [i, to] of s.path.slice(1).entries()) expect([s.title, s.path[i], to, linked.has(`${s.path[i]}|${to}`)]).toEqual([s.title, s.path[i], to, true]);
   return { status: response.status, steps: steps.map((s) => s.title), card: of("data-parcel").at(-1)?.data, map: of("data-map").at(-1)?.data, choices: of("data-choices").at(-1)?.data, text: of("text-delta").map((c) => c.delta).join(" "), errors: of("error").map((c) => c.errorText) };
 }
-const confirm = () => patchProject(ID, { zoning: { ...loadProject(ID).zoning!, values: { ...loadProject(ID).zoning!.values, parkingPerDwelling: 1 }, confirmed: true } });
+const confirm = () => patchProject(ID, ({ zoning }) => ({ zoning: { ...zoning!, values: { ...zoning!.values, parkingPerDwelling: 1 }, confirmed: true } }));
 
 test("from the first message to a changed layout without a question, and the plan stays marked as not checked by a person", async () => {
   const asked = await say("Pokaż moją działkę", 0, null);
@@ -45,30 +45,30 @@ test("from the first message to a changed layout without a question, and the pla
   expect(wish.choices).toBeUndefined();
   expect(wish.text).toContain("przyjąłem sam");
   expect(wish.steps).toContain("Kod sprawdza układ");
-  expect(loadProject(ID).zoning).toMatchObject({ confirmed: true, acceptedBy: "agent" });
-  expect(checkedByUser(loadProject(ID).zoning)).toBe(false);
-  expect(loadProject(ID).brief.wishes).toBe("Chcę dom wolnostojący z tarasem");
-  const kept = structuredClone(loadProject(ID).variants);
+  expect((await loadProject(ID)).zoning).toMatchObject({ confirmed: true, acceptedBy: "agent" });
+  expect(checkedByUser((await loadProject(ID)).zoning)).toBe(false);
+  expect((await loadProject(ID)).brief.wishes).toBe("Chcę dom wolnostojący z tarasem");
+  const kept = structuredClone((await loadProject(ID)).variants);
   const changed = await say("Zmniejsz taras w drugim wariancie", 0);
   expect(changed.text).toStartWith(`Zmieniłem wariant „${kept[1]!.layout.name}”`);
-  expect(loadProject(ID).variants[0]).toEqual(kept[0]!);
-  const afterChange = structuredClone(loadProject(ID).variants[1]!.layout.elements);
-  expect((await say("Zmniejsz taras w drugim wariancie", 0)).text).toStartWith(Bun.deepEquals(loadProject(ID).variants[1]!.layout.elements, afterChange) ? "Rysunek wariantu" : "Zmieniłem wariant");
+  expect((await loadProject(ID)).variants[0]).toEqual(kept[0]!);
+  const afterChange = structuredClone((await loadProject(ID)).variants[1]!.layout.elements);
+  expect((await say("Zmniejsz taras w drugim wariancie", 0)).text).toStartWith(Bun.deepEquals((await loadProject(ID)).variants[1]!.layout.elements, afterChange) ? "Rysunek wariantu" : "Zmieniłem wariant");
   expect((await say("Ile ma działka?")).text).toBe("Odpowiedź testowa, bez modelu.");
 });
 
 test("layouts changed by hand are replaced only on the user's clear words, others at once", async () => {
   await say("Odczytaj plan");
-  confirm();
+  await confirm();
   await say("Ułóż warianty");
-  expect(checkedByUser(loadProject(ID).zoning)).toBe(true);
+  expect(checkedByUser((await loadProject(ID)).zoning)).toBe(true);
   expect((await say("Ułóż warianty")).text).toMatch(/^Gotowe warianty(?!.*przyjąłem)/);
-  patchProject(ID, { variants: loadProject(ID).variants.map((v, i) => ({ ...v, edited: i === 0 })) });
-  const kept = structuredClone(loadProject(ID).variants);
+  await patchProject(ID, { variants: (await loadProject(ID)).variants.map((v, i) => ({ ...v, edited: i === 0 })) });
+  const kept = structuredClone((await loadProject(ID)).variants);
   for (const words of ["Ułóż warianty", "Zaprojektuj dom z garażem"]) {
     const answer = await say(words);
     expect(answer.text).toContain("skasuje");
-    expect(loadProject(ID).variants).toEqual(kept);
+    expect((await loadProject(ID)).variants).toEqual(kept);
     expect(wantsReplaced(answer.choices[0].send)).toBe(true);
   }
   const again = await say("Ułóż od nowa: Zaprojektuj dom z garażem");

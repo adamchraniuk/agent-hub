@@ -48,7 +48,7 @@ export function requireParcelId(id: string): void {
 export async function loadCard(id: string, refresh = false): Promise<{ card: ParcelCard; stale: string | null }> {
   requireParcelId(id);
   const cached = join(CACHE, `${fixtureName(id)}.json`);
-  const known = loadProject(id);
+  const known = await loadProject(id);
   const cardOf = (sources: ParcelSources, fromFixture: boolean) => withUser(buildCard(sources, fromFixture), known);
   const saved = async () => {
     const live = await json<ParcelSources>(cached);
@@ -90,15 +90,16 @@ export async function loadOrthophoto(id: string): Promise<Uint8Array> {
   return image;
 }
 
-export function loadProject(id: string): Project {
-  return store().get(owner(), id) ?? emptyProject(id, DEMO_PARCELS.find((p) => p.id === id)?.skill ?? null);
-}
+const fresh = (id: string) => emptyProject(id, DEMO_PARCELS.find((p) => p.id === id)?.skill ?? null);
 
-export function patchProject(id: string, patch: ProjectPatch): Project {
-  const project = { ...loadProject(id), ...patch } as Project;
-  store().put(owner(), project);
-  return project;
-}
+export const loadProject = async (id: string): Promise<Project> => (await store().get(owner(), id)) ?? fresh(id);
+
+/** A patch that depends on the project gets the one that is saved at that moment, and may refuse by throwing. */
+export const patchProject = async (id: string, patch: ProjectPatch | ((now: Project) => ProjectPatch)): Promise<Project> =>
+  store().change(owner(), id, (saved) => {
+    const now = saved ?? fresh(id);
+    return { ...now, ...(typeof patch === "function" ? patch(now) : patch) } as Project;
+  });
 
 export const modelName = () => process.env.MODEL?.trim() || DEFAULT_MODEL;
 export const isFakeModel = () => modelName() === "fake:demo";
@@ -157,7 +158,7 @@ export async function search(text: string): Promise<Located> {
 
 export async function command(id: string, text: string, selected: number, signal?: AbortSignal, live?: Note, found = false): Promise<Command> {
   const { card } = await loadCard(id);
-  const project = loadProject(id);
+  const project = await loadProject(id);
   const started = performance.now();
   const skills = await loadSkills();
   const read = await readCommand(skilled(commandModel()), { shown: factsOf(card, project, selected, skills), variants: project.variants.map((v) => v.layout.name), skills, found }, text, signal);
@@ -167,11 +168,11 @@ export async function command(id: string, text: string, selected: number, signal
 
 export async function readZoning(id: string, signal?: AbortSignal, live?: Note): Promise<Project> {
   const { card } = await loadCard(id);
-  const project = loadProject(id);
+  const project = await loadProject(id);
   const started = performance.now();
   const done = (path: string[]) => live?.({ title: say("Odczyt planu", "Reading the plan"), detail: say("Kod sprawdza, czy cytaty są w uchwale.", "Code checks that the quotes are in the resolution."), path: ["chat", "extractZoning", ...path, "store", "extractZoning", "chat"], ms: Math.round(performance.now() - started), tone: "ok" });
   if (!card.localPlan?.zone || !card.localPlan.documentUrl) {
-    const saved = patchProject(id, { zoning: zoningFromGeneralPlan(card.generalPlan) });
+    const saved = await patchProject(id, { zoning: zoningFromGeneralPlan(card.generalPlan) });
     done([]);
     return saved;
   }
@@ -184,12 +185,12 @@ export async function readZoning(id: string, signal?: AbortSignal, live?: Note):
   } catch (error) {
     if (inBialystok(id)) throw error;
     const zoning: Zoning = { ...zoningFromGeneralPlan(card.generalPlan), unread: say(`Nie udało się odczytać uchwały: ${error instanceof Error ? error.message : String(error)}`, `The resolution could not be read: ${error instanceof Error ? error.message : String(error)}`).slice(0, 300) };
-    const saved = patchProject(id, { zoning });
+    const saved = await patchProject(id, { zoning });
     done(["plan", "extractZoning"]);
     return saved;
   }
   const { zoning } = await extractZoning(call, pages, card.localPlan.zone, use || "nie podano", signal);
-  const saved = patchProject(id, { zoning: use ? { ...zoning, rateUse: use } : zoning });
+  const saved = await patchProject(id, { zoning: use ? { ...zoning, rateUse: use } : zoning });
   done(["plan", "extractZoning", "model", "extractZoning"]);
   return saved;
 }
@@ -197,11 +198,10 @@ export async function readZoning(id: string, signal?: AbortSignal, live?: Note):
 export async function suggest(id: string, live?: Note): Promise<Project> {
   const started = performance.now();
   const { card } = await loadCard(id);
-  const project = loadProject(id);
+  const project = await loadProject(id);
   const call = modelStatus().ready ? model() : null;
   const { skill, reason } = await suggestSkill(call, await loadSkills(), card, project.brief);
-  const kept = loadProject(id).skillId === skill;
-  const saved = patchProject(id, { skillId: skill, skillReason: reason, ...(kept ? {} : { variants: [] }) });
+  const saved = await patchProject(id, (now) => ({ skillId: skill, skillReason: reason, ...(now.skillId === skill ? {} : { variants: [] }) }));
   live?.({ title: say("Dobór rodzaju projektu", "Choosing the kind of project"), detail: reason, path: ["chat", "suggestSkill", "skills", "suggestSkill", "store", "suggestSkill", "chat"], ms: Math.round(performance.now() - started), tone: "ok" });
   return saved;
 }
@@ -210,7 +210,7 @@ const SAVED = ["runLayout", "store", "runLayout", "chat", "hub"];
 
 async function layoutInput(id: string) {
   const { card } = await loadCard(id);
-  const project = loadProject(id);
+  const project = await loadProject(id);
   const skill = (await loadSkills()).find((s) => s.id === project.skillId);
   if (!skill) throw new LayoutRefused(say("Najpierw wybierz skill.", "First choose a skill."));
   const garden = skill.rules.use === "garden";
@@ -227,8 +227,10 @@ export async function generateLayouts(id: string, signal?: AbortSignal, live?: N
   const done = runs.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
   const lost = runs.flatMap((r, i) => (r.status === "rejected" ? [{ name: skill.variants[i]!.name, reason: r.reason as unknown }] : []));
   if (!done.length) throw lost[0]!.reason;
-  if (loadProject(id).skillId !== skill.id) throw new LayoutRefused(say("W trakcie układania zmieniono skill. Ułóż warianty ponownie.", "The skill was changed during the work. Lay out the variants again."));
-  const project = patchProject(id, { variants: done.map((r) => ({ layout: r.layout, corrections: r.corrections, edited: false })) });
+  const project = await patchProject(id, (now) => {
+    if (now.skillId !== skill.id) throw new LayoutRefused(say("W trakcie układania zmieniono skill. Ułóż warianty ponownie.", "The skill was changed during the work. Lay out the variants again."));
+    return { variants: done.map((r) => ({ layout: r.layout, corrections: r.corrections, edited: false })) };
+  });
   live?.({ title: say("Zapis wariantów", "Saving the variants"), path: SAVED, ms: null, tone: "ok" });
   return { ...project, notice: lost.map((l) => `${say(`Nie powstał wariant „${l.name}”`, `The variant “${variantName(l.name, [skill])}” was not made`)}: ${l.reason instanceof Error ? l.reason.message : String(l.reason)}`).join(" ") };
 }
@@ -240,11 +242,11 @@ export async function reviseLayout(id: string, index: number, request: string, s
   const edits = editsSince(variant.base, variant.layout.elements);
   if (request.length < 3 && !edits.length) throw new LayoutRefused(say("Opisz zmianę albo zmień coś na rysunku.", "Describe a change or change something on the drawing."));
   const run = await runLayout(skilled(model()), { ...base, variant: { name: variant.layout.name, priority: variant.layout.priority }, change: { layout: variant.layout, request, edits }, signal, note: live });
-  const latest = loadProject(id);
-  if (latest.skillId !== project.skillId || !isDeepStrictEqual(latest.variants[index], variant))
-    throw new LayoutRefused(say("Układ zmienił się w trakcie pracy agenta. Twoja zmiana została, a odpowiedź agenta pominięto. Wyślij polecenie ponownie.", "The layout changed while the agent was working. Your change stays, and the agent's answer was left out. Send the request again."));
-  const variants = latest.variants.map((v, i) => (i === index ? { layout: run.layout, corrections: run.corrections, edited: false } : v));
-  const saved = patchProject(id, { variants });
+  const saved = await patchProject(id, (latest) => {
+    if (latest.skillId !== project.skillId || !isDeepStrictEqual(latest.variants[index], variant))
+      throw new LayoutRefused(say("Układ zmienił się w trakcie pracy agenta. Twoja zmiana została, a odpowiedź agenta pominięto. Wyślij polecenie ponownie.", "The layout changed while the agent was working. Your change stays, and the agent's answer was left out. Send the request again."));
+    return { variants: latest.variants.map((v, i) => (i === index ? { layout: run.layout, corrections: run.corrections, edited: false } : v)) };
+  });
   live?.({ title: say("Zapis wariantu", "Saving the variant"), path: SAVED, ms: null, tone: "ok" });
   return saved;
 }

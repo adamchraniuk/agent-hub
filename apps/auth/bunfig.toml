@@ -1,0 +1,2 @@
+[test]
+preload = ["database/preload"]

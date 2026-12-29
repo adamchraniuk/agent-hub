@@ -7,6 +7,7 @@ import { type Settings, SETTINGS } from "./core/settings.ts";
 
 const app = await NestFactory.create<NestExpressApplication>(AppModule, { logger: ["warn", "error"] });
 configureApp(app);
+app.enableShutdownHooks();
 const { url } = app.get<Settings>(SETTINGS);
 await app.listen(Number(url.port || 80), url.hostname);
 console.log(`Login: ${url.origin}`);

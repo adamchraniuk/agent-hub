@@ -15,7 +15,7 @@ if (process.stdin.isTTY && (await ask("Powtórz hasło: ")) !== password) stop("
 
 const accounts = await openAccounts(readSettings());
 const done = await makeAdmin(accounts, email.data!, password);
-accounts.close();
+await accounts.close();
 console.log(done === "created" ? `Konto admina ${email.data} jest gotowe.` : `Konto ${email.data} ma nowe hasło i rolę admina.`);
 process.exit(0);
 

@@ -1,15 +1,14 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import { createAuth } from "auth-client";
 import { startTestAuth, type TestAuth } from "auth-client/testing";
+import { testDatabase } from "database/testing";
 import { NextRequest } from "next/server";
 import { proxy } from "@/proxy";
 import { emptyProject } from "../project";
 import { loadProject } from "./service";
-import { sqliteStore } from "./store";
+import { emptyStore } from "@/testing/store";
+import { openParcelDatabase, type ProjectStore, projectStore } from "./store";
 
 const RECT = "206101_1.0013.366/46";
 const holder = globalThis as Record<string, unknown>;
@@ -19,7 +18,7 @@ beforeAll(async () => {
   login = await startTestAuth({ serviceKey: "key" });
   const auth = createAuth({ url: login.url, serviceKey: () => "key" });
   holder.parcelAuth = auth;
-  holder.parcelStore = sqliteStore(":memory:");
+  holder.parcelStore = await emptyStore();
   people.guest = login.signIn({ role: "guest", id: "g" });
   people.ola = login.signIn({ role: "user", id: "ola" });
   people.jan = login.signIn({ role: "user", id: "jan" });
@@ -64,7 +63,7 @@ test("two people work on one plot without seeing or changing each other's projec
   expect(await reason("jan")).toBe(empty);
   await call("jan", "PUT", "project", { id: RECT, patch: { skillReason: "Jana" } });
   expect([await reason("ola"), await reason("jan"), await reason("admin")]).toEqual(["Oli", "Jana", empty]);
-  expect(() => loadProject(RECT)).toThrow("nobody owns it");
+  await expect(loadProject(RECT)).rejects.toThrow("nobody owns it");
 });
 
 test("the private plots of the computer's owner are listed only for an admin", async () => {
@@ -87,47 +86,50 @@ test("a page needs an account, and a guest has the editor only in the hub's fram
   expect(await go("ola", "/", "evil.example")).toBe(403);
 });
 
-const project = (reason: string) => ({ ...emptyProject(RECT, null), skillReason: reason });
+const OTHER = "206101_1.0002.506/19";
+const saying = (reason: string) => () => ({ ...emptyProject(RECT, null), skillReason: reason });
+const reasonOf = async (store: ProjectStore, owner: string, id = RECT) => (await store.get(owner, id))?.skillReason;
+const OLA = { id: "ola", role: "user" as const, guests: ["g"] };
 
 test("a guest's project goes to their account, and of two for one plot the newer is shown and neither is lost", async () => {
-  const store = sqliteStore(":memory:");
-  store.put("ola", project("starszy"));
+  const store = await emptyStore();
+  await store.change("ola", RECT, saying("starszy"));
   await Bun.sleep(5);
-  store.put("g", project("nowszy"));
-  const ola = { id: "ola", role: "user" as const, guests: ["g"] };
-  store.adopt(ola);
-  store.adopt(ola);
-  expect([store.get("ola", RECT)?.skillReason, store.get("g", RECT)?.skillReason]).toEqual(["nowszy", "starszy"]);
+  await store.change("g", RECT, saying("nowszy"));
+  // Every request asks for it, so many may come at once.
+  await Promise.all([1, 2, 3, 4].map(() => store.adopt(OLA)));
+  expect([await reasonOf(store, "ola"), await reasonOf(store, "g")]).toEqual(["nowszy", "starszy"]);
 });
 
-test("projects from before the accounts go to an admin only", () => {
-  const folder = mkdtempSync(join(tmpdir(), "parcel-"));
-  const path = join(folder, "projects.sqlite");
-  const old = new DatabaseSync(path);
-  old.exec("CREATE TABLE projects (parcel_id TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at TEXT NOT NULL)");
-  old.prepare("INSERT INTO projects VALUES (?, ?, ?)").run(RECT, JSON.stringify(project("dawny")), "2026-12-01T00:00:00Z");
-  old.close();
-  sqliteStore(path);
-  const store = sqliteStore(path);
-  store.adopt({ id: "ola", role: "user", guests: [] });
-  expect(store.get("ola", RECT)).toBeNull();
-  store.adopt({ id: "boss", role: "admin", guests: [] });
-  expect(store.get("boss", RECT)?.skillReason).toBe("dawny");
-  rmSync(folder, { recursive: true, force: true });
+test("projects from before the accounts go to an admin only", async () => {
+  const store = await emptyStore();
+  await store.change("", RECT, saying("dawny"));
+  await store.adopt({ id: "ola", role: "user", guests: [] });
+  expect(await store.get("ola", RECT)).toBeNull();
+  await store.adopt({ id: "boss", role: "admin", guests: [] });
+  expect(await reasonOf(store, "boss")).toBe("dawny");
 });
 
-test("when nothing is left to hand over, another program that writes does not hold up a request", () => {
-  const folder = mkdtempSync(join(tmpdir(), "parcel-"));
-  const path = join(folder, "projects.sqlite");
-  const store = sqliteStore(path);
-  store.put("ola", project("Oli"));
-  store.put("g", project("gościa"));
-  const ola = { id: "ola", role: "user" as const, guests: ["g"] };
-  store.adopt(ola);
-  const other = new DatabaseSync(path);
-  other.exec("BEGIN IMMEDIATE");
-  expect(() => store.adopt(ola)).not.toThrow();
-  other.exec("ROLLBACK");
-  other.close();
-  rmSync(folder, { recursive: true, force: true });
+test("when nothing is left to hand over, another program that writes does not hold up a request", async () => {
+  const url = await testDatabase();
+  const [mine, other] = [openParcelDatabase(url), openParcelDatabase(url)];
+  try {
+    const store = projectStore(mine);
+    await store.change("g", RECT, saying("gościa"));
+    await store.adopt(OLA);
+    await other.together(async (db) => {
+      await db.run("UPDATE projects SET updated_at = updated_at");
+      expect(await Promise.race([store.adopt(OLA).then(() => "done"), Bun.sleep(2000).then(() => "held up")])).toBe("done");
+    }, { lock: ["ola", "g"] });
+  } finally {
+    await Promise.all([mine.close(), other.close()]);
+  }
+});
+
+test("changes that come at once are all kept, and one that refuses leaves the project as it was", async () => {
+  const store = await emptyStore();
+  await Promise.all(Array.from({ length: 20 }, () => store.change("ola", OTHER, (now) => ({ ...(now ?? emptyProject(OTHER, null)), skillReason: `${now?.skillReason ?? ""}x` }))));
+  expect(await reasonOf(store, "ola", OTHER)).toBe("x".repeat(20));
+  await expect(store.change("ola", OTHER, () => { throw new Error("no"); })).rejects.toThrow("no");
+  expect(await reasonOf(store, "ola", OTHER)).toBe("x".repeat(20));
 });

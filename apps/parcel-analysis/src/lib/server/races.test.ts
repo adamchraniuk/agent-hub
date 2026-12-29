@@ -10,7 +10,7 @@ import { asOla, OLA, signedInAs, signedOut } from "@/testing/people";
 import { ProviderFailure } from "../agent/model";
 import type { Project } from "../project";
 import * as real from "./service";
-import { sqliteStore } from "./store";
+import { emptyStore } from "@/testing/store";
 
 const service = asOla(real);
 const RECT = "206101_1.0013.366/46";
@@ -27,9 +27,9 @@ const agent = spyOn(fake, "fakeCall");
 const plain = fake.fakeCall;
 
 beforeAll(() => { signedInAs(OLA); process.env.MODEL = "fake:demo"; });
-beforeEach(() => {
+beforeEach(async () => {
   removeCached();
-  holder.parcelStore = sqliteStore(":memory:");
+  holder.parcelStore = await emptyStore();
   Object.assign(answers, { requests: 0, height: "150.1" });
   network.mockImplementation((async (input: unknown) => {
     answers.requests++;
@@ -53,38 +53,38 @@ afterAll(() => {
 });
 
 /** Runs `change` once, while the agent waits for the model. */
-const during = (change: () => void) => agent.mockImplementationOnce((async (request: Parameters<typeof plain>[0]) => {
-  change();
+const during = (change: () => Promise<unknown>) => agent.mockImplementationOnce((async (request: Parameters<typeof plain>[0]) => {
+  await change();
   return plain(request);
 }) as typeof plain);
 const put = (id: string, patch: unknown) =>
   project(new Request("http://localhost/x", { method: "PUT", body: JSON.stringify({ id, patch }), headers: { "Content-Type": "application/json" } }));
 async function ready(): Promise<Project> {
   const { zoning } = await service.readZoning(RECT);
-  service.patchProject(RECT, { zoning: { ...zoning!, confirmed: true } });
+  await service.patchProject(RECT, { zoning: { ...zoning!, confirmed: true } });
   return service.generateLayouts(RECT);
 }
 
 describe("changes while the agent works", () => {
   test("a suggestion of another skill removes the layouts, the same skill keeps them", async () => {
     await ready();
-    service.patchProject(RECT, { brief: { buildingType: "bliźniak", minArea: null, wishes: "" } });
+    await service.patchProject(RECT, { brief: { buildingType: "bliźniak", minArea: null, wishes: "" } });
     expect((await service.suggest(RECT)).variants).toHaveLength(2);
-    service.patchProject(RECT, { brief: { buildingType: "dom", minArea: null, wishes: "" } });
+    await service.patchProject(RECT, { brief: { buildingType: "dom", minArea: null, wishes: "" } });
     expect(await service.suggest(RECT)).toMatchObject({ skillId: "detached-house", variants: [] });
   });
   test("layouts for a skill that is no longer chosen are not stored", async () => {
     await ready();
     during(() => service.patchProject(RECT, { skillId: "detached-house", variants: [] }));
     await expect(service.generateLayouts(RECT)).rejects.toBeInstanceOf(service.LayoutRefused);
-    expect(service.loadProject(RECT)).toMatchObject({ skillId: "detached-house", variants: [] });
+    expect((await service.loadProject(RECT))).toMatchObject({ skillId: "detached-house", variants: [] });
   });
   test("a manual move during a revision is kept", async () => {
     const { variants } = await ready();
     const moved = variants.map((v) => ({ ...v, edited: true, layout: { ...v.layout, elements: v.layout.elements.map((e) => (e.kind === "building" ? { ...e, x: 1.23 } : e)) } }));
     during(() => service.patchProject(RECT, { variants: moved }));
     await expect(service.reviseLayout(RECT, 0, "mniejszy taras")).rejects.toBeInstanceOf(service.LayoutRefused);
-    expect(service.loadProject(RECT).variants).toEqual(moved);
+    expect((await service.loadProject(RECT)).variants).toEqual(moved);
   });
   test("one variant that fails does not take the other one with it", async () => {
     await ready();
@@ -92,7 +92,7 @@ describe("changes while the agent works", () => {
     const result = await service.generateLayouts(RECT);
     expect(result.variants.map((v) => v.layout.name)).toEqual(["Więcej zieleni"]);
     expect(result.notice).toContain("HTTP 529");
-    expect(service.loadProject(RECT)).not.toHaveProperty("notice");
+    expect((await service.loadProject(RECT))).not.toHaveProperty("notice");
   });
 });
 
@@ -159,7 +159,7 @@ test("the PDF says that nobody confirmed the values and which one is not from th
     return (await extractText(await getDocumentProxy(new Uint8Array(await file.arrayBuffer())), { mergePages: true })).text.replace(/\s+/g, " ");
   };
   expect(await text()).not.toContain("nie są zatwierdzone");
-  service.patchProject(RECT, { zoning: { ...zoning!, confirmed: false, values: { ...zoning!.values, maxCoverage: 90 } } });
+  await service.patchProject(RECT, { zoning: { ...zoning!, confirmed: false, values: { ...zoning!.values, maxCoverage: 90 } } });
   const edited = await text();
   expect(edited).toContain("nie są zatwierdzone");
   expect(edited).toContain("Założenie użytkownika 90");
@@ -167,7 +167,7 @@ test("the PDF says that nobody confirmed the values and which one is not from th
 });
 
 test("the parking rate remembers the use it was read for, also after a save", async () => {
-  service.patchProject(RECT, { brief: { buildingType: " sklep ", minArea: null, wishes: "" } });
+  await service.patchProject(RECT, { brief: { buildingType: " sklep ", minArea: null, wishes: "" } });
   const { zoning } = await service.readZoning(RECT);
   expect(zoning?.rateUse).toBe("sklep");
   expect((await (await put(RECT, { zoning: { ...zoning!, confirmed: true } })).json()) as Project).toMatchObject({ zoning: { rateUse: "sklep" } });
@@ -185,7 +185,7 @@ test("the DXF names the assumptions, the broken rules and that it is not a surve
   expect(before.notes).toContain("To nie jest pomiar");
   expect(before.notes).not.toContain("NIESPEŁNIONE");
   expect(before.circles).toBe(0);
-  service.patchProject(RECT, {
+  await service.patchProject(RECT, {
     zoning: { ...zoning!, confirmed: false }, assumptions: { access: [1, 1] },
     variants: variants.map((v) => ({ ...v, layout: { ...v.layout, elements: v.layout.elements.map((e) => (e.kind === "building" ? { ...e, x: 500 } : e)) } })),
   });

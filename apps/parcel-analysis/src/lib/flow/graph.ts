@@ -27,7 +27,7 @@ export const GRAPH: AgentGraph = define({
     { id: "sources", label: "Geoportal and city", sub: "public registers", kind: "outside", x: X[4], y: 60, what: "Borders, buildings, plans and heights. The agent asks them only when the plot is not saved yet.", code: ["src/lib/sources/fetchParcel.ts"] },
     { id: "cache", label: "Saved plots", sub: "fixtures, .local/cache", kind: "storage", x: X[4], y: 130, what: "Demo plots and data fetched earlier." },
     { id: "plan", label: "Plan resolution", sub: "text of the PDF", kind: "state", x: X[4], y: 270, what: "The text of the local plan's resolution. After the first download it stays on disk.", code: ["src/lib/sources/resolution.ts"] },
-    { id: "store", label: "projects.sqlite", sub: "the plot's project", kind: "storage", x: X[4], y: 440, what: "Wishes, parameters of the plan and variants of each plot, separate for each person.", code: ["src/lib/server/store.ts"] },
+    { id: "store", label: "Postgres", sub: "the plot's project", kind: "storage", x: X[4], y: 440, what: "Wishes, parameters of the plan and variants of each plot, separate for each person.", code: ["src/lib/server/store.ts"] },
     { id: "skills", label: "Skills", sub: "rules and priorities", kind: "state", x: X[4], y: 560, what: "Files with the rules for a house, a semi-detached house, services and a garden.", code: ["skills/garden/SKILL.md"] },
   ],
   edges: [

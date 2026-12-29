@@ -12,7 +12,7 @@ export interface Queries {
 
 export interface Database extends Queries {
   /** Everything or nothing. With `lock`, work under the same name goes one after another, in every process. */
-  together<T>(work: (db: Queries) => Promise<T>, options?: { lock?: string; readOnly?: boolean }): Promise<T>;
+  together<T>(work: (db: Queries) => Promise<T>, options?: { lock?: string | string[]; readOnly?: boolean }): Promise<T>;
   close(): Promise<void>;
 }
 
@@ -122,7 +122,8 @@ export function openDatabase({ schema, migrations, url, connections: max }: Data
     run: async (sql, values) => (await direct()).run(sql, values),
     together: async (work, { lock, readOnly } = {}) =>
       transaction(await pool(), readOnly ? "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY" : "BEGIN", async (client) => {
-        if (lock) await client.query(LOCK, [`${schema}:${lock}`]);
+        // Always in one order, so that two pieces of work never wait for each other.
+        for (const name of [lock ?? []].flat().sort()) await client.query(LOCK, [`${schema}:${name}`]);
         return work(queries(client));
       }),
     close: async () => {

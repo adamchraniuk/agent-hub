@@ -2,6 +2,7 @@ import "reflect-metadata";
 import { afterAll } from "bun:test";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Test } from "@nestjs/testing";
+import { testDatabase } from "database/testing";
 import { type Accounts, ACCOUNTS } from "../accounts/accounts.ts";
 import { AppModule } from "../app.module.ts";
 import { configureApp } from "../core/configureApp.ts";
@@ -19,10 +20,10 @@ function freePort(): number {
   return port;
 }
 
-/** The whole service over HTTP, with its database in memory. */
+/** The whole service over HTTP, with an empty database of its own. */
 export async function openService({ signInsPerMinute = 1000, guestsPerMinute = 1000 } = {}) {
   const url = new URL(`http://127.0.0.1:${freePort()}`);
-  const settings: Settings = { url, hubUrl: "http://127.0.0.1:3040/", database: ":memory:", secret: "a secret for tests, long enough to be one", serviceKey: SERVICE_KEY, signInsPerMinute, guestsPerMinute };
+  const settings: Settings = { url, hubUrl: "http://127.0.0.1:3040/", database: await testDatabase(), secret: "a secret for tests, long enough to be one", serviceKey: SERVICE_KEY, signInsPerMinute, guestsPerMinute };
   const app = (await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(SETTINGS).useValue(settings).compile()).createNestApplication<NestExpressApplication>({ logger: false });
   configureApp(app);
   await app.listen(Number(url.port), url.hostname);
