@@ -9,14 +9,15 @@ import {
 } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import {
-  chatAvailable,
-  handleChat,
   MAX_MESSAGES,
   MAX_TEXT_PART_CHARS,
   modelCartridgeHint,
   runAgent,
   type AgentMessage,
 } from "./agent.ts";
+import { ENV } from "../core/tokens.ts";
+import { openApp, openChatApp, postChat } from "../testing/app.ts";
+import type { AppConfig } from "../../../shared/types.ts";
 import { createDeps as createWorldDeps } from "../scenarios/world.ts";
 import { createNoLookup } from "./noLookup.ts";
 import { COUNT_DAY, createDeps } from "./fixtures.ts";
@@ -72,6 +73,14 @@ function openChat(model: MockLanguageModelV4, deps = createDeps(), cartridgeHint
   const traces: ToolCallTrace[] = [];
   const bodies: { messages: AgentMessage[] }[] = [];
   const errors: unknown[] = [];
+  const server = openChatApp({
+    deps,
+    model,
+    today: COUNT_DAY,
+    cartridgeHint,
+    onToolCall: (trace) => traces.push(trace),
+    onError: (error) => errors.push(error),
+  });
   let inFlight = 0;
   const state: ChatState<AgentMessage> = {
     status: "ready",
@@ -94,18 +103,11 @@ function openChat(model: MockLanguageModelV4, deps = createDeps(), cartridgeHint
     onError: (error) => errors.push(error),
     transport: new DefaultChatTransport({
       api: "http://localhost/api/chat",
-      fetch: (async (input: string | URL | Request, init?: RequestInit) => {
+      fetch: (async (_input: string | URL | Request, init?: RequestInit) => {
         inFlight += 1;
         try {
           bodies.push(JSON.parse(String(init?.body)));
-          return await handleChat(new Request(String(input), init), {
-            deps,
-            model,
-            today: COUNT_DAY,
-            cartridgeHint,
-            onToolCall: (trace) => traces.push(trace),
-            onError: (error) => errors.push(error),
-          });
+          return await (await server)(String(init?.body), init?.signal);
         } finally {
           inFlight -= 1;
         }
@@ -711,27 +713,28 @@ test("runAgent runs in-process on plain model messages", async () => {
 });
 
 test("without a model the chat answers 503 with the reason", async () => {
-  const request = new Request("http://localhost/api/chat", { method: "POST", body: JSON.stringify({ messages: [] }) });
-
-  const response = await handleChat(request, { deps: createDeps(), env: {} });
+  const response = await postChat({ messages: [customerSays("Hi")] }, { deps: createDeps() });
 
   expect(response.status).toBe(503);
   expect(await response.json()).toEqual({ error: "CHAT_MODEL is not set in .env" });
-  expect(chatAvailable({})).toBe(false);
-  expect(chatAvailable({ CHAT_MODEL: "google:gemini-3.5-flash-lite", GOOGLE_GENERATIVE_AI_API_KEY: "key" })).toBe(true);
+
+  const available = async (env: Record<string, string>) => {
+    const { send } = await openApp(new Map([[ENV, env]]));
+    return (await send<AppConfig>("GET", "config")).body.chatAvailable;
+  };
+  expect(await available({})).toBe(false);
+  expect(await available({ CHAT_MODEL: "google:gemini-3.5-flash-lite", GOOGLE_GENERATIVE_AI_API_KEY: "key" })).toBe(true);
 });
 
 test("a body without messages is rejected with 400", async () => {
-  const request = new Request("http://localhost/api/chat", { method: "POST", body: JSON.stringify({ text: "hi" }) });
-
-  const response = await handleChat(request, { deps: createDeps(), model: scriptedModel([]) });
+  const response = await postChat({ text: "hi" }, { deps: createDeps(), model: scriptedModel([]) });
 
   expect(response.status).toBe(400);
   expect(await response.json()).toEqual({ error: expect.any(String) });
 });
 
-function chatRequest(messages: { role: string; parts: { type: string; text: string }[] }[]): Request {
-  return new Request("http://localhost/api/chat", { method: "POST", body: JSON.stringify({ id: "chat-1", messages }) });
+function chatRequest(messages: { role: string; parts: { type: string; text: string }[] }[]) {
+  return { id: "chat-1", messages };
 }
 
 function customerSays(text: string) {
@@ -746,8 +749,8 @@ test("a chat of more than 60 messages is rejected before the model is called", a
   const model = scriptedModel([says("Hello."), says("Hello.")]);
   const history = (count: number) => Array.from({ length: count }, (_, index) => customerSays(`Question ${index + 1}`));
 
-  const atLimit = await handleChat(chatRequest(history(MAX_MESSAGES)), { deps: createDeps(), model });
-  const over = await handleChat(chatRequest(history(MAX_MESSAGES + 1)), { deps: createDeps(), model });
+  const atLimit = await postChat(chatRequest(history(MAX_MESSAGES)), { deps: createDeps(), model });
+  const over = await postChat(chatRequest(history(MAX_MESSAGES + 1)), { deps: createDeps(), model });
   await atLimit.text();
 
   expect(MAX_MESSAGES).toBe(60);
@@ -760,12 +763,12 @@ test("a chat of more than 60 messages is rejected before the model is called", a
 test("a customer message of more than 4,000 characters is rejected before the model is called", async () => {
   const model = scriptedModel([says("Hello."), says("Hello."), says("Hello.")]);
 
-  const atLimit = await handleChat(chatRequest([customerSays("a".repeat(MAX_TEXT_PART_CHARS))]), { deps: createDeps(), model });
-  const over = await handleChat(chatRequest([customerSays("Hi"), customerSays("a".repeat(MAX_TEXT_PART_CHARS + 1))]), {
+  const atLimit = await postChat(chatRequest([customerSays("a".repeat(MAX_TEXT_PART_CHARS))]), { deps: createDeps(), model });
+  const over = await postChat(chatRequest([customerSays("Hi"), customerSays("a".repeat(MAX_TEXT_PART_CHARS + 1))]), {
     deps: createDeps(),
     model,
   });
-  const longAnswer = await handleChat(
+  const longAnswer = await postChat(
     chatRequest([customerSays("Hi"), assistantSaid("a".repeat(MAX_TEXT_PART_CHARS + 1)), customerSays("And toner?")]),
     { deps: createDeps(), model },
   );
@@ -851,12 +854,9 @@ test("when the second try is silent or fails, the error is logged and the custom
       return doStream(options);
     };
     const errors: unknown[] = [];
-    const request = new Request("http://localhost/api/chat", {
-      method: "POST",
-      body: JSON.stringify({ id: "chat", messages: [{ id: "1", role: "user", parts: [{ type: "text", text: "Dzień dobry" }] }] }),
-    });
+    const request = { id: "chat", messages: [customerSays("Dzień dobry")] };
     let saved = 0;
-    const response = await handleChat(request, {
+    const response = await postChat(request, {
       model,
       deps: createWorldDeps("2026-12-17"),
       onError: (error) => errors.push(error),
@@ -885,8 +885,8 @@ test("skills reach the system prompt only when this server was told to accept th
   const skills = [{ id: "brutto", version: 1, name: "Brutto", description: "ceny", content: "Podawaj też cenę brutto." }];
   const systemWith = async (env: Record<string, string>) => {
     const model = scriptedModel([says("Dzień dobry.")]);
-    const request = new Request("http://localhost/api/chat", { method: "POST", body: JSON.stringify({ messages: [customerSays("Dzień dobry")], skills }) });
-    await (await handleChat(request, { deps: createDeps(), model, env })).text();
+    const request = { messages: [customerSays("Dzień dobry")], skills };
+    await (await postChat(request, { deps: createDeps(), model, env })).text();
     return JSON.stringify(model.doStreamCalls[0]!.prompt.filter(({ role }) => role === "system"));
   };
 

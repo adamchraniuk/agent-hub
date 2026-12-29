@@ -283,6 +283,10 @@ export const suggestBody = z.object({
   today: day.optional(),
 });
 
+export type RunBody = z.infer<typeof runBody>;
+export type SuggestBody = z.infer<typeof suggestBody>;
+export type TranscriptImport = z.infer<typeof transcriptImport>;
+
 export function firstIssue(error: z.ZodError): string {
   const issue = error.issues[0];
   const where = issue?.path.length ? `${issue.path.join(".")}: ` : "";

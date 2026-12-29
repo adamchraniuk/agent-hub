@@ -1,11 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import type { CustomerRef } from "../../../shared/types.ts";
-import { countingBytes, PRODUCTS, STOCK, SUPPLY } from "../agent/fixtures.ts";
+import { CLOCK } from "../core/tokens.ts";
+import { openApp } from "../testing/app.ts";
+import { countingBytes, createDeps, PRODUCTS, STOCK, SUPPLY } from "../agent/fixtures.ts";
 import type { AvailabilityContext } from "./availability.ts";
 import { createMemoryInventory, createMemoryOrderRequests, createMemorySupply } from "./memory.ts";
 import { draftAmendment, draftOrderRequest, findOpenDuplicate, MAX_ORDER_LINES, sameLines } from "./orderRequests.ts";
 import { parseRefusal, Refusal } from "./refusal.ts";
-import { handleBackoffice } from "./routes.ts";
+import { BACKOFFICE } from "./tokens.ts";
 import type { OrderRequestDraft } from "./types.ts";
 
 const CUSTOMER: CustomerRef = { id: "CUS-0001", company: "Baltic Print Sp. z o.o.", city: "Gdańsk" };
@@ -259,14 +261,10 @@ describe("staff routes", () => {
       new Date(),
     );
     const now = () => new Date("2026-12-15T12:00:00Z");
+    const app = openApp(new Map<symbol, unknown>([[BACKOFFICE, { ...createDeps(), inventory, orderRequests }], [CLOCK, now]]));
     const call = async (method: string, path: string, body?: unknown) => {
-      const request = new Request(`http://localhost/api/${path}`, {
-        method,
-        ...(body !== undefined && { body: typeof body === "string" ? body : JSON.stringify(body) }),
-      });
-      const response = await handleBackoffice(request, path.split("/"), { inventory, orderRequests, now });
-      if (!response) return { status: 0, json: undefined };
-      return { status: response.status, json: await response.json() };
+      const { status, body: json } = await (await app).send<any>(method, path, body);
+      return { status, json };
     };
     return { call, inventory };
   }
@@ -308,7 +306,7 @@ describe("staff routes", () => {
     expect((await call("POST", "stock-requests/SR-001/resolve", { countedOnHand: 400 })).status).toBe(200);
     expect(inventory.get("PAP-A4-080")?.onHand).toBe(400);
     expect((await call("GET", "stock")).json).toHaveLength(PRODUCTS.length);
-    expect((await call("GET", "calls")).status).toBe(0);
+    expect((await call("GET", "calls")).status).toBe(404);
   });
 });
 

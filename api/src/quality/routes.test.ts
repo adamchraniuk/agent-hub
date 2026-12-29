@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import type {
   AgreementRow,
   ConversationDetail,
@@ -12,19 +12,24 @@ import type {
 import { createScriptedJudge, type ChoiceAnswer } from "../judge/index.ts";
 import { chat, customerChat, FIXED_DAY, seed } from "./fixtures.ts";
 import { jsonModel } from "./mockModel.ts";
-import { handleQuality, type QualityDeps } from "./routes.ts";
 import { createChoiceRuleJudge, ruleThreshold, type RuleJudge } from "./ruleJudge.ts";
-import { createMemoryQualityStore } from "./store.ts";
+import { createMemoryQualityStore, type QualityStore } from "./store.ts";
+import { QUALITY_STORE, RULE_JUDGES } from "./tokens.ts";
+import type { LanguageModel } from "ai";
+import { CHAT_MODEL, CLOCK, ENV } from "../core/tokens.ts";
+import { openApp, type Overrides, scripted as scriptedChat } from "../testing/app.ts";
 
 function scripted(provider: string, answers: Record<string, ChoiceAnswer<RuleOutcome> | null>): RuleJudge {
   const inner = createChoiceRuleJudge(createScriptedJudge({ choice: (question) => answers[question.id] ?? null }));
   return { provider, model: `${provider}-model`, judge: inner.judge };
 }
 
-function open(overrides: Partial<QualityDeps> = {}) {
+type Deps = { store: QualityStore; judges: RuleJudge[]; suggestionModel?: LanguageModel; preferredProvider?: string };
+
+function open(overrides: Partial<Deps> = {}) {
   let tick = 0;
   const today = () => new Date(FIXED_DAY.getTime() + (tick += 1) * 1000);
-  const deps: QualityDeps = {
+  const deps: Deps = {
     store: createMemoryQualityStore(seed(), today),
     judges: [
       scripted("jev", {
@@ -33,21 +38,18 @@ function open(overrides: Partial<QualityDeps> = {}) {
       }),
       scripted("model", { "rule-GR-001-v1": { option: "broken", probability: 0.9 } }),
     ],
-    today,
     ...overrides,
   };
-  async function send<Body = unknown>(method: "GET" | "POST", path: string, body?: unknown) {
-    const response = await handleQuality(
-      new Request(`http://localhost/api/quality/${path}`, {
-        method,
-        body: body === undefined ? undefined : JSON.stringify(body),
-      }),
-      path.split("/"),
-      deps,
-    );
-    if (!response) throw new Error(`No route for ${method} ${path}`);
-    return { status: response.status, body: (await response.json()) as Body };
-  }
+  const values: Overrides = new Map<symbol, unknown>([
+    [QUALITY_STORE, deps.store],
+    [RULE_JUDGES, deps.judges],
+    [CLOCK, today],
+    [ENV, { JUDGE_PROVIDER: deps.preferredProvider }],
+  ]);
+  if (deps.suggestionModel) values.set(CHAT_MODEL, scriptedChat(deps.suggestionModel));
+  const app = openApp(values);
+  const send = async <Body = unknown>(method: "GET" | "POST", path: string, body?: unknown) =>
+    (await app).send<Body>(method, `quality/${path}`, body);
   return { deps, send };
 }
 
@@ -239,16 +241,16 @@ test("suggestions: 503 without a model, 409 with nothing marked, drafts stored o
   expect(deps.store.getRule("GR-008")?.status).toBe("draft");
   expect((await send<GoldenRule[]>("POST", "suggestions", { kind: "customer_chat" })).body).toEqual([]);
 
-  const errors: unknown[] = [];
+  const warn = spyOn(console, "warn").mockImplementation(() => {});
   const failing = open({
     suggestionModel: jsonModel(() => {
       throw new Error("provider down");
     }).model,
-    onError: (error) => errors.push(error),
   });
   await failing.send("POST", "conversations/SC-P01/mark", { value: "good" });
   expect((await failing.send("POST", "suggestions", { kind: "customer_chat" })).status).toBe(502);
-  expect(errors).toHaveLength(1);
+  expect(warn.mock.calls).toEqual([["rule suggestion failed: Error"]]);
+  warn.mockRestore();
 });
 
 test("a recorded chat: a new rule, a label and an evaluation, with evidence turns stored and returned", async () => {
@@ -302,8 +304,7 @@ test("a failed evidence question leaves the verdict and stores no evidence", asy
   ]);
 });
 
-test("an unknown quality route is left to the caller", async () => {
-  const { deps } = open();
-  const request = new Request("http://localhost/api/quality/nothing");
-  expect(await handleQuality(request, ["nothing"], deps)).toBeUndefined();
+test("an unknown quality route answers 404", async () => {
+  const { send } = open();
+  expect(await send("GET", "nothing")).toEqual({ status: 404, body: { error: "Cannot GET /api/quality/nothing" } });
 });

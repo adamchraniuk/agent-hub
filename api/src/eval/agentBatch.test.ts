@@ -2,7 +2,9 @@ import { expect, test } from "bun:test";
 import { MockLanguageModelV4 } from "ai/test";
 import { z } from "zod";
 import { classify } from "../scenarios/compare.ts";
-import { handleScenarios } from "../scenarios/routes.ts";
+import { CLOCK } from "../core/tokens.ts";
+import { SCENARIO_STORE } from "../scenarios/tokens.ts";
+import { openApp } from "../testing/app.ts";
 import { callsTool, says, scriptedModel } from "../scenarios/scriptedModel.ts";
 import { createMemoryScenarioStore } from "../scenarios/store.ts";
 import type { BatchDetail, BatchSummary, RunMeta, Scenario, ScenarioDetail } from "../scenarios/types.ts";
@@ -180,11 +182,8 @@ test("routes: batches with their comparison, setting a baseline, a scenario's hi
   await h.run(["--repeat", "2"]);
   await h.run(["--set-baseline", "latest"]);
   await h.run(["--repeat", "2"], { "SCN-001": () => "bad" });
-  const deps = { store: h.store, now: () => new Date(AT) };
-  const send = async <Body>(method: string, path: string) => {
-    const response = await handleScenarios(new Request(`http://localhost/api/scenarios/${path}`, { method }), path.split("/"), deps);
-    return (await response?.json()) as Body;
-  };
+  const app = await openApp(new Map<symbol, unknown>([[SCENARIO_STORE, h.store], [CLOCK, () => new Date(AT)]]));
+  const send = async <Body>(method: string, path: string) => (await app.send<Body>(method, `scenarios/${path}`)).body;
 
   const list = await send<BatchSummary[]>("GET", "batches");
   expect(list.map((item) => [item.id, item.isBaseline, item.comparison?.counts.regression])).toEqual([

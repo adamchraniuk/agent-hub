@@ -1,27 +1,23 @@
 import { expect, test } from "bun:test";
-import { handleScenarios, type ScenarioDeps } from "./routes.ts";
+import { CHAT_MODEL, CLOCK } from "../core/tokens.ts";
+import type { ResolvedModel } from "../llm.ts";
+import { openApp, type Overrides, scripted } from "../testing/app.ts";
 import { loadSeedScenarios } from "./seed.ts";
 import { callsTool, says, scriptedModel } from "./scriptedModel.ts";
 import { createMemoryScenarioStore } from "./store.ts";
+import { SCENARIO_STORE } from "./tokens.ts";
 import type { RunAllSummary, Scenario, ScenarioDetail, ScenarioRun, ScenariosConfig, ScenarioSummary } from "./types.ts";
 
 const NOW = new Date("2026-12-17T10:00:00Z");
 
-function open(overrides: Partial<ScenarioDeps> = {}) {
-  const deps: ScenarioDeps = { store: createMemoryScenarioStore(loadSeedScenarios(), () => NOW), now: () => NOW, ...overrides };
-  async function send<Body = unknown>(method: string, path: string, body?: unknown) {
-    const response = await handleScenarios(
-      new Request(`http://localhost/api/scenarios/${path}`, {
-        method,
-        body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body),
-      }),
-      path.split("/").filter(Boolean),
-      deps,
-    );
-    if (!response) throw new Error(`No route for ${method} ${path}`);
-    return { status: response.status, body: (await response.json()) as Body };
-  }
-  return { deps, send };
+function open(model?: ResolvedModel) {
+  const store = createMemoryScenarioStore(loadSeedScenarios(), () => NOW);
+  const values: Overrides = new Map<symbol, unknown>([[SCENARIO_STORE, store], [CLOCK, () => NOW]]);
+  if (model) values.set(CHAT_MODEL, model);
+  const app = openApp(values);
+  const send = async <Body = unknown>(method: string, path: string, body?: unknown) =>
+    (await app).send<Body>(method, path ? `scenarios/${path}` : "scenarios", body);
+  return { deps: { store }, send };
 }
 
 const draft = {
@@ -94,7 +90,7 @@ test("a model run needs a model: 503 without one, a stored run with one", async 
   expect((await open().send("POST", "SCN-001/run", { mode: "model" })).status).toBe(503);
 
   const model = scriptedModel([callsTool("checkAvailability", { product: "segregatory 7,5 cm", quantity: 40 }), says("Mamy 40 szt. od ręki, razem 356,00 zł netto.")]);
-  const { send } = open({ model: { model, spec: "scripted:test" } });
+  const { send } = open(scripted(model));
   const run = await send<ScenarioRun>("POST", "SCN-001/run", { mode: "model" });
   expect(run.body).toMatchObject({ mode: "model", playedBy: "scripted:test", status: "pass" });
   expect((await send<ScenariosConfig>("GET", "config")).body.model).toBe("scripted:test");
