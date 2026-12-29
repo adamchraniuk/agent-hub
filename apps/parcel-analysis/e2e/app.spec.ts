@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
-import { createServer } from "node:http";
 import { expect, type Page, test } from "@playwright/test";
+import { framing, HOST, host } from "./setup";
 
 const RECT = "206101_1.0013.366/46";
 const NARROW = "206101_1.0002.506/19";
@@ -331,17 +331,13 @@ test("another plot is chosen in the same map", async ({ page }) => {
 test("in a frame the chosen plot goes to the host, which opens it", async ({ page, baseURL }) => {
   await noTiles(page);
   await page.route("**/api/parcel-at**", (route) => route.fulfill({ json: FOUND }));
-  const host = createServer((_, answer) => answer.setHeader("Content-Type", "text/html").end(`<iframe style="width:900px;height:700px" src="${baseURL}/?embed=1&at=23.2,53.1,17"></iframe>
-    <script>window.heard = []; addEventListener("message", (e) => { heard.push(e.data); if (e.data.type === "ready") e.source.postMessage({ type: "host", busy: false, version: "" }, "${baseURL}"); });</script>`));
-  await new Promise<void>((done) => host.listen(3023, "127.0.0.1", done));
-  await page.goto("http://127.0.0.1:3023/");
+  await page.goto(HOST + framing(`${baseURL}/?embed=1&at=23.2,53.1,17`));
   const editor = page.frameLocator("iframe");
   await expect(async () => {
     await editor.getByTestId("map").click({ position: { x: 300, y: 200 } });
     await editor.getByRole("button", { name: "Analizuj tę działkę" }).click({ timeout: 1000 });
   }).toPass();
   await expect.poll(() => page.evaluate(() => (window as unknown as { heard: unknown[] }).heard.at(-1))).toEqual({ type: "pick", parcel: NARROW });
-  host.close();
 });
 
 test("a phone screen has no sideways scroll", async ({ page }) => {
@@ -350,13 +346,8 @@ test("a phone screen has no sideways scroll", async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
 
-test("in a frame of another local app the editor tells which layout is open and waits while the agent works", async ({ page, baseURL }) => {
-  const host = createServer((_, answer) => answer.setHeader("Content-Type", "text/html").end(`<iframe style="width:1000px;height:800px" src="${baseURL}/?embed=1&parcel=${encodeURIComponent(NARROW)}"></iframe>
-    <script>window.heard = []; const frame = document.querySelector("iframe");
-    window.tell = (busy, version) => frame.contentWindow.postMessage({ type: "host", busy, version }, "${baseURL}");
-    addEventListener("message", (e) => { heard.push(e.data); if (e.data.type === "ready") tell(false, "1"); });</script>`));
-  await new Promise<void>((done) => host.listen(3022, "127.0.0.1", done));
-  await page.goto("http://127.0.0.1:3022/");
+test("in the hub's frame the editor tells which layout is open and waits while the agent works", async ({ page, baseURL }) => {
+  await page.goto(HOST + framing(`${baseURL}/?embed=1&parcel=${encodeURIComponent(NARROW)}`));
   const editor = page.frameLocator("iframe");
   await expect(editor.getByRole("tab", { name: "Karta" })).toBeVisible();
   await expect(editor.getByRole("heading", { name: "Karta działki" })).toHaveCount(0);
@@ -366,7 +357,22 @@ test("in a frame of another local app the editor tells which layout is open and 
   await page.evaluate(() => (window as unknown as { tell: (busy: boolean, version: string) => void }).tell(false, "2"));
   await expect(editor.getByRole("status")).toHaveCount(0);
   await expect(editor.getByRole("tab", { name: "Karta" })).toBeVisible();
-  host.close();
+});
+
+test("a page at another local address cannot show the editor", async ({ page, baseURL }) => {
+  const other = host();
+  await new Promise<void>((done) => other.listen(3023, "127.0.0.1", done));
+  try {
+    const refused = page.waitForEvent("console", (m) => /frame-ancestors/.test(m.text()));
+    await page.goto(`http://127.0.0.1:3023${framing(`${baseURL}/?embed=1&parcel=${encodeURIComponent(NARROW)}`)}`);
+    await refused;
+    await expect(page.frameLocator("iframe").getByRole("tab")).toHaveCount(0);
+    expect(await page.evaluate(() => (window as unknown as { heard: unknown[] }).heard)).toEqual([]);
+    errors.length = 0;
+  } finally {
+    other.close();
+    other.closeAllConnections();
+  }
 });
 
 test("somebody without a session is sent to the login, and the API says why it refuses", async ({ playwright, baseURL }) => {

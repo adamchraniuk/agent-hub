@@ -1,8 +1,9 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, spyOn, test } from "bun:test";
-import { existsSync, rmSync, utimesSync } from "node:fs";
+import { existsSync, readdirSync, rmSync, utimesSync } from "node:fs";
 import { join } from "node:path";
 import { GET as dxf } from "@/app/api/export/dxf/route";
 import { GET as pdf } from "@/app/api/export/pdf/route";
+import { POST as layouts } from "@/app/api/layouts/route";
 import { GET as orthophoto } from "@/app/api/orthophoto/route";
 import { PUT as project } from "@/app/api/project/route";
 import * as fake from "@/testing/fakeModel";
@@ -86,6 +87,13 @@ describe("changes while the agent works", () => {
     await expect(service.reviseLayout(RECT, 0, "mniejszy taras")).rejects.toBeInstanceOf(service.LayoutRefused);
     expect((await service.loadProject(RECT)).variants).toEqual(moved);
   });
+  test("a manual move while new layouts are made is kept", async () => {
+    const { variants } = await ready();
+    const moved = variants.map((v) => ({ ...v, edited: true, base: v.layout.elements, layout: { ...v.layout, elements: v.layout.elements.map((e) => (e.kind === "building" ? { ...e, x: 1.23 } : e)) } }));
+    during(() => service.patchProject(RECT, { variants: moved }));
+    await expect(service.generateLayouts(RECT)).rejects.toBeInstanceOf(service.LayoutRefused);
+    expect((await service.loadProject(RECT)).variants).toEqual(moved);
+  });
   test("one variant that fails does not take the other one with it", async () => {
     await ready();
     agent.mockImplementationOnce(() => Promise.reject(new ProviderFailure("HTTP 529")));
@@ -94,6 +102,28 @@ describe("changes while the agent works", () => {
     expect(result.notice).toContain("HTTP 529");
     expect((await service.loadProject(RECT))).not.toHaveProperty("notice");
   });
+});
+
+test("many who open one plot for the first time ask the registers once", async () => {
+  const quick = network.getMockImplementation()!;
+  network.mockImplementation((async (...args: Parameters<typeof fetch>) => { await Bun.sleep(5); return quick(...args); }) as typeof fetch);
+  await service.loadCard(LIVE);
+  const once = answers.requests;
+  removeCached();
+  answers.requests = 0;
+  const cards = await Promise.all(Array.from({ length: 8 }, () => service.loadCard(LIVE)));
+  expect(new Set(cards.map(({ card }) => card.id))).toEqual(new Set([LIVE]));
+  expect(answers.requests).toBe(once);
+  expect(readdirSync(join(process.cwd(), ".local", "cache")).filter((f) => f.endsWith(".tmp"))).toEqual([]);
+});
+
+test("a person with too many tasks at once gets 429, and the usual few are all done", async () => {
+  await ready();
+  const make = () => layouts(new Request("http://localhost/x", { method: "POST", body: JSON.stringify({ id: RECT }), headers: { "Content-Type": "application/json" } }));
+  const statuses = (await Promise.all(Array.from({ length: 9 }, make))).map((r) => r.status);
+  expect(statuses.filter((s) => s === 429)).toHaveLength(3);
+  expect(statuses.filter((s) => s === 200)).toHaveLength(6);
+  expect((await make()).status).toBe(200);
 });
 
 describe("a parcel with a source that fails", () => {

@@ -84,7 +84,7 @@ A rule passes only when its data is there. When a source did not answer, or the 
 - `GET /api/agent`: name, model state, graph of the agent and the address of the editor.
 - `POST /api/agent/chat` with `{ text, last, selected, skills }`: one answer as an AI SDK UI message stream. `data-step` parts come while the work goes on.
 - `/?embed=1&at=<lng>,<lat>,<zoom>`: the map in a frame, without `at` the whole country. The picked plot goes to the hub as `{ type: "pick", parcel }`. A `data-map` part asks the hub to show it.
-- `/?embed=1&parcel=<id>`: the editor in a frame. Only pages on this computer may show it. The frame tells the hub which layout is open, and waits while the agent works on the plot.
+- `/?embed=1&parcel=<id>`: the editor in a frame. Only the hub may show it, at the address in `HUB_URL` (`http://127.0.0.1:3040` without the setting). The setting is read when the app runs, not when it is built. When you give the hub another port, set `HUB_URL` too. The frame tells the hub which layout is open, and waits while the agent works on the plot.
 
 A model reads what a message asks for (`COMMAND_MODEL`). Words sent by buttons are read by code. In the chat the agent goes on without asking: it accepts its own reading of the plan, says so, and the app, the PDF and the DXF keep saying that no person has checked it. It asks only before it would replace a layout that the user changed by hand.
 
@@ -96,6 +96,9 @@ A model reads what a message asks for (`COMMAND_MODEL`). Words sent by buttons a
 - Some counties do not publish which plots are roads. Then the app takes the axis of the street from the address register: 14 of 15 plots picked this way were roads, but only 14 of 31 roads were found (6 towns, 2026-12-29). When it finds none, you point to the access.
 - "No local plan" is said only when the municipality has entered plans in the national register. Otherwise the card asks to check with the municipality.
 - The building register can lag behind reality. New houses may be on the photo and not in the data.
+- Resolutions are read only from `https` addresses that end in `.pl`.
+- A saved layout holds at most 70 elements, 4000 corners, 6000 crossings of their sides and 6000 plants, so that a check takes about a second at most. The agent's layouts are far below this.
+- One person can have six tasks for the agent at once; the next one is refused until one ends. One person has at most four questions to the model at a time and all people together eight; more of them wait.
 - Exemptions that depend on the case are shown as "to verify".
 - Demo parcels use saved data until you refresh them. Other parcels are saved after the first fetch, with the gaps they had. Refresh to try the missing sources again.
 - Terms of use of the city services were not found. Check them before you publish an app that uses them.

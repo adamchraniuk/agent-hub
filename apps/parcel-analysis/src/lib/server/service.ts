@@ -1,5 +1,6 @@
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { type Both, inSpoken, say } from "language";
@@ -26,6 +27,8 @@ import { fetchOrthophoto, isJpeg } from "../sources/orthophoto";
 import { readResolution } from "../sources/resolution";
 import { ParcelNotFound } from "../sources/uldk";
 import type { ParcelCard, ParcelSources, Zoning } from "../types";
+import { writeWhole } from "./files";
+import { asTask, inTurn, shared } from "./gate";
 import { owner } from "./owner";
 import { store } from "./store";
 
@@ -59,11 +62,16 @@ export async function loadCard(id: string, refresh = false): Promise<{ card: Par
   const before = await saved();
   if (before && !refresh) return { card: before, stale: null };
   try {
-    const sources = await fetchParcel(id);
+    const sources = await shared(`parcel ${id}`, async () => {
+      const justSaved = before ? null : await json<ParcelSources>(cached);
+      if (justSaved) return justSaved;
+      const fetched = await fetchParcel(id);
+      if (!before) await writeWhole(cached, JSON.stringify(fetched));
+      return fetched;
+    });
     const card = cardOf(sources, false);
     if (before && card.failed.length > before.failed.length) return { card: before, stale: say("Nie odświeżono: ", "Not refreshed: ") + sources.failures.map((f) => named(f.message)).join("; ") };
-    await mkdir(CACHE, { recursive: true });
-    await writeFile(cached, JSON.stringify(sources));
+    if (before) await writeWhole(cached, JSON.stringify(sources));
     return { card, stale: null };
   } catch (error) {
     if (error instanceof ParcelNotFound || !before) throw error;
@@ -84,9 +92,8 @@ export async function loadOrthophoto(id: string): Promise<Uint8Array> {
   }
   const [ox, oy] = card.origin;
   const b = bounds(card.polygon[0]!);
-  const { image, detailed } = await fetchOrthophoto({ minX: b.minX + ox, minY: b.minY + oy, maxX: b.maxX + ox, maxY: b.maxY + oy }, card.crs);
-  await mkdir(CACHE, { recursive: true });
-  await writeFile(detailed ? join(CACHE, name) : standard, image);
+  const { image, detailed } = await shared(`photo ${id}`, () => fetchOrthophoto({ minX: b.minX + ox, minY: b.minY + oy, maxX: b.maxX + ox, maxY: b.maxY + oy }, card.crs));
+  await writeWhole(detailed ? join(CACHE, name) : standard, image);
   return image;
 }
 
@@ -113,24 +120,28 @@ export function modelStatus(): { ready: boolean; fake: boolean; name: string; me
   }
 }
 
-const model = (): ModelCall => (isFakeModel() ? fakeCall : resolveCall(modelName(), process.env));
+const model = (): ModelCall => inTurn(isFakeModel() ? fakeCall : resolveCall(modelName(), process.env));
+
+/** The files are named by the last part of the address, which other towns use too, so only the addresses of the demo plots may lead to them. */
+async function demoResolution(url: string): Promise<string[] | null> {
+  const plots = await Promise.all(DEMO_PARCELS.map(({ id }) => json<ParcelSources>(join(FIXTURES, "parcels", `${fixtureName(id)}.json`))));
+  if (!plots.some((plot) => plot?.localPlans.some((plan) => plan.documentUrl === url))) return null;
+  return json(join(FIXTURES, "resolutions", `${url.split("/").at(-1)!.replace(/\.pdf$/i, "").replace(/[^\w-]/g, "")}.json`));
+}
 
 async function resolutionPages(url: string): Promise<string[]> {
-  const name = `${url.split("/").at(-1)!.replace(/\.pdf$/i, "").replace(/[^\w-]/g, "")}.json`;
-  for (const folder of [join(FIXTURES, "resolutions"), CACHE]) {
-    const pages = await json<string[]>(join(folder, name));
-    if (pages) return pages;
-  }
-  const pages = await readResolution(url);
-  await mkdir(CACHE, { recursive: true });
-  await writeFile(join(CACHE, name), JSON.stringify(pages));
+  const cached = join(CACHE, `resolution-${createHash("sha256").update(url).digest("hex")}.json`);
+  const saved = (await demoResolution(url)) ?? (await json<string[]>(cached));
+  if (saved) return saved;
+  const pages = await shared(`resolution ${url}`, () => readResolution(url));
+  await writeWhole(cached, JSON.stringify(pages));
   return pages;
 }
 
 /** Reading a message is a small task, so on the Claude login a small model does it. */
 export const commandModel = (): ModelCall => {
   const spec = process.env.COMMAND_MODEL?.trim() || (modelName().startsWith("claude-code:") ? "claude-code:haiku" : modelName());
-  return spec === "fake:demo" ? fakeCall : resolveCall(spec, process.env);
+  return inTurn(spec === "fake:demo" ? fakeCall : resolveCall(spec, process.env));
 };
 
 /** Finds the plot that a message is about. `onlyPlace` is true when it asks for nothing more. */
@@ -152,7 +163,7 @@ export async function locate(text: string, { signal, live }: { signal?: AbortSig
 export async function search(text: string): Promise<Located> {
   const found = (await locateExact(text)) ?? (await locateTyped(text));
   if (found.places.length || found.area || !modelStatus().ready || isFakeModel()) return found;
-  const read = await readPlace(commandModel(), text).then(locateQuery, () => null);
+  const read = await asTask(() => readPlace(commandModel(), text)).then(locateQuery, () => null);
   return read && (read.places.length || read.area) ? read : { ...found, problem: read?.problem || found.problem };
 }
 
@@ -221,7 +232,7 @@ async function layoutInput(id: string) {
 }
 
 export async function generateLayouts(id: string, signal?: AbortSignal, live?: Note): Promise<Project & { notice: string }> {
-  const { skill, base } = await layoutInput(id);
+  const { project: before, skill, base } = await layoutInput(id);
   const call = skilled(model());
   const runs = await Promise.allSettled(skill.variants.map((variant) => runLayout(call, { ...base, variant, signal, note: live })));
   const done = runs.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
@@ -229,6 +240,7 @@ export async function generateLayouts(id: string, signal?: AbortSignal, live?: N
   if (!done.length) throw lost[0]!.reason;
   const project = await patchProject(id, (now) => {
     if (now.skillId !== skill.id) throw new LayoutRefused(say("W trakcie układania zmieniono skill. Ułóż warianty ponownie.", "The skill was changed during the work. Lay out the variants again."));
+    if (!isDeepStrictEqual(now.variants, before.variants)) throw new LayoutRefused(say("Warianty zmieniły się w trakcie układania. Zostały takie, jakie są teraz, a nowe pominięto. Ułóż warianty ponownie.", "The variants changed while new ones were being laid out. They stay as they are now, and the new ones were left out. Lay out the variants again."));
     return { variants: done.map((r) => ({ layout: r.layout, corrections: r.corrections, edited: false })) };
   });
   live?.({ title: say("Zapis wariantów", "Saving the variants"), path: SAVED, ms: null, tone: "ok" });

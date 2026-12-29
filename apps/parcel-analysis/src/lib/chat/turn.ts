@@ -10,9 +10,10 @@ import type { Point } from "../geo/polygon";
 import { coordinates } from "../locate";
 import { variantName } from "../names";
 import { PARCEL_IN_TEXT } from "../parcelId";
-import type { Project } from "../project";
+import type { Project, ProjectPatch } from "../project";
+import { asTask } from "../server/gate";
 import { shownError } from "../server/respond";
-import { command, generateLayouts, loadCard, locate, loadProject, patchProject, readZoning, reviseLayout, suggest } from "../server/service";
+import { command, generateLayouts, LayoutRefused, loadCard, locate, loadProject, patchProject, readZoning, reviseLayout, suggest } from "../server/service";
 import { loadSkills } from "../skills";
 import { replyLanguage } from "../textLanguage";
 import type { ZoningKey } from "../types";
@@ -56,7 +57,7 @@ function saidUnread(unread: string): string {
 export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<typeof chatRequest>, signal: AbortSignal): ReadableStream<Chunk> {
   return createUIMessageStream<ChatMessage>({
     onError: shownError,
-    execute: ({ writer }) => withHubSkills(fromHub, async () => {
+    execute: ({ writer }) => withHubSkills(fromHub, () => asTask(async () => {
       const status = (words: string) => writer.write({ type: "data-status", data: { text: words }, transient: true });
       const live: Note = (step) => writer.write({ type: "data-step", data: step, transient: true });
       const language = replyLanguage(withoutAgain(text) || text);
@@ -141,16 +142,24 @@ export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<
       if (read.action === "layout") {
         const replaced = wantsReplaced(text);
         const wish = withoutAgain(text.replace(PARCEL_IN_TEXT, ""));
-        const byHand = project.variants.some((v) => v.edited);
-        if (byHand && !replaced) {
+        const wouldLose = () => !replaced && project.variants.some((v) => v.edited);
+        const askFirst = () => {
           choose([{ label: say("Ułóż od nowa i zastąp obecne", "Lay out from scratch and replace the present ones"), send: button ? inSpoken(BUTTONS.again) : `${inSpoken(BUTTONS.again)}: ${wish}` }]);
           return reply(() => say("W wariantach są Twoje ręczne zmiany, a nowe układanie je skasuje. Mam układać od nowa? Możesz też opisać zmianę w obecnym wariancie.", "The variants hold changes that you made by hand, and a new layout will delete them. Shall I lay out from scratch? You can also describe a change in the present variant."));
-        }
+        };
+        if (wouldLose()) return askFirst();
         const wanted = read.skill;
-        const wishes = !button && wish && !project.brief.wishes.includes(wish) ? [project.brief.wishes, wish].filter(Boolean).join("\n").slice(-MAX_WISHES) : project.brief.wishes;
-        const changed = { ...(wishes !== project.brief.wishes && { brief: { ...project.brief, wishes } }), ...(wanted && wanted !== project.skillId && { skillId: wanted, skillReason: say("Wybrane w czacie.", "Chosen in the chat."), variants: [] }) };
-        if (Object.keys(changed).length) {
-          project = await patchProject(plot, changed);
+        const changes = (now: Project): ProjectPatch => {
+          const wishes = !button && wish && !now.brief.wishes.includes(wish) ? [now.brief.wishes, wish].filter(Boolean).join("\n").slice(-MAX_WISHES) : now.brief.wishes;
+          return { ...(wishes !== now.brief.wishes && { brief: { ...now.brief, wishes } }), ...(wanted && wanted !== now.skillId && { skillId: wanted, skillReason: say("Wybrane w czacie.", "Chosen in the chat."), variants: [] }) };
+        };
+        if (Object.keys(changes(project)).length) {
+          const { variants } = project;
+          project = await patchProject(plot, (now) => {
+            const patch = changes(now);
+            if (patch.variants && !isDeepStrictEqual(now.variants, variants)) throw new LayoutRefused(say("Warianty właśnie się zmieniły, więc zostają bez zmian. Wyślij wiadomość ponownie.", "The variants have just changed, so they stay as they are. Send the message again."));
+            return patch;
+          });
           live({ title: say("Zapis życzeń", "Saving the wishes"), path: ["chat", "patchProject", "store", "patchProject", "chat"], ms: null });
         }
         if (!project.skillId) {
@@ -166,11 +175,11 @@ export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<
         let accepted = () => "";
         if (!garden && !project.zoning?.confirmed) {
           if (!project.zoning) await readPlan();
-          const zoning = project.zoning!;
-          project = await patchProject(plot, { zoning: { ...zoning, confirmed: true, acceptedBy: "agent", rateUse: project.brief.buildingType.trim() } });
-          live({ title: say("Agent przyjmuje parametry planu", "The agent accepts the parameters of the plan"), detail: say("Bez pytania. Możesz je sprawdzić i poprawić w panelu.", "Without asking. You can check and correct them in the panel."), path: ["chat", "patchProject", "store", "patchProject", "chat"], ms: null });
+          project = await patchProject(plot, (now) => (!now.zoning || now.zoning.confirmed ? {} : { zoning: { ...now.zoning, confirmed: true, acceptedBy: "agent", rateUse: now.brief.buildingType.trim() } }));
+          const zoning = project.zoning;
+          if (zoning?.acceptedBy === "agent") live({ title: say("Agent przyjmuje parametry planu", "The agent accepts the parameters of the plan"), detail: say("Bez pytania. Możesz je sprawdzić i poprawić w panelu.", "Without asking. You can check and correct them in the panel."), path: ["chat", "patchProject", "store", "patchProject", "chat"], ms: null });
           show();
-          accepted = () => {
+          if (zoning?.acceptedBy === "agent") accepted = () => {
             const missing = (Object.keys(PARAMETERS) as ZoningKey[]).filter((key) => zoning.values[key] === null && key !== (use === "service" ? "parkingPerDwelling" : "parkingPer1000")).map((key) => inSpoken(PARAMETERS[key]).split(",")[0]);
             const source = zoning.origin === "local-plan" ? say("Parametry planu przyjąłem sam, bez Twojego sprawdzenia: masz je z cytatami w zakładce „Plan”.", "I accepted the parameters of the plan myself, without your check: they are in the “Plan” tab, with quotes.")
               : card.localPlan ? say(`Obowiązuje tu plan miejscowy, ale nie odczytałem z niego liczb. ${zoning.unread ? `${saidUnread(zoning.unread)}.` : "Publiczne usługi nie podają symbolu strefy: odczytaj go z rysunku planu i wpisz w zakładce „Plan”."} Układ powstał ${card.generalPlan ? "na wartościach z planu ogólnego" : "bez limitów zabudowy"}.`, `A local plan is in force here, but I have not read its figures. ${zoning.unread ? `${saidUnread(zoning.unread)}.` : "Public services do not give the zone symbol: read it from the drawing of the plan and type it in the “Plan” tab."} The layout was made ${card.generalPlan ? "with the values of the general plan" : "without limits for building"}.`)
@@ -178,6 +187,9 @@ export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<
             return ` ${source}${missing.length ? say(` Nie znalazłem w planie: ${missing.join(", ")}.`, ` I did not find in the plan: ${missing.join(", ")}.`) : ""}`;
           };
         }
+        // Reading the plan can take minutes, in which the person may have worked on the drawing.
+        project = await loadProject(plot);
+        if (wouldLose()) return askFirst();
         status(say("Układam warianty i sprawdzam je z regułami. To może potrwać kilka minut.", "Laying out variants and checking them against the rules. This can take a few minutes."));
         const { notice, ...made } = await generateLayouts(plot, signal, live);
         project = made;
@@ -196,6 +208,6 @@ export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<
       show();
       const { layout } = project.variants[index]!;
       reply(() => `${isDeepStrictEqual(layout.elements, before.elements) ? say(`Rysunek wariantu „${shownName(layout.name)}” zostaje bez zmian.`, `The drawing of the variant “${shownName(layout.name)}” stays as it was.`) : say(`Zmieniłem wariant „${shownName(layout.name)}”.`, `I have changed the variant “${shownName(layout.name)}”.`)} ${layout.rationale}`);
-    }),
+    })),
   });
 }

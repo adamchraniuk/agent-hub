@@ -86,6 +86,22 @@ test("a page needs an account, and a guest has the editor only in the hub's fram
   expect(await go("ola", "/", "evil.example")).toBe(403);
 });
 
+test("only the hub may show the app in a frame, at the address set when the app runs", async () => {
+  const before = process.env.HUB_URL;
+  const rule = async (path: string, who = "ola") => (await proxy(new NextRequest(`http://127.0.0.1:3020${path}`, { headers: { host: "127.0.0.1:3020", ...people[who] } }))).headers.get("content-security-policy");
+  try {
+    delete process.env.HUB_URL;
+    for (const path of ["/", "/?embed=1", "/api/state"]) expect(await rule(path)).toBe("frame-ancestors http://127.0.0.1:3040");
+    expect(await rule("/", "nobody")).toBe("frame-ancestors http://127.0.0.1:3040");
+    // The login service reads the same setting, with a slash at the end.
+    process.env.HUB_URL = "http://127.0.0.1:4040/";
+    expect(await rule("/?embed=1")).toBe("frame-ancestors http://127.0.0.1:4040");
+  } finally {
+    if (before === undefined) delete process.env.HUB_URL;
+    else process.env.HUB_URL = before;
+  }
+});
+
 const OTHER = "206101_1.0002.506/19";
 const saying = (reason: string) => () => ({ ...emptyProject(RECT, null), skillReason: reason });
 const reasonOf = async (store: ProjectStore, owner: string, id = RECT) => (await store.get(owner, id))?.skillReason;

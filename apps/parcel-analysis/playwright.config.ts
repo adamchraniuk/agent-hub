@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 import { defineConfig } from "@playwright/test";
-import { AUTH_PORT, STATE } from "./e2e/setup";
+import { AUTH_PORT, HOST, STATE } from "./e2e/setup";
 
 const port = 3021;
 const DATABASE_URL = "postgres://agent_hub:test@127.0.0.1:3029/agent_hub";
@@ -23,7 +23,7 @@ export default defineConfig({
   }, {
     command: `bunx next start -H 127.0.0.1 -p ${port}`,
     url: `http://127.0.0.1:${port}/api/state`,
-    env: { AUTH_URL: `http://127.0.0.1:${AUTH_PORT}`, MODEL: "fake:demo", DATABASE_URL },
+    env: { AUTH_URL: `http://127.0.0.1:${AUTH_PORT}`, MODEL: "fake:demo", DATABASE_URL, HUB_URL: HOST },
     reuseExistingServer: false,
   }],
 });

@@ -1,15 +1,17 @@
 import { problems } from "agent-graph";
-import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
+import { afterAll, beforeAll, beforeEach, expect, spyOn, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { POST } from "@/app/api/agent/chat/route";
 import { fromButton, readCommand, wantsReplaced } from "../agent/command";
 import { checkedByUser } from "../agent/zoning";
 import { GRAPH } from "../flow/graph";
+import * as fake from "@/testing/fakeModel";
 import { asOla, OLA, signedInAs, signedOut } from "@/testing/people";
 import * as service from "../server/service";
 import { emptyStore } from "@/testing/store";
 
 const { loadProject, patchProject } = asOla(service);
+const { fakeCall } = fake;
 const holder = globalThis as { parcelStore?: unknown };
 const before = process.env.MODEL;
 beforeAll(() => { signedInAs(OLA); process.env.MODEL = "fake:demo"; });
@@ -73,6 +75,35 @@ test("layouts changed by hand are replaced only on the user's clear words, other
   }
   const again = await say("Ułóż od nowa: Zaprojektuj dom z garażem");
   expect(again.text).toStartWith("Gotowe warianty");
+});
+
+test("what the person does by hand while the agent works is kept", async () => {
+  const agent = spyOn(fake, "fakeCall");
+  const plain = agent.getMockImplementation() ?? fakeCall;
+  const during = (what: string, change: () => Promise<unknown>) => {
+    let done = false;
+    agent.mockImplementation((async (request: Parameters<typeof fakeCall>[0]) => {
+      if (!done && request.prompt.includes(what)) { done = true; await change(); }
+      return plain(request);
+    }) as typeof fakeCall);
+  };
+  try {
+    const taller = async () => { await patchProject(ID, ({ zoning }) => ({ zoning: { ...zoning!, values: { ...zoning!.values, maxHeight: 7.5 } } })); };
+    await say("Odczytaj plan");
+    const change = service.patchProject;
+    // The person types a limit after the agent has read the project and before it saves its own acceptance.
+    const save = spyOn(service, "patchProject").mockImplementationOnce(async (...args) => { save.mockRestore(); await taller(); return change(...args); });
+    await say("Ułóż warianty");
+    expect((await loadProject(ID)).zoning).toMatchObject({ confirmed: true, acceptedBy: "agent", values: { maxHeight: 7.5 } });
+
+    const byHand = (await loadProject(ID)).variants.map((v) => ({ ...v, edited: true }));
+    await patchProject(ID, { zoning: null });
+    during("<resolution>", () => patchProject(ID, { variants: byHand }));
+    expect((await say("Ułóż warianty")).text).toContain("skasuje");
+    expect((await loadProject(ID)).variants).toEqual(byHand);
+  } finally {
+    agent.mockRestore();
+  }
 });
 
 test("a place in words opens its plot, also in the middle of a talk about another one", async () => {

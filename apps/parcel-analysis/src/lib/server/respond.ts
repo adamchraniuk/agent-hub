@@ -7,15 +7,42 @@ import { LayoutRefused } from "../agent/layout";
 import { ModelFailure, ModelUnavailable } from "../agent/model";
 import { ParcelNotFound } from "../sources/uldk";
 import { auth } from "./access";
+import { Busy } from "./gate";
 import { asPerson } from "./owner";
 import { store } from "./store";
 
+const MAX_BODY = 20_000;
+
+async function limitedText(request: Request, max: number): Promise<string> {
+  const decoder = new TextDecoder();
+  let size = 0;
+  let text = "";
+  const reader = request.body?.getReader();
+  for (let part = await reader?.read(); part && !part.done; part = await reader!.read()) {
+    size += part.value.byteLength;
+    if (size > max) {
+      await reader!.cancel();
+      throw new BadRequest(say("Zapytanie jest za długie.", "The request is too long."));
+    }
+    text += decoder.decode(part.value, { stream: true });
+  }
+  return text + decoder.decode();
+}
+
+function parsed(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
 /** A JSON content type forces a preflight, so another website cannot post to the local app. */
-export async function readBody<T>(request: Request, schema: z.ZodType<T>): Promise<T> {
+export async function readBody<T>(request: Request, schema: z.ZodType<T>, max = MAX_BODY): Promise<T> {
   if (!request.headers.get("content-type")?.startsWith("application/json")) throw new BadRequest(say("Oczekiwano application/json.", "Expected application/json."));
-  const parsed = schema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) throw new BadRequest(parsed.error.issues[0]?.message ?? say("Nieprawidłowe dane.", "Invalid data."));
-  return parsed.data;
+  const body = schema.safeParse(parsed(await limitedText(request, max)));
+  if (!body.success) throw new BadRequest(body.error.issues[0]?.message ?? say("Nieprawidłowe dane.", "Invalid data."));
+  return body.data;
 }
 
 export class BadRequest extends Error {}
@@ -46,8 +73,9 @@ function explain(error: unknown): { status: number; shown: string } {
     error instanceof BadRequest ? 400
       : error instanceof ParcelNotFound ? 404
         : error instanceof LayoutRefused ? 409
-          : error instanceof ModelUnavailable ? 503
-            : 502;
+          : error instanceof Busy ? 429
+            : error instanceof ModelUnavailable ? 503
+              : 502;
   if (status === 502) console.error(error);
   if (isDatabaseFailure(error)) return { status: 503, shown: say("Nie udało się zapisać ani odczytać danych. Spróbuj ponownie za chwilę.", "The data could not be saved or read. Try again in a moment.") };
   const shown = status === 404 ? say(`Nie znaleziono działki. ${message}`, `The plot was not found. ${message}`) : status === 502 && !(error instanceof ModelFailure) ? say(`Usługa zewnętrzna zawiodła: ${message.slice(0, 200)}`, `An outside service failed: ${message.slice(0, 200)}`) : message;
