@@ -1,0 +1,12 @@
+# Private data and keys must never get into an image.
+**/.env
+**/.env.*
+!**/.env.example
+**/.local
+.git
+.claude
+**/node_modules
+**/.next
+**/dist
+**/test-results
+**/playwright-report

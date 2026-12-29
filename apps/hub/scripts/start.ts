@@ -6,6 +6,8 @@ import { resolve } from "node:path";
 import { config } from "../src/lib/config";
 
 const dev = process.argv.includes("--dev");
+/** The agents were built, so they run as on a server and are started again after a crash. Without it they run in development mode. */
+const built = process.argv.includes("--built");
 const withAgents = !process.argv.includes("--no-agents");
 const RESTART_MS = 1000;
 const REDIS_WAIT = 50;
@@ -64,8 +66,9 @@ const AGENTS = [["northdesk", "northdesk-sales-assistant", config.northdesk()], 
 async function agents() {
   for (const [name, folder, address] of AGENTS) {
     const cwd = config.agentFile(folder);
+    const start = () => void run(name, ["bun", "run", built ? "start" : "dev"], { cwd, env: { ACCEPT_SKILLS: "1" }, ...(built && { onExit: () => void setTimeout(start, RESTART_MS) }) });
     if (await answers(address)) console.log(`[${name}] już działa: ${new URL(address).host}`);
-    else if (existsSync(cwd)) run(name, ["bun", "run", "dev"], { cwd, env: { ACCEPT_SKILLS: "1" } });
+    else if (existsSync(cwd)) start();
     else console.log(`[${name}] pomijam, nie ma folderu ${cwd}`);
   }
 }

@@ -1,0 +1,30 @@
+name: agent-hub
+services:
+  agent-hub:
+    build: .
+    image: agent-hub
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 20s
+    # Only this computer can open them. The apps also refuse every other host.
+    ports:
+      - "127.0.0.1:3040:3040" # hub
+      - "127.0.0.1:3050:3050" # login
+      - "127.0.0.1:5176:5176" # Northdesk
+      - "127.0.0.1:3030:3030" # pc-builder
+      - "127.0.0.1:3020:3020" # parcel-analysis
+      - "127.0.0.1:3010:3010" # writing-assistant, for the extension
+    # The values come from .env beside this file.
+    environment:
+      MODEL: ${MODEL:-}
+      CLAUDE_CODE_OAUTH_TOKEN: ${CLAUDE_CODE_OAUTH_TOKEN:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GOOGLE_GENERATIVE_AI_API_KEY: ${GOOGLE_GENERATIVE_AI_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      XAI_API_KEY: ${XAI_API_KEY:-}
+      JEV_API_KEY: ${JEV_API_KEY:-}
+      EXTENSION_ID: ${EXTENSION_ID:-}
+    volumes:
+      - data:/data
+volumes:
+  data:

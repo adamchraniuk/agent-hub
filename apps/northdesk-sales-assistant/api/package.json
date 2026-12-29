@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "bun --env-file=../.env --watch src/main.ts",
+    "start": "bun --env-file=../.env src/main.ts",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {

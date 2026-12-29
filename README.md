@@ -37,7 +37,23 @@ bun run --cwd apps/auth admin you@example.com   # once: the first account
 bun run start      # http://127.0.0.1:3040, Ctrl+C stops everything it started
 ```
 
-One command starts the login service, the queue (Redis), the worker, the hub and the agents that are not running yet. `bun run dev` does the same in development mode, `--no-agents` leaves the agents out. Docker is not needed: the first start builds Redis from source in `node_modules` (needs `make` and a C compiler). `REDIS_URL` points to a Redis of your own. Each app has its own settings: see `.env.example` in its folder. Without a `.env` the agents use the Claude Code login; only the Northdesk chat needs `CHAT_MODEL` set first.
+One command starts the login service, the queue (Redis), the worker, the hub and the agents that are not running yet. `bun run dev` does the same in development mode, `--no-agents` leaves the agents out. Docker is not needed for this: the first start builds Redis from source in `node_modules` (needs `make` and a C compiler). `REDIS_URL` points to a Redis of your own. Each app has its own settings: see `.env.example` in its folder. Without a `.env` the agents use the Claude Code login; only the Northdesk chat needs `CHAT_MODEL` set first.
+
+### With Docker
+
+One command builds and starts everything: the login, Redis, the worker, the hub, all agents and their pages. Only [Docker](https://www.docker.com) is needed.
+
+```sh
+cp .env.example .env    # choose a model; the Claude subscription needs a token from "claude setup-token"
+docker compose up -d --build
+docker compose exec agent-hub bun run --cwd apps/auth admin you@example.com   # once: the first account
+```
+
+- The addresses are the same as without Docker, so stop one before you start the other. The hub is at http://127.0.0.1:3040, Northdesk's panel at http://127.0.0.1:5176.
+- Only this computer can open them. All apps run in one container, because the browser and the apps must know each other by one address, `127.0.0.1`.
+- Accounts, conversations and projects are kept in the volume `agent-hub_data`. `docker compose down` keeps it, `docker compose down -v` deletes it. Data made without Docker, in the `.local` folders, is not copied.
+- Without `MODEL` the system starts too, with keywords instead of a router and prepared demo answers.
+- `docker compose logs -f` shows what each part does.
 
 **It is a local tool.** The hub answers only at `127.0.0.1`. The router uses the Claude Code login on this computer (`claude-code:haiku`), which counts towards your subscription and is only for your own local work. An API key works too, for example `ROUTER_MODEL=anthropic:<model>`; the setting comes from [agent-models](packages/agent-models), shared by every app here but Northdesk. `ROUTER_MODEL=rules` needs no model. `HUB_MODEL` can give the hub's own answers to another model.
 
