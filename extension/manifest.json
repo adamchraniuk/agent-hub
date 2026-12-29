@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "Writing Assistant (demo)",
+  "version": "0.2.0",
+  "description": "Poprawia zaznaczony tekst albo tłumaczy go między polskim a angielskim przez lokalny serwer writing-assistant.",
+  "permissions": [
+    "contextMenus",
+    "activeTab",
+    "scripting"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1:3010/*"
+  ],
+  "background": {
+    "service_worker": "dist/background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Writing Assistant: włącz lub wyłącz przycisk przy zaznaczeniu"
+  },
+  "optional_host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ]
+}

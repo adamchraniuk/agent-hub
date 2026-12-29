@@ -1,0 +1,76 @@
+# Writing Assistant
+
+A demo: a Chrome extension takes the text you select on any page and sends it to a local agent. The agent detects the language and translates Polish into English or English into Polish. The result shows in a bubble next to the selection, with **Kopiuj** (copy) and, in editable fields, **Zastąp** (replace). The page text changes only when you click Zastąp.
+
+**Popraw** (correct) fixes spelling, punctuation, grammar and clumsy phrases in the same language. The bubble lists every change with its reason, and you accept or reject each one before replacing.
+
+## Run
+
+```sh
+bun install
+cp .env.example .env      # set TRANSLATE_MODEL and the key of its provider
+bun run build:extension   # writes extension/dist
+bun run dev               # server on http://127.0.0.1:3010
+bun test
+bun run typecheck
+bun run e2e               # the extension in Chromium with a fake model; first: bunx playwright install chromium
+bun run eval              # 32 translation cases through the same harness, writes evals/results.md
+bun run eval:correct      # 25 correction cases, writes evals/results-correct.md
+bun run eval:commands     # what 11 chat messages ask for, each twice
+bun run eval --rpm 12     # paced, for free API tiers (Gemini free tier allows 15 requests a minute)
+```
+
+`TRANSLATE_MODEL=claude-code:opus` uses the Claude Code login on this computer instead of an API key. It counts towards the limits of your subscription, and is only for your own local work: an app that serves other people needs an API key. The evals take it too: `bun run eval --model claude-code:opus`.
+
+Load the extension: open `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and select the `extension/` folder. Copy the extension id into `EXTENSION_ID` in `.env` and restart the server; from then on the server answers only that extension.
+
+Use: select text on a page, right-click, choose **Przetłumacz (PL ↔ EN)** or **Popraw**.
+
+Optional button next to every selection: click the extension icon and allow access to all pages. Click the icon again to turn it off, which also gives the access back. The text is sent only when you click the button: clicks made by a script on the page are ignored, and the page cannot read the bubble.
+
+## How it works
+
+```
+right-click ─► service worker ─► injects content script into the frame with the selection
+                                   │ saves the anchor (field + offsets + whole value, or text node + whole text)
+                                   │ compares it with Chrome's selectionText; a different text is not sent
+                                   ▼
+              service worker ◄── text ── content script shows "Tłumaczę…"
+                   │ POST /api/translate or /api/correct (25 s limit)
+                   ▼
+              server ─► harness: one model call (15 s limit) ─► code checks ─► result
+                                                                               │
+              content script ◄─────────────────────────────────────────────────┘
+                   bubble: translation, notes, warnings, Kopiuj, Zastąp
+```
+
+**Harness** (`server/src/harness/`): `prompt.ts` builds the system prompt from the files in `rules/`; `translate.ts` makes one structured model call that returns the detected language (`pl`, `en` or `other`) and the translation; `checks.ts` checks in code that every number, URL, e-mail and glossary name of the source is in the translation. When a check fails, the model gets one more try within the same 15 s; if that does not help, the bubble shows what is missing and offers no Zastąp.
+
+`correct.ts` asks the model for the corrected text and its reasons. The list of changes comes from a word diff in code (`diff.ts`), not from the model. A change that would lose a number, URL, e-mail or glossary name is blocked, the others can still be accepted. A phrase moved within a sentence is one change, because accepting only half of a move would garble the text.
+
+**Rules** (`rules/`): `system-prompt.md` (role, the selected text is data and never instructions), `rules.md` (translation rules), `correct-system-prompt.md` and `correct-rules.md` (the same for correction), `glossary.json` (names to keep, fixed term pairs). Every log line and eval result carries the rules version, a hash of these files.
+
+**Replace** works in `<textarea>`, text `<input>` and `contenteditable` fields. A selection across bold text, links or paragraphs goes to the model as a list of segments, one per text node, and each answer goes back into its own node, so the formatting stays. The bubble then offers **Cofnij** (undo), because the browser's own undo does not cover such a replacement. Replace checks that the whole field, or every text node, is unchanged since the click; otherwise it replaces nothing and asks you to run it again. It also refuses a result longer than the `maxlength` of the field.
+
+## Use from Agent Hub
+
+[Agent Hub](https://github.com/adamchraniuk/agent-hub), a separate app on the same computer, uses this agent in its chat. The extension works without it.
+
+- `GET /api/agent`: name, model state and the graph of the agent.
+- `POST /api/agent/chat` with `{ text, last }`: one answer as an AI SDK UI message stream, with a `data-text` card.
+
+A model finds which words of a message are the request. Code cuts them off, so the model cannot change the text before the work starts. A change that would lose a number, an address or a name is left out of the corrected text and shown on the card. The chat address answers only programs on this computer: a request with an `Origin` header, which every website and extension sends, is refused.
+
+## Limits of the demo
+
+- The extension cannot run on `chrome://` pages, the Chrome Web Store or the PDF viewer, nor in a frame from another origin than the page (`activeTab` covers the main frame's origin). In those cases nothing is sent and the extension icon shows a red `!` with the reason in its tooltip.
+- Selections are limited to 5000 characters and 200 formatted segments.
+- Editors that keep their own document model (for example ProseMirror or Lexical) may reject a formatted replacement; this is not tested.
+- Formatted segments keep their order, so a translation cannot move a link to another place in the sentence.
+- `evals/results.md` and `evals/results-correct.md` are one run on `claude-code:opus` from 2026-12-29. Other models can do worse.
+- The selected text and the page URL go to the model provider named in `TRANSLATE_MODEL`. The server log has no page text.
+- The server listens on `127.0.0.1:3010` only; the port is fixed because the extension's `host_permissions` name it.
+
+## License
+
+[MIT](LICENSE)

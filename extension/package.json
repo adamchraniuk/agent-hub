@@ -1,0 +1,12 @@
+{
+  "name": "writing-assistant-extension",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun build src/background.ts --outdir dist --target browser --format esm && bun build src/content.ts src/floating.ts --outdir dist --target browser --format iife",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/chrome": "*"
+  }
+}
