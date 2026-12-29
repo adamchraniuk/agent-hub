@@ -9,7 +9,10 @@ const TIME_TO_RETURN_MS = 60 * 60 * 1000;
  */
 export class GuestVisits {
   constructor(private readonly db: Database) {
-    db.run("CREATE TABLE IF NOT EXISTS guest_visits (guest_id TEXT PRIMARY KEY)");
+    if (db.query("SELECT 1 FROM sqlite_master WHERE name = 'guest_visits'").get()) return;
+    db.run("CREATE TABLE guest_visits (guest_id TEXT PRIMARY KEY)");
+    // Nobody wrote down the visits of guests from before this table, so those with a session count as back.
+    db.run("INSERT INTO guest_visits SELECT DISTINCT userId FROM session WHERE userId IN (SELECT id FROM user WHERE isAnonymous = 1)");
   }
 
   cameBack(guestId: string): void {

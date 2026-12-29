@@ -54,7 +54,7 @@ The apps do this with [auth-client](../../packages/auth-client).
 
 ## On a server
 
-The apps answer only on this computer today. What the login already has for a server: over `https://` the cookie is secure, `AUTH_SECRET` and `AUTH_SERVICE_KEY` replace the files with keys, and `AUTH_IP_HEADER` makes the limit of sign-ins count for each visitor behind a proxy.
+The apps answer only on this computer today. What the login already has for a server: over `https://` the cookie is secure, `AUTH_SECRET` and `AUTH_SERVICE_KEY` replace the files with keys, and `AUTH_IP_HEADER` makes the limits of sign-ins and new guests count for each visitor behind a proxy. The proxy must replace that header, not add to it, because a visitor could otherwise write a new address each time. It must also pass on the public `Host`.
 
 What is missing: apps on subdomains (the cookie and the checks of the origin work for one host), and a database for several copies of the service.
 
@@ -63,6 +63,7 @@ Known limits, to solve together with the move to Postgres:
 - `AUTH_URL` is four things at once: where the apps call the service, who signs the tokens, the name of the cookie, and where people are sent. A server needs an inner and a public address.
 - All apps accept the same tokens (one audience), so a token for one agent also works at another.
 - The apps get the session cookie itself, so each of them has to be trusted with it.
+- The conversations and plots of a removed guest stay in the databases of the hub and the plot agent, where nobody can reach them.
 - What a guest made is handed over by a check at every request, not once at the sign-in.
 
 `bun run test` runs the whole service over HTTP with a database in memory.

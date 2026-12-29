@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
+import { Database } from "bun:sqlite";
 import { createAuth } from "auth-client";
+import { GuestVisits } from "./accounts/guestVisits.ts";
 import { makeAdmin } from "./accounts/makeAdmin.ts";
 import { openService, PASSWORD, SERVICE_KEY } from "./testing/app.ts";
 
@@ -188,4 +190,16 @@ test("guests who never came back, or whose session is over, are removed; the oth
   here.accounts.visits.sweep(Date.now() + 40 * day);
   expect(await id(back)).toBeUndefined();
   expect(here.accounts.people().map(({ email }) => email)).toEqual(["stala@example.com"]);
+});
+
+test("guests from before the visits were written down keep their session", () => {
+  const db = new Database(":memory:");
+  db.run("CREATE TABLE user (id TEXT, isAnonymous INTEGER, createdAt TEXT)");
+  db.run("CREATE TABLE session (userId TEXT, expiresAt TEXT)");
+  db.run("CREATE TABLE account (userId TEXT)");
+  db.run("INSERT INTO user VALUES ('here', 1, '2026-12-01T00:00:00.000Z'), ('gone', 1, '2026-12-01T00:00:00.000Z')");
+  db.run("INSERT INTO session VALUES ('here', '2099-01-01T00:00:00.000Z')");
+  new GuestVisits(db).sweep();
+  new GuestVisits(db).sweep();
+  expect(db.query("SELECT id FROM user").all()).toEqual([{ id: "here" }]);
 });
