@@ -1,5 +1,6 @@
 import { problems } from "agent-graph";
 import { describe, expect, test } from "bun:test";
+import { englishTest } from "../testing/english.ts";
 import type { AgentTools, Conversation, FlowGraph, FlowStep } from "../../../shared/types.ts";
 import { createDeps } from "../agent/fixtures.ts";
 import { createTools, TOOL_APPROVAL, type AgentDeps, type SalesTools, type ToolName } from "../agent/tools.ts";
@@ -182,7 +183,7 @@ describe("conversation replay", () => {
     ],
   };
 
-  test("shows approvals, refusals and the save to Quality in order", () => {
+  englishTest("shows approvals, refusals and the save to Quality in order", () => {
     const { steps } = replayConversation(chat);
     expect(steps.map((step) => [step.title, step.tone ?? "ok"])).toEqual([
       ["Customer writes", "ok"],
@@ -204,7 +205,7 @@ describe("conversation replay", () => {
     expect(steps[8]?.hops.map((hop) => hop.to)).toEqual(["agentLoop", "getRecentOrders", "agentLoop", "chatModel"]);
   });
 
-  test("a call the app stopped before asking is not shown as the customer's decision", () => {
+  englishTest("a call the app stopped before asking is not shown as the customer's decision", () => {
     const stopped = stoppedToolError('Not sent: the customer has not written the NIP "5252525252" in this conversation.');
     const { steps } = replayConversation({
       ...chat,

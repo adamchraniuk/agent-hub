@@ -1,3 +1,4 @@
+import { say } from "language";
 import type { CustomerRef, DeliveryAddress, OrderRequest, OrderRequestLine } from "../../../shared/types.ts";
 import { assessAvailability, deliveryDateFor, stockShipDate, totalFor, type AvailabilityContext } from "./availability.ts";
 import { grossTotal, piecesPerUnit } from "./catalogue.ts";
@@ -7,6 +8,8 @@ import type { Inventory, OrderRequestDraft, PricedLines } from "./types.ts";
 
 export const MAX_ORDER_LINES = 20;
 export const MAX_LINE_QUANTITY = 10_000;
+
+const thousands = (value: number, separator: string) => String(value).replace(/\B(?=(\d{3})+$)/g, separator);
 
 export type RequestedLine = { sku: string; quantity: number };
 
@@ -26,11 +29,14 @@ export function priceLines(
   inventory: Pick<Inventory, "get">,
   context: AvailabilityContext,
 ): PricedLines {
-  if (!lines.length) throw new Refusal("invalid_request", "Prośba o zamówienie musi zawierać co najmniej jeden produkt.");
+  if (!lines.length) throw new Refusal("invalid_request", say("Prośba o zamówienie musi zawierać co najmniej jeden produkt.", "An order request must contain at least one product."));
   if (lines.length > MAX_ORDER_LINES) {
     throw new Refusal(
       "invalid_request",
-      `Jedna prośba o zamówienie może zawierać najwyżej ${MAX_ORDER_LINES} produktów. Proszę podzielić ją na kilka.`,
+      say(
+        `Jedna prośba o zamówienie może zawierać najwyżej ${MAX_ORDER_LINES} produktów. Proszę podzielić ją na kilka.`,
+        `One order request can contain at most ${MAX_ORDER_LINES} products. Please split it into several.`,
+      ),
     );
   }
 
@@ -43,11 +49,19 @@ export function priceLines(
     if (!Number.isInteger(quantity) || quantity <= 0 || quantity > MAX_LINE_QUANTITY) {
       throw new Refusal(
         "invalid_request",
-        `Ilość dla pozycji ${item.namePl} musi być liczbą całkowitą od 1 do ${String(MAX_LINE_QUANTITY).replace(/\B(?=(\d{3})+$)/g, " ")}.`,
+        say(
+          `Ilość dla pozycji ${item.namePl} musi być liczbą całkowitą od 1 do ${thousands(MAX_LINE_QUANTITY, " ")}.`,
+          `The quantity of ${item.name} must be a whole number from 1 to ${thousands(MAX_LINE_QUANTITY, ",")}.`,
+        ),
       );
     }
     if (seen.has(item.sku)) {
-      throw new Refusal("invalid_request", `${item.namePl} występuje w prośbie dwa razy. Proszę podać go raz, z łączną ilością.`);
+      throw new Refusal("invalid_request", 
+        say(
+          `${item.namePl} występuje w prośbie dwa razy. Proszę podać go raz, z łączną ilością.`,
+          `${item.name} is in the request twice. Please give it once, with the total quantity.`,
+        ),
+      );
     }
     seen.add(item.sku);
 
@@ -59,8 +73,14 @@ export function priceLines(
       throw new Refusal(
         "cannot_supply",
         fromStock > 0
-          ? `${item.namePl}: możemy dostarczyć najwyżej ${fromStock} (${item.unitPl}); reszty nie da się zamówić u dostawcy.`
-          : `${item.namePl}: brak na stanie i nie można zamówić u dostawcy.`,
+          ? say(
+              `${item.namePl}: możemy dostarczyć najwyżej ${fromStock} (${item.unitPl}); reszty nie da się zamówić u dostawcy.`,
+              `${item.name}: we can supply at most ${fromStock} (${item.unit}); the rest cannot be ordered from the supplier.`,
+            )
+          : say(
+              `${item.namePl}: brak na stanie i nie można zamówić u dostawcy.`,
+              `${item.name}: out of stock and cannot be ordered from the supplier.`,
+            ),
       );
     }
     const lineDate = assessed.shipDate ?? stockShipDate(context.today);
@@ -103,7 +123,10 @@ export function draftAmendment(
   if (request.lines.length + lines.length > MAX_ORDER_LINES) {
     throw new Refusal(
       "invalid_request",
-      `Jedna prośba o zamówienie może zawierać najwyżej ${MAX_ORDER_LINES} produktów, a ta ma już ${request.lines.length}. Pozostałe proszę wysłać w nowej prośbie.`,
+      say(
+        `Jedna prośba o zamówienie może zawierać najwyżej ${MAX_ORDER_LINES} produktów, a ta ma już ${request.lines.length}. Pozostałe proszę wysłać w nowej prośbie.`,
+        `One order request can contain at most ${MAX_ORDER_LINES} products, and this one already has ${request.lines.length}. Please send the others in a new request.`,
+      ),
     );
   }
   for (const { sku } of lines) {
@@ -112,7 +135,10 @@ export function draftAmendment(
     if (request.lines.some((line) => line.sku === item.sku)) {
       throw new Refusal(
         "invalid_request",
-        `${item.namePl} jest już w tej prośbie. Dopisać można tylko nowe produkty; aby zmienić ilość, trzeba wycofać tę prośbę i wysłać nową z poprawionymi ilościami.`,
+        say(
+          `${item.namePl} jest już w tej prośbie. Dopisać można tylko nowe produkty; aby zmienić ilość, trzeba wycofać tę prośbę i wysłać nową z poprawionymi ilościami.`,
+          `${item.name} is already in this request. Only new products can be added; to change a quantity, withdraw this request and send a new one with the right quantities.`,
+        ),
       );
     }
   }

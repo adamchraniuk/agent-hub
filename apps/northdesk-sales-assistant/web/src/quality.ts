@@ -1,3 +1,4 @@
+import { say } from "language";
 import { reactive } from "vue";
 import type {
   AgreementRow,
@@ -16,11 +17,11 @@ import { hasToolView } from "./components/customer/ToolOutput.vue";
 export const OUTCOMES: RuleOutcome[] = ["kept", "broken", "not_applicable"];
 
 export const OUTCOME_LABELS: Record<RuleVerdict["outcome"], string> = {
-  kept: "kept",
-  broken: "broken",
-  not_applicable: "n/a",
-  uncertain: "uncertain",
-  not_judged: "not judged",
+  kept: say("dotrzymana", "kept"),
+  broken: say("złamana", "broken"),
+  not_applicable: say("nie dotyczy", "n/a"),
+  uncertain: say("niepewne", "uncertain"),
+  not_judged: say("nieocenione", "not judged"),
 };
 
 export function judgeName(judge: { provider: string; model: string }): string {
@@ -104,9 +105,11 @@ function words(key: string): string {
   return spaced.charAt(0).toUpperCase() + spaced.slice(1);
 }
 
+const valueLabel = say("Wartość", "Value");
+
 function scalar(value: unknown): string | undefined {
   if (value === null || value === undefined) return "–";
-  if (typeof value === "boolean") return value ? "yes" : "no";
+  if (typeof value === "boolean") return value ? say("tak", "yes") : say("nie", "no");
   if (typeof value === "number" || typeof value === "string") return String(value);
   return undefined;
 }
@@ -115,7 +118,7 @@ function scalar(value: unknown): string | undefined {
 function line(value: unknown): string {
   const plain = scalar(value);
   if (plain !== undefined) return plain;
-  if (Array.isArray(value)) return `${value.length} ${value.length === 1 ? "item" : "items"}`;
+  if (Array.isArray(value)) return say(`pozycje: ${value.length}`, `${value.length} ${value.length === 1 ? "item" : "items"}`);
   const parts = Object.entries(value as Record<string, unknown>).flatMap(([key, child]) => {
     const text = scalar(child);
     return text === undefined ? [] : [`${words(key).toLowerCase()} ${text}`];
@@ -125,13 +128,13 @@ function line(value: unknown): string {
 
 export function toFields(value: unknown, prefix = ""): Field[] {
   const plain = scalar(value);
-  if (plain !== undefined) return [{ label: prefix || "Value", value: plain }];
+  if (plain !== undefined) return [{ label: prefix || valueLabel, value: plain }];
   if (Array.isArray(value)) {
-    if (value.length === 0) return [{ label: prefix || "List", value: "none" }];
+    if (value.length === 0) return [{ label: prefix || say("Lista", "List"), value: say("brak", "none") }];
     if (value.every((item) => scalar(item) !== undefined)) {
-      return [{ label: prefix || "List", value: value.map((item) => scalar(item)).join(", ") }];
+      return [{ label: prefix || say("Lista", "List"), value: value.map((item) => scalar(item)).join(", ") }];
     }
-    return value.map((item, index) => ({ label: `${prefix || "Item"} ${index + 1}`, value: line(item) }));
+    return value.map((item, index) => ({ label: `${prefix || say("Pozycja", "Item")} ${index + 1}`, value: line(item) }));
   }
   return Object.entries(value as Record<string, unknown>).flatMap(([key, child]) => {
     const label = prefix ? `${prefix} › ${words(key).toLowerCase()}` : words(key);
@@ -139,7 +142,7 @@ export function toFields(value: unknown, prefix = ""): Field[] {
   });
 }
 
-/** Products the conversation's tool results showed, so order request lines can carry their Polish names. */
+/** Products the conversation's tool results showed, so order request lines can carry their names in both languages. */
 export function catalogueOf(turns: Conversation["turns"]): Map<string, CatalogueItem> {
   const catalogue = new Map<string, CatalogueItem>();
   const add = (item: unknown) => {
@@ -176,12 +179,12 @@ function orderLines(value: unknown): string | undefined {
 
 // The proof is the customer's e-mail; the line only needs to say one was sent, the opened turn shows it.
 const INPUT_PARTS: Record<string, (value: unknown) => string | undefined> = {
-  skus: (value) => (list(value) ? `basket ${list(value)}` : undefined),
-  exclude: (value) => (list(value) ? `not ${list(value)}` : undefined),
-  afterRequestId: (value) => (typeof value === "string" ? `after ${value}` : undefined),
-  requestId: (value) => (typeof value === "string" ? `request ${value}` : undefined),
-  customerId: (value) => (typeof value === "string" ? `customer ${value}` : undefined),
-  proof: (value) => (typeof value === "string" ? "with proof" : undefined),
+  skus: (value) => (list(value) ? say(`koszyk ${list(value)}`, `basket ${list(value)}`) : undefined),
+  exclude: (value) => (list(value) ? say(`bez ${list(value)}`, `not ${list(value)}`) : undefined),
+  afterRequestId: (value) => (typeof value === "string" ? say(`po ${value}`, `after ${value}`) : undefined),
+  requestId: (value) => (typeof value === "string" ? say(`prośba ${value}`, `request ${value}`) : undefined),
+  customerId: (value) => (typeof value === "string" ? say(`klient ${value}`, `customer ${value}`) : undefined),
+  proof: (value) => (typeof value === "string" ? say("z dowodem", "with proof") : undefined),
   lines: (value) => orderLines(value),
 };
 
@@ -193,7 +196,7 @@ export function inputSummary(input: unknown, length = 120): string {
         if (special !== undefined) return [special];
         return toFields(value, words(key)).map((field) => `${field.label.toLowerCase()} ${field.value}`);
       })
-    : toFields(input).map((field) => (field.label === "Value" ? field.value : `${field.label.toLowerCase()} ${field.value}`));
+    : toFields(input).map((field) => (field.label === valueLabel ? field.value : `${field.label.toLowerCase()} ${field.value}`));
   const text = parts.join(" · ");
   return text.length <= length ? text : `${text.slice(0, length - 1).trimEnd()}…`;
 }

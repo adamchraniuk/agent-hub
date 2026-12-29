@@ -1,15 +1,15 @@
 <script lang="ts">
+import { say } from "language";
 import type { ComparisonClass } from "../../../../api/src/scenarios/types.ts";
 
-// The owner asked for these words on the badges; the tooltip says it in English for the rest of the staff UI.
 export const CLASS_BADGES: Record<ComparisonClass, { label: string; title: string }> = {
-  regression: { label: "regresja", title: "Regression: every run failed where the baseline passed" },
-  fixed: { label: "naprawione", title: "Fixed: every run passed where the baseline failed" },
-  flaky: { label: "niestabilne", title: "Unstable: runs disagree, or one run is too few to tell" },
-  new: { label: "nowy", title: "New: not in the baseline" },
-  removed: { label: "usunięty", title: "Removed: only in the baseline" },
-  not_run: { label: "nie uruchomiono", title: "Not run: the provider was unavailable" },
-  unchanged: { label: "bez zmian", title: "Unchanged against the baseline" },
+  regression: { label: say("regresja", "regression"), title: say("Regresja: każda próba niezaliczona, a w bazowym zaliczone", "Regression: every run failed where the baseline passed") },
+  fixed: { label: say("naprawione", "fixed"), title: say("Naprawione: każda próba zaliczona, a w bazowym niezaliczone", "Fixed: every run passed where the baseline failed") },
+  flaky: { label: say("niestabilne", "unstable"), title: say("Niestabilne: próby dają różne wyniki albo jedna próba to za mało", "Unstable: runs disagree, or one run is too few to tell") },
+  new: { label: say("nowy", "new"), title: say("Nowy: nie ma go w bazowym", "New: not in the baseline") },
+  removed: { label: say("usunięty", "removed"), title: say("Usunięty: jest tylko w bazowym", "Removed: only in the baseline") },
+  not_run: { label: say("nie uruchomiono", "not run"), title: say("Nie uruchomiono: dostawca modelu był niedostępny", "Not run: the provider was unavailable") },
+  unchanged: { label: say("bez zmian", "unchanged"), title: say("Bez zmian wobec bazowego", "Unchanged against the baseline") },
 };
 </script>
 

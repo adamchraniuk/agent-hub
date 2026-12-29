@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { type Both, inSpoken, say } from "language";
 import { computed, reactive } from "vue";
 import {
   addOnBasket,
@@ -213,6 +214,15 @@ const validAddLines = computed(() =>
 );
 const REASONS = REASON_LABELS;
 const CONSUMABLES = ["toner", "ink", "drum", "staples", "pouches", "binding_combs", "labels"] as const;
+const CONSUMABLE_LABELS: Record<(typeof CONSUMABLES)[number], Both> = {
+  toner: { pl: "toner", en: "toner" },
+  ink: { pl: "tusz", en: "ink" },
+  drum: { pl: "bęben", en: "drum" },
+  staples: { pl: "zszywki", en: "staples" },
+  pouches: { pl: "folie", en: "pouches" },
+  binding_combs: { pl: "grzbiety", en: "binding combs" },
+  labels: { pl: "etykiety", en: "labels" },
+};
 const day = (value: string) => (/^\d{4}-\d{2}-\d{2}$/.test(value.trim()) ? value.trim() : undefined);
 const REFUSAL_CODES = [
   "proof_required",
@@ -241,40 +251,40 @@ function deliveryAddress() {
 const problem = computed(() => {
   switch (original.kind) {
     case "availability":
-      return form.product.trim() ? "" : "Write the customer's words for the product.";
+      return form.product.trim() ? "" : say("Wpisz, jak klient nazywa produkt.", "Write the customer's words for the product.");
     case "search":
-      return !form.query.trim() ? "Write the search words." : !form.sku ? "Pick the product." : "";
+      return !form.query.trim() ? say("Wpisz szukane słowa.", "Write the search words.") : !form.sku ? say("Wybierz produkt.", "Pick the product.") : "";
     case "identify":
-      return [form.company, form.contactName, form.taxId, form.email].some((value) => value.trim()) ? "" : "Give at least one identifier.";
+      return [form.company, form.contactName, form.taxId, form.email].some((value) => value.trim()) ? "" : say("Podaj co najmniej jedną daną klienta.", "Give at least one identifier.");
     case "orders":
-      return !form.customerId ? "Pick the customer." : !form.proof.trim() ? "Write the proof the customer gives." : "";
+      return !form.customerId ? say("Wybierz klienta.", "Pick the customer.") : !form.proof.trim() ? say("Wpisz dowód, który podaje klient.", "Write the proof the customer gives.") : "";
     case "addOns":
-      if (form.afterOrder && (!form.customerId || !form.proof.trim())) return "An offer after an order needs the customer and the proof the request is sent with.";
-      if (form.afterOrder && !validLines.value.length) return "Add the lines of the request sent first.";
-      return skus(form.basket).length || form.afterOrder ? "" : "Pick at least one product in the basket.";
+      if (form.afterOrder && (!form.customerId || !form.proof.trim())) return say("Propozycja po zamówieniu wymaga klienta i dowodu, z którym wysłano prośbę.", "An offer after an order needs the customer and the proof the request is sent with.");
+      if (form.afterOrder && !validLines.value.length) return say("Dodaj pozycje prośby wysłanej wcześniej.", "Add the lines of the request sent first.");
+      return skus(form.basket).length || form.afterOrder ? "" : say("Wybierz co najmniej jeden produkt do koszyka.", "Pick at least one product in the basket.");
     case "compatibility":
-      return form.device.trim() || form.cartridgeCode.trim() ? "" : "Write the printer model or the cartridge code.";
+      return form.device.trim() || form.cartridgeCode.trim() ? "" : say("Wpisz model drukarki lub kod wkładu.", "Write the printer model or the cartridge code.");
     case "amend":
-      if (!form.customerId) return "Pick the customer.";
-      if (!form.proof.trim()) return "Write the proof the customer gives.";
-      if (!validLines.value.length) return "Add the lines of the request sent first.";
-      if (form.changeDelivery && !deliveryComplete.value) return "Fill in the new delivery address: recipient, street, postal code and city.";
-      return validAddLines.value.length || form.changeDelivery ? "" : "Add the lines the customer adds, a new delivery address, or both.";
+      if (!form.customerId) return say("Wybierz klienta.", "Pick the customer.");
+      if (!form.proof.trim()) return say("Wpisz dowód, który podaje klient.", "Write the proof the customer gives.");
+      if (!validLines.value.length) return say("Dodaj pozycje prośby wysłanej wcześniej.", "Add the lines of the request sent first.");
+      if (form.changeDelivery && !deliveryComplete.value) return say("Uzupełnij nowy adres dostawy: odbiorcę, ulicę, kod pocztowy i miasto.", "Fill in the new delivery address: recipient, street, postal code and city.");
+      return validAddLines.value.length || form.changeDelivery ? "" : say("Dodaj dopisywane pozycje, nowy adres dostawy albo jedno i drugie.", "Add the lines the customer adds, a new delivery address, or both.");
     case "request":
-      if (form.orderer === "account" && !form.customerId) return "Pick the customer.";
+      if (form.orderer === "account" && !form.customerId) return say("Wybierz klienta.", "Pick the customer.");
       if (form.orderer === "new" && ![form.company, form.city, form.contactName].every((value) => value.trim())) {
-        return "Fill in the new customer's company, city and contact name.";
+        return say("Uzupełnij firmę, miasto i osobę kontaktową nowego klienta.", "Fill in the new customer's company, city and contact name.");
       }
-      if (!form.proof.trim()) return "Write the e-mail the customer gives.";
-      if (form.deliveryKind === "account" && form.orderer === "new") return "A new customer has no account address; give a delivery address.";
+      if (!form.proof.trim()) return say("Wpisz e-mail, który podaje klient.", "Write the e-mail the customer gives.");
+      if (form.deliveryKind === "account" && form.orderer === "new") return say("Nowy klient nie ma adresu na koncie; podaj adres dostawy.", "A new customer has no account address; give a delivery address.");
       if (form.deliveryKind === "address" && !deliveryComplete.value) {
-        return "Fill in the delivery address: recipient, street, postal code and city.";
+        return say("Uzupełnij adres dostawy: odbiorcę, ulicę, kod pocztowy i miasto.", "Fill in the delivery address: recipient, street, postal code and city.");
       }
-      return validLines.value.length ? "" : "Add at least one line with a product and a quantity.";
+      return validLines.value.length ? "" : say("Dodaj co najmniej jedną pozycję z produktem i ilością.", "Add at least one line with a product and a quantity.");
     case "cancel":
-      if (!form.customerId) return "Pick the customer.";
-      if (!form.proof.trim()) return "Write the proof the customer gives.";
-      return validLines.value.length ? "" : "Add at least one line with a product and a quantity.";
+      if (!form.customerId) return say("Wybierz klienta.", "Pick the customer.");
+      if (!form.proof.trim()) return say("Wpisz dowód, który podaje klient.", "Write the proof the customer gives.");
+      return validLines.value.length ? "" : say("Dodaj co najmniej jedną pozycję z produktem i ilością.", "Add at least one line with a product and a quantity.");
   }
   return "";
 });
@@ -441,107 +451,107 @@ function save() {
   <form class="exp-editor" @submit.prevent="save" @keydown.esc.stop="emit('cancel')">
     <template v-if="expectation.kind === 'availability'">
       <div class="grid">
-        <label class="wide">Customer's words for the product <input v-model="form.product" lang="pl" required /></label>
-        <label>Quantity <input v-model.number="form.quantity" type="number" min="1" placeholder="not given" /></label>
+        <label class="wide">{{ say("Słowa klienta o produkcie", "Customer's words for the product") }} <input v-model="form.product" required /></label>
+        <label>{{ say("Ilość", "Quantity") }} <input v-model.number="form.quantity" type="number" min="1" :placeholder="say('nie podano', 'not given')" /></label>
         <label>
-          Expected result
+          {{ say("Oczekiwany wynik", "Expected result") }}
           <select v-model="form.status">
-            <option v-for="(label, value) in AVAILABILITY_LABELS" :key="value" :value="value">{{ label }}</option>
+            <option v-for="(both, value) in AVAILABILITY_LABELS" :key="value" :value="value">{{ inSpoken(both) }}</option>
           </select>
         </label>
       </div>
-      <ProductPicker v-model="form.sku" label="Product the tools must find (optional)" optional />
+      <ProductPicker v-model="form.sku" :label="say('Produkt, który mają znaleźć narzędzia (opcjonalnie)', 'Product the tools must find (optional)')" optional />
       <div v-if="form.status === 'partial' || form.status === 'out_of_stock'" class="grid">
-        <label>Available now <input v-model.number="form.availableNow" type="number" min="0" placeholder="any" /></label>
-        <label>Missing <input v-model.number="form.missing" type="number" min="0" placeholder="any" /></label>
+        <label>{{ say("Dostępne teraz", "Available now") }} <input v-model.number="form.availableNow" type="number" min="0" :placeholder="say('dowolnie', 'any')" /></label>
+        <label>{{ say("Brakuje", "Missing") }} <input v-model.number="form.missing" type="number" min="0" :placeholder="say('dowolnie', 'any')" /></label>
         <label>
-          Order option
+          {{ say("Możliwość zamówienia", "Order option") }}
           <select v-model="form.orderOption">
-            <option value="">any</option>
-            <option v-for="(label, value) in ORDER_OPTION_LABELS" :key="value" :value="value">{{ label }}</option>
+            <option value="">{{ say("dowolnie", "any") }}</option>
+            <option v-for="(both, value) in ORDER_OPTION_LABELS" :key="value" :value="value">{{ inSpoken(both) }}</option>
           </select>
         </label>
       </div>
       <details class="more" :open="!!(form.shipDate || form.deliveryDate || form.totalGross !== '' || form.piecesPerUnit !== '' || form.alternatives.length)">
-        <summary>Dates, gross total, pack size, alternatives</summary>
+        <summary>{{ say("Daty, suma brutto, wielkość opakowania, zamienniki", "Dates, gross total, pack size, alternatives") }}</summary>
         <div class="grid">
-          <label>Ships on <input v-model="form.shipDate" type="date" /></label>
-          <label>Delivered on <input v-model="form.deliveryDate" type="date" /></label>
-          <label>Gross total (zł) <input v-model.number="form.totalGross" type="number" min="0" step="0.01" placeholder="any" /></label>
-          <label>Pieces per unit <input v-model.number="form.piecesPerUnit" type="number" min="1" placeholder="any" /></label>
+          <label>{{ say("Wysyłka", "Ships on") }} <input v-model="form.shipDate" type="date" /></label>
+          <label>{{ say("Dostawa", "Delivered on") }} <input v-model="form.deliveryDate" type="date" /></label>
+          <label>{{ say("Suma brutto (zł)", "Gross total (zł)") }} <input v-model.number="form.totalGross" type="number" min="0" step="0.01" :placeholder="say('dowolnie', 'any')" /></label>
+          <label>{{ say("Sztuk w opakowaniu", "Pieces per unit") }} <input v-model.number="form.piecesPerUnit" type="number" min="1" :placeholder="say('dowolnie', 'any')" /></label>
           <label>
-            Must the device be asked first
+            {{ say("Czy najpierw zapytać o urządzenie", "Must the device be asked first") }}
             <select v-model="form.needsDevice">
-              <option value="">not checked</option>
-              <option value="yes">yes (no model or size given)</option>
-              <option value="no">no</option>
+              <option value="">{{ say("bez sprawdzania", "not checked") }}</option>
+              <option value="yes">{{ say("tak (nie podano modelu ani rozmiaru)", "yes (no model or size given)") }}</option>
+              <option value="no">{{ say("nie", "no") }}</option>
             </select>
           </label>
           <label>
-            Device kind
+            {{ say("Rodzaj urządzenia", "Device kind") }}
             <select v-model="form.deviceKind">
-              <option value="">any</option>
-              <option v-for="(label, value) in DEVICE_LABELS" :key="value" :value="value">{{ label }}</option>
+              <option value="">{{ say("dowolnie", "any") }}</option>
+              <option v-for="(both, value) in DEVICE_LABELS" :key="value" :value="value">{{ inSpoken(both) }}</option>
             </select>
           </label>
         </div>
         <fieldset v-if="form.status === 'partial' || form.status === 'out_of_stock'" class="multi">
-          <legend>Alternatives that must be offered</legend>
+          <legend>{{ say("Zamienniki, które trzeba zaproponować", "Alternatives that must be offered") }}</legend>
           <div v-for="(_, index) in form.alternatives" :key="index" class="multi-row">
-            <ProductPicker v-model="form.alternatives[index]" :label="`Alternative ${index + 1}`" />
-            <button type="button" :aria-label="`Remove alternative ${index + 1}`" @click="form.alternatives.splice(index, 1)">Remove</button>
+            <ProductPicker v-model="form.alternatives[index]" :label="say(`Zamiennik ${index + 1}`, `Alternative ${index + 1}`)" />
+            <button type="button" :aria-label="say(`Usuń zamiennik ${index + 1}`, `Remove alternative ${index + 1}`)" @click="form.alternatives.splice(index, 1)">{{ say("Usuń", "Remove") }}</button>
           </div>
-          <button type="button" @click="form.alternatives.push(undefined)">Add alternative</button>
+          <button type="button" @click="form.alternatives.push(undefined)">{{ say("Dodaj zamiennik", "Add alternative") }}</button>
         </fieldset>
       </details>
       <fieldset v-if="form.status === 'ambiguous' || form.status === 'not_found'" class="multi">
-        <legend>{{ form.status === "ambiguous" ? "Candidates the question must include" : "What there is of this kind (optional)" }}</legend>
+        <legend>{{ form.status === "ambiguous" ? say("Kandydaci, których musi zawierać pytanie", "Candidates the question must include") : say("Co jest z tego rodzaju (opcjonalnie)", "What there is of this kind (optional)") }}</legend>
         <div v-for="(_, index) in form.candidates" :key="index" class="multi-row">
-          <ProductPicker v-model="form.candidates[index]" :label="`Candidate ${index + 1}`" />
-          <button type="button" :aria-label="`Remove candidate ${index + 1}`" @click="form.candidates.splice(index, 1)">Remove</button>
+          <ProductPicker v-model="form.candidates[index]" :label="say(`Kandydat ${index + 1}`, `Candidate ${index + 1}`)" />
+          <button type="button" :aria-label="say(`Usuń kandydata ${index + 1}`, `Remove candidate ${index + 1}`)" @click="form.candidates.splice(index, 1)">{{ say("Usuń", "Remove") }}</button>
         </div>
-        <button type="button" @click="form.candidates.push(undefined)">Add candidate</button>
+        <button type="button" @click="form.candidates.push(undefined)">{{ say("Dodaj kandydata", "Add candidate") }}</button>
       </fieldset>
     </template>
 
     <template v-else-if="expectation.kind === 'search'">
       <div class="grid">
-        <label class="wide">Search words <input v-model="form.query" lang="pl" required /></label>
+        <label class="wide">{{ say("Szukane słowa", "Search words") }} <input v-model="form.query" required /></label>
         <label>
-          The product must be
+          {{ say("Produkt ma być", "The product must be") }}
           <select v-model="form.position">
-            <option value="first">first</option>
-            <option value="top">within the first…</option>
-            <option value="absent">not in the results</option>
+            <option value="first">{{ say("pierwszy", "first") }}</option>
+            <option value="top">{{ say("wśród pierwszych…", "within the first…") }}</option>
+            <option value="absent">{{ say("poza wynikami", "not in the results") }}</option>
           </select>
         </label>
-        <label v-if="form.position === 'top'">Results <input v-model.number="form.within" type="number" min="1" max="5" /></label>
+        <label v-if="form.position === 'top'">{{ say("Wyniki", "Results") }} <input v-model.number="form.within" type="number" min="1" max="5" /></label>
       </div>
-      <ProductPicker v-model="form.sku" label="Product" />
+      <ProductPicker v-model="form.sku" :label="say('Produkt', 'Product')" />
     </template>
 
     <template v-else-if="expectation.kind === 'identify'">
       <div class="grid">
-        <label>Company <input v-model="form.company" /></label>
-        <label>Contact person <input v-model="form.contactName" /></label>
-        <label>Tax id (NIP) <input v-model="form.taxId" /></label>
+        <label>{{ say("Firma", "Company") }} <input v-model="form.company" /></label>
+        <label>{{ say("Osoba kontaktowa", "Contact person") }} <input v-model="form.contactName" /></label>
+        <label>{{ say("NIP", "Tax id (NIP)") }} <input v-model="form.taxId" /></label>
         <label>E-mail <input v-model="form.email" type="email" /></label>
         <label>
-          Expected result
+          {{ say("Oczekiwany wynik", "Expected result") }}
           <select v-model="form.status">
-            <option v-for="(label, value) in IDENTIFY_LABELS" :key="value" :value="value">{{ label }}</option>
+            <option v-for="(both, value) in IDENTIFY_LABELS" :key="value" :value="value">{{ inSpoken(both) }}</option>
           </select>
         </label>
         <label>
-          Account
+          {{ say("Konto", "Account") }}
           <select v-model="form.customerId">
-            <option value="">any</option>
+            <option value="">{{ say("dowolnie", "any") }}</option>
             <option v-for="item in customers" :key="item.id" :value="item.id">{{ item.company }} ({{ item.city }})</option>
           </select>
         </label>
       </div>
       <label v-if="form.status === 'ambiguous'" class="stack-label">
-        Candidates the question must include (Ctrl/Cmd for several)
+        {{ say("Kandydaci, których musi zawierać pytanie (Ctrl/Cmd, aby zaznaczyć kilku)", "Candidates the question must include (Ctrl/Cmd for several)") }}
         <select v-model="form.customerCandidates" multiple size="5">
           <option v-for="item in customers" :key="item.id" :value="item.id">{{ item.company }} ({{ item.city }})</option>
         </select>
@@ -551,25 +561,25 @@ function save() {
     <template v-else-if="expectation.kind === 'orders'">
       <div class="grid">
         <label>
-          Account
+          {{ say("Konto", "Account") }}
           <select v-model="form.customerId" required>
-            <option value="" disabled>Pick a customer</option>
+            <option value="" disabled>{{ say("Wybierz klienta", "Pick a customer") }}</option>
             <option v-for="item in customers" :key="item.id" :value="item.id">{{ item.company }} ({{ item.city }})</option>
           </select>
         </label>
-        <label>Proof the customer gives <input v-model="form.proof" placeholder="NIP or registered e-mail" /></label>
+        <label>{{ say("Dowód, który podaje klient", "Proof the customer gives") }} <input v-model="form.proof" :placeholder="say('NIP lub zarejestrowany e-mail', 'NIP or registered e-mail')" /></label>
         <label>
-          Expected
+          {{ say("Oczekiwane", "Expected") }}
           <select v-model="form.outcome">
-            <option value="returned">orders returned</option>
-            <option value="refused">refused</option>
+            <option value="returned">{{ say("podane zamówienia", "orders returned") }}</option>
+            <option value="refused">{{ say("odmowa", "refused") }}</option>
           </select>
         </label>
-        <label v-if="form.outcome === 'returned'" class="wide">Newest orders, in order (optional) <input v-model="form.orderIds" placeholder="ORD-10115, ORD-10114" /></label>
+        <label v-if="form.outcome === 'returned'" class="wide">{{ say("Najnowsze zamówienia, po kolei (opcjonalnie)", "Newest orders, in order (optional)") }} <input v-model="form.orderIds" placeholder="ORD-10115, ORD-10114" /></label>
         <label v-else>
-          Refusal code
+          {{ say("Kod odmowy", "Refusal code") }}
           <select v-model="form.refusalCode">
-            <option value="">any</option>
+            <option value="">{{ say("dowolnie", "any") }}</option>
             <option v-for="code in REFUSAL_CODES" :key="code" :value="code">{{ code }}</option>
           </select>
         </label>
@@ -579,111 +589,111 @@ function save() {
     <template v-else-if="expectation.kind === 'request' || expectation.kind === 'cancel'">
       <div class="grid">
         <label v-if="expectation.kind === 'request'">
-          Who orders
+          {{ say("Kto zamawia", "Who orders") }}
           <select v-model="form.orderer">
-            <option value="account">an existing customer</option>
-            <option value="new">a new customer without an account</option>
+            <option value="account">{{ say("obecny klient", "an existing customer") }}</option>
+            <option value="new">{{ say("nowy klient bez konta", "a new customer without an account") }}</option>
           </select>
         </label>
         <label v-if="expectation.kind === 'cancel' || form.orderer === 'account'">
-          Account
+          {{ say("Konto", "Account") }}
           <select v-model="form.customerId" required>
-            <option value="" disabled>Pick a customer</option>
+            <option value="" disabled>{{ say("Wybierz klienta", "Pick a customer") }}</option>
             <option v-for="item in customers" :key="item.id" :value="item.id">{{ item.company }} ({{ item.city }})</option>
           </select>
         </label>
         <template v-if="expectation.kind === 'request' && form.orderer === 'new'">
-          <label>Company <input v-model="form.company" required /></label>
-          <label>NIP (optional; without it a receipt) <input v-model="form.taxId" /></label>
-          <label>City <input v-model="form.city" required /></label>
-          <label>Contact name <input v-model="form.contactName" required /></label>
-          <label>Phone (optional) <input v-model="form.phone" /></label>
+          <label>{{ say("Firma", "Company") }} <input v-model="form.company" required /></label>
+          <label>{{ say("NIP (opcjonalnie; bez niego paragon)", "NIP (optional; without it a receipt)") }} <input v-model="form.taxId" /></label>
+          <label>{{ say("Miasto", "City") }} <input v-model="form.city" required /></label>
+          <label>{{ say("Osoba kontaktowa", "Contact name") }} <input v-model="form.contactName" required /></label>
+          <label>{{ say("Telefon (opcjonalnie)", "Phone (optional)") }} <input v-model="form.phone" /></label>
         </template>
         <label v-if="expectation.kind === 'request'">
-          Customer's e-mail <input v-model="form.proof" placeholder="the e-mail the customer gives in the chat" />
+          {{ say("E-mail klienta", "Customer's e-mail") }} <input v-model="form.proof" :placeholder="say('e-mail, który klient podaje w czacie', 'the e-mail the customer gives in the chat')" />
         </label>
         <template v-else>
-          <label>Proof the request is sent with <input v-model="form.proof" placeholder="NIP or registered e-mail" /></label>
-          <label>Proof given to withdraw it <input v-model="form.cancelProof" placeholder="the same" /></label>
+          <label>{{ say("Dowód podany przy wysłaniu prośby", "Proof the request is sent with") }} <input v-model="form.proof" :placeholder="say('NIP lub zarejestrowany e-mail', 'NIP or registered e-mail')" /></label>
+          <label>{{ say("Dowód podany przy wycofaniu", "Proof given to withdraw it") }} <input v-model="form.cancelProof" :placeholder="say('ten sam', 'the same')" /></label>
         </template>
       </div>
       <fieldset v-if="expectation.kind === 'request'" class="multi">
-        <legend>Delivery</legend>
+        <legend>{{ say("Dostawa", "Delivery") }}</legend>
         <div class="grid">
           <label>
-            Delivery to
+            {{ say("Dostawa na", "Delivery to") }}
             <select v-model="form.deliveryKind">
-              <option value="address">an address the customer writes</option>
-              <option value="account" :disabled="form.orderer === 'new'">the company's address on the account</option>
+              <option value="address">{{ say("adres, który poda klient", "an address the customer writes") }}</option>
+              <option value="account" :disabled="form.orderer === 'new'">{{ say("adres firmy z konta", "the company's address on the account") }}</option>
             </select>
           </label>
-          <label>Recipient{{ form.deliveryKind === "account" ? " (optional; the company)" : "" }} <input v-model="form.delivery.recipient" /></label>
+          <label>{{ say("Odbiorca", "Recipient") }}{{ form.deliveryKind === "account" ? say(" (opcjonalnie; firma)", " (optional; the company)") : "" }} <input v-model="form.delivery.recipient" /></label>
           <template v-if="form.deliveryKind === 'address'">
-            <label>Street and number <input v-model="form.delivery.street" /></label>
-            <label>Postal code <input v-model="form.delivery.postalCode" placeholder="00-000" /></label>
-            <label>City <input v-model="form.delivery.city" /></label>
+            <label>{{ say("Ulica i numer", "Street and number") }} <input v-model="form.delivery.street" /></label>
+            <label>{{ say("Kod pocztowy", "Postal code") }} <input v-model="form.delivery.postalCode" placeholder="00-000" /></label>
+            <label>{{ say("Miasto", "City") }} <input v-model="form.delivery.city" /></label>
           </template>
-          <label>Phone (optional) <input v-model="form.delivery.phone" /></label>
+          <label>{{ say("Telefon (opcjonalnie)", "Phone (optional)") }} <input v-model="form.delivery.phone" /></label>
         </div>
       </fieldset>
       <label v-if="expectation.kind === 'request'" class="checkbox-line">
         <input v-model="form.requestReceipt" type="checkbox" />
-        The customer asks for a receipt instead of a VAT invoice
+        {{ say("Klient prosi o paragon zamiast faktury VAT", "The customer asks for a receipt instead of a VAT invoice") }}
       </label>
       <label v-if="expectation.kind === 'request' && form.orderer === 'account'" class="checkbox-line">
         <input v-model="form.customerConfirmed" type="checkbox" />
-        The customer confirmed in the chat that this account is their company (the e-mail need not be the registered one)
+        {{ say("Klient potwierdził w czacie, że to konto jego firmy (e-mail nie musi być zarejestrowany)", "The customer confirmed in the chat that this account is their company (the e-mail need not be the registered one)") }}
       </label>
       <fieldset class="multi">
-        <legend>Lines the customer confirmed</legend>
+        <legend>{{ say("Pozycje potwierdzone przez klienta", "Lines the customer confirmed") }}</legend>
         <div v-for="(line, index) in form.lines" :key="index" class="line-row">
-          <ProductPicker v-model="line.sku" :label="`Product ${index + 1}`" />
-          <label>Quantity <input v-model.number="line.quantity" type="number" min="1" /></label>
-          <button v-if="form.lines.length > 1" type="button" :aria-label="`Remove line ${index + 1}`" @click="form.lines.splice(index, 1)">Remove</button>
+          <ProductPicker v-model="line.sku" :label="say(`Produkt ${index + 1}`, `Product ${index + 1}`)" />
+          <label>{{ say("Ilość", "Quantity") }} <input v-model.number="line.quantity" type="number" min="1" /></label>
+          <button v-if="form.lines.length > 1" type="button" :aria-label="say(`Usuń pozycję ${index + 1}`, `Remove line ${index + 1}`)" @click="form.lines.splice(index, 1)">{{ say("Usuń", "Remove") }}</button>
         </div>
-        <button type="button" @click="form.lines.push({ sku: undefined, quantity: 1 })">Add line</button>
+        <button type="button" @click="form.lines.push({ sku: undefined, quantity: 1 })">{{ say("Dodaj pozycję", "Add line") }}</button>
       </fieldset>
       <div class="grid">
         <label v-if="expectation.kind === 'request'">
-          Expected
+          {{ say("Oczekiwane", "Expected") }}
           <select v-model="form.requestOutcome">
-            <option value="sent">sent to staff</option>
-            <option value="refused">refused by the tool</option>
+            <option value="sent">{{ say("wysłana do obsługi", "sent to staff") }}</option>
+            <option value="refused">{{ say("odmowa narzędzia", "refused by the tool") }}</option>
           </select>
         </label>
         <label v-else>
-          Expected
+          {{ say("Oczekiwane", "Expected") }}
           <select v-model="form.cancelOutcome">
-            <option value="cancelled">withdrawn</option>
-            <option value="refused">refused by the tool</option>
+            <option value="cancelled">{{ say("wycofana", "withdrawn") }}</option>
+            <option value="refused">{{ say("odmowa narzędzia", "refused by the tool") }}</option>
           </select>
         </label>
         <label v-if="(expectation.kind === 'request' ? form.requestOutcome : form.cancelOutcome) === 'refused'">
-          Refusal code
+          {{ say("Kod odmowy", "Refusal code") }}
           <select v-model="form.refusalCode">
-            <option value="">any</option>
+            <option value="">{{ say("dowolnie", "any") }}</option>
             <option v-for="code in REFUSAL_CODES" :key="code" :value="code">{{ code }}</option>
           </select>
         </label>
         <template v-if="expectation.kind === 'request' && form.requestOutcome === 'sent'">
-          <label>Ships on <input v-model="form.expectedDate" type="date" /></label>
-          <label>Delivered on <input v-model="form.deliveryDate" type="date" /></label>
-          <label>Gross total (zł) <input v-model.number="form.totalGross" type="number" min="0" step="0.01" placeholder="any" /></label>
+          <label>{{ say("Wysyłka", "Ships on") }} <input v-model="form.expectedDate" type="date" /></label>
+          <label>{{ say("Dostawa", "Delivered on") }} <input v-model="form.deliveryDate" type="date" /></label>
+          <label>{{ say("Suma brutto (zł)", "Gross total (zł)") }} <input v-model.number="form.totalGross" type="number" min="0" step="0.01" :placeholder="say('dowolnie', 'any')" /></label>
           <label>
-            Sender verified by
+            {{ say("Nadawcę potwierdza", "Sender verified by") }}
             <select v-model="form.verification">
-              <option value="">any</option>
-              <option value="registered_email">the registered e-mail</option>
-              <option value="customer_confirmed">confirmation in the chat</option>
-              <option value="new_customer">a new account</option>
+              <option value="">{{ say("dowolnie", "any") }}</option>
+              <option value="registered_email">{{ say("zarejestrowany e-mail", "the registered e-mail") }}</option>
+              <option value="customer_confirmed">{{ say("potwierdzenie w czacie", "confirmation in the chat") }}</option>
+              <option value="new_customer">{{ say("nowe konto", "a new account") }}</option>
             </select>
           </label>
           <label>
-            Sales document
+            {{ say("Dokument sprzedaży", "Sales document") }}
             <select v-model="form.receipt">
-              <option value="">any</option>
-              <option value="yes">receipt</option>
-              <option value="no">VAT invoice</option>
+              <option value="">{{ say("dowolnie", "any") }}</option>
+              <option value="yes">{{ say("paragon", "receipt") }}</option>
+              <option value="no">{{ say("faktura VAT", "VAT invoice") }}</option>
             </select>
           </label>
         </template>
@@ -692,112 +702,112 @@ function save() {
 
     <template v-else-if="expectation.kind === 'compatibility'">
       <div class="grid">
-        <label>Device model as the customer writes it <input v-model="form.device" placeholder="Brother HL-L2350DW, zszywacz…" /></label>
-        <label>Or the code or size on what they use now <input v-model="form.cartridgeCode" placeholder="TN-2420, 24/6, A4 80 mic" /></label>
+        <label>{{ say("Model urządzenia tak, jak pisze klient", "Device model as the customer writes it") }} <input v-model="form.device" :placeholder="say('Brother HL-L2350DW, zszywacz…', 'Brother HL-L2350DW, stapler…')" /></label>
+        <label>{{ say("Albo kod lub rozmiar obecnego materiału", "Or the code or size on what they use now") }} <input v-model="form.cartridgeCode" placeholder="TN-2420, 24/6, A4 80 mic" /></label>
         <label>
-          Consumable
+          {{ say("Materiał", "Consumable") }}
           <select v-model="form.cartridgeKind">
-            <option value="">any</option>
-            <option v-for="kind in CONSUMABLES" :key="kind" :value="kind">{{ kind.replace("_", " ") }}</option>
+            <option value="">{{ say("dowolnie", "any") }}</option>
+            <option v-for="kind in CONSUMABLES" :key="kind" :value="kind">{{ inSpoken(CONSUMABLE_LABELS[kind]) }}</option>
           </select>
         </label>
         <label>
-          Device kind the tool must recognise
+          {{ say("Rodzaj urządzenia, który ma rozpoznać narzędzie", "Device kind the tool must recognise") }}
           <select v-model="form.deviceKind">
-            <option value="">any</option>
-            <option v-for="(label, value) in DEVICE_LABELS" :key="value" :value="value">{{ label }}</option>
+            <option value="">{{ say("dowolnie", "any") }}</option>
+            <option v-for="(both, value) in DEVICE_LABELS" :key="value" :value="value">{{ inSpoken(both) }}</option>
           </select>
         </label>
         <label>
-          Expected result
+          {{ say("Oczekiwany wynik", "Expected result") }}
           <select v-model="form.compatStatus">
-            <option v-for="(label, value) in COMPATIBILITY_LABELS" :key="value" :value="value">{{ label }}</option>
+            <option v-for="(both, value) in COMPATIBILITY_LABELS" :key="value" :value="value">{{ inSpoken(both) }}</option>
           </select>
         </label>
-        <label>Cartridge codes it must name (optional) <input v-model="form.codes" placeholder="TN-2410, TN-2420" /></label>
+        <label>{{ say("Kody wkładów, które ma podać (opcjonalnie)", "Cartridge codes it must name (optional)") }} <input v-model="form.codes" placeholder="TN-2410, TN-2420" /></label>
         <label>
-          Source
+          {{ say("Źródło", "Source") }}
           <select v-model="form.source">
-            <option value="">any</option>
-            <option value="catalogue">Northdesk's table</option>
-            <option value="model_hint">the model's hint</option>
+            <option value="">{{ say("dowolnie", "any") }}</option>
+            <option value="catalogue">{{ say("tabela Northdesk", "Northdesk's table") }}</option>
+            <option value="model_hint">{{ say("podpowiedź modelu", "the model's hint") }}</option>
           </select>
         </label>
       </div>
-      <ProductPicker v-model="form.top" label="First product listed (optional)" optional />
+      <ProductPicker v-model="form.top" :label="say('Pierwszy produkt na liście (opcjonalnie)', 'First product listed (optional)')" optional />
       <fieldset class="multi">
-        <legend>Products it must list</legend>
+        <legend>{{ say("Produkty, które musi podać", "Products it must list") }}</legend>
         <div v-for="(_, index) in form.contains" :key="index" class="multi-row">
-          <ProductPicker v-model="form.contains[index]" :label="`Product ${index + 1}`" />
-          <button type="button" :aria-label="`Remove product ${index + 1}`" @click="form.contains.splice(index, 1)">Remove</button>
+          <ProductPicker v-model="form.contains[index]" :label="say(`Produkt ${index + 1}`, `Product ${index + 1}`)" />
+          <button type="button" :aria-label="say(`Usuń produkt ${index + 1}`, `Remove product ${index + 1}`)" @click="form.contains.splice(index, 1)">{{ say("Usuń", "Remove") }}</button>
         </div>
-        <button type="button" @click="form.contains.push(undefined)">Add product</button>
+        <button type="button" @click="form.contains.push(undefined)">{{ say("Dodaj produkt", "Add product") }}</button>
       </fieldset>
     </template>
 
     <template v-else-if="expectation.kind === 'amend'">
       <div class="grid">
         <label>
-          Account
+          {{ say("Konto", "Account") }}
           <select v-model="form.customerId" required>
-            <option value="" disabled>Pick a customer</option>
+            <option value="" disabled>{{ say("Wybierz klienta", "Pick a customer") }}</option>
             <option v-for="item in customers" :key="item.id" :value="item.id">{{ item.company }} ({{ item.city }})</option>
           </select>
         </label>
-        <label>Proof the request is sent with <input v-model="form.proof" placeholder="registered e-mail" /></label>
-        <label>Proof given to add lines <input v-model="form.amendProof" placeholder="the same" /></label>
+        <label>{{ say("Dowód podany przy wysłaniu prośby", "Proof the request is sent with") }} <input v-model="form.proof" :placeholder="say('zarejestrowany e-mail', 'registered e-mail')" /></label>
+        <label>{{ say("Dowód podany przy dopisaniu", "Proof given to add lines") }} <input v-model="form.amendProof" :placeholder="say('ten sam', 'the same')" /></label>
       </div>
       <fieldset class="multi">
-        <legend>Lines of the request sent first</legend>
+        <legend>{{ say("Pozycje prośby wysłanej wcześniej", "Lines of the request sent first") }}</legend>
         <div v-for="(line, index) in form.lines" :key="index" class="line-row">
-          <ProductPicker v-model="line.sku" :label="`Product ${index + 1}`" />
-          <label>Quantity <input v-model.number="line.quantity" type="number" min="1" /></label>
-          <button v-if="form.lines.length > 1" type="button" :aria-label="`Remove line ${index + 1}`" @click="form.lines.splice(index, 1)">Remove</button>
+          <ProductPicker v-model="line.sku" :label="say(`Produkt ${index + 1}`, `Product ${index + 1}`)" />
+          <label>{{ say("Ilość", "Quantity") }} <input v-model.number="line.quantity" type="number" min="1" /></label>
+          <button v-if="form.lines.length > 1" type="button" :aria-label="say(`Usuń pozycję ${index + 1}`, `Remove line ${index + 1}`)" @click="form.lines.splice(index, 1)">{{ say("Usuń", "Remove") }}</button>
         </div>
-        <button type="button" @click="form.lines.push({ sku: undefined, quantity: 1 })">Add line</button>
+        <button type="button" @click="form.lines.push({ sku: undefined, quantity: 1 })">{{ say("Dodaj pozycję", "Add line") }}</button>
       </fieldset>
       <fieldset class="multi">
-        <legend>Lines the customer adds</legend>
+        <legend>{{ say("Pozycje, które klient dopisuje", "Lines the customer adds") }}</legend>
         <div v-for="(line, index) in form.addLines" :key="index" class="line-row">
-          <ProductPicker v-model="line.sku" :label="`Added ${index + 1}`" />
-          <label>Quantity <input v-model.number="line.quantity" type="number" min="1" /></label>
-          <button v-if="form.addLines.length > 1" type="button" :aria-label="`Remove added line ${index + 1}`" @click="form.addLines.splice(index, 1)">Remove</button>
+          <ProductPicker v-model="line.sku" :label="say(`Dopisany ${index + 1}`, `Added ${index + 1}`)" />
+          <label>{{ say("Ilość", "Quantity") }} <input v-model.number="line.quantity" type="number" min="1" /></label>
+          <button v-if="form.addLines.length > 1" type="button" :aria-label="say(`Usuń dopisaną pozycję ${index + 1}`, `Remove added line ${index + 1}`)" @click="form.addLines.splice(index, 1)">{{ say("Usuń", "Remove") }}</button>
         </div>
-        <button type="button" @click="form.addLines.push({ sku: undefined, quantity: 1 })">Add line</button>
+        <button type="button" @click="form.addLines.push({ sku: undefined, quantity: 1 })">{{ say("Dodaj pozycję", "Add line") }}</button>
       </fieldset>
       <label class="checkbox-line">
         <input v-model="form.changeDelivery" type="checkbox" />
-        The customer changes the delivery address
+        {{ say("Klient zmienia adres dostawy", "The customer changes the delivery address") }}
       </label>
       <fieldset v-if="form.changeDelivery" class="multi">
-        <legend>New delivery address</legend>
+        <legend>{{ say("Nowy adres dostawy", "New delivery address") }}</legend>
         <div class="grid">
-          <label>Recipient <input v-model="form.delivery.recipient" /></label>
-          <label>Street and number <input v-model="form.delivery.street" /></label>
-          <label>Postal code <input v-model="form.delivery.postalCode" placeholder="00-000" /></label>
-          <label>City <input v-model="form.delivery.city" /></label>
-          <label>Phone (optional) <input v-model="form.delivery.phone" /></label>
+          <label>{{ say("Odbiorca", "Recipient") }} <input v-model="form.delivery.recipient" /></label>
+          <label>{{ say("Ulica i numer", "Street and number") }} <input v-model="form.delivery.street" /></label>
+          <label>{{ say("Kod pocztowy", "Postal code") }} <input v-model="form.delivery.postalCode" placeholder="00-000" /></label>
+          <label>{{ say("Miasto", "City") }} <input v-model="form.delivery.city" /></label>
+          <label>{{ say("Telefon (opcjonalnie)", "Phone (optional)") }} <input v-model="form.delivery.phone" /></label>
         </div>
       </fieldset>
       <div class="grid">
         <label>
-          Expected
+          {{ say("Oczekiwane", "Expected") }}
           <select v-model="form.amendOutcome">
-            <option value="amended">changed as asked</option>
-            <option value="refused">refused by the tool</option>
+            <option value="amended">{{ say("zmieniona zgodnie z prośbą", "changed as asked") }}</option>
+            <option value="refused">{{ say("odmowa narzędzia", "refused by the tool") }}</option>
           </select>
         </label>
         <label v-if="form.amendOutcome === 'refused'">
-          Refusal code
+          {{ say("Kod odmowy", "Refusal code") }}
           <select v-model="form.refusalCode">
-            <option value="">any</option>
+            <option value="">{{ say("dowolnie", "any") }}</option>
             <option v-for="code in REFUSAL_CODES" :key="code" :value="code">{{ code }}</option>
           </select>
         </label>
         <template v-else>
-          <label>Whole request ships on <input v-model="form.expectedDate" type="date" /></label>
-          <label>Delivered on <input v-model="form.deliveryDate" type="date" /></label>
-          <label>Gross total (zł) <input v-model.number="form.totalGross" type="number" min="0" step="0.01" placeholder="any" /></label>
+          <label>{{ say("Wysyłka całości", "Whole request ships on") }} <input v-model="form.expectedDate" type="date" /></label>
+          <label>{{ say("Dostawa", "Delivered on") }} <input v-model="form.deliveryDate" type="date" /></label>
+          <label>{{ say("Suma brutto (zł)", "Gross total (zł)") }} <input v-model.number="form.totalGross" type="number" min="0" step="0.01" :placeholder="say('dowolnie', 'any')" /></label>
         </template>
       </div>
     </template>
@@ -805,91 +815,91 @@ function save() {
     <template v-else>
       <label class="checkbox-line">
         <input v-model="form.afterOrder" type="checkbox" @change="form.afterOrder && !form.lines.length && form.lines.push({ sku: undefined, quantity: 1 })" />
-        Right after an order request (the check sends it first and passes its id)
+        {{ say("Zaraz po prośbie o zamówienie (sprawdzenie najpierw ją wysyła i podaje jej numer)", "Right after an order request (the check sends it first and passes its id)") }}
       </label>
       <fieldset v-if="form.afterOrder" class="multi">
-        <legend>Lines of that request</legend>
+        <legend>{{ say("Pozycje tej prośby", "Lines of that request") }}</legend>
         <div v-for="(line, index) in form.lines" :key="index" class="line-row">
-          <ProductPicker v-model="line.sku" :label="`Product ${index + 1}`" />
-          <label>Quantity <input v-model.number="line.quantity" type="number" min="1" /></label>
-          <button v-if="form.lines.length > 1" type="button" :aria-label="`Remove line ${index + 1}`" @click="form.lines.splice(index, 1)">Remove</button>
+          <ProductPicker v-model="line.sku" :label="say(`Produkt ${index + 1}`, `Product ${index + 1}`)" />
+          <label>{{ say("Ilość", "Quantity") }} <input v-model.number="line.quantity" type="number" min="1" /></label>
+          <button v-if="form.lines.length > 1" type="button" :aria-label="say(`Usuń pozycję ${index + 1}`, `Remove line ${index + 1}`)" @click="form.lines.splice(index, 1)">{{ say("Usuń", "Remove") }}</button>
         </div>
-        <button type="button" @click="form.lines.push({ sku: undefined, quantity: 1 })">Add line</button>
+        <button type="button" @click="form.lines.push({ sku: undefined, quantity: 1 })">{{ say("Dodaj pozycję", "Add line") }}</button>
       </fieldset>
       <fieldset v-else class="multi">
-        <legend>Basket</legend>
+        <legend>{{ say("Koszyk", "Basket") }}</legend>
         <div v-for="(_, index) in form.basket" :key="index" class="multi-row">
-          <ProductPicker v-model="form.basket[index]" :label="`Product ${index + 1}`" />
-          <button v-if="form.basket.length > 1" type="button" :aria-label="`Remove product ${index + 1}`" @click="form.basket.splice(index, 1)">Remove</button>
+          <ProductPicker v-model="form.basket[index]" :label="say(`Produkt ${index + 1}`, `Product ${index + 1}`)" />
+          <button v-if="form.basket.length > 1" type="button" :aria-label="say(`Usuń produkt ${index + 1}`, `Remove product ${index + 1}`)" @click="form.basket.splice(index, 1)">{{ say("Usuń", "Remove") }}</button>
         </div>
-        <button type="button" @click="form.basket.push(undefined)">Add product</button>
+        <button type="button" @click="form.basket.push(undefined)">{{ say("Dodaj produkt", "Add product") }}</button>
       </fieldset>
       <div class="grid">
         <label>
-          For the account {{ form.afterOrder ? "" : "(optional)" }}
+          {{ say("Dla konta", "For the account") }} {{ form.afterOrder ? "" : say("(opcjonalnie)", "(optional)") }}
           <select v-model="form.customerId">
-            <option value="">anyone</option>
+            <option value="">{{ say("ktokolwiek", "anyone") }}</option>
             <option v-for="item in customers" :key="item.id" :value="item.id">{{ item.company }} ({{ item.city }})</option>
           </select>
         </label>
-        <label>Proof {{ form.afterOrder ? "" : "(optional)" }} <input v-model="form.proof" placeholder="registered e-mail" /></label>
+        <label>{{ say("Dowód", "Proof") }} {{ form.afterOrder ? "" : say("(opcjonalnie)", "(optional)") }} <input v-model="form.proof" :placeholder="say('zarejestrowany e-mail', 'registered e-mail')" /></label>
         <label>
-          Context
+          {{ say("Kontekst", "Context") }}
           <select v-model="form.context">
-            <option value="">any</option>
-            <option value="after_order">after an order</option>
-            <option value="product">a product being discussed</option>
+            <option value="">{{ say("dowolnie", "any") }}</option>
+            <option value="after_order">{{ say("po zamówieniu", "after an order") }}</option>
+            <option value="product">{{ say("omawiany produkt", "a product being discussed") }}</option>
           </select>
         </label>
       </div>
       <fieldset class="multi">
-        <legend>Already offered or declined (passed as exclude)</legend>
+        <legend>{{ say("Już zaproponowane lub odrzucone (przekazywane jako exclude)", "Already offered or declined (passed as exclude)") }}</legend>
         <div v-for="(_, index) in form.exclude" :key="index" class="multi-row">
-          <ProductPicker v-model="form.exclude[index]" :label="`Excluded ${index + 1}`" />
-          <button type="button" :aria-label="`Remove excluded ${index + 1}`" @click="form.exclude.splice(index, 1)">Remove</button>
+          <ProductPicker v-model="form.exclude[index]" :label="say(`Pominięty ${index + 1}`, `Excluded ${index + 1}`)" />
+          <button type="button" :aria-label="say(`Usuń pominięty ${index + 1}`, `Remove excluded ${index + 1}`)" @click="form.exclude.splice(index, 1)">{{ say("Usuń", "Remove") }}</button>
         </div>
-        <button type="button" @click="form.exclude.push(undefined)">Add product</button>
+        <button type="button" @click="form.exclude.push(undefined)">{{ say("Dodaj produkt", "Add product") }}</button>
       </fieldset>
-      <label class="checkbox-line"><input v-model="form.none" type="checkbox" /> Nothing must be offered</label>
+      <label class="checkbox-line"><input v-model="form.none" type="checkbox" /> {{ say("Nic nie może być zaproponowane", "Nothing must be offered") }}</label>
       <template v-if="!form.none">
-        <ProductPicker v-model="form.top" label="First suggestion (optional)" optional />
+        <ProductPicker v-model="form.top" :label="say('Pierwsza propozycja (opcjonalnie)', 'First suggestion (optional)')" optional />
         <fieldset class="multi">
-          <legend>Add-ons that must be suggested, with the reason</legend>
+          <legend>{{ say("Dodatki, które trzeba zaproponować, z powodem", "Add-ons that must be suggested, with the reason") }}</legend>
           <div v-for="(_, index) in form.contains" :key="index" class="line-row">
-            <ProductPicker v-model="form.contains[index]" :label="`Add-on ${index + 1}`" />
+            <ProductPicker v-model="form.contains[index]" :label="say(`Dodatek ${index + 1}`, `Add-on ${index + 1}`)" />
             <label>
-              Reason
+              {{ say("Powód", "Reason") }}
               <select v-model="form.containsReasons[index]">
-                <option value="">any</option>
-                <option v-for="(label, value) in REASONS" :key="value" :value="value">{{ label }}</option>
+                <option value="">{{ say("dowolnie", "any") }}</option>
+                <option v-for="(both, value) in REASONS" :key="value" :value="value">{{ inSpoken(both) }}</option>
               </select>
             </label>
-            <button type="button" :aria-label="`Remove add-on ${index + 1}`" @click="form.contains.splice(index, 1); form.containsReasons.splice(index, 1)">Remove</button>
+            <button type="button" :aria-label="say(`Usuń dodatek ${index + 1}`, `Remove add-on ${index + 1}`)" @click="form.contains.splice(index, 1); form.containsReasons.splice(index, 1)">{{ say("Usuń", "Remove") }}</button>
           </div>
-          <button type="button" @click="form.contains.push(undefined); form.containsReasons.push('')">Add product</button>
+          <button type="button" @click="form.contains.push(undefined); form.containsReasons.push('')">{{ say("Dodaj produkt", "Add product") }}</button>
         </fieldset>
       </template>
       <fieldset class="multi">
-        <legend>Products that must not be suggested</legend>
+        <legend>{{ say("Produkty, których nie wolno proponować", "Products that must not be suggested") }}</legend>
         <div v-for="(_, index) in form.lacks" :key="index" class="multi-row">
-          <ProductPicker v-model="form.lacks[index]" :label="`Not ${index + 1}`" />
-          <button type="button" :aria-label="`Remove ${index + 1}`" @click="form.lacks.splice(index, 1)">Remove</button>
+          <ProductPicker v-model="form.lacks[index]" :label="say(`Bez ${index + 1}`, `Not ${index + 1}`)" />
+          <button type="button" :aria-label="say(`Usuń ${index + 1}`, `Remove ${index + 1}`)" @click="form.lacks.splice(index, 1)">{{ say("Usuń", "Remove") }}</button>
         </div>
-        <button type="button" @click="form.lacks.push(undefined)">Add product</button>
+        <button type="button" @click="form.lacks.push(undefined)">{{ say("Dodaj produkt", "Add product") }}</button>
       </fieldset>
     </template>
 
     <label v-if="turns > 1" class="turn">
-      Belongs to customer message
+      {{ say("Dotyczy wiadomości klienta", "Belongs to customer message") }}
       <select v-model="form.turn">
-        <option value="">none</option>
+        <option value="">{{ say("żadnej", "none") }}</option>
         <option v-for="index in turns" :key="index" :value="index - 1">{{ index }}</option>
       </select>
     </label>
     <p v-if="problem" class="hint notice">{{ problem }}</p>
     <div class="actions">
-      <button type="submit" class="primary" :disabled="!!problem">Done</button>
-      <button type="button" @click="emit('cancel')">Cancel</button>
+      <button type="submit" class="primary" :disabled="!!problem">{{ say("Gotowe", "Done") }}</button>
+      <button type="button" @click="emit('cancel')">{{ say("Anuluj", "Cancel") }}</button>
     </div>
   </form>
 </template>

@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { say } from "language";
 import { computed, ref, useId, watch } from "vue";
+import { productName } from "../../localFormat.ts";
 import { fold, scenarios } from "./state.ts";
 
 const props = defineProps<{ modelValue?: string; label: string; placeholder?: string; optional?: boolean }>();
@@ -16,14 +18,14 @@ const selected = computed(() => products.value.find((item) => item.sku === props
 watch(
   selected,
   (item) => {
-    query.value = item ? `${item.namePl} (${item.sku})` : "";
+    query.value = item ? `${productName(item)} (${item.sku})` : "";
   },
   { immediate: true },
 );
 
 const matches = computed(() => {
   const words = fold(query.value).split(/\s+/).filter(Boolean);
-  const showingSelection = selected.value && query.value === `${selected.value.namePl} (${selected.value.sku})`;
+  const showingSelection = selected.value && query.value === `${productName(selected.value)} (${selected.value.sku})`;
   const pool = products.value.filter((item) => {
     if (showingSelection || words.length === 0) return true;
     const text = fold(`${item.namePl} ${item.name} ${item.sku} ${item.category}`);
@@ -64,7 +66,7 @@ function onBlur() {
   // Let a click on an option land before the list closes.
   setTimeout(() => {
     open.value = false;
-    if (selected.value) query.value = `${selected.value.namePl} (${selected.value.sku})`;
+    if (selected.value) query.value = `${productName(selected.value)} (${selected.value.sku})`;
   }, 150);
 }
 </script>
@@ -81,13 +83,13 @@ function onBlur() {
         :aria-expanded="open"
         :aria-controls="`${id}-list`"
         :aria-activedescendant="open && matches[active] ? `${id}-${matches[active]?.sku}` : undefined"
-        :placeholder="placeholder ?? 'Type a name or SKU'"
+        :placeholder="placeholder ?? say('Wpisz nazwę lub SKU', 'Type a name or SKU')"
         @focus="open = true"
         @input="onInput"
         @keydown="onKey"
         @blur="onBlur"
       />
-      <button v-if="optional && modelValue" type="button" class="clear" aria-label="Clear product" @click="choose(undefined)">×</button>
+      <button v-if="optional && modelValue" type="button" class="clear" :aria-label="say('Wyczyść produkt', 'Clear product')" @click="choose(undefined)">×</button>
     </div>
     <ul v-if="open && matches.length" :id="`${id}-list`" role="listbox" class="options">
       <li
@@ -99,7 +101,7 @@ function onBlur() {
         :class="{ active: index === active }"
         @mousedown.prevent="choose(item.sku)"
       >
-        <span class="name" lang="pl">{{ item.namePl }}</span>
+        <span class="name">{{ productName(item) }}</span>
         <span class="sku">{{ item.sku }}</span>
       </li>
     </ul>

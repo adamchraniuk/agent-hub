@@ -5,6 +5,7 @@ import {
   generateId,
   lastAssistantMessageIsCompleteWithApprovalResponses,
 } from "ai";
+import { say } from "language";
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { parseRefusal } from "../refusal.ts";
 import {
@@ -30,16 +31,16 @@ const emit = defineEmits<{ finished: [] }>();
 type OrderToolPart = Extract<SalesPart, { type: "tool-requestOrder" | "tool-amendOrderRequest" }>;
 
 const EXAMPLES = [
-  "Potrzebuję 30 ryz papieru A4",
-  "Czy macie segregatory A4 75 mm?",
-  "Co zwykle kupuje się razem z tonerem?",
-  "Pokaż moje ostatnie zamówienia",
+  say("Potrzebuję 30 ryz papieru A4", "I need 30 reams of A4 paper"),
+  say("Czy macie segregatory A4 75 mm?", "Do you have A4 75 mm lever arch files?"),
+  say("Co zwykle kupuje się razem z tonerem?", "What do people usually buy with toner?"),
+  say("Pokaż moje ostatnie zamówienia", "Show my recent orders"),
 ];
 
 const TOOL_ERRORS: Record<OrderToolPart["type"], string> = {
-  "tool-requestOrder": "Nie udało się przekazać zamówienia. Prosimy spróbować ponownie za chwilę.",
+  "tool-requestOrder": say("Nie udało się przekazać zamówienia. Prosimy spróbować ponownie za chwilę.", "The order could not be passed on. Please try again in a moment."),
   "tool-amendOrderRequest":
-    "Nie udało się dopisać produktów do zamówienia. Prosimy spróbować ponownie za chwilę.",
+    say("Nie udało się dopisać produktów do zamówienia. Prosimy spróbować ponownie za chwilę.", "The products could not be added to the order. Please try again in a moment."),
 };
 
 const transport = new DefaultChatTransport({ api: "/api/chat" });
@@ -92,15 +93,15 @@ function amendChange(input: { lines?: unknown[]; delivery?: unknown } | undefine
 }
 
 const AMEND_DECLINED: Record<AmendChange, string> = {
-  lines: "Nic nie zostało dopisane.",
-  delivery: "Adres dostawy się nie zmienił.",
-  both: "Nic nie zostało zmienione.",
+  lines: say("Nic nie zostało dopisane.", "Nothing was added."),
+  delivery: say("Adres dostawy się nie zmienił.", "The delivery address did not change."),
+  both: say("Nic nie zostało zmienione.", "Nothing was changed."),
 };
 
 const AMEND_FORWARDING: Record<AmendChange, string> = {
-  lines: "Dopisujemy do zamówienia…",
-  delivery: "Zmieniamy adres dostawy…",
-  both: "Zmieniamy zamówienie…",
+  lines: say("Dopisujemy do zamówienia…", "Adding to the order…"),
+  delivery: say("Zmieniamy adres dostawy…", "Changing the delivery address…"),
+  both: say("Zmieniamy zamówienie…", "Changing the order…"),
 };
 
 /**
@@ -139,18 +140,18 @@ const canSend = computed(
 );
 
 const placeholder = computed(() => {
-  if (!props.available) return "Asystent jest chwilowo niedostępny";
+  if (!props.available) return say("Asystent jest chwilowo niedostępny", "The assistant is not available at the moment");
   const pending = pendingApproval.value;
   if (pending?.type === "tool-amendOrderRequest") {
     return amendChange(pending.input) === "lines"
-      ? "Proszę potwierdzić lub odrzucić dopisanie"
-      : "Proszę potwierdzić lub odrzucić zmianę";
+      ? say("Proszę potwierdzić lub odrzucić dopisanie", "Please confirm or decline the added items")
+      : say("Proszę potwierdzić lub odrzucić zmianę", "Please confirm or decline the change");
   }
-  if (awaitingApproval.value) return "Proszę potwierdzić lub anulować zamówienie";
-  return "Proszę wpisać wiadomość…";
+  if (awaitingApproval.value) return say("Proszę potwierdzić lub anulować zamówienie", "Please confirm or cancel the order");
+  return say("Proszę wpisać wiadomość…", "Write a message…");
 });
 
-/** A refusal carries its own Polish message; anything else gets a generic sentence plus the raw text. */
+/** A refusal carries its own message; anything else gets a generic sentence plus the raw text. */
 function failure(part: OrderToolPart & { errorText: string }): { sentence: string; detail?: string } {
   const refusal = parseRefusal(part.errorText);
   if (refusal) return { sentence: refusal.message };
@@ -238,13 +239,13 @@ onUnmounted(() => window.removeEventListener("scroll", onScroll));
 </script>
 
 <template>
-  <section class="customer-chat" lang="pl" aria-label="Asystent zamówień">
+  <section class="customer-chat" :aria-label="say('Asystent zamówień', 'Order assistant')">
     <header class="chat-head">
       <div class="chat-who">
         <span class="avatar" aria-hidden="true">N</span>
         <div>
-          <h2>Asystent zamówień</h2>
-          <p>Northdesk · hurtownia artykułów biurowych</p>
+          <h2>{{ say("Asystent zamówień", "Order assistant") }}</h2>
+          <p>{{ say("Northdesk · hurtownia artykułów biurowych", "Northdesk · office supplies wholesaler") }}</p>
         </div>
       </div>
       <button
@@ -253,20 +254,19 @@ onUnmounted(() => window.removeEventListener("scroll", onScroll));
         :disabled="messages.length === 0 && !busy"
         @click="reset"
       >
-        Nowa rozmowa
+        {{ say("Nowa rozmowa", "New chat") }}
       </button>
     </header>
 
     <div v-if="messages.length === 0" class="welcome">
-      <h3>Dzień dobry! W czym możemy pomóc?</h3>
+      <h3>{{ say("Dzień dobry! W czym możemy pomóc?", "Hello! How can we help?") }}</h3>
       <p>
-        Sprawdzimy dostępność i ceny, podpowiemy zamienniki i przygotujemy zamówienie do
-        potwierdzenia. Ceny podajemy netto.
+        {{ say("Sprawdzimy dostępność i ceny, podpowiemy zamienniki i przygotujemy zamówienie do potwierdzenia. Ceny podajemy netto.", "We check stock and prices, suggest substitutes and prepare an order for you to confirm. Prices are net.") }}
       </p>
       <p v-if="!available" class="unavailable" role="status">
-        Asystent jest chwilowo niedostępny. Prosimy spróbować ponownie później.
+        {{ say("Asystent jest chwilowo niedostępny. Prosimy spróbować ponownie później.", "The assistant is not available at the moment. Please try again later.") }}
       </p>
-      <div v-else class="chips" role="group" aria-label="Przykładowe pytania">
+      <div v-else class="chips" role="group" :aria-label="say('Przykładowe pytania', 'Example questions')">
         <button
           v-for="example in EXAMPLES"
           :key="example"
@@ -303,8 +303,8 @@ onUnmounted(() => window.removeEventListener("scroll", onScroll));
                 <ResultCard
                   v-if="part.state === 'approval-requested' && !part.approval.isAutomatic"
                   tone="warn"
-                  title="Podsumowanie zamówienia"
-                  label="Czeka na potwierdzenie"
+                   :title="say('Podsumowanie zamówienia', 'Order summary')"
+                   :label="say('Czeka na potwierdzenie', 'Waits for confirmation')"
                   class="order-approval"
                 >
                   <OrdererDetails :orderer="previewOrderer(part.input, knowledge)" />
@@ -318,8 +318,7 @@ onUnmounted(() => window.removeEventListener("scroll", onScroll));
                   </template>
                   <OrderSummary :summary="previewOrder(part.input, knowledge)" />
                   <p class="approval-note">
-                    Po potwierdzeniu zamówienie trafi do pracownika Northdesk, który je
-                    sprawdzi i potwierdzi.
+                    {{ say("Po potwierdzeniu zamówienie trafi do pracownika Northdesk, który je sprawdzi i potwierdzi.", "After you confirm, a Northdesk employee will check the order and confirm it.") }}
                   </p>
                   <div class="approval-actions">
                     <button
@@ -327,17 +326,17 @@ onUnmounted(() => window.removeEventListener("scroll", onScroll));
                       class="primary big"
                       @click="approve(part.approval.id, true)"
                     >
-                      Potwierdzam zamówienie
+                      {{ say("Potwierdzam zamówienie", "Confirm the order") }}
                     </button>
                     <button type="button" class="ghost" @click="approve(part.approval.id, false)">
-                      Anuluj
+                      {{ say("Anuluj", "Cancel") }}
                     </button>
                   </div>
                 </ResultCard>
                 <p v-else-if="declined(part)" class="note">
-                  Zamówienie anulowane — nic nie zostało wysłane.
+                  {{ say("Zamówienie anulowane — nic nie zostało wysłane.", "Order cancelled. Nothing was sent.") }}
                 </p>
-                <p v-else-if="forwarding(part)" class="pending">Przekazujemy zamówienie…</p>
+                <p v-else-if="forwarding(part)" class="pending">{{ say("Przekazujemy zamówienie…", "Passing on the order…") }}</p>
                 <ToolOutput
                   v-else-if="part.state === 'output-available'"
                   tool="requestOrder"
@@ -389,18 +388,18 @@ onUnmounted(() => window.removeEventListener("scroll", onScroll));
         <span class="avatar small" aria-hidden="true">N</span>
         <p class="bubble typing" role="status">
           <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
-          Sprawdzamy…
+          {{ say("Sprawdzamy…", "Checking…") }}
         </p>
       </li>
     </ol>
 
     <div v-if="error" class="chat-error" role="alert">
       <div>
-        <p>Nie udało się uzyskać odpowiedzi asystenta.</p>
+        <p>{{ say("Nie udało się uzyskać odpowiedzi asystenta.", "The assistant did not answer.") }}</p>
         <small>{{ error.message }}</small>
       </div>
       <button type="button" class="ghost" :disabled="busy" @click="regenerate()">
-        Ponów
+        {{ say("Ponów", "Try again") }}
       </button>
     </div>
 
@@ -412,14 +411,14 @@ onUnmounted(() => window.removeEventListener("scroll", onScroll));
           rows="1"
           :disabled="!available || awaitingApproval"
           :placeholder="placeholder"
-          aria-label="Wiadomość do asystenta"
+           :aria-label="say('Wiadomość do asystenta', 'Message to the assistant')"
           @input="resize"
           @keydown="onKeydown"
         ></textarea>
-        <button v-if="busy" type="button" class="ghost" @click="stop()">Zatrzymaj</button>
-        <button v-else type="submit" class="primary" :disabled="!canSend">Wyślij</button>
+        <button v-if="busy" type="button" class="ghost" @click="stop()">{{ say("Zatrzymaj", "Stop") }}</button>
+        <button v-else type="submit" class="primary" :disabled="!canSend">{{ say("Wyślij", "Send") }}</button>
       </div>
-      <p class="composer-hint">Enter — wysłanie · Shift+Enter — nowa linia</p>
+      <p class="composer-hint">{{ say("Enter — wysłanie · Shift+Enter — nowa linia", "Enter to send · Shift+Enter for a new line") }}</p>
     </form>
   </section>
 </template>

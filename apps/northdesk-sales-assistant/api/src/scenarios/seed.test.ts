@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { englishTest } from "../testing/english.ts";
 import { checkConversation } from "./conversationChecks.ts";
 import { runToolChecks } from "./run.ts";
 import { loadSeedScenarios, SEED_FILE, toSeedJson } from "./seed.ts";
@@ -67,7 +68,7 @@ test("exported scenarios load back as seed scenarios from data/scenarios", () =>
   }
 });
 
-test("an exported scenario with order requests from a confirmed and a new customer loads back unchanged", () => {
+englishTest("an exported scenario with order requests from a confirmed and a new customer loads back unchanged", () => {
   const folder = mkdtempSync(join(tmpdir(), "scenario-seed-"));
   try {
     const lines = [{ sku: "FIL-LA-A475", quantity: 20 }];

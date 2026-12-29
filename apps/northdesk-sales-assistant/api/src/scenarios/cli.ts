@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { inLanguage } from "language/server";
 import { checkTranscript, runToolChecks } from "./run.ts";
 import { firstIssue, transcriptImport } from "./schema.ts";
 import { ADDED_DIR, loadSeedScenarios, SEED_FILE, toSeedJson } from "./seed.ts";
@@ -113,9 +114,11 @@ if (command === "run" && args.includes("--variety")) {
 
 const store = createSqliteScenarioStore(scenariosDbPath(), loadSeedScenarios());
 try {
-  if (command === "run") await runChecks(store, args);
-  else if (command === "import") await importTranscript(store, args);
-  else exportAdded(store, args);
+  await inLanguage("en", async () => {
+    if (command === "run") await runChecks(store, args);
+    else if (command === "import") await importTranscript(store, args);
+    else exportAdded(store, args);
+  });
 } finally {
   store.close();
 }

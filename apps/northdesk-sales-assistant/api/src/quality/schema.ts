@@ -1,3 +1,4 @@
+import { say } from "language";
 import { z } from "zod";
 
 // Only one kind exists; a client may still name it.
@@ -8,7 +9,7 @@ const text = (max: number) => z.string().trim().min(1).max(max);
 const examples = z
   .object({ kept: z.string().trim().max(2000), broken: z.string().trim().max(2000) })
   .refine((value) => (value.kept === "") === (value.broken === ""), {
-    message: "Give both examples or neither",
+    error: () => say("Podaj oba przykłady albo żaden", "Give both examples or neither"),
   });
 
 export const createBody = z.object({

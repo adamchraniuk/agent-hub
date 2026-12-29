@@ -1,13 +1,14 @@
 import type { ModelMessage } from "ai";
 import type { AgentTools, StockItem } from "../../../shared/types.ts";
-import { fold } from "../backoffice/catalogueText.ts";
+import { englishStem, fold } from "../backoffice/catalogueText.ts";
 import { namesCompany, proofMatches } from "../backoffice/identity.ts";
 import { Refusal } from "../backoffice/refusal.ts";
 import type { Inventory } from "../backoffice/types.ts";
+import { customerLanguage } from "../scenarios/text.ts";
 import { inHistory, releaseConfirmation, TOOL_APPROVAL, type ApprovalOptions, type ApprovalStatus } from "./approval.ts";
 import { createTools, type AgentDeps } from "./tools.ts";
 
-const PACK_WORDS = /\b(opakowa\w*|op|pudel\w*|karton\w*|zestaw\w*|paczk(?!omat)\w*|paczek|komplet\w*|kpl|box(es)?|packs?)\b/;
+const PACK_WORDS = /\b(opakowa\w*|op|pudel\w*|karton\w*|zestaw\w*|paczk(?!omat)\w*|paczek|komplet\w*|kpl|box(es)?|packs?|packets?|packages?|cartons?|reams?|bundles?|sets?)\b/;
 
 function textOf(message: ModelMessage): string {
   if (typeof message.content === "string") return message.content;
@@ -16,7 +17,8 @@ function textOf(message: ModelMessage): string {
 
 function mentionsNumber(text: string, value: number): boolean {
   const joined = text.replace(/(?<![a-z\d])(\d{1,3})[\s.](?=\d{3}\b)/g, "$1");
-  return new RegExp(`(?<!\\d)${value}(?!\\d)`).test(joined);
+  const english = joined.replace(/(?<![a-z\d.,])(\d{1,3}),(?=\d{3}\b)/g, "$1");
+  return [joined, english].some((written) => new RegExp(`(?<!\\d)${value}(?!\\d)`).test(written));
 }
 
 // "10 długopisów" is not ten boxes of 50, and one box is not what the customer asked for either: whoever counts
@@ -70,8 +72,8 @@ function unconfirmedCompany(input: AgentTools["requestOrder"]["input"], said: Sa
   return `Not sent: the customer has not confirmed this account. Ask whether they order for ${account.company} (${account.city}), and wait for their answer.`;
 }
 
-const CARTRIDGE = "toner\\w*|tusz\\w*|atrament\\w*|beb(en|na|ny|now)\\w*|ink|drum";
-const GIVEN_UP = new RegExp(`\\b(bez|without) (\\w+ )?(${CARTRIDGE})|\\b(trudno|rezygnuj\\w*|pomin\\w*|pomij\\w*|nie (trzeba|potrzeb\\w*)|odpusc\\w*|sam\\w* reszt\\w*|skip|never mind)\\b`);
+const CARTRIDGE = "toner\\w*|tusz\\w*|atrament\\w*|beb(en|na|ny|now)\\w*|inks?|drums?|cartridges?";
+const GIVEN_UP = new RegExp(`\\b(bez|without) (\\w+ )?(${CARTRIDGE})|\\b(trudno|rezygnuj\\w*|pomin\\w*|pomij\\w*|nie (trzeba|potrzeb\\w*)|odpusc\\w*|sam\\w* reszt\\w*|skip|never mind|forget|leave (it|the|that)|no (need|longer)|(do not|don['’]?t) (need|bother)|(just|only) the (rest|others?))\\b`);
 
 // Asked which printer the toner is for, a customer answered only about pencils, and the card came up without the toner.
 function forgottenCartridge(lines: { sku: string }[], said: Said, inventory: Pick<Inventory, "get">): string | undefined {
@@ -83,7 +85,7 @@ function forgottenCartridge(lines: { sku: string }[], said: Said, inventory: Pic
   return "Not sent: the customer also asked for a cartridge, you asked for its printer or code, and they have not answered that or given it up. Ask in one sentence for the printer model or the code, or whether to send the request without the cartridge (\"czy wysłać bez tonera?\"), and wait for their answer.";
 }
 
-const ADDRESS_WORDS = /\b(adres\w*|siedzib\w*|address|(na|do) (firm|biur)\w*|do nas)\b/;
+const ADDRESS_WORDS = /\b(adres\w*|siedzib\w*|address|(to|at) (our|the|your) (office|company|premises)|head ?office|headquarters|to us|(na|do) (firm|biur)\w*|do nas)\b/;
 const OTHER_ADDRESSES = /\badres\w* (e-?)?mail\w*|\be-?mail address\w*|\betykiet\w* adresow\w*|\baddress labels?\b/g;
 
 function assumedAddress(input: AgentTools["requestOrder"]["input"], said: Said): string | undefined {
@@ -94,7 +96,7 @@ function assumedAddress(input: AgentTools["requestOrder"]["input"], said: Said):
 
 const NUMBER_WORDS: Record<number, string> = {
   1: "jeden|jedna|jedno|jednego|jednej|one|single",
-  2: "dw(a|ie|och|oma|u)|two|pare",
+  2: "dw(a|ie|och|oma|u)|two|pare|couple",
   3: "trzy|trzech|three",
   4: "cztery|czterech|four",
   5: "piec|pieciu|five",
@@ -110,7 +112,7 @@ const NUMBER_WORDS: Record<number, string> = {
   50: "piecdziesiat|piecdziesieciu|fifty",
   100: "sto|stu|hundred",
 };
-const SAME_AS_BEFORE = /\b(to samo|tyle samo|te same|jak zwykle|jak ostatnio|co ostatnio|poprzedni\w*|same as)\b/;
+const SAME_AS_BEFORE = /\b(to samo|tyle samo|te same|jak zwykle|jak ostatnio|co ostatnio|poprzedni\w*|same (as|again|order|things?)|as (last time|before|usual)|like (last time|before)|(last|previous|usual) order)\b/;
 
 const MONTHS =
   "stycz|lut(y|ego)|marz|marca|kwie[ct]|maj(a|u)?\\b|czerwc|czerwiec|lipc|lipiec|sierp|wrzes|pazdz|listopad|grud|january|february|march|april|may\\b|june|july|august|september|october|november|december";
@@ -120,6 +122,9 @@ const NOT_QUANTITIES = [
   /\b\d{4}-\d{2}-\d{2}\b/g,
   /(?<![\d.,])\d{1,2}[./]\d{1,2}(?:[./]\d{2,4})?(?![\d])/g,
   new RegExp(`\\b\\d{1,2}\\.? (?=${MONTHS})`, "g"),
+  /\b\d{1,2}(st|nd|rd|th)\b/g,
+  /\b(january|february|march|april|june|july|august|september|october|november|december) \d{1,2}\b/g,
+  /\b(street|avenue|road|square) \d+[a-z]?(?:\/\d+)?/g,
   /\b(ul|al|os|pl|ulica|aleja|aleje|osiedle|plac)\b\.? (?:[a-z.-]+ ){1,3}\d+[a-z]?(?:\/\d+)?/g,
 ];
 
@@ -130,8 +135,19 @@ function quantitiesText(text: string, delivery?: AgentTools["requestOrder"]["inp
 }
 
 const numberWord = (value: number) => (NUMBER_WORDS[value] ? `|${NUMBER_WORDS[value]}` : "");
-const ANY_NUMBER = `(?<![a-z\\d.,/-])(\\d+${Object.keys(NUMBER_WORDS).map((value) => numberWord(Number(value))).join("")})(?! ?(mm|cm|g|gsm|ml|x|k|kart\\w*|ark\\w*)\\b)(?![\\d/.,])`;
+const ANY_NUMBER = `(?<![a-z\\d.,/-])(\\d+${Object.keys(NUMBER_WORDS).map((value) => numberWord(Number(value))).join("")})(?! ?(mm|cm|g|gsm|ml|x|k|kart\\w*|ark\\w*|sheets?|pages?|mic|microns?)\\b)(?![\\d/.,])`;
 const ADJECTIVE = "(?:(?!(?:i|oraz|a|and|plus)\\b)[a-z]+ )?";
+
+// "Copy paper A4 80 g, white" is paper, "Envelope DL with window" an envelope.
+function countInEnglish(item: StockItem, customer: string): string[] {
+  const named = item.name.split(/,| with | up to /)[0]?.split(/\s+/).filter((word) => /^[A-Za-z]?[a-z]{2,}$/.test(word) && !/^(mm|cm|unit)$/.test(word)) ?? [];
+  const kind = englishStem(fold(named.at(-1) ?? ""));
+  if (!kind) return [];
+  const pack = `(?:${PACK_WORDS.source}) (?:of )?`;
+  const packs = /\(\d/.test(item.unitPl) ? pack : `(?:${pack})?`;
+  const between = "(?:(?!(?:and|plus|or|for|to|with|in)\\b)[a-z\\d-]+ ){0,3}";
+  return [...customer.matchAll(new RegExp(`${ANY_NUMBER} ${packs}${between}${kind}`, "g"))].map((match) => match[1] ?? "");
+}
 
 /** Whether the customer gave a number for this product: "2 niszczarki", or in packs when it is sold in packs. */
 function countGiven(item: StockItem, customer: string): "one" | "more" | undefined {
@@ -140,6 +156,7 @@ function countGiven(item: StockItem, customer: string): "one" | "more" | undefin
   const pack = `(?:${PACK_WORDS.source}|\\bryz\\w*) `;
   const packs = /\(\d/.test(item.unitPl) ? pack : `(?:${pack})?`;
   const given = [...customer.matchAll(new RegExp(`${ANY_NUMBER} ${ADJECTIVE}${packs}${ADJECTIVE}${stem}`, "g"))].map((match) => match[1] ?? "");
+  if (customerLanguage(customer) === "en") given.push(...countInEnglish(item, customer));
   if (!given.length) return undefined;
   return given.some((number) => number === "1" || new RegExp(`^(${NUMBER_WORDS[1]})$`).test(number)) ? "one" : "more";
 }

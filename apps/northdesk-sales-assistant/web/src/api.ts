@@ -1,3 +1,4 @@
+import { say } from "language";
 import type {
   AgreementRow,
   AppConfig,
@@ -44,7 +45,7 @@ async function request<T>(path: string, body?: unknown): Promise<T> {
   });
   const data = await response.json().catch(() => undefined);
   if (!response.ok) {
-    throw new Error(data?.error ?? `Request to /api${path} failed (${response.status})`);
+    throw new Error(data?.error ?? say(`Żądanie do /api${path} nie powiodło się (${response.status})`, `Request to /api${path} failed (${response.status})`));
   }
   return data as T;
 }
@@ -96,7 +97,7 @@ export const api = {
     async remove(id: string): Promise<void> {
       const response = await fetch(`/api/scenarios/${encodeURIComponent(id)}`, { method: "DELETE" });
       const data = await response.json().catch(() => undefined);
-      if (!response.ok) throw new Error(data?.error ?? `Deleting ${id} failed (${response.status})`);
+      if (!response.ok) throw new Error(data?.error ?? say(`Nie udało się usunąć ${id} (${response.status})`, `Deleting ${id} failed (${response.status})`));
     },
     run: (id: string, mode: "tools" | "model") =>
       request<ScenarioRun>(`/scenarios/${encodeURIComponent(id)}/run`, { mode }),

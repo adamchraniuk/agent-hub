@@ -1,4 +1,5 @@
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
+import { englishTest as test } from "../testing/english.ts";
 import type { ConversationTurn } from "../../../shared/types.ts";
 import { checkConversation } from "./conversationChecks.ts";
 import { toolExpectation } from "./schema.ts";
@@ -57,7 +58,7 @@ test("identify, orders and add-ons", async () => {
   ]);
   expect(results.map((result) => result.pass)).toEqual([true, false, true, true, false, true, false]);
   expect(results[1]?.actual).toBe("identified: Nordic Office Solutions Sp. z o.o. (CUS-0003) — differs in status");
-  expect(results[2]?.actual).toStartWith("refused (proof_required): Nie udało się potwierdzić konta.");
+  expect(results[2]?.actual).toStartWith("refused (proof_required): We could not confirm the account.");
   expect(results[6]?.actual).toContain("differs in has EQP-LMP-A4");
 });
 

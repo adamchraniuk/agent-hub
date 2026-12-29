@@ -37,7 +37,7 @@ test("a foreign host is refused on every route", async () => {
       expect((await get({ Host: host }, path)).status).toBe(403);
     }
   }
-  expect(await (await get({ Host: "example.com" })).json()).toEqual({ error: expect.stringContaining("Forbidden") });
+  expect(await (await get({ Host: "example.com", "Accept-Language": "en" })).json()).toEqual({ error: expect.stringContaining("Forbidden") });
 });
 
 test("a foreign website is refused", async () => {

@@ -1,23 +1,24 @@
 <script setup lang="ts">
+import { say } from "language";
 import type { RunMode, RunSummary } from "../../../../api/src/scenarios/types.ts";
-import { MODE_LABELS, RUN_LABELS, when } from "./state.ts";
+import { MODE_LABELS, playedByName, RUN_LABELS, when } from "./state.ts";
 
 defineProps<{ mode: RunMode; run?: RunSummary; compact?: boolean }>();
 
-const SHORT: Record<RunMode, string> = { tools: "Tools", model: "Model", transcript: "Transcript" };
+const SHORT: Record<RunMode, string> = { tools: say("Narzędzia", "Tools"), model: "Model", transcript: say("Zapis", "Transcript") };
 </script>
 
 <template>
   <span
     class="run-badge"
     :class="run ? run.status.replace(' ', '-') : 'none'"
-    :title="run ? `${MODE_LABELS[mode]}: ${RUN_LABELS[run.status]} · ${run.passed} of ${run.passed + run.failed} checks passed · ${run.playedBy} · ${when(run.ranAt)}` : `${MODE_LABELS[mode]}: never run`"
+    :title="run ? `${MODE_LABELS[mode]}: ${RUN_LABELS[run.status]}${say(` · zaliczone sprawdzenia: ${run.passed} z ${run.passed + run.failed}`, ` · ${run.passed} of ${run.passed + run.failed} checks passed`)} · ${playedByName(run.playedBy)} · ${when(run.ranAt)}` : `${MODE_LABELS[mode]}: ${say('nigdy nie uruchomiono', 'never run')}`"
   >
     <span class="mode">{{ compact ? SHORT[mode] : MODE_LABELS[mode] }}</span>
     <span class="value">
       <template v-if="!run">–</template>
       <template v-else-if="run.status === 'pass' || run.status === 'fail'">
-        {{ run.status }} {{ run.passed }}/{{ run.passed + run.failed }}
+        {{ RUN_LABELS[run.status] }} {{ run.passed }}/{{ run.passed + run.failed }}
       </template>
       <template v-else>{{ RUN_LABELS[run.status] }}</template>
     </span>

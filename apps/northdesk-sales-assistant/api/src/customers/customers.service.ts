@@ -1,4 +1,5 @@
 import { Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { say } from "language";
 import type { CustomerDetail, CustomerRef } from "../../../shared/types.ts";
 import type { AgentDeps } from "../agent/tools.ts";
 import { fold } from "../backoffice/catalogueText.ts";
@@ -24,7 +25,7 @@ export class CustomersService {
 
   detail(id: string): CustomerDetail {
     const customer = this.stores.customers.get(id);
-    if (!customer) throw new NotFoundException(`Not found: customer ${id}`);
+    if (!customer) throw new NotFoundException(say(`Nie znaleziono: klient ${id}`, `Not found: customer ${id}`));
     return {
       customer,
       orders: this.stores.orders.recent(customer.id, Number.POSITIVE_INFINITY),

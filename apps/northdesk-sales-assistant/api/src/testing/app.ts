@@ -1,3 +1,4 @@
+import { type Language } from "language";
 import "reflect-metadata";
 import { afterAll } from "bun:test";
 import type { NestExpressApplication } from "@nestjs/platform-express";
@@ -32,7 +33,7 @@ afterAll(async () => {
 export const scripted = (model: LanguageModel, spec = "scripted:test"): ResolvedModel => ({ ok: true, model, spec });
 
 /** The whole app over HTTP, with stores in memory: a test must never open the databases in `.local`. */
-export async function openApp(overrides: Overrides = new Map(), real: symbol[] = []) {
+export async function openApp(overrides: Overrides = new Map(), real: symbol[] = [], language: Language = "pl") {
   const values: Overrides = new Map<symbol, unknown>([
     [ENV, {}],
     [AUTH, { origin: "http://127.0.0.1:3050", identify: async () => STAFF }],
@@ -55,7 +56,7 @@ export async function openApp(overrides: Overrides = new Map(), real: symbol[] =
     fetch(`${base}/${path}`, {
       method,
       signal,
-      headers: { ...(body !== undefined && { "Content-Type": "application/json" }), ...headers },
+      headers: { "accept-language": language, ...(body !== undefined && { "Content-Type": "application/json" }), ...headers },
       ...(body !== undefined && { body: typeof body === "string" ? body : JSON.stringify(body) }),
     });
   async function send<Body = unknown>(method: string, path: string, body?: unknown) {
@@ -71,9 +72,10 @@ export type ChatOptions = Partial<ChatObserver> & {
   env?: Env;
   today?: Date;
   cartridgeHint?: CartridgeHint;
+  language?: Language;
 };
 
-export async function openChatApp({ deps, model, env = {}, today, cartridgeHint, ...observer }: ChatOptions) {
+export async function openChatApp({ deps, model, env = {}, today, cartridgeHint, language, ...observer }: ChatOptions) {
   const overrides: Overrides = new Map<symbol, unknown>([
     [BACKOFFICE, deps],
     [ENV, env],
@@ -82,7 +84,7 @@ export async function openChatApp({ deps, model, env = {}, today, cartridgeHint,
   if (model) overrides.set(CHAT_MODEL, scripted(model));
   if (today) overrides.set(CLOCK, () => today);
   if (cartridgeHint) overrides.set(CARTRIDGE_HINT, cartridgeHint);
-  const { request } = await openApp(overrides);
+  const { request } = await openApp(overrides, [], language);
   return (body: unknown, signal?: AbortSignal | null) => request("POST", "chat", body, signal);
 }
 

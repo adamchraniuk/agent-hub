@@ -1,4 +1,5 @@
 import { tool, type ModelMessage } from "ai";
+import { type Both, say } from "language";
 import { z } from "zod";
 import type {
   AgentTools,
@@ -108,16 +109,30 @@ type Sender = { customer: Customer; contact: RequestContact; verification: Reque
 /** A sender whose account is created only once the request itself is valid. */
 type Pending = Sender | { account: Omit<Customer, "id">; contact: RequestContact };
 
-function notOpen(request: OrderRequest, verb: "wycofać" | "zmienić"): string {
+const WITHDRAW: Both = { pl: "wycofać", en: "withdrawn" };
+const CHANGE: Both = { pl: "zmienić", en: "changed" };
+
+function notOpen(request: OrderRequest, verb: Both): string {
   if (request.status === "accepted") {
-    return `Ta prośba została już przyjęta przez Northdesk, więc nie można jej ${verb} w czacie. Prosimy o kontakt z działem sprzedaży.`;
+    return say(
+      `Ta prośba została już przyjęta przez Northdesk, więc nie można jej ${verb.pl} w czacie. Prosimy o kontakt z działem sprzedaży.`,
+      `Northdesk has already accepted this request, so it cannot be ${verb.en} in the chat. Please contact the sales team.`,
+    );
   }
-  if (request.status === "cancelled") return "Ta prośba została wycofana, więc nie można jej zmienić. Możemy wysłać nową prośbę.";
-  return `Ta prośba została już rozpatrzona przez Northdesk, więc nie można jej ${verb}.`;
+  if (request.status === "cancelled") {
+    return say(
+      "Ta prośba została wycofana, więc nie można jej zmienić. Możemy wysłać nową prośbę.",
+      "This request was withdrawn, so it cannot be changed. We can send a new one.",
+    );
+  }
+  return say(
+    `Ta prośba została już rozpatrzona przez Northdesk, więc nie można jej ${verb.pl}.`,
+    `Northdesk has already decided on this request, so it cannot be ${verb.en}.`,
+  );
 }
 
 const REFUSALS =
-  "When it refuses, the error is JSON { code, message } with a Polish message that is safe to show the customer.";
+  "When it refuses, the error is JSON { code, message } with a message that is safe to show the customer.";
 
 const LABEL_ROLLS = "etykiety w rolce";
 
@@ -234,14 +249,23 @@ export function createTools(
     const order = orders
       .recent(customerId, Number.MAX_SAFE_INTEGER)
       .find((candidate) => candidate.id.toUpperCase() === orderId.trim().toUpperCase());
-    if (!order) throw new Refusal("not_found", "Nie znaleźliśmy zamówienia o tym numerze na tym koncie.");
+    if (!order) throw new Refusal("not_found", say("Nie znaleźliśmy zamówienia o tym numerze na tym koncie.", "We did not find an order with this number on this account."));
     if (order.status === "cancelled") {
-      throw new Refusal("invalid_request", "To zamówienie zostało anulowane, więc nie można do niego nic dołączyć. Możemy wysłać nową prośbę.");
+      throw new Refusal(
+        "invalid_request",
+        say(
+          "To zamówienie zostało anulowane, więc nie można do niego nic dołączyć. Możemy wysłać nową prośbę.",
+          "This order was cancelled, so nothing can be added to it. We can send a new request.",
+        ),
+      );
     }
     if (order.status === "shipped" || order.status === "delivered") {
       throw new Refusal(
         "invalid_request",
-        "To zamówienie zostało już wysłane, więc nie da się dołączyć do niego nowych pozycji. Możemy wysłać osobną prośbę.",
+        say(
+          "To zamówienie zostało już wysłane, więc nie da się dołączyć do niego nowych pozycji. Możemy wysłać osobną prośbę.",
+          "This order has already been shipped, so nothing can be added to it. We can send a separate request.",
+        ),
       );
     }
     return order;
@@ -331,7 +355,10 @@ export function createTools(
         if (!device && !code && !cartridgeCode) {
           throw new Refusal(
             "invalid_request",
-            "Proszę podać model urządzenia albo kod lub rozmiar z obecnego wkładu, zszywek czy folii, aby sprawdzić, co do niego pasuje.",
+            say(
+              "Proszę podać model urządzenia albo kod lub rozmiar z obecnego wkładu, zszywek czy folii, aby sprawdzić, co do niego pasuje.",
+              "Please give the device model, or the code or size on the current cartridge, staples or pouches, so that we can check what fits.",
+            ),
           );
         }
         const printed = code ?? cartridgeCode;
@@ -431,7 +458,10 @@ export function createTools(
         if (!skus.length && !sent && !customer) {
           throw new Refusal(
             "invalid_request",
-            "Aby sprawdzić, co warto domówić, potrzebujemy adresu e-mail zarejestrowanego na koncie w Northdesk.",
+            say(
+              "Aby sprawdzić, co warto domówić, potrzebujemy adresu e-mail zarejestrowanego na koncie w Northdesk.",
+              "To check what is worth restocking, we need the e-mail address registered on the account at Northdesk.",
+            ),
           );
         }
         const basket = [
@@ -596,7 +626,7 @@ export function createTools(
       execute: traced("amendOrderRequest", ({ requestId, proof, lines, delivery: newDelivery }) => {
         if (!lines && !newDelivery) throw new Refusal("invalid_request", MESSAGES.amendmentEmpty);
         const { request, accountProven } = ownRequest(requestId, proof);
-        if (request.status !== "open") throw new Refusal("invalid_request", notOpen(request, "zmienić"));
+        if (request.status !== "open") throw new Refusal("invalid_request", notOpen(request, CHANGE));
         const address = newDelivery && normalizeDelivery(newDelivery);
         if (address && !lines && sameDelivery(address, request.delivery)) throw new Refusal("invalid_request", MESSAGES.sameDelivery);
         const amendment = {
@@ -604,7 +634,7 @@ export function createTools(
           ...(address && !sameDelivery(address, request.delivery) && { delivery: address }),
         };
         const result = orderRequests.amend(request.id, amendment, today);
-        if (!result.ok) throw new Refusal("invalid_request", notOpen(request, "zmienić"));
+        if (!result.ok) throw new Refusal("invalid_request", notOpen(request, CHANGE));
         return { request: forChat(result.request, accountProven), previousExpectedDate: request.expectedDate };
       }),
     }),
@@ -617,7 +647,7 @@ export function createTools(
       execute: traced("cancelOrderRequest", ({ requestId, proof }) => {
         const { request, accountProven } = ownRequest(requestId, proof);
         const result = orderRequests.cancel(request.id, today);
-        if (!result.ok) throw new Refusal("invalid_request", notOpen(request, "wycofać"));
+        if (!result.ok) throw new Refusal("invalid_request", notOpen(request, WITHDRAW));
         return { request: forChat(result.request, accountProven) };
       }),
     }),

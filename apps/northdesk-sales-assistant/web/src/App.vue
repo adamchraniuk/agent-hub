@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { LANGUAGES, say, spoken } from "language";
+import { chooseLanguage } from "language/browser";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import type { AppConfig, Me } from "../../shared/types.ts";
 import { api } from "./api.ts";
@@ -63,22 +65,21 @@ onUnmounted(() => topbarSize.disconnect());
 <template>
   <header ref="topbar" class="topbar app-topbar">
     <h1 class="brand"><span class="brand-mark" aria-hidden="true">N</span>Northdesk</h1>
-    <nav v-if="staff" aria-label="Sections">
+    <nav v-if="staff" :aria-label="say('Sekcje', 'Sections')">
       <button
-        lang="pl"
         :class="{ active: view === 'sales' }"
         :aria-current="view === 'sales' ? 'page' : undefined"
         @click="view = 'sales'"
       >
-        Asystent zamówień
+        {{ say("Asystent zamówień", "Order assistant") }}
       </button>
       <button
         :class="{ active: view === 'backoffice' }"
         :aria-current="view === 'backoffice' ? 'page' : undefined"
         @click="view = 'backoffice'"
       >
-        Back office
-        <span v-if="backOfficeBadge > 0" class="badge" :aria-label="`${backOfficeBadge} open`">
+        {{ say("Zaplecze", "Back office") }}
+        <span v-if="backOfficeBadge > 0" class="badge" :aria-label="say(`otwarte: ${backOfficeBadge}`, `${backOfficeBadge} open`)">
           {{ backOfficeBadge }}
         </span>
       </button>
@@ -87,24 +88,40 @@ onUnmounted(() => topbarSize.disconnect());
         :aria-current="view === 'quality' ? 'page' : undefined"
         @click="view = 'quality'"
       >
-        Quality
+        {{ say("Jakość", "Quality") }}
       </button>
       <button
         :class="{ active: view === 'scenarios' }"
         :aria-current="view === 'scenarios' ? 'page' : undefined"
         @click="view = 'scenarios'"
       >
-        Scenarios
+        {{ say("Scenariusze", "Scenarios") }}
       </button>
       <button
         :class="{ active: view === 'flow' }"
         :aria-current="view === 'flow' ? 'page' : undefined"
         @click="view = 'flow'"
       >
-        Flow
+        {{ say("Przepływ", "Flow") }}
       </button>
     </nav>
-    <a v-if="me && signedIn" class="account" :href="`${me.login}/login`">{{ me.who?.name }}</a>
+    <div class="account">
+      <div class="languages" role="group" :aria-label="say('Język', 'Language')">
+        <button
+          v-for="language in LANGUAGES"
+          :key="language"
+          type="button"
+          :class="{ active: language === spoken() }"
+          :aria-pressed="language === spoken()"
+          :aria-label="language === 'pl' ? 'Polski' : 'English'"
+          :lang="language"
+          @click="chooseLanguage(language)"
+        >
+          {{ language.toUpperCase() }}
+        </button>
+      </div>
+      <a v-if="me && signedIn" :href="`${me.login}/login`">{{ me.who?.name }}</a>
+    </div>
   </header>
 
   <p v-if="error && (view !== 'sales' || !signedIn)" class="error" role="alert">{{ error }}</p>
@@ -163,7 +180,22 @@ onUnmounted(() => topbarSize.disconnect());
 }
 
 .account {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
   margin-left: auto;
+}
+.languages {
+  display: flex;
+  gap: 0.2rem;
+}
+.languages button {
+  padding: 0.15rem 0.45rem;
+  font-size: 0.8rem;
+}
+.languages button.active {
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  font-weight: 600;
 }
 
 .app-topbar nav button.active {

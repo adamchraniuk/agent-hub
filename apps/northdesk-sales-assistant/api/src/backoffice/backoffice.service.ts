@@ -1,4 +1,5 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { say } from "language";
 import type { AgentDeps } from "../agent/tools.ts";
 import { CLOCK, type Clock } from "../core/tokens.ts";
 import type { DecisionBody, StockRequestBody } from "./schema.ts";
@@ -20,13 +21,13 @@ export class BackofficeService {
   }
 
   requestCount({ sku, reason }: StockRequestBody) {
-    if (!this.stores.inventory.get(sku)) throw new NotFoundException(`Not found: product ${sku}`);
+    if (!this.stores.inventory.get(sku)) throw new NotFoundException(say(`Nie znaleziono: produkt ${sku}`, `Not found: product ${sku}`));
     return this.stores.inventory.requestUpdate(sku, reason);
   }
 
   resolveCount(id: string, countedOnHand: number) {
     const known = this.stockRequests().some((item) => item.id === id.trim().toUpperCase());
-    if (!known) throw new NotFoundException(`Not found: stock request ${id}`);
+    if (!known) throw new NotFoundException(say(`Nie znaleziono: prośba o przeliczenie ${id}`, `Not found: stock request ${id}`));
     return this.stores.inventory.resolveRequest(id, countedOnHand);
   }
 
@@ -37,7 +38,8 @@ export class BackofficeService {
   decide(id: string, decision: DecisionBody["decision"]) {
     const result = this.stores.orderRequests.decide(id, decision, this.now());
     if (result.ok) return result.request;
-    if (result.reason === "not_found") throw new NotFoundException(`Not found: order request ${id}`);
-    throw new ConflictException(`Order request ${id.trim().toUpperCase()} has already been decided`);
+    if (result.reason === "not_found") throw new NotFoundException(say(`Nie znaleziono: prośba o zamówienie ${id}`, `Not found: order request ${id}`));
+    const number = id.trim().toUpperCase();
+    throw new ConflictException(say(`Decyzja w sprawie prośby ${number} już zapadła`, `Order request ${number} has already been decided`));
   }
 }

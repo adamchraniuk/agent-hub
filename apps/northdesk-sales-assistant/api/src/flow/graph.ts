@@ -1,4 +1,5 @@
 import type { GraphEdge, GraphGroup, GraphNode } from "agent-graph";
+import { say } from "language";
 import type { AgentTools, FlowGraph, FlowHop, FlowPreset } from "../../../shared/types.ts";
 import type { AgentDeps, ToolName } from "../agent/tools.ts";
 
@@ -391,7 +392,7 @@ export function buildFlowGraph(tools: Record<ToolName, ToolInfo>, approval: Part
     nodes: [...FIXED_NODES, ...toolNodes, ...stateNodes],
     edges: [...FIXED_EDGES, ...toolEdges],
     groups: GROUPS,
-    presets: PRESETS,
+    presets: presets(),
   };
 }
 
@@ -404,118 +405,118 @@ export function hopsThrough(...ids: string[]): FlowHop[] {
   return ids.slice(1).map((to, index) => ({ from: ids[index] as string, to }));
 }
 
-const PRESETS: FlowPreset[] = [
+const presets = (): FlowPreset[] => [
   {
     id: "staff-decision",
-    label: "Staff decide an order request",
-    description: "What happens after a customer's request reaches Back office.",
+    label: say("Obsługa rozpatruje prośbę o zamówienie", "Staff decide an order request"),
+    description: say("Co się dzieje, gdy prośba klienta trafi do zaplecza.", "What happens after a customer's request reaches Back office."),
     steps: [
       {
-        title: "Staff open Back office",
-        detail: "The list of open requests comes from the same SQLite store (.local/backoffice.sqlite) the chat's requestOrder writes to.",
+        title: say("Obsługa otwiera zaplecze", "Staff open Back office"),
+        detail: say("Lista otwartych próśb pochodzi z tej samej bazy SQLite (.local/backoffice.sqlite), do której zapisuje requestOrder z czatu.", "The list of open requests comes from the same SQLite store (.local/backoffice.sqlite) the chat's requestOrder writes to."),
         hops: hopsThrough("backofficeUi", "backofficeRoutes", "orderRequests"),
       },
       {
-        title: "Staff accept or reject",
-        detail: "POST /api/order-requests/:id/decide. A decided request can no longer be amended or withdrawn in the chat.",
+        title: say("Obsługa przyjmuje lub odrzuca", "Staff accept or reject"),
+        detail: say("POST /api/order-requests/:id/decide. Rozpatrzonej prośby nie można już zmienić ani wycofać w czacie.", "POST /api/order-requests/:id/decide. A decided request can no longer be amended or withdrawn in the chat."),
         hops: hopsThrough("backofficeUi", "backofficeRoutes", "orderRequests"),
       },
       {
-        title: "The chat sees the decision",
-        detail: "Next time the customer asks, getRecentOrders lists only open requests, and amendOrderRequest refuses a decided one.",
+        title: say("Czat widzi decyzję", "The chat sees the decision"),
+        detail: say("Gdy klient znów zapyta, getRecentOrders poda tylko otwarte prośby, a amendOrderRequest odmówi zmiany rozpatrzonej.", "Next time the customer asks, getRecentOrders lists only open requests, and amendOrderRequest refuses a decided one."),
         hops: [...hopsThrough("agentLoop", "getRecentOrders", "orderRequests")],
       },
     ],
   },
   {
     id: "new-customer-request",
-    label: "Order without an account",
-    description: "Someone with no Northdesk account sends an order request from the chat.",
+    label: say("Zamówienie bez konta", "Order without an account"),
+    description: say("Osoba bez konta w Northdesk wysyła z czatu prośbę o zamówienie.", "Someone with no Northdesk account sends an order request from the chat."),
     steps: [
       {
-        title: "The assistant looks for an account",
-        detail: "identifyCustomer with the company, tax id and e-mail the customer gave finds none.",
+        title: say("Asystent szuka konta", "The assistant looks for an account"),
+        detail: say("identifyCustomer z podaną firmą, NIP-em i adresem e-mail nic nie znajduje.", "identifyCustomer with the company, tax id and e-mail the customer gave finds none."),
         hops: hopsThrough("agentLoop", "identifyCustomer", "customers"),
       },
       {
-        title: "The customer confirms the request",
-        detail: "requestOrder with newCustomer and the customer's e-mail as proof. An account with that tax id or e-mail is refused with account_exists, and the assistant asks whether that company is theirs.",
+        title: say("Klient potwierdza prośbę", "The customer confirms the request"),
+        detail: say("requestOrder z newCustomer i adresem e-mail klienta jako dowodem. Gdy konto z tym NIP-em lub adresem już jest, narzędzie odmawia z kodem account_exists, a asystent pyta, czy to firma klienta.", "requestOrder with newCustomer and the customer's e-mail as proof. An account with that tax id or e-mail is refused with account_exists, and the assistant asks whether that company is theirs."),
         hops: hopsThrough("customer", "salesUi", "chatRoute", "agentLoop", "requestOrder"),
       },
       {
-        title: "The account and the request are saved",
-        detail: "The lines are checked first, then a new CUS-#### account is created and the request is marked new_customer. The NIP is optional: without one the account has no tax id and its requests are marked receipt, so staff issue a receipt instead of a VAT invoice. Both are stored in SQLite and survive a restart.",
+        title: say("Konto i prośba są zapisane", "The account and the request are saved"),
+        detail: say("Najpierw sprawdzane są pozycje, potem powstaje nowe konto CUS-####, a prośba dostaje oznaczenie new_customer. NIP jest opcjonalny: bez niego prośby z tego konta mają oznaczenie receipt, więc obsługa wystawia paragon zamiast faktury VAT. Oba zapisy są w SQLite i przetrwają restart.", "The lines are checked first, then a new CUS-#### account is created and the request is marked new_customer. The NIP is optional: without one the account has no tax id and its requests are marked receipt, so staff issue a receipt instead of a VAT invoice. Both are stored in SQLite and survive a restart."),
         hops: [...hopsThrough("requestOrder", "customers"), ...hopsThrough("requestOrder", "orderRequests")],
       },
       {
-        title: "Staff decide in Back office",
-        detail: "Staff see the contact and how the sender was tied to the account, and accept or reject the request as any other.",
+        title: say("Obsługa decyduje na zapleczu", "Staff decide in Back office"),
+        detail: say("Obsługa widzi kontakt i sposób powiązania nadawcy z kontem, a prośbę przyjmuje lub odrzuca jak każdą inną.", "Staff see the contact and how the sender was tied to the account, and accept or reject the request as any other."),
         hops: hopsThrough("backofficeUi", "backofficeRoutes", "orderRequests"),
       },
     ],
   },
   {
     id: "quality-evaluation",
-    label: "Evaluate a conversation",
-    description: "A reviewer runs the Golden Rules judge on a saved chat.",
+    label: say("Ocena rozmowy", "Evaluate a conversation"),
+    description: say("Osoba oceniająca uruchamia sędziego złotych reguł na zapisanym czacie.", "A reviewer runs the Golden Rules judge on a saved chat."),
     steps: [
       {
-        title: "The chat was saved",
-        detail: "After each completed answer, ChatService stores the whole chat with its tool calls as CH-<chat id>.",
+        title: say("Czat został zapisany", "The chat was saved"),
+        detail: say("Po każdej gotowej odpowiedzi ChatService zapisuje cały czat z wywołaniami narzędzi jako CH-<id czatu>.", "After each completed answer, ChatService stores the whole chat with its tool calls as CH-<chat id>."),
         hops: hopsThrough("chatRoute", "qualityDb"),
       },
       {
-        title: "Reviewer asks for an evaluation",
-        detail: "POST /api/quality/conversations/:id/evaluate reads the transcript and the active rules.",
+        title: say("Osoba oceniająca prosi o ocenę", "Reviewer asks for an evaluation"),
+        detail: say("POST /api/quality/conversations/:id/evaluate czyta zapis rozmowy i aktywne reguły.", "POST /api/quality/conversations/:id/evaluate reads the transcript and the active rules."),
         hops: [...hopsThrough("qualityUi", "qualityRoutes", "qualityDb")],
       },
       {
-        title: "The judge answers rule by rule",
-        detail: "Each applicable rule is one question to Jev or the generative judge, with the transcript and tool results.",
+        title: say("Sędzia odpowiada reguła po regule", "The judge answers rule by rule"),
+        detail: say("Każda pasująca reguła to jedno pytanie do Jeva albo sędziego generatywnego, razem z zapisem rozmowy i wynikami narzędzi.", "Each applicable rule is one question to Jev or the generative judge, with the transcript and tool results."),
         hops: hopsThrough("qualityRoutes", "evaluator", "ruleJudge"),
       },
       {
-        title: "Verdicts are saved and shown",
-        detail: "Score = kept / (kept + broken); uncertain and not_applicable do not count.",
+        title: say("Werdykty są zapisane i widoczne", "Verdicts are saved and shown"),
+        detail: say("Wynik = kept / (kept + broken); uncertain i not_applicable się nie liczą.", "Score = kept / (kept + broken); uncertain and not_applicable do not count."),
         hops: hopsThrough("evaluator", "qualityRoutes", "qualityDb", "qualityRoutes", "qualityUi"),
       },
     ],
   },
   {
     id: "rule-suggestions",
-    label: "Suggest Golden Rules",
-    description: "Drafts from the conversations a reviewer marked good or bad.",
+    label: say("Podpowiadanie złotych reguł", "Suggest Golden Rules"),
+    description: say("Szkice z rozmów oznaczonych jako dobre lub złe.", "Drafts from the conversations a reviewer marked good or bad."),
     steps: [
       {
-        title: "Reviewer asks for suggestions",
-        detail: "Only conversations with a Good or Bad mark are sent.",
+        title: say("Osoba oceniająca prosi o podpowiedzi", "Reviewer asks for suggestions"),
+        detail: say("Wysyłane są tylko rozmowy z oznaczeniem Dobra lub Zła.", "Only conversations with a Good or Bad mark are sent."),
         hops: hopsThrough("qualityUi", "qualityRoutes", "qualityDb"),
       },
       {
-        title: "The chat model drafts rules",
-        detail: "The drafts are saved as draft rules; the judge uses a rule only after a reviewer activates it.",
+        title: say("Model czatu pisze szkice reguł", "The chat model drafts rules"),
+        detail: say("Szkice zapisują się jako reguły robocze; sędzia używa reguły dopiero po jej włączeniu.", "The drafts are saved as draft rules; the judge uses a rule only after a reviewer activates it."),
         hops: hopsThrough("qualityRoutes", "chatModel", "qualityRoutes", "qualityDb"),
       },
     ],
   },
   {
     id: "scenario-run",
-    label: "Run a scenario with the model",
-    description: "Replays a scripted customer through the real agent on a separate world.",
+    label: say("Uruchomienie scenariusza z modelem", "Run a scenario with the model"),
+    description: say("Odtwarza zapisanego klienta na prawdziwym agencie, w osobnym środowisku.", "Replays a scripted customer through the real agent on a separate world."),
     steps: [
       {
-        title: "Tester runs a scenario",
-        detail: "POST /api/scenarios/:id/run with mode model. Tools mode skips the model and checks the expected tool calls only.",
+        title: say("Tester uruchamia scenariusz", "Tester runs a scenario"),
+        detail: say("POST /api/scenarios/:id/run w trybie model. Tryb tools pomija model i sprawdza tylko oczekiwane wywołania narzędzi.", "POST /api/scenarios/:id/run with mode model. Tools mode skips the model and checks the expected tool calls only."),
         hops: hopsThrough("scenariosUi", "scenariosRoutes", "scenariosDb", "scenariosRoutes", "scenarioRunner"),
       },
       {
-        title: "The scenario's customer turns go to runAgent",
-        detail: "Same instructions, tools and approval as the chat, but on a world seeded for the scenario, so the live stock and requests are untouched.",
+        title: say("Wiadomości klienta ze scenariusza trafiają do runAgent", "The scenario's customer turns go to runAgent"),
+        detail: say("Te same instrukcje, narzędzia i potwierdzenia co w czacie, ale w środowisku przygotowanym dla scenariusza, więc prawdziwe stany i prośby pozostają nietknięte.", "Same instructions, tools and approval as the chat, but on a world seeded for the scenario, so the live stock and requests are untouched."),
         hops: hopsThrough("scenarioRunner", "agentLoop", "chatModel", "agentLoop", "checkAvailability", "inventory"),
       },
       {
-        title: "Checks and the run are saved",
-        detail: "Expected tool calls and conversation checks give pass or fail; the last ten runs per mode are kept.",
+        title: say("Testy i przebieg są zapisane", "Checks and the run are saved"),
+        detail: say("Oczekiwane wywołania narzędzi i testy rozmowy dają wynik pozytywny lub negatywny; zostaje dziesięć ostatnich przebiegów w każdym trybie.", "Expected tool calls and conversation checks give pass or fail; the last ten runs per mode are kept."),
         hops: hopsThrough("agentLoop", "scenarioRunner", "scenariosRoutes", "scenariosDb", "scenariosRoutes", "scenariosUi"),
       },
     ],

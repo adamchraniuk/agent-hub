@@ -1,10 +1,13 @@
 import type { LanguageModel, ModelMessage, ToolApprovalResponse } from "ai";
+import { type Both, inSpoken } from "language";
+import { inLanguage } from "language/server";
 import type { ConversationTurn } from "../../../shared/types.ts";
 import { runAgent } from "../agent/agent.ts";
 import { NO_LOOKUP } from "../agent/noLookup.ts";
 import type { AgentDeps } from "../agent/tools.ts";
 import type { CartridgeHint } from "../backoffice/compatibility.ts";
 import { DECLINED_TOOL_ERROR, stoppedToolError } from "../quality/convert.ts";
+import { customerLanguage } from "./text.ts";
 import type { ScenarioTurn } from "./types.ts";
 
 export type Drive = { transcript: ConversationTurn[]; notes: string[]; messages: ModelMessage[] };
@@ -69,21 +72,30 @@ export function transcriptFromMessages(messages: ModelMessage[]): ConversationTu
   return turns;
 }
 
-/**
- * Plays the customer's turns against the assistant the way the chat panel does: a message starts a run;
- * when the run stops at the order-request approval, the turn's `approval` answers it and the run continues.
- */
-export async function driveScenario(options: {
+type DriveOptions = {
   model: LanguageModel;
   turns: ScenarioTurn[];
   deps: AgentDeps;
   today: Date;
   /** Replaces the model's own cartridge hint, so a scenario's unknown printer gets a repeatable answer. */
   cartridgeHint?: CartridgeHint;
-}): Promise<Drive> {
+};
+
+/** Refusals the assistant hears follow the customer of the scenario, not the staff member who runs it, so runs stay comparable. */
+export async function driveScenario(options: DriveOptions): Promise<Drive> {
+  const language = customerLanguage(options.turns.map((turn) => turn.text).join("\n")) ?? "pl";
+  const { notes, ...played } = await inLanguage(language, () => drive(options));
+  return { ...played, notes: notes.map(inSpoken) };
+}
+
+/**
+ * Plays the customer's turns against the assistant the way the chat panel does: a message starts a run;
+ * when the run stops at the order-request approval, the turn's `approval` answers it and the run continues.
+ */
+async function drive(options: DriveOptions): Promise<Omit<Drive, "notes"> & { notes: Both[] }> {
   const { model, turns, deps, today, cartridgeHint } = options;
   const messages: ModelMessage[] = [];
-  const notes: string[] = [];
+  const notes: Both[] = [];
   let pending: string[] = [];
 
   const respond = (approved: boolean) => {
@@ -122,10 +134,17 @@ export async function driveScenario(options: {
     let answered = false;
     if (pending.length > 0) {
       if (turn.approval) {
-        notes.push(`The assistant asked for approval before message ${index + 1}; that message's ${turn.approval === "approve" ? "approval" : "decline"} answered it first.`);
+        const approved = turn.approval === "approve";
+        notes.push({
+          pl: `Asystent poprosił o potwierdzenie przed wiadomością ${index + 1}; najpierw odpowiedziała na to ${approved ? "zgoda" : "odmowa"} z tej wiadomości.`,
+          en: `The assistant asked for approval before message ${index + 1}; that message's ${approved ? "approval" : "decline"} answered it first.`,
+        });
         answered = true;
       } else {
-        notes.push(`Before message ${index + 1} the assistant was still waiting for an approval the scenario does not give; it was declined.`);
+        notes.push({
+          pl: `Przed wiadomością ${index + 1} asystent wciąż czekał na zgodę, której scenariusz nie daje; zapisano odmowę.`,
+          en: `Before message ${index + 1} the assistant was still waiting for an approval the scenario does not give; it was declined.`,
+        });
       }
       respond(turn.approval === "approve");
       await run();
@@ -134,13 +153,22 @@ export async function driveScenario(options: {
     await run();
     if (turn.approval && !answered) {
       if (pending.length === 0) {
-        notes.push(`Message ${index + 1} ${turn.approval === "approve" ? "approves" : "declines"} an order request, but the assistant did not ask for one.`);
+        const approves = turn.approval === "approve";
+        notes.push({
+          pl: `Wiadomość ${index + 1} ${approves ? "potwierdza" : "odrzuca"} prośbę o zamówienie, ale asystent o to nie pytał.`,
+          en: `Message ${index + 1} ${approves ? "approves" : "declines"} an order request, but the assistant did not ask for one.`,
+        });
       } else {
         respond(turn.approval === "approve");
         await run();
       }
     }
   }
-  if (pending.length > 0) notes.push("The conversation ended with an order request still waiting for the customer's approval.");
+  if (pending.length > 0) {
+    notes.push({
+      pl: "Rozmowa skończyła się, gdy prośba o zamówienie wciąż czekała na potwierdzenie klienta.",
+      en: "The conversation ended with an order request still waiting for the customer's approval.",
+    });
+  }
   return { transcript: transcriptFromMessages(messages), notes, messages };
 }

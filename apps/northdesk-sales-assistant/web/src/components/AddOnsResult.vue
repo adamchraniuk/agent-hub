@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { say } from "language";
 import { computed } from "vue";
 import type { AddOnSuggestion, AgentTools } from "../../../shared/types.ts";
 import { fitsLabel } from "./customer/deviceWords.ts";
-import { datePl, percent, plural, quantityPl, unitLabelPl, zl } from "../format.ts";
+import { plural } from "../format.ts";
+import { date, money, percent, productName, quantity, unitLabel } from "../localFormat.ts";
 
 const props = defineProps<{ result: AgentTools["suggestAddOns"]["output"] }>();
 
@@ -15,14 +17,13 @@ const heading = computed(() => {
   const reorderOnly =
     props.result.basket.length === 0 &&
     props.result.suggestions.every((suggestion) => suggestion.reason === "reorder_due");
-  if (reorderOnly) return "Czas uzupełnić:";
-  return props.result.context === "after_order" ? "Do tego zamówienia mogą się przydać:" : "Często kupowane razem:";
+  if (reorderOnly) return say("Czas uzupełnić:", "Time to restock:");
+  return props.result.context === "after_order" ? say("Do tego zamówienia mogą się przydać:", "May be useful with this order:") : say("Często kupowane razem:", "Often bought together:");
 });
 
 function anchor(sku: string | undefined): string {
   const item = props.result.basket.find((entry) => entry.sku === sku);
-  const name = item?.namePl || item?.name;
-  return name ? `„${name}”` : "tym produktem";
+  return item ? say(`„${productName(item)}”`, `“${productName(item)}”`) : say("tym produktem", "this product");
 }
 
 function share(suggestion: AddOnSuggestion): number | undefined {
@@ -33,8 +34,8 @@ function share(suggestion: AddOnSuggestion): number | undefined {
 
 function generalReason(suggestion: AddOnSuggestion): string {
   const value = share(suggestion);
-  if (value !== undefined) return `w ${percent(value)} zamówień z ${anchor(suggestion.anchorSku)}`;
-  return suggestion.anchorSku ? `często kupowane razem z ${anchor(suggestion.anchorSku)}` : "często kupowane razem";
+  if (value !== undefined) return say(`w ${percent(value)} zamówień z ${anchor(suggestion.anchorSku)}`, `in ${percent(value)} of orders with ${anchor(suggestion.anchorSku)}`);
+  return suggestion.anchorSku ? say(`często kupowane razem z ${anchor(suggestion.anchorSku)}`, `often bought together with ${anchor(suggestion.anchorSku)}`) : say("często kupowane razem", "often bought together");
 }
 
 // Compared as a string so this compiles both before and after `fits_device` joins AddOnReason.
@@ -51,22 +52,22 @@ function reason(suggestion: AddOnSuggestion): string {
   const { lastBoughtAt, usualIntervalDays, customerBoughtTogether: times } = suggestion;
   if (fitsDevice(suggestion)) {
     const device = props.result.basket.find((entry) => entry.sku === suggestion.anchorSku);
-    const name = device?.namePl || device?.name;
-    return name ? `pasuje do: ${name}` : "pasuje do wybranego urządzenia";
+    const name = device && productName(device);
+    return name ? say(`pasuje do: ${name}`, `fits: ${name}`) : say("pasuje do wybranego urządzenia", "fits the chosen device");
   }
   if (!personal.value) return generalReason(suggestion);
   switch (suggestion.reason) {
     case "customer_habit":
       return times
-        ? `zamawiali Państwo razem z ${anchor(suggestion.anchorSku)} ${times} ${plural(times, "raz", "razy", "razy")}`
-        : `zamawiali Państwo razem z ${anchor(suggestion.anchorSku)}`;
+        ? say(`zamawiali Państwo razem z ${anchor(suggestion.anchorSku)} ${times} ${plural(times, "raz", "razy", "razy")}`, `you ordered it with ${anchor(suggestion.anchorSku)} ${times} ${plural(times, "time", "times", "times")}`)
+        : say(`zamawiali Państwo razem z ${anchor(suggestion.anchorSku)}`, `you ordered it with ${anchor(suggestion.anchorSku)}`);
     case "reorder_due": {
       const parts: string[] = [];
-      if (lastBoughtAt) parts.push(`ostatnio kupione ${datePl(lastBoughtAt)}`);
+      if (lastBoughtAt) parts.push(say(`ostatnio kupione ${date(lastBoughtAt)}`, `last bought ${date(lastBoughtAt)}`));
       if (usualIntervalDays) {
-        parts.push(`zwykle co ok. ${usualIntervalDays} ${plural(usualIntervalDays, "dzień", "dni", "dni")}`);
+        parts.push(say(`zwykle co ok. ${usualIntervalDays} ${plural(usualIntervalDays, "dzień", "dni", "dni")}`, `usually every ${usualIntervalDays} ${plural(usualIntervalDays, "day", "days", "days")} or so`));
       }
-      return parts.length > 0 ? parts.join(", ") : "kupowane przez Państwa regularnie";
+      return parts.length > 0 ? parts.join(", ") : say("kupowane przez Państwa regularnie", "you buy it regularly");
     }
     default:
       return generalReason(suggestion);
@@ -75,29 +76,29 @@ function reason(suggestion: AddOnSuggestion): string {
 </script>
 
 <template>
-  <section v-if="result.suggestions.length > 0" class="add-ons" lang="pl">
+  <section v-if="result.suggestions.length > 0" class="add-ons">
     <p class="lead">{{ heading }}</p>
     <ul class="list">
       <li v-for="suggestion in result.suggestions" :key="suggestion.product.sku">
         <div class="top">
           <span class="name">
-            {{ suggestion.product.namePl || suggestion.product.name }}
+            {{ productName(suggestion.product) }}
             <span v-if="suggestion.product.cartridgeCode" class="code">{{ suggestion.product.cartridgeCode }}</span>
             <span v-else-if="!fitsDevice(suggestion) && fitsLabel(suggestion.product)" class="code">{{ fitsLabel(suggestion.product) }}</span>
           </span>
           <span class="price">
-            <strong>{{ zl(suggestion.product.unitPrice) }}</strong>
-            <span class="per"> netto / {{ unitLabelPl(suggestion.product) }}</span>
+            <strong>{{ money(suggestion.product.unitPrice) }}</strong>
+            <span class="per"> {{ say(`netto / ${unitLabel(suggestion.product)}`, `net / ${unitLabel(suggestion.product)}`) }}</span>
           </span>
         </div>
         <p class="meta">
           <span v-if="shipDate(suggestion)" class="avail later">
-            do wysłania {{ datePl(shipDate(suggestion)!) }}
+            {{ say(`do wysłania ${date(shipDate(suggestion)!)}`, `ships ${date(shipDate(suggestion)!)}`) }}
           </span>
           <span v-else-if="suggestion.product.available > 0" class="avail">
-            dostępne: {{ quantityPl(suggestion.product.available, suggestion.product) }}
+            {{ say(`dostępne: ${quantity(suggestion.product.available, suggestion.product)}`, `available: ${quantity(suggestion.product.available, suggestion.product)}`) }}
           </span>
-          <span v-else class="avail none">brak w magazynie</span>
+          <span v-else class="avail none">{{ say("brak w magazynie", "out of stock") }}</span>
           <span class="why">{{ reason(suggestion) }}</span>
         </p>
       </li>

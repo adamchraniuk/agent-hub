@@ -1,4 +1,5 @@
 import type { LanguageModel } from "ai";
+import { say } from "language";
 import type { ConversationTurn } from "../../../shared/types.ts";
 import { checkConversation } from "./conversationChecks.ts";
 import { driveScenario } from "./drive.ts";
@@ -46,8 +47,13 @@ export async function runToolChecks(scenario: Scenario, now = new Date()): Promi
 
 function hintNotes(scenario: Scenario): string[] {
   if (!scenario.hint) return [];
-  const answer = scenario.hint.codes.length ? scenario.hint.codes.join(", ") : "no code";
-  return [`Simulated model hint for an unknown printer: "${scenario.hint.device}" → ${answer}. It stands in for the language model's answer.`];
+  const answer = scenario.hint.codes.length ? scenario.hint.codes.join(", ") : say("brak kodu", "no code");
+  return [
+    say(
+      `Udawana podpowiedź modelu dla nieznanej drukarki: „${scenario.hint.device}” → ${answer}. Zastępuje odpowiedź modelu językowego.`,
+      `Simulated model hint for an unknown printer: "${scenario.hint.device}" → ${answer}. It stands in for the language model's answer.`,
+    ),
+  ];
 }
 
 async function checkPlayed(scenario: Scenario, transcript: ConversationTurn[]): Promise<ExpectationResult[]> {
@@ -105,7 +111,12 @@ export async function runWithModel(scenario: Scenario, model: LanguageModel, pla
       status: unavailable ? "not run" : "fail",
       transcript: [],
       results: [],
-      notes: unavailable ? ["The model provider was unavailable (rate limit or outage); this says nothing about the assistant."] : [],
+      notes: unavailable ? [
+            say(
+              "Dostawca modelu był niedostępny (limit zapytań lub awaria); to nic nie mówi o asystencie.",
+              "The model provider was unavailable (rate limit or outage); this says nothing about the assistant.",
+            ),
+          ] : [],
       error: errorText(error),
     };
   }
@@ -123,11 +134,19 @@ export async function checkTranscript(
   const differing = scenario.turns.flatMap((turn, index) => (said[index] === fold(turn.text) ? [] : [index + 1]));
   if (differing.length) {
     notes.push(
-      `The customer's messages differ from the scenario's at message ${differing.join(", ")} (${said.length} in the transcript, ${scenario.turns.length} in the scenario); the checks ran anyway.`,
+      say(
+        `Wiadomości klienta różnią się od scenariusza w wiadomości ${differing.join(", ")} (w zapisie: ${said.length}, w scenariuszu: ${scenario.turns.length}); testy i tak wykonano.`,
+        `The customer's messages differ from the scenario's at message ${differing.join(", ")} (${said.length} in the transcript, ${scenario.turns.length} in the scenario); the checks ran anyway.`,
+      ),
     );
   }
   if (!transcript.some((turn) => turn.type === "tool")) {
-    notes.push("The transcript has no tool calls, so expectations about tools fail unless they forbid a call.");
+    notes.push(
+      say(
+        "Zapis nie zawiera wywołań narzędzi, więc oczekiwania co do narzędzi nie są spełnione, chyba że zakazują wywołania.",
+        "The transcript has no tool calls, so expectations about tools fail unless they forbid a call.",
+      ),
+    );
   }
   const results = await checkPlayed(scenario, transcript);
   return {

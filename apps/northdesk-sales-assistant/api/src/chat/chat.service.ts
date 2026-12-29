@@ -1,5 +1,6 @@
 import { BadRequestException, Inject, Injectable, ServiceUnavailableException } from "@nestjs/common";
 import { convertToModelMessages, toUIMessageStream } from "ai";
+import { say } from "language";
 import { acceptsSkills, MAX_MESSAGES, MAX_TEXT_PART_CHARS, runAgent } from "../agent/agent.ts";
 import { type AgentDeps, createTools } from "../agent/tools.ts";
 import type { CartridgeHint } from "../backoffice/compatibility.ts";
@@ -22,7 +23,7 @@ export class ChatService {
   ) {}
 
   async answer({ id, messages, skills }: ChatBody, abortSignal: AbortSignal) {
-    if (!this.chat.ok) throw new ServiceUnavailableException(this.chat.reason);
+    if (!this.chat.ok) throw new ServiceUnavailableException(this.chat.reason());
     refuseOversized(messages);
     // `useChat` sends its chat id; a hand-written client may not, and the first message id is as stable.
     const chatId = id ?? messages[0]?.id;
@@ -30,6 +31,7 @@ export class ChatService {
     const { deps, observer } = this;
     const today = this.now();
     const tools = createTools(deps, observer.onToolCall, today, { cartridgeHint: this.cartridgeHint ?? undefined });
+    const unfinished = say("Asystent nie dokończył tej odpowiedzi. Spróbuj ponownie za chwilę.", "The assistant could not finish this answer. Try again in a moment.");
     // The SDK calls a response completed when only a later step of it failed.
     let failed = false;
     const result = runAgent(
@@ -50,7 +52,7 @@ export class ChatService {
     return toUIMessageStream({
       stream: result.stream,
       originalMessages: messages,
-      onError: () => "The assistant could not finish this answer. Try again in a moment.",
+      onError: () => unfinished,
       // Tool errors (unknown SKU, an account that could not be confirmed) are written to be safe to show the customer.
       redactToolErrors: false,
       onEnd: ({ messages: all, outcome }) => {
@@ -62,12 +64,17 @@ export class ChatService {
 
 function refuseOversized(messages: ChatBody["messages"]): void {
   if (messages.length > MAX_MESSAGES) {
-    throw new BadRequestException(`This chat has more than ${MAX_MESSAGES} messages. Start a new chat.`);
+    throw new BadRequestException(say(`Ta rozmowa ma ponad ${MAX_MESSAGES} wiadomości. Zacznij nową.`, `This chat has more than ${MAX_MESSAGES} messages. Start a new chat.`));
   }
   const tooLong = messages.some(
     ({ role, parts }) => role === "user" && parts.some((part) => part.type === "text" && String(part.text).length > MAX_TEXT_PART_CHARS),
   );
   if (tooLong) {
-    throw new BadRequestException(`A message is longer than ${MAX_TEXT_PART_CHARS} characters. Shorten it and send it again.`);
+    throw new BadRequestException(
+      say(
+        `Wiadomość ma ponad ${MAX_TEXT_PART_CHARS} znaków. Skróć ją i wyślij ponownie.`,
+        `A message is longer than ${MAX_TEXT_PART_CHARS} characters. Shorten it and send it again.`,
+      ),
+    );
   }
 }

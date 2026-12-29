@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import type { OrderSummaryData, SummaryLine } from "../../salesChat.ts";
+import { say } from "language";
+import { lineName, type OrderSummaryData, type SummaryLine } from "../../salesChat.ts";
 import { computed } from "vue";
-import { datePl, piecesLine, quantityPl, vat, zl } from "../../format.ts";
+import { vat } from "../../format.ts";
+import { date, money, piecesLine, quantity } from "../../localFormat.ts";
 
 const props = defineProps<{ summary: OrderSummaryData }>();
 
@@ -12,44 +14,44 @@ const tax = computed(() =>
 );
 
 function count(value: number, line: SummaryLine) {
-  return line.unit || line.unitPl ? quantityPl(value, line) : String(value);
+  return line.unit || line.unitPl ? quantity(value, line) : String(value);
 }
 
 function toOrderText(line: SummaryLine) {
   const amount = count(line.toOrder ?? 0, line);
-  if (line.toOrderSource === "planned_restock") return `${amount} z dostawy w drodze`;
-  if (line.toOrderSource === "supplier_order") return `${amount} do zamówienia u dostawcy`;
-  return `${amount} do zamówienia`;
+  if (line.toOrderSource === "planned_restock") return say(`${amount} z dostawy w drodze`, `${amount} from a delivery on its way`);
+  if (line.toOrderSource === "supplier_order") return say(`${amount} do zamówienia u dostawcy`, `${amount} to order from the supplier`);
+  return say(`${amount} do zamówienia`, `${amount} to order`);
 }
 </script>
 
 <template>
   <div class="order-summary">
     <p v-if="summary.customer" class="account">
-      Konto: <strong>{{ summary.customer.company }}</strong>, {{ summary.customer.city }}
+      {{ say("Konto:", "Account:") }} <strong>{{ summary.customer.company }}</strong>, {{ summary.customer.city }}
     </p>
-    <p v-if="summary.relatedOrderId" class="related">Dosłanie do zamówienia {{ summary.relatedOrderId }}</p>
+    <p v-if="summary.relatedOrderId" class="related">{{ say(`Dosłanie do zamówienia ${summary.relatedOrderId}`, `To ship with order ${summary.relatedOrderId}`) }}</p>
     <ul class="lines">
       <li v-for="line in summary.lines" :key="line.sku">
         <div class="name">
-          <span class="pl">{{ line.name }}</span>
+          <span class="pl">{{ lineName(line) }}</span>
         </div>
         <div class="money">
           <span class="qty">
             {{ count(line.quantity, line) }}
-            <template v-if="line.unitPrice !== undefined"> × {{ zl(line.unitPrice) }}</template>
+            <template v-if="line.unitPrice !== undefined"> × {{ money(line.unitPrice) }}</template>
           </span>
           <strong v-if="line.unitPrice !== undefined" class="sum">
-            {{ zl(line.quantity * line.unitPrice) }}
+            {{ money(line.quantity * line.unitPrice) }}
           </strong>
-          <span v-else class="unknown">cena do potwierdzenia</span>
+          <span v-else class="unknown">{{ say("cena do potwierdzenia", "price to be confirmed") }}</span>
         </div>
         <p v-if="piecesLine(line.quantity, line)" class="pieces">{{ piecesLine(line.quantity, line) }}</p>
         <div v-if="line.addedAt || (line.fromStock !== undefined && line.toOrder !== undefined)" class="split">
-          <span v-if="line.addedAt" class="tag added">dopisane</span>
+          <span v-if="line.addedAt" class="tag added">{{ say("dopisane", "added") }}</span>
           <template v-if="line.fromStock !== undefined && line.toOrder !== undefined">
             <span v-if="line.fromStock > 0" class="tag from-stock">
-              {{ line.toOrder === 0 ? "całość od ręki" : `${count(line.fromStock, line)} od ręki` }}
+              {{ line.toOrder === 0 ? say("całość od ręki", "all in stock") : say(`${count(line.fromStock, line)} od ręki`, `${count(line.fromStock, line)} in stock`) }}
             </span>
             <span v-if="line.toOrder > 0" class="tag to-order">
               {{ toOrderText(line) }}
@@ -59,25 +61,25 @@ function toOrderText(line: SummaryLine) {
       </li>
     </ul>
     <dl class="totals">
-      <dt>Razem netto</dt>
-      <dd class="total">{{ summary.total !== undefined ? zl(summary.total) : "do potwierdzenia" }}</dd>
+      <dt>{{ say("Razem netto", "Total net") }}</dt>
+      <dd class="total">{{ summary.total !== undefined ? money(summary.total) : say("do potwierdzenia", "to be confirmed") }}</dd>
       <template v-if="tax">
         <dt>VAT {{ tax.percent }}</dt>
-        <dd>{{ zl(tax.amount) }}</dd>
-        <dt>Razem brutto</dt>
-        <dd class="gross-total">{{ zl(summary.totalGross!) }}</dd>
+        <dd>{{ money(tax.amount) }}</dd>
+        <dt>{{ say("Razem brutto", "Total gross") }}</dt>
+        <dd class="gross-total">{{ money(summary.totalGross!) }}</dd>
       </template>
-      <dt>Do wysłania</dt>
+      <dt>{{ say("Do wysłania", "Ships") }}</dt>
       <dd>
         <template v-if="summary.shipDate">
-          {{ datePl(summary.shipDate) }}<template v-if="summary.allFromStock"> · wszystko od ręki</template>
+          {{ date(summary.shipDate) }}<template v-if="summary.allFromStock"> {{ say("· wszystko od ręki", "· all in stock") }}</template>
         </template>
-        <template v-else-if="summary.allFromStock">od ręki</template>
-        <template v-else>termin do potwierdzenia</template>
+        <template v-else-if="summary.allFromStock">{{ say("od ręki", "in stock now") }}</template>
+        <template v-else>{{ say("termin do potwierdzenia", "date to be confirmed") }}</template>
       </dd>
       <template v-if="summary.deliveryDate">
-        <dt>Dostawa ok.</dt>
-        <dd>{{ datePl(summary.deliveryDate) }}</dd>
+        <dt>{{ say("Dostawa ok.", "Delivery about") }}</dt>
+        <dd>{{ date(summary.deliveryDate) }}</dd>
       </template>
     </dl>
   </div>

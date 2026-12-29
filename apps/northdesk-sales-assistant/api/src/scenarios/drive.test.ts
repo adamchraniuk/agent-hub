@@ -1,4 +1,5 @@
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
+import { englishTest as test } from "../testing/english.ts";
 import { driveScenario, transcriptFromMessages } from "./drive.ts";
 import { runWithModel, providerUnavailable } from "./run.ts";
 import { callsTool, callsTools, says, scriptedModel } from "./scriptedModel.ts";

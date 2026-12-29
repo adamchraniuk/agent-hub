@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { say } from "language";
 import type { AgentTools } from "../../../../shared/types.ts";
 import { plural } from "../../format.ts";
 import ProductLine from "./ProductLine.vue";
@@ -9,15 +10,15 @@ defineProps<{ result: AgentTools["findProducts"]["output"]; query?: string }>();
 
 <template>
   <ResultCard
-    :title="query ? `Produkty: „${query}”` : 'Znalezione produkty'"
+    :title="query ? say(`Produkty: „${query}”`, `Products: “${query}”`) : say('Znalezione produkty', 'Products found')"
     :label="
       result.matches.length > 0
-        ? `${result.matches.length} ${plural(result.matches.length, 'produkt', 'produkty', 'produktów')}`
+        ? `${result.matches.length} ${say(plural(result.matches.length, 'produkt', 'produkty', 'produktów'), plural(result.matches.length, 'product', 'products', 'products'))}`
         : undefined
     "
   >
     <p v-if="result.matches.length === 0" class="none">
-      Brak pasujących produktów w ofercie.
+      {{ say("Brak pasujących produktów w ofercie.", "No matching products in the offer.") }}
     </p>
     <ul v-else class="products">
       <li v-for="item in result.matches" :key="item.sku">

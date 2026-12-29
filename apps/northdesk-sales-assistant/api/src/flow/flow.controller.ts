@@ -1,5 +1,6 @@
 import { Controller, Get, Inject, NotFoundException, Param } from "@nestjs/common";
 import { Access } from "auth-client/nest";
+import { say } from "language";
 import type { FlowGraph } from "../../../shared/types.ts";
 import { type AgentDeps, createTools, TOOL_APPROVAL } from "../agent/tools.ts";
 import { BACKOFFICE } from "../backoffice/tokens.ts";
@@ -24,7 +25,7 @@ export class FlowController {
   @Get("conversations/:id")
   replay(@Param("id") id: string) {
     const conversation = this.quality.getConversation(id);
-    if (!conversation) throw new NotFoundException(`Not found: conversation ${id}`);
+    if (!conversation) throw new NotFoundException(say(`Nie znaleziono: rozmowa ${id}`, `Not found: conversation ${id}`));
     return replayConversation(conversation);
   }
 }

@@ -6,6 +6,7 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from "@nestjs/common";
+import { say } from "language";
 import { CHAT_MODEL, CLOCK, type Clock } from "../core/tokens.ts";
 import { CUSTOMERS, PRODUCTS } from "../data.ts";
 import { buildRunMeta } from "../eval/runMeta.ts";
@@ -49,7 +50,9 @@ export class ScenariosService {
 
   suggestExpectations({ turns, today = DEFAULT_TODAY }: SuggestBody) {
     if (!turns.some((turn) => turn.text.trim())) {
-      throw new BadRequestException("Invalid request: write at least one customer message first");
+      throw new BadRequestException(
+        say("Błędne żądanie: najpierw wpisz co najmniej jedną wiadomość klienta", "Invalid request: write at least one customer message first"),
+      );
     }
     return suggestExpectations(turns, today);
   }
@@ -83,7 +86,10 @@ export class ScenariosService {
   remove(id: string) {
     if (this.store.remove(this.require(id).id) === "seed") {
       throw new ConflictException(
-        "Seed scenarios ship with the repo and cannot be deleted here. Mark it disputed with a note instead.",
+        say(
+          "Scenariusze z repozytorium nie dają się tu usunąć. Oznacz ten jako sporny i dodaj notatkę.",
+          "Seed scenarios ship with the repo and cannot be deleted here. Mark it disputed with a note instead.",
+        ),
       );
     }
     return { ok: true };
@@ -96,7 +102,9 @@ export class ScenariosService {
   async runModel(id: string) {
     const scenario = this.require(id);
     if (!this.model.ok) {
-      throw new ServiceUnavailableException("No chat model is configured. Set CHAT_MODEL and its provider key in .env.");
+      throw new ServiceUnavailableException(
+        say("Brak modelu czatu. Ustaw w .env CHAT_MODEL i klucz dostawcy.", "No chat model is configured. Set CHAT_MODEL and its provider key in .env."),
+      );
     }
     const meta = buildRunMeta(this.model.spec, { now: this.now() });
     const run = await runWithModel(scenario, this.model.model, this.model.spec, this.now);
@@ -106,7 +114,12 @@ export class ScenariosService {
   async importTranscript(id: string, { scenarioId, playedBy, turns }: TranscriptImport) {
     const scenario = this.require(id);
     if (scenarioId && scenarioId.trim().toUpperCase() !== scenario.id) {
-      throw new BadRequestException(`Invalid request: the transcript is for ${scenarioId}, not ${scenario.id}`);
+      throw new BadRequestException(
+        say(
+          `Błędne żądanie: zapis dotyczy ${scenarioId}, a nie ${scenario.id}`,
+          `Invalid request: the transcript is for ${scenarioId}, not ${scenario.id}`,
+        ),
+      );
     }
     const meta = buildRunMeta(`transcript: ${playedBy}`, { now: this.now() });
     return this.store.addRun({ ...(await checkTranscript(scenario, turns, playedBy, this.now())), meta });
@@ -114,7 +127,7 @@ export class ScenariosService {
 
   private require(id: string): Scenario {
     const scenario = this.store.get(id);
-    if (!scenario) throw new NotFoundException(`Not found: scenario ${id}`);
+    if (!scenario) throw new NotFoundException(say(`Nie znaleziono: scenariusz ${id}`, `Not found: scenario ${id}`));
     return scenario;
   }
 }

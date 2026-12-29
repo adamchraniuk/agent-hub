@@ -13,7 +13,7 @@ import type { AgentTools } from "../../../shared/types.ts";
 import type { CartridgeHint } from "../backoffice/compatibility.ts";
 import { resolveModel } from "../llm.ts";
 import { systemPrompt } from "./prompt.ts";
-import { clearlyEnglish } from "../scenarios/text.ts";
+import { customerLanguage } from "../scenarios/text.ts";
 import { addOnsAfterOrder } from "./addOnsAfterOrder.ts";
 import { neverSilent } from "./emptyAnswer.ts";
 import { createNoLookup, mustLookUp, NO_LOOKUP } from "./noLookup.ts";
@@ -92,13 +92,18 @@ export type RunAgentOptions = {
 
 const IN_ENGLISH = `
 
-This customer writes in English. Write the whole answer in English, also when tool results are in Polish: open with "Hello, this is Northdesk's ordering assistant." instead of the Polish greeting, and name products and units by \`name\` and \`unit\`, not \`namePl\` and \`unitPl\`.`;
+This customer writes in English. Write the whole answer in English, also when tool results or your earlier answers are in Polish: open with "Hello, this is Northdesk's ordering assistant." instead of the Polish greeting, and name products and units by \`name\` and \`unit\`, not \`namePl\` and \`unitPl\`. Where these instructions or a tool result quote Polish words, use plain English ones: "net", "order request", "29 December".`;
 
+// "OK" or an address says nothing about the language, so an earlier message decides then.
 function writesEnglish(messages: ModelMessage[]): boolean {
   const written = messages.flatMap(({ role, content }) =>
-    role !== "user" ? [] : typeof content === "string" ? [content] : content.flatMap((part) => (part.type === "text" ? [part.text] : [])),
+    role !== "user" ? [] : typeof content === "string" ? [content] : [content.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n")],
   );
-  return clearlyEnglish(written.join("\n"));
+  for (const text of written.reverse()) {
+    const language = customerLanguage(text);
+    if (language) return language === "en";
+  }
+  return false;
 }
 
 export function runAgent(

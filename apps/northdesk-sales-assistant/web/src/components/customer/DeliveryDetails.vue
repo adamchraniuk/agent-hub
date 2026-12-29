@@ -1,17 +1,17 @@
 <script setup lang="ts">
+import { say } from "language";
+import { computed } from "vue";
 import type { DeliveryAddress } from "../../../../shared/types.ts";
 import type { SalesDocument } from "../../salesChat.ts";
 
-withDefaults(
-  defineProps<{
+const props = defineProps<{
     delivery: DeliveryAddress;
     document?: SalesDocument;
     heading?: string;
     previous?: DeliveryAddress;
     fromAccount?: boolean;
-  }>(),
-  { heading: "Dostawa" },
-);
+}>();
+const title = computed(() => props.heading ?? say("Dostawa", "Delivery"));
 
 function oneLine(address: DeliveryAddress) {
   const place = `${address.postalCode} ${address.city}`.trim();
@@ -20,31 +20,31 @@ function oneLine(address: DeliveryAddress) {
 </script>
 
 <template>
-  <section class="detail-box" :aria-label="heading">
-    <p class="heading">{{ heading }}</p>
+  <section class="detail-box" :aria-label="title">
+    <p class="heading">{{ title }}</p>
     <dl>
       <template v-if="delivery.recipient">
-        <dt>Odbiorca</dt>
+        <dt>{{ say("Odbiorca", "Recipient") }}</dt>
         <dd>{{ delivery.recipient }}</dd>
       </template>
-      <dt>Adres</dt>
+      <dt>{{ say("Adres", "Address") }}</dt>
       <dd v-if="delivery.street">
         {{ delivery.street }}<br />
         {{ delivery.postalCode }} {{ delivery.city }}
-        <span v-if="fromAccount" class="source">adres firmy z konta</span>
+        <span v-if="fromAccount" class="source">{{ say("adres firmy z konta", "company address from the account") }}</span>
       </dd>
-      <dd v-else-if="fromAccount">Adres firmy z konta<template v-if="delivery.city">, {{ delivery.city }}</template></dd>
+      <dd v-else-if="fromAccount">{{ say("Adres firmy z konta", "Company address from the account") }}<template v-if="delivery.city">, {{ delivery.city }}</template></dd>
       <dd v-else>{{ delivery.postalCode }} {{ delivery.city }}</dd>
       <template v-if="delivery.phone">
-        <dt>Telefon</dt>
+        <dt>{{ say("Telefon", "Phone") }}</dt>
         <dd>{{ delivery.phone }}</dd>
       </template>
       <template v-if="document">
-        <dt>Dokument sprzedaży</dt>
-        <dd>{{ document === "receipt" ? "paragon" : "faktura VAT" }}</dd>
+        <dt>{{ say("Dokument sprzedaży", "Sales document") }}</dt>
+        <dd>{{ document === "receipt" ? say("paragon", "receipt") : say("faktura VAT", "VAT invoice") }}</dd>
       </template>
     </dl>
-    <p v-if="previous" class="previous">Dotychczas: <s>{{ oneLine(previous) }}</s></p>
+    <p v-if="previous" class="previous">{{ say("Dotychczas:", "Until now:") }} <s>{{ oneLine(previous) }}</s></p>
   </section>
 </template>
 

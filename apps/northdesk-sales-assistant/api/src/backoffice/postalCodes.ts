@@ -46,8 +46,13 @@ const PREFIXES: Record<string, string> = {
   zakopane: "34",
 };
 
+const ENGLISH_NAMES: Record<string, string> = { warsaw: "warszawa", cracow: "krakow" };
+
+/** "warsaw" and "warszawa" are one city; any other word stays as it is. */
+export const polishCityWord = (word: string): string => ENGLISH_NAMES[word] ?? word;
+
 function words(city: string): string[] {
-  return fold(city).split(/[^a-z]+/).filter(Boolean);
+  return fold(city).split(/[^a-z]+/).filter(Boolean).map(polishCityWord);
 }
 
 // "Krakowie" or "Łodzi" still names the city: a word counts when it starts like the table's, as in approval.ts.

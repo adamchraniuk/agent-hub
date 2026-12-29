@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { say } from "language";
 import { computed } from "vue";
 import type { CompatibilityResult } from "../../../../shared/types.ts";
 import { deviceWords } from "./deviceWords.ts";
@@ -12,6 +13,8 @@ const notCarried = computed(() => props.result.notCarried ?? []);
 const missingCodes = computed(() =>
   notCarried.value.length > 0 ? notCarried.value : (props.result.cartridgeCodes ?? []),
 );
+// The API reports rolls of labels with this Polish phrase in place of a code.
+const codeNames = (codes: string[]) => codes.map((code) => (code === "etykiety w rolce" ? say(code, "labels on a roll") : code)).join(", ");
 const words = computed(() => deviceWords(props.result.deviceKind));
 const suggested = computed(() => props.result.status === "suggested");
 const hasProducts = computed(
@@ -20,10 +23,10 @@ const hasProducts = computed(
     (props.result.products ?? []).length > 0,
 );
 const LABELS = {
-  matched: "Pasuje",
-  suggested: "Do sprawdzenia",
-  device_unknown: "Nieznany model",
-  no_product: "Brak w ofercie",
+  matched: say("Pasuje", "Fits"),
+  suggested: say("Do sprawdzenia", "To check"),
+  device_unknown: say("Nieznany model", "Unknown model"),
+  no_product: say("Brak w ofercie", "Not in the offer"),
 } as const;
 </script>
 
@@ -37,43 +40,47 @@ const LABELS = {
   >
     <template v-if="hasProducts">
       <p v-if="suggested" class="hint" role="note">
-        Podpowiedź — prosimy sprawdzić {{ words.check }}<template v-if="codes">
-          (np. {{ result.cartridgeCodes[0] }})</template> przed zamówieniem.
+        {{
+          say(
+            `Podpowiedź — prosimy sprawdzić ${words.check}${codes ? ` (np. ${result.cartridgeCodes[0]})` : ""} przed zamówieniem.`,
+            `This is a hint. Please check ${words.check}${codes ? ` (for example ${result.cartridgeCodes[0]})` : ""} before you order.`,
+          )
+        }}
       </p>
       <p class="lead">
         <template v-if="suggested">
-          Ten model zwykle używa {{ words.genitive }} <strong>{{ codes }}</strong> — do sprawdzenia:
+          {{ say(`Ten model zwykle używa ${words.genitive}`, `This model usually takes the ${words.genitive}`) }} <strong>{{ codes }}</strong>{{ say(" — do sprawdzenia:", ", to check:") }}
         </template>
         <template v-else-if="result.device">
-          Do urządzenia <strong>{{ result.device }}</strong> {{ words.plural ? "pasują" : "pasuje" }}
-          {{ words.nominative }} <strong>{{ codes }}</strong>:
+          {{ say("Do urządzenia", "For") }} <strong>{{ result.device }}</strong>
+          {{ say(`${words.plural ? "pasują" : "pasuje"} ${words.nominative}`, `the right ${words.nominative} ${words.plural ? "are" : "is"}`) }} <strong>{{ codes }}</strong>:
         </template>
-        <template v-else>Pasujące produkty — <strong>{{ codes }}</strong>:</template>
+        <template v-else>{{ say("Pasujące produkty —", "Products that fit:") }} <strong>{{ codes }}</strong>{{ say(":", "") }}</template>
       </p>
       <ul class="list">
         <li v-for="item in result.products" :key="item.sku">
           <ProductLine :item="item" />
         </li>
       </ul>
-      <p v-if="notCarried.length > 0" class="not-carried">Nie prowadzimy: {{ notCarried.join(", ") }}</p>
+      <p v-if="notCarried.length > 0" class="not-carried">{{ say(`Nie prowadzimy: ${notCarried.join(", ")}`, `We do not carry: ${codeNames(notCarried)}`) }}</p>
     </template>
 
     <template v-else-if="result.status === 'device_unknown'">
       <p class="lead">
-        Nie rozpoznajemy tego modelu<template v-if="result.device"> („{{ result.device }}”)</template>.
-        Proszę podać {{ result.deviceKind === "printer" ? "kod z etykiety obecnego wkładu" : words.askCode }}.
+        {{ say("Nie rozpoznajemy tego modelu", "We do not recognise this model") }}<template v-if="result.device"> ({{ result.device }})</template>.
+        {{ say("Proszę podać", "Please give us") }} {{ result.deviceKind === "printer" ? say("kod z etykiety obecnego wkładu", "the code on the label of your cartridge") : words.askCode }}.
       </p>
-      <p v-if="notCarried.length > 0" class="not-carried">Nie prowadzimy: {{ notCarried.join(", ") }}</p>
+      <p v-if="notCarried.length > 0" class="not-carried">{{ say(`Nie prowadzimy: ${notCarried.join(", ")}`, `We do not carry: ${codeNames(notCarried)}`) }}</p>
     </template>
 
     <p v-else class="lead">
       <template v-if="missingCodes.length > 1">
-        {{ words.missingMany }} <strong>{{ missingCodes.join(", ") }}</strong> nie mamy w ofercie.
+        {{ say(words.missingMany, `We do not carry ${words.missingMany}`) }} <strong>{{ codeNames(missingCodes) }}</strong>{{ say(" nie mamy w ofercie.", ".") }}
       </template>
       <template v-else-if="missingCodes.length === 1">
-        {{ words.missingOne }} <strong>{{ missingCodes[0] }}</strong> nie mamy w ofercie.
+        {{ say(words.missingOne, `We do not carry ${words.missingOne}`) }} <strong>{{ codeNames(missingCodes) }}</strong>{{ say(" nie mamy w ofercie.", ".") }}
       </template>
-      <template v-else>Tego produktu nie mamy w ofercie.</template>
+      <template v-else>{{ say("Tego produktu nie mamy w ofercie.", "We do not have this product.") }}</template>
     </p>
   </ResultCard>
 </template>
