@@ -27,6 +27,8 @@ const MAX_PART = 40_000_000;
 /** For one cut. Most drawings need up to 20 requests and a few megabytes, but one that is not packed can need 200 MB. */
 const MAX_REQUESTS = 500;
 const MAX_BYTES = 200_000_000;
+/** Parts of a pixel that come only from counting with large coordinates. */
+const NOISE = 1e-3;
 /** Source pixels that one cut may take into memory. */
 const MAX_PIXELS = 16_000_000;
 
@@ -51,6 +53,7 @@ class PublicClient extends BaseClient {
     const [from, last] = (/bytes=(\d+)-(\d+)/.exec(new Headers(headers).get("range") ?? "") ?? []).slice(1).map(Number) as [number, number];
     // Some servers refuse a part that goes past the end of the file.
     const to = Math.min(last, this.length - 1);
+    if (this.whole && from >= this.whole.length) throw new BadDrawing("range");
     if (this.whole) return this.part(this.whole, from, to);
     const range = { range: `bytes=${from}-${to}` };
     const once = async () => {
@@ -74,10 +77,11 @@ class PublicClient extends BaseClient {
     // Some servers send the whole file each time, and a few of them say that it is the part.
     if (answer.status === 200 || (said ? start === 0 && end === total - 1 && body.length === total : body.length > asked || (from === 0 && body.length < asked))) {
       if (!/^(?:II[*+]\0|MM\0[*+])/.test(Buffer.from(body.subarray(0, 4)).toString("latin1"))) throw new BadDrawing("range");
+      if (from >= body.length) throw new BadDrawing("range");
       this.whole = body;
       return this.part(body, from, to);
     }
-    if (said && (start !== from || body.length !== end - start + 1 || (end !== to && end !== total - 1) || end > to)) throw new BadDrawing("range");
+    if (said && (start !== from || body.length !== end - start + 1 || end > to || (end < to && total > 0 && end !== total - 1))) throw new BadDrawing("range");
     if (total) this.length = total;
     return this.part(body, 0, body.length, from, total || Infinity);
   }
@@ -150,8 +154,8 @@ async function cut(drawing: PlanDrawing, plot: Polygon, plotCrs: SurveyCrs, view
   if (!(w > 0 && h > 0 && b.minX >= left && b.maxX <= right && b.minY >= bottom && b.maxY <= top)) return null;
   const places = views.map(({ margin }) => {
     const window = [
-      Math.max(0, Math.floor((b.minX - margin - left) * perX)), Math.max(0, Math.floor((top - b.maxY - margin) * perY)),
-      Math.min(w, Math.ceil((b.maxX + margin - left) * perX)), Math.min(h, Math.ceil((top - b.minY + margin) * perY)),
+      Math.max(0, Math.floor((b.minX - margin - left) * perX + NOISE)), Math.max(0, Math.floor((top - b.maxY - margin) * perY + NOISE)),
+      Math.min(w, Math.ceil((b.maxX + margin - left) * perX - NOISE)), Math.min(h, Math.ceil((top - b.minY + margin) * perY - NOISE)),
     ] as [number, number, number, number];
     const [cw, ch] = [window[2] - window[0], window[3] - window[1]];
     const scale = Math.min(1, MAX_SIDE / Math.max(cw, ch));
@@ -175,7 +179,7 @@ async function cut(drawing: PlanDrawing, plot: Polygon, plotCrs: SurveyCrs, view
   const load = async ({ window, scale, width, height }: (typeof places)[number]) => {
     const source = sizes.find((s) => s.getWidth() / w >= scale * 0.99) ?? image;
     const [sw, sh] = [source.getWidth(), source.getHeight()];
-    const part = [Math.floor((window[0] / w) * sw), Math.floor((window[1] / h) * sh), Math.min(sw, Math.ceil((window[2] / w) * sw)), Math.min(sh, Math.ceil((window[3] / h) * sh))];
+    const part = [Math.floor((window[0] * sw) / w), Math.floor((window[1] * sh) / h), Math.min(sw, Math.ceil((window[2] * sw) / w)), Math.min(sh, Math.ceil((window[3] * sh) / h))];
     if ((part[2]! - part[0]!) * (part[3]! - part[1]!) > MAX_PIXELS) throw new Error(say("działka jest za duża, żeby odczytać rysunek jej planu", "the plot is too large to read the drawing of its plan"));
     const size = await checkTiles(source, part);
     if (!grouped.has(source)) readInGroups(file, source, size, signal);
