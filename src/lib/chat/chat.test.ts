@@ -1,0 +1,118 @@
+import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
+import { existsSync } from "node:fs";
+import { POST } from "@/app/api/agent/chat/route";
+import { fromButton, readCommand, wantsReplaced } from "../agent/command";
+import { checkedByUser } from "../agent/zoning";
+import { GRAPH } from "../flow/graph";
+import { loadProject, patchProject } from "../server/service";
+import { sqliteStore } from "../server/store";
+
+const holder = globalThis as { parcelStore?: unknown };
+const before = process.env.MODEL;
+beforeAll(() => { process.env.MODEL = "fake:demo"; });
+beforeEach(() => { holder.parcelStore = sqliteStore(":memory:"); });
+afterAll(() => {
+  delete holder.parcelStore;
+  if (before === undefined) delete process.env.MODEL;
+  else process.env.MODEL = before;
+});
+
+const ID = "206101_1.0002.506/19";
+const linked = new Set(GRAPH.edges.flatMap((e) => [`${e.from}|${e.to}`, `${e.to}|${e.from}`]));
+async function say(text: string, selected?: number, last: object | null = { parcelId: ID }) {
+  const response = await POST(new Request("http://localhost/x", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, last, selected }) }));
+  const chunks = (await response.text()).split("\n\n").filter((l) => l.startsWith("data: {")).map((l) => JSON.parse(l.slice(6)));
+  const of = (type: string) => chunks.filter((c) => c.type === type);
+  const steps = of("data-step").map((c) => c.data as { title: string; path: string[] });
+  for (const s of steps) for (const [i, to] of s.path.slice(1).entries()) expect([s.title, s.path[i], to, linked.has(`${s.path[i]}|${to}`)]).toEqual([s.title, s.path[i], to, true]);
+  return { status: response.status, steps: steps.map((s) => s.title), card: of("data-parcel").at(-1)?.data, map: of("data-map").at(-1)?.data, choices: of("data-choices").at(-1)?.data, text: of("text-delta").map((c) => c.delta).join(" "), errors: of("error").map((c) => c.errorText) };
+}
+const confirm = () => patchProject(ID, { zoning: { ...loadProject(ID).zoning!, values: { ...loadProject(ID).zoning!.values, parkingPerDwelling: 1 }, confirmed: true } });
+
+test("from the first message to a changed layout without a question, and the plan stays marked as not checked by a person", async () => {
+  const asked = await say("Pokaż moją działkę", 0, null);
+  expect(asked.map).toEqual({ label: "", at: null, zoom: 6 });
+  expect(asked.text).toContain("Podaj adres");
+  const shown = await say(`Pokaż działkę ${ID}`, 0, null);
+  expect(shown.steps).toEqual(["Karta działki"]);
+  expect(shown.card).toMatchObject({ parcelId: ID, variants: 0, zoningRead: false });
+  const wish = await say("Chcę dom wolnostojący z tarasem");
+  expect(wish.card).toMatchObject({ zoningRead: true, zoningConfirmed: true, variants: 2 });
+  expect(wish.choices).toBeUndefined();
+  expect(wish.text).toContain("przyjąłem sam");
+  expect(wish.steps).toContain("Kod sprawdza układ");
+  expect(loadProject(ID).zoning).toMatchObject({ confirmed: true, acceptedBy: "agent" });
+  expect(checkedByUser(loadProject(ID).zoning)).toBe(false);
+  expect(loadProject(ID).brief.wishes).toBe("Chcę dom wolnostojący z tarasem");
+  const kept = structuredClone(loadProject(ID).variants);
+  const changed = await say("Zmniejsz taras w drugim wariancie", 0);
+  expect(changed.text).toStartWith(`Zmieniłem wariant „${kept[1]!.layout.name}”`);
+  expect(loadProject(ID).variants[0]).toEqual(kept[0]!);
+  const afterChange = structuredClone(loadProject(ID).variants[1]!.layout.elements);
+  expect((await say("Zmniejsz taras w drugim wariancie", 0)).text).toStartWith(Bun.deepEquals(loadProject(ID).variants[1]!.layout.elements, afterChange) ? "Rysunek wariantu" : "Zmieniłem wariant");
+  expect((await say("Ile ma działka?")).text).toBe("Odpowiedź testowa, bez modelu.");
+});
+
+test("layouts changed by hand are replaced only on the user's clear words, others at once", async () => {
+  await say("Odczytaj plan");
+  confirm();
+  await say("Ułóż warianty");
+  expect(checkedByUser(loadProject(ID).zoning)).toBe(true);
+  expect((await say("Ułóż warianty")).text).toMatch(/^Gotowe warianty(?!.*przyjąłem)/);
+  patchProject(ID, { variants: loadProject(ID).variants.map((v, i) => ({ ...v, edited: i === 0 })) });
+  const kept = structuredClone(loadProject(ID).variants);
+  for (const words of ["Ułóż warianty", "Zaprojektuj dom z garażem"]) {
+    const answer = await say(words);
+    expect(answer.text).toContain("skasuje");
+    expect(loadProject(ID).variants).toEqual(kept);
+    expect(wantsReplaced(answer.choices[0].send)).toBe(true);
+  }
+  const again = await say("Ułóż od nowa: Zaprojektuj dom z garażem");
+  expect(again.text).toStartWith("Gotowe warianty");
+});
+
+test("a place in words opens its plot, also in the middle of a talk about another one", async () => {
+  const real = globalThis.fetch;
+  globalThis.fetch = (async (url: string) => {
+    const words = decodeURIComponent(String(url).replaceAll("+", " "));
+    if (words.includes("GetParcelByXY")) return new Response(`0\n${ID}|Wysoki Stoczek|Białystok (miasto)|SRID=4326;POLYGON((23 53,23.1 53,23.1 53.1,23 53))`);
+    const row = { city: "Białystok", street: "Lipowa", teryt: "206101", x: "777602", y: "593409" };
+    return new Response(JSON.stringify(words.includes("Lipowa 5") ? { type: "address", results: { 1: { ...row, number: "5" } } } : words.includes("Lipowa 9") ? { type: "address", results: null } : { type: "street", results: { 1: row } }));
+  }) as never;
+  try {
+    const shown = await say("Pokaż działkę w Białystok, Lipowa 5", 0, null);
+    expect(shown.card.parcelId).toBe(ID);
+    expect(shown.steps).toEqual(["Szukanie działki", "Karta działki"]);
+    expect(shown.text).toContain(`Białystok, Lipowa 5: to działka ${ID}`);
+    expect((await say("Dom wolnostojący w Białystok, Lipowa 5", 0, null)).card).toMatchObject({ parcelId: ID, variants: 2 });
+    const other = await say("Teraz inna działka w Białystok, Lipowa 9", 0, { parcelId: "206101_1.0014.1670/15" });
+    expect(other.card).toBeUndefined();
+    expect(other.map).toMatchObject({ label: "Białystok, Lipowa", zoom: 17 });
+  } finally { globalThis.fetch = real; }
+});
+
+test("buttons need no model", () => {
+  expect([ID, `Pokaż działkę ${ID}`, "Odczytaj plan", "Ułóż warianty.", "Ułóż od nowa", "Ułóż od nowa: dom", "Dodaj drzewo"].map((t) => fromButton(t, ID))).toEqual(["show", "show", "zoning", "layout", "layout", "layout", null]);
+});
+
+test("an answer with a figure that is not known is not shown, and a change without layouts is a new layout", async () => {
+  const read = (value: object, variants: string[] = []) => readCommand((async () => ({ value: { action: "question", skill: null, variant: null, answer: null, ...value }, usage: { input: 0, output: 0 } })) as never, { shown: "1 165 m², 62.50 m", variants, skills: [] }, "ile?");
+  expect((await read({ answer: "Działka ma 1165 m² i 62,5 m." })).answer).toStartWith("Działka ma");
+  expect((await read({ answer: "Wolno zabudować 40%." })).answer).toContain("Nie mam tej informacji");
+  expect(await read({ action: "revise", skill: "x", variant: 3 })).toMatchObject({ action: "layout", skill: null, variant: null });
+  expect((await read({ action: "revise", variant: 2 }, ["A", "B"])).variant).toBe(1);
+});
+
+test("an unknown plot is an error in the stream, and other data is refused", async () => {
+  expect((await say("Pokaż działkę 206101_1.0002.506/19", 0, { parcelId: 5 as never })).status).toBe(400);
+  expect((await say("ile?", 0, { parcelId: "../x" })).errors[0]).toContain("Nie znaleziono działki");
+});
+
+test("the graph names real files and its boxes do not overlap", () => {
+  const { nodes, edges, width, height } = GRAPH;
+  const ids = new Set(nodes.map((n) => n.id));
+  for (const file of nodes.flatMap((n) => n.code ?? [])) expect([file, existsSync(file)]).toEqual([file, true]);
+  expect(edges.filter((e) => !ids.has(e.from) || !ids.has(e.to))).toEqual([]);
+  expect(nodes.filter((n) => n.x < 88 || n.x > width - 88 || n.y < 24 || n.y > height - 24)).toEqual([]);
+  expect(nodes.flatMap((a, i) => nodes.slice(i + 1).filter((b) => Math.abs(a.x - b.x) < 176 && Math.abs(a.y - b.y) < 48).map((b) => `${a.id}/${b.id}`))).toEqual([]);
+});

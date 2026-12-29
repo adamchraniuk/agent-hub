@@ -1,0 +1,254 @@
+import { existsSync } from "node:fs";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
+import { fakeCall } from "@/testing/fakeModel";
+import { type Command, MEANING, readCommand } from "../agent/command";
+import { skilled } from "../agent/hubSkills";
+import { LayoutRefused, runLayout, suggestSkill } from "../agent/layout";
+import { type ModelCall, ModelUnavailable, resolveCall } from "../agent/model";
+import { readPlace } from "../agent/place";
+import { extractZoning, gardenZoning, zoningFromGeneralPlan } from "../agent/zoning";
+import { buildCard, withUser } from "../card";
+import { factsOf } from "../chat/facts";
+import { DEMO_PARCELS, fixtureName } from "../demo";
+import { editsSince } from "../edits";
+import type { Note } from "../flow/trace";
+import { bounds } from "../geo/polygon";
+import { type Located, locateExact, locateQuery, locateTyped } from "../locate";
+import { emptyProject, type Project, type ProjectPatch } from "../project";
+import { loadSkills } from "../skills";
+import { inBialystok, PARCEL_ID } from "../parcelId";
+import { fetchParcel } from "../sources/fetchParcel";
+import { fetchBytes } from "../sources/http";
+import { orthophotoUrl } from "../sources/orthophoto";
+import { readResolution } from "../sources/resolution";
+import { ParcelNotFound } from "../sources/uldk";
+import type { ParcelCard, ParcelSources, Zoning } from "../types";
+import { store } from "./store";
+
+const LOCAL = join(process.cwd(), ".local");
+const CACHE = join(LOCAL, "cache");
+const FIXTURES = join(process.cwd(), "fixtures");
+
+const json = async <T>(path: string): Promise<T | null> => (existsSync(path) ? (JSON.parse(await readFile(path, "utf8")) as T) : null);
+
+export async function listParcels(): Promise<{ id: string; title: string; private: boolean }[]> {
+  const own = (await json<{ id: string; title: string }[]>(join(LOCAL, "private-parcels.json"))) ?? [];
+  return [...DEMO_PARCELS.map(({ id, title }) => ({ id, title, private: false })), ...own.map((p) => ({ ...p, private: true }))];
+}
+
+export function requireParcelId(id: string): void {
+  if (!PARCEL_ID.test(id)) throw new ParcelNotFound("Podaj pełny identyfikator działki, np. 206101_1.0002.506/19.");
+}
+
+export async function loadCard(id: string, refresh = false): Promise<{ card: ParcelCard; stale: string | null }> {
+  requireParcelId(id);
+  const cached = join(CACHE, `${fixtureName(id)}.json`);
+  const known = loadProject(id);
+  const cardOf = (sources: ParcelSources, fromFixture: boolean) => withUser(buildCard(sources, fromFixture), known);
+  const saved = async () => {
+    const live = await json<ParcelSources>(cached);
+    if (live) return cardOf(live, false);
+    const fixture = await json<ParcelSources>(join(FIXTURES, "parcels", `${fixtureName(id)}.json`));
+    return fixture ? cardOf(fixture, true) : null;
+  };
+  const before = await saved();
+  if (before && !refresh) return { card: before, stale: null };
+  try {
+    const sources = await fetchParcel(id);
+    const card = cardOf(sources, false);
+    if (before && card.failed.length > before.failed.length) return { card: before, stale: `Nie odświeżono: ${sources.failures.map((f) => f.message).join("; ")}` };
+    await mkdir(CACHE, { recursive: true });
+    await writeFile(cached, JSON.stringify(sources));
+    return { card, stale: null };
+  } catch (error) {
+    if (error instanceof ParcelNotFound || !before) throw error;
+    return { card: before, stale: `Nie odświeżono: ${error instanceof Error ? error.message : String(error)}` };
+  }
+}
+
+const isJpeg = (file: Uint8Array) => file[0] === 0xff && file[1] === 0xd8 && file[2] === 0xff;
+
+export async function loadOrthophoto(id: string): Promise<Uint8Array> {
+  const { card } = await loadCard(id);
+  const name = `${fixtureName(id)}.jpg`;
+  for (const path of [join(FIXTURES, "parcels", name), join(CACHE, name)]) {
+    const saved = existsSync(path) ? new Uint8Array(await readFile(path)) : null;
+    if (saved && isJpeg(saved)) return saved;
+  }
+  const [ox, oy] = card.origin;
+  const b = bounds(card.polygon[0]!);
+  const image = await fetchBytes(orthophotoUrl({ minX: b.minX + ox, minY: b.minY + oy, maxX: b.maxX + ox, maxY: b.maxY + oy }, card.crs));
+  if (!isJpeg(image)) throw new Error("Geoportal nie zwrócił zdjęcia lotniczego.");
+  await mkdir(CACHE, { recursive: true });
+  await writeFile(join(CACHE, name), image);
+  return image;
+}
+
+export function loadProject(id: string): Project {
+  return store().get(id) ?? emptyProject(id, DEMO_PARCELS.find((p) => p.id === id)?.skill ?? null);
+}
+
+export function patchProject(id: string, patch: ProjectPatch): Project {
+  const project = { ...loadProject(id), ...patch } as Project;
+  store().put(project);
+  return project;
+}
+
+export const modelName = () => process.env.MODEL?.trim() ?? "";
+export const isFakeModel = () => modelName() === "fake:demo";
+
+export function modelStatus(): { ready: boolean; fake: boolean; name: string; message: string } {
+  try {
+    model();
+    return { ready: true, fake: isFakeModel(), name: modelName(), message: "" };
+  } catch (error) {
+    return { ready: false, fake: false, name: modelName(), message: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+const model = (): ModelCall => (isFakeModel() ? fakeCall : resolveCall(modelName(), process.env));
+
+async function resolutionPages(url: string): Promise<string[]> {
+  const name = `${url.split("/").at(-1)!.replace(/\.pdf$/i, "").replace(/[^\w-]/g, "")}.json`;
+  for (const folder of [join(FIXTURES, "resolutions"), CACHE]) {
+    const pages = await json<string[]>(join(folder, name));
+    if (pages) return pages;
+  }
+  const pages = await readResolution(url);
+  await mkdir(CACHE, { recursive: true });
+  await writeFile(join(CACHE, name), JSON.stringify(pages));
+  return pages;
+}
+
+/** Reading a message is a small task, so on the Claude login a small model does it. */
+const commandModel = (): ModelCall => {
+  const spec = process.env.COMMAND_MODEL?.trim() || (modelName().startsWith("claude-code:") ? "claude-code:haiku" : modelName());
+  return spec === "fake:demo" ? fakeCall : resolveCall(spec, process.env);
+};
+
+/** Finds the plot that a message is about. `onlyPlace` is true when it asks for nothing more. */
+export async function locate(text: string, { signal, live }: { signal?: AbortSignal; live?: Note } = {}): Promise<Located & { onlyPlace: boolean }> {
+  const started = performance.now();
+  const noted = (found: Located, path: string[]) => live?.({ title: "Szukanie działki", detail: found.places.map((p) => p.id).join(", ") || found.problem || "Wiadomość nie podaje miejsca.", path: ["chat", "locate", ...path, "sources", "locate", "chat"], ms: Math.round(performance.now() - started) });
+  const exact = await locateExact(text);
+  if (exact) {
+    noted(exact, []);
+    return { ...exact, onlyPlace: text.trim().split(/\s+/).length <= 6 };
+  }
+  const query = await readPlace(commandModel(), text, signal);
+  const found = await locateQuery(query);
+  noted(found, ["model", "locate"]);
+  return { ...found, onlyPlace: query.onlyPlace };
+}
+
+/** For the search box: works without a model, which only helps when the registers do not know the words as typed. */
+export async function search(text: string): Promise<Located> {
+  const found = (await locateExact(text)) ?? (await locateTyped(text));
+  if (found.places.length || found.area || !modelStatus().ready || isFakeModel()) return found;
+  const read = await readPlace(commandModel(), text).then(locateQuery, () => null);
+  return read && (read.places.length || read.area) ? read : { ...found, problem: read?.problem || found.problem };
+}
+
+export async function command(id: string, text: string, selected: number, signal?: AbortSignal, live?: Note, found = false): Promise<Command> {
+  const { card } = await loadCard(id);
+  const project = loadProject(id);
+  const started = performance.now();
+  const read = await readCommand(skilled(commandModel()), { shown: factsOf(card, project, selected), variants: project.variants.map((v) => v.layout.name), skills: await loadSkills(), found }, text, signal);
+  live?.({ title: "Model rozumie polecenie", detail: MEANING[read.action], path: ["chat", "readCommand", "model", "readCommand", "chat"], ms: Math.round(performance.now() - started) });
+  return read;
+}
+
+export async function readZoning(id: string, signal?: AbortSignal, live?: Note): Promise<Project> {
+  const { card } = await loadCard(id);
+  const project = loadProject(id);
+  const started = performance.now();
+  const done = (path: string[]) => live?.({ title: "Odczyt planu", detail: "Kod sprawdza, czy cytaty są w uchwale.", path: ["chat", "extractZoning", ...path, "store", "extractZoning", "chat"], ms: Math.round(performance.now() - started), tone: "ok" });
+  if (!card.localPlan?.zone || !card.localPlan.documentUrl) {
+    const saved = patchProject(id, { zoning: zoningFromGeneralPlan(card.generalPlan) });
+    done([]);
+    return saved;
+  }
+  const call = model();
+  const use = project.brief.buildingType.trim();
+  let pages: string[];
+  try {
+    pages = await resolutionPages(card.localPlan.documentUrl);
+    if (!pages.some((p) => p.trim().length > 200)) throw new Error("dokument to skan bez tekstu");
+  } catch (error) {
+    if (inBialystok(id)) throw error;
+    const zoning: Zoning = { ...zoningFromGeneralPlan(card.generalPlan), unread: `Nie udało się odczytać uchwały: ${error instanceof Error ? error.message : String(error)}`.slice(0, 300) };
+    const saved = patchProject(id, { zoning });
+    done(["plan", "extractZoning"]);
+    return saved;
+  }
+  const { zoning } = await extractZoning(call, pages, card.localPlan.zone, use || "nie podano", signal);
+  const saved = patchProject(id, { zoning: use ? { ...zoning, rateUse: use } : zoning });
+  done(["plan", "extractZoning", "model", "extractZoning"]);
+  return saved;
+}
+
+export async function suggest(id: string, live?: Note): Promise<Project> {
+  const started = performance.now();
+  const { card } = await loadCard(id);
+  const project = loadProject(id);
+  const call = modelStatus().ready ? model() : null;
+  const { skill, reason } = await suggestSkill(call, await loadSkills(), card, project.brief);
+  const kept = loadProject(id).skillId === skill;
+  const saved = patchProject(id, { skillId: skill, skillReason: reason, ...(kept ? {} : { variants: [] }) });
+  live?.({ title: "Dobór rodzaju projektu", detail: reason, path: ["chat", "suggestSkill", "skills", "suggestSkill", "store", "suggestSkill", "chat"], ms: Math.round(performance.now() - started), tone: "ok" });
+  return saved;
+}
+
+const SAVED = ["runLayout", "store", "runLayout", "chat", "hub"];
+
+async function layoutInput(id: string) {
+  const { card } = await loadCard(id);
+  const project = loadProject(id);
+  const skill = (await loadSkills()).find((s) => s.id === project.skillId);
+  if (!skill) throw new LayoutRefused("Najpierw wybierz skill.");
+  const garden = skill.rules.use === "garden";
+  if (!garden && !project.zoning) throw new LayoutRefused("Najpierw odczytaj i zatwierdź parametry planu.");
+  const zoning = project.zoning ?? gardenZoning(null, card);
+  const photo = garden ? await loadOrthophoto(id).catch(() => undefined) : undefined;
+  return { card, project: { ...project, zoning }, skill, base: { card, zoning, skill, brief: project.brief, assumptions: project.assumptions, photo } };
+}
+
+export async function generateLayouts(id: string, signal?: AbortSignal, live?: Note): Promise<Project & { notice: string }> {
+  const { skill, base } = await layoutInput(id);
+  const call = skilled(model());
+  const runs = await Promise.allSettled(skill.variants.map((variant) => runLayout(call, { ...base, variant, signal, note: live })));
+  const done = runs.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+  const lost = runs.flatMap((r, i) => (r.status === "rejected" ? [{ name: skill.variants[i]!.name, reason: r.reason as unknown }] : []));
+  if (!done.length) throw lost[0]!.reason;
+  if (loadProject(id).skillId !== skill.id) throw new LayoutRefused("W trakcie układania zmieniono skill. Ułóż warianty ponownie.");
+  const project = patchProject(id, { variants: done.map((r) => ({ layout: r.layout, corrections: r.corrections, edited: false })) });
+  live?.({ title: "Zapis wariantów", path: SAVED, ms: null, tone: "ok" });
+  return { ...project, notice: lost.map((l) => `Nie powstał wariant „${l.name}”: ${l.reason instanceof Error ? l.reason.message : String(l.reason)}`).join(" ") };
+}
+
+export async function reviseLayout(id: string, index: number, request: string, signal?: AbortSignal, live?: Note): Promise<Project> {
+  const { project, base } = await layoutInput(id);
+  const variant = project.variants[index];
+  if (!variant) throw new LayoutRefused("Nie ma takiego wariantu.");
+  const edits = editsSince(variant.base, variant.layout.elements);
+  if (request.length < 3 && !edits.length) throw new LayoutRefused("Opisz zmianę albo zmień coś na rysunku.");
+  const run = await runLayout(skilled(model()), { ...base, variant: { name: variant.layout.name, priority: variant.layout.priority }, change: { layout: variant.layout, request, edits }, signal, note: live });
+  const latest = loadProject(id);
+  if (latest.skillId !== project.skillId || !isDeepStrictEqual(latest.variants[index], variant))
+    throw new LayoutRefused("Układ zmienił się w trakcie pracy agenta. Twoja zmiana została, a odpowiedź agenta pominięto. Wyślij polecenie ponownie.");
+  const variants = latest.variants.map((v, i) => (i === index ? { layout: run.layout, corrections: run.corrections, edited: false } : v));
+  const saved = patchProject(id, { variants });
+  live?.({ title: "Zapis wariantu", path: SAVED, ms: null, tone: "ok" });
+  return saved;
+}
+
+export async function exportInput(id: string, index: number) {
+  const { card, project, skill } = await layoutInput(id);
+  const variant = project.variants[index];
+  if (!variant) throw new LayoutRefused("Nie ma takiego wariantu.");
+  return { card, project, skill, variant };
+}
+
+export { LayoutRefused, ModelUnavailable, ParcelNotFound };

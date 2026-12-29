@@ -1,0 +1,173 @@
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, spyOn, test } from "bun:test";
+import { existsSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { GET as dxf } from "@/app/api/export/dxf/route";
+import { GET as pdf } from "@/app/api/export/pdf/route";
+import { GET as orthophoto } from "@/app/api/orthophoto/route";
+import { PUT as project } from "@/app/api/project/route";
+import * as fake from "@/testing/fakeModel";
+import { ProviderFailure } from "../agent/model";
+import type { Project } from "../project";
+import * as service from "./service";
+import { sqliteStore } from "./store";
+
+const RECT = "206101_1.0013.366/46";
+/** Precinct 9999 does not exist, so the files of this parcel in the local cache belong to this test only. */
+const LIVE = "206101_1.9999.1";
+const cached = (kind: string) => join(process.cwd(), ".local", "cache", `${LIVE}.${kind}`);
+const removeCached = () => ["json", "jpg"].forEach((kind) => rmSync(cached(kind), { force: true }));
+
+const holder = globalThis as { parcelStore?: unknown };
+const model = process.env.MODEL;
+const answers = { requests: 0, height: "150.1", photo: new Uint8Array() as Uint8Array };
+const network = spyOn(globalThis, "fetch");
+const agent = spyOn(fake, "fakeCall");
+const plain = fake.fakeCall;
+
+beforeAll(() => { process.env.MODEL = "fake:demo"; });
+beforeEach(() => {
+  removeCached();
+  holder.parcelStore = sqliteStore(":memory:");
+  Object.assign(answers, { requests: 0, height: "150.1" });
+  network.mockImplementation((async (input: unknown) => {
+    answers.requests++;
+    const url = String(input);
+    if (url.includes("uldk")) return new Response("0\nx|Test|Białystok (miasto)|SRID=2180;POLYGON((780000 590000,780030 590000,780030 590040,780000 590040,780000 590000))");
+    if (url.includes("nmt")) return new Response(answers.height);
+    if (url.includes("ORTO")) return new Response(answers.photo as BodyInit);
+    if (url.includes("arcgis")) return new Response('{"features":[]}');
+    if (url.includes("dzialki")) return new Response(`<wfs:FeatureCollection><wfs:member><ms:ID_DZIALKI>${LIVE}</ms:ID_DZIALKI></wfs:member></wfs:FeatureCollection>`);
+    return new Response('<wfs:FeatureCollection numberMatched="1"></wfs:FeatureCollection>');
+  }) as unknown as typeof fetch);
+});
+afterEach(removeCached);
+afterAll(() => {
+  network.mockRestore();
+  agent.mockRestore();
+  delete holder.parcelStore;
+  if (model === undefined) delete process.env.MODEL;
+  else process.env.MODEL = model;
+});
+
+/** Runs `change` once, while the agent waits for the model. */
+const during = (change: () => void) => agent.mockImplementationOnce((async (request: Parameters<typeof plain>[0]) => {
+  change();
+  return plain(request);
+}) as typeof plain);
+const put = (id: string, patch: unknown) =>
+  project(new Request("http://localhost/x", { method: "PUT", body: JSON.stringify({ id, patch }), headers: { "Content-Type": "application/json" } }));
+async function ready(): Promise<Project> {
+  const { zoning } = await service.readZoning(RECT);
+  service.patchProject(RECT, { zoning: { ...zoning!, confirmed: true } });
+  return service.generateLayouts(RECT);
+}
+
+describe("changes while the agent works", () => {
+  test("a suggestion of another skill removes the layouts, the same skill keeps them", async () => {
+    await ready();
+    service.patchProject(RECT, { brief: { buildingType: "bliźniak", minArea: null, wishes: "" } });
+    expect((await service.suggest(RECT)).variants).toHaveLength(2);
+    service.patchProject(RECT, { brief: { buildingType: "dom", minArea: null, wishes: "" } });
+    expect(await service.suggest(RECT)).toMatchObject({ skillId: "detached-house", variants: [] });
+  });
+  test("layouts for a skill that is no longer chosen are not stored", async () => {
+    await ready();
+    during(() => service.patchProject(RECT, { skillId: "detached-house", variants: [] }));
+    await expect(service.generateLayouts(RECT)).rejects.toBeInstanceOf(service.LayoutRefused);
+    expect(service.loadProject(RECT)).toMatchObject({ skillId: "detached-house", variants: [] });
+  });
+  test("a manual move during a revision is kept", async () => {
+    const { variants } = await ready();
+    const moved = variants.map((v) => ({ ...v, edited: true, layout: { ...v.layout, elements: v.layout.elements.map((e) => (e.kind === "building" ? { ...e, x: 1.23 } : e)) } }));
+    during(() => service.patchProject(RECT, { variants: moved }));
+    await expect(service.reviseLayout(RECT, 0, "mniejszy taras")).rejects.toBeInstanceOf(service.LayoutRefused);
+    expect(service.loadProject(RECT).variants).toEqual(moved);
+  });
+  test("one variant that fails does not take the other one with it", async () => {
+    await ready();
+    agent.mockImplementationOnce(() => Promise.reject(new ProviderFailure("HTTP 529")));
+    const result = await service.generateLayouts(RECT);
+    expect(result.variants.map((v) => v.layout.name)).toEqual(["Więcej zieleni"]);
+    expect(result.notice).toContain("HTTP 529");
+    expect(service.loadProject(RECT)).not.toHaveProperty("notice");
+  });
+});
+
+describe("a parcel with a source that fails", () => {
+  test("is fetched once and again only on refresh", async () => {
+    answers.height = "0.0";
+    expect((await service.loadCard(LIVE)).card.failed).toEqual(["heights"]);
+    answers.requests = 0;
+    expect((await put(LIVE, { skillReason: "x" })).status).toBe(200);
+    expect((await service.loadCard(LIVE)).card.failed).toEqual(["heights"]);
+    expect(answers.requests).toBe(0);
+    answers.height = "150.1";
+    expect((await service.loadCard(LIVE, true)).card.failed).toEqual([]);
+  });
+  test("a refresh with more gaps does not replace better data", async () => {
+    await service.loadCard(LIVE);
+    answers.height = "0.0";
+    const { card, stale } = await service.loadCard(LIVE, true);
+    expect(card.failed).toEqual([]);
+    expect(stale).toContain("NMT");
+  });
+  test("a save needs no public service", async () => {
+    expect((await put(LIVE, { skillReason: "x" })).status).toBe(200);
+    expect(answers.requests).toBe(0);
+  });
+});
+
+test("an answer that is not a photo is not kept", async () => {
+  const photo = () => orthophoto(new Request(`http://localhost/x?id=${LIVE}`));
+  answers.photo = new TextEncoder().encode("<ServiceExceptionReport/>");
+  expect((await photo()).status).toBe(502);
+  expect(existsSync(cached("jpg"))).toBe(false);
+  answers.photo = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1]);
+  expect((await photo()).status).toBe(200);
+  expect(existsSync(cached("jpg"))).toBe(true);
+});
+
+test("the PDF says that nobody confirmed the values and which one is not from the plan", async () => {
+  const { zoning } = await ready();
+  const text = async () => {
+    const { extractText, getDocumentProxy } = await import("unpdf");
+    const file = await pdf(new Request(`http://localhost/x?id=${encodeURIComponent(RECT)}`));
+    return (await extractText(await getDocumentProxy(new Uint8Array(await file.arrayBuffer())), { mergePages: true })).text.replace(/\s+/g, " ");
+  };
+  expect(await text()).not.toContain("nie są zatwierdzone");
+  service.patchProject(RECT, { zoning: { ...zoning!, confirmed: false, values: { ...zoning!.values, maxCoverage: 90 } } });
+  const edited = await text();
+  expect(edited).toContain("nie są zatwierdzone");
+  expect(edited).toContain("Założenie użytkownika 90");
+  expect(edited).not.toContain("Plan miejscowy 90");
+});
+
+test("the parking rate remembers the use it was read for, also after a save", async () => {
+  service.patchProject(RECT, { brief: { buildingType: " sklep ", minArea: null, wishes: "" } });
+  const { zoning } = await service.readZoning(RECT);
+  expect(zoning?.rateUse).toBe("sklep");
+  expect((await (await put(RECT, { zoning: { ...zoning!, confirmed: true } })).json()) as Project).toMatchObject({ zoning: { rateUse: "sklep" } });
+});
+
+test("the DXF names the assumptions, the broken rules and that it is not a survey", async () => {
+  const { zoning, variants } = await ready();
+  const text = async () => {
+    const file = await dxf(new Request(`http://localhost/x?id=${encodeURIComponent(RECT)}`));
+    const lines = (await file.text()).split("\r\n");
+    const values = lines.filter((_, i) => i % 2 === 1);
+    return { notes: values.join(" ").replace(/\\U\+([0-9A-F]{4})/g, (_, hex: string) => String.fromCharCode(parseInt(hex, 16))), circles: values.filter((v) => v === "CIRCLE").length };
+  };
+  const before = await text();
+  expect(before.notes).toContain("To nie jest pomiar");
+  expect(before.notes).not.toContain("NIESPEŁNIONE");
+  expect(before.circles).toBe(0);
+  service.patchProject(RECT, {
+    zoning: { ...zoning!, confirmed: false }, assumptions: { access: [1, 1] },
+    variants: variants.map((v) => ({ ...v, layout: { ...v.layout, elements: v.layout.elements.map((e) => (e.kind === "building" ? { ...e, x: 500 } : e)) } })),
+  });
+  const after = await text();
+  expect(after.notes).toContain("NIESPEŁNIONE: Wszystko mieści się na działce");
+  expect(after.notes).toContain("nie są zatwierdzone");
+  expect(after.notes).toContain("założenie użytkownika");
+  expect(after.circles).toBe(1);
+});

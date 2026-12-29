@@ -1,0 +1,11 @@
+{
+  "use": "garden",
+  "zones": ["*"],
+  "rules": [
+    { "type": "required", "kinds": ["terrace", "bed", "furniture"] },
+    { "type": "size", "kind": "path", "minWidth": 0.8 },
+    { "type": "size", "kind": "drive", "minWidth": 2.5 },
+    { "type": "size", "kind": "gazebo", "minWidth": 2.4, "minDepth": 2.4 },
+    { "type": "parking-space", "width": 2.5, "depth": 5 }
+  ]
+}

@@ -1,0 +1,126 @@
+[
+ [
+  {
+   "id": "house",
+   "kind": "building",
+   "label": "Dom",
+   "storeys": 1,
+   "height": 5.5,
+   "dwellings": 1,
+   "openings": [
+    "front",
+    "right",
+    "back",
+    "left"
+   ],
+   "x": 30.589,
+   "y": 16.236,
+   "width": 18,
+   "depth": 9.2,
+   "rotation": -172.789
+  },
+  {
+   "id": "parking",
+   "kind": "parking",
+   "label": "Parking",
+   "spaces": 2,
+   "x": 13.417,
+   "y": 20.514,
+   "width": 5,
+   "depth": 4.999999999999999,
+   "rotation": -172.789
+  },
+  {
+   "id": "drive",
+   "kind": "drive",
+   "label": "Podjazd",
+   "x": 12.905,
+   "y": 24.557,
+   "width": 5,
+   "depth": 3.1500000000000004,
+   "rotation": -172.789
+  },
+  {
+   "id": "path",
+   "kind": "path",
+   "label": "Dojście",
+   "x": 23.347,
+   "y": 23.686,
+   "width": 1.5,
+   "depth": 7.4,
+   "rotation": -172.789
+  },
+  {
+   "id": "terrace",
+   "kind": "terrace",
+   "label": "Taras",
+   "x": 28.869,
+   "y": 9.92,
+   "width": 7,
+   "depth": 2.900000000000002,
+   "rotation": -172.789
+  }
+ ],
+ [
+  {
+   "id": "house",
+   "kind": "building",
+   "label": "Dom",
+   "storeys": 2,
+   "height": 8,
+   "dwellings": 1,
+   "openings": [
+    "front",
+    "right",
+    "back",
+    "left"
+   ],
+   "x": 26.621,
+   "y": 15.734,
+   "width": 10,
+   "depth": 9.2,
+   "rotation": -172.789
+  },
+  {
+   "id": "parking",
+   "kind": "parking",
+   "label": "Parking",
+   "spaces": 2,
+   "x": 13.417,
+   "y": 20.514,
+   "width": 5,
+   "depth": 4.999999999999999,
+   "rotation": -172.789
+  },
+  {
+   "id": "drive",
+   "kind": "drive",
+   "label": "Podjazd",
+   "x": 12.905,
+   "y": 24.557,
+   "width": 5,
+   "depth": 3.1500000000000004,
+   "rotation": -172.789
+  },
+  {
+   "id": "path",
+   "kind": "path",
+   "label": "Dojście",
+   "x": 23.347,
+   "y": 23.686,
+   "width": 1.5,
+   "depth": 7.4,
+   "rotation": -172.789
+  },
+  {
+   "id": "terrace",
+   "kind": "terrace",
+   "label": "Taras",
+   "x": 28.869,
+   "y": 9.92,
+   "width": 7,
+   "depth": 2.900000000000002,
+   "rotation": -172.789
+  }
+ ]
+]

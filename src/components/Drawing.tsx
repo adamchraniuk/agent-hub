@@ -1,0 +1,242 @@
+"use client";
+
+import { type PointerEvent, useEffect, useMemo, useRef, useState } from "react";
+import { labelPoints, sizeText } from "@/lib/garden/labels";
+import { lowFirst } from "@/lib/garden/order";
+import { plantList } from "@/lib/garden/plants";
+import { bounds, closestOnSegment, dist, type Point, type Polygon, type Ring } from "@/lib/geo/polygon";
+import { buildableArea, shapeOf } from "@/lib/rules/check";
+import { ORTHOPHOTO_MARGIN } from "@/lib/sources/orthophoto";
+import type { LayoutElement, ParcelCard } from "@/lib/types";
+import { num } from "./api";
+import { GardenDetails, PLANT_COLORS } from "./GardenElement";
+
+const MARGIN = 9;
+const MAX_ZOOM = 25;
+const SCALE_BARS = [50, 20, 10, 5, 2, 1, 0.5];
+
+interface Props {
+  card: ParcelCard;
+  elements: LayoutElement[];
+  failing: Set<string>;
+  verify: Set<string>;
+  selected: string | null;
+  access: Point | null;
+  picking: boolean;
+  /** Zone symbols of the chosen skill. */
+  zones: string[] | undefined;
+  garden: boolean;
+  onSelect: (id: string | null) => void;
+  onMove: (id: string, change: Partial<LayoutElement>) => void;
+  onPick: (p: Point) => void;
+}
+
+const path = (rings: Polygon) => rings.map((r) => `M${r.map(([x, y]) => `${x.toFixed(3)},${(-y).toFixed(3)}`).join("L")}Z`).join("");
+const line = (ring: Ring) => ring.map(([x, y]) => `${x},${-y}`).join(" ");
+const upright = (angle: number) => (angle > 90 ? angle - 180 : angle <= -90 ? angle + 180 : angle);
+
+export function Drawing({ card, elements, failing, verify, selected, access, picking, zones: allowed, garden, onSelect, onMove, onPick }: Props) {
+  const svg = useRef<SVGSVGElement>(null);
+  const drag = useRef<{ id: string; mode: "move" | "turn"; dx: number; dy: number; from: Point; moved: boolean } | null>(null);
+  const fingers = useRef(new Map<number, { clientX: number; clientY: number }>());
+  const pan = useRef<{ from: Point; moved: boolean } | null>(null);
+  const [photo, setPhoto] = useState(true);
+  const [labels, setLabels] = useState(true);
+  const [zones, setZones] = useState(false);
+  const b = useMemo(() => bounds(card.polygon[0]!), [card]);
+  const buildable = useMemo(() => buildableArea(card, 4, allowed), [card, allowed]);
+  const center: Point = [(b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2];
+  const span = Math.max(b.maxX - b.minX, b.maxY - b.minY);
+  const margin = Math.min(MARGIN, span * 0.15);
+  const [camera, setCamera] = useState<{ at: Point; zoom: number }>({ at: center, zoom: 1 });
+  const unit = span / 60 / camera.zoom;
+  const width = (b.maxX - b.minX + 2 * margin) / camera.zoom;
+  const height = (b.maxY - b.minY + 2 * margin) / camera.zoom;
+  const left = camera.at[0] - width / 2;
+  const top = -camera.at[1] - height / 2;
+  const view = `${left} ${top} ${width} ${height}`;
+  const bar = SCALE_BARS.find((s) => s <= width / 4) ?? 0.5;
+  const colors = useMemo(() => new Map([...new Set(plantList(elements).map((p) => p.name.toLowerCase()))].map((name, i) => [name, PLANT_COLORS[i % PLANT_COLORS.length]!])), [elements]);
+
+  /** Zooms so that the point `p` stays under the pointer. */
+  const zoomAt = (p: Point, factor: number) =>
+    setCamera((c) => {
+      const zoom = Math.min(MAX_ZOOM, Math.max(1, c.zoom * factor));
+      const k = c.zoom / zoom;
+      return zoom === 1 ? { at: center, zoom } : { at: [p[0] + (c.at[0] - p[0]) * k, p[1] + (c.at[1] - p[1]) * k], zoom };
+    });
+  const shift = (from: Point, to: Point) =>
+    setCamera((c) => ({ ...c, at: [Math.min(b.maxX, Math.max(b.minX, c.at[0] + from[0] - to[0])), Math.min(b.maxY, Math.max(b.minY, c.at[1] + from[1] - to[1]))] }));
+
+  const toParcel = (e: { clientX: number; clientY: number }): Point => {
+    const matrix = svg.current?.getScreenCTM();
+    if (!matrix) return [0, 0];
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(matrix.inverse());
+    return [p.x, -p.y];
+  };
+
+  const wheel = useRef<(e: WheelEvent) => void>(() => {});
+  useEffect(() => {
+    wheel.current = (e) => {
+      e.preventDefault();
+      zoomAt(toParcel(e), Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * (e.ctrlKey ? 0.012 : 0.004)));
+    };
+  });
+  useEffect(() => {
+    const node = svg.current;
+    const listen = (e: WheelEvent) => wheel.current(e);
+    // React's own wheel listener is passive, so it cannot stop the page from scrolling.
+    node?.addEventListener("wheel", listen, { passive: false });
+    return () => node?.removeEventListener("wheel", listen);
+  }, []);
+
+  const start = (e: PointerEvent, element: LayoutElement, mode: "move" | "turn") => {
+    if (picking || fingers.current.size > 0) return;
+    e.stopPropagation();
+    fingers.current.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
+    onSelect(element.id);
+    const p = toParcel(e);
+    drag.current = { id: element.id, mode, dx: element.x - p[0], dy: element.y - p[1], from: [e.clientX, e.clientY], moved: false };
+    svg.current?.setPointerCapture(e.pointerId);
+  };
+  const move = (e: PointerEvent) => {
+    const before = fingers.current.get(e.pointerId);
+    if (before) fingers.current.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
+    if (before && fingers.current.size === 2) {
+      const other = [...fingers.current].find(([id]) => id !== e.pointerId)![1];
+      const apart = (p: { clientX: number; clientY: number }) => Math.hypot(p.clientX - other.clientX, p.clientY - other.clientY) || 1;
+      return zoomAt(toParcel({ clientX: (e.clientX + other.clientX) / 2, clientY: (e.clientY + other.clientY) / 2 }), apart(e) / apart(before));
+    }
+    if (before && pan.current) {
+      const [from, to] = [toParcel(before), toParcel(e)];
+      if (dist(pan.current.from, [e.clientX, e.clientY]) > 4) pan.current.moved = true;
+      return shift(from, to);
+    }
+    const d = drag.current;
+    const element = d && elements.find((x) => x.id === d.id);
+    if (!d || !element) return;
+    if (!d.moved && dist(d.from, [e.clientX, e.clientY]) <= 4) return;
+    d.moved = true;
+    const p = toParcel(e);
+    const cm = (v: number) => Math.round(v * 100) / 100;
+    if (d.mode === "move") onMove(d.id, { x: cm(p[0] + d.dx), y: cm(p[1] + d.dy) });
+    else onMove(d.id, { rotation: Math.round(((Math.atan2(p[1] - element.y, p[0] - element.x) * 180) / Math.PI - 90) * 2) / 2 });
+  };
+  const pick = (e: PointerEvent) => {
+    if (!picking) {
+      fingers.current.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
+      svg.current?.setPointerCapture(e.pointerId);
+      drag.current = null;
+      pan.current = fingers.current.size === 1 ? { from: [e.clientX, e.clientY], moved: false } : null;
+      return;
+    }
+    const p = toParcel(e);
+    const roads = card.edges.filter((x) => x.road);
+    const candidates = (roads.length ? roads : card.edges).map((x) => closestOnSegment(p, x.segment));
+    onPick(candidates.toSorted((q, r) => dist(p, q) - dist(p, r))[0]!);
+  };
+
+  const stop = (e: PointerEvent) => {
+    if (pan.current && !pan.current.moved && fingers.current.size === 1) onSelect(null);
+    fingers.current.delete(e.pointerId);
+    drag.current = null;
+    pan.current = null;
+  };
+
+  const ordered = lowFirst(elements);
+  const points = useMemo(() => (garden ? labelPoints(elements) : new Map<string, Point>()), [garden, elements]);
+  const current = elements.find((e) => e.id === selected);
+  const handle = current && (() => {
+    const t = ((current.rotation + 90) * Math.PI) / 180;
+    const r = current.depth / 2 + unit * 2.4;
+    return [current.x + Math.cos(t) * r, current.y + Math.sin(t) * r] as Point;
+  })();
+
+  return (
+    <div className="drawing">
+      <div className="layers">
+        <label><input type="checkbox" checked={photo} onChange={(e) => setPhoto(e.target.checked)} /> Zdjęcie lotnicze</label>
+        {!garden && <label><input type="checkbox" checked={zones} onChange={(e) => setZones(e.target.checked)} /> Obszar zabudowy (4 m od granic)</label>}
+        {garden && <label><input type="checkbox" checked={labels} onChange={(e) => setLabels(e.target.checked)} /> Opisy</label>}
+      </div>
+      <div className="zoom" role="group" aria-label="Powiększenie">
+        <button type="button" aria-label="Przybliż" onClick={() => zoomAt(camera.at, 1.5)} disabled={camera.zoom >= MAX_ZOOM}>+</button>
+        <button type="button" aria-label="Oddal" onClick={() => zoomAt(camera.at, 1 / 1.5)} disabled={camera.zoom <= 1}>−</button>
+        <button type="button" onClick={() => setCamera({ at: center, zoom: 1 })}>Cała działka</button>
+      </div>
+      {/* The drawing is also described by the inspector and the rule list, which work with a keyboard. */}
+      <svg ref={svg} viewBox={view} data-testid="drawing" role="img" aria-label={`Rzut działki ${card.id}`} className={picking ? "picking" : camera.zoom > 1 ? "pannable" : ""}
+        onPointerDown={pick} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop}>
+        <defs>
+          <pattern id="slabs" width={0.6} height={0.6} patternUnits="userSpaceOnUse"><rect width={0.6} height={0.6} fill="#dcc9ad" /><path d="M0,0H.6M0,0V.6" stroke="#b79f7d" strokeWidth={0.02} /></pattern>
+          <pattern id="cobble" width={0.4} height={0.2} patternUnits="userSpaceOnUse"><rect width={0.4} height={0.2} fill="#cfd1d4" /><path d="M0,0H.4M0,.1H.4M0,0V.1M.2,.1V.2" stroke="#a9adb3" strokeWidth={0.015} /></pattern>
+        </defs>
+        {photo && (
+          <image href={`/api/orthophoto?id=${encodeURIComponent(card.id)}`} x={b.minX - ORTHOPHOTO_MARGIN} y={-(b.maxY + ORTHOPHOTO_MARGIN)}
+            width={b.maxX - b.minX + 2 * ORTHOPHOTO_MARGIN} height={b.maxY - b.minY + 2 * ORTHOPHOTO_MARGIN} preserveAspectRatio="none" opacity={elements.length && !garden ? 0.55 : 0.9} />
+        )}
+        {card.neighbours.map((n, i) => <path key={`${n.id}-${i}`} d={path(n.polygon)} className="neighbour" />)}
+        {card.buildings.map((x, i) => <path key={`${x.id}-${i}`} d={path(x.polygon)} className="existing"><title>Budynek w ewidencji</title></path>)}
+        <path d={path(card.polygon)} className={garden && elements.length ? "lawn" : photo ? "parcel-fill photo" : "parcel-fill"} />
+        {garden && elements.length > 0 && card.buildings.filter((x) => x.onParcel).map((x, i) => <path key={i} d={path(x.polygon)} className="house" />)}
+        {zones && buildable.map((p, i) => <path key={i} d={path(p)} className="buildable" />)}
+        {garden && ordered.map((e) => (
+          <g key={e.id} className={`garden ${e.kind} ${e.existing ? "existing-part" : ""} ${failing.has(e.id) ? "fail" : ""} ${e.id === selected ? "selected" : ""}`} data-testid={`element-${e.id}`} onPointerDown={(event) => start(event, e, "move")}>
+            <polygon points={line(shapeOf(e))} className="ground" />
+            <GardenDetails element={e} colors={colors} />
+            <title>{`${e.label}, ${sizeText(e)}`}</title>
+          </g>
+        ))}
+        {garden && labels && elements.map((e, i) => {
+          const size = unit * 1.05;
+          const [x, y] = points.get(e.id)!;
+          const text = sizeText(e);
+          const fits = !e.outline && e.kind !== "tree" && Math.min(e.width, e.depth) > size * 3 && (Math.abs(Math.sin((e.rotation * Math.PI) / 180)) < 0.5 ? e.width : e.depth) > Math.max(e.label.length, text.length) * size * 0.6;
+          return fits ? (
+            <g key={e.id} className="caption" strokeWidth={size * 0.28} textAnchor="middle"><text x={x} y={-y} fontSize={size}>{e.label}</text><text x={x} y={-y + size * 1.15} fontSize={size * 0.9}>{text}</text></g>
+          ) : (
+            <g key={e.id} className="badge" transform={`translate(${x} ${-y})`}><circle r={unit * 0.8} /><text fontSize={unit * 0.9} textAnchor="middle" dominantBaseline="central">{i + 1}</text></g>
+          );
+        })}
+        {!garden && ordered.map((e) => {
+          const state = failing.has(e.id) ? "fail" : verify.has(e.id) ? "verify" : "";
+          const angle = upright(((((e.rotation + 180) % 360) + 360) % 360) - 180);
+          const size = Math.min(unit * 1.15, Math.max(e.width, e.depth) / Math.max(5, e.label.length * 0.66));
+          const vertical = e.depth > e.width * 1.4;
+          return (
+            <g key={e.id} className={`element ${e.kind} ${state} ${e.id === selected ? "selected" : ""}`} data-testid={`element-${e.id}`} onPointerDown={(event) => start(event, e, "move")}>
+              <polygon points={line(shapeOf(e))} />
+              <text x={e.x} y={-e.y} fontSize={size} transform={`rotate(${upright(-angle + (vertical ? 90 : 0))} ${e.x} ${-e.y})`} textAnchor="middle" dominantBaseline="middle">{e.label}</text>
+            </g>
+          );
+        })}
+        {card.buildingLines.map((l, i) => <polyline key={i} points={line(l.points)} className="building-line"><title>Nieprzekraczalna linia zabudowy</title></polyline>)}
+        <path d={path(card.polygon)} className="boundary" />
+        {card.edges.filter((e) => e.road).map((e, i) => <line key={i} x1={e.segment[0][0]} y1={-e.segment[0][1]} x2={e.segment[1][0]} y2={-e.segment[1][1]} className="road-edge"><title>Granica z drogą</title></line>)}
+        {card.measurements.sides.map((s) => {
+          const [p, q] = [card.polygon[0]![s.from]!, card.polygon[0]![s.to]!];
+          const mid: Point = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+          const normal: Point = [(q[1] - p[1]) / s.length, -(q[0] - p[0]) / s.length];
+          const outward = (mid[0] - center[0]) * normal[0] + (mid[1] - center[1]) * normal[1] > 0 ? 1 : -1;
+          const at: Point = [mid[0] + normal[0] * outward * unit * 1.7, mid[1] + normal[1] * outward * unit * 1.7];
+          const angle = upright((-Math.atan2(q[1] - p[1], q[0] - p[0]) * 180) / Math.PI);
+          return <text key={s.from} x={at[0]} y={-at[1]} fontSize={unit * 1.7} className="dimension" transform={`rotate(${angle} ${at[0]} ${-at[1]})`} textAnchor="middle" dominantBaseline="middle">{num(s.length)}</text>;
+        })}
+        {current && handle && (
+          <g className="turn" onPointerDown={(e) => start(e, current, "turn")}>
+            <line x1={current.x} y1={-current.y} x2={handle[0]} y2={-handle[1]} />
+            <circle cx={handle[0]} cy={-handle[1]} r={unit * 0.9} data-testid="turn-handle"><title>Obróć</title></circle>
+          </g>
+        )}
+        {access && <g className="access"><circle cx={access[0]} cy={-access[1]} r={unit * 0.9} /><title>Założone miejsce zjazdu</title></g>}
+        <g transform={`translate(${left + width - unit * 2.5} ${top + unit * 3})`} className="north">
+          <path d={`M0,${-unit * 1.6}L${unit * 0.8},${unit}L0,${unit * 0.4}L${-unit * 0.8},${unit}Z`} />
+          <text y={unit * 2.6} fontSize={unit * 1.5} textAnchor="middle">N</text>
+        </g>
+        <g transform={`translate(${left + unit} ${top + height - unit * 1.2})`} className="scale">
+          <line x1={0} x2={bar} y1={0} y2={0} /><text x={bar / 2} y={-unit * 0.7} fontSize={unit * 1.3} textAnchor="middle">{num(bar, bar < 1 ? 1 : 0)} m</text>
+        </g>
+      </svg>
+    </div>
+  );
+}

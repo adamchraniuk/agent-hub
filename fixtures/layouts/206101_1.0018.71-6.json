@@ -1,0 +1,142 @@
+[
+ [
+  {
+   "id": "hall",
+   "kind": "building",
+   "label": "Budynek usługowy",
+   "storeys": 1,
+   "height": 6,
+   "dwellings": 0,
+   "openings": [
+    "front"
+   ],
+   "x": 42.805,
+   "y": 34.73,
+   "width": 43,
+   "depth": 17,
+   "rotation": -123.179
+  },
+  {
+   "id": "drive",
+   "kind": "drive",
+   "label": "Dojazd",
+   "x": 25.491,
+   "y": 50.232,
+   "width": 6,
+   "depth": 22.95,
+   "rotation": -123.179
+  },
+  {
+   "id": "parking-n",
+   "kind": "parking",
+   "label": "Parking północny",
+   "spaces": 8,
+   "x": 29.735,
+   "y": 54.028,
+   "width": 5,
+   "depth": 20,
+   "rotation": -123.179
+  },
+  {
+   "id": "parking-s",
+   "kind": "parking",
+   "label": "Parking południowy",
+   "spaces": 8,
+   "x": 23.716,
+   "y": 44.822,
+   "width": 5,
+   "depth": 20,
+   "rotation": -123.179
+  },
+  {
+   "id": "path",
+   "kind": "path",
+   "label": "Dojście",
+   "x": 36.351,
+   "y": 43.132,
+   "width": 2,
+   "depth": 3,
+   "rotation": -123.179
+  },
+  {
+   "id": "waste",
+   "kind": "waste",
+   "label": "Odpady",
+   "x": 13.318,
+   "y": 44.452,
+   "width": 3,
+   "depth": 3,
+   "rotation": -123.179
+  }
+ ],
+ [
+  {
+   "id": "hall",
+   "kind": "building",
+   "label": "Budynek usługowy",
+   "storeys": 1,
+   "height": 6,
+   "dwellings": 0,
+   "openings": [
+    "front"
+   ],
+   "x": 35.144,
+   "y": 38.545,
+   "width": 27,
+   "depth": 15,
+   "rotation": -123.179
+  },
+  {
+   "id": "drive",
+   "kind": "drive",
+   "label": "Dojazd",
+   "x": 22.352,
+   "y": 52.285,
+   "width": 6,
+   "depth": 15.45,
+   "rotation": -123.179
+  },
+  {
+   "id": "parking-n",
+   "kind": "parking",
+   "label": "Parking północny",
+   "spaces": 5,
+   "x": 26.597,
+   "y": 56.081,
+   "width": 5,
+   "depth": 12.5,
+   "rotation": -123.179
+  },
+  {
+   "id": "parking-s",
+   "kind": "parking",
+   "label": "Parking południowy",
+   "spaces": 5,
+   "x": 20.577,
+   "y": 46.874,
+   "width": 5,
+   "depth": 12.5,
+   "rotation": -123.179
+  },
+  {
+   "id": "path",
+   "kind": "path",
+   "label": "Dojście",
+   "x": 30.073,
+   "y": 47.236,
+   "width": 2,
+   "depth": 3,
+   "rotation": -123.179
+  },
+  {
+   "id": "waste",
+   "kind": "waste",
+   "label": "Odpady",
+   "x": 13.318,
+   "y": 44.452,
+   "width": 3,
+   "depth": 3,
+   "rotation": -123.179
+  }
+ ]
+]

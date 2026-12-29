@@ -1,0 +1,20 @@
+{
+  "use": "single-family",
+  "usableAreaFactor": 0.8,
+  "zones": ["MN", "MNW", "SJ"],
+  "forms": ["bliźnia"],
+  "rules": [
+    { "type": "required", "kinds": ["building", "parking", "drive", "path", "terrace"] },
+    { "type": "count", "kind": "building", "min": 1, "max": 1 },
+    { "type": "count", "kind": "terrace", "min": 2, "max": 2 },
+    { "type": "footprint", "min": 130, "max": 300 },
+    { "type": "size", "kind": "building", "minWidth": 9, "minDepth": 8 },
+    { "type": "storeys", "min": 1, "max": 2 },
+    { "type": "dwellings", "min": 2, "max": 2 },
+    { "type": "parking-space", "width": 2.5, "depth": 5 },
+    { "type": "size", "kind": "drive", "minWidth": 3, "maxWidth": 12 },
+    { "type": "size", "kind": "path", "minWidth": 1.2 },
+    { "type": "max-distance", "from": "terrace", "to": "building", "value": 0.2 },
+    { "type": "max-distance", "from": "path", "to": "building", "value": 0.2 }
+  ]
+}

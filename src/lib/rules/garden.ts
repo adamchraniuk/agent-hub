@@ -1,0 +1,201 @@
+import { plotArea } from "../card";
+import { isAssumed } from "../agent/zoning";
+import { plantsOf } from "../garden/plants";
+import { area, areaOf, capsule, dist, intersect, overlapArea, type Polygon, polygonDistance, segmentDistance, segments, subtract, union } from "../geo/polygon";
+import type { Assumptions, ElementKind, Layout, LayoutElement, ParcelCard, Zoning } from "../types";
+import { type Add, checkCompany, type CheckResult, m, pct, type RuleResult, shapeOf, sqm } from "./check";
+import type { SkillRules } from "./skillRules";
+
+export const GARDEN_NOT_CHECKED = [
+  "rury i kable w ziemi",
+  "rodzaj gleby, spadki terenu i odpływ wody",
+  "dokładne nasłonecznienie i cień sąsiednich budynków",
+  "drzwi, okna tarasowe i bramy: ewidencja ich nie podaje",
+  "formalności dla wiaty, altany i oczka wodnego",
+  "odporność roślin i ich wymagania",
+  "uzgodnienia z sąsiadem przy granicy",
+];
+
+/** Agreed look of a finished bed: less than this and it reads as bare soil. */
+const MIN_COVER = 0.4;
+const GROUND = new Set<ElementKind>(["bed", "hedge", "terrace", "path", "drive", "parking", "carport", "gazebo", "shed", "water", "waste"]);
+const PAVED = new Set<ElementKind>(["terrace", "path", "drive", "parking"]);
+const ROOFED = new Set<ElementKind>(["carport", "gazebo", "shed"]);
+const allowedPairs: [ElementKind[], ElementKind[]][] = [
+  [["terrace", "path", "drive", "parking"], ["terrace", "path", "drive", "parking"]],
+  [["carport"], ["drive", "parking"]],
+  [["gazebo"], ["terrace"]],
+];
+const mayOverlap = (a: ElementKind, b: ElementKind) => allowedPairs.some(([p, q]) => (p.includes(a) && q.includes(b)) || (p.includes(b) && q.includes(a)));
+
+export function checkGarden(card: ParcelCard, zoning: Zoning, skill: SkillRules, assumptions: Assumptions, layout: Layout): CheckResult {
+  const results: RuleResult[] = [];
+  const add: Add = (level, id, source, title, status, detail, elements = []) => results.push({ id, level, source, title, status, detail, elements });
+  const elements = layout.elements;
+  const of = (...kinds: ElementKind[]) => elements.filter((e) => kinds.includes(e.kind));
+  const shape = (e: LayoutElement): Polygon => [shapeOf(e)];
+  const houses = card.buildings.filter((b) => b.onParcel).flatMap((b) => intersect([b.polygon], [card.polygon]));
+  const design = "zasada projektowa";
+
+  const outside = elements.filter((e) => !e.existing).map((e) => ({ e, out: areaOf(subtract([shape(e)], [card.polygon])) })).filter((x) => x.out > 0.1);
+  add("layout", "inside", "geometria", "Wszystko mieści się na działce", outside.length ? "fail" : "pass",
+    outside.length ? outside.map((x) => `${x.e.label}: ${sqm(x.out)} poza działką`).join("; ") : "Także korony drzew po wyrośnięciu.", outside.map((x) => x.e.id));
+
+  const onHouse = elements.map((e) => ({ e, shared: overlapArea([shape(e)], houses) })).filter((x) => x.shared > (x.e.kind === "tree" ? 0.5 : 0.1));
+  add("layout", "existing", "ewidencja", "Ogród omija budynek", onHouse.length ? "fail" : card.failed.includes("buildings") ? "verify" : "pass",
+    onHouse.length ? onHouse.map((x) => `${x.e.label}: ${sqm(x.shared)} na budynku`).join("; ") : card.failed.includes("buildings") ? "Nie pobrano danych o budynkach." : "Nic nie wchodzi na obrys budynku.", onHouse.map((x) => x.e.id));
+
+  const clashes: { a: LayoutElement; b: LayoutElement; shared: number }[] = [];
+  elements.forEach((a, i) => {
+    for (const b of elements.slice(i + 1)) {
+      const kinds = [a.kind, b.kind];
+      const other = a.kind === "furniture" || a.kind === "tree" ? b.kind : a.kind;
+      const [p, q] = [a, b].map((e) => (e.kind === "tree" ? [capsule([[e.x, e.y], [e.x, e.y]], 0.2)] : [shape(e)]));
+      if (kinds.includes("tree")) {
+        if (a.kind === b.kind) {
+          if (dist([a.x, a.y], [b.x, b.y]) < (a.width + b.width) * 0.35) clashes.push({ a, b, shared: overlapArea([shape(a)], [shape(b)]) });
+          continue;
+        }
+        if (other === "bed" || other === "terrace") continue;
+        if (ROOFED.has(other)) {
+          const shared = overlapArea([shape(a)], [shape(b)]);
+          if (shared > 0.5) clashes.push({ a, b, shared });
+          continue;
+        }
+      } else if (kinds.includes("furniture")) {
+        if (a.kind !== b.kind && (other === "terrace" || other === "gazebo")) continue;
+      } else if (!GROUND.has(a.kind) || !GROUND.has(b.kind) || mayOverlap(a.kind, b.kind)) continue;
+      const shared = overlapArea(p!, q!);
+      if (shared > 0.1) clashes.push({ a, b, shared });
+    }
+  });
+  add("layout", "overlap", "geometria", "Elementy na siebie nie nachodzą", clashes.length ? "fail" : "pass",
+    clashes.length ? clashes.map((c) => `${c.a.label} i ${c.b.label}: ${sqm(c.shared)}`).join("; ") : "Meble mogą stać na tarasie i pod altaną, drzewa mogą rosnąć na rabacie.", clashes.flatMap((c) => [c.a.id, c.b.id]));
+
+  const crowded = elements.filter((e) => e.kind !== "tree").flatMap((e) => {
+    const placed = plantsOf(e);
+    return (e.plants ?? []).flatMap((p, i) => {
+      const fits = placed.filter((x) => x.plant === i).length;
+      return fits < p.count ? [{ e, text: `${e.label}, ${p.name}: mieści się ${fits} z ${p.count}` }] : [];
+    });
+  });
+  if (of("bed", "hedge").length)
+    add("layout", "plants-fit", design, "Rośliny mieszczą się po wyrośnięciu", crowded.length ? "fail" : "pass",
+      crowded.length ? crowded.map((c) => c.text).join("; ") : "Rozstaw liczony z docelowej szerokości roślin.", [...new Set(crowded.map((c) => c.e.id))]);
+  const bare = of("bed").filter((e) => !e.existing && e.plants?.length).filter((e) => plantsOf(e).reduce((sum, p) => sum + Math.PI * p.radius ** 2, 0) < MIN_COVER * area(shape(e)));
+  if (of("bed").length)
+    add("layout", "beds-full", design, "Rabaty są obsadzone", bare.length ? "fail" : "pass",
+      bare.length ? `Dorosłe rośliny zajmą mniej niż ${MIN_COVER * 100}% powierzchni: ${bare.map((e) => e.label).join(", ")}` : "Dorosłe rośliny wypełnią rabaty.", bare.map((e) => e.id));
+  const empty = of("bed", "hedge", "tree").filter((e) => !e.existing && !e.plants?.length);
+  if (empty.length) add("layout", "plants-named", design, "Rabaty i drzewa mają podane rośliny", "fail", empty.map((e) => e.label).join(", "), empty.map((e) => e.id));
+
+  const cars = of("carport", "parking");
+  if (cars.length) {
+    const roads = card.edges.filter((e) => e.road);
+    const access = assumptions.access;
+    const lines = access ? [[access, access] as [typeof access, typeof access]] : (roads.length ? roads : card.edges).map((e) => e.segment);
+    const reached = new Set(of("drive", "parking", "carport").filter((d) => segments(shapeOf(d)).some((s) => lines.some((l) => segmentDistance(s, l) <= (access ? 0.6 : 0.3)))));
+    for (let grew = true; grew; ) {
+      grew = false;
+      for (const d of of("drive", "parking", "carport"))
+        if (!reached.has(d) && [...reached].some((r) => polygonDistance(shape(d), shape(r)) <= 0.15)) {
+          reached.add(d);
+          grew = true;
+        }
+    }
+    const cut = cars.filter((c) => !reached.has(c));
+    const known = access !== null || roads.length > 0;
+    add("layout", "access", "geometria", "Auto dojedzie na miejsce", cut.length ? "fail" : known ? "pass" : "verify",
+      cut.length ? `Bez dojazdu od granicy działki: ${cut.map((c) => c.label).join(", ")}.` : known ? "Dojazd łączy miejsce na auto z wjazdem." : "Ewidencja nie pokazuje, gdzie jest droga. Wskaż wjazd w zakładce „Zamierzenie”.", cut.map((c) => c.id));
+  }
+
+  const toBoundary = (e: LayoutElement) =>
+    Math.min(Infinity, ...card.edges.filter((x) => !x.road).flatMap((x) => segments(shapeOf(e)).map((s) => segmentDistance(s, x.segment))));
+  const closer = (list: LayoutElement[], limit: number) => list.filter((e) => !e.existing).map((e) => ({ e, d: toBoundary(e) })).filter((x) => x.d < limit - 0.01);
+  const terraces = of("terrace");
+  if (terraces.length) {
+    const bad = closer(terraces, 1.5);
+    add("law", "boundary-terrace", "§ 11 ust. 2 pkt 4", "Taras min. 1,5 m od granicy", bad.length ? "verify" : "pass",
+      bad.length ? `${bad.map((x) => `${x.e.label}: ${m(x.d)}`).join("; ")}. Sprawdź, czy przepis dotyczy tarasu na gruncie.` : "Zachowane.", bad.map((x) => x.e.id));
+  }
+  const roofs = of("carport", "gazebo", "shed").filter((e) => !e.existing);
+  if (roofs.length) {
+    const bad = closer(roofs, 3);
+    add("law", "boundary-roof", "§ 11", "Wiata, altana i domek min. 3 m od granicy", bad.length ? "verify" : "pass",
+      bad.length ? `${bad.map((x) => `${x.e.label}: ${m(x.d)}`).join("; ")}. Sprawdź wyjątki dla małych obiektów albo zgodę sąsiada.` : "Zachowane.", bad.map((x) => x.e.id));
+  }
+  const fires = elements.filter((e) => e.item === "firepit");
+  if (fires.length) {
+    const bad = fires.filter((f) => Math.min(...[...houses, ...roofs.map(shape)].map((p) => polygonDistance(shape(f), p)), toBoundary(f)) < 3 - 0.01);
+    add("layout", "fire", design, "Palenisko min. 3 m od budynków i granicy", bad.length ? "fail" : "pass", bad.length ? bad.map((e) => e.label).join(", ") : "Zachowane.", bad.map((e) => e.id));
+  }
+
+  const plot = plotArea(card);
+  const sum = (kinds: Set<ElementKind>) => areaOf(intersect(union(elements.filter((e) => kinds.has(e.kind)).map(shape)), [card.polygon]));
+  const roofed = sum(ROOFED);
+  const footprint = areaOf(union([...houses, ...of("carport", "gazebo", "shed").map(shape)]));
+  const hard = union([...houses, ...elements.filter((e) => PAVED.has(e.kind) || ROOFED.has(e.kind) || e.kind === "waste").map(shape)]);
+  const covered = union([...houses, ...elements.filter((e) => GROUND.has(e.kind)).map(shape)]);
+  const plotShape = subtract([card.polygon], card.zones.filter((z) => z.road).flatMap((z) => z.polygons));
+  const floors = card.buildings.filter((b) => b.onParcel).reduce((total, b) => total + overlapArea([b.polygon], [card.polygon]) * (b.storeys ?? 1), 0);
+  const metrics = {
+    plotArea: plot, footprint, coverage: (footprint / plot) * 100, floorAreaRatio: floors / plot,
+    green: Math.max(0, ((plot - overlapArea(hard, plotShape)) / plot) * 100),
+    spaces: cars.reduce((n, p) => n + (p.spaces ?? 1), 0), requiredSpaces: null, grossFloorArea: floors, usableArea: 0,
+    garden: { lawn: areaOf(subtract([card.polygon], covered)), planted: sum(new Set(["bed", "hedge"])), paved: sum(PAVED), roofed },
+  };
+
+  const v = zoning.values;
+  const source = (key: "maxCoverage" | "minGreen") =>
+    !isAssumed(zoning, key) ? `plan nr ${card.localPlan?.plan ?? "?"}` : zoning.origin === "general-plan" ? "plan ogólny" : "założenie użytkownika";
+  if (v.maxCoverage !== null && roofs.length) {
+    const limit = (plot * v.maxCoverage) / 100;
+    const ok = footprint <= limit + 0.05;
+    add("plan", "plan-coverage", source("maxCoverage"), "Powierzchnia zabudowy z wiatą i altaną", ok ? "pass" : "verify",
+      ok ? `${sqm(footprint)}, maksimum ${sqm(limit)}.` : `Dom i zadaszenia mają razem ${sqm(footprint)}, a limit to ${sqm(limit)}, czyli o ${sqm(footprint - limit)} za dużo. Ustal w urzędzie, czy wiata wlicza się do limitu.`, ok ? [] : roofs.map((e) => e.id));
+  }
+  if (v.minGreen !== null) {
+    const ok = metrics.green >= v.minGreen - 0.05;
+    add("plan", "plan-green", source("minGreen"), "Powierzchnia biologicznie czynna", ok ? "pass" : "fail", `${pct(metrics.green)}, minimum ${pct(v.minGreen)}.`, ok ? [] : elements.filter((e) => PAVED.has(e.kind) && !e.existing).map((e) => e.id));
+  }
+
+  const buildings: LayoutElement[] = [];
+  skill.rules.forEach((rule, i) => checkCompany(rule, `company-${i}`, elements.filter((e) => !e.existing), buildings, add));
+  return { results, metrics, ok: !results.some((r) => r.status === "fail") };
+}
+
+/** Beds may be drawn roughly: what lies on the house, on paving or outside the parcel is cut off, so they meet edges exactly. */
+export function trimBeds(card: ParcelCard, elements: LayoutElement[]): LayoutElement[] {
+  const hard: Polygon[] = [
+    ...card.buildings.filter((b) => b.onParcel).map((b) => b.polygon),
+    ...elements.filter((e) => GROUND.has(e.kind) && e.kind !== "bed").map((e): Polygon => [shapeOf(e)]),
+  ];
+  return elements.map((e) => {
+    if (e.kind !== "bed") return e;
+    const before: Polygon = [shapeOf(e)];
+    const left = subtract(intersect([before], [card.polygon]), hard).toSorted((a, b) => area(b) - area(a))[0];
+    if (!left || left.length > 1 || area(left) > area(before) - 0.02 || area(left) < area(before) * 0.5) return e;
+    return { ...e, ...frame(left[0]!) };
+  });
+}
+
+/** Stores a ring as the rectangle around it and an outline inside. */
+export function frame(ring: Polygon[number]): Pick<LayoutElement, "x" | "y" | "width" | "depth" | "rotation" | "outline"> {
+  const xs = ring.map((p) => p[0]);
+  const ys = ring.map((p) => p[1]);
+  const [x, y] = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
+  const width = Math.max(0.05, Math.max(...xs) - Math.min(...xs));
+  const depth = Math.max(0.05, Math.max(...ys) - Math.min(...ys));
+  return { x, y, width, depth, rotation: 0, outline: ring.map(([px, py]) => [(px - x) / width, (py - y) / depth]) };
+}
+
+/** Rounds the corners of a polygon. */
+export function smooth(ring: Polygon[number], times = 2): Polygon[number] {
+  let points = ring;
+  for (let i = 0; i < times; i++)
+    points = points.flatMap((p, j) => {
+      const q = points[(j + 1) % points.length]!;
+      return [[p[0] * 0.75 + q[0] * 0.25, p[1] * 0.75 + q[1] * 0.25], [p[0] * 0.25 + q[0] * 0.75, p[1] * 0.25 + q[1] * 0.75]] as Polygon[number];
+    });
+  return points;
+}

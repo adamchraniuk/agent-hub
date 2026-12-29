@@ -1,0 +1,48 @@
+{
+  "values": [
+    {
+      "key": "maxCoverage",
+      "value": 50,
+      "quote": "powierzchnia zabudowy - maksimum 50 %"
+    },
+    {
+      "key": "maxFloorAreaRatio",
+      "value": 2.5,
+      "quote": "intensywność zabudowy - maksimum 2,5"
+    },
+    {
+      "key": "minGreen",
+      "value": 10,
+      "quote": "teren biologicznie czynny - minimum 10 %"
+    },
+    {
+      "key": "maxHeight",
+      "value": 15,
+      "quote": "windy) - maksimum 15 m"
+    },
+    {
+      "key": "parkingPerDwelling",
+      "value": null,
+      "quote": ""
+    },
+    {
+      "key": "parkingPer1000",
+      "value": null,
+      "quote": ""
+    }
+  ],
+  "conditions": [
+    {
+      "text": "Liczbę miejsc postojowych podaje § 62 pierwotnej uchwały, której ta zmiana planu nie powtarza.",
+      "quote": "miejsca postojowe – według wskaźników i zasad zawartych w § 62"
+    },
+    {
+      "text": "Dojazd od przyległych dróg.",
+      "quote": "obsługa komunikacyjna - od dróg przyległych"
+    }
+  ],
+  "allowedBuildings": [
+    "usługowa",
+    "produkcyjna"
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "name": "parcel-analysis",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev -H 127.0.0.1 -p 3020",
+    "build": "next build",
+    "start": "next start -H 127.0.0.1 -p 3020",
+    "test": "bun --no-env-file test src",
+    "typecheck": "tsc --noEmit",
+    "e2e": "playwright test",
+    "fixtures": "bun --no-env-file scripts/fixtures.ts",
+    "eval": "bun --env-file=.env evals/run.ts",
+    "eval:commands": "bun --no-env-file evals/commands.ts",
+    "eval:places": "bun --no-env-file evals/places.ts"
+  },
+  "dependencies": {
+    "@ai-sdk/anthropic": "^4",
+    "@ai-sdk/google": "^4",
+    "ai": "^7",
+    "dejavu-fonts-ttf": "^2.37.3",
+    "leaflet": "^1.9.4",
+    "next": "16.5.3",
+    "pdfkit": "^0.21.0",
+    "polygon-clipping": "^0.15.7",
+    "proj4": "^2.23.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "unpdf": "^3.1.0",
+    "zod": "^4"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/bun": "^1.5.0",
+    "@types/leaflet": "^1.9.23",
+    "@types/node": "^26.6.12",
+    "@types/pdfkit": "^0.17.7",
+    "@types/proj4": "^2.19.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "~5.9.0"
+  }
+}
