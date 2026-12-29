@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { deflateSync } from "node:zlib";
+import { deflateSync, inflateSync } from "node:zlib";
 import { type BaseDecoder, getDecoder } from "geotiff";
 import type { Polygon } from "../geo/polygon";
 import { cutDrawing } from "./planDrawing";
@@ -64,8 +64,8 @@ function sheet({ width = 600, height = 600, compression = 1, bits = [8, 8, 8], t
 }
 
 const plot: Polygon = [[[8_500_100, 5_900_100], [8_500_120, 5_900_100], [8_500_120, 5_900_130], [8_500_100, 5_900_130]]];
-interface Server { wait?: number; timeout?: number; broken?: Set<number>; asked?: { times: number }; answer?: (from: number, to: number) => { status: number; body: Uint8Array; range?: string } }
-const cut = (file: Uint8Array, margin = 25, { wait = 0, timeout = 60_000, broken, asked = { times: 0 }, answer }: Server = {}) => {
+interface Server { wait?: number; timeout?: number; broken?: Set<number>; asked?: { times: number }; answer?: (from: number, to: number) => { status: number; body: Uint8Array; range?: string }; at?: Polygon }
+const cut = (file: Uint8Array, margin = 25, { wait = 0, timeout = 60_000, broken, asked = { times: 0 }, answer, at = plot }: Server = {}) => {
   const proper = (from: number, to: number) => {
     const body = file.slice(from, to + 1);
     return to >= file.length && from > 0 ? { status: 416, body: new Uint8Array() } : { status: 206, body, range: `bytes ${from}-${from + body.length - 1}/${file.length}` };
@@ -78,7 +78,7 @@ const cut = (file: Uint8Array, margin = 25, { wait = 0, timeout = 60_000, broken
     const { status, body, range } = (answer ?? proper)(Number(from), Number(to)) as { status: number; body: Uint8Array; range?: string };
     return { status, body, headers: { "content-type": "image/tiff", ...(range && { "content-range": range }) } };
   };
-  return cutDrawing({ url: "https://plany.example.pl/a.tif", crs: "EPSG:2179" }, plot, "EPSG:2179", [{ margin, outlined: false }], get, timeout);
+  return cutDrawing({ url: "https://plany.example.pl/a.tif", crs: "EPSG:2179" }, at, "EPSG:2179", [{ margin, outlined: false }], get, timeout);
 };
 const parametersFor = ([tileWidth, tileHeight]: [number, number]) => ({ tileWidth, tileHeight, bitsPerSample: [8, 8, 8], planarConfiguration: 1, predictor: 1 }) as ConstructorParameters<typeof BaseDecoder>[0];
 /** Codes of 12 bits after the table is full, as in a file made to loop. */
@@ -134,6 +134,39 @@ test("an answer with another part than the one asked for is refused", async () =
   ];
   for (const answer of wrong) await expect(cut(file, 25, { answer })).rejects.toThrow();
 });
+
+test("a file cut off by the server without a word is refused, and one that does not give its length is read", async () => {
+  const file = sheet({ packed: picture });
+  await expect(cut(file, 25, { answer: (from, to) => ({ status: 206, body: from ? file.slice(from, to + 1) : file.slice(0, 30_000) }) })).rejects.toThrow();
+  const [right] = (await cut(file))!;
+  const answer: Server["answer"] = (from, to) => { const body = file.slice(from, to + 1); return { status: 206, body, range: `bytes ${from}-${from + body.length - 1}/*` }; };
+  const got = await cut(file, 25, { answer });
+  expect(got![0]!.image).toEqual(right!.image);
+});
+
+/** The pixels of a PNG that encodePng made. */
+const pixelsOf = (png: Uint8Array, width: number, height: number) => {
+  const view = Buffer.from(png);
+  const rows = inflateSync(view.subarray(41, 41 + view.readUInt32BE(33)));
+  return (x: number, y: number) => [...rows.subarray(y * (width * 3 + 1) + 1 + x * 3, y * (width * 3 + 1) + 4 + x * 3)].concat(y < height ? [] : [NaN]);
+};
+
+test("at each edge and corner of the sheet every pixel lies where the drawing has it", async () => {
+  const [w, h] = [600, 600];
+  const color = (x: number, y: number) => [x & 255, y & 255, ((x >> 8) << 4) | (y >> 8)];
+  const pixels = Uint8Array.from({ length: w * h * 3 }, (_, i) => color(Math.floor(i / 3) % w, Math.floor(i / 3 / w))[i % 3]!);
+  const files = [sheet({ packed: pixels }), sheet({ strips: 600, packed: pixels }), sheet({ compression: 8, packed: deflateSync(pixels) })];
+  for (const file of files) for (const x of [1, 5, 140, 274, 279]) for (const y of [1, 5, 140, 264, 269]) {
+    const [west, south] = [8_500_000 + x, 5_900_000 + y];
+    const [one] = (await cut(file, 25, { at: [[[west, south], [west + 20, south], [west + 20, south + 30], [west, south + 30]]] }))!;
+    const [left, right] = [Math.max(0, (x - 25) * 2), Math.min(w, (x + 45) * 2)];
+    const [top, bottom] = [Math.max(0, h - (y + 55) * 2), Math.min(h, h - (y - 25) * 2)];
+    expect([one!.width, one!.height]).toEqual([right - left, bottom - top]);
+    expect(one!.box).toEqual({ minX: 8_500_000 + left / 2, maxX: 8_500_000 + right / 2, minY: 5_900_300 - bottom / 2, maxY: 5_900_300 - top / 2 });
+    const at = pixelsOf(one!.image, one!.width, one!.height);
+    for (let py = 0; py < one!.height; py += 1) for (const px of [0, 1, 37, one!.width - 2, one!.width - 1]) if (at(px, py).join() !== color(left + px, top + py).join()) throw new Error(`plot ${x},${y}: pixel ${px},${py} is ${at(px, py)} and should be ${color(left + px, top + py)}`);
+  }
+}, 30_000);
 
 test("a tile shorter than it says shows nothing of the server's memory", async () => {
   const size: [number, number] = [304, 304];

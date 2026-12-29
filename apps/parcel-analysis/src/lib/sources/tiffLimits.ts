@@ -116,7 +116,10 @@ export function limitReads(file: GeoTIFF): void {
   blockRequests.set = (id, request) => { request.catch(() => {}); return keep(id, request); };
   source.fetch = async (slices, signal) => {
     if (slices.some(({ offset, length }) => !(offset >= 0 && length >= 0 && length <= MAX_SLICE))) throw new BadDrawing("length");
-    return fetch(slices, signal);
+    const got = await fetch(slices, signal);
+    // Past the end of the file the library gives zeros, which would be a white or black place in the drawing.
+    if (source.fileSize && slices.some(({ offset, length }) => length > 0 && offset >= source.fileSize!)) throw new BadDrawing("end of file");
+    return got;
   };
 }
 
@@ -151,13 +154,15 @@ export async function checkTiles(image: GeoTIFFImage, window: number[]): Promise
 export function readInGroups(file: GeoTIFF, image: GeoTIFFImage, size: number, signal: AbortSignal): void {
   const most = Math.min(256, Math.max(1, Math.floor(MAX_GROUP / size)));
   const read = image.getTileOrStrip.bind(image);
-  const waiting: { index: number; go: () => Promise<unknown> }[] = [];
+  const waiting: { index: number; go: (problem: Error | null) => Promise<unknown> }[] = [];
   const directory = image.fileDirectory;
   const [across, down] = [Math.ceil(image.getWidth() / image.getTileWidth()), Math.ceil(image.getHeight() / image.getTileHeight())];
   /** One question for the whole group. Left alone, the library asks for each strip apart, and some servers then break the connection. */
   const fetchGroup = async (group: typeof waiting) => {
     const kind = image.isTiled ? "Tile" : "Strip";
     const slices = await Promise.all(group.map(async ({ index }) => ({ offset: Number(await directory.loadValueIndexed(`${kind}Offsets`, index)), length: Number(await directory.loadValueIndexed(`${kind}ByteCounts`, index)) })));
+    const { fileSize } = file.source;
+    if (fileSize && slices.some((s) => s.offset + s.length > fileSize)) throw new BadDrawing("end of file");
     await file.source.fetch(slices.filter((s) => s.length > 0), signal);
   };
   let busy = false;
@@ -165,15 +170,16 @@ export function readInGroups(file: GeoTIFF, image: GeoTIFFImage, size: number, s
     busy = true;
     while (waiting.length) {
       const group = waiting.splice(0, most);
-      if (!signal.aborted) await fetchGroup(group).catch(() => {});
-      await Promise.allSettled(group.map(({ go }) => go()));
+      const problem = signal.aborted ? null : await fetchGroup(group).then(() => null, (error: unknown) => error);
+      await Promise.allSettled(group.map(({ go }) => go(problem instanceof BadDrawing ? problem : null)));
     }
     busy = false;
   };
   image.getTileOrStrip = (...args) => new Promise((done, fail) => {
     const [x, y, sample] = args;
-    waiting.push({ index: (image.planarConfiguration === 2 ? sample * across * down : 0) + y * across + x, go: async () => {
+    waiting.push({ index: (image.planarConfiguration === 2 ? sample * across * down : 0) + y * across + x, go: async (problem) => {
       try {
+        if (problem) throw problem;
         signal.throwIfAborted();
         done(await read(...args));
       } catch (error) {
