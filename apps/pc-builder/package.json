@@ -1,0 +1,33 @@
+{
+  "name": "pc-builder",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "next dev -H 127.0.0.1 -p 3030",
+    "build": "next build",
+    "start": "next start -H 127.0.0.1 -p 3030",
+    "test": "bun --no-env-file test src",
+    "typecheck": "tsc --noEmit",
+    "e2e": "playwright test",
+    "prices": "bun --no-env-file scripts/prices.ts",
+    "eval": "bun evals/run.ts",
+    "eval:commands": "bun evals/commands.ts"
+  },
+  "dependencies": {
+    "agent-models": "github:adamchraniuk/agent-models#v0.1.0",
+    "ai": "7",
+    "next": "16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "4"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/bun": "^1.5.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "~5.9.0"
+  }
+}

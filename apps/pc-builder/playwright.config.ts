@@ -1,0 +1,19 @@
+import { defineConfig } from "@playwright/test";
+
+const port = 3031;
+export default defineConfig({
+  testDir: "e2e",
+  timeout: 30_000,
+  workers: 2,
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  expect: { timeout: 5_000 },
+  reporter: "line",
+  use: { screenshot: "only-on-failure", baseURL: `http://127.0.0.1:${port}`, actionTimeout: 5_000, viewport: { width: 1280, height: 900 } },
+  webServer: {
+    command: `bunx next start -H 127.0.0.1 -p ${port}`,
+    url: `http://127.0.0.1:${port}/api/state`,
+    env: { MODEL: "fake:demo" },
+    reuseExistingServer: false,
+  },
+});

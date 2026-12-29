@@ -1,0 +1,84 @@
+# pc-builder
+
+An agent that helps a private person choose the parts of a desktop computer. You write in plain Polish what the computer is for and how much you can spend. You get two complete builds, the reasons, and a check that the parts fit together.
+
+This is a proof of concept that runs on your own computer.
+
+## What is interesting here
+
+- **The model chooses, code checks.** The model returns part ids only. Sockets, sizes, watts, plugs, the sum and the budget are calculated in code, so the model cannot invent a price or a specification.
+- **Unknown is never "fits".** A missing value gives the result "to check", with the reason.
+- **Your decisions stay.** Swap a part and the agent changes the rest around it.
+- **You can watch it work.** The architecture page replays your last run step by step: which code ran, when the model was asked, what the checks said.
+- **An honest no.** When the budget is too small, the app shows the cheapest build that works and how much is missing.
+
+![Two builds for a 1440p gaming computer](docs/images/builds.png)
+
+| Architecture: what is connected, and a replay of your last run | Quality: results of the evaluation |
+|---|---|
+| ![Architecture](docs/images/architecture.png) | ![Quality](docs/images/quality.png) |
+
+Latest evaluation: [15 descriptions on Claude Haiku](evals/results.md), one run each. It checks rules and budget, not whether an expert would choose the same parts.
+
+## Run
+
+You need [Bun](https://bun.sh).
+
+```sh
+bun install
+cp .env.example .env   # choose a model, see below
+bun run dev            # http://127.0.0.1:3030
+```
+
+| Option | `MODEL` | What you need |
+|---|---|---|
+| Your Claude subscription | `claude-code:haiku` (or `sonnet`, `opus`) | [Claude Code](https://code.claude.com) installed and logged in; no API key |
+| Anthropic | `anthropic:claude-haiku-5-5` | `ANTHROPIC_API_KEY` |
+| Google | `google:<model id>` | `GOOGLE_GENERATIVE_AI_API_KEY` |
+| OpenAI | `openai:<model id>` | `OPENAI_API_KEY` |
+| xAI | `xai:<model id>` | `XAI_API_KEY` |
+| No model | `fake:demo` | nothing; answers come from saved rules |
+
+The subscription option is for your own local use and counts towards your plan's limits. An app that serves other people needs an API key. The setting comes from [agent-models](https://github.com/adamchraniuk/agent-models), which all the agents share.
+
+## Prices and specifications
+
+- **The prices in this repository are samples:** rounded, and not kept up to date. `bun run prices` replaces them on your computer with estimates for the latest week: typical prices in US shops, converted at the National Bank of Poland rate with Polish VAT added. A Polish shop can charge a different price.
+- **Prices from Polish shops** you add yourself: each part has a link to a Ceneo search and a field for the price you found. Your prices replace the estimates in the sum, the budget and the next proposals. The app itself reads nothing from shops.
+- **Cooler prices** were read by hand from Polish shops and are not refreshed.
+- **Specifications** were read from manufacturers' pages, or from a shop listing when the manufacturer's page could not be read. Each part links to its source. A value that was not found is left empty. Check the important ones before you buy. Where sources disagree, the lower value is used.
+- **Performance grades** (1 to 5) are our own judgement, not a measurement.
+
+Sources and licences: [NOTICE.md](NOTICE.md).
+
+## Privacy
+
+- The server saves nothing that you write. Your description and builds stay in the browser tab until you close it or press "Zacznij od nowa".
+- Prices that you type stay in this browser until you remove them. They go to the local server and, as part prices, to the model.
+- The record of a run for the architecture page has no text of yours and stays in the tab.
+- The description goes to the model provider that you chose, and to nobody else. Do not write personal data in it.
+- The app has no analytics and loads nothing from other websites.
+- It listens only on this computer and has no login. Do not put it on the internet as it is. See [SECURITY.md](SECURITY.md).
+
+## Use from another app
+
+[Agent Hub](https://github.com/adamchraniuk/agent-hub), a separate app on the same computer, talks to this agent through two addresses. This app works without it.
+
+- `GET /api/agent`: name, model state, the graph of the architecture page and a recorded run.
+- `POST /api/agent/chat` with `{ text, last, selected, skills }`: one answer as an AI SDK UI message stream. `data-step` parts come while the work goes on, `data-pcBuilds` holds ready cards, and `last` is that same data sent back with the next message, because this app saves nothing.
+
+A model reads what the next message means: a change, a new computer or a question. An answer with a number that is not on the cards is not shown.
+
+## Test
+
+```sh
+bun run test                       # unit tests, no model
+bun run typecheck
+bun run build && bun run e2e       # browser tests, built-in test model
+bun run eval                       # real model, uses your limit; writes evals/results.md
+bun run eval:commands              # real model: what 13 chat messages mean, each twice
+```
+
+## License
+
+Code: [MIT](LICENSE). Data in `catalog/`: see [NOTICE.md](NOTICE.md).

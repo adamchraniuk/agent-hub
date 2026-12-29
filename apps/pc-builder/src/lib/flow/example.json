@@ -1,0 +1,182 @@
+{
+ "date": "2026-12-28",
+ "steps": [
+  {
+   "title": "Opis trafia na serwer",
+   "detail": "Strażnik wpuszcza tylko żądania z tej aplikacji na tym komputerze.",
+   "path": [
+    "user",
+    "screen",
+    "guard",
+    "api-needs"
+   ],
+   "ms": null
+  },
+  {
+   "title": "Model odczytuje potrzeby",
+   "detail": "Zwraca pola formularza. Rozpoznane części, które już masz: 0.",
+   "path": [
+    "api-needs",
+    "readNeeds",
+    "queue",
+    "model",
+    "queue",
+    "readNeeds"
+   ],
+   "ms": 2551
+  },
+  {
+   "title": "Pola wracają na ekran",
+   "detail": "Możesz je poprawić, zanim ruszy dobór.",
+   "path": [
+    "readNeeds",
+    "api-needs",
+    "guard",
+    "screen",
+    "tab"
+   ],
+   "ms": null
+  },
+  {
+   "title": "Wymagania trafiają na serwer",
+   "detail": "Bez Twoich cen, więc liczą się szacunkowe.",
+   "path": [
+    "screen",
+    "guard",
+    "api-builds"
+   ],
+   "ms": null
+  },
+  {
+   "title": "Kod liczy najtańszy zestaw",
+   "detail": "Budżet wystarcza na zestaw, który spełnia wymagania.",
+   "path": [
+    "api-builds",
+    "cheapest",
+    "rules",
+    "cheapest",
+    "api-builds"
+   ],
+   "ms": 55
+  },
+  {
+   "title": "Kod wczytuje wskazówki",
+   "detail": "Plik skills/gaming: na co wydać więcej, na czym oszczędzać.",
+   "path": [
+    "api-builds",
+    "propose",
+    "skills",
+    "propose"
+   ],
+   "ms": null
+  },
+  {
+   "title": "Kod wybiera kandydatów",
+   "detail": "Model dostaje 76 z 84 części. Reszta odpada, bo sama łamie regułę, nie ma ceny albo jej rodzaj jest już ustalony.",
+   "path": [
+    "propose",
+    "candidates",
+    "catalog",
+    "candidates",
+    "propose"
+   ],
+   "ms": null,
+   "variant": "Najwięcej mocy w budżecie"
+  },
+  {
+   "title": "Kod wybiera kandydatów",
+   "detail": "Model dostaje 76 z 84 części. Reszta odpada, bo sama łamie regułę, nie ma ceny albo jej rodzaj jest już ustalony.",
+   "path": [
+    "propose",
+    "candidates",
+    "catalog",
+    "candidates",
+    "propose"
+   ],
+   "ms": null,
+   "variant": "Cichy i z zapasem"
+  },
+  {
+   "title": "Model wybiera części",
+   "detail": "Zwraca tylko identyfikatory części i uzasadnienia, bez cen i parametrów.",
+   "path": [
+    "propose",
+    "queue",
+    "model",
+    "queue",
+    "propose"
+   ],
+   "ms": 26050,
+   "variant": "Cichy i z zapasem"
+  },
+  {
+   "title": "Kod sprawdza zestaw",
+   "detail": "Spełnione: 21, do sprawdzenia: 1, złamane: 0.",
+   "path": [
+    "propose",
+    "rules",
+    "propose"
+   ],
+   "ms": null,
+   "variant": "Cichy i z zapasem"
+  },
+  {
+   "title": "Kod czyści uzasadnienia",
+   "detail": "Usunięto zdania o cenach lub dopasowaniu, bo o tym decyduje kod. Liczba tekstów: 1.",
+   "path": [
+    "propose",
+    "claims",
+    "propose"
+   ],
+   "ms": null,
+   "variant": "Cichy i z zapasem"
+  },
+  {
+   "title": "Model wybiera części",
+   "detail": "Zwraca tylko identyfikatory części i uzasadnienia, bez cen i parametrów.",
+   "path": [
+    "propose",
+    "queue",
+    "model",
+    "queue",
+    "propose"
+   ],
+   "ms": 42971,
+   "variant": "Najwięcej mocy w budżecie"
+  },
+  {
+   "title": "Kod sprawdza zestaw",
+   "detail": "Spełnione: 21, do sprawdzenia: 1, złamane: 0.",
+   "path": [
+    "propose",
+    "rules",
+    "propose"
+   ],
+   "ms": null,
+   "variant": "Najwięcej mocy w budżecie"
+  },
+  {
+   "title": "Kod czyści uzasadnienia",
+   "detail": "Nie było zdań do usunięcia.",
+   "path": [
+    "propose",
+    "claims",
+    "propose"
+   ],
+   "ms": null,
+   "variant": "Najwięcej mocy w budżecie"
+  },
+  {
+   "title": "Zestawy wracają na ekran",
+   "detail": "Ekran jeszcze raz sprawdza je tymi samymi regułami, także po każdej Twojej zmianie.",
+   "path": [
+    "propose",
+    "api-builds",
+    "guard",
+    "screen",
+    "tab"
+   ],
+   "ms": null
+  }
+ ]
+}
