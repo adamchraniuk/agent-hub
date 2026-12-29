@@ -1,5 +1,6 @@
 "use client";
 
+import { useSay } from "language/react";
 import { type PointerEvent, useEffect, useMemo, useRef, useState } from "react";
 import { labelPoints, sizeText } from "@/lib/garden/labels";
 import { lowFirst } from "@/lib/garden/order";
@@ -36,6 +37,7 @@ const line = (ring: Ring) => ring.map(([x, y]) => `${x},${-y}`).join(" ");
 const upright = (angle: number) => (angle > 90 ? angle - 180 : angle <= -90 ? angle + 180 : angle);
 
 export function Drawing({ card, elements, failing, verify, selected, access, picking, zones: allowed, garden, onSelect, onMove, onPick }: Props) {
+  const say = useSay();
   const svg = useRef<SVGSVGElement>(null);
   const drag = useRef<{ id: string; mode: "move" | "turn"; dx: number; dy: number; from: Point; moved: boolean } | null>(null);
   const fingers = useRef(new Map<number, { clientX: number; clientY: number }>());
@@ -155,17 +157,17 @@ export function Drawing({ card, elements, failing, verify, selected, access, pic
   return (
     <div className="drawing">
       <div className="layers">
-        <label><input type="checkbox" checked={photo} onChange={(e) => setPhoto(e.target.checked)} /> Zdjęcie lotnicze</label>
-        {!garden && <label><input type="checkbox" checked={zones} onChange={(e) => setZones(e.target.checked)} /> Obszar zabudowy (4 m od granic)</label>}
-        {garden && <label><input type="checkbox" checked={labels} onChange={(e) => setLabels(e.target.checked)} /> Opisy</label>}
+        <label><input type="checkbox" checked={photo} onChange={(e) => setPhoto(e.target.checked)} /> {say("Zdjęcie lotnicze", "Aerial photo")}</label>
+        {!garden && <label><input type="checkbox" checked={zones} onChange={(e) => setZones(e.target.checked)} /> {say("Obszar zabudowy (4 m od granic)", "Buildable area (4 m from the boundaries)")}</label>}
+        {garden && <label><input type="checkbox" checked={labels} onChange={(e) => setLabels(e.target.checked)} /> {say("Opisy", "Labels")}</label>}
       </div>
-      <div className="zoom" role="group" aria-label="Powiększenie">
-        <button type="button" aria-label="Przybliż" onClick={() => zoomAt(camera.at, 1.5)} disabled={camera.zoom >= MAX_ZOOM}>+</button>
-        <button type="button" aria-label="Oddal" onClick={() => zoomAt(camera.at, 1 / 1.5)} disabled={camera.zoom <= 1}>−</button>
-        <button type="button" onClick={() => setCamera({ at: center, zoom: 1 })}>Cała działka</button>
+      <div className="zoom" role="group" aria-label={say("Powiększenie", "Zoom")}>
+        <button type="button" aria-label={say("Przybliż", "Zoom in")} onClick={() => zoomAt(camera.at, 1.5)} disabled={camera.zoom >= MAX_ZOOM}>+</button>
+        <button type="button" aria-label={say("Oddal", "Zoom out")} onClick={() => zoomAt(camera.at, 1 / 1.5)} disabled={camera.zoom <= 1}>−</button>
+        <button type="button" onClick={() => setCamera({ at: center, zoom: 1 })}>{say("Cała działka", "Whole plot")}</button>
       </div>
       {/* The drawing is also described by the inspector and the rule list, which work with a keyboard. */}
-      <svg ref={svg} viewBox={view} data-testid="drawing" role="img" aria-label={`Rzut działki ${card.id}`} className={picking ? "picking" : camera.zoom > 1 ? "pannable" : ""}
+      <svg ref={svg} viewBox={view} data-testid="drawing" role="img" aria-label={say(`Rzut działki ${card.id}`, `Drawing of plot ${card.id}`)} className={picking ? "picking" : camera.zoom > 1 ? "pannable" : ""}
         onPointerDown={pick} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop}>
         <defs>
           <pattern id="slabs" width={0.6} height={0.6} patternUnits="userSpaceOnUse"><rect width={0.6} height={0.6} fill="#dcc9ad" /><path d="M0,0H.6M0,0V.6" stroke="#b79f7d" strokeWidth={0.02} /></pattern>
@@ -176,7 +178,7 @@ export function Drawing({ card, elements, failing, verify, selected, access, pic
             width={b.maxX - b.minX + 2 * ORTHOPHOTO_MARGIN} height={b.maxY - b.minY + 2 * ORTHOPHOTO_MARGIN} preserveAspectRatio="none" opacity={elements.length && !garden ? 0.55 : 0.9} />
         )}
         {card.neighbours.map((n, i) => <path key={`${n.id}-${i}`} d={path(n.polygon)} className="neighbour" />)}
-        {card.buildings.map((x, i) => <path key={`${x.id}-${i}`} d={path(x.polygon)} className="existing"><title>Budynek w ewidencji</title></path>)}
+        {card.buildings.map((x, i) => <path key={`${x.id}-${i}`} d={path(x.polygon)} className="existing"><title>{say("Budynek w ewidencji", "Building in the register")}</title></path>)}
         <path d={path(card.polygon)} className={garden && elements.length ? "lawn" : photo ? "parcel-fill photo" : "parcel-fill"} />
         {garden && elements.length > 0 && card.buildings.filter((x) => x.onParcel).map((x, i) => <path key={i} d={path(x.polygon)} className="house" />)}
         {zones && buildable.map((p, i) => <path key={i} d={path(p)} className="buildable" />)}
@@ -210,9 +212,9 @@ export function Drawing({ card, elements, failing, verify, selected, access, pic
             </g>
           );
         })}
-        {card.buildingLines.map((l, i) => <polyline key={i} points={line(l.points)} className="building-line"><title>Nieprzekraczalna linia zabudowy</title></polyline>)}
+        {card.buildingLines.map((l, i) => <polyline key={i} points={line(l.points)} className="building-line"><title>{say("Nieprzekraczalna linia zabudowy", "Building line that must not be crossed")}</title></polyline>)}
         <path d={path(card.polygon)} className="boundary" />
-        {card.edges.filter((e) => e.road).map((e, i) => <line key={i} x1={e.segment[0][0]} y1={-e.segment[0][1]} x2={e.segment[1][0]} y2={-e.segment[1][1]} className="road-edge"><title>Granica z drogą</title></line>)}
+        {card.edges.filter((e) => e.road).map((e, i) => <line key={i} x1={e.segment[0][0]} y1={-e.segment[0][1]} x2={e.segment[1][0]} y2={-e.segment[1][1]} className="road-edge"><title>{say("Granica z drogą", "Boundary with a road")}</title></line>)}
         {card.measurements.sides.map((s) => {
           const [p, q] = [card.polygon[0]![s.from]!, card.polygon[0]![s.to]!];
           const mid: Point = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
@@ -225,10 +227,10 @@ export function Drawing({ card, elements, failing, verify, selected, access, pic
         {current && handle && (
           <g className="turn" onPointerDown={(e) => start(e, current, "turn")}>
             <line x1={current.x} y1={-current.y} x2={handle[0]} y2={-handle[1]} />
-            <circle cx={handle[0]} cy={-handle[1]} r={unit * 0.9} data-testid="turn-handle"><title>Obróć</title></circle>
+            <circle cx={handle[0]} cy={-handle[1]} r={unit * 0.9} data-testid="turn-handle"><title>{say("Obróć", "Turn")}</title></circle>
           </g>
         )}
-        {access && <g className="access"><circle cx={access[0]} cy={-access[1]} r={unit * 0.9} /><title>Założone miejsce zjazdu</title></g>}
+        {access && <g className="access"><circle cx={access[0]} cy={-access[1]} r={unit * 0.9} /><title>{say("Założone miejsce zjazdu", "Assumed access point")}</title></g>}
         <g transform={`translate(${left + width - unit * 2.5} ${top + unit * 3})`} className="north">
           <path d={`M0,${-unit * 1.6}L${unit * 0.8},${unit}L0,${unit * 0.4}L${-unit * 0.8},${unit}Z`} />
           <text y={unit * 2.6} fontSize={unit * 1.5} textAnchor="middle">N</text>

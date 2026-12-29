@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
+import { type Both, inSpoken, say } from "language";
 import { fakeCall } from "@/testing/fakeModel";
 import { type Command, MEANING, readCommand } from "../agent/command";
 import { skilled } from "../agent/hubSkills";
@@ -15,7 +16,8 @@ import { DEMO_PARCELS, fixtureName } from "../demo";
 import { editsSince } from "../edits";
 import type { Note } from "../flow/trace";
 import { bounds } from "../geo/polygon";
-import { type Located, locateExact, locateQuery, locateTyped } from "../locate";
+import { named, variantName } from "../names";
+import { findExact, findQuery, type Located, locateExact, locateQuery, locateTyped } from "../locate";
 import { emptyProject, type Project, type ProjectPatch } from "../project";
 import { loadSkills } from "../skills";
 import { inBialystok, PARCEL_ID } from "../parcelId";
@@ -36,11 +38,11 @@ const json = async <T>(path: string): Promise<T | null> => (existsSync(path) ? (
 /** The plots in .local are the private ones of the computer's owner. */
 export async function listParcels(admin: boolean): Promise<{ id: string; title: string; private: boolean }[]> {
   const own = !admin ? [] : (await json<{ id: string; title: string }[]>(join(LOCAL, "private-parcels.json"))) ?? [];
-  return [...DEMO_PARCELS.map(({ id, title }) => ({ id, title, private: false })), ...own.map((p) => ({ ...p, private: true }))];
+  return [...DEMO_PARCELS.map(({ id, title }) => ({ id, title: inSpoken(title), private: false })), ...own.map((p) => ({ ...p, private: true }))];
 }
 
 export function requireParcelId(id: string): void {
-  if (!PARCEL_ID.test(id)) throw new ParcelNotFound("Podaj pełny identyfikator działki, np. 206101_1.0002.506/19.");
+  if (!PARCEL_ID.test(id)) throw new ParcelNotFound(say("Podaj pełny identyfikator działki, np. 206101_1.0002.506/19.", "Give the full id of the plot, such as 206101_1.0002.506/19."));
 }
 
 export async function loadCard(id: string, refresh = false): Promise<{ card: ParcelCard; stale: string | null }> {
@@ -59,13 +61,13 @@ export async function loadCard(id: string, refresh = false): Promise<{ card: Par
   try {
     const sources = await fetchParcel(id);
     const card = cardOf(sources, false);
-    if (before && card.failed.length > before.failed.length) return { card: before, stale: `Nie odświeżono: ${sources.failures.map((f) => f.message).join("; ")}` };
+    if (before && card.failed.length > before.failed.length) return { card: before, stale: say("Nie odświeżono: ", "Not refreshed: ") + sources.failures.map((f) => named(f.message)).join("; ") };
     await mkdir(CACHE, { recursive: true });
     await writeFile(cached, JSON.stringify(sources));
     return { card, stale: null };
   } catch (error) {
     if (error instanceof ParcelNotFound || !before) throw error;
-    return { card: before, stale: `Nie odświeżono: ${error instanceof Error ? error.message : String(error)}` };
+    return { card: before, stale: say(`Nie odświeżono: ${error instanceof Error ? error.message : String(error)}`, `Not refreshed: ${error instanceof Error ? error.message : String(error)}`) };
   }
 }
 
@@ -131,16 +133,16 @@ export const commandModel = (): ModelCall => {
 };
 
 /** Finds the plot that a message is about. `onlyPlace` is true when it asks for nothing more. */
-export async function locate(text: string, { signal, live }: { signal?: AbortSignal; live?: Note } = {}): Promise<Located & { onlyPlace: boolean }> {
+export async function locate(text: string, { signal, live }: { signal?: AbortSignal; live?: Note } = {}): Promise<Located<Both> & { onlyPlace: boolean }> {
   const started = performance.now();
-  const noted = (found: Located, path: string[]) => live?.({ title: "Szukanie działki", detail: found.places.map((p) => p.id).join(", ") || found.problem || "Wiadomość nie podaje miejsca.", path: ["chat", "locate", ...path, "sources", "locate", "chat"], ms: Math.round(performance.now() - started) });
-  const exact = await locateExact(text);
+  const noted = (found: Located<Both>, path: string[]) => live?.({ title: say("Szukanie działki", "Finding the plot"), detail: found.places.map((p) => p.id).join(", ") || inSpoken(found.problem) || say("Wiadomość nie podaje miejsca.", "The message names no place."), path: ["chat", "locate", ...path, "sources", "locate", "chat"], ms: Math.round(performance.now() - started) });
+  const exact = await findExact(text);
   if (exact) {
     noted(exact, []);
     return { ...exact, onlyPlace: text.trim().split(/\s+/).length <= 6 };
   }
   const query = await readPlace(commandModel(), text, signal);
-  const found = await locateQuery(query);
+  const found = await findQuery(query);
   noted(found, ["model", "locate"]);
   return { ...found, onlyPlace: query.onlyPlace };
 }
@@ -157,8 +159,9 @@ export async function command(id: string, text: string, selected: number, signal
   const { card } = await loadCard(id);
   const project = loadProject(id);
   const started = performance.now();
-  const read = await readCommand(skilled(commandModel()), { shown: factsOf(card, project, selected), variants: project.variants.map((v) => v.layout.name), skills: await loadSkills(), found }, text, signal);
-  live?.({ title: "Model rozumie polecenie", detail: MEANING[read.action], path: ["chat", "readCommand", "model", "readCommand", "chat"], ms: Math.round(performance.now() - started) });
+  const skills = await loadSkills();
+  const read = await readCommand(skilled(commandModel()), { shown: factsOf(card, project, selected, skills), variants: project.variants.map((v) => v.layout.name), skills, found }, text, signal);
+  live?.({ title: say("Model rozumie polecenie", "The model understands the request"), detail: inSpoken(MEANING[read.action]), path: ["chat", "readCommand", "model", "readCommand", "chat"], ms: Math.round(performance.now() - started) });
   return read;
 }
 
@@ -166,7 +169,7 @@ export async function readZoning(id: string, signal?: AbortSignal, live?: Note):
   const { card } = await loadCard(id);
   const project = loadProject(id);
   const started = performance.now();
-  const done = (path: string[]) => live?.({ title: "Odczyt planu", detail: "Kod sprawdza, czy cytaty są w uchwale.", path: ["chat", "extractZoning", ...path, "store", "extractZoning", "chat"], ms: Math.round(performance.now() - started), tone: "ok" });
+  const done = (path: string[]) => live?.({ title: say("Odczyt planu", "Reading the plan"), detail: say("Kod sprawdza, czy cytaty są w uchwale.", "Code checks that the quotes are in the resolution."), path: ["chat", "extractZoning", ...path, "store", "extractZoning", "chat"], ms: Math.round(performance.now() - started), tone: "ok" });
   if (!card.localPlan?.zone || !card.localPlan.documentUrl) {
     const saved = patchProject(id, { zoning: zoningFromGeneralPlan(card.generalPlan) });
     done([]);
@@ -177,10 +180,10 @@ export async function readZoning(id: string, signal?: AbortSignal, live?: Note):
   let pages: string[];
   try {
     pages = await resolutionPages(card.localPlan.documentUrl);
-    if (!pages.some((p) => p.trim().length > 200)) throw new Error("dokument to skan bez tekstu");
+    if (!pages.some((p) => p.trim().length > 200)) throw new Error(say("dokument to skan bez tekstu", "the document is a scan without text"));
   } catch (error) {
     if (inBialystok(id)) throw error;
-    const zoning: Zoning = { ...zoningFromGeneralPlan(card.generalPlan), unread: `Nie udało się odczytać uchwały: ${error instanceof Error ? error.message : String(error)}`.slice(0, 300) };
+    const zoning: Zoning = { ...zoningFromGeneralPlan(card.generalPlan), unread: say(`Nie udało się odczytać uchwały: ${error instanceof Error ? error.message : String(error)}`, `The resolution could not be read: ${error instanceof Error ? error.message : String(error)}`).slice(0, 300) };
     const saved = patchProject(id, { zoning });
     done(["plan", "extractZoning"]);
     return saved;
@@ -199,7 +202,7 @@ export async function suggest(id: string, live?: Note): Promise<Project> {
   const { skill, reason } = await suggestSkill(call, await loadSkills(), card, project.brief);
   const kept = loadProject(id).skillId === skill;
   const saved = patchProject(id, { skillId: skill, skillReason: reason, ...(kept ? {} : { variants: [] }) });
-  live?.({ title: "Dobór rodzaju projektu", detail: reason, path: ["chat", "suggestSkill", "skills", "suggestSkill", "store", "suggestSkill", "chat"], ms: Math.round(performance.now() - started), tone: "ok" });
+  live?.({ title: say("Dobór rodzaju projektu", "Choosing the kind of project"), detail: reason, path: ["chat", "suggestSkill", "skills", "suggestSkill", "store", "suggestSkill", "chat"], ms: Math.round(performance.now() - started), tone: "ok" });
   return saved;
 }
 
@@ -209,9 +212,9 @@ async function layoutInput(id: string) {
   const { card } = await loadCard(id);
   const project = loadProject(id);
   const skill = (await loadSkills()).find((s) => s.id === project.skillId);
-  if (!skill) throw new LayoutRefused("Najpierw wybierz skill.");
+  if (!skill) throw new LayoutRefused(say("Najpierw wybierz skill.", "First choose a skill."));
   const garden = skill.rules.use === "garden";
-  if (!garden && !project.zoning) throw new LayoutRefused("Najpierw odczytaj i zatwierdź parametry planu.");
+  if (!garden && !project.zoning) throw new LayoutRefused(say("Najpierw odczytaj i zatwierdź parametry planu.", "First read and confirm the parameters of the plan."));
   const zoning = project.zoning ?? gardenZoning(null, card);
   const photo = garden ? await loadOrthophoto(id).catch(() => undefined) : undefined;
   return { card, project: { ...project, zoning }, skill, base: { card, zoning, skill, brief: project.brief, assumptions: project.assumptions, photo } };
@@ -224,32 +227,32 @@ export async function generateLayouts(id: string, signal?: AbortSignal, live?: N
   const done = runs.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
   const lost = runs.flatMap((r, i) => (r.status === "rejected" ? [{ name: skill.variants[i]!.name, reason: r.reason as unknown }] : []));
   if (!done.length) throw lost[0]!.reason;
-  if (loadProject(id).skillId !== skill.id) throw new LayoutRefused("W trakcie układania zmieniono skill. Ułóż warianty ponownie.");
+  if (loadProject(id).skillId !== skill.id) throw new LayoutRefused(say("W trakcie układania zmieniono skill. Ułóż warianty ponownie.", "The skill was changed during the work. Lay out the variants again."));
   const project = patchProject(id, { variants: done.map((r) => ({ layout: r.layout, corrections: r.corrections, edited: false })) });
-  live?.({ title: "Zapis wariantów", path: SAVED, ms: null, tone: "ok" });
-  return { ...project, notice: lost.map((l) => `Nie powstał wariant „${l.name}”: ${l.reason instanceof Error ? l.reason.message : String(l.reason)}`).join(" ") };
+  live?.({ title: say("Zapis wariantów", "Saving the variants"), path: SAVED, ms: null, tone: "ok" });
+  return { ...project, notice: lost.map((l) => `${say(`Nie powstał wariant „${l.name}”`, `The variant “${variantName(l.name, [skill])}” was not made`)}: ${l.reason instanceof Error ? l.reason.message : String(l.reason)}`).join(" ") };
 }
 
 export async function reviseLayout(id: string, index: number, request: string, signal?: AbortSignal, live?: Note): Promise<Project> {
   const { project, base } = await layoutInput(id);
   const variant = project.variants[index];
-  if (!variant) throw new LayoutRefused("Nie ma takiego wariantu.");
+  if (!variant) throw new LayoutRefused(say("Nie ma takiego wariantu.", "There is no such variant."));
   const edits = editsSince(variant.base, variant.layout.elements);
-  if (request.length < 3 && !edits.length) throw new LayoutRefused("Opisz zmianę albo zmień coś na rysunku.");
+  if (request.length < 3 && !edits.length) throw new LayoutRefused(say("Opisz zmianę albo zmień coś na rysunku.", "Describe a change or change something on the drawing."));
   const run = await runLayout(skilled(model()), { ...base, variant: { name: variant.layout.name, priority: variant.layout.priority }, change: { layout: variant.layout, request, edits }, signal, note: live });
   const latest = loadProject(id);
   if (latest.skillId !== project.skillId || !isDeepStrictEqual(latest.variants[index], variant))
-    throw new LayoutRefused("Układ zmienił się w trakcie pracy agenta. Twoja zmiana została, a odpowiedź agenta pominięto. Wyślij polecenie ponownie.");
+    throw new LayoutRefused(say("Układ zmienił się w trakcie pracy agenta. Twoja zmiana została, a odpowiedź agenta pominięto. Wyślij polecenie ponownie.", "The layout changed while the agent was working. Your change stays, and the agent's answer was left out. Send the request again."));
   const variants = latest.variants.map((v, i) => (i === index ? { layout: run.layout, corrections: run.corrections, edited: false } : v));
   const saved = patchProject(id, { variants });
-  live?.({ title: "Zapis wariantu", path: SAVED, ms: null, tone: "ok" });
+  live?.({ title: say("Zapis wariantu", "Saving the variant"), path: SAVED, ms: null, tone: "ok" });
   return saved;
 }
 
 export async function exportInput(id: string, index: number) {
   const { card, project, skill } = await layoutInput(id);
   const variant = project.variants[index];
-  if (!variant) throw new LayoutRefused("Nie ma takiego wariantu.");
+  if (!variant) throw new LayoutRefused(say("Nie ma takiego wariantu.", "There is no such variant."));
   return { card, project, skill, variant };
 }
 

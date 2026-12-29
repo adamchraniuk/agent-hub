@@ -1,4 +1,6 @@
 import { AccessRefused, type Identity, type Needed } from "auth-client";
+import { languageOf, say } from "language";
+import { inLanguage } from "language/server";
 import { z } from "zod";
 import { LayoutRefused } from "../agent/layout";
 import { ModelFailure, ModelUnavailable } from "../agent/model";
@@ -9,15 +11,19 @@ import { store } from "./store";
 
 /** A JSON content type forces a preflight, so another website cannot post to the local app. */
 export async function readBody<T>(request: Request, schema: z.ZodType<T>): Promise<T> {
-  if (!request.headers.get("content-type")?.startsWith("application/json")) throw new BadRequest("Oczekiwano application/json.");
+  if (!request.headers.get("content-type")?.startsWith("application/json")) throw new BadRequest(say("Oczekiwano application/json.", "Expected application/json."));
   const parsed = schema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) throw new BadRequest(parsed.error.issues[0]?.message ?? "Nieprawidłowe dane.");
+  if (!parsed.success) throw new BadRequest(parsed.error.issues[0]?.message ?? say("Nieprawidłowe dane.", "Invalid data."));
   return parsed.data;
 }
 
 export class BadRequest extends Error {}
 
-export async function respond(request: Pick<Request, "headers">, needed: Needed, work: (who: Identity) => Promise<Response | object>): Promise<Response> {
+type Work = (who: Identity) => Promise<Response | object>;
+export const respond = (request: Pick<Request, "headers">, needed: Needed, work: Work): Promise<Response> =>
+  inLanguage(languageOf(request.headers), () => answer(request, needed, work));
+
+async function answer(request: Pick<Request, "headers">, needed: Needed, work: Work): Promise<Response> {
   try {
     const who = await auth().require(request.headers, needed);
     store().adopt(who);
@@ -42,7 +48,7 @@ function explain(error: unknown): { status: number; shown: string } {
           : error instanceof ModelUnavailable ? 503
             : 502;
   if (status === 502) console.error(error);
-  const shown = status === 404 ? `Nie znaleziono działki. ${message}` : status === 502 && !(error instanceof ModelFailure) ? `Usługa zewnętrzna zawiodła: ${message.slice(0, 200)}` : message;
+  const shown = status === 404 ? say(`Nie znaleziono działki. ${message}`, `The plot was not found. ${message}`) : status === 502 && !(error instanceof ModelFailure) ? say(`Usługa zewnętrzna zawiodła: ${message.slice(0, 200)}`, `An outside service failed: ${message.slice(0, 200)}`) : message;
   return { status, shown };
 }
 

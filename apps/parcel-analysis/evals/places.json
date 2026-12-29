@@ -8,5 +8,8 @@
   { "text": "Krzewica 12", "city": "Krzewica", "number": "12", "onlyPlace": true },
   { "text": "Chcę wybrać inną działkę", "onlyPlace": true },
   { "text": "Postaw mi dom z garażem na mojej działce", "onlyPlace": false },
-  { "text": "Poznań, plac Kolegiacki 17, chcę mały sklep", "city": "Poznań", "street": "plac Kolegiacki", "number": "17", "onlyPlace": false }
+  { "text": "Poznań, plac Kolegiacki 17, chcę mały sklep", "city": "Poznań", "street": "plac Kolegiacki", "number": "17", "onlyPlace": false },
+  { "text": "Find the plot: Białystok, Słonimska 1", "city": "Białystok", "street": "Słonimska", "number": "1", "onlyPlace": true },
+  { "text": "Plot 137, district Bacieczki", "precinct": "Bacieczki", "plot": "137", "onlyPlace": true },
+  { "text": "Design a garden at 20 Krupówki Street in Zakopane", "city": "Zakopane", "street": "Krupówki", "number": "20", "onlyPlace": false }
 ]

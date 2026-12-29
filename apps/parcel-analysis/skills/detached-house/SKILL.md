@@ -4,6 +4,10 @@ title: Dom wolnostojący
 description: Jeden dom jednorodzinny z podjazdem, tarasem i ogrodem. Dla działek pod zabudowę jednorodzinną.
 variant_1: Więcej zabudowy | Większy, parterowy dom blisko limitu powierzchni zabudowy.
 variant_2: Więcej zieleni | Mniejszy rzut na dwóch kondygnacjach, krótki podjazd i duży ogród.
+title_en: Detached house
+description_en: One house for one family with a drive, a terrace and a garden. For plots zoned for single-family housing.
+variant_1_en: More building
+variant_2_en: More green space
 ---
 
 # Dom wolnostojący

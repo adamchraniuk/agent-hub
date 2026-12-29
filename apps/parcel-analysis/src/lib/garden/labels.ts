@@ -1,12 +1,14 @@
+import { say } from "language";
 import { area, bounds, dist, type Point, pointInPolygon, pointToSegment, segments } from "../geo/polygon";
 import { shapeOf } from "../rules/check";
+import { decimal } from "../names";
 import type { LayoutElement } from "../types";
 
-const n = (v: number, digits: number) => v.toFixed(digits).replace(".", ",");
+const n = (v: number, digits: number) => decimal(v.toFixed(digits));
 
 /** Width by depth, or the area when the shape is not a rectangle and the box around it would mislead. */
 export function sizeText(e: LayoutElement): string {
-  if (e.kind === "tree") return `korona ${n(e.width, 1)} m`;
+  if (e.kind === "tree") return say(`korona ${n(e.width, 1)} m`, `crown ${n(e.width, 1)} m`);
   if (e.outline) return `${n(area([shapeOf(e)]), 1)} m²`;
   if (e.round && Math.abs(e.width - e.depth) < 0.05) return `Ø ${n(e.width, 2)} m`;
   return `${n(e.width, 2)} × ${n(e.depth, 2)} m`;

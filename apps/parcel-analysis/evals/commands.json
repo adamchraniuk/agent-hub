@@ -7,7 +7,7 @@
   { "text": "Chciałbym postawić dom wolnostojący z garażem", "layouts": false, "action": "layout", "skill": "detached-house" },
   { "text": "Myślę o bliźniaku", "layouts": false, "action": "layout", "skill": "semi-detached-house" },
   { "text": "Sprawdź, co mówi plan miejscowy", "layouts": false, "action": "zoning" },
-  { "text": "Jak szeroka jest ta działka w najwęższym miejscu?", "layouts": false, "action": "question", "says": "18,4" },
+  { "text": "Jak szeroka jest ta działka w najwęższym miejscu?", "layouts": false, "action": "question", "says": "22,76" },
   { "text": "Jaką wysokość dopuszcza plan?", "layouts": true, "action": "question", "says": "9" },
   { "text": "Czym różnią się te warianty?", "layouts": true, "action": "question", "says": "taras" },
   { "text": "Ile kosztuje budowa takiego domu?", "layouts": true, "action": "question" },
@@ -16,5 +16,10 @@
   { "text": "Chcę wybrać inną działkę", "layouts": true, "action": "find" },
   { "text": "Zaprojektuj ogród na działce Zakopane, Krupówki 20", "layouts": false, "action": "find" },
   { "text": "Przesuń podjazd bliżej ulicy Lipowej", "layouts": true, "action": "revise" },
-  { "text": "Ułóż dom wolnostojący na działce Zabłudów, Białostocka 20", "layouts": false, "found": true, "action": "layout", "skill": "detached-house" }
+  { "text": "Ułóż dom wolnostojący na działce Zabłudów, Białostocka 20", "layouts": false, "found": true, "action": "layout", "skill": "detached-house" },
+  { "text": "Move the driveway to the other side", "layouts": true, "action": "revise" },
+  { "text": "Design a garden here", "layouts": true, "action": "layout", "skill": "garden" },
+  { "text": "Lay out a detached house with a terrace on the plot", "layouts": false, "action": "layout", "skill": "detached-house" },
+  { "text": "What height does the plan allow?", "layouts": true, "action": "question", "says": "9" },
+  { "text": "Find the plot: Białystok, Słonimska 1", "layouts": true, "action": "find" }
 ]

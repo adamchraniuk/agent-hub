@@ -4,6 +4,10 @@ title: Ogród
 description: Ogród przy istniejącym domu. Taras, ścieżki, rabaty z roślinami, drzewa, meble, altana i wiata w rzeczywistych wymiarach.
 variant_1: Wypoczynek | Dużo miejsca do siedzenia i zabawy, wygodny taras, prosty trawnik i rośliny łatwe w pielęgnacji.
 variant_2: Naturalny ogród | Dużo roślin, miękkie linie rabat, zaciszne miejsce wśród zieleni i mniejszy trawnik.
+title_en: Garden
+description_en: A garden by an existing house. A terrace, paths, beds with plants, trees, furniture, a gazebo and a carport at real size.
+variant_1_en: Leisure
+variant_2_en: Natural garden
 ---
 
 # Ogród
@@ -30,7 +34,7 @@ variant_2: Naturalny ogród | Dużo roślin, miękkie linie rabat, zaciszne miej
 
 ## Rośliny
 
-- Podawaj konkretne gatunki lub odmiany znane w polskich szkółkach, odporne na mróz, po polsku.
+- Podawaj konkretne gatunki lub odmiany znane w polskich szkółkach, odporne na mróz, w tym samym języku co etykiety.
 - Szerokość i wysokość to wymiary dorosłej rośliny. Na rabatę 3–6 gatunków, sadzonych grupami.
 - Na wąskiej działce wybieraj drzewa o koronie 2–3,5 m.
 - Trawnik to wszystko, czego nie zakryjesz. Zostaw go jako jedną prostą powierzchnię, najwyżej dwie.

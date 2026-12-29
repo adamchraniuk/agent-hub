@@ -1,3 +1,4 @@
+import { say } from "language";
 import type { bounds } from "../geo/polygon";
 import type { SurveyCrs } from "../geo/projection";
 import { fetchBytes, withQuery } from "./http";
@@ -25,7 +26,7 @@ export const isJpeg = (file: Uint8Array) => file[0] === 0xff && file[1] === 0xd8
 export async function fetchOrthophoto(b: ReturnType<typeof bounds>, crs: SurveyCrs): Promise<{ image: Uint8Array; detailed: boolean }> {
   const photo = async (resolution: Resolution, attempts: number) => {
     const image = await fetchBytes(orthophotoUrl(b, crs, resolution), attempts, DETAILED_MS);
-    if (!isJpeg(image)) throw new Error("Geoportal nie zwrócił zdjęcia lotniczego.");
+    if (!isJpeg(image)) throw new Error(say("Geoportal nie zwrócił zdjęcia lotniczego.", "Geoportal did not return an aerial photo."));
     return { image, detailed: resolution === "HighResolution" };
   };
   const [detailed, standard] = [photo("HighResolution", 1), photo("StandardResolution", 2)];

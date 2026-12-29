@@ -7,6 +7,8 @@ export interface Skill {
   title: string;
   description: string;
   variants: { name: string; priority: string }[];
+  /** For the screen only. The model and saved projects use the names above. */
+  english: { title: string; description: string; variants: string[] };
   guidance: string;
   rules: SkillRules;
 }
@@ -25,7 +27,8 @@ export function parseSkill(id: string, markdown: string, rulesJson: string): Ski
   if (!meta.title || !meta.description) throw new Error(`${id}/SKILL.md needs a title and a description`);
   const rules = skillRules.safeParse(JSON.parse(rulesJson));
   if (!rules.success) throw new Error(`${id}/rules.json: ${rules.error.issues.map((i) => `${i.path.join(".")} ${i.message}`).join("; ")}`);
-  return { id, title: meta.title, description: meta.description, variants, guidance: match[2]!.trim(), rules: rules.data };
+  const english = { title: meta.title_en || meta.title, description: meta.description_en || meta.description, variants: variants.map((v, i) => meta[`variant_${i + 1}_en`] || v.name) };
+  return { id, title: meta.title, description: meta.description, variants, english, guidance: match[2]!.trim(), rules: rules.data };
 }
 
 export async function loadSkills(): Promise<Skill[]> {

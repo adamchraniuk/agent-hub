@@ -1,8 +1,10 @@
+import { type Both, say } from "language";
 import { isAssumed, rateNeedsReview } from "../agent/zoning";
 import { cutByLines, plotArea } from "../card";
 import {
   area, areaOf, capsule, dist, intersect, overlapArea, type Point, type Polygon, pointInPolygon, pointToSegment, polygonDistance, rectangle, type Ring, type Segment, segmentDistance, segments, signedArea, subtract, union,
 } from "../geo/polygon";
+import { decimal, KIND_NAMES, kindName } from "../names";
 import type { Assumptions, Brief, Edge, ElementKind, Layout, LayoutElement, ParcelCard, SourceName, Wall, Zoning, ZoningKey } from "../types";
 import { checkGarden } from "./garden";
 import type { CompanyRule, SkillRules } from "./skillRules";
@@ -13,6 +15,7 @@ export type Status = "pass" | "fail" | "verify";
 export interface RuleResult {
   id: string;
   level: Level;
+  /** Kept in tasks, like the title. Show both with `named`. */
   source: string;
   title: string;
   status: Status;
@@ -39,22 +42,30 @@ export interface CheckResult {
   ok: boolean;
 }
 
-export const NOT_CHECKED = [
-  "przepisy przeciwpożarowe (§ 283–285)",
-  "nasłonecznienie i przesłanianie",
-  "uzbrojenie terenu i przyłącza",
-  "wymiary dróg manewrowych i łuki skrętu",
-  "wyjątki z § 11 ust. 3 (budynek bliżej granicy lub przy granicy)",
-  "miejsca postojowe dla osób z niepełnosprawnościami",
-  "ochrona drzew, przyrody i zabytków",
-  "pozostałe przepisy i ustalenia planu",
-];
-
-export const KIND_NAMES: Record<ElementKind, string> = {
-  building: "budynek", parking: "parking", drive: "dojazd", path: "dojście lub ścieżka", terrace: "taras", waste: "miejsce na odpady",
-  bed: "rabata", hedge: "żywopłot", tree: "drzewo", water: "woda", carport: "wiata", gazebo: "altana", shed: "domek narzędziowy", furniture: "wyposażenie",
+export const NOT_CHECKED: Both<string[]> = {
+  pl: [
+    "przepisy przeciwpożarowe (§ 283–285)",
+    "nasłonecznienie i przesłanianie",
+    "uzbrojenie terenu i przyłącza",
+    "wymiary dróg manewrowych i łuki skrętu",
+    "wyjątki z § 11 ust. 3 (budynek bliżej granicy lub przy granicy)",
+    "miejsca postojowe dla osób z niepełnosprawnościami",
+    "ochrona drzew, przyrody i zabytków",
+    "pozostałe przepisy i ustalenia planu",
+  ],
+  en: [
+    "fire regulations (§ 283–285)",
+    "sunlight and shading",
+    "utilities and connections",
+    "sizes of manoeuvring lanes and turning curves",
+    "exceptions in § 11 ust. 3 (a building closer to the boundary or on it)",
+    "parking spaces for people with disabilities",
+    "protection of trees, nature and monuments",
+    "other regulations and rules of the plan",
+  ],
 };
-const WALL_NAMES: Record<Wall, string> = { front: "przednia", right: "prawa", back: "tylna", left: "lewa" };
+
+const WALL_NAMES: Record<Wall, Both> = { front: { pl: "przednia", en: "front" }, right: { pl: "prawa", en: "right" }, back: { pl: "tylna", en: "back" }, left: { pl: "lewa", en: "left" } };
 const WALLS: Wall[] = ["front", "right", "back", "left"];
 
 const TOLERANCE = 0.01;
@@ -65,9 +76,9 @@ const PASSAGE = 2.5;
 const ROAD_GAP = 1.5;
 const STEP = 0.1;
 const CIRCLE: Point[] = Array.from({ length: 32 }, (_, i) => [Math.cos((i * Math.PI) / 16) / 2, Math.sin((i * Math.PI) / 16) / 2]);
-export const m = (v: number) => `${v.toFixed(2).replace(".", ",")} m`;
-export const sqm = (v: number) => `${v.toFixed(1).replace(".", ",")} m²`;
-export const pct = (v: number) => `${v.toFixed(1).replace(".", ",")}%`;
+export const m = (v: number) => `${decimal(v.toFixed(2))} m`;
+export const sqm = (v: number) => `${decimal(v.toFixed(1))} m²`;
+export const pct = (v: number) => `${decimal(v.toFixed(1))}%`;
 
 export function shapeOf(e: LayoutElement): Ring {
   const outline = e.outline ?? (e.round ? CIRCLE : null);
@@ -163,7 +174,7 @@ export function checkLayout(card: ParcelCard, zoning: Zoning, skill: SkillRules,
   const shape = (e: LayoutElement): Polygon => [shapeOf(e)];
   const buildings = of("building");
   const missing = (...sources: SourceName[]) => sources.some((s) => card.failed.includes(s));
-  const named = (list: LayoutElement[]) => list.map((e) => e.label).join(", ");
+  const labels = (list: LayoutElement[]) => list.map((e) => e.label).join(", ");
   const blind = buildings.filter((b) => !b.openings);
   const windowless = buildings.every((b) => b.openings?.length === 0);
   const edges = edgeNormals(card);
@@ -174,7 +185,7 @@ export function checkLayout(card: ParcelCard, zoning: Zoning, skill: SkillRules,
 
   const outside = elements.filter((e) => areaOf(subtract([shape(e)], [card.polygon])) > 0.05);
   add("layout", "inside", "geometria", "Wszystko mieści się na działce", outside.length ? "fail" : "pass",
-    outside.length ? outside.map((e) => `${e.label}: ${sqm(areaOf(subtract([shape(e)], [card.polygon])))} poza działką`).join("; ") : "Żaden element nie wychodzi poza granice.", outside.map((e) => e.id));
+    outside.length ? outside.map((e) => say(`${e.label}: ${sqm(areaOf(subtract([shape(e)], [card.polygon])))} poza działką`, `${e.label}: ${sqm(areaOf(subtract([shape(e)], [card.polygon])))} outside the plot`)).join("; ") : say("Żaden element nie wychodzi poza granice.", "No element goes over the boundary."), outside.map((e) => e.id));
 
   const overlaps: [LayoutElement, LayoutElement, number][] = [];
   const solid = new Set<ElementKind>(["building", "parking", "waste"]);
@@ -186,15 +197,15 @@ export function checkLayout(card: ParcelCard, zoning: Zoning, skill: SkillRules,
     }
   });
   add("layout", "overlap", "geometria", "Elementy na siebie nie nachodzą", overlaps.length ? "fail" : "pass",
-    overlaps.length ? overlaps.map(([a, b, s]) => `${a.label} i ${b.label}: ${sqm(s)}`).join("; ") : "Brak kolizji.", overlaps.flatMap(([a, b]) => [a.id, b.id]));
+    overlaps.length ? overlaps.map(([a, b, s]) => say(`${a.label} i ${b.label}: ${sqm(s)}`, `${a.label} and ${b.label}: ${sqm(s)}`)).join("; ") : say("Brak kolizji.", "No clashes."), overlaps.flatMap(([a, b]) => [a.id, b.id]));
 
   const drives = of("drive");
   const onExisting = card.buildings.filter((b) => b.onParcel);
   const existing = elements.filter((e) => onExisting.some((b) => overlapArea([shape(e)], [b.polygon]) > 0.05));
   if (onExisting.length)
     add("layout", "existing", "ewidencja", "Kolizja z istniejącym budynkiem", existing.length ? "fail" : "pass",
-      existing.length ? existing.map((e) => e.label).join(", ") : "Układ omija istniejące budynki.", existing.map((e) => e.id));
-  else if (missing("buildings")) add("layout", "existing", "ewidencja", "Kolizja z istniejącym budynkiem", "verify", "Nie pobrano danych o budynkach.");
+      existing.length ? existing.map((e) => e.label).join(", ") : say("Układ omija istniejące budynki.", "The layout leaves the existing buildings free."), existing.map((e) => e.id));
+  else if (missing("buildings")) add("layout", "existing", "ewidencja", "Kolizja z istniejącym budynkiem", "verify", say("Nie pobrano danych o budynkach.", "The data about buildings was not loaded."));
 
   if (drives.length || of("parking").length) {
     const roadLines = roadEdges.map((e) => e.segment);
@@ -215,16 +226,16 @@ export function checkLayout(card: ParcelCard, zoning: Zoning, skill: SkillRules,
     const cut = of("parking").filter((p) => ![...reached].some((d) => connected(d, p)));
     const ok = entry.length > 0 && cut.length === 0;
     add("layout", "access", "geometria", "Dojazd łączy drogę z parkingiem", ok ? "pass" : "fail",
-      ok ? "Dojazd styka się z granicą od strony drogi i z każdym parkingiem."
-        : !entry.length ? (assumptions.access ? "Żaden dojazd nie zaczyna się przy wskazanym zjeździe." : "Żaden dojazd nie dochodzi do granicy z drogą.")
-          : `Bez dojazdu o szerokości ${m(PASSAGE)}: ${named(cut)}.`, [...cut.map((p) => p.id), ...(entry.length ? [] : drives.map((d) => d.id))]);
+      ok ? say("Dojazd styka się z granicą od strony drogi i z każdym parkingiem.", "The drive touches the boundary on the side of the road and every parking area.")
+        : !entry.length ? (assumptions.access ? say("Żaden dojazd nie zaczyna się przy wskazanym zjeździe.", "No drive starts at the chosen access point.") : say("Żaden dojazd nie dochodzi do granicy z drogą.", "No drive reaches the boundary with the road."))
+          : say(`Bez dojazdu o szerokości ${m(PASSAGE)}: ${labels(cut)}.`, `Without a drive ${m(PASSAGE)} wide: ${labels(cut)}.`), [...cut.map((p) => p.id), ...(entry.length ? [] : drives.map((d) => d.id))]);
   }
 
   const near = (list: [LayoutElement, number][], limit: number) => list.filter(([, d]) => d < limit - TOLERANCE);
   const describe = (list: [LayoutElement, number][]) => list.map(([e, d]) => `${e.label}: ${m(d)}`).join("; ");
   const closest = (list: [LayoutElement, number][]) => {
     const min = Math.min(Infinity, ...list.map(([, d]) => d));
-    return Number.isFinite(min) ? `Najmniejsza odległość: ${m(min)}.` : "Nie dotyczy: od tej strony są tylko drogi.";
+    return Number.isFinite(min) ? say(`Najmniejsza odległość: ${m(min)}.`, `Smallest distance: ${m(min)}.`) : say("Nie dotyczy: od tej strony są tylko drogi.", "Does not apply: there are only roads on this side.");
   };
 
   if (buildings.length) {
@@ -235,9 +246,9 @@ export function checkLayout(card: ParcelCard, zoning: Zoning, skill: SkillRules,
     const openings = buildings.flatMap((b) => wallsOf(b).filter((w) => w.openings).map((w) => ({ b, w, d: facingDistance(w, privateEdges) })));
     const bad4 = openings.filter((o) => o.d < 4 - TOLERANCE);
     add("law", "boundary-opening", "§ 11 ust. 2 pkt 1", "Ściana z oknem lub drzwiami min. 4 m od granicy", bad4.length ? "fail" : blind.length ? "verify" : "pass",
-      bad4.length ? bad4.map((o) => `${o.b.label}, ściana ${WALL_NAMES[o.w.wall]}: ${m(o.d)}`).join("; ")
-        : blind.length ? `Układ nie podaje ścian z oknami: ${named(blind)}.`
-          : windowless ? "Żadna ściana nie ma okien ani drzwi." : closest(openings.map((o) => [o.b, o.d])), (bad4.length ? bad4.map((o) => o.b) : blind).map((b) => b.id));
+      bad4.length ? bad4.map((o) => say(`${o.b.label}, ściana ${WALL_NAMES[o.w.wall].pl}: ${m(o.d)}`, `${o.b.label}, ${WALL_NAMES[o.w.wall].en} wall: ${m(o.d)}`)).join("; ")
+        : blind.length ? say(`Układ nie podaje ścian z oknami: ${labels(blind)}.`, `The layout does not say which walls have windows: ${labels(blind)}.`)
+          : windowless ? say("Żadna ściana nie ma okien ani drzwi.", "No wall has windows or doors.") : closest(openings.map((o) => [o.b, o.d])), (bad4.length ? bad4.map((o) => o.b) : blind).map((b) => b.id));
   }
   const terraces = of("terrace").map((t): [LayoutElement, number] => [t, toPrivate(t)]);
   if (terraces.length) {
@@ -263,8 +274,8 @@ export function checkLayout(card: ParcelCard, zoning: Zoning, skill: SkillRules,
     const excused = bad.filter((g) => skill.use === "single-family" && g.count <= 4);
     const status = bad.length === 0 ? "pass" : excused.length === bad.length ? "verify" : "fail";
     add("law", "parking-boundary", "§ 16 ust. 2", "Parking min. 3 m od granicy (6 m powyżej 10 miejsc)", status,
-      (bad.length ? bad : checked).map((g) => `${g.count} miejsc: ${Number.isFinite(g.distance) ? m(g.distance) : "tylko droga"}, wymagane ${m(g.limit)}`).join("; ") +
-        (status === "verify" ? ". Dopuszczalne do 4 miejsc przy osłonie, np. żywopłocie (ust. 7)." : ""), bad.flatMap((g) => g.ids));
+      (bad.length ? bad : checked).map((g) => say(`${g.count} miejsc: ${Number.isFinite(g.distance) ? m(g.distance) : "tylko droga"}, wymagane ${m(g.limit)}`, `${g.count} spaces: ${Number.isFinite(g.distance) ? m(g.distance) : "only a road"}, required ${m(g.limit)}`)).join("; ") +
+        (status === "verify" ? say(". Dopuszczalne do 4 miejsc przy osłonie, np. żywopłocie (ust. 7).", ". Allowed for up to 4 spaces with a screen, such as a hedge (ust. 7).") : ""), bad.flatMap((g) => g.ids));
 
     const homes = card.buildings.filter((b) => b.kind === "m");
     const close = groups.flatMap((g) => {
@@ -273,11 +284,11 @@ export function checkLayout(card: ParcelCard, zoning: Zoning, skill: SkillRules,
       return d < limit - TOLERANCE ? [{ g, d, limit }] : [];
     });
     add("law", "parking-neighbours", "§ 16 ust. 1", "Parking min. 7 m od okien (10 m powyżej 10 miejsc)", close.length || missing("buildings") ? "verify" : "pass",
-      missing("buildings") ? "Nie pobrano danych o budynkach. Sprawdź odległość od okien sąsiednich domów." : close.length ? close.map((c) => `Do budynku mieszkalnego obok: ${m(c.d)}, wymagane ${m(c.limit)}, jeśli jest tam okno`).join("; ") : "Ewidencja nie pokazuje w tej odległości budynków mieszkalnych. Nowych domów może w niej nie być.", close.flatMap((c) => c.g.map((p) => p.id)));
+      missing("buildings") ? say("Nie pobrano danych o budynkach. Sprawdź odległość od okien sąsiednich domów.", "The data about buildings was not loaded. Check the distance from the windows of the houses nearby.") : close.length ? close.map((c) => say(`Do budynku mieszkalnego obok: ${m(c.d)}, wymagane ${m(c.limit)}, jeśli jest tam okno`, `To the residential building nearby: ${m(c.d)}, required ${m(c.limit)} if there is a window`)).join("; ") : say("Ewidencja nie pokazuje w tej odległości budynków mieszkalnych. Nowych domów może w niej nie być.", "The register shows no residential buildings within this distance. New houses may not be in it."), close.flatMap((c) => c.g.map((p) => p.id)));
     if (skill.use === "single-family" && dwellings && spacesOf(parking) > 2 * dwellings) {
       const own = groups.filter((g) => g.some((p) => buildings.some((b) => wallsOf(b).some((w) => w.openings && polygonDistance([shapeOf(p)], capsule(w.segment, 0.001)) < (spacesOf(g) > 10 ? 10 : 7)))));
       add("law", "parking-own", "§ 16 ust. 1 i 6", "Odległość od okien własnego domu", own.length ? "fail" : blind.length ? "verify" : "pass",
-        own.length ? "Zwolnienie obejmuje najwyżej 2 miejsca na lokal, a układ ma ich więcej." : blind.length ? `Układ nie podaje ścian z oknami: ${named(blind)}.` : "Zachowana.", own.flat().map((p) => p.id));
+        own.length ? say("Zwolnienie obejmuje najwyżej 2 miejsca na lokal, a układ ma ich więcej.", "The exemption covers at most 2 spaces per dwelling, and the layout has more.") : blind.length ? say(`Układ nie podaje ścian z oknami: ${labels(blind)}.`, `The layout does not say which walls have windows: ${labels(blind)}.`) : say("Zachowana.", "Kept."), own.flat().map((p) => p.id));
     }
   }
 
@@ -291,22 +302,22 @@ export function checkLayout(card: ParcelCard, zoning: Zoning, skill: SkillRules,
     ]);
     const badOwn = near(own, 10);
     add("law", "waste-windows", "§ 20 ust. 1 pkt 1", "Odpady min. 10 m od okien i drzwi", badOwn.length ? "fail" : blind.length ? "verify" : "pass",
-      badOwn.length ? describe(badOwn) : blind.length ? `Układ nie podaje ścian z oknami: ${named(blind)}.` : windowless ? "Żadna ściana nie ma okien ani drzwi." : closest(own), badOwn.map(([e]) => e.id));
+      badOwn.length ? describe(badOwn) : blind.length ? say(`Układ nie podaje ścian z oknami: ${labels(blind)}.`, `The layout does not say which walls have windows: ${labels(blind)}.`) : windowless ? say("Żadna ściana nie ma okien ani drzwi.", "No wall has windows or doors.") : closest(own), badOwn.map(([e]) => e.id));
     const other = waste.map((w): [LayoutElement, number] => [w, Math.min(Infinity, ...card.buildings.map((b) => polygonDistance(shape(w), b.polygon)))]);
     const badOther = near(other, 10);
-    if (badOther.length) add("law", "waste-neighbours", "§ 20 ust. 1 pkt 1", "Odpady a okna sąsiednich budynków", "verify", `${describe(badOther)}. Sprawdź, czy są tam okna lub drzwi.`, badOther.map(([e]) => e.id));
-    else if (missing("buildings")) add("law", "waste-neighbours", "§ 20 ust. 1 pkt 1", "Odpady a okna sąsiednich budynków", "verify", "Nie pobrano danych o budynkach.");
-  } else add("law", "waste-missing", "§ 19 ust. 1", "Miejsce na odpady", "verify", "Układ nie pokazuje miejsca na pojemniki. Trzeba je przewidzieć.");
+    if (badOther.length) add("law", "waste-neighbours", "§ 20 ust. 1 pkt 1", "Odpady a okna sąsiednich budynków", "verify", say(`${describe(badOther)}. Sprawdź, czy są tam okna lub drzwi.`, `${describe(badOther)}. Check whether there are windows or doors.`), badOther.map(([e]) => e.id));
+    else if (missing("buildings")) add("law", "waste-neighbours", "§ 20 ust. 1 pkt 1", "Odpady a okna sąsiednich budynków", "verify", say("Nie pobrano danych o budynkach.", "The data about buildings was not loaded."));
+  } else add("law", "waste-missing", "§ 19 ust. 1", "Miejsce na odpady", "verify", say("Układ nie pokazuje miejsca na pojemniki. Trzeba je przewidzieć.", "The layout shows no place for the bins. One has to be planned."));
 
   if ((card.localPlan || missing("localPlans")) && buildings.length) {
     const allowed = planArea(card, skill.zones);
     const off = buildings.map((b) => ({ b, out: areaOf(subtract([shape(b)], allowed)) })).filter((x) => x.out > 0.05);
-    const unknown = !card.localPlan ? "Nie sprawdzono, czy obowiązuje plan miejscowy."
-      : !card.localPlan.zone ? "Brak przeznaczenia terenu w danych publicznych. Sprawdź rysunek planu."
-        : missing("buildingLines") ? "Nie pobrano linii zabudowy. Sprawdź rysunek planu."
-          : card.openLine ? "Linia zabudowy kończy się na działce. Sprawdź jej przebieg na rysunku planu." : "";
+    const unknown = !card.localPlan ? say("Nie sprawdzono, czy obowiązuje plan miejscowy.", "It was not checked whether a local plan is in force.")
+      : !card.localPlan.zone ? say("Brak przeznaczenia terenu w danych publicznych. Sprawdź rysunek planu.", "Public data does not give the zone. Check the drawing of the plan.")
+        : missing("buildingLines") ? say("Nie pobrano linii zabudowy. Sprawdź rysunek planu.", "The building lines were not loaded. Check the drawing of the plan.")
+          : card.openLine ? say("Linia zabudowy kończy się na działce. Sprawdź jej przebieg na rysunku planu.", "A building line ends on the plot. Check its course on the drawing of the plan.") : "";
     add("plan", "building-line", "rysunek planu", "Budynek w obszarze zabudowy", off.length ? "fail" : unknown ? "verify" : "pass",
-      off.length ? off.map((x) => `${x.b.label}: ${sqm(x.out)} poza linią zabudowy lub strefą`).join("; ") : unknown || "Budynek nie przekracza linii zabudowy ani strefy.", off.map((x) => x.b.id));
+      off.length ? off.map((x) => say(`${x.b.label}: ${sqm(x.out)} poza linią zabudowy lub strefą`, `${x.b.label}: ${sqm(x.out)} outside the building line or the zone`)).join("; ") : unknown || say("Budynek nie przekracza linii zabudowy ani strefy.", "The building does not go over the building line or out of the zone."), off.map((x) => x.b.id));
   }
 
   const plot = plotArea(card);
@@ -331,47 +342,47 @@ export function checkLayout(card: ParcelCard, zoning: Zoning, skill: SkillRules,
   const noStoreys = buildings.filter((b) => b.storeys === undefined);
 
   const limits = (level: "plan" | "general-plan", source: (key: ZoningKey) => string, onFail: Status, values: { coverage: number | null; ratio: number | null; green: number | null; height: number | null }) => {
-    const suffix = onFail === "verify" ? " Plan miejscowy na to pozwala. Ustal, który limit obowiązuje." : "";
+    const suffix = onFail === "verify" ? say(" Plan miejscowy na to pozwala. Ustal, który limit obowiązuje.", " The local plan allows this. Find out which limit applies.") : "";
     const one = (id: string, key: ZoningKey, title: string, limit: number | null, actual: number, text: (n: number) => string, unknown = "") => {
       const isMin = key === "minGreen";
       if (limit === null) {
-        if (level === "plan") add(level, `${level}-${id}`, source(key), title, "verify", "Brak limitu w zatwierdzonych parametrach.");
+        if (level === "plan") add(level, `${level}-${id}`, source(key), title, "verify", say("Brak limitu w zatwierdzonych parametrach.", "The confirmed parameters give no limit."));
         return;
       }
       const ok = isMin ? actual >= limit - 0.005 : actual <= limit + 0.005;
       if (ok && unknown) return add(level, `${level}-${id}`, source(key), title, "verify", unknown, buildings.map((b) => b.id));
-      add(level, `${level}-${id}`, source(key), title, ok ? "pass" : onFail, `${text(actual)}, ${isMin ? "minimum" : "maksimum"} ${text(limit)}.${ok ? "" : suffix}`, ok || id === "green" ? [] : buildings.map((b) => b.id));
+      add(level, `${level}-${id}`, source(key), title, ok ? "pass" : onFail, `${text(actual)}, ${isMin ? "minimum" : say("maksimum", "maximum")} ${text(limit)}.${ok ? "" : suffix}`, ok || id === "green" ? [] : buildings.map((b) => b.id));
     };
     one("coverage", "maxCoverage", "Powierzchnia zabudowy", values.coverage, metrics.coverage, pct);
-    one("ratio", "maxFloorAreaRatio", "Intensywność zabudowy", values.ratio, metrics.floorAreaRatio, (n) => n.toFixed(2).replace(".", ","), noStoreys.length ? `Układ nie podaje liczby kondygnacji: ${named(noStoreys)}.` : "");
+    one("ratio", "maxFloorAreaRatio", "Intensywność zabudowy", values.ratio, metrics.floorAreaRatio, (n) => decimal(n.toFixed(2)), noStoreys.length ? say(`Układ nie podaje liczby kondygnacji: ${labels(noStoreys)}.`, `The layout does not give the number of storeys: ${labels(noStoreys)}.`) : "");
     one("green", "minGreen", "Powierzchnia biologicznie czynna", values.green, metrics.green, pct);
-    one("height", "maxHeight", "Wysokość budynku", values.height, height, m, noHeight.length ? `Układ nie podaje wysokości: ${named(noHeight)}.` : "");
+    one("height", "maxHeight", "Wysokość budynku", values.height, height, m, noHeight.length ? say(`Układ nie podaje wysokości: ${labels(noHeight)}.`, `The layout does not give the height: ${labels(noHeight)}.`) : "");
   };
   const origin = (key: ZoningKey) => (isAssumed(zoning, key) ? "założenie użytkownika" : `plan nr ${card.localPlan?.plan ?? "?"}`);
   limits("plan", origin, "fail", { coverage: v.maxCoverage, ratio: v.maxFloorAreaRatio, green: v.minGreen, height: v.maxHeight });
   const g = card.generalPlan;
   if (g) limits("general-plan", () => `plan ogólny, strefa ${g.zone}`, card.localPlan ? "verify" : "fail", { coverage: g.maxCoverage, ratio: g.maxFloorAreaRatio, green: g.minGreen, height: g.maxHeight });
-  else if (missing("generalPlan")) add("general-plan", "general-plan", "plan ogólny", "Limity planu ogólnego", "verify", "Nie sprawdzono planu ogólnego.");
+  else if (missing("generalPlan")) add("general-plan", "general-plan", "plan ogólny", "Limity planu ogólnego", "verify", say("Nie sprawdzono planu ogólnego.", "The general plan was not checked."));
 
   const parkingSource = origin(skill.use === "single-family" ? "parkingPerDwelling" : "parkingPer1000");
-  if (requiredSpaces === null) add("plan", "parking-count", parkingSource, "Liczba miejsc postojowych", "verify", "Brak wskaźnika w zatwierdzonych parametrach.");
+  if (requiredSpaces === null) add("plan", "parking-count", parkingSource, "Liczba miejsc postojowych", "verify", say("Brak wskaźnika w zatwierdzonych parametrach.", "The confirmed parameters give no parking rate."));
   else if (skill.use === "service" && metrics.spaces >= requiredSpaces && rateNeedsReview(zoning, brief.buildingType))
-    add("plan", "parking-count", parkingSource, "Liczba miejsc postojowych", "verify", `Jest ${metrics.spaces}, wymagane ${requiredSpaces}, ale wskaźnik nie był odczytany dla podanego typu zabudowy. Sprawdź go w zakładce „Plan”.`);
-  else add("plan", "parking-count", parkingSource, "Liczba miejsc postojowych", metrics.spaces >= requiredSpaces ? "pass" : "fail", `Jest ${metrics.spaces}, wymagane ${requiredSpaces}.`, metrics.spaces >= requiredSpaces ? [] : parking.map((p) => p.id));
+    add("plan", "parking-count", parkingSource, "Liczba miejsc postojowych", "verify", say(`Jest ${metrics.spaces}, wymagane ${requiredSpaces}, ale wskaźnik nie był odczytany dla podanego typu zabudowy. Sprawdź go w zakładce „Plan”.`, `There are ${metrics.spaces}, required ${requiredSpaces}, but the rate was not read for the given type of building. Check it in the “Plan” tab.`));
+  else add("plan", "parking-count", parkingSource, "Liczba miejsc postojowych", metrics.spaces >= requiredSpaces ? "pass" : "fail", say(`Jest ${metrics.spaces}, wymagane ${requiredSpaces}.`, `There are ${metrics.spaces}, required ${requiredSpaces}.`), metrics.spaces >= requiredSpaces ? [] : parking.map((p) => p.id));
 
   const zoneSource = card.localPlan ? `plan nr ${card.localPlan.plan}` : "plan ogólny";
-  if (!zoneAllows(card, skill.zones)) add("plan", "zone-use", zoneSource, "Przeznaczenie terenu", "fail", `Strefa ${card.localPlan?.zone || card.generalPlan?.zone} nie dopuszcza tego typu zabudowy.`);
+  if (!zoneAllows(card, skill.zones)) add("plan", "zone-use", zoneSource, "Przeznaczenie terenu", "fail", say(`Strefa ${card.localPlan?.zone || card.generalPlan?.zone} nie dopuszcza tego typu zabudowy.`, `Zone ${card.localPlan?.zone || card.generalPlan?.zone} does not allow this type of building.`));
   else if (!card.localPlan?.zone && (card.localPlan || missing("localPlans") || !card.generalPlan))
-    add("plan", "zone-use", zoneSource, "Przeznaczenie terenu", "verify", "Nie ustalono przeznaczenia w planie miejscowym. Sprawdź, czy dopuszcza tę zabudowę.");
+    add("plan", "zone-use", zoneSource, "Przeznaczenie terenu", "verify", say("Nie ustalono przeznaczenia w planie miejscowym. Sprawdź, czy dopuszcza tę zabudowę.", "The zone in the local plan is not known. Check whether it allows this building."));
 
   const forms = zoning.allowedBuildings;
   if (forms.length && !forms.some((form) => (skill.forms ?? []).some((stem) => plain(form).includes(stem))))
-    add("plan", "building-form", zoneSource, "Forma zabudowy", "verify", `Według odczytu modelu plan dopuszcza: ${forms.join(", ")}. Sprawdź w uchwale, czy dopuszcza też tę formę.`);
+    add("plan", "building-form", zoneSource, "Forma zabudowy", "verify", say(`Według odczytu modelu plan dopuszcza: ${forms.join(", ")}. Sprawdź w uchwale, czy dopuszcza też tę formę.`, `As the model read it, the plan allows: ${forms.join(", ")}. Check in the resolution whether it also allows this form.`));
 
   if (brief.minArea !== null && buildings.length) {
     const enough = newFloor >= brief.minArea - 0.5;
     add("layout", "floor-area", "zamierzenie", "Wymagana powierzchnia kondygnacji", noStoreys.length ? "verify" : enough ? "pass" : "fail",
-      noStoreys.length ? `Układ nie podaje liczby kondygnacji: ${named(noStoreys)}.` : `Jest ${sqm(newFloor)}, wymagane ${sqm(brief.minArea)}.`, enough ? [] : buildings.map((b) => b.id));
+      noStoreys.length ? say(`Układ nie podaje liczby kondygnacji: ${labels(noStoreys)}.`, `The layout does not give the number of storeys: ${labels(noStoreys)}.`) : say(`Jest ${sqm(newFloor)}, wymagane ${sqm(brief.minArea)}.`, `There is ${sqm(newFloor)}, required ${sqm(brief.minArea)}.`), enough ? [] : buildings.map((b) => b.id));
   }
 
   skill.rules.forEach((rule, i) => checkCompany(rule, `company-${i}`, elements, buildings, add));
@@ -388,35 +399,35 @@ export function checkCompany(rule: CompanyRule, id: string, elements: LayoutElem
   switch (rule.type) {
     case "required": {
       const missing = rule.kinds.filter((k) => !of(k).length);
-      return report("Wymagane elementy", missing.map((k) => ({ text: `Brakuje: ${KIND_NAMES[k]}`, ids: [] })), "Są wszystkie.");
+      return report("Wymagane elementy", missing.map((k) => ({ text: say(`Brakuje: ${kindName(k)}`, `Missing: ${kindName(k)}`), ids: [] })), say("Są wszystkie.", "All are there."));
     }
     case "count": {
       const n = of(rule.kind).length;
       const ok = n >= (rule.min ?? 0) && n <= (rule.max ?? Infinity);
-      return report(`Liczba elementów: ${KIND_NAMES[rule.kind]}`, ok ? [] : [{ text: `Jest ${n}, dozwolone ${rule.min ?? 0}–${rule.max ?? "∞"}`, ids: of(rule.kind).map((e) => e.id) }], `Jest ${n}.`);
+      return report(`Liczba elementów: ${KIND_NAMES[rule.kind].pl}`, ok ? [] : [{ text: say(`Jest ${n}, dozwolone ${rule.min ?? 0}–${rule.max ?? "∞"}`, `There are ${n}, allowed ${rule.min ?? 0}–${rule.max ?? "∞"}`), ids: of(rule.kind).map((e) => e.id) }], say(`Jest ${n}.`, `There are ${n}.`));
     }
     case "size": {
       const bad = of(rule.kind).filter((e) => {
         const [short, long] = rule.kind === "drive" || rule.kind === "path" ? [Math.min(e.width, e.depth), Math.max(e.width, e.depth)] : [e.width, e.depth];
         return short < (rule.minWidth ?? 0) - TOLERANCE || short > (rule.maxWidth ?? Infinity) + TOLERANCE || long < (rule.minDepth ?? 0) - TOLERANCE || long > (rule.maxDepth ?? Infinity) + TOLERANCE;
       });
-      const range = (min?: number, max?: number) => (min === undefined && max === undefined ? "dowolna" : `${min ?? 0}–${max ?? "∞"} m`);
-      const limits = `szerokość ${range(rule.minWidth, rule.maxWidth)}, długość ${range(rule.minDepth, rule.maxDepth)}`;
-      return report(`Wymiary: ${KIND_NAMES[rule.kind]}`, bad.map((e) => ({ text: `${e.label}: ${m(e.width)} × ${m(e.depth)} (${limits})`, ids: [e.id] })), `Zgodne: ${limits}.`);
+      const range = (min?: number, max?: number) => (min === undefined && max === undefined ? say("dowolna", "any") : `${min ?? 0}–${max ?? "∞"} m`);
+      const limits = say(`szerokość ${range(rule.minWidth, rule.maxWidth)}, długość ${range(rule.minDepth, rule.maxDepth)}`, `width ${range(rule.minWidth, rule.maxWidth)}, length ${range(rule.minDepth, rule.maxDepth)}`);
+      return report(`Wymiary: ${KIND_NAMES[rule.kind].pl}`, bad.map((e) => ({ text: `${e.label}: ${m(e.width)} × ${m(e.depth)} (${limits})`, ids: [e.id] })), say(`Zgodne: ${limits}.`, `As required: ${limits}.`));
     }
     case "footprint": {
       const total = buildings.reduce((sum, b) => sum + b.width * b.depth, 0);
       const ok = total >= rule.min - 0.05 && total <= rule.max + 0.05;
-      return report("Rzut budynku", ok ? [] : [{ text: `${sqm(total)}, dozwolone ${rule.min}–${rule.max} m²`, ids: buildings.map((b) => b.id) }], `${sqm(total)}.`);
+      return report("Rzut budynku", ok ? [] : [{ text: say(`${sqm(total)}, dozwolone ${rule.min}–${rule.max} m²`, `${sqm(total)}, allowed ${rule.min}–${rule.max} m²`), ids: buildings.map((b) => b.id) }], `${sqm(total)}.`);
     }
     case "storeys": {
       const bad = buildings.filter((b) => (b.storeys ?? 0) < rule.min || (b.storeys ?? 0) > rule.max);
-      return report("Liczba kondygnacji", bad.map((b) => ({ text: `${b.label}: ${b.storeys ?? "brak"}, dozwolone ${rule.min}–${rule.max}`, ids: [b.id] })), `Od ${rule.min} do ${rule.max}.`);
+      return report("Liczba kondygnacji", bad.map((b) => ({ text: say(`${b.label}: ${b.storeys ?? "brak"}, dozwolone ${rule.min}–${rule.max}`, `${b.label}: ${b.storeys ?? "none"}, allowed ${rule.min}–${rule.max}`), ids: [b.id] })), say(`Od ${rule.min} do ${rule.max}.`, `From ${rule.min} to ${rule.max}.`));
     }
     case "dwellings": {
       const n = buildings.reduce((sum, b) => sum + (b.dwellings ?? 0), 0);
       const ok = n >= rule.min && n <= rule.max;
-      return report("Liczba lokali", ok ? [] : [{ text: `Jest ${n}, dozwolone ${rule.min}–${rule.max}`, ids: buildings.map((b) => b.id) }], `Jest ${n}.`);
+      return report("Liczba lokali", ok ? [] : [{ text: say(`Jest ${n}, dozwolone ${rule.min}–${rule.max}`, `There are ${n}, allowed ${rule.min}–${rule.max}`), ids: buildings.map((b) => b.id) }], say(`Jest ${n}.`, `There are ${n}.`));
     }
     case "parking-space": {
       const bad = of("parking").filter((p) => {
@@ -424,7 +435,7 @@ export function checkCompany(rule: CompanyRule, id: string, elements: LayoutElem
         const fits = (w: number, d: number) => Math.floor((w + TOLERANCE) / rule.width) * Math.floor((d + TOLERANCE) / rule.depth);
         return n < 1 || Math.max(fits(p.width, p.depth), fits(p.depth, p.width)) < n;
       });
-      return report("Miejsca mieszczą się na parkingu", bad.map((p) => ({ text: `${p.label}: ${p.spaces ?? 0} miejsc nie mieści się na ${m(p.width)} × ${m(p.depth)}`, ids: [p.id] })), `Miejsce ${m(rule.width)} × ${m(rule.depth)}.`);
+      return report("Miejsca mieszczą się na parkingu", bad.map((p) => ({ text: say(`${p.label}: ${p.spaces ?? 0} miejsc nie mieści się na ${m(p.width)} × ${m(p.depth)}`, `${p.label}: ${p.spaces ?? 0} spaces do not fit in ${m(p.width)} × ${m(p.depth)}`), ids: [p.id] })), say(`Miejsce ${m(rule.width)} × ${m(rule.depth)}.`, `A space is ${m(rule.width)} × ${m(rule.depth)}.`));
     }
     case "min-distance":
     case "max-distance": {
@@ -432,9 +443,9 @@ export function checkCompany(rule: CompanyRule, id: string, elements: LayoutElem
       const bad = of(rule.from).flatMap((a) => {
         const d = Math.min(Infinity, ...of(rule.to).filter((b) => b.id !== a.id).map((b) => polygonDistance([shapeOf(a)], [shapeOf(b)])));
         if (!Number.isFinite(d)) return [];
-        return (min ? d < rule.value - TOLERANCE : d > rule.value + TOLERANCE) ? [{ text: `${a.label}: ${m(d)}, ${min ? "minimum" : "maksimum"} ${m(rule.value)}`, ids: [a.id] }] : [];
+        return (min ? d < rule.value - TOLERANCE : d > rule.value + TOLERANCE) ? [{ text: `${a.label}: ${m(d)}, ${min ? "minimum" : say("maksimum", "maximum")} ${m(rule.value)}`, ids: [a.id] }] : [];
       });
-      return report(`Odległość: ${KIND_NAMES[rule.from]} – ${KIND_NAMES[rule.to]}`, bad, `${min ? "Minimum" : "Maksimum"} ${m(rule.value)}.`);
+      return report(`Odległość: ${KIND_NAMES[rule.from].pl} – ${KIND_NAMES[rule.to].pl}`, bad, `${min ? "Minimum" : say("Maksimum", "Maximum")} ${m(rule.value)}.`);
     }
   }
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import type { LayerGroup, Map as LeafletMap } from "leaflet";
+import { useSay } from "language/react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import type { Point } from "@/lib/geo/polygon";
 import { project } from "@/lib/geo/projection";
@@ -29,13 +30,14 @@ const PHOTO = "https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMS/Standard
 const latLng = ([lng, lat]: Point): [number, number] => [lat, lng];
 
 export function MapPicker({ start, card, busy, parcels, onPick }: Props) {
+  const say = useSay();
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<LeafletMap | null>(null);
   const drawn = useRef<LayerGroup | null>(null);
   const [ready, setReady] = useState(false);
   const [text, setText] = useState("");
   const [searching, setSearching] = useState(false);
-  const [message, setMessage] = useState(start.at ? "Kliknij swoją działkę." : "Wpisz adres albo przybliż mapę i kliknij działkę.");
+  const [message, setMessage] = useState(start.at ? say("Kliknij swoją działkę.", "Click your plot.") : say("Wpisz adres albo przybliż mapę i kliknij działkę.", "Type an address, or zoom in and click a plot."));
   const [places, setPlaces] = useState<Place[]>([]);
   const [marked, setMarked] = useState<Place | null>(null);
   const [area, setArea] = useState<Located["area"]>(null);
@@ -50,7 +52,7 @@ export function MapPicker({ start, card, busy, parcels, onPick }: Props) {
     clicked.current = false;
     setPlaces([]);
     setMarked(null);
-    setMessage("Szukam działki…");
+    setMessage(say("Szukam działki…", "Looking for the plot…"));
     try {
       const show = await work();
       if (own === asked.current) show();
@@ -114,33 +116,33 @@ export function MapPicker({ start, card, busy, parcels, onPick }: Props) {
 
   const search = (e: FormEvent) => {
     e.preventDefault();
-    if (text.trim().length < 3) return setMessage("Wpisz adres z miejscowością, współrzędne albo obręb i numer działki.");
+    if (text.trim().length < 3) return setMessage(say("Wpisz adres z miejscowością, współrzędne albo obręb i numer działki.", "Type an address with the town, coordinates, or the precinct and number of the plot."));
     void ask(async () => {
       const found = await api.find(text.trim());
       return () => {
         if (found.places.length === 1) return setMarked(found.places[0]!);
         setPlaces(found.places);
         setArea(found.area);
-        setMessage(found.places.length ? "Pasuje kilka działek. Wybierz jedną:" : `${found.problem} ${found.area ? `Pokazuję: ${found.area.label}. Kliknij swoją działkę.` : "Podaj adres z miejscowością, współrzędne albo obręb i numer działki."}`);
+        setMessage(found.places.length ? say("Pasuje kilka działek. Wybierz jedną:", "Several plots match. Choose one:") : `${found.problem} ${found.area ? say(`Pokazuję: ${found.area.label}. Kliknij swoją działkę.`, `The map shows: ${found.area.label}. Click your plot.`) : say("Podaj adres z miejscowością, współrzędne albo obręb i numer działki.", "Give an address with the town, coordinates, or the precinct and number of the plot.")}`);
       };
     });
   };
 
   return (
-    <section className="pick" aria-label="Wybór działki">
+    <section className="pick" aria-label={say("Wybór działki", "Choice of a plot")}>
       <form role="search" onSubmit={search}>
-        <input aria-label="Adres, współrzędne albo numer działki" placeholder="Adres, współrzędne albo numer działki" maxLength={200} value={text} onChange={(e) => setText(e.target.value)} />
-        <button type="submit" className="primary" disabled={searching}>{searching ? "Szukam…" : "Znajdź"}</button>
+        <input aria-label={say("Adres, współrzędne albo numer działki", "Address, coordinates or plot number")} placeholder={say("Adres, współrzędne albo numer działki", "Address, coordinates or plot number")} maxLength={200} value={text} onChange={(e) => setText(e.target.value)} />
+        <button type="submit" className="primary" disabled={searching}>{searching ? say("Szukam…", "Searching…") : say("Znajdź", "Find")}</button>
       </form>
       <div ref={box} className="map" data-testid="map" />
       <div>
         <div className="pick-bar">
           {marked
-            ? <><p role="status"><strong>Działka {marked.id}</strong><small>{marked.label === marked.where ? "" : `${marked.label} · `}{marked.where}</small></p>
-              <button type="button" className="primary" disabled={busy} onClick={() => onPick(marked.id)}>{busy ? "Pobieram dane…" : "Analizuj tę działkę"}</button></>
+            ? <><p role="status"><strong>{say("Działka", "Plot")} {marked.id}</strong><small>{marked.label === marked.where ? "" : `${marked.label} · `}{marked.where}</small></p>
+              <button type="button" className="primary" disabled={busy} onClick={() => onPick(marked.id)}>{busy ? say("Pobieram dane…", "Loading data…") : say("Analizuj tę działkę", "Analyse this plot")}</button></>
             : <><p role="status">{message}</p>{places.map((p) => <button type="button" key={p.id} onClick={() => setMarked(p)}>{p.label}</button>)}</>}
         </div>
-        {parcels.length > 0 && !marked && <details className="pick-saved"><summary>Przykładowe działki</summary><div className="row">{parcels.map((p) => <button type="button" key={p.id} disabled={busy} onClick={() => onPick(p.id)}>{p.title} <small>{p.id}</small></button>)}</div></details>}
+        {parcels.length > 0 && !marked && <details className="pick-saved"><summary>{say("Przykładowe działki", "Example plots")}</summary><div className="row">{parcels.map((p) => <button type="button" key={p.id} disabled={busy} onClick={() => onPick(p.id)}>{p.title} <small>{p.id}</small></button>)}</div></details>}
       </div>
     </section>
   );

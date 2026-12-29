@@ -1,4 +1,6 @@
+import { say } from "language";
 import { bounds, dist, type Point } from "./geo/polygon";
+import { decimal } from "./names";
 import { shapeOf } from "./rules/check";
 import type { LayoutElement } from "./types";
 
@@ -33,18 +35,18 @@ export function undoEdit(base: LayoutElement[], now: LayoutElement[], id: string
 }
 
 const n = (v: number) => v.toFixed(2);
-const pl = (v: number) => n(v).replace(".", ",");
+const shown = (v: number) => decimal(n(v));
 const moved = (e: Edit) => dist([e.before.x, e.before.y], [e.after!.x, e.after!.y]);
 const resized = (e: Edit) => e.before.width !== e.after!.width || e.before.depth !== e.after!.depth;
 
 export function editText(e: Edit): string {
-  if (!e.after) return "usunięcie";
+  if (!e.after) return say("usunięcie", "removed");
   const parts = [
-    moved(e) > 0 && `przesunięcie o ${pl(moved(e))} m`,
-    e.before.rotation !== e.after.rotation && "obrót",
-    resized(e) && `nowy rozmiar ${pl(e.after.width)} × ${pl(e.after.depth)} m`,
+    moved(e) > 0 && say(`przesunięcie o ${shown(moved(e))} m`, `moved by ${shown(moved(e))} m`),
+    e.before.rotation !== e.after.rotation && say("obrót", "turned"),
+    resized(e) && say(`nowy rozmiar ${shown(e.after.width)} × ${shown(e.after.depth)} m`, `new size ${shown(e.after.width)} × ${shown(e.after.depth)} m`),
   ].filter(Boolean);
-  return parts.join(", ") || "zmiana";
+  return parts.join(", ") || say("zmiana", "changed");
 }
 
 export function describeEdits(edits: Edit[]): string {

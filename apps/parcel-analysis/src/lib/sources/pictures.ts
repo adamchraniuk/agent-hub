@@ -1,3 +1,4 @@
+import { say } from "language";
 import type { LatinName } from "../agent/latin";
 import { withQuery } from "./http";
 
@@ -109,17 +110,17 @@ export async function findPictures(names: string[], latin: Map<string, LatinName
   const rest = names.filter((n) => !found.has(n) && !failed.has(n)).slice(0, 50);
   try {
     // The Polish name first: it is the one in the project, and the Latin one comes from the model.
-    const polish = await articlePictures(POLISH, [...new Set(rest.map(speciesOf))]);
+    const polish = await articlePictures(POLISH, [...new Set(rest.filter((n) => !latin.get(n)?.english).map(speciesOf))]);
     const other = [...new Set(rest.filter((n) => !polish.has(speciesOf(n))).flatMap((n) => latin.get(n)?.latin ?? []))];
     const english = await articlePictures(ENGLISH, other);
     for (const name of rest) {
-      const picture = polish.get(speciesOf(name)) ?? english.get(latin.get(name)?.latin ?? "");
+      const picture = (latin.get(name)?.english ? undefined : polish.get(speciesOf(name))) ?? english.get(latin.get(name)?.latin ?? "");
       await keep(name, picture ? { ...picture, ofVariety: speciesOf(name) === name } : null);
     }
   } catch { /* Not reported, as promised above. */ }
 }
 
 export async function download(url: string): Promise<Uint8Array> {
-  if (!/^https:\/\/(?:upload|thumb)\.wikimedia\.org\//.test(url)) throw new Error("Zdjęcie spoza Wikimedia Commons.");
+  if (!/^https:\/\/(?:upload|thumb)\.wikimedia\.org\//.test(url)) throw new Error(say("Zdjęcie spoza Wikimedia Commons.", "A picture from outside Wikimedia Commons."));
   return new Uint8Array(await (await get(url)).arrayBuffer());
 }

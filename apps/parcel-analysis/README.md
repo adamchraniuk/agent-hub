@@ -38,11 +38,15 @@ The eval needs the key of every model in `evals/config.json`, or choose one with
 
 **Garden:** for a parcel with a house choose the skill **Ogród**. The agent gets the aerial photo and returns a terrace, paths, beds, trees, furniture and a carport at real size. Beds have a plant list with the number and the grown width of each plant, and code checks that they fit. The Plan tab is not needed. The list of plants to buy shows a picture of each one, with its author and license.
 
-1. **Karta**: dimensions, zoning, gaps, sources. The app starts with a map: type an address, coordinates, or a precinct and a number, or click. The plot is marked, and **Analizuj tę działkę** opens it.
+1. **Karta** (Card): dimensions, zoning, gaps, sources. The app starts with a map: type an address, coordinates, or a precinct and a number, or click. The plot is marked, and **Analizuj tę działkę** opens it.
 2. **Plan**: the model reads the resolution. Each value has a quote and a page, and code rejects a quote that is not in the document. You confirm the values. A value that you change, or any value without a local plan, is shown as your assumption. A PDF made before you confirm says so.
-3. **Zamierzenie**: what to build, an assumed access point, the skill.
-4. **Układ**: two variants. Zoom with the wheel, a pinch or the buttons, drag the background to move. Backspace removes the selected element. **Dopasuj projekt do moich zmian** sends your changes by hand to the agent, which keeps them and fits the rest around them. Drag or turn an element, type its position, or describe a change. Rules are checked on every move.
-5. **Decyzja**: continue, hold or reject, with a reason. A task closes only with a result, which then shows on the card.
+3. **Zamierzenie** (Brief): what to build, an assumed access point, the skill.
+4. **Układ** (Layout): two variants. Zoom with the wheel, a pinch or the buttons, drag the background to move. Backspace removes the selected element. **Dopasuj projekt do moich zmian** sends your changes by hand to the agent, which keeps them and fits the rest around them. Drag or turn an element, type its position, or describe a change. Rules are checked on every move.
+5. **Decyzja** (Decision): continue, hold or reject, with a reason. A task closes only with a result, which then shows on the card.
+
+## Languages
+
+The app speaks Polish or English. The choice is one cookie for the whole system, see [language](../../packages/language), and the frame in the hub follows it too. The agent writes labels, reasons and answers in the language of the user's own words. Without such words it uses the language of the screen. A reply in the chat is wholly in the language of the message, and the steps, cards and errors around it follow the choice. Search and chat commands work in both languages. Names of rules, gaps, tasks and variants are kept in Polish and translated when they are shown (`src/lib/names.ts`). Zone names, plan titles and quotes from resolutions stay Polish. A PDF or DXF has the language that was chosen when it was made.
 
 ## How it works
 
@@ -68,7 +72,7 @@ The model proposes positions and sizes. It never computes a dimension or ratio t
 
 A rule passes only when its data is there. When a source did not answer, or the layout does not give a height or windows, the rule is shown as "to verify".
 
-**Add a skill:** create `skills/<id>/` with `SKILL.md` and `rules.json`. No code change is needed for the rule types in `src/lib/rules/skillRules.ts`.
+**Add a skill:** create `skills/<id>/` with `SKILL.md` and `rules.json`. The names in English (`title_en`, `description_en`, `variant_1_en`, `variant_2_en`) are optional. No code change is needed for the rule types in `src/lib/rules/skillRules.ts`.
 
 ## Use from Agent Hub
 

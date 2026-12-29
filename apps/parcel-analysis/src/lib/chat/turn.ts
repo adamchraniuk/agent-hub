@@ -1,16 +1,20 @@
 import { isDeepStrictEqual } from "node:util";
+import { inSpoken, say, spoken } from "language";
+import { inLanguage } from "language/server";
 import { createUIMessageStream, generateId, type InferUIMessageChunk, type UIMessage } from "ai";
 import { z } from "zod";
-import { BUTTONS, type Command, fromButton, wantsReplaced } from "../agent/command";
+import { BUTTONS, type Command, fromButton, showWords, wantsReplaced, withoutAgain } from "../agent/command";
 import { hubSkills, withHubSkills } from "../agent/hubSkills";
 import type { Note, Step } from "../flow/trace";
 import type { Point } from "../geo/polygon";
 import { coordinates } from "../locate";
+import { variantName } from "../names";
 import { PARCEL_IN_TEXT } from "../parcelId";
 import type { Project } from "../project";
 import { shownError } from "../server/respond";
 import { command, generateLayouts, loadCard, locate, loadProject, patchProject, readZoning, reviseLayout, suggest } from "../server/service";
 import { loadSkills } from "../skills";
+import { replyLanguage } from "../textLanguage";
 import type { ZoningKey } from "../types";
 import { num, PARAMETERS } from "./facts";
 
@@ -42,6 +46,12 @@ export interface MapData {
 export type ChatMessage = UIMessage<never, { status: { text: string }; step: Step; parcel: ParcelCardData; map: MapData; choices: { label: string; send: string }[] }>;
 type Chunk = InferUIMessageChunk<ChatMessage>;
 
+/** The reason was saved in the language of the screen at that time, so another language gets only the fact. */
+function saidUnread(unread: string): string {
+  const fact = say("Nie udało się odczytać uchwały", "The resolution could not be read");
+  return unread.startsWith(fact) ? unread : fact;
+}
+
 /** One answer in a chat about a plot. It uses the same functions as the editor, so both see the same project. */
 export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<typeof chatRequest>, signal: AbortSignal): ReadableStream<Chunk> {
   return createUIMessageStream<ChatMessage>({
@@ -49,42 +59,52 @@ export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<
     execute: ({ writer }) => withHubSkills(fromHub, async () => {
       const status = (words: string) => writer.write({ type: "data-status", data: { text: words }, transient: true });
       const live: Note = (step) => writer.write({ type: "data-step", data: step, transient: true });
-      const say = (words: string) => {
+      const language = replyLanguage(withoutAgain(text) || text);
+      const sameLanguage = language === spoken();
+      /** The whole reply is in the language of the message, and everything around it in that of the screen. */
+      const reply = (words: () => string) => {
         const textId = generateId();
         writer.write({ type: "text-start", id: textId });
-        writer.write({ type: "text-delta", id: textId, delta: words });
+        writer.write({ type: "text-delta", id: textId, delta: inLanguage(language, words) });
         writer.write({ type: "text-end", id: textId });
       };
       const choose = (data: { label: string; send: string }[]) => writer.write({ type: "data-choices", data });
 
       let id = PARCEL_IN_TEXT.exec(text)?.[0] ?? (coordinates(text) ? undefined : last?.parcelId);
       let read: Command | null = null;
-      let intro = "";
+      const known = await loadSkills();
+      /** Names of variants, tabs and buttons are those on the screen, or the person would not find them. */
+      const screen = spoken();
+      const shownName = (name: string) => inLanguage(screen, () => variantName(name, known));
+      const [briefTab, pointButton] = [say("Zamierzenie", "Brief"), say("Wskaż na rysunku", "Point on the drawing")];
+      let intro = () => "";
+      let named = false;
       const button = id ? fromButton(text, id) : null;
       if (id && !button) {
-        status("Sprawdzam, czego dotyczy wiadomość.");
+        status(say("Sprawdzam, czego dotyczy wiadomość.", "Checking what the message is about."));
         read = await command(id, text, selected, signal, live);
       }
       if (!id || (read?.action === "find" && !PARCEL_IN_TEXT.test(text))) {
-        status("Szukam działki.");
+        status(say("Szukam działki.", "Looking for the plot."));
         const found = await locate(text, { signal, live });
         if (found.places.length !== 1) {
           if (found.places.length) {
-            choose(found.places.map((p) => ({ label: p.label, send: `Pokaż działkę ${p.id}` })));
-            return say("Pasuje kilka działek. O którą chodzi?");
+            choose(found.places.map((p) => ({ label: inSpoken(p.label), send: inSpoken(showWords(p.id)) })));
+            return reply(() => say("Pasuje kilka działek. O którą chodzi?", "Several plots match. Which one do you mean?"));
           }
-          writer.write({ type: "data-map", data: found.area ?? { label: "", at: null, zoom: 6 } });
-          return say(found.area ? `${found.problem} Pokazuję na mapie: ${found.area.label}. Kliknij swoją działkę.` : `${found.problem || "O którą działkę chodzi?"} Podaj adres z miejscowością, współrzędne albo obręb i numer działki. Możesz też wskazać działkę na mapie.`);
+          writer.write({ type: "data-map", data: found.area ? { ...found.area, label: inSpoken(found.area.label) } : { label: "", at: null, zoom: 6 } });
+          return reply(() => found.area ? say(`${found.problem.pl} Pokazuję na mapie: ${found.area.label.pl}. Kliknij swoją działkę.`, `${found.problem.en} The map shows: ${found.area.label.en}. Click your plot.`) : say(`${found.problem.pl || "O którą działkę chodzi?"} Podaj adres z miejscowością, współrzędne albo obręb i numer działki. Możesz też wskazać działkę na mapie.`, `${found.problem.en || "Which plot do you mean?"} Give an address with the town, coordinates, or the precinct and number of the plot. You can also point to the plot on the map.`));
         }
         const [place] = found.places;
         id = place!.id;
-        intro = `${place!.label}: to działka ${id}, ${place!.where}. `;
+        intro = () => say(`${place!.label.pl}: to działka ${place!.id}, ${place!.where.pl}. `, `${place!.label.en}: this is plot ${place!.id}, ${place!.where.en}. `);
+        named = true;
         read = found.onlyPlace ? { action: "show", skill: null, variant: null, answer: "" } : null;
       }
 
       const started = performance.now();
       const { card } = await loadCard(id);
-      live({ title: "Karta działki", detail: "Wymiary liczy kod.", path: ["hub", "chat", "loadCard", "cache", "loadCard", "chat"], ms: Math.round(performance.now() - started) });
+      live({ title: say("Karta działki", "Plot card"), detail: say("Wymiary liczy kod.", "Code computes the dimensions."), path: ["hub", "chat", "loadCard", "cache", "loadCard", "chat"], ms: Math.round(performance.now() - started) });
       const plot = id;
       let project: Project = loadProject(plot);
       const show = () => writer.write({
@@ -95,79 +115,87 @@ export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<
 
       if (button) read = { action: button, skill: null, variant: null, answer: "" };
       else if (!read) {
-        status("Sprawdzam, czego dotyczy wiadomość.");
-        read = await command(plot, text, selected, signal, live, !!intro);
+        status(say("Sprawdzam, czego dotyczy wiadomość.", "Checking what the message is about."));
+        read = await command(plot, text, selected, signal, live, named);
       }
-      if (read.action === "question") return say(intro + read.answer);
+      if (read.action === "question") {
+        const { answer } = read;
+        return reply(() => intro() + answer);
+      }
       if (read.action === "show" || read.action === "find")
-        return say(`${intro || `Działka ${plot}: `}${num(card.measurements.area, 0)} m², obwód ${num(card.measurements.perimeter)} m.${project.variants.length ? ` Ma już ułożone warianty: ${project.variants.length}. Napisz, co w nich zmienić.` : " Napisz, co ma na niej powstać."}`);
+        return reply(() => `${intro() || say(`Działka ${plot}: `, `Plot ${plot}: `)}${num(card.measurements.area, 0)} m², ${say("obwód", "perimeter")} ${num(card.measurements.perimeter)} m. ${project.variants.length ? say(`Ma już ułożone warianty: ${project.variants.length}. Napisz, co w nich zmienić.`, `It already has variants: ${project.variants.length}. Write what to change in them.`) : say("Napisz, co ma na niej powstać.", "Write what to put on it.")}`);
 
       const readPlan = async () => {
-        status("Czytam plan i wyciągam z niego parametry.");
+        status(say("Czytam plan i wyciągam z niego parametry.", "Reading the plan and taking its parameters."));
         project = await readZoning(plot, signal, live);
       };
       if (read.action === "zoning") {
         await readPlan();
         show();
-        choose([{ label: "Ułóż warianty", send: BUTTONS.layout }]);
+        choose([{ label: say("Ułóż warianty", "Lay out variants"), send: inSpoken(BUTTONS.layout) }]);
         const { origin, unread } = project.zoning!;
-        return say(intro + (origin === "local-plan" ? "Odczytałem parametry planu. Są w panelu obok, każdy z cytatem."
-          : `${unread ? `${unread}.` : (card.localPlan ? "Nie odczytałem planu miejscowego, bo publiczne usługi nie podają tu symbolu strefy. Odczytaj go z rysunku planu i wpisz w zakładce „Plan”." : "Nie znam tu planu miejscowego.")} ${card.generalPlan ? "W panelu są wartości z planu ogólnego." : "Limity możesz wpisać sam w zakładce „Plan”."}`));
+        return reply(() => intro() + (origin === "local-plan" ? say("Odczytałem parametry planu. Są w panelu obok, każdy z cytatem.", "I have read the parameters of the plan. They are in the panel beside the chat, each with a quote.")
+          : `${unread ? `${saidUnread(unread)}.` : card.localPlan ? say("Nie odczytałem planu miejscowego, bo publiczne usługi nie podają tu symbolu strefy. Odczytaj go z rysunku planu i wpisz w zakładce „Plan”.", "I have not read the local plan, because public services do not give the zone symbol here. Read it from the drawing of the plan and type it in the “Plan” tab.") : say("Nie znam tu planu miejscowego.", "I know of no local plan here.")} ${card.generalPlan ? say("W panelu są wartości z planu ogólnego.", "The panel shows the values of the general plan.") : say("Limity możesz wpisać sam w zakładce „Plan”.", "You can type the limits yourself in the “Plan” tab.")}`));
       }
 
       if (read.action === "layout") {
         const replaced = wantsReplaced(text);
-        const wish = text.replace(PARCEL_IN_TEXT, "").replace(new RegExp(`^${BUTTONS.again}:?`, "iu"), "").trim();
+        const wish = withoutAgain(text.replace(PARCEL_IN_TEXT, ""));
         const byHand = project.variants.some((v) => v.edited);
         if (byHand && !replaced) {
-          choose([{ label: "Ułóż od nowa i zastąp obecne", send: button ? BUTTONS.again : `${BUTTONS.again}: ${wish}` }]);
-          return say("W wariantach są Twoje ręczne zmiany, a nowe układanie je skasuje. Mam układać od nowa? Możesz też opisać zmianę w obecnym wariancie.");
+          choose([{ label: say("Ułóż od nowa i zastąp obecne", "Lay out from scratch and replace the present ones"), send: button ? inSpoken(BUTTONS.again) : `${inSpoken(BUTTONS.again)}: ${wish}` }]);
+          return reply(() => say("W wariantach są Twoje ręczne zmiany, a nowe układanie je skasuje. Mam układać od nowa? Możesz też opisać zmianę w obecnym wariancie.", "The variants hold changes that you made by hand, and a new layout will delete them. Shall I lay out from scratch? You can also describe a change in the present variant."));
         }
-        const skills = await loadSkills();
         const wanted = read.skill;
         const wishes = !button && wish && !project.brief.wishes.includes(wish) ? [project.brief.wishes, wish].filter(Boolean).join("\n").slice(-MAX_WISHES) : project.brief.wishes;
-        const changed = { ...(wishes !== project.brief.wishes && { brief: { ...project.brief, wishes } }), ...(wanted && wanted !== project.skillId && { skillId: wanted, skillReason: "Wybrane w czacie.", variants: [] }) };
+        const changed = { ...(wishes !== project.brief.wishes && { brief: { ...project.brief, wishes } }), ...(wanted && wanted !== project.skillId && { skillId: wanted, skillReason: say("Wybrane w czacie.", "Chosen in the chat."), variants: [] }) };
         if (Object.keys(changed).length) {
           project = patchProject(plot, changed);
-          live({ title: "Zapis życzeń", path: ["chat", "patchProject", "store", "patchProject", "chat"], ms: null });
+          live({ title: say("Zapis życzeń", "Saving the wishes"), path: ["chat", "patchProject", "store", "patchProject", "chat"], ms: null });
         }
         if (!project.skillId) {
-          status("Dobieram rodzaj projektu.");
+          status(say("Dobieram rodzaj projektu.", "Choosing the kind of project."));
           project = await suggest(plot, live);
         }
-        const use = skills.find((s) => s.id === project.skillId)?.rules.use;
+        const use = known.find((s) => s.id === project.skillId)?.rules.use;
         const garden = use === "garden";
         if (!garden && card.failed.includes("landUse") && !card.edges.some((e) => e.road)) {
-          choose([{ label: "Zjazd wskazany, ułóż warianty", send: BUTTONS.layout }]);
-          return say(`${intro}Zapisałem życzenia, ale rejestry nie mówią tu, przy której granicy jest droga. Wskaż zjazd na rysunku: zakładka „Zamierzenie”, przycisk „Wskaż na rysunku”.`);
+          choose([{ label: say("Zjazd wskazany, ułóż warianty", "The access is marked, lay out variants"), send: inSpoken(BUTTONS.layout) }]);
+          return reply(() => say(`${intro()}Zapisałem życzenia, ale rejestry nie mówią tu, przy której granicy jest droga. Wskaż zjazd na rysunku: zakładka „${briefTab}”, przycisk „${pointButton}”.`, `${intro()}I have saved your wishes, but the registers do not say here which boundary is by the road. Mark the access on the drawing: the “${briefTab}” tab, the button “${pointButton}”.`));
         }
-        let accepted = "";
+        let accepted = () => "";
         if (!garden && !project.zoning?.confirmed) {
           if (!project.zoning) await readPlan();
           const zoning = project.zoning!;
           project = patchProject(plot, { zoning: { ...zoning, confirmed: true, acceptedBy: "agent", rateUse: project.brief.buildingType.trim() } });
-          live({ title: "Agent przyjmuje parametry planu", detail: "Bez pytania. Możesz je sprawdzić i poprawić w panelu.", path: ["chat", "patchProject", "store", "patchProject", "chat"], ms: null });
+          live({ title: say("Agent przyjmuje parametry planu", "The agent accepts the parameters of the plan"), detail: say("Bez pytania. Możesz je sprawdzić i poprawić w panelu.", "Without asking. You can check and correct them in the panel."), path: ["chat", "patchProject", "store", "patchProject", "chat"], ms: null });
           show();
-          const missing = (Object.keys(PARAMETERS) as ZoningKey[]).filter((key) => zoning.values[key] === null && key !== (use === "service" ? "parkingPerDwelling" : "parkingPer1000")).map((key) => PARAMETERS[key].split(",")[0]);
-          const source = zoning.origin === "local-plan" ? "Parametry planu przyjąłem sam, bez Twojego sprawdzenia: masz je z cytatami w zakładce „Plan”."
-            : card.localPlan ? `Obowiązuje tu plan miejscowy, ale nie odczytałem z niego liczb. ${zoning.unread ? `${zoning.unread}.` : "Publiczne usługi nie podają symbolu strefy: odczytaj go z rysunku planu i wpisz w zakładce „Plan”."} Układ powstał ${card.generalPlan ? "na wartościach z planu ogólnego" : "bez limitów zabudowy"}.`
-              : card.generalPlan ? "Parametry wziąłem z planu ogólnego i przyjąłem sam, bez Twojego sprawdzenia." : "Nie ma tu danych o limitach zabudowy, więc układ ich nie uwzględnia.";
-          accepted = ` ${source}${missing.length ? ` Nie znalazłem w planie: ${missing.join(", ")}.` : ""}`;
+          accepted = () => {
+            const missing = (Object.keys(PARAMETERS) as ZoningKey[]).filter((key) => zoning.values[key] === null && key !== (use === "service" ? "parkingPerDwelling" : "parkingPer1000")).map((key) => inSpoken(PARAMETERS[key]).split(",")[0]);
+            const source = zoning.origin === "local-plan" ? say("Parametry planu przyjąłem sam, bez Twojego sprawdzenia: masz je z cytatami w zakładce „Plan”.", "I accepted the parameters of the plan myself, without your check: they are in the “Plan” tab, with quotes.")
+              : card.localPlan ? say(`Obowiązuje tu plan miejscowy, ale nie odczytałem z niego liczb. ${zoning.unread ? `${saidUnread(zoning.unread)}.` : "Publiczne usługi nie podają symbolu strefy: odczytaj go z rysunku planu i wpisz w zakładce „Plan”."} Układ powstał ${card.generalPlan ? "na wartościach z planu ogólnego" : "bez limitów zabudowy"}.`, `A local plan is in force here, but I have not read its figures. ${zoning.unread ? `${saidUnread(zoning.unread)}.` : "Public services do not give the zone symbol: read it from the drawing of the plan and type it in the “Plan” tab."} The layout was made ${card.generalPlan ? "with the values of the general plan" : "without limits for building"}.`)
+                : card.generalPlan ? say("Parametry wziąłem z planu ogólnego i przyjąłem sam, bez Twojego sprawdzenia.", "I took the parameters from the general plan and accepted them myself, without your check.") : say("Nie ma tu danych o limitach zabudowy, więc układ ich nie uwzględnia.", "There is no data about limits for building here, so the layout does not consider them.");
+            return ` ${source}${missing.length ? say(` Nie znalazłem w planie: ${missing.join(", ")}.`, ` I did not find in the plan: ${missing.join(", ")}.`) : ""}`;
+          };
         }
-        status("Układam warianty i sprawdzam je z regułami. To może potrwać kilka minut.");
+        status(say("Układam warianty i sprawdzam je z regułami. To może potrwać kilka minut.", "Laying out variants and checking them against the rules. This can take a few minutes."));
         const { notice, ...made } = await generateLayouts(plot, signal, live);
         project = made;
         show();
-        return say(`${intro}Gotowe warianty: ${project.variants.map((v) => `**${v.layout.name}**`).join(", ")}. Obejrzysz je w panelu.${accepted}${notice ? ` ${notice}` : ""}`);
+        const lost = known.find((s) => s.id === project.skillId)?.variants.filter((v) => !project.variants.some((p) => p.layout.name === v.name)) ?? [];
+        if (notice && !sameLanguage) live({ title: say("Nie wszystkie warianty powstały", "Not every variant was made"), detail: notice, path: ["runLayout", "chat"], ms: null, tone: "error" });
+        const names = () => project.variants.map((v) => `**${shownName(v.layout.name)}**`).join(", ");
+        const missed = () => (sameLanguage ? notice : lost.map((v) => say(`Nie powstał wariant „${shownName(v.name)}”.`, `The variant “${shownName(v.name)}” was not made.`)).join(" "));
+        return reply(() => `${intro()}${say(`Gotowe warianty: ${names()}. Obejrzysz je w panelu.`, `Variants ready: ${names()}. You can see them in the panel.`)}${accepted()}${notice ? ` ${missed()}` : ""}`);
       }
 
       const index = read.variant ?? Math.min(selected, project.variants.length - 1);
       const before = project.variants[index]!.layout;
-      status(`Poprawiam wariant „${before.name}”. To może potrwać kilka minut.`);
+      status(say(`Poprawiam wariant „${shownName(before.name)}”. To może potrwać kilka minut.`, `Changing the variant “${shownName(before.name)}”. This can take a few minutes.`));
       project = await reviseLayout(plot, index, text.slice(0, MAX_REQUEST), signal, live);
       show();
       const { layout } = project.variants[index]!;
-      say(`${isDeepStrictEqual(layout.elements, before.elements) ? `Rysunek wariantu „${layout.name}” zostaje bez zmian.` : `Zmieniłem wariant „${layout.name}”.`} ${layout.rationale}`);
+      reply(() => `${isDeepStrictEqual(layout.elements, before.elements) ? say(`Rysunek wariantu „${shownName(layout.name)}” zostaje bez zmian.`, `The drawing of the variant “${shownName(layout.name)}” stays as it was.`) : say(`Zmieniłem wariant „${shownName(layout.name)}”.`, `I have changed the variant “${shownName(layout.name)}”.`)} ${layout.rationale}`);
     }),
   });
 }

@@ -1,9 +1,12 @@
 "use client";
 
+import type { Both } from "language";
+import { LanguageSwitch, useLanguage, useSay } from "language/react";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EMPTY_VALUES, gardenZoning } from "@/lib/agent/zoning";
 import { withUser } from "@/lib/card";
 import { undoEdit } from "@/lib/edits";
+import { skillDescription, skillTitle } from "@/lib/names";
 import type { Project, ProjectPatch, Variant } from "@/lib/project";
 import { checkLayout, zoneAllows } from "@/lib/rules/check";
 import type { LayoutElement, ParcelCard } from "@/lib/types";
@@ -16,10 +19,12 @@ import { MapPicker, type MapStart } from "./MapPicker";
 import { PlanTab } from "./PlanTab";
 import { useHost } from "./useHost";
 
-const TABS = [["card", "Karta"], ["plan", "Plan"], ["intent", "Zamierzenie"], ["layout", "Układ"], ["decision", "Decyzja"]] as const;
-type Tab = (typeof TABS)[number][0];
+const TABS = { card: { pl: "Karta", en: "Card" }, plan: { pl: "Plan", en: "Plan" }, intent: { pl: "Zamierzenie", en: "Brief" }, layout: { pl: "Układ", en: "Layout" }, decision: { pl: "Decyzja", en: "Decision" } } satisfies Record<string, Both>;
+type Tab = keyof typeof TABS;
 
 export function Workspace() {
+  const say = useSay();
+  const language = useLanguage();
   const [app, setApp] = useState<AppState | null>(null);
   const [plain, setCard] = useState<ParcelCard | null>(null);
   const [project, setProject] = useState<Project | null>(null);
@@ -148,12 +153,12 @@ export function Workspace() {
   const choose = (id: string) => { if (card || !host.pick(id)) void open(id); };
   if (app && start && !card) return (
     <main className={host.framed ? "workspace framed" : "workspace"}>
-      {!host.framed && <header className="top"><h1>Wybierz działkę</h1><p>Dowolną w Polsce. Agent zmierzy ją, sprawdzi plan i ułoży na niej dom, usługi albo ogród.</p><a href={app.account.url}>{app.account.name}</a></header>}
-      {error && <p className="error" role="alert">{error} <button type="button" onClick={() => setError("")}>Ukryj</button></p>}
+      {!host.framed && <header className="top"><h1>{say("Wybierz działkę", "Choose a plot")}</h1><p>{say("Dowolną w Polsce. Agent zmierzy ją, sprawdzi plan i ułoży na niej dom, usługi albo ogród.", "Any plot in Poland. The agent measures it, checks the plan and lays out a house, services or a garden on it.")}</p><LanguageSwitch className="language" /><a href={app.account.url}>{app.account.name}</a></header>}
+      {error && <p className="error" role="alert">{error} <button type="button" onClick={() => setError("")}>{say("Ukryj", "Hide")}</button></p>}
       <MapPicker start={start} busy={busy !== null || host.busy} parcels={host.framed ? [] : app.parcels} onPick={choose} />
     </main>
   );
-  if (!app || !card || !project) return <main className="loading">{error ? <p className="error" role="alert">{error}</p> : <p>Wczytuję działkę…</p>}</main>;
+  if (!app || !card || !project) return <main className="loading">{error ? <p className="error" role="alert">{error}</p> : <p>{say("Wczytuję działkę…", "Loading the plot…")}</p>}</main>;
 
   const variant = project.variants[active];
   const elements = checks[active] && variant ? variant.layout.elements : [];
@@ -190,22 +195,23 @@ export function Workspace() {
 
   return (
     <main className={host.framed ? "workspace framed" : "workspace"}>
-      {host.busy && <p className="working" role="status">Agent pracuje nad tą działką w czacie. Edycja wróci, gdy skończy.</p>}
+      {host.busy && <p className="working" role="status">{say("Agent pracuje nad tą działką w czacie. Edycja wróci, gdy skończy.", "The agent is working on this plot in the chat. You can edit again when it finishes.")}</p>}
       {!host.framed && <header className="top">
-        <h1>Karta działki</h1>
+        <h1>{say("Karta działki", "Plot card")}</h1>
         <p><strong>{card.id}</strong> <small>{card.region}, {card.commune}</small></p>
-        <button type="button" onClick={() => setMap(true)}>Zmień działkę</button>
-        <span className={app.model.ready && !app.model.fake ? "model" : "model off"}>{app.model.fake ? "Model testowy: zapisane odpowiedzi" : app.model.ready ? app.model.name : "Model niedostępny"}</span>
+        <button type="button" onClick={() => setMap(true)}>{say("Zmień działkę", "Change the plot")}</button>
+        <span className={app.model.ready && !app.model.fake ? "model" : "model off"}>{app.model.fake ? say("Model testowy: zapisane odpowiedzi", "Test model: saved answers") : app.model.ready ? app.model.name : say("Model niedostępny", "Model not available")}</span>
+        <LanguageSwitch className="language" />
         <a href={app.account.url}>{app.account.name}</a>
       </header>}
-      {error && <p className="error" role="alert">{error} <button type="button" onClick={() => setError("")}>Ukryj</button></p>}
+      {error && <p className="error" role="alert">{error} <button type="button" onClick={() => setError("")}>{say("Ukryj", "Hide")}</button></p>}
       <div className="columns" inert={host.busy}>
         <Drawing key={card.id} garden={garden} card={card} elements={elements} failing={marked("fail")} verify={marked("verify")} selected={selected} access={project.assumptions.access} picking={picking} zones={skill?.rules.zones}
           onSelect={(id) => { setSelected(id); if (id) setTab("layout"); }} onMove={move}
           onPick={(p) => { save({ assumptions: { access: [Math.round(p[0] * 100) / 100, Math.round(p[1] * 100) / 100] } }); setPicking(false); }} />
         <aside className="panel" aria-busy={busy !== null}>
-          <nav role="tablist" aria-label="Kroki">
-            {TABS.map(([id, name]) => <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{name}</button>)}
+          <nav role="tablist" aria-label={say("Kroki", "Steps")}>
+            {(Object.keys(TABS) as Tab[]).map((id) => <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{TABS[id][language]}</button>)}
           </nav>
           <div className="content" key={card.id}>
             {tab === "card" && <CardTab card={card} tasks={project.tasks} busy={busy !== null} onRefresh={() => void open(card.id, true)} onTask={addTask} />}
@@ -215,45 +221,45 @@ export function Workspace() {
             {tab === "intent" && (
               <>
                 <section>
-                  <h2>Co ma powstać</h2>
-                  <label htmlFor="type">Typ zabudowy</label>
-                  <input id="type" maxLength={200} value={project.brief.buildingType} placeholder="np. dom jednorodzinny, sklep, ogród" onChange={(e) => save({ brief: { ...project.brief, buildingType: e.target.value } })} />
-                  <label htmlFor="floor">Minimalna powierzchnia kondygnacji (m²)</label>
+                  <h2>{say("Co ma powstać", "What to build")}</h2>
+                  <label htmlFor="type">{say("Typ zabudowy", "Type of building")}</label>
+                  <input id="type" maxLength={200} value={project.brief.buildingType} placeholder={say("np. dom jednorodzinny, sklep, ogród", "e.g. a detached house, a shop, a garden")} onChange={(e) => save({ brief: { ...project.brief, buildingType: e.target.value } })} />
+                  <label htmlFor="floor">{say("Minimalna powierzchnia kondygnacji (m²)", "Minimum floor area (m²)")}</label>
                   <input id="floor" type="number" min={1} value={project.brief.minArea ?? ""} onChange={(e) => save({ brief: { ...project.brief, minArea: Number(e.target.value) > 0 ? Number(e.target.value) : null } })} />
-                  <label htmlFor="wishes">Wymagania własnymi słowami</label>
+                  <label htmlFor="wishes">{say("Wymagania własnymi słowami", "Requirements in your own words")}</label>
                   <textarea id="wishes" rows={3} maxLength={1500} value={project.brief.wishes} onChange={(e) => save({ brief: { ...project.brief, wishes: e.target.value } })} />
                 </section>
                 <section>
-                  <h2>{garden ? "Wjazd dla auta" : "Zjazd z drogi"}</h2>
-                  <p>{project.assumptions.access ? "Miejsce zjazdu to Twoje założenie. Na rysunku oznacza je czerwony punkt." : garden ? "Nie wskazano. Agent odczyta wjazd ze zdjęcia." : "Nie wskazano. Agent wybierze miejsce przy granicy z drogą."}</p>
+                  <h2>{garden ? say("Wjazd dla auta", "Entrance for a car") : say("Zjazd z drogi", "Access from the road")}</h2>
+                  <p>{project.assumptions.access ? say("Miejsce zjazdu to Twoje założenie. Na rysunku oznacza je czerwony punkt.", "The access point is your assumption. A red dot marks it on the drawing.") : garden ? say("Nie wskazano. Agent odczyta wjazd ze zdjęcia.", "Not marked. The agent will read the entrance from the photo.") : say("Nie wskazano. Agent wybierze miejsce przy granicy z drogą.", "Not marked. The agent will choose a place on the boundary with the road.")}</p>
                   <div className="row">
-                    <button type="button" aria-pressed={picking} onClick={() => setPicking(!picking)}>{picking ? "Kliknij granicę na rysunku…" : "Wskaż na rysunku"}</button>
-                    {project.assumptions.access && <><button type="button" onClick={() => save({ assumptions: { access: null } })}>Usuń</button><button type="button" onClick={() => addTask("Sprawdź: zjazd w założonym miejscu", "Zjazd na działkę")}>Dodaj zadanie</button></>}
+                    <button type="button" aria-pressed={picking} onClick={() => setPicking(!picking)}>{picking ? say("Kliknij granicę na rysunku…", "Click the boundary on the drawing…") : say("Wskaż na rysunku", "Point on the drawing")}</button>
+                    {project.assumptions.access && <><button type="button" onClick={() => save({ assumptions: { access: null } })}>{say("Usuń", "Remove")}</button><button type="button" onClick={() => addTask("Sprawdź: zjazd w założonym miejscu", "Zjazd na działkę")}>{say("Dodaj zadanie", "Add a task")}</button></>}
                   </div>
                 </section>
                 <section>
                   <h2>Skill</h2>
                   {allowed.length ? (
                     <>
-                      <div className="row"><button type="button" disabled={busy !== null} onClick={() => void work("suggest", api.suggest)}>{busy === "suggest" ? "Wybieram…" : "Zaproponuj na podstawie opisu"}</button></div>
+                      <div className="row"><button type="button" disabled={busy !== null} onClick={() => void work("suggest", api.suggest)}>{busy === "suggest" ? say("Wybieram…", "Choosing…") : say("Zaproponuj na podstawie opisu", "Suggest from the description")}</button></div>
                       {app.skills.map((s) => {
                         const fits = allowed.includes(s);
-                        return <label key={s.id} className={`skill ${fits ? "" : "off"}`}><input type="radio" name="skill" checked={project.skillId === s.id} disabled={!fits || busy !== null} onChange={() => save({ skillId: s.id, skillReason: "Wybór użytkownika.", variants: [] })} /><span><strong>{s.title}</strong><small>{fits ? s.description : "Strefa nie dopuszcza tej zabudowy."}</small></span></label>;
+                        return <label key={s.id} className={`skill ${fits ? "" : "off"}`}><input type="radio" name="skill" checked={project.skillId === s.id} disabled={!fits || busy !== null} onChange={() => save({ skillId: s.id, skillReason: say("Wybór użytkownika.", "Chosen by the user."), variants: [] })} /><span><strong>{skillTitle(s)}</strong><small>{fits ? skillDescription(s) : say("Strefa nie dopuszcza tej zabudowy.", "The zone does not allow this building.")}</small></span></label>;
                       })}
                       {project.skillReason && <p><small>{project.skillReason}</small></p>}
-                      {skill && <details><summary>Treść skilla: {skill.title}</summary><pre>{skill.guidance}</pre><pre>{JSON.stringify(skill.rules.rules, null, 1)}</pre></details>}
+                      {skill && <details><summary>{say("Treść skilla:", "Text of the skill (in Polish):")} {skillTitle(skill)}</summary><pre lang="pl">{skill.guidance}</pre><pre>{JSON.stringify(skill.rules.rules, null, 1)}</pre></details>}
                     </>
-                  ) : <p className="warn">Żaden skill nie pasuje do strefy {card.localPlan?.zone || card.generalPlan?.zone}.</p>}
+                  ) : <p className="warn">{say("Żaden skill nie pasuje do strefy", "No skill fits zone")} {card.localPlan?.zone || card.generalPlan?.zone}.</p>}
                 </section>
                 <section>
-                  {!confirmed && !garden && <p className="warn">Najpierw zatwierdź parametry w zakładce „Plan”.</p>}
+                  {!confirmed && !garden && <p className="warn">{say("Najpierw zatwierdź parametry w zakładce „Plan”.", "First confirm the parameters in the “Plan” tab.")}</p>}
                   {!app.model.ready && <p className="warn">{app.model.message}</p>}
-                  <button type="button" className="primary" disabled={busy !== null || (!confirmed && !garden) || !skill || !allowed.includes(skill) || !app.model.ready} onClick={() => void generate()}>{garden ? (busy === "layouts" ? "Projektuję dwa ogrody…" : "Zaprojektuj dwa warianty ogrodu") : busy === "layouts" ? "Układam dwa warianty…" : "Ułóż dwa warianty"}</button>
-                  {garden && <p><small>Projekt powstaje na podstawie zdjęcia lotniczego i zajmuje zwykle 2–4 minuty. Zdjęcie działki trafia do modelu.</small></p>}
+                  <button type="button" className="primary" disabled={busy !== null || (!confirmed && !garden) || !skill || !allowed.includes(skill) || !app.model.ready} onClick={() => void generate()}>{garden ? (busy === "layouts" ? say("Projektuję dwa ogrody…", "Designing two gardens…") : say("Zaprojektuj dwa warianty ogrodu", "Design two garden variants")) : busy === "layouts" ? say("Układam dwa warianty…", "Laying out two variants…") : say("Ułóż dwa warianty", "Lay out two variants")}</button>
+                  {garden && <p><small>{say("Projekt powstaje na podstawie zdjęcia lotniczego i zajmuje zwykle 2–4 minuty. Zdjęcie działki trafia do modelu.", "The design is made from the aerial photo and usually takes 2–4 minutes. The photo of the plot goes to the model.")}</small></p>}
                 </section>
               </>
             )}
-            {tab === "layout" && <LayoutTab garden={garden} parcelId={card.id} project={project} checks={checks} active={active} selected={elements.find((e) => e.id === selected) ?? null} busy={busy !== null} ready={app.model.ready}
+            {tab === "layout" && <LayoutTab garden={garden} skills={app.skills} parcelId={card.id} project={project} checks={checks} active={active} selected={elements.find((e) => e.id === selected) ?? null} busy={busy !== null} ready={app.model.ready}
               onActive={(i) => { setActive(i); setSelected(null); }} onSelect={(id) => setSelected(id || null)} onMove={move} onRemove={remove} onUndo={(id) => edit((all, v) => undoEdit(v.base ?? all, all, id))} onTask={addTask}
               onRevise={(request) => work("revise", (id) => api.revise(id, active, request))} />}
             {tab === "decision" && <DecisionTab project={project} team={app.team} onDecision={(decision) => save({ decision })} onTasks={(tasks) => save({ tasks })} />}
@@ -261,7 +267,7 @@ export function Workspace() {
         </aside>
       </div>
       {map && (
-        <Dialog title="Zmień działkę" onClose={() => setMap(false)}>
+        <Dialog title={say("Zmień działkę", "Change the plot")} onClose={() => setMap(false)}>
           <MapPicker start={{ at: null, zoom: 6 }} card={card} busy={busy !== null} parcels={app.parcels} onPick={choose} />
         </Dialog>
       )}
@@ -270,11 +276,12 @@ export function Workspace() {
 }
 
 function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const say = useSay();
   const box = useRef<HTMLDialogElement>(null);
   useEffect(() => { box.current?.showModal(); }, []);
   return (
     <dialog ref={box} className="map-dialog" aria-label={title} onClose={onClose}>
-      <header><p><strong>{title}</strong></p><button type="button" onClick={() => box.current?.close()}>Zamknij</button></header>
+      <header><p><strong>{title}</strong></p><button type="button" onClick={() => box.current?.close()}>{say("Zamknij", "Close")}</button></header>
       {children}
     </dialog>
   );

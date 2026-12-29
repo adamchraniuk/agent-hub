@@ -1,7 +1,9 @@
 import { join } from "node:path";
+import { inSpoken, say } from "language";
 import PDFDocument from "pdfkit";
 import { checkedByUser, discrepancies, discrepancyText } from "../agent/zoning";
 import { bounds, type Point, type Ring } from "../geo/polygon";
+import { decimal, named, skillTitle, variantName, VERDICTS } from "../names";
 import type { Project, Variant } from "../project";
 import { plantList, plantsOf } from "../garden/plants";
 import { labelPoints, sizeText } from "../garden/labels";
@@ -14,13 +16,14 @@ import type { ElementKind, ParcelCard } from "../types";
 export const FILL: Record<ElementKind, string> = { building: "#c8553d", parking: "#8d99ae", drive: "#c9ccd3", path: "#e3d5b8", terrace: "#d9a066", waste: "#6b705c",
   bed: "#b9cf9a", hedge: "#6f9a5b", tree: "#8fbf7a", water: "#9cc9e0", carport: "#b4a7c9", gazebo: "#c9a27e", shed: "#a98b6d", furniture: "#f3eadb" };
 const FONTS = join(process.cwd(), "node_modules", "dejavu-fonts-ttf", "ttf");
-const n = (v: number, digits = 2) => v.toFixed(digits).replace(".", ",");
+const n = (v: number, digits = 2) => decimal(v.toFixed(digits));
 const SCALES = [100, 200, 250, 500, 1000, 2000];
 const MM = 72 / 25.4;
 const upright = (angle: number) => ((((angle + 90) % 180) + 180) % 180) - 90;
 
 export async function toPdf({ card, project, skill, variant }: { card: ParcelCard; project: Project; skill: Skill; variant: Variant }): Promise<Uint8Array> {
-  const doc = new PDFDocument({ size: "A3", layout: "landscape", margin: 36, info: { Title: `${card.id} – ${variant.layout.name}` } });
+  const name = variantName(variant.layout.name, [skill]);
+  const doc = new PDFDocument({ size: "A3", layout: "landscape", margin: 36, info: { Title: `${card.id} – ${name}` } });
   const chunks: Buffer[] = [];
   const finished = new Promise<Uint8Array>((resolve, reject) => {
     doc.on("data", (c: Buffer) => chunks.push(c));
@@ -50,8 +53,8 @@ export async function toPdf({ card, project, skill, variant }: { card: ParcelCar
     doc.restore();
   };
 
-  doc.font("bold").fontSize(15).fillColor("#1d2530").text(`Działka ${card.id}`, 36, 30);
-  doc.font("regular").fontSize(9).text(`${card.region} · ${skill.title} · ${variant.layout.name} · skala 1:${scale} (A3) · dane z ${card.fetchedAt.slice(0, 10)}`, 36, 50);
+  doc.font("bold").fontSize(15).fillColor("#1d2530").text(say(`Działka ${card.id}`, `Plot ${card.id}`), 36, 30);
+  doc.font("regular").fontSize(9).text(`${card.region} · ${skillTitle(skill)} · ${name} · ${say("skala", "scale")} 1:${scale} (A3) · ${say("dane z", "data from")} ${card.fetchedAt.slice(0, 10)}`, 36, 50);
 
   doc.save().rect(frame.x, frame.y, frame.width, frame.height).clip();
   for (const x of card.neighbours) trace(x.polygon[0]!).lineWidth(0.4).stroke("#b8bec8");
@@ -97,43 +100,43 @@ export async function toPdf({ card, project, skill, variant }: { card: ParcelCar
     doc.text(t, x, doc.y, { width });
   };
   const m = check.metrics;
-  heading("Działka");
-  line(`Powierzchnia z geometrii ${n(card.measurements.area, 1)} m², obwód ${n(card.measurements.perimeter)} m`);
-  line(`Plan: ${card.localPlan ? `nr ${card.localPlan.plan}, strefa ${card.localPlan.zone}` : card.failed.includes("localPlans") ? "nie sprawdzono planów miejscowych" : "brak planu miejscowego"}${card.generalPlan ? `; plan ogólny ${card.generalPlan.zone}` : ""}`);
-  heading("Układ");
-  if (m.garden) line(`Trawnik ${n(m.garden.lawn, 1)} m², rabaty i żywopłoty ${n(m.garden.planted, 1)} m², nawierzchnie ${n(m.garden.paved, 1)} m², zadaszenia ${n(m.garden.roofed, 1)} m², zieleń ${n(m.green, 1)}%`);
-  else line(`Zabudowa ${n(m.coverage, 1)}%, intensywność ${n(m.floorAreaRatio)}, zieleń ${n(m.green, 1)}%, miejsca postojowe ${m.spaces}${m.requiredSpaces === null ? "" : ` (wymagane ${m.requiredSpaces})`}`);
+  heading(say("Działka", "Plot"));
+  line(say(`Powierzchnia z geometrii ${n(card.measurements.area, 1)} m², obwód ${n(card.measurements.perimeter)} m`, `Area from the geometry ${n(card.measurements.area, 1)} m², perimeter ${n(card.measurements.perimeter)} m`));
+  line(say(`Plan: ${card.localPlan ? `nr ${card.localPlan.plan}, strefa ${card.localPlan.zone}` : card.failed.includes("localPlans") ? "nie sprawdzono planów miejscowych" : "brak planu miejscowego"}${card.generalPlan ? `; plan ogólny ${card.generalPlan.zone}` : ""}`, `Plan: ${card.localPlan ? `no. ${card.localPlan.plan}, zone ${card.localPlan.zone}` : card.failed.includes("localPlans") ? "local plans were not checked" : "no local plan"}${card.generalPlan ? `; general plan ${card.generalPlan.zone}` : ""}`));
+  heading(say("Układ", "Layout"));
+  if (m.garden) line(say(`Trawnik ${n(m.garden.lawn, 1)} m², rabaty i żywopłoty ${n(m.garden.planted, 1)} m², nawierzchnie ${n(m.garden.paved, 1)} m², zadaszenia ${n(m.garden.roofed, 1)} m², zieleń ${n(m.green, 1)}%`, `Lawn ${n(m.garden.lawn, 1)} m², beds and hedges ${n(m.garden.planted, 1)} m², paving ${n(m.garden.paved, 1)} m², roofs ${n(m.garden.roofed, 1)} m², green area ${n(m.green, 1)}%`));
+  else line(say(`Zabudowa ${n(m.coverage, 1)}%, intensywność ${n(m.floorAreaRatio)}, zieleń ${n(m.green, 1)}%, miejsca postojowe ${m.spaces}${m.requiredSpaces === null ? "" : ` (wymagane ${m.requiredSpaces})`}`, `Coverage ${n(m.coverage, 1)}%, floor area ratio ${n(m.floorAreaRatio)}, green area ${n(m.green, 1)}%, parking spaces ${m.spaces}${m.requiredSpaces === null ? "" : ` (required ${m.requiredSpaces})`}`));
   line(variant.layout.rationale);
   if (garden) {
-    heading("Elementy (numery na rysunku)");
-    variant.layout.elements.forEach((e, i) => line(`${i + 1}. ${e.label}: ${sizeText(e)}${e.existing ? " (istnieje)" : ""}`));
-    heading("Rośliny");
-    for (const p of plantList(variant.layout.elements)) line(`${p.count} × ${p.name}, szerokość ${n(p.spread, 1)} m, wysokość ${n(p.height, 1)} m: ${p.places.join(", ")}`);
+    heading(say("Elementy (numery na rysunku)", "Elements (numbers on the drawing)"));
+    variant.layout.elements.forEach((e, i) => line(`${i + 1}. ${e.label}: ${sizeText(e)}${e.existing ? say(" (istnieje)", " (exists)") : ""}`));
+    heading(say("Rośliny", "Plants"));
+    for (const p of plantList(variant.layout.elements)) line(say(`${p.count} × ${p.name}, szerokość ${n(p.spread, 1)} m, wysokość ${n(p.height, 1)} m: ${p.places.join(", ")}`, `${p.count} × ${p.name}, width ${n(p.spread, 1)} m, height ${n(p.height, 1)} m: ${p.places.join(", ")}`));
   }
-  heading(check.ok ? "Spełnia sprawdzone reguły" : "Nie spełnia reguł");
-  if (!checkedByUser(zoning) && !garden) line(`Parametry zabudowy ${zoning.confirmed ? "przyjął agent i nikt ich nie sprawdził" : "nie są zatwierdzone"}. Wynik sprawdzenia jest wstępny.`, "#a4161a");
-  for (const r of check.results.filter((r) => r.status === "fail")) line(`✗ ${r.source}, ${r.title}: ${r.detail}`, "#a4161a");
+  heading(check.ok ? say("Spełnia sprawdzone reguły", "Meets the checked rules") : say("Nie spełnia reguł", "Does not meet the rules"));
+  if (!checkedByUser(zoning) && !garden) line(say(`Parametry zabudowy ${zoning.confirmed ? "przyjął agent i nikt ich nie sprawdził" : "nie są zatwierdzone"}. Wynik sprawdzenia jest wstępny.`, `The parameters of the plan ${zoning.confirmed ? "were accepted by the agent and nobody has checked them" : "are not confirmed"}. The result of the check is preliminary.`), "#a4161a");
+  for (const r of check.results.filter((r) => r.status === "fail")) line(`✗ ${named(r.source)}, ${named(r.title)}: ${r.detail}`, "#a4161a");
   const verify = check.results.filter((r) => r.status === "verify");
-  if (verify.length) heading("Do sprawdzenia");
-  for (const r of verify) line(`? ${r.source}, ${r.title}: ${r.detail}`);
-  heading("Założenia i braki");
-  if (project.assumptions.access) line("• Miejsce zjazdu wskazał użytkownik (czerwony punkt).");
-  if (zoning.origin !== "local-plan") line("• Parametry zabudowy są założeniem, nie wynikają z planu miejscowego.");
+  if (verify.length) heading(say("Do sprawdzenia", "To check"));
+  for (const r of verify) line(`? ${named(r.source)}, ${named(r.title)}: ${r.detail}`);
+  heading(say("Założenia i braki", "Assumptions and gaps"));
+  if (project.assumptions.access) line(say("• Miejsce zjazdu wskazał użytkownik (czerwony punkt).", "• The user chose the access point (red dot)."));
+  if (zoning.origin !== "local-plan") line(say("• Parametry zabudowy są założeniem, nie wynikają z planu miejscowego.", "• The limits for building are an assumption, not taken from a local plan."));
   for (const d of discrepancies(zoning, card.localPlan ? card.generalPlan : null)) line(`• ${discrepancyText(d)}`);
-  for (const g of card.gaps) line(`• ${g.title}: ${g.detail}`);
+  for (const g of card.gaps) line(`• ${named(g.title)}: ${g.detail}`);
   const findings = project.tasks.filter((t) => t.done);
-  if (findings.length) heading("Ustalenia zespołu");
-  for (const t of findings) line(`• ${t.about}: ${t.result} (${t.person})`);
-  heading("Niesprawdzone");
-  line((garden ? GARDEN_NOT_CHECKED : NOT_CHECKED).join("; "));
+  if (findings.length) heading(say("Ustalenia zespołu", "Findings of the team"));
+  for (const t of findings) line(`• ${named(t.about)}: ${t.result} (${named(t.person)})`);
+  heading(say("Niesprawdzone", "Not checked"));
+  line(inSpoken(garden ? GARDEN_NOT_CHECKED : NOT_CHECKED).join("; "));
   if (project.decision) {
-    heading("Decyzja");
-    line(`${{ continue: "Analizujemy dalej", hold: "Wstrzymane", reject: "Odrzucone" }[project.decision.verdict]} (${project.decision.person}): ${project.decision.reason}`);
+    heading(say("Decyzja", "Decision"));
+    line(`${inSpoken(VERDICTS[project.decision.verdict])} (${named(project.decision.person)}): ${project.decision.reason}`);
   }
-  heading("Źródła");
-  line("GUGiK: ULDK, EGiB, NMT; Rejestr Urbanistyczny; Urząd Miejski w Białymstoku: plany miejscowe i użytki.");
+  heading(say("Źródła", "Sources"));
+  line(say("GUGiK: ULDK, EGiB, NMT; Rejestr Urbanistyczny; Urząd Miejski w Białymstoku: plany miejscowe i użytki.", "GUGiK: ULDK, EGiB, NMT; the planning register (Rejestr Urbanistyczny); the city of Białystok: local plans and land use."));
   if (card.localPlan?.documentUrl) line(card.localPlan.documentUrl);
-  line("Wymiary obliczono z geometrii rejestru publicznego. To nie jest pomiar ani mapa do celów projektowych. Wymaga potwierdzenia przez geodetę.", "#a4161a");
+  line(say("Wymiary obliczono z geometrii rejestru publicznego. To nie jest pomiar ani mapa do celów projektowych. Wymaga potwierdzenia przez geodetę.", "The dimensions come from the geometry of a public register. This is not a survey or a map for design. A surveyor must confirm it."), "#a4161a");
   doc.end();
   return finished;
 }
