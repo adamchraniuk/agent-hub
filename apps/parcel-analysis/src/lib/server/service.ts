@@ -304,7 +304,7 @@ export async function readZoning(id: string, signal?: AbortSignal, live?: Note, 
       notice = say("Parametry planu zmieniły się w trakcie odczytu. Zostały takie, jakie są teraz, a odczyt pominięto.", "The parameters of the plan changed during the reading. They stay as they are now, and the reading was left out.");
       return {};
     });
-    return { ...saved, notice };
+    return { ...saved, notice: [notice, card.localPlan?.zone ? unread : ""].filter(Boolean).join(" ") };
   };
   if (!card.localPlan?.zone || !card.localPlan.documentUrl) {
     const saved = await save({ ...zoningFromGeneralPlan(card.generalPlan), ...(unread && { unread }) });

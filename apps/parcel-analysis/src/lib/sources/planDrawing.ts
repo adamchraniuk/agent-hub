@@ -5,7 +5,7 @@ import { bounds, type Point, type Polygon, segments } from "../geo/polygon";
 import { projectPolygon, type SurveyCrs } from "../geo/projection";
 import { line } from "./line";
 import { getPublic, isPublic, type PublicAnswer } from "./publicHttp";
-import { limitTiff } from "./tiffLimits";
+import { checkTiles, limitReads } from "./tiffLimits";
 
 /** The official drawing of a local plan: a GeoTIFF that the municipality has to enter in the national register. */
 export interface PlanDrawing {
@@ -26,6 +26,9 @@ const TIMEOUT_MS = 60_000;
 const MAX_PART = 40_000_000;
 /** Source pixels that one cut may take into memory. */
 const MAX_PIXELS = 16_000_000;
+
+/** Smaller copies of the drawing in one file. A file can list its images in a circle. */
+const MAX_SIZES = 20;
 
 class Part extends BaseResponse {
   constructor(private readonly answer: PublicAnswer) { super(); }
@@ -80,16 +83,16 @@ export async function cutDrawing(drawing: PlanDrawing, plot: Polygon, plotCrs: S
 }
 
 async function cut(drawing: PlanDrawing, plot: Polygon, plotCrs: SurveyCrs, views: { margin: number; outlined: boolean }[], get: typeof getPublic): Promise<DrawingCut[] | null> {
-  await limitTiff();
   const signal = AbortSignal.timeout(TIMEOUT_MS);
   const file = await fromCustomClient(new PublicClient(drawing.url, get), { allowFullFile: false, ...BLOCKS }, signal);
+  limitReads(file);
   const image = await file.getImage();
   const own = projectPolygon(plot, plotCrs, drawing.crs);
   const [left, bottom, right, top] = image.getBoundingBox() as [number, number, number, number];
   const [w, h] = [image.getWidth(), image.getHeight()];
   const [perX, perY] = [w / (right - left), h / (top - bottom)];
   const b = bounds(own[0]!);
-  if (b.minX < left || b.maxX > right || b.minY < bottom || b.maxY > top) return null;
+  if (!(w > 0 && h > 0 && b.minX >= left && b.maxX <= right && b.minY >= bottom && b.maxY <= top)) return null;
   const places = views.map(({ margin }) => {
     const window = [
       Math.max(0, Math.floor((b.minX - margin - left) * perX)), Math.max(0, Math.floor((top - b.maxY - margin) * perY)),
@@ -101,9 +104,12 @@ async function cut(drawing: PlanDrawing, plot: Polygon, plotCrs: SurveyCrs, view
   });
   const least = Math.min(...places.map((p) => p.scale));
   const sizes: GeoTIFFImage[] = [image];
-  const count = least <= 0.5 ? await file.getImageCount() : 1;
-  for (let i = 1; i < count; i++) {
-    const smaller = await file.getImage(i);
+  for (let i = 1; least <= 0.5 && i < MAX_SIZES; i++) {
+    const smaller = await file.getImage(i).catch((error: unknown) => {
+      if (error instanceof Error && error.message.startsWith("No image at index")) return null;
+      throw error;
+    });
+    if (!smaller) break;
     if (smaller.getSamplesPerPixel() !== image.getSamplesPerPixel() || Math.abs(smaller.getWidth() / smaller.getHeight() / (w / h) - 1) > 0.02) continue;
     if (smaller.getWidth() / w < least * 0.99) break;
     sizes.unshift(smaller);
@@ -113,6 +119,7 @@ async function cut(drawing: PlanDrawing, plot: Polygon, plotCrs: SurveyCrs, view
     const [sw, sh] = [source.getWidth(), source.getHeight()];
     const part = [Math.floor((window[0] / w) * sw), Math.floor((window[1] / h) * sh), Math.min(sw, Math.ceil((window[2] / w) * sw)), Math.min(sh, Math.ceil((window[3] / h) * sh))];
     if ((part[2]! - part[0]!) * (part[3]! - part[1]!) > MAX_PIXELS) throw new Error(say("działka jest za duża, żeby odczytać rysunek jej planu", "the plot is too large to read the drawing of its plan"));
+    await checkTiles(source, part);
     return Uint8Array.from((await source.readRGB({ window: part, width, height, resampleMethod: "bilinear", interleave: true, signal })) as unknown as ArrayLike<number>);
   };
   const read = new Map<number, Promise<Uint8Array>>();

@@ -21,7 +21,7 @@ const RECT = "206101_1.0013.366/46";
 /** Precinct 9999 does not exist, so the files of this parcel in the local cache belong to this test only. */
 const LIVE = "206101_1.9999.1";
 const cached = (kind: string) => join(process.cwd(), ".local", "cache", `${LIVE}.${kind}`);
-const removeCached = () => ["json", "jpg", "standard.jpg", "plan-cuts.json", "plan-layer.png", "plan-near.png", "plan-wide.png"].forEach((kind) => rmSync(cached(kind), { force: true }));
+const removeCached = () => ["json", "jpg", "standard.jpg", "plan.json", "plan-cuts.json", "plan-layer.png", "plan-near.png", "plan-wide.png"].forEach((kind) => rmSync(cached(kind), { force: true }));
 
 const holder = globalThis as { parcelStore?: unknown; parcelCards?: unknown; parcelFetches?: unknown };
 const model = process.env.MODEL;
@@ -162,11 +162,11 @@ describe("a parcel with a source that fails", () => {
 test("a register that does not list the sheets of a plan once is not taken for a plan without a drawing", async () => {
   const before = network.getMockImplementation()!;
   let broken = true;
-  const act = '<wfs:member><app-mpzp:AktPlanowaniaPrzestrzennego><app-mpzp:lokalnyId>1</app-mpzp:lokalnyId><app-mpzp:tytul>Plan</app-mpzp:tytul><app-mpzp:legal xlink:href="x/ProcessStepGeneralValue/legalForce"/><app-mpzp:rysunek xlink:href="a/RysunekAktuPlanowaniaPrzestrzennego/7"/><gml:Polygon><gml:exterior><gml:LinearRing><gml:posList>779000 589000 781000 589000 781000 591000 779000 591000 779000 589000</gml:posList></gml:LinearRing></gml:exterior></gml:Polygon></app-mpzp:AktPlanowaniaPrzestrzennego></wfs:member>';
+  const member = '<wfs:member><app-mpzp:AktPlanowaniaPrzestrzennego><app-mpzp:lokalnyId>1</app-mpzp:lokalnyId><app-mpzp:tytul>Plan</app-mpzp:tytul><app-mpzp:legal xlink:href="x/ProcessStepGeneralValue/legalForce"/><app-mpzp:rysunek xlink:href="a/RysunekAktuPlanowaniaPrzestrzennego/7"/><gml:Polygon><gml:exterior><gml:LinearRing><gml:posList>779000 589000 781000 589000 781000 591000 779000 591000 779000 589000</gml:posList></gml:LinearRing></gml:exterior></gml:Polygon></app-mpzp:AktPlanowaniaPrzestrzennego></wfs:member>';
   network.mockImplementation((async (input: unknown, init?: RequestInit) => {
     const url = String(input);
     if (url.includes("RysunekAktu") && broken) throw new Error("timeout");
-    if (url.includes("AktPlanowaniaPrzestrzennego") && !url.includes("RysunekAktu")) return new Response(`<wfs:FeatureCollection numberMatched="1">${act}</wfs:FeatureCollection>`);
+    if (url.includes("AktPlanowaniaPrzestrzennego") && !url.includes("RysunekAktu")) return new Response(`<wfs:FeatureCollection numberMatched="1">${member}</wfs:FeatureCollection>`);
     return before(input as string, init);
   }) as typeof fetch);
   const { card } = await service.loadCard(LIVE);
@@ -177,10 +177,15 @@ test("a register that does not list the sheets of a plan once is not taken for a
     writeFileSync(cached("plan-cuts.json"), JSON.stringify({ plan, drawing: "https://a.pl/x.tif", places: { layer: place, near: place, wide: place } }));
     for (const name of ["layer", "near", "wide"]) writeFileSync(cached(`plan-${name}.png`), name);
   };
-  keep((JSON.parse(readFileSync(cached("json"), "utf8")) as { localPlans: { id: string }[] }).localPlans[0]!.id);
+  const act = (JSON.parse(readFileSync(cached("json"), "utf8")) as { localPlans: { id: string }[] }).localPlans[0]!.id;
+  keep(act);
   expect((await service.loadDrawing(LIVE)).image).toBe(`data:image/png;base64,${btoa("layer")}`);
   keep("an older plan");
   await expect(service.loadDrawing(LIVE)).rejects.toThrow(/nie odpowiada|does not answer/);
+  writeFileSync(cached("plan.json"), JSON.stringify({ plan: act, zones: [{ symbol: "5MN", share: 100 }], lines: [], inResolution: true }));
+  delete holder.parcelCards;
+  expect((await service.readZoning(LIVE, undefined, undefined, true)).notice).toMatch(/Nie udało się odczytać rysunku planu/);
+  expect((await service.loadCard(LIVE)).card.localPlan!.zone).toBe("5MN");
   broken = false;
   await expect(service.loadDrawing(LIVE)).rejects.toThrow(/nie podaje rysunku|gives no drawing/);
   expect((await service.loadCard(LIVE)).card.localPlan).toMatchObject({ drawing: false });
@@ -189,7 +194,7 @@ test("a register that does not list the sheets of a plan once is not taken for a
 test("the layer of a demo plot without a drawing asks no service and keeps the demo data", async () => {
   await expect(service.loadDrawing(RECT)).rejects.toThrow(/nie podaje rysunku|gives no drawing/);
   expect(answers.requests).toBe(0);
-  expect((await service.loadCard(RECT)).card.fromFixture).toBe(true);
+  expect((await service.loadCard(RECT)).card).toMatchObject({ fromFixture: true, localPlan: { drawing: false } });
 });
 
 test("an answer that is not a photo is not kept", async () => {

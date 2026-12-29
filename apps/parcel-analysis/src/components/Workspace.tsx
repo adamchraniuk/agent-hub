@@ -76,7 +76,8 @@ export function Workspace({ hub }: { hub: string }) {
       queue.current = queue.current.then(() => api.save(p.id, p.patch, versions.current.get(p.id) ?? "")).then((saved) => { versions.current.set(p.id, saved.version ?? ""); }, (e: unknown) => {
         if (!(e instanceof Refused) || e.status !== 412 || current.current !== p.id) return fail(e);
         drop(p.id);
-        if (outdated.current === p.id || wanted.current !== p.id) return;
+        if (outdated.current === p.id) return;
+        if (wanted.current !== p.id) return fail(e);
         outdated.current = p.id;
         void reload.current(p.id).then(() => { outdated.current = ""; fail(e); });
       });

@@ -4,7 +4,8 @@ import { z } from "zod";
 import { PUT } from "@/app/api/project/route";
 import { OLA, signedInAs, signedOut } from "@/testing/people";
 import { emptyStore } from "@/testing/store";
-import { readBody, shownError } from "./respond";
+import { LineFull } from "../sources/line";
+import { readBody, respond, shownError } from "./respond";
 
 test("a person never reads where the database is or what it said", async () => {
   const away = openDatabase({ schema: "parcel", migrations: [], url: "postgres://agent_hub:secret@127.0.0.1:1/agent_hub" });
@@ -34,4 +35,12 @@ test("a project has more room, but not without end", async () => {
     delete holder.parcelStore;
     signedOut();
   }
+});
+
+test("a full line for drawings asks to try again and is not a failure of a service", async () => {
+  signedInAs(OLA);
+  try {
+    const answer = await respond(new Request("http://localhost/x"), "guest", () => { throw new LineFull("za dużo osób"); });
+    expect([answer.status, await answer.json()]).toEqual([429, { error: "za dużo osób" }]);
+  } finally { signedOut(); }
 });

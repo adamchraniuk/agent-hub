@@ -190,7 +190,7 @@ export function buildCard(sources: ParcelSources, fromFixture: boolean, reading:
     neighbours: sources.neighbours.map((n) => ({ id: n.id, polygon: local(n.polygon) })),
     buildings, landUse: [...landUse].map(([code, share]) => ({ code, share })).sort((x, y) => y.share - x.share),
     zones: zoneList, buildingLines, openLine: uncut > 0, ...(lines.length > 0 && { readLines: { lines, open: gaps.find((g) => g.id === "open-line") ?? null } }), failed: [...failed],
-    localPlan: act ? { plan: planNumber!, zone: mainZone?.symbol ?? zoneRead ?? "", title: act.title, documentUrl: act.documentUrl, ...(!mainZone && { zoneByUser: true, zoneRead, ...(zoneShare !== undefined && { zoneShare }), drawing: hasDrawing }) } : null,
+    localPlan: act ? { plan: planNumber!, zone: mainZone?.symbol ?? zoneRead ?? "", title: act.title, documentUrl: act.documentUrl, ...(!mainZone && { zoneByUser: true, zoneRead, ...(zoneShare !== undefined && { zoneShare }) }), drawing: hasDrawing } : null,
     drafts, generalPlan: sources.generalPlan, terrain: slopeOf(sources.heights), gaps,
   };
 }
