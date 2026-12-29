@@ -113,6 +113,8 @@ When a tool refuses, it throws a `ToolRefusal` (`api/src/backoffice/refusal.ts`)
 | `POST /api/chat` | UI message stream for `useChat`; `503 { error }` without a chat model; `400 { error }` for more than 60 messages or a customer message over 4,000 characters |
 | `GET /api/order-requests` | every order request |
 | `POST /api/order-requests/:id/decide` | body `{ decision: "accepted" \| "rejected" }`; `404 { error }` for an unknown id, `409 { error }` when already decided |
+| `GET /api/customers?q=` | every account as `{ id, company, city }`, by company name; `q` keeps those whose name or city holds every word, without Polish letters too |
+| `GET /api/customers/:id` | the whole account with its orders and chat requests, newest first; `404 { error }` for an unknown id. It holds the contact e-mail, which proves an account in the chat, so it is for staff only |
 | `GET /api/stock` | every product with its stock (staff view, with counts and reservations) |
 | `GET /api/stock-requests` | recount requests |
 | `POST /api/stock-requests` | body `{ sku, reason }`; staff open a recount request, or get the open one for that product; `404 { error }` for an unknown SKU |
@@ -386,6 +388,7 @@ The API is a NestJS application that runs on Bun. `api/src/main.ts` starts it, `
 |---|---|---|
 | `core/` | `/api/config` | environment, clock, chat model, body validation, the `{ error }` answer |
 | `backoffice/` | `/api/stock`, `/api/stock-requests`, `/api/order-requests` | the back-office stores (`BACKOFFICE`) |
+| `customers/` | `/api/customers` | nothing; it reads the back-office stores |
 | `chat/` | `/api/chat` | the streamed answer, chat limits, the log and saving to Quality (`CHAT_OBSERVER`) |
 | `quality/` | `/api/quality` | the Quality store (`QUALITY_STORE`) and the judges (`RULE_JUDGES`) |
 | `scenarios/` | `/api/scenarios`, `/api/scenarios/batches` | the scenarios store (`SCENARIO_STORE`) |

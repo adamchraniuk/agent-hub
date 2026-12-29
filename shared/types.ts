@@ -268,6 +268,9 @@ export type OrderRequest = {
   decidedAt?: string;
 };
 
+/** One account as the staff see it; orders and requests are newest first. */
+export type CustomerDetail = { customer: Customer; orders: Order[]; orderRequests: OrderRequest[] };
+
 /**
  * `matched`: the device or the cartridge code is in Northdesk's compatibility table.
  * `suggested`: the device is not in the table; a language model named the cartridge code it usually takes and
