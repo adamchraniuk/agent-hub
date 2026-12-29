@@ -4,7 +4,7 @@ An AI ordering assistant for a B2B office-supplies wholesaler. Customers write i
 
 "Northdesk", its customers, orders and conversations are fictional.
 
-![The chat after an order request was sent](docs/images/chat.png)
+![An order that waits for the customer's click](docs/images/chat.png)
 
 ## What is interesting here
 
