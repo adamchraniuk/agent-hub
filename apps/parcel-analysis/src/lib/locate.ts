@@ -127,11 +127,11 @@ export function englishPlot(text: string): Pick<PlaceQuery, "city" | "precinct" 
   const last = ENGLISH_PLOT_LAST.exec(words);
   return last && { city: last[1]?.trim() ?? null, precinct: last[2]!, plot: last[3]! };
 }
-/** Leaves the address from an English sentence. "Street" marks which number is the one of the house, because "3 Maja" is a street. */
+/** Leaves the address from an English sentence. "Street" marks which number is the one of the house, because "3 Maja" is a street. "St." before a name is a part of it, as in "St. Wyspiańskiego". */
 const englishAddress = (text: string) => text
   .replace(ENGLISH_START, "")
-  .replace(/(?<![\p{L}\d])(\d+\p{L}?(?:\/\d+)?)\s+(\p{L}[^,\d]*?)\s+(?:street|st\.?)(?!\p{L})/iu, "$2 $1")
-  .replace(/\s+(?:street|st\.)(?!\p{L})/iu, "")
+  .replace(/(?<![\p{L}\d])(\d+\p{L}?(?:\/\d+)?)\s+((?:\d+\s+)?\p{L}[^,\d]*?)\s+(?:street|st\.?)(?!\p{L})(?=\s*(?:,|$|in\s))/iu, "$2 $1")
+  .replace(/\s+(?:street|st\.)(?=\s*(?:,|\d|$|in\s))/iu, "")
   .replace(/\s+in\s+(?=\p{Lu})/u, ", ");
 
 async function findTyped(text: string): Promise<Located<Both>> {

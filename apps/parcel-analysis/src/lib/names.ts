@@ -99,6 +99,7 @@ const ENGLISH = new Map(Object.entries({
 }));
 const KINDS = new Map(Object.values(KIND_NAMES).map(({ pl, en }) => [pl, en]));
 
+const MAX_PARTS = 6;
 function english(name: string): string | undefined {
   const known = ENGLISH.get(name) ?? /^§ [^,]+$/.exec(name)?.[0];
   if (known) return known;
@@ -110,6 +111,8 @@ function english(name: string): string | undefined {
   if (zone) return `general plan, zone ${zone}`;
   const [, measure, kinds] = /^(Liczba elementów|Wymiary|Odległość): (.+)$/.exec(name) ?? [];
   if (kinds) return `${ENGLISH.get(measure!)}: ${kinds.split(" – ").map((k) => KINDS.get(k) ?? k).join(" – ")}`;
+  // A task may hold a long text of the person, and trying every comma on both sides doubles the work with each one.
+  if (name.split(", ").length > MAX_PARTS) return;
   for (const { index } of name.matchAll(/, /g)) {
     const [source, title] = [english(name.slice(0, index)), english(name.slice(index + 2))];
     if (source && title) return `${source}, ${title}`;

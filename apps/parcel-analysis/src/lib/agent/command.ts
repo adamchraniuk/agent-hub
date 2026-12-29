@@ -45,8 +45,8 @@ export function fromButton(text: string, id: string): Action | null {
 }
 /** Only the user's own words may replace layouts that exist, whatever the model has read. */
 export const wantsReplaced = (text: string) =>
-  AGAIN.test(text.trim()) || /(?<!\p{L})(?:od nowa|od zera|zastąp\p{L}*)(?!\p{L})/iu.test(text)
-  || /(?<!\b(?:not|never|without|cannot|dont|\w+n['’]t)\s+(?:\w+\s+){0,2})\b(?:from scratch|start over|start again|replac(?:e|ing))\b/iu.test(text);
+  AGAIN.test(text.trim()) || /(?<!(?<!\p{L})(?:nie|bez)\s+(?:\p{L}+\s+){0,2})(?<!\p{L})(?:od nowa|od zera|zastąp\p{L}*)(?!\p{L})/iu.test(text)
+  || /(?<!\b(?:not|never|without|cannot|dont|\w+n['’]t|no\s+need|instead\s+of|rather\s+than)\s+(?:\w+\s+){0,2})\b(?:from scratch|start over|start again|replac(?:e|ing))\b/iu.test(text);
 
 const SYSTEM = `A person works on one plot of land in a chat next to a drawing. You get what is known about the plot and their message. Say what the message asks for. You do not design anything.
 

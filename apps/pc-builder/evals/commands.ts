@@ -28,7 +28,7 @@ let right = 0;
 await Promise.all(Array.from({ length: 4 }, async () => {
   for (let c = jobs.shift(); c; c = jobs.shift()) {
     const got = await readCommand(call, facts, c.text).catch((e: Error) => ({ action: e.message, budget: null, build: null, answer: "" }));
-    const ok = got.action === c.action && (c.budget === undefined || got.budget === c.budget) && (!c.build || got.build === c.build) && (!c.says || plain(got.answer).includes(plain(c.says)));
+    const ok = got.action === c.action && (c.budget === undefined || got.budget === c.budget) && (!c.build || got.build === c.build) && (!c.says || plain(got.answer ?? "").includes(plain(c.says)));
     if (ok) right++;
     if (!ok || c.action === "question") console.log(ok ? "ok   " : "WRONG", JSON.stringify(c), "=>", JSON.stringify(got));
   }

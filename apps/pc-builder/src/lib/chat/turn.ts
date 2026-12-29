@@ -3,6 +3,7 @@ import { createUIMessageStream, generateId, type InferUIMessageChunk, type UIMes
 import { say, spoken } from "language";
 import { inLanguage } from "language/server";
 import { z } from "zod";
+import { unsure } from "../agent/command";
 import { hubSkills, withHubSkills } from "../agent/hubSkills";
 import { ModelFailure } from "../agent/model";
 import { buildKey, buildName } from "../buildNames";
@@ -52,7 +53,8 @@ export function chatTurn({ text, last, selected, skills: fromHub }: z.infer<type
       const totals = (data: ChatCards) => data.cards.map((c) => `**${c.name}**: ${c.total}`).join(", ");
       const tooLittle = (known: ChatState, { shortage }: Extract<Proposals, { shortage: unknown }>) => {
         show({ ...known, proposals: undefined, shortage, lost: [], question: null });
-        tell(() => say(`Budżet jest za mały. Najtańszy pasujący zestaw kosztuje ${zl(shortage.price)}, czyli brakuje ${zl(shortage.missing)}. Podaj wyższą kwotę albo zmień wymagania.`, `The budget is too small. The cheapest build that works costs ${zl(shortage.price)}, so ${zl(shortage.missing)} is missing. Give a higher amount or change the requirements.`));
+        const [price, missing] = [zl(shortage.price), zl(shortage.missing)];
+        tell(() => say(`Budżet jest za mały. Najtańszy pasujący zestaw kosztuje ${price}, czyli brakuje ${missing}. Podaj wyższą kwotę albo zmień wymagania.`, `The budget is too small. The cheapest build that works costs ${price}, so ${missing} is missing. Give a higher amount or change the requirements.`));
       };
 
       const called = (name: string | null | undefined) => (name ? last?.proposals?.find((p) => buildKey(p.name) === buildKey(name)) : undefined);
@@ -66,7 +68,7 @@ export function chatTurn({ text, last, selected, skills: fromHub }: z.infer<type
         status(say("Sprawdzam, czego dotyczy wiadomość.", "Checking what the message is about."));
         const names = last.proposals?.map((p) => buildName(p.name)) ?? [];
         const asked = await command({ shown: inWords(withCards(catalog, skills, last), chosen && buildName(chosen.name)), builds: names }, text, signal, live);
-        if (asked.action === "question") return tell(() => asked.answer);
+        if (asked.action === "question") return tell(() => asked.answer ?? unsure());
         amount = asked.budget;
 
         const target = called(asked.build) ?? chosen;

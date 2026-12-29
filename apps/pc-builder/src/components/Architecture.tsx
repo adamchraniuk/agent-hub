@@ -2,6 +2,7 @@ import { type GraphNodeKind, hops } from "agent-graph";
 import { GraphCanvas } from "agent-graph/react";
 import { type Both, inSpoken, localeOf, say, spoken } from "language";
 import { useEffect, useMemo, useState } from "react";
+import { buildName } from "@/lib/buildNames";
 import { day } from "@/lib/day";
 import { example } from "@/lib/flow/example";
 import { liveGraph } from "@/lib/flow/graph";
@@ -91,7 +92,7 @@ export function Architecture({ app, traces }: { app: AppState; traces: Traces })
             <small>{step === null ? 0 : step + 1} / {steps.length}</small>
           </div>
           <ol className="steps" data-testid="steps">{steps.map((s, i) => (
-            <li key={i}><button type="button" aria-current={i === step ? "step" : undefined} onClick={() => go(i)}><span>{s.title}{s.variant && <small> · {s.variant}</small>}</span>{s.ms !== null && <small>{s.ms < 1000 ? `${s.ms} ms` : `${(s.ms / 1000).toLocaleString(localeOf(spoken()), { maximumFractionDigits: 1 })} s`}</small>}</button></li>
+            <li key={i}><button type="button" aria-current={i === step ? "step" : undefined} onClick={() => go(i)}><span>{s.title}{s.variant && <small> · {buildName(s.variant)}</small>}</span>{s.ms !== null && <small>{s.ms < 1000 ? `${s.ms} ms` : `${(s.ms / 1000).toLocaleString(localeOf(spoken()), { maximumFractionDigits: 1 })} s`}</small>}</button></li>
           ))}</ol>
         </section>
         <section className="ask" aria-live="polite" data-testid="detail">

@@ -1,8 +1,9 @@
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
 import { inLanguage } from "language/server";
 import { POST } from "@/app/api/agent/chat/route";
 import { GET } from "@/app/api/agent/route";
 import { POST as readNeedsRoute } from "@/app/api/needs/route";
+import * as fake from "@/testing/fakeModel";
 import { minimums, needs, PARTS } from "@/testing/parts";
 import { signedIn, signedOut } from "@/testing/people";
 import { proposeBuild, VARIANTS, withoutClaims } from "./agent/build";
@@ -72,6 +73,30 @@ test("the language of a message is read from its words, and stays open when noth
   expect(languageOfText("RTX 5070, 9000 zł")).toBeUndefined();
 });
 
+test("small words, units and names from the screen do not turn an English message into a Polish one", () => {
+  for (const text of ["Do not go over 15000 zł", "Do they fit?", "Do I get Wi-Fi?", "I'll take Najwięcej mocy w budżecie", "I want Cichy i z zapasem", "Is 850 W enough for this card?"]) expect([text, languageOfText(text)]).toEqual([text, "en"]);
+  for (const text of ["do 9000 zł", "Komputer do gier", "Biorę Most power for the budget", "Zestaw w budżecie", "Czy da się ciszej?"]) expect([text, languageOfText(text)]).toEqual([text, "pl"]);
+});
+
+test("a reply about a small budget writes amounts as the card does, and not knowing is said in the language of the message", async () => {
+  const short = await chat("en", "Komputer do gier, do 2000 zł");
+  expect(short.text).toStartWith("Budżet jest za mały.");
+  expect(short.text.match(/\d[\d ,.]* zł/g)).toHaveLength(2);
+  expect(short.text).not.toMatch(/\d \d{3} zł/);
+  const built = await chat("pl", "Komputer do gier do 20000 zł");
+  const agent = spyOn(fake, "fakeCall").mockImplementation((async () => ({ action: "question", budget: null, build: null, answer: "You get 144 frames." })) as never);
+  try {
+    expect((await chat("pl", "How many frames do I get?", built.data)).text).toStartWith("I do not have this information");
+  } finally { agent.mockRestore(); }
+});
+
+test("a comma groups thousands only in English", async () => {
+  const ask = async (shown: string, text: string, answer: string) => (await readCommand((async () => ({ action: "question", budget: null, build: null, answer })) as unknown as ModelCall, { shown, builds: [] }, text)).answer;
+  expect(await ask("Zużycie: 0,553 kW", "ile bierze prądu?", "Zestaw bierze 553 kW.")).toBeNull();
+  expect(await ask("Zużycie: 0,553 kW", "ile bierze prądu?", "Zestaw bierze 0,553 kW.")).toBe("Zestaw bierze 0,553 kW.");
+  expect(await ask("Karta: 2 899 zł", "How much is the card?", "The card is 2,899 zł.")).toBe("The card is 2,899 zł.");
+});
+
 test("a correction goes to the model in the language in which it has to write", async () => {
   const seen: { system: string; prompt: string }[] = [];
   const bad = { cpu: "cpu", motherboard: "board-small", ram: "ram", gpu: "gpu", storage: "disk-sata", psu: "psu", case: "case", cooler: "cooler" };
@@ -83,7 +108,7 @@ test("a correction goes to the model in the language in which it has to write", 
 });
 
 test("English sentences that claim a fit or a price are cut, the rest stays", () => {
-  expect(withoutClaims("Quiet and strong. It fits in the case. The board is compatible. It costs 900 PLN.")).toBe("Quiet and strong.");
+  expect(withoutClaims("Quiet and strong. It fits in the case. The board is compatible. It costs 900 PLN. It costs 900 zlotys. Works with the board. Matches the socket.")).toBe("Quiet and strong.");
   expect(withoutClaims("Less memory, to fit the budget. Strong in games.")).toBe("Less memory, to fit the budget. Strong in games.");
 });
 
@@ -91,7 +116,7 @@ test("numbers are the same in both ways of writing them", async () => {
   expect(inLanguage("en", () => zl(1234.5))).toBe("1,234.5 zł");
   const ask = (shown: string, answer: string) => inLanguage("en", async () => (await readCommand((async () => ({ action: "question", budget: null, build: null, answer })) as never, { shown, builds: [] }, "x")).answer);
   expect(await ask("Card: 1,234.50 zł", "Karta kosztuje 1 234,50 zł.")).toBe("Karta kosztuje 1 234,50 zł.");
-  expect(await ask("Card: 1,234.50 zł", "You get 144 frames.")).toStartWith("I do not have this information");
+  expect(await ask("Card: 1,234.50 zł", "You get 144 frames.")).toBeNull();
 });
 
 test("errors, model messages and the description of the agent follow the choice", async () => {

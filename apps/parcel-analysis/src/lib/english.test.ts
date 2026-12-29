@@ -206,10 +206,24 @@ test("a Polish address is asked about in the same words as before", async () => 
   expect(asked.some((a) => a.endsWith("address=Białystok, 3 Maja 5"))).toBe(true);
 });
 
+test("a street that begins with a number or with St. keeps its name", async () => {
+  for (const [typed, address] of [["3 Maja Street 5, Rzeszów", "Rzeszów, 3 Maja 5"], ["5 3 Maja Street, Rzeszów", "Rzeszów, 3 Maja 5"], ["ul. St. Wyspiańskiego 5, Rzeszów", "Rzeszów, St. Wyspiańskiego 5"], ["Rzeszów, St. Wyspiańskiego 5", "Rzeszów, St. Wyspiańskiego 5"], ["1 Słonimska St., Białystok", "Białystok, Słonimska 1"]] as const) {
+    const asked = registers();
+    try { await locateTyped(typed); } finally { globalThis.fetch = real; }
+    expect([typed, asked.some((a) => a.endsWith(`address=${address}`))]).toEqual([typed, true]);
+  }
+});
+
+test("a long text of the person among the names does not stop the server", () => {
+  const started = performance.now();
+  for (const text of [", ".repeat(100), `Sprawdź: ${"a, ".repeat(70)}`, "Sprawdź: ".repeat(22)]) inLanguage("en", () => named(text));
+  expect(performance.now() - started).toBeLessThan(50);
+});
+
 test("buttons and the words that replace layouts are read in both languages, whatever the choice", () => {
   expect([`Show plot ${ID}`, "Read the plan", "Lay out variants.", "Lay out from scratch", "Lay out from scratch: a house", "Add a tree"].map((t) => fromButton(t, ID))).toEqual(["show", "zoning", "layout", "layout", "layout", null]);
-  for (const text of ["Start over", "I want to start over", "Lay it out from scratch", "Replace them with a garden", "Lay out from scratch: a house without a garage", "Ułóż od nowa"]) expect([text, wantsReplaced(text)]).toEqual([text, true]);
-  for (const text of ["Design a garden", "Do not replace my changes", "Don't start over, design a garden", "A new variant without replacing mine"]) expect([text, wantsReplaced(text)]).toEqual([text, false]);
+  for (const text of ["Start over", "I want to start over", "Lay it out from scratch", "Replace them with a garden", "Lay out from scratch: a house without a garage", "Ułóż od nowa", "Zastąp obecne warianty", "Nie podoba mi się, ułóż od nowa"]) expect([text, wantsReplaced(text)]).toEqual([text, true]);
+  for (const text of ["Design a garden", "Do not replace my changes", "Don't start over, design a garden", "A new variant without replacing mine", "Add a garage, no need to start over", "Keep my edits instead of starting from scratch", "Move the house rather than start over", "Nie układaj od nowa, dodaj tylko garaż", "Dodaj garaż, ale nie zastępuj moich zmian"]) expect([text, wantsReplaced(text)]).toEqual([text, false]);
 });
 
 test("an answer may group thousands in the English way, but not invent a figure", async () => {

@@ -79,7 +79,7 @@ const answerSchema = (parts: Part[], free: Kind[]) => {
 
 /** Haiku still wrote now and then that a part fits, also about a case it knows nothing of, so such sentences are cut. */
 const CLAIM = /(?:mie[sś]ci|mieszcz)(?!\S* si[eę] w bud[zż]e)|kompatybiln|zgodn[aeyi]|wtycz|\d\s*zł/i;
-const ENGLISH_CLAIM = /\bfit(?:s|ted|ting)?\b(?! for\b| (?:(?:with)?in(?:to)? )?(?:the |your |a )?(?:budget|needs|purpose))|compatib|\bplugs?\b|\bconnectors?\b|\benough (?:watts|clearance)\b|\d\s*(?:zl|pln|zloty)\b|\bpln\s*\d/i;
+const ENGLISH_CLAIM = /\bfit(?:s|ted|ting)?\b(?! for\b| (?:(?:with)?in(?:to)? )?(?:the |your |a )?(?:budget|needs|purpose))|compatib|\bworks? with\b(?! (?:the |your |a )?(?:budget|needs|purpose))|\bmatch(?:es)? the\b(?! (?:budget|needs|purpose))|\bplugs?\b|\bconnectors?\b|\benough (?:watts|clearance)\b|\d\s*(?:zl|pln|zlotys?)\b|\bpln\s*\d/i;
 export const withoutClaims = (text: string) => text.split(/(?<=[.!?])\s+/).filter((s) => !CLAIM.test(s) && !ENGLISH_CLAIM.test(s)).join(" ");
 
 const describeNeeds = (n: Needs) => `<needs>

@@ -62,7 +62,7 @@ test("data in another shape is refused", async () => {
 test("an answer with a number that is not on the screen is not shown", async () => {
   const ask = (answer: string) => readCommand((async () => ({ action: "question", budget: null, build: "x", answer })) as never, { shown: "Karta: 1 234,50 zł, 12 GB", builds: ["A"] }, "ile?");
   expect((await ask("Karta kosztuje 1234,50 zł.")).answer).toBe("Karta kosztuje 1234,50 zł.");
-  expect(await ask("Zagrasz w 144 klatkach.")).toMatchObject({ build: null, answer: expect.stringContaining("Nie mam tej informacji") });
+  expect(await ask("Zagrasz w 144 klatkach.")).toMatchObject({ build: null, answer: null });
 });
 
 test("the description of the agent draws a whole graph", async () => {

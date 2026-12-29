@@ -97,6 +97,7 @@ A model reads what a message asks for (`COMMAND_MODEL`). Words sent by buttons a
 - Demo parcels use saved data until you refresh them. Other parcels are saved after the first fetch, with the gaps they had. Refresh to try the missing sources again.
 - Terms of use of the city services were not found. Check them before you publish an app that uses them.
 - The resolution text, the parcel geometry, your brief and, for a garden, the aerial photo go to the model provider in `MODEL`. Parcel ids, addresses and coordinates go to the public services, names of garden plants go to Wikimedia Commons and Wikipedia, and the overview map comes from OpenStreetMap.
+- An element that you removed by hand can come back after a new request when the agent gives it another id and names it in the other language.
 - The app listens only on 127.0.0.1.
 
 ## License
