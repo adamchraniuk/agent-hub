@@ -44,6 +44,8 @@ function orderRequestsIn(db: Queries) {
         ? records<OrderRequest>(db, "SELECT data FROM order_requests WHERE status = 'open' ORDER BY number")
         : records<OrderRequest>(db, "SELECT data FROM order_requests WHERE status = 'open' AND customer_id = $1 ORDER BY number", [key(customerId)]),
     decidedPage: async (query: PageQuery) => newestFirst(await page("decided_at", "status <> 'open'", query), byDecision, query),
+    invoicedPage: async (query: PageQuery) =>
+      newestFirst(await page("decided_at", "status = 'accepted' AND data->'receipt' IS DISTINCT FROM 'true'", query), byDecision, query),
     pageOfCustomer: async (id: string, query: PageQuery) =>
       newestFirst(await page(`(data->>'createdAt') COLLATE "C"`, "customer_id = $4", query, [key(id)]), byCreation, query),
     get: async (id: string) => (await records<OrderRequest>(db, "SELECT data FROM order_requests WHERE id = $1", [key(id)]))[0],

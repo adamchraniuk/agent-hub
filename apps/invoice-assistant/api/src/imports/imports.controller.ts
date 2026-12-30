@@ -3,9 +3,10 @@ import type { Identity } from "auth-client";
 import { Access, Who } from "auth-client/nest";
 import type { Request } from "express";
 import { say } from "language";
-import { MAX_FILE_BYTES } from "../../../shared/types.ts";
+import { type Imports, MAX_FILE_BYTES, SOURCES } from "../../../shared/types.ts";
 import { headersOf } from "../core/headers.ts";
 import { ImportsService } from "./imports.service.ts";
+import { seesOrders } from "./northdesk.ts";
 import { type FileQuery, fileQuery, type SourceParam, sourceParam } from "./schema.ts";
 
 @Access("guest")
@@ -14,8 +15,8 @@ export class ImportsController {
   constructor(private readonly imports: ImportsService) {}
 
   @Get()
-  list(@Who() { id }: Identity) {
-    return this.imports.list(id);
+  async list(@Who() person: Identity): Promise<Imports> {
+    return { ...(await this.imports.list(person.id)), sources: SOURCES.filter((source) => source !== "northdesk" || seesOrders(person)) };
   }
 
   /** One file in a request, as its body: a bad one does not stop the others, and together they may be as large as they want. */
