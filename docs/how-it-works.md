@@ -97,7 +97,7 @@ flowchart LR
 
 The pages, statuses, errors and names of steps are in Polish or English. The buttons PL and EN are in the hub's menu and on the login page, and one choice works in every app. Until somebody chooses, the browser's language counts. An agent answers in the language of the message. Texts inside graphs are always in English. New texts are written in both languages with [language](../packages/language).
 
-The look comes from [ui](../packages/ui): colours for a light and a dark mode, type and controls. The plot editor uses it, and the other screens follow one by one. The choice of the mode is a cookie for the whole system, and until somebody chooses, the setting of the computer counts. The hub itself is only light so far, so on a computer set to dark the editor in its frame is dark.
+The look comes from [ui](../packages/ui): colours for a light and a dark mode, type and controls. The plot editor uses it, and the other screens follow one by one. The choice of the mode is a cookie for the whole system, and until somebody chooses, the setting of the computer counts. The hub does not read the choice yet and always follows the computer, so after a choice made in the editor the two may differ.
 
 ## Adding an agent
 
