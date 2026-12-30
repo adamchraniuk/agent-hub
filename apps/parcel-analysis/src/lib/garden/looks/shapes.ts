@@ -2,10 +2,16 @@ import { bright, dir, GOLDEN, mix, tone, TURN, UP, v, WHITE } from "./mesh";
 import { type Drawn, filling, onDome, onMound, outward, some, spread, steep, stems, treeFrame, turning, TWIG, twigs, upAlong } from "./parts";
 import { bunch, PERENNIALS, RED_STALK } from "./perennials";
 import type { SettingsOf, ShapeId } from "./settings";
+import { SHRUBS } from "./shrubs";
+import { TREE_BUILDERS } from "./trees";
 
 export type Builders = { [I in ShapeId]: (d: Drawn, settings: SettingsOf<I>) => void };
 
+const LEAF_PICTURE = { rose: "rose-leaf", fingers: "fingers", divided: "divided" } as const;
+
 export const BUILDERS: Builders = {
+  ...SHRUBS,
+
   tuft(d, { blades, bladeWidth, arch, plumes, plumeLength, plumeWidth, bristles, open, leafy }) {
     const { mesh, random, radius, height } = d;
     const [low, high] = [d.dry ? 0.75 : 0.6, 1.15];
@@ -50,29 +56,36 @@ export const BUILDERS: Builders = {
     }
   },
 
-  "leafy-bush"(d, { leaves, leafSize, flowers, flowerSize, hips, divided }) {
+  "leafy-bush"(d, { leaves, leafSize, flowers, flowerSize, hips, leaf, flower }) {
     const { mesh, random, radius, height } = d;
-    const wood = stems(d, some(d, d.bare ? 14 : 9), radius * (d.bare ? 0.92 : 0.7), height * (d.bare ? 0.88 : 0.68), 0.008, tone(d.bare ? "#7d6a48" : "#5d6b38"), 0.12);
+    const wood = stems(d, some(d, d.bare ? 14 : 9), radius * (d.bare ? 0.92 : 0.7), height * (d.bare ? 0.88 : 0.68), leaf === "rose" ? 0.008 : 0.005, tone(d.bare ? "#7d6a48" : "#5d6b38"), 0.12);
     if (d.bare) {
       twigs(d, wood, 0.16, tone("#7d6a48"), 0.06);
       mesh.foliage = 0;
       if (hips && !d.sprouting) for (const s of wood) mesh.lump(s.end, 0.014, 0, tone("#a32a1c"), tone("#cf3d25"), 1);
       return;
     }
+    if (leaf === "fingers") filling(d, 1, 0, height * 0.32, radius * 0.4);
     const n = some(d, leaves);
     for (let i = 0; i < n; i++) {
       const p = onDome(d, i, n, radius * 0.92, height * 0.86, 0.02);
       if (i % 4 === 0) p.at.multiplyScalar(0.65);
-      mesh.card(p.at.addScaledVector(p.out, -0.35 * leafSize), steep(p.out).applyAxisAngle(UP, (random() - 0.5) * 1.4), UP, leafSize, leafSize, divided ? "divided" : "rose-leaf", bright(d.leaf, 0.95 + random() * 0.5), { bend: 0.15 });
+      mesh.card(p.at.addScaledVector(p.out, -0.35 * leafSize), steep(p.out).applyAxisAngle(UP, (random() - 0.5) * 1.4), UP, leafSize, leafSize, LEAF_PICTURE[leaf], bright(d.leaf, 0.95 + random() * 0.5), { bend: 0.15 });
     }
     if (!d.bloom) return;
     mesh.foliage = 0;
     const open = some(d, flowers);
     for (let i = 0; i < open; i++) {
-      const p = onDome(d, i + 0.4, open, radius * 0.9, height * (divided ? 0.9 : 0.8), divided ? 0.5 : 0.12);
+      const p = onDome(d, i + 0.4, open, radius * 0.9, height * (flower === "bowl" ? 0.9 : 0.8), flower === "bowl" ? 0.5 : 0.12);
+      if (flower === "saucer") p.at.multiplyScalar(0.96);
       const width = flowerSize * (0.9 + random() * 0.25);
       const up = upAlong(p.out);
-      mesh.card(p.at.addScaledVector(up, -width / 2), p.out, up, width, width, "rose", bright(mix(d.bloom, WHITE, 0.22), 1.15 + random() * 0.2), { bend: 0.2, fold: divided ? 0.4 : 0.24 });
+      if (flower === "saucer") {
+        const cluster = width * 3;
+        mesh.card(p.at.addScaledVector(up, -cluster / 2), p.out, up, cluster, cluster, "saucers", bright(d.bloom, 1.15 + random() * 0.2), { fold: 0.12 });
+        continue;
+      }
+      mesh.card(p.at.addScaledVector(up, -width / 2), p.out, up, width, width, "rose", bright(mix(d.bloom, WHITE, 0.22), 1.15 + random() * 0.2), { bend: 0.2, fold: flower === "bowl" ? 0.4 : 0.24 });
     }
   },
 
@@ -208,5 +221,6 @@ export const BUILDERS: Builders = {
     }
   },
 
+  ...TREE_BUILDERS,
   ...PERENNIALS,
 };

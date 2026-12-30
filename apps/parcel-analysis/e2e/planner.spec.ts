@@ -104,7 +104,8 @@ test.describe(() => {
     await canvas.screenshot({ path: "test-results/16-above.png" });
     await page.getByRole("button", { name: "Pokaż jak na zdjęciu", expanded: false }).last().click();
     const panel = page.getByTestId("photo-panel");
-    await panel.getByRole("button", { name: "Zrób obraz z tego widoku" }).click();
+    const [sent] = await Promise.all([page.waitForRequest("**/api/garden-picture"), panel.getByRole("button", { name: "Zrób obraz z tego widoku" }).click()]);
+    expect(sent.postDataJSON()).toMatchObject({ view: expect.stringMatching(/^data:image\/jpeg/), board: { image: expect.stringMatching(/^data:image\/jpeg/), photos: [] } });
     await expect(panel.getByRole("img", { name: "Ogród jak na zdjęciu" })).toBeVisible();
     const [view] = await Promise.all([page.waitForEvent("download"), panel.getByRole("button", { name: "Pobierz widok" }).click()]);
     expect(view.suggestedFilename()).toBe("widok-ogrodu.jpg");
@@ -131,6 +132,10 @@ test.describe(() => {
     });
     const live = () => page.evaluate(() => (window as unknown as { live: { buffers: number; textures: number; broken: string[] } }).live);
     await garden(page);
+    // The palette draws its tiles with a context of its own, which stays.
+    await expect(page.locator(".palette canvas[data-painted]").first()).toBeAttached();
+    await page.waitForTimeout(1_000);
+    const before = await live();
     await page.getByRole("button", { name: "Spacer 3D" }).click();
     const canvas = page.getByTestId("walk");
     await expect(canvas).toHaveAttribute("data-ready", "true");
@@ -145,7 +150,7 @@ test.describe(() => {
     await page.keyboard.press("Escape");
     await expect(canvas).toHaveCount(0);
     const after = await live();
-    expect(after.buffers).toBeLessThan(5);
+    expect(after.buffers - before.buffers).toBeLessThan(5);
     expect(after.textures).toBeLessThan(june.textures);
     expect(after.broken).toEqual([]);
   });
@@ -191,7 +196,7 @@ test.describe(() => {
     await page.screenshot({ path: "test-results/18-sizes.png" });
     await parts.getByRole("button", { name: /Rabata/ }).first().click();
     await expect(page.locator(".side").first()).toBeVisible();
-    for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Przybliż" }).click();
+    for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Przybliż", exact: true }).click();
     await page.screenshot({ path: "test-results/19-sizes-near.png" });
     const file = page.waitForEvent("download");
     await page.getByRole("button", { name: "Pobierz PDF" }).click();
@@ -208,13 +213,12 @@ test.describe(() => {
     try {
       await garden(page);
       const palette = page.getByTestId("palette");
-      await expect(palette.getByRole("listitem")).toHaveCount(45);
+      await expect(palette.getByRole("button", { name: /Bergenia/ })).toBeVisible();
       await db.run("UPDATE species SET name_pl = 'Barwinek zmieniony', spread = 0.7 WHERE id = 'periwinkle'");
       await db.run("UPDATE species SET hidden = true WHERE id = 'bergenia'");
       await page.reload();
       await page.getByRole("tab", { name: "Układ" }).click();
       await expect(palette.getByRole("button", { name: /Barwinek zmieniony 0,7 × / })).toBeVisible();
-      await expect(palette.getByRole("listitem")).toHaveCount(44);
       await expect(palette.getByRole("button", { name: /Bergenia/ })).toHaveCount(0);
     } finally {
       await db.run("UPDATE species SET name_pl = starter->>'name_pl', spread = (starter->>'spread')::float, hidden = false WHERE id IN ('periwinkle', 'bergenia')");

@@ -14,6 +14,7 @@ import { readPlace } from "../agent/place";
 import { extractZoning, gardenZoning, zoningFromGeneralPlan } from "../agent/zoning";
 import { withUser } from "../card";
 import { factsOf } from "../chat/facts";
+import { plantFacts } from "../chat/plantFacts";
 import { DEMO_PARCELS, fixtureName } from "../demo";
 import { editsSince } from "../edits";
 import type { Note } from "../flow/trace";
@@ -34,7 +35,7 @@ import { writeWhole } from "./files";
 import { asTask, inTurn, shared, type Size } from "./gate";
 import { countFetch } from "./limits";
 import { owner } from "./owner";
-import { store } from "./store";
+import { store, withSpecies } from "./store";
 import { counted } from "./usage";
 
 const LOCAL = join(process.cwd(), ".local");
@@ -275,7 +276,8 @@ export async function command(id: string, text: string, selected: number, signal
   const project = await loadProject(id);
   const started = performance.now();
   const skills = await loadSkills();
-  const read = await readCommand(skilled(commandModel()), { shown: factsOf(card, project, selected, skills), variants: project.variants.map((v) => v.layout.name), skills, found }, text, signal);
+  const plants = await withSpecies(async () => plantFacts(project, selected, text));
+  const read = await readCommand(skilled(commandModel()), { shown: [factsOf(card, project, selected, skills), plants].filter(Boolean).join("\n"), variants: project.variants.map((v) => v.layout.name), skills, found }, text, signal);
   live?.({ title: say("Model rozumie polecenie", "The model understands the request"), detail: inSpoken(MEANING[read.action]), path: ["chat", "readCommand", "model", "readCommand", "chat"], ms: Math.round(performance.now() - started) });
   return read;
 }
@@ -367,7 +369,10 @@ function savableRun(run: Awaited<ReturnType<typeof runLayout>>) {
   return { layout, corrections: run.corrections, edited: false };
 }
 
-export async function generateLayouts(id: string, signal?: AbortSignal, live?: Note): Promise<Project & { notice: string }> {
+/** One list of Species for the whole work, so a change by an admin does not break the corrections of a design. */
+export const generateLayouts = (id: string, signal?: AbortSignal, live?: Note) => withSpecies(() => generate(id, signal, live));
+
+async function generate(id: string, signal?: AbortSignal, live?: Note): Promise<Project & { notice: string }> {
   const { project: before, skill, base } = await layoutInput(id);
   const call = skilled(model());
   const runs = await Promise.allSettled(skill.variants.map((variant) => runLayout(call, { ...base, variant, signal, note: live }).then(savableRun)));
@@ -383,7 +388,9 @@ export async function generateLayouts(id: string, signal?: AbortSignal, live?: N
   return { ...project, notice: lost.map((l) => `${say(`Nie powstał wariant „${l.name}”`, `The variant “${variantName(l.name, [skill])}” was not made`)}: ${l.reason instanceof Error ? l.reason.message : String(l.reason)}`).join(" ") };
 }
 
-export async function reviseLayout(id: string, index: number, request: string, signal?: AbortSignal, live?: Note): Promise<Project> {
+export const reviseLayout = (id: string, index: number, request: string, signal?: AbortSignal, live?: Note) => withSpecies(() => revise(id, index, request, signal, live));
+
+async function revise(id: string, index: number, request: string, signal?: AbortSignal, live?: Note): Promise<Project> {
   const { project, base } = await layoutInput(id);
   const variant = project.variants[index];
   if (!variant) throw new LayoutRefused(say("Nie ma takiego wariantu.", "There is no such variant."));

@@ -10,6 +10,8 @@ afterAll(() => showSpecies(null));
 
 const SIX = ["miscanthus", "rose", "birch", "lavender", "hydrangea", "hosta"];
 const PERENNIALS = ["reed-grass", "fountain-grass", "blue-fescue", "coneflower", "catmint", "sedum", "sage", "rudbeckia", "daylily", "peony", "aster", "cranesbill", "fern", "astilbe", "heuchera", "bergenia", "periwinkle"];
+const SHRUBS = ["panicle-hydrangea", "lilac", "ninebark", "barberry", "dogwood", "grey-spirea", "japanese-spirea", "cinquefoil", "heather", "rhododendron", "cherry-laurel"];
+const TREES = ["amelanchier", "maple", "japanese-maple", "apple", "cherry", "hornbeam", "pine", "boxwood", "yew", "thuja", "euonymus"];
 const AGES = [0, 1, 12, 20];
 const of = (s: Species, more: Partial<Asked> = {}): Asked => ({ species: s, form: s.form, spread: s.spread, height: s.height, state: "leaves", years: 20, ...more });
 
@@ -22,7 +24,9 @@ function measured(asked: Asked) {
   for (const name of ["position", "normal", "color", "uv"]) expect([...geometry.getAttribute(name).array].every(Number.isFinite)).toBe(true);
   return { across, up, low, triangles, approximate };
 }
-const most = (s: Species) => (s.form === "tree" ? 4000 : s.look?.shape === "round-heads" ? 1300 : 800);
+/** The mountain pine is wider than high, so it keeps to the budget of a shrub. */
+const isTall = (s: Species) => s.form === "tree" && s.id !== "pine";
+const most = (s: Species) => (isTall(s) ? 4000 : s.look?.shape === "round-heads" ? 1300 : 800);
 
 test("every species has the right size in every season state and age, keeps to the budget, and only a perennial in winter is gone", () => {
   for (const s of knownSpecies()) for (const years of AGES) for (const state of SEASON_STATES) {
@@ -38,11 +42,11 @@ test("every species has the right size in every season state and age, keeps to t
 });
 
 test("a grown tree has enough triangles to look like one", () => {
-  for (const s of knownSpecies().filter((x) => x.form === "tree")) expect([s.id, measured(of(s)).triangles >= 2000]).toEqual([s.id, true]);
+  for (const s of knownSpecies().filter(isTall)) expect([s.id, measured(of(s)).triangles >= 2000]).toEqual([s.id, true]);
 });
 
-test("the species of the sample and all perennials and grasses have a look of their own, the others an approximate one", () => {
-  expect(knownSpecies().filter((s) => !measured(of(s)).approximate).map((s) => s.id).toSorted()).toEqual([...SIX, ...PERENNIALS].toSorted());
+test("every species with settings in the database has a look of its own, the others an approximate one", () => {
+  expect(knownSpecies().filter((s) => !measured(of(s)).approximate).map((s) => s.id).toSorted()).toEqual([...SIX, ...SHRUBS, ...TREES, ...PERENNIALS].toSorted());
 });
 
 test("400 plants of a mixed garden stay under 300,000 triangles", () => {
@@ -98,18 +102,75 @@ test("a plant keeps its own saved size, also when its species is unknown", () =>
   }
 });
 
+test("plants of a hedge are light, whatever the month, and a tree in a hedge has leaves from the ground up", () => {
+  const { spread, height } = { spread: 0.8, height: 2 };
+  for (const id of ["boxwood", "yew", "thuja", "hornbeam"]) for (const state of SEASON_STATES) {
+    const seen = measured(of(speciesById(id)!, { form: "shrub", spread, height, state }));
+    expect([id, state, seen.triangles > 0, seen.triangles <= 650]).toEqual([id, state, true, true]);
+  }
+  const lowest = (form: "shrub" | "tree") => {
+    const at = buildLook(of(speciesById("hornbeam")!, { form, spread, height })).geometry.getAttribute("position");
+    return Array.from({ length: at.count }, (_, i) => i).filter((i) => at.getY(i) < 0.1 && Math.hypot(at.getX(i), at.getZ(i)) > spread * 0.3).length;
+  };
+  expect(lowest("shrub")).toBeGreaterThan(5 * lowest("tree"));
+});
+
 test("a hydrangea keeps its dry heads in winter, and a setting takes them away", () => {
   const s = speciesById("hydrangea")!;
   const winter = (dryHeads: boolean) => measured(of({ ...s, look: { shape: "round-heads", settings: { ...s.look!.settings, dryHeads } } }, { state: "winter" })).triangles;
   expect(winter(true)).toBeGreaterThan(winter(false) * 1.5);
 });
 
-describe("settings", () => {
-  const edges = (s: Setting) => (s.kind === "number" ? [s.min, s.max] : s.kind === "yes-no" ? [false, true] : ["#000000", "#ffffff"]);
-  const formOfShape: Record<ShapeId, string> = {
-    tuft: "miscanthus", "leafy-bush": "rose", "round-heads": "hydrangea", spikes: "lavender", rosette: "hosta", "hanging-crown": "birch",
-    daisy: "coneflower", "flat-heads": "sedum", "strap-leaves": "daylily", "lobed-mound": "cranesbill", fern: "fern", "ground-cover": "periwinkle",
+/** Part of the triangles with a corner of a colour. */
+function share(asked: Asked, is: (r: number, g: number, b: number) => boolean) {
+  const { geometry, triangles } = buildLook(asked);
+  const c = geometry.getAttribute("color");
+  let n = 0;
+  for (let i = 0; i < c.count; i += 3) if ([i, i + 1, i + 2].some((j) => is(c.getX(j), c.getY(j), c.getZ(j)))) n++;
+  return n / triangles;
+}
+const red = (r: number, g: number, b: number) => r > 0.1 && r > 4 * g && r > 4 * b;
+
+test("a dogwood is a bush of red stems in winter and a green one in summer", () => {
+  const s = speciesById("dogwood")!;
+  expect(share(of(s, { state: "winter" }), red)).toBeGreaterThan(0.9);
+  expect(share(of(s), red)).toBeLessThan(0.2);
+});
+
+test("a shrub with burgundy leaves does not turn green in spring", () => {
+  const green = (r: number, g: number) => 2 * g > r;
+  expect(share(of(speciesById("ninebark")!, { time: "early" }), green)).toBe(0);
+  expect(share(of(speciesById("lilac")!, { time: "early" }), green)).toBeGreaterThan(0.5);
+});
+
+test("a barberry has red berries in autumn and winter, and not in summer", () => {
+  const s = speciesById("barberry")!;
+  const berries = (state: "leaves" | "winter") => share(of({ ...s, autumn: "#808080" }, { state }), red);
+  expect(berries("winter")).toBeGreaterThan(0.05);
+  expect(berries("leaves")).toBe(0);
+});
+
+test("a panicle hydrangea keeps its dry heads in winter, a lilac does not", () => {
+  const heads = (id: string) => {
+    const s = speciesById(id)!;
+    const winter = (dryHeads: boolean) => measured(of({ ...s, look: { ...s.look!, settings: { ...s.look!.settings, dryHeads } } }, { state: "winter" })).triangles;
+    return measured(of(s, { state: "winter" })).triangles === winter(true);
   };
+  expect([heads("panicle-hydrangea"), heads("lilac")]).toEqual([true, false]);
+});
+
+test("an evergreen shrub keeps its leaves in winter", () => {
+  for (const id of ["heather", "rhododendron", "cherry-laurel"]) {
+    const s = speciesById(id)!;
+    expect([id, measured(of(s, { state: "winter" })).triangles]).toEqual([id, measured(of(s)).triangles]);
+  }
+});
+
+describe("settings", () => {
+  const edges = (s: Setting) => (s.kind === "number" ? [s.min, s.max] : s.kind === "yes-no" ? [false, true] : s.kind === "choice" ? Object.keys(s.options) : ["#000000", "#ffffff"]);
+  const formOfShape: Record<ShapeId, string> = { tuft: "miscanthus", "leafy-bush": "rose", "round-heads": "hydrangea", spikes: "lavender", rosette: "hosta", "hanging-crown": "birch", "cone-heads": "lilac", "flat-heads": "dogwood", garlands: "barberry", "leathery-bush": "rhododendron", shoots: "heather",
+    "broad-crown": "apple", "clipped-evergreen": "boxwood", conifer: "yew", "mountain-pine": "pine", "trailing-evergreen": "euonymus",
+    daisy: "coneflower", "fleshy-stems": "sedum", "strap-leaves": "daylily", "lobed-mound": "cranesbill", fern: "fern", "ground-cover": "periwinkle" };
 
   test("each one may stand at either end of its limits, alone and together with the others", () => {
     for (const [shape, { settings }] of Object.entries(SHAPES) as [ShapeId, { settings: Record<string, Setting> }][]) {
@@ -131,6 +192,7 @@ describe("settings", () => {
       "tuft", 7, [], {}, { shape: "tuft" }, { shape: "unknown", settings: {} }, { shape: "constructor", settings: {} }, { shape: "tuft", settings: [] },
       ...[1e9, -1, 40.5, "40", null, true, Number.NaN].map((blades) => ({ shape: "tuft", settings: { blades } })),
       { shape: "hanging-crown", settings: { bark: "white" } }, { shape: "hanging-crown", settings: { marks: "yes" } },
+      ...["unknown", "constructor", 1, null].map((leaf) => ({ shape: "leafy-bush", settings: { leaf } })),
     ];
     for (const look of bad) expect([look, measured(of({ ...s, look: look as Species["look"] })).approximate]).toEqual([look, true]);
     expect(measured(of({ ...s, look: { shape: "tuft", settings: {} } })).approximate).toBe(false);

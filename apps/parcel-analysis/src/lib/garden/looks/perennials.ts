@@ -74,7 +74,7 @@ export const PERENNIALS = {
     }
   },
 
-  "flat-heads"(d, { heads, headSize, dome, leafSize, leafWidth }) {
+  "fleshy-stems"(d, { heads, headSize, dome, leafSize, leafWidth }) {
     const { mesh, random, radius, height } = d;
     const each = Math.min(8, Math.floor(90 / heads));
     for (let i = 0; i < heads; i++) {
@@ -94,7 +94,7 @@ export const PERENNIALS = {
       mesh.foliage = 0;
       const colour = bright(d.bloom ? (d.late ? mix(d.bloom, tone("#8a3a34"), 0.55) : mix(d.bloom, WHITE, 0.12)) : DRY, 1.25 + random() * 0.25);
       mesh.ball = end.clone().add(v(0, -headSize * 0.3, 0));
-      mesh.cap(end, (headSize / 2) * (0.85 + random() * 0.3), dome, "umbel", bright(colour, 0.7), colour, i, 5);
+      mesh.cap(end, (headSize / 2) * (0.85 + random() * 0.3), dome, "star-head", bright(colour, 0.7), colour, i, 5);
       mesh.ball = null;
     }
   },
@@ -215,4 +215,4 @@ export const PERENNIALS = {
       mesh.card(at.addScaledVector(up, -flowerSize / 2), out, up, flowerSize, flowerSize, "five", bright(d.bloom, 1.1 + random() * 0.25), { fold: 0.08 });
     }
   },
-} satisfies Pick<Builders, "daisy" | "flat-heads" | "strap-leaves" | "lobed-mound" | "fern" | "ground-cover">;
+} satisfies Pick<Builders, "daisy" | "fleshy-stems" | "strap-leaves" | "lobed-mound" | "fern" | "ground-cover">;

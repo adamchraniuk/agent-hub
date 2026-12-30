@@ -11,7 +11,7 @@ import { lookOf } from "../garden/growth";
 import { pictureText } from "../garden/picture";
 import type { LayoutElement } from "../types";
 import { correctStarterSpecies } from "./starterSpecies";
-import { MIGRATIONS, openParcelDatabase, projectStore, withSpecies } from "./store";
+import { MIGRATIONS, openParcelDatabase, type ProjectStore, projectStore, withSpecies } from "./store";
 
 const holder = globalThis as Record<string, unknown>;
 const people: Record<string, Record<string, string>> = { nobody: {} };
@@ -55,13 +55,13 @@ test("a new database gives a guest and a user the 45 starter species, and nobody
 });
 
 test("every starter species has care data with sources, in both languages and without doses, and a description", async () => {
-  const seen = await speciesFor("guest");
+  const seen = await (holder.parcelStore as ProjectStore).species.all();
   const wrong = seen.flatMap(({ id, care, description }) => {
     if (!care || !description) return [`${id}: nothing`];
     const texts = [care.feeding, care.pruning, ...(care.poisonous.note ? [care.poisonous.note] : [])];
     const answers = [care.poisonous.people, care.poisonous.pets];
     return [
-      care.sources.length > 0 && care.sources.every(({ title, url }) => title.trim() && URL.parse(url)?.protocol === "https:") ? "" : "sources",
+      care.sources?.length && care.sources.every(({ title, url }) => title.trim() && URL.parse(url)?.protocol === "https:") ? "" : "sources",
       texts.every((text) => text?.pl.trim() && text.en.trim() && text.pl !== text.en) ? "" : "a language is missing",
       texts.some((text) => /\d/.test(`${text?.pl} ${text?.en}`)) ? "a number, which may be a dose" : "",
       /[ąćęłńóśźż]/i.test(description) ? "the description is not English" : "",

@@ -31,7 +31,7 @@ function withPlant(e: LayoutElement, plant: Plant): LayoutElement {
 /** Puts a group of one species at a place: into the bed there, or into a new one on the lawn. */
 export function plantAt(card: ParcelCard, elements: LayoutElement[], species: Species, at: Point): Planted {
   const name = say(species.name.pl, species.name.en);
-  const { spread, height } = species;
+  const { id: kind, spread, height } = species;
   if (!pointInPolygon(at, card.polygon)) return { problem: say("To miejsce leży poza działką.", "This place is outside the plot.") };
   if (card.buildings.some((b) => b.onParcel && pointInPolygon(at, b.polygon))) return { problem: say("Tu stoi dom.", "The house stands here.") };
   const crowded = elements.length >= LARGEST.elements && { problem: say(`Ogród ma już ${LARGEST.elements} elementów. Posadź roślinę w istniejącej rabacie.`, `The garden already has ${LARGEST.elements} elements. Plant it in a bed that is there.`) };
@@ -41,7 +41,7 @@ export function plantAt(card: ParcelCard, elements: LayoutElement[], species: Sp
     if (under && under.kind !== "bed") return { problem: say(`Tu jest: ${under.label}. Posadź drzewo na trawniku lub rabacie.`, `${under.label} is here. Plant the tree on the lawn or in a bed.`) };
     if (crowded) return crowded;
     const id = newId(elements, "tree");
-    return { id, count: 1, elements: [...elements, { id, kind: "tree", label: name, x: round(at[0]), y: round(at[1]), width: spread, depth: spread, rotation: 0, round: true, height, plants: [{ name, count: 1, spread, height }] }] };
+    return { id, count: 1, elements: [...elements, { id, kind: "tree", label: name, x: round(at[0]), y: round(at[1]), width: spread, depth: spread, rotation: 0, round: true, height, plants: [{ species: kind, name, count: 1, spread, height }] }] };
   }
   if (under && under.kind !== "bed" && under.kind !== "hedge") return { problem: say(`Tu jest: ${under.label}. Upuść roślinę na trawnik lub rabatę.`, `${under.label} is here. Drop the plant on the lawn or a bed.`) };
   if (under) {
@@ -49,7 +49,7 @@ export function plantAt(card: ParcelCard, elements: LayoutElement[], species: Sp
     if (plants.length >= MOST_KINDS && !plants.some((p) => p.name === name)) return { problem: say(`${under.label} ma już ${MOST_KINDS} gatunków. Usuń jeden z nich.`, `${under.label} already has ${MOST_KINDS} kinds of plants. Remove one of them.`) };
     const room = FULLEST * area([shapeOf(under)]) - plants.reduce((sum, p) => sum + taken(p), 0);
     for (let count = Math.min(GROUP[species.form], Math.floor(room / taken({ count: 1, spread }))); count > 0; count--) {
-      const next = withPlant(under, { name, count, spread, height });
+      const next = withPlant(under, { species: kind, name, count, spread, height });
       if (plantsOf(next).length >= total(next.plants!)) return { id: under.id, count, elements: elements.map((e) => (e.id === under.id ? next : e)) };
     }
     return { problem: say(`${under.label} jest pełna. Usuń część roślin albo upuść tę na trawnik.`, `${under.label} is full. Remove some plants or drop this one on the lawn.`) };
@@ -57,7 +57,7 @@ export function plantAt(card: ParcelCard, elements: LayoutElement[], species: Sp
   if (crowded) return crowded;
   const count = GROUP[species.form];
   const id = newId(elements, "bed");
-  const plant = { name, count, spread, height };
+  const plant = { species: kind, name, count, spread, height };
   for (let size = Math.sqrt((4 * taken(plant)) / 0.62 / Math.PI); ; size *= 1.08) {
     const width = round(size);
     const bed: LayoutElement = { id, kind: "bed", label: name, x: round(at[0]), y: round(at[1]), width, depth: width, rotation: 0, round: true, plants: [plant] };

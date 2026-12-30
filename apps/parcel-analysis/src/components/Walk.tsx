@@ -1,9 +1,11 @@
 import { useSay } from "language/react";
-import { type PointerEvent, useEffect, useRef, useState } from "react";
+import { type PointerEvent, useEffect, useMemo, useRef, useState } from "react";
 import type { Moment } from "@/lib/garden/growth";
-import { pictureText } from "@/lib/garden/picture";
+import { approximatePlants } from "@/lib/garden/looks/approximatePlants";
+import { pictureText, plantsInView } from "@/lib/garden/picture";
 import type { LayoutElement, ParcelCard } from "@/lib/types";
 import { api, type AppState } from "./api";
+import { usePictures } from "./PlantPicture";
 import type { Garden3D, View } from "./scene3d";
 import { TimeBar } from "./TimeBar";
 
@@ -38,7 +40,10 @@ export function Walk({ card, elements, variant, moment, pictures, photo, onMomen
   const [note, setNote] = useState("");
   const [working, setWorking] = useState<AbortController | null>(null);
   const [made, setMade] = useState<string | null>(null);
+  const [packing, setPacking] = useState(false);
   const first = useRef(elements);
+  const names = useMemo(() => (panel ? plantsInView(elements).plants.map((p) => p.name) : []), [panel, elements]);
+  const { found, pending } = usePictures(names);
 
   useEffect(() => { if (!box.current?.open) box.current?.showModal(); }, []);
   useEffect(() => {
@@ -89,11 +94,30 @@ export function Walk({ card, elements, variant, moment, pictures, photo, onMomen
     setProblem("");
     try {
       await onFlush();
-      setMade(URL.createObjectURL(await api.picture({ id: card.id, variant, moment, view: shot.url, ratio: ratioOf(shot.width / shot.height) }, stop.signal)));
+      const { plantBoard } = await import("./plantBoard");
+      const board = await plantBoard(elements, found);
+      setMade(URL.createObjectURL(await api.picture({ id: card.id, variant, moment, view: shot.url, ratio: ratioOf(shot.width / shot.height), ...(board && { board: { image: board.url, photos: Object.keys(board.photos) } }) }, stop.signal)));
     } catch (e) {
       if (!stop.signal.aborted) setProblem(e instanceof Error ? e.message : String(e));
     } finally {
       setWorking(null);
+    }
+  };
+  const pack = async () => {
+    const shot = garden.current?.picture();
+    if (!shot) return;
+    setPacking(true);
+    setProblem("");
+    try {
+      const [{ plantBoard }, { gardenPackage }] = await Promise.all([import("./plantBoard"), import("./gardenPackage")]);
+      const url = URL.createObjectURL(await gardenPackage(elements, moment, shot.url, await plantBoard(elements, found)));
+      save(url, say("ogrod-do-chatgpt.zip", "garden-for-chatgpt.zip"));
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (e) {
+      console.error(e);
+      setProblem(say("Nie udało się przygotować paczki. Spróbuj ponownie.", "The package could not be made. Try again."));
+    } finally {
+      setPacking(false);
     }
   };
   const copy = async () => {
@@ -104,6 +128,7 @@ export function Walk({ card, elements, variant, moment, pictures, photo, onMomen
       setNote(say("Przeglądarka nie pozwala kopiować. Zaznacz opis poniżej.", "The browser does not allow copying. Select the text below."));
     }
   };
+  const approximate = approximatePlants(elements);
   return (
     <dialog ref={box} className="walk" aria-label={say("Ogród w 3D", "Garden in 3D")} onClose={onClose}>
       <header>
@@ -119,6 +144,12 @@ export function Walk({ card, elements, variant, moment, pictures, photo, onMomen
         <canvas ref={canvas} data-testid="walk" data-ready={ready} tabIndex={0} aria-label={say("Widok ogrodu. Strzałki i WASD poruszają, przeciąganie obraca.", "View of the garden. Arrows and WASD move, dragging turns.")}
           onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY }); }} onPointerMove={move}
           onPointerUp={(e) => fingers.current.delete(e.pointerId)} onPointerCancel={(e) => fingers.current.delete(e.pointerId)} onWheel={(e) => garden.current?.zoom(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * 0.003))} />
+        {approximate.length > 0 && (
+          <details className="approximate" data-testid="approximate">
+            <summary>{say(`Wygląd przybliżony: ${approximate.length}`, `Approximate look: ${approximate.length}`)}</summary>
+            <p>{say("Te rośliny mają ogólny kształt swojego rodzaju, a nie własny wygląd:", "These plants have the general shape of their kind, not a look of their own:")} {approximate.join(", ")}.</p>
+          </details>
+        )}
         <div className="steps" role="group" aria-label={say("Ruch", "Movement")}>{hold("turn-left", say("Obróć w lewo", "Turn left"), "↺")}{hold("forward", say("Do przodu", "Forward"), "↑")}{hold("turn-right", say("Obróć w prawo", "Turn right"), "↻")}{hold("left", say("W lewo", "Left"), "←")}{hold("back", say("Do tyłu", "Back"), "↓")}{hold("right", say("W prawo", "Right"), "→")}</div>
         <p className="hint"><small>{say("Teren jest płaski, a wysokość budynków przyjęta z liczby kondygnacji. Wielkość roślin w kolejnych latach to szacunek.", "The ground is flat and building heights are assumed from the number of storeys. Plant sizes over the years are an estimate.")}</small></p>
         {panel && (
@@ -130,13 +161,16 @@ export function Walk({ card, elements, variant, moment, pictures, photo, onMomen
               <>
                 {working ? <button type="button" onClick={() => working.abort()}>{say("Zatrzymaj", "Stop")}</button> : <button type="button" className="primary" disabled={!ready} onClick={() => void make()}>{say("Zrób obraz z tego widoku", "Make a picture of this view")}</button>}
                 {working && <p role="status">{say("Tworzę obraz, zwykle do minuty…", "Making the picture, usually within a minute…")}</p>}
-                <p><small>{say("Do modelu trafia ten widok i lista roślin, bez adresu i zdjęcia działki. Każdy obraz kosztuje.", "This view and the list of plants go to the model, without the address or the photo of the plot. Every picture costs money.")}</small></p>
+                <p><small>{say("Do modelu trafia ten widok, lista roślin i, jeśli model przyjmuje kilka obrazów, plansza z ich zdjęciami. Bez adresu i zdjęcia działki. Każdy obraz kosztuje.", "This view, the list of plants and, if the model takes several pictures, the board with their photos go to the model. Not the address or the photo of the plot. Every picture costs money.")}</small></p>
               </>
             )}
             {pictures.ready && !pictures.allowed && <p className="warn">{say("Obrazy mogą robić zalogowane osoby.", "People who are logged in can make pictures.")}</p>}
             {problem && <p className="bad" role="alert">{problem}</p>}
-            <h3>{say("We własnym czacie", "In your own chat")}</h3>
-            <p>{say("Pobierz widok, skopiuj opis i wklej oba do ChatGPT albo Gemini.", "Download the view, copy the text and paste both into ChatGPT or Gemini.")}</p>
+            <h3>{say("W ChatGPT", "In ChatGPT")}</h3>
+            <p>{say("Pobierz paczkę: widok ogrodu, planszę ze zdjęciami roślin i opis. Rozpakuj ją, przeciągnij wszystkie pliki do rozmowy i napisz: „Zrób obraz według prompt.txt”.", "Download the package: the view of the garden, a board with photos of the plants and the text. Unpack it, drag all the files into a conversation and write: “Make the picture that prompt.txt describes”.")}</p>
+            <button type="button" className={pictures.ready && pictures.allowed ? undefined : "primary"} disabled={!ready || packing} onClick={() => void pack()}>{packing ? say("Przygotowuję paczkę…", "Making the package…") : say("Pobierz paczkę do ChatGPT", "Download the package for ChatGPT")}</button>
+            <p><small>{pending.length > 0 && <>{say(`Szukam jeszcze zdjęć roślin (${pending.length}). Do tego czasu zastępują je rysunki.`, `Still looking for photos of plants (${pending.length}). Until then drawings take their place.`)} </>}{say("W paczce nie ma adresu, numeru działki ani Twojego nazwiska.", "The package does not contain the address, the number of the plot or your name.")}</small></p>
+            <p>{say("Do czatu, który przyjmuje jeden obraz, wystarczą widok i opis.", "For a chat that takes one picture, the view and the text are enough.")}</p>
             <div className="row"><button type="button" disabled={!ready} onClick={() => { const shot = garden.current?.picture(); if (shot) save(shot.url, "widok-ogrodu.jpg"); }}>{say("Pobierz widok", "Download the view")}</button><button type="button" onClick={() => void copy()}>{say("Kopiuj opis", "Copy the text")}</button></div>
             {note && <p role="status"><small>{note}</small></p>}
             <details><summary>{say("Opis (po angielsku)", "Text")}</summary><pre lang="en">{pictureText(elements, moment)}</pre></details>

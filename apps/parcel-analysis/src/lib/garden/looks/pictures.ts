@@ -1,6 +1,8 @@
 /** Small pictures of leaves and flowers. They stand in one texture, and `components/plantPictures.ts` draws them. */
 export const PICTURES = ["white", "birch", "fountain", "blade", "rose-leaf", "rose", "plume", "heart", "toothed", "head", "floret", "sprig", "simple-flower",
-  "leaf", "lobed", "frond", "divided", "daisy", "five", "brush", "umbel", "feather", "spray", "paddle", "ring-spike"] as const;
+  "toothed-sprig", "heart-sprig", "lobed-sprig", "paired-sprig", "fingers", "fine-sprig", "saucers", "panicle", "umbel", "whorl", "leathery-sprig", "leafy-spray", "blossom-spray", "bare-spray", "berries", "shoots",
+  "maple-leaves", "palm-leaves", "pleated-leaves", "blossom", "starry-blossom", "small-leaves", "dense-leaves", "scale-spray", "needle-spray", "needles", "oval-leaves",
+  "leaf", "lobed", "frond", "divided", "daisy", "five", "brush", "star-head", "feather", "spray", "paddle", "ring-spike"] as const;
 export type Picture = (typeof PICTURES)[number];
 
 export const COLUMNS = 4;

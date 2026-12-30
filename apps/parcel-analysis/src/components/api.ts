@@ -2,8 +2,11 @@ import { localeOf, say, spoken } from "language";
 import type { Project, ProjectPatch } from "@/lib/project";
 import type { Species } from "@/lib/garden/catalogue";
 import type { Moment } from "@/lib/garden/growth";
+import type { SpeciesDraft } from "@/lib/garden/speciesDraft";
 import type { Skill } from "@/lib/skills";
 import type { PlantPictures } from "@/lib/server/pictures";
+import type { ManagedSpecies } from "@/lib/server/manageSpecies";
+import type { Picture } from "@/lib/sources/pictures";
 import type { Located } from "@/lib/locate";
 import type { ParcelCard } from "@/lib/types";
 
@@ -24,12 +27,12 @@ export interface AppState {
 }
 
 export class Refused extends Error {
-  constructor(message: string, readonly status: number) { super(message); }
+  constructor(message: string, readonly status: number, readonly fields: Record<string, string> = {}) { super(message); }
 }
 
 async function read<T>(response: Response): Promise<T> {
-  const data = (await response.json().catch(() => ({ error: say(`Błąd serwera (${response.status}).`, `Server error (${response.status}).`) }))) as T & { error?: string };
-  if (!response.ok) throw new Refused(data.error ?? say(`Błąd serwera (${response.status}).`, `Server error (${response.status}).`), response.status);
+  const data = (await response.json().catch(() => ({ error: say(`Błąd serwera (${response.status}).`, `Server error (${response.status}).`) }))) as T & { error?: string; fields?: Record<string, string> };
+  if (!response.ok) throw new Refused(data.error ?? say(`Błąd serwera (${response.status}).`, `Server error (${response.status}).`), response.status, data.fields);
   return data;
 }
 const send = <T,>(method: string, path: string, body: unknown) =>
@@ -54,9 +57,16 @@ export const api = {
   },
   zoning: (id: string, again: boolean) => send<Project>("POST", "zoning", { id, again }),
   pictures: (names: string[]) => send<PlantPictures>("POST", "plant-pictures", { names }),
+  species: () => fetch("/api/species").then((r) => read<{ species: Species[] }>(r)),
+  managedSpecies: () => fetch("/api/species/manage").then((r) => read<{ species: ManagedSpecies[] }>(r)),
+  addSpecies: (draft: SpeciesDraft) => send<ManagedSpecies>("POST", "species/manage", { draft }),
+  saveSpecies: (id: string, version: string, draft: SpeciesDraft) => send<ManagedSpecies>("PUT", "species/manage", { id, version, draft }),
+  hideSpecies: (id: string, version: string, hidden: boolean) => send<ManagedSpecies>("POST", "species/hide", { id, version, hidden }),
+  restoreSpecies: (id: string, version: string) => send<ManagedSpecies>("POST", "species/restore", { id, version }),
+  speciesPhotos: (latin: string) => fetch(`/api/species/photos?latin=${encodeURIComponent(latin)}`).then((r) => read<{ photos: Picture[] }>(r)),
   suggest: (id: string) => send<Project>("POST", "suggest", { id }),
   layouts: (id: string) => send<Project & { notice: string }>("POST", "layouts", { id }),
-  picture: async (body: { id: string; variant: number; moment: Moment; ratio: string; view: string }, signal: AbortSignal): Promise<Blob> => {
+  picture: async (body: { id: string; variant: number; moment: Moment; ratio: string; view: string; board?: { image: string; photos: string[] } }, signal: AbortSignal): Promise<Blob> => {
     const response = await fetch("/api/garden-picture", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
     return response.ok ? response.blob() : read<Blob>(response);
   },

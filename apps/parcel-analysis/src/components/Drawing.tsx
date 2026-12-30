@@ -247,7 +247,7 @@ export function Drawing({ card, elements, failing, verify, selected, access, pic
         {zones && buildable.map((p, i) => <path key={i} d={path(p)} className="buildable" />)}
         {garden && ordered.map((e) => (
           <g key={e.id} className={`garden ${e.kind} ${e.existing ? "existing-part" : ""} ${failing.has(e.id) ? "fail" : ""} ${e.id === selected ? "selected" : ""}`} data-testid={`element-${e.id}`} onPointerDown={(event) => start(event, e, "move")}>
-            <polygon points={line(shapeOf(e.kind === "tree" && timed ? treeAt(e, timed.years) : e))} className="ground" style={e.kind === "tree" && timed ? { fill: lookOf(e.plants?.[0]?.name ?? "", timed.month, "tree").fill } : undefined} />
+            <polygon points={line(shapeOf(e.kind === "tree" && timed ? treeAt(e, timed.years) : e))} className="ground" style={e.kind === "tree" && timed ? { fill: lookOf(e.plants?.[0] ?? "", timed.month, "tree").fill } : undefined} />
             <GardenDetails element={e} colors={colors} moment={timed} />
             <title>{`${e.label}, ${dimensionText(e)}`}</title>
           </g>
