@@ -1,6 +1,6 @@
-import { SERVER_URL, type CorrectResult, type ErrorBody, type TranslateResult } from "../../shared/types.ts";
+import { RUN_HEADER, SERVER_URL, type CorrectResult, type ErrorBody, type TranslateResult } from "../../shared/types.ts";
 import { LANGUAGE, say } from "./language.ts";
-import type { Action, FloatingOffMessage, RequestMessage, RequestReply, RunMessage, StartMessage } from "./messages.ts";
+import type { Action, CancelMessage, FloatingOffMessage, RequestMessage, RequestReply, RunMessage, StartMessage } from "./messages.ts";
 
 const MENU: Record<Action, string> = { translate: say("Przetłumacz (PL ↔ EN)", "Translate (PL ↔ EN)"), correct: say("Popraw", "Correct") };
 const FLOATING_ID = "writing-assistant-floating";
@@ -87,26 +87,41 @@ async function run(action: Action, tabId: number, frameId: number, selectionText
   }
 }
 
-chrome.runtime.onMessage.addListener((message: RunMessage | RequestMessage, sender, sendResponse) => {
+/** One for each frame, because a frame has one bubble. */
+const working = new Map<string, AbortController>();
+
+chrome.runtime.onMessage.addListener((message: RunMessage | RequestMessage | CancelMessage, sender, sendResponse) => {
+  const frame = `${sender.tab?.id} ${sender.frameId}`;
+  if (message?.type === "wa:cancel") return void working.get(frame)?.abort();
   if (message?.type === "wa:run") {
     if (sender.tab?.id !== undefined) void run(message.action, sender.tab.id, sender.frameId ?? 0, message.selectionText);
     return;
   }
   if (message?.type !== "wa:request") return;
-  void requestResult(message).then(sendResponse);
+  working.get(frame)?.abort();
+  const stop = new AbortController();
+  working.set(frame, stop);
+  void requestResult(message, stop.signal).then((reply) => {
+    if (working.get(frame) === stop) working.delete(frame);
+    sendResponse(reply);
+  });
   return true;
 });
 
-async function requestResult({ action, request }: RequestMessage): Promise<RequestReply> {
+async function requestResult({ action, request }: RequestMessage, stopped: AbortSignal): Promise<RequestReply> {
   const retry = RETRY[action];
+  const run = crypto.randomUUID();
+  const signal = AbortSignal.any([stopped, AbortSignal.timeout(FETCH_TIMEOUT_MS)]);
+  const stop = () => void fetch(`${SERVER_URL}/api/stop`, { method: "POST", credentials: "include", headers: { [RUN_HEADER]: run } }).catch(() => undefined);
+  signal.addEventListener("abort", stop);
   try {
     const response = await fetch(`${SERVER_URL}/api/${action}`, {
       method: "POST",
       // The session of the whole system. Chrome sends it because the manifest names this host.
       credentials: "include",
-      headers: { "Content-Type": "application/json", "Accept-Language": LANGUAGE },
+      headers: { "Content-Type": "application/json", "Accept-Language": LANGUAGE, [RUN_HEADER]: run },
       body: JSON.stringify(request),
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      signal,
     });
     const body = (await response.json().catch(() => undefined)) as
       | TranslateResult
@@ -124,5 +139,7 @@ async function requestResult({ action, request }: RequestMessage): Promise<Reque
       return { ok: false, error: say(`${retry} (serwer nie odpowiedział w ${FETCH_TIMEOUT_MS / 1000} s)`, `${retry} (the server did not answer within ${FETCH_TIMEOUT_MS / 1000} s)`) };
     }
     return { ok: false, error: say(`${retry} (brak połączenia z ${SERVER_URL}; uruchom serwer: bun run dev)`, `${retry} (no connection to ${SERVER_URL}; start the server: bun run dev)`) };
+  } finally {
+    signal.removeEventListener("abort", stop);
   }
 }

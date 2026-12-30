@@ -152,3 +152,13 @@ test("an error after the start of the stream is in English too", async () => {
   expect(await response.text()).toContain("did not answer in time");
   console.error = log;
 });
+
+test("only the request and what separates it are cut off, never a dash or a minus of the text", () => {
+  expect(textWithout("Przetłumacz: -5 stopni", "Przetłumacz:")).toBe("-5 stopni");
+  expect(textWithout("Przetłumacz -5 stopni", "Przetłumacz")).toBe("-5 stopni");
+  expect(textWithout("Popraw:\n- punkt pierwszy\n- punkt drugi", "Popraw:")).toBe("- punkt pierwszy\n- punkt drugi");
+  expect(textWithout("Popraw\n- punkt pierwszy\n- punkt drugi", "Popraw")).toBe("- punkt pierwszy\n- punkt drugi");
+  expect(textWithout("Popraw: — Dzien dobry — powiedzial.", "Popraw:")).toBe("— Dzien dobry — powiedzial.");
+  expect(textWithout("Popraw – prosze przyjsc", "Popraw")).toBe("prosze przyjsc");
+  expect(textWithout("Popraw : prosze przyjsc", "Popraw")).toBe("prosze przyjsc");
+});

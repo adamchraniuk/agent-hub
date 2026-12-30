@@ -23,7 +23,8 @@ const outputSchema = z.object({
   language: z.enum(["pl", "en"]),
 });
 
-const trimmed = (text: string) => text.replace(/^[\s:–—-]+/, "").trim();
+/** What stands between the request and the text. A dash after a colon or in a new line is a part of the text, and so is a minus. */
+const withoutSeparator = (text: string, request: string) => text.replace(request.endsWith(":") ? /^\s+/ : /^(?:\s*:\s*|[ \t]*[–—-][ \t]+|\s+)/, "").trim();
 /** Quotation marks around the whole text belong to the request, not to the text. */
 const unquoted = (text: string) => (text.match(/^[„"“«]([^„"“”«»]*)["”“»]$/) ?? text.match(/^‘([^‘]*)’$/))?.[1] ?? text;
 
@@ -31,7 +32,7 @@ const unquoted = (text: string) => (text.match(/^[„"“«]([^„"“”«»]*)
 export function textWithout(message: string, instruction: string): string {
   const words = instruction.trim();
   if (!words) return message.trim();
-  if (message.trim().startsWith(words)) return unquoted(trimmed(message.trim().slice(words.length)));
+  if (message.trim().startsWith(words)) return unquoted(withoutSeparator(message.trim().slice(words.length), words));
   if (message.trim().endsWith(words)) return unquoted(message.trim().slice(0, -words.length).trim());
   return message.trim();
 }

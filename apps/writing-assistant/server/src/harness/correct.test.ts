@@ -88,3 +88,15 @@ test("a rewrite that loses a value is blocked as a whole, while a typo next to i
   expect(text).toBe("Proszę pamiętać. W 2026 roku otworzyliśmy nowe biuro.");
   expect(changes.filter((change) => change.warnings.length > 0)).toHaveLength(1);
 });
+
+test("a long text with many small fixes, also blocked ones, is checked at once", async () => {
+  const sentence = (at: number, fixed: boolean) => `Prosze ${fixed ? "przyjść" : "przyjsc"} jutro do ${at % 10 === 0 && fixed ? at + 1 : at} pokoju.`;
+  const textOf = (fixed: boolean) => Array.from({ length: 150 }, (_, at) => sentence(at + 100, fixed)).join(" ");
+  const { model } = answer([textOf(true)]);
+  const started = performance.now();
+  const result = await correct({ model, rules, request: { text: textOf(false) } });
+  expect(performance.now() - started).toBeLessThan(2000);
+  if (result.status !== "corrected") throw new Error(result.status);
+  expect(result.changes).toHaveLength(165);
+  expect(result.changes.filter(({ warnings }) => warnings.length)).toHaveLength(15);
+});

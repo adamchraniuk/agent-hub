@@ -81,14 +81,24 @@ function rewrites({ before, after }: Hunk): boolean {
   return wordCount(before) !== wordCount(after) || wordCount(before) > 1;
 }
 
+/** A move stays within a sentence, so longer groups are not worth the time: each one checks the whole text. */
+const LONGEST_MOVE = 8;
+
 /**
  * A phrase moved within a sentence is a deletion and an insertion in the diff. Accepting only one of them garbles
  * the text, so when the deletion would be blocked, both become one change: allowed if together they lose nothing.
  */
 function joinMoves(text: string, source: Hunk[], glossary: Glossary): Hunk[] {
-  const loses = (hunk: Hunk) => checkCorrection(text, applyChanges(text, [hunk]), glossary).length > 0;
+  const checked = new Map<string, boolean>();
+  const loses = (hunk: Hunk) => {
+    const key = `${hunk.start} ${hunk.end} ${hunk.after}`;
+    const known = checked.get(key) ?? checkCorrection(text, applyChanges(text, [hunk]), glossary).length > 0;
+    checked.set(key, known);
+    return known;
+  };
+  if (!source.some(loses)) return source;
   let hunks = source;
-  for (let size = 2; size <= hunks.length; size++) {
+  for (let size = 2; size <= Math.min(hunks.length, LONGEST_MOVE); size++) {
     for (let from = 0; from + size <= hunks.length; from++) {
       const group = hunks.slice(from, from + size);
       if (!group.some(loses)) continue;

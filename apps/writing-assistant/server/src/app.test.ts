@@ -4,6 +4,7 @@ import { startTestAuth } from "auth-client/testing";
 import { createApp, type AppDeps } from "./app.ts";
 import { loadRules } from "./harness/prompt.ts";
 import { jsonModel, silentModel } from "./harness/testModel.ts";
+import { RUN_HEADER } from "../../shared/types.ts";
 
 const rules = loadRules();
 const EXTENSION_ID = "abcdefghijklmnopabcdefghijklmnop";
@@ -188,4 +189,26 @@ test("other programs get the language that they ask for, and Polish when they as
   const { handler } = app();
   const name = async (headers: Record<string, string>) => ((await (await handler(new Request("http://127.0.0.1:3010/api/agent", { headers }))).json()) as { name: string }).name;
   expect([await name({}), await name({ "Accept-Language": "en" })]).toEqual(["Tłumaczenie i korekta", "Translation and correction"]);
+});
+
+test("the extension stops its own work, and nobody stops the work of another person", async () => {
+  const lines: string[] = [];
+  const { handler } = app({
+    auth: { origin: "http://127.0.0.1:3050", require: async (headers) => ({ id: headers.get("x-test")!, role: "user", name: "", guests: [], viaHub: false }) },
+    model: { ok: true, model: silentModel(), spec: "test:model" }, log: (line) => void lines.push(line),
+  });
+  const as = (person: string, request: Request) => {
+    request.headers.set("x-test", person);
+    request.headers.set(RUN_HEADER, "r1");
+    return handler(request);
+  };
+  const work = as("ola", post({ text: "Tak" }));
+  await Bun.sleep(20);
+  expect((await as("jan", post({}, EXTENSION, "/api/stop"))).status).toBe(204);
+  expect((await as("ola", post({}, "https://evil.example", "/api/stop"))).status).toBe(404);
+  await Bun.sleep(20);
+  expect(lines).toEqual([]);
+  expect((await as("ola", post({}, EXTENSION, "/api/stop"))).status).toBe(204);
+  expect((await work).status).toBe(504);
+  expect(lines).toHaveLength(1);
 });
