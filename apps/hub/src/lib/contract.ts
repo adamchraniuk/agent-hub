@@ -157,6 +157,13 @@ export interface RunStep {
   ms?: number | null;
 }
 
+/** What one model read and wrote for a task, in tokens. */
+export interface ModelUsage {
+  model: string;
+  input: number;
+  output: number;
+}
+
 export type RunStatus = "queued" | "running" | "waiting" | "ok" | "error" | "aborted" | "interrupted";
 /** A task that waits for the user's confirmation is not active: it holds no place in the queue. */
 export const ACTIVE = ["queued", "running"] as const satisfies RunStatus[];
@@ -179,6 +186,8 @@ export interface RunRecord {
   startedAt: string;
   ms: number;
   steps: RunStep[];
+  /** One entry for each model. Missing when nobody reported any. */
+  usage?: ModelUsage[];
   /** The skills that the agent got. */
   skills?: Pick<Skill, "id" | "version" | "name">[];
   /** What the user asked for. Missing in runs saved before the task log. */
@@ -252,6 +261,7 @@ export interface Turn {
   who: Acting;
   writer: HubWriter;
   step: (step: RunStep) => void;
+  used: (usage: ModelUsage) => void;
   signal: AbortSignal;
 }
 

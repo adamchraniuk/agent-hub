@@ -84,6 +84,24 @@ function growth(ax: number, ay: number, bx: number, by: number): number {
   return least;
 }
 
+/** A narrow plot at an angle to the grid has fewer centres than this. */
+const FEW_CENTRES = 64;
+
+/** The middles of the plot along the lines of a grid. Unlike the points of the grid, they never miss a narrow strip. */
+function middles(edges: Segment[], b: ReturnType<typeof bounds>, step: number): Point[] {
+  const found: Point[] = [];
+  for (const [across, from, to] of [[0, b.minX, b.maxX], [1, b.minY, b.maxY]] as const)
+    for (let line = from + step / 2; line < to; line += step) {
+      const cuts = edges.filter(([p, q]) => p[across] <= line !== q[across] <= line)
+        .map(([p, q]) => p[1 - across]! + ((line - p[across]) / (q[across] - p[across])) * (q[1 - across]! - p[1 - across]!)).toSorted((m, n) => m - n);
+      for (let i = 0; i + 1 < cuts.length; i += 2) {
+        const middle = (cuts[i]! + cuts[i + 1]!) / 2;
+        found.push(across ? [middle, line] : [line, middle]);
+      }
+    }
+  return found;
+}
+
 /** Search over the directions of the sides and a grid of centres. The result always fits; it can be slightly below the optimum. */
 export function largestRectangle(polygon: Polygon): Measurements["largestRectangle"] {
   const outer = polygon[0]!;
@@ -122,7 +140,6 @@ export function largestRectangle(polygon: Polygon): Measurements["largestRectang
     if (width * depth > best.width * best.depth) best = { x, y, width, depth, rotation: r };
   };
   const clearanceAt = (p: Point) => (pointInPolygon(p, polygon) ? distanceToSides(p, edges) : 0);
-  const ratios = [0.12, 0.18, 0.25, 0.35, 0.5, 0.7, 1, 1.4, 2, 2.9, 4, 5.6, 8];
   const step = Math.max(b.maxX - b.minX, b.maxY - b.minY) / 16;
   const centres: { x: number; y: number; clearance: number }[] = [];
   for (let x = b.minX + step / 2; x < b.maxX; x += step)
@@ -130,12 +147,18 @@ export function largestRectangle(polygon: Polygon): Measurements["largestRectang
       const clearance = clearanceAt([x, y]);
       if (clearance > 0) centres.push({ x, y, clearance });
     }
+  const few = centres.length < FEW_CENTRES;
+  if (few) centres.push(...middles(edges, b, step).map((p) => ({ x: p[0], y: p[1], clearance: clearanceAt(p) })).filter((c) => c.clearance > 0));
+  const slim = few ? [9.6, 11.5, 13.8, 16.6, 19.9, 24, 28.7, 34.5, 41.4, 49.7, 60] : [];
+  const ratios = [0.12, 0.18, 0.25, 0.35, 0.5, 0.7, 1, 1.4, 2, 2.9, 4, 5.6, 8, ...slim, ...slim.map((k) => 1 / k)];
   for (const r of directions(long.length ? long : sides)) for (const { x, y, clearance } of centres) for (const ratio of ratios) consider(x, y, r, ratio, clearance);
   for (let move = step / 2, spread = 1.18; move > 0.02; move /= 1.6, spread = 1 + (spread - 1) / 1.4) {
     for (let again = true, guard = 0; again && guard < 20; guard++) {
       const from = best;
       const ratio = from.width / from.depth || 1;
-      for (const [dx, dy] of [[0, 0], [move, 0], [-move, 0], [0, move], [0, -move]] as const) {
+      const [along, up] = [move * Math.cos((from.rotation * Math.PI) / 180), move * Math.sin((from.rotation * Math.PI) / 180)];
+      const own: Point[] = few ? [[along, up], [-along, -up], [-up, along], [up, -along]] : [];
+      for (const [dx, dy] of [[0, 0], [move, 0], [-move, 0], [0, move], [0, -move], ...own] as Point[]) {
         const clearance = clearanceAt([from.x + dx, from.y + dy]);
         for (const k of [1, spread, 1 / spread]) consider(from.x + dx, from.y + dy, from.rotation, ratio * k, clearance);
       }

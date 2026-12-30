@@ -81,7 +81,7 @@ test.describe.serial("on the first demo parcel", () => {
     await expect(page.getByRole("heading", { name: "Spełnia sprawdzone reguły" })).toBeVisible();
 
     for (const kind of ["DXF", "PDF"]) {
-      const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: `Pobierz ${kind}` }).click()]);
+      const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: `Pobierz ${kind}` }).click()]);
       const path = `test-results/export.${kind.toLowerCase()}`;
       await download.saveAs(path);
       expect((await readFile(path)).length).toBeGreaterThan(5000);
@@ -187,7 +187,7 @@ test.describe.serial("on the first demo parcel", () => {
     await expect(page.getByText("Ogród dopasowany do zmian z rysunku.")).toBeVisible();
 
     for (const kind of ["DXF", "PDF"]) {
-      const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: `Pobierz ${kind}` }).click()]);
+      const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: `Pobierz ${kind}` }).click()]);
       const path = `test-results/garden.${kind.toLowerCase()}`;
       await download.saveAs(path);
       expect((await readFile(path)).length).toBeGreaterThan(5000);

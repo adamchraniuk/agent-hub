@@ -46,10 +46,11 @@ export function startFakeAgents(port = 0) {
   };
 
   const lines = (chunks: Chunk[]) => chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`).join("");
-  /** The common protocol. "wolno" never ends, "usterka" reports an error. */
+  /** The common protocol. "wolno" never ends, "usterka" reports an error. Both kinds of answer end with the tokens used. */
   const local = (body: { text: string }, chunks: unknown, signal: AbortSignal) => {
     const all = chunks as Chunk[];
     const failed = /usterka/i.test(body.text) ? [...all.slice(0, 2), { type: "error", errorText: "Model nie odpowiedział." }] : all;
+    const spent = [{ model: "small", input: 100, output: 10 }, { model: "large", input: 2000, output: 300 }].map((data) => ({ type: "data-usage", data, transient: true }));
     const stream = new ReadableStream({
       start(controller) {
         const encoder = new TextEncoder();
@@ -58,7 +59,7 @@ export function startFakeAgents(port = 0) {
           signal.addEventListener("abort", () => { stats.aborted++; }, { once: true });
           return;
         }
-        controller.enqueue(encoder.encode(`${lines(failed)}data: [DONE]\n\n`));
+        controller.enqueue(encoder.encode(`${lines([...failed, ...spent])}data: [DONE]\n\n`));
         controller.close();
       },
     });

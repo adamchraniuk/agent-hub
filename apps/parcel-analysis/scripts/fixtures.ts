@@ -1,8 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { fetchParcel } from "../src/lib/sources/fetchParcel";
 import { bounds } from "../src/lib/geo/polygon";
-import { orthophotoUrl } from "../src/lib/sources/orthophoto";
-import { fetchBytes } from "../src/lib/sources/http";
+import { fetchOrthophoto } from "../src/lib/sources/orthophoto";
 import { DEMO_PARCELS, fixtureName } from "../src/lib/demo";
 import { readResolution } from "../src/lib/sources/resolution";
 
@@ -14,7 +13,7 @@ await Promise.all(
     const sources = await fetchParcel(id);
     if (sources.failures.length) throw new Error(`${id}: ${JSON.stringify(sources.failures)}`);
     await Bun.write(`fixtures/parcels/${fixtureName(id)}.json`, `${JSON.stringify(sources)}\n`);
-    await Bun.write(`fixtures/parcels/${fixtureName(id)}.jpg`, await fetchBytes(orthophotoUrl(bounds(sources.polygon[0]!), sources.crs!, "HighResolution")));
+    await Bun.write(`fixtures/parcels/${fixtureName(id)}.jpg`, (await fetchOrthophoto(bounds(sources.polygon[0]!), sources.crs!)).image);
     for (const plan of sources.localPlans) if (plan.documentUrl) documents.add(plan.documentUrl);
     console.log(id, "zones", sources.zones.length, "lines", sources.buildingLines.length, "plans", sources.localPlans.map((p) => `${p.id}:${p.share.toFixed(2)}`).join(" ") || "-", "general", sources.generalPlan?.zone);
   }),

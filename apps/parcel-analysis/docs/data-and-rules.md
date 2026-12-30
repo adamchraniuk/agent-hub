@@ -26,9 +26,10 @@ The saved resolutions leave out the annexes, because those name private persons 
 | Zones, building lines, plan outlines | City ArcGIS, `https://services6.arcgis.com/jN5LJsqeW33UjdlH/arcgis/rest/services/Plany_zagospodarowania/FeatureServer` (4, 2, 0) |
 | Land use | Same server, `Użytki_gruntowe/FeatureServer/0` |
 | General plan zones, resolution links | Rejestr Urbanistyczny WFS, `https://rejestr-urbanistyczny.gov.pl/uslugi-sieciowe/app-pog/wfs` and `app-mpzp/wfs` |
+| Drawings of local plans | GeoTIFF files of the municipalities, found through `RysunekAktuPlanowaniaPrzestrzennego` in the same register. Only the part around the plot is downloaded |
 | Resolution text | PDFs at `https://dokumenty.um.bialystok.pl/urbapp/` |
 | Terrain height | `https://services.gugik.gov.pl/nmt/` |
-| Orthophoto | Geoportal WMS, `https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMS/HighResolution`; `StandardResolution` when it does not answer |
+| Orthophoto | Geoportal map tiles, `https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMTS/HighResolution`, turned into the system of the plot. Then the WMS `HighResolution` and `StandardResolution`, which are slower |
 | Plant pictures | Wikimedia Commons (by variety), then Polish and English Wikipedia (by species). Kept in `.local/cache/plants` with author and license |
 
 Traps found while checking:

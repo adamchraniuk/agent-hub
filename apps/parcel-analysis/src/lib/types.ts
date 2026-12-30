@@ -1,6 +1,19 @@
 import type { Measurements } from "./geo/measure";
 import type { Point, Polygon, Segment } from "./geo/polygon";
 import type { SurveyCrs } from "./geo/projection";
+import type { PlanDrawing } from "./sources/planDrawing";
+
+/** What the model read from the official drawing of the plan. Points are in the plot's survey system. */
+export interface PlanReading {
+  /** Id of the plan. */
+  plan: string;
+  /** Address of the drawing that was read. */
+  drawing?: string;
+  zones: { symbol: string; share: number }[];
+  lines: { obligatory: boolean; points: Point[] }[];
+  /** False when the resolution is a scan, so the symbol could not be looked up in it. */
+  inResolution: boolean;
+}
 
 /** Everything fetched for one parcel. Coordinates are in `crs`, easting first. */
 export interface ParcelSources {
@@ -20,7 +33,7 @@ export interface ParcelSources {
   landUse: { code: string; polygon: Polygon }[];
   zones: { plan: string; symbol: string; description: string; polygon: Polygon }[];
   buildingLines: { plan: string; kind: string; points: Point[] }[];
-  localPlans: { id: string; title: string; inForce: boolean; status: string; share: number; documentUrl: string | null }[];
+  localPlans: { id: string; title: string; inForce: boolean; status: string; share: number; documentUrl: string | null; drawings?: PlanDrawing[] }[];
   generalPlan: GeneralPlanZone | null;
   heights: { point: Point; value: number }[];
   failures: { source: SourceName; message: string }[];
@@ -65,12 +78,14 @@ export interface ParcelCard {
   buildings: { id: string; kind: string; storeys: number | null; polygon: Polygon; onParcel: boolean }[];
   landUse: { code: string; share: number }[];
   zones: { plan: string; symbol: string; description: string; share: number; road: boolean; polygons: Polygon[] }[];
-  buildingLines: { plan: string; points: Point[] }[];
+  buildingLines: { plan: string; points: Point[]; read?: boolean }[];
+  /** Lines that the model read from the drawing. They stay here when the person leaves them out. */
+  readLines?: { lines: { plan: string; points: Point[]; read: boolean }[]; open: Note | null };
   /** A building line stops on the parcel, so the side to build on is not known. */
   openLine: boolean;
   /** Sources without an answer. Rules that need them cannot pass. */
   failed: SourceName[];
-  localPlan: { plan: string; zone: string; title: string; documentUrl: string | null; zoneByUser?: boolean } | null;
+  localPlan: { plan: string; zone: string; title: string; documentUrl: string | null; zoneByUser?: boolean; /** Read by the model from the drawing. */ zoneRead?: string; /** Percent of the plot in that zone, when others take the rest. */ zoneShare?: number; /** The register gives the plan's drawing. */ drawing?: boolean } | null;
   drafts: { title: string; status: string }[];
   generalPlan: GeneralPlanZone | null;
   terrain: { min: number; max: number; slope: number } | null;

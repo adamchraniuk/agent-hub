@@ -6,7 +6,7 @@ import {
 import { translate } from "./geo/projection";
 import { named } from "./names";
 import type { Project } from "./project";
-import type { Edge, Note, ParcelCard, ParcelSources, SourceName } from "./types";
+import type { Edge, Note, ParcelCard, ParcelSources, PlanReading, SourceName } from "./types";
 
 const ROAD_USE = /^(dr|Tp)$/;
 const ROAD_ZONE = /KD|KR|KX|KPR/;
@@ -96,7 +96,10 @@ function slopeOf(heights: ParcelSources["heights"]): ParcelCard["terrain"] {
   };
 }
 
-export function buildCard(sources: ParcelSources, fromFixture: boolean): ParcelCard {
+/** Percent of the plot from which one zone counts as the only one. A model does not see the rest exactly. */
+const WHOLE = 95;
+
+export function buildCard(sources: ParcelSources, fromFixture: boolean, reading: PlanReading | null = null): ParcelCard {
   const b = bounds(sources.polygon[0]!);
   const origin: Point = [Math.floor(b.minX), Math.floor(b.minY)];
   const local = (p: Polygon) => translate(p, [-origin[0], -origin[1]]);
@@ -126,9 +129,12 @@ export function buildCard(sources: ParcelSources, fromFixture: boolean): ParcelC
   const zoneList = [...zones.values()].sort((x, y) => y.share - x.share);
   const mainZone = zoneList.find((z) => !z.road);
 
-  const buildingLines = sources.buildingLines
-    .filter((l) => l.plan === planNumber)
-    .map((l) => ({ plan: l.plan, points: l.points.map(([x, y]) => [x - origin[0], y - origin[1]] as Point) }));
+  const read = !mainZone && act && reading?.plan === act.id && (!reading.drawing || !act.drawings || act.drawings.some((d) => d.url === reading.drawing)) ? reading : null;
+  const mainRead = read?.zones.toSorted((x, y) => y.share - x.share).find((z) => !ROAD_ZONE.test(z.symbol));
+  const zoneRead = mainRead?.symbol;
+  const zoneShare = mainRead && mainRead.share < WHOLE ? mainRead.share : undefined;
+  const buildingLines = [...sources.buildingLines.filter((l) => l.plan === planNumber), ...(read?.lines ?? []).map((l) => ({ plan: planNumber!, points: l.points, read: true }))]
+    .map((l) => ({ plan: l.plan, ...("read" in l && { read: true }), points: l.points.map(([x, y]) => [x - origin[0], y - origin[1]] as Point) }));
   const { uncut } = cutByLines(mainZone ? zoneList.filter((z) => !z.road).flatMap((z) => z.polygons) : [polygon], buildingLines.map((l) => l.points));
 
   const landUse = new Map<string, number>();
@@ -153,9 +159,16 @@ export function buildCard(sources: ParcelSources, fromFixture: boolean): ParcelC
     gap("roads-not-listed", roadFound ? "Droga rozpoznana po osi ulicy" : "Nie wiadomo, gdzie jest droga", say(`Ten powiat nie podaje w rejestrze krajowym, które działki są drogami. ${roadFound ? "Drogę wskazuje przebieg ulicy z rejestru adresów. Porównaj ją ze zdjęciem." : "Wskaż zjazd na rysunku w zakładce „Zamierzenie”."}`, `This county does not say in the national register which plots are roads. ${roadFound ? "The road comes from the line of the street in the address register. Compare it with the photo." : "Point to the access on the drawing in the “Brief” tab."}`));
   if (unavailable.includes("localPlans"))
     gap("plans-not-listed", "Plan miejscowy do sprawdzenia w gminie", say("Ta gmina nie wpisała do rejestru krajowego żadnego planu, więc nie wiadomo, czy jakiś tu obowiązuje.", "This municipality has entered no plan in the national register, so it is not known whether one is in force here."));
-  if (act && unavailable.includes("zones"))
-    gap("no-zone", "Symbol strefy i linie zabudowy", say(`Plan „${act.title}” obowiązuje, ale poza Białymstokiem żadna publiczna usługa nie podaje jego stref i linii zabudowy. Odczytaj symbol z rysunku planu i wpisz go w zakładce „Plan”.`, `The plan “${act.title}” is in force, but outside Białystok no public service gives its zones and building lines. Read the symbol from the drawing of the plan and type it in the “Plan” tab.`));
-  if (act && !mainZone && !failed.has("zones"))
+  const hasDrawing = act?.drawings ? act.drawings.length > 0 : !fromFixture;
+  if (zoneShare !== undefined) gap("mixed-zones", "Działka leży w kilku strefach planu", say(`Strefa ${zoneRead} obejmuje według odczytu ${Math.round(zoneShare)}% działki. Granic stref na działce nie znamy, więc limity i obszar zabudowy trzeba sprawdzić na rysunku planu.`, `By the reading, zone ${zoneRead} covers ${Math.round(zoneShare)}% of the plot. The boundaries of the zones on the plot are not known, so the limits and the area for building have to be checked on the drawing of the plan.`));
+  if (read?.zones.length) {
+    const shares = read.zones.map((z) => `${z.symbol} (${Math.round(z.share)}%)`).join(", ");
+    gap("read-from-drawing", "Strefa i linie zabudowy odczytane z rysunku planu", say(`Odczytał je model: ${shares}, linie zabudowy: ${read.lines.length}. ${read.inResolution ? "Symbol jest w uchwale." : "Uchwała to skan, więc symbolu nie dało się w niej sprawdzić."} Włącz na rysunku warstwę „Rysunek planu” i porównaj.`, `The model read them: ${shares}, building lines: ${read.lines.length}. ${read.inResolution ? "The symbol is in the resolution." : "The resolution is a scan, so the symbol could not be looked up in it."} Turn on the layer “Drawing of the plan” and compare.`));
+  } else if (act && unavailable.includes("zones"))
+    gap("no-zone", "Symbol strefy i linie zabudowy", hasDrawing
+      ? say(`Plan „${act.title}” obowiązuje. Gmina podaje jego strefy tylko na rysunku. Model odczyta go w zakładce „Plan”.`, `The plan “${act.title}” is in force. The municipality gives its zones only on a drawing. The model reads it in the “Plan” tab.`)
+      : say(`Plan „${act.title}” obowiązuje, ale rejestr nie podaje jego rysunku. Odczytaj symbol w gminie i wpisz go w zakładce „Plan”.`, `The plan “${act.title}” is in force, but the register does not give its drawing. Find the symbol at the municipality and type it in the “Plan” tab.`));
+  if (act && !mainZone && !zoneRead && !failed.has("zones"))
     gap("no-zone", "Brak przeznaczenia w danych miasta", say(`Plan „${act.title}” obowiązuje, ale warstwa przeznaczeń go nie zawiera. Odczytaj symbol z rysunku planu.`, `The plan “${act.title}” is in force, but the zoning layer does not have it. Read the symbol from the drawing of the plan.`));
   if (act && act.share < 0.995) gap("partial-plan", "Plan obejmuje część działki", say(`Plan miejscowy obejmuje ${Math.round(act.share * 100)}% powierzchni.`, `The local plan covers ${Math.round(act.share * 100)}% of the area.`));
   if (uncut) gap("open-line", "Linia zabudowy kończy się na działce", say("Nie dzieli działki na dwie części, więc jej przebieg trzeba sprawdzić na rysunku planu.", "It does not divide the plot into two parts, so its course has to be checked on the drawing of the plan."));
@@ -170,28 +183,35 @@ export function buildCard(sources: ParcelSources, fromFixture: boolean): ParcelC
   if (!failed.has("buildings"))
     gap("neighbour-buildings", "Budynki w sąsiedztwie", say(`Ewidencja pokazuje ${buildings.filter((x) => !x.onParcel).length} w promieniu 30 m. Nowych domów może w niej jeszcze nie być, więc porównaj ze zdjęciem lotniczym.`, `The register shows ${buildings.filter((x) => !x.onParcel).length} within 30 m. New houses may not be in it yet, so compare it with the aerial photo.`));
 
+  const lines = buildingLines.flatMap((l) => (l.read ? [{ ...l, read: true }] : []));
   return {
     id: sources.id, region: sources.region, commune: sources.commune ?? "Białystok", crs: sources.crs ?? "EPSG:2179", registeredArea: sources.registeredArea ?? null, fetchedAt: sources.fetchedAt, fromFixture, origin, polygon,
     measurements: measure(polygon), edges,
     neighbours: sources.neighbours.map((n) => ({ id: n.id, polygon: local(n.polygon) })),
     buildings, landUse: [...landUse].map(([code, share]) => ({ code, share })).sort((x, y) => y.share - x.share),
-    zones: zoneList, buildingLines, openLine: uncut > 0, failed: [...failed],
-    localPlan: act ? { plan: planNumber!, zone: mainZone?.symbol ?? "", title: act.title, documentUrl: act.documentUrl } : null,
+    zones: zoneList, buildingLines, openLine: uncut > 0, ...(lines.length > 0 && { readLines: { lines, open: gaps.find((g) => g.id === "open-line") ?? null } }), failed: [...failed],
+    localPlan: act ? { plan: planNumber!, zone: mainZone?.symbol ?? zoneRead ?? "", title: act.title, documentUrl: act.documentUrl, ...(!mainZone && { zoneByUser: true, zoneRead, ...(zoneShare !== undefined && { zoneShare }) }), drawing: hasDrawing } : null,
     drafts, generalPlan: sources.generalPlan, terrain: slopeOf(sources.heights), gaps,
   };
 }
 
 /** Adds what the user knows and no public service gives: the zone of the plan and the side with the road. */
-export function withUser(card: ParcelCard, { zoneSymbol, assumptions }: Pick<Project, "zoneSymbol" | "assumptions">): ParcelCard {
+export function withUser(card: ParcelCard, { zoneSymbol, assumptions, withoutReadLines }: Pick<Project, "zoneSymbol" | "assumptions" | "withoutReadLines">): ParcelCard {
   const { localPlan } = card;
   const edges = card.edges.map((e): Edge => (e.byUser ? { segment: e.segment, side: e.side, road: false } : e));
   const { access } = assumptions;
   const at = access && card.failed.includes("landUse") && !edges.some((e) => e.road)
     ? edges.toSorted((a, b) => pointToSegment(access, a.segment) - pointToSegment(access, b.segment))[0] : undefined;
+  const { readLines } = card;
+  const open = readLines && !withoutReadLines ? readLines.open : null;
   return {
     ...card,
+    ...(readLines && {
+      buildingLines: [...card.buildingLines.filter((l) => !l.read), ...(withoutReadLines ? [] : readLines.lines)], openLine: open !== null,
+      gaps: [...card.gaps.filter((g) => g.id !== "open-line"), ...(open ? [open] : [])],
+    }),
     edges: edges.map((e): Edge => (e === at ? { ...e, road: true, byUser: true } : e)),
-    localPlan: localPlan && (!localPlan.zone || localPlan.zoneByUser) ? { ...localPlan, zone: zoneSymbol?.trim() ?? "", zoneByUser: true } : localPlan,
+    localPlan: localPlan && (!localPlan.zone || localPlan.zoneByUser) ? { ...localPlan, zone: zoneSymbol?.trim() || localPlan.zoneRead || "", zoneByUser: true } : localPlan,
   };
 }
 

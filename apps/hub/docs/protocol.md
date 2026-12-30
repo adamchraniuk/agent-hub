@@ -29,7 +29,10 @@ Parts of the stream:
 | `data-pcBuilds`, `data-parcel`, `data-text` | a card |
 | `data-map` | asks the hub to show the map of plots |
 | `data-choices` | buttons |
+| `data-usage` | `{ model, input, output }`: the tokens that one model used for this answer. One part for each model, at the end, also after an error. The hub saves it with the run |
 | text | the answer |
+
+A hub from before 30 December 2026 refuses `data-usage` and marks the answer as failed, so update the hub first or together with the agents.
 
 The description of an agent for the router stays in the hub (`src/lib/agents/registry.ts`), because the router must also know an agent that is down.
 
@@ -38,6 +41,8 @@ The description of an agent for the router stays in the hub (`src/lib/agents/reg
 - Everything belongs to a person: a conversation, its tasks and its skills. Somebody else's looks like something that does not exist. An admin sees everything of the work: all runs with their requests and results, skills, and the replay of a run with its messages. The list of conversations shows only one's own.
 - A skill works only in its writer's conversations. An admin can share it with everyone, and from then on only admins change it, because it speaks to everyone's agents.
 - At most two tasks run at once, and never two for the same agent in one conversation. Choosing an agent and the hub's own answers have a queue of their own.
+- A task is broken off after 20 minutes (`TASK_MINUTES`), so an agent that never ends does not hold a place in the queue. The time in the queue does not count.
+- A run keeps the tokens that each model used, with those of the choice of the agent. After Stop, and when a task is broken off, the agent's part is usually missing, because the connection is already closed. Northdesk does not report its tokens yet.
 - Nothing repeats by itself, so an order cannot go out twice. After a crash a task is "interrupted", and after an error there is a button to try again.
 - Agents decide on their own and say what they assumed. They ask only before sending an order, before deleting changes made by hand, and when they cannot start without an answer.
 - Orders and plot projects stay with the agents, and their version is the true one.

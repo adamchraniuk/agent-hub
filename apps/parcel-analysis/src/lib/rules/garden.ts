@@ -1,6 +1,7 @@
 import { type Both, say } from "language";
 import { plotArea } from "../card";
 import { isAssumed } from "../agent/zoning";
+import { unrealSize } from "../garden/dimensions";
 import { plantsOf } from "../garden/plants";
 import { area, areaOf, capsule, dist, intersect, overlapArea, type Polygon, polygonDistance, segmentDistance, segments, subtract, union } from "../geo/polygon";
 import type { Assumptions, ElementKind, Layout, LayoutElement, ParcelCard, Zoning } from "../types";
@@ -83,6 +84,10 @@ export function checkGarden(card: ParcelCard, zoning: Zoning, skill: SkillRules,
   });
   add("layout", "overlap", "geometria", "Elementy na siebie nie nachodzą", clashes.length ? "fail" : "pass",
     clashes.length ? clashes.map((c) => say(`${c.a.label} i ${c.b.label}: ${sqm(c.shared)}`, `${c.a.label} and ${c.b.label}: ${sqm(c.shared)}`)).join("; ") : say("Meble mogą stać na tarasie i pod altaną, drzewa mogą rosnąć na rabacie.", "Furniture may stand on a terrace and under a gazebo, trees may grow in a bed."), clashes.flatMap((c) => [c.a.id, c.b.id]));
+
+  const unreal = elements.flatMap((e) => { const text = unrealSize(e); return text ? [{ e, text }] : []; });
+  add("layout", "real-sizes", design, "Rzeczy mają prawdziwe rozmiary", unreal.length ? "fail" : "pass",
+    unreal.length ? unreal.map((x) => x.text).join("; ") : say("Meble, miejsca na auto, altany, domki i ścieżki.", "Furniture, places for cars, gazebos, sheds and paths."), unreal.map((x) => x.e.id));
 
   const crowded = elements.filter((e) => e.kind !== "tree").flatMap((e) => {
     const placed = plantsOf(e);

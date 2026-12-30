@@ -4,7 +4,7 @@ import { plotArea } from "../card";
 import { area, areaOf, bounds, intersect, type Point, type Polygon, subtract } from "../geo/polygon";
 import { frame, smooth, trimBeds } from "../rules/garden";
 import type { Skill } from "../skills";
-import { ORTHOPHOTO_MARGIN } from "../sources/orthophoto";
+import { ORTHOPHOTO_MARGIN } from "../geo/photo";
 import { type Assumptions, type Brief, FURNITURE, type Layout, type LayoutElement, type ParcelCard, type Zoning } from "../types";
 
 const KINDS = ["terrace", "path", "drive", "parking", "carport", "gazebo", "shed", "bed", "hedge", "tree", "water", "furniture"] as const;
@@ -51,6 +51,7 @@ Hard rules:
 - Beds, hedges, paving, roofs and furniture do not overlap each other, except as said above.
 - Plants are drawn at their grown width. The sum of the areas of the plants in a bed (0.75 x spread x spread x count) is 50% to 70% of the area of the bed: with less it looks bare, with more they do not fit. Compute it for every bed.
 - A carport or a parking space connects to the parcel boundary where cars come in, through a drive.
+- Things have the sizes they are sold or built in: a place for a car is at least 2.5 x 5 m, a path at least 0.8 m wide, a dining table with chairs for six about 3 x 2.6 m, a lounger 0.7 x 2 m. Give height for a gazebo, carport, shed and furniture.
 - Rotate elements so that edges run parallel to the house or to the nearest boundary.
 
 Use the whole free area, every side of the house, not one corner. A finished design has clear zones, routes between them, planting along the edges and furniture. Usually that takes 15 to 35 elements.

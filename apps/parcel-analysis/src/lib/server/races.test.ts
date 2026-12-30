@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, spyOn, test } from "bun:test";
-import { existsSync, readdirSync, rmSync, utimesSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { GET as dxf } from "@/app/api/export/dxf/route";
 import { GET as pdf } from "@/app/api/export/pdf/route";
@@ -21,7 +21,7 @@ const RECT = "206101_1.0013.366/46";
 /** Precinct 9999 does not exist, so the files of this parcel in the local cache belong to this test only. */
 const LIVE = "206101_1.9999.1";
 const cached = (kind: string) => join(process.cwd(), ".local", "cache", `${LIVE}.${kind}`);
-const removeCached = () => ["json", "jpg", "standard.jpg"].forEach((kind) => rmSync(cached(kind), { force: true }));
+const removeCached = () => ["json", "jpg", "standard.jpg", "plan.json", "plan-cuts.json", "plan-layer.png", "plan-near.png", "plan-wide.png"].forEach((kind) => rmSync(cached(kind), { force: true }));
 
 const holder = globalThis as { parcelStore?: unknown; parcelCards?: unknown; parcelFetches?: unknown };
 const model = process.env.MODEL;
@@ -157,6 +157,57 @@ describe("a parcel with a source that fails", () => {
     expect((await put(LIVE, { skillReason: "x" })).status).toBe(200);
     expect(answers.requests).toBe(0);
   });
+});
+
+test("a register that does not list the sheets of a plan once is not taken for a plan without a drawing", async () => {
+  const before = network.getMockImplementation()!;
+  let broken = true;
+  const member = '<wfs:member><app-mpzp:AktPlanowaniaPrzestrzennego><app-mpzp:lokalnyId>1</app-mpzp:lokalnyId><app-mpzp:tytul>Plan</app-mpzp:tytul><app-mpzp:legal xlink:href="x/ProcessStepGeneralValue/legalForce"/><app-mpzp:rysunek xlink:href="a/RysunekAktuPlanowaniaPrzestrzennego/7"/><gml:Polygon><gml:exterior><gml:LinearRing><gml:posList>779000 589000 781000 589000 781000 591000 779000 591000 779000 589000</gml:posList></gml:LinearRing></gml:exterior></gml:Polygon></app-mpzp:AktPlanowaniaPrzestrzennego></wfs:member>';
+  network.mockImplementation((async (input: unknown, init?: RequestInit) => {
+    const url = String(input);
+    if (url.includes("RysunekAktu") && broken) throw new Error("timeout");
+    if (url.includes("AktPlanowaniaPrzestrzennego") && !url.includes("RysunekAktu")) return new Response(`<wfs:FeatureCollection numberMatched="1">${member}</wfs:FeatureCollection>`);
+    return before(input as string, init);
+  }) as typeof fetch);
+  const { card } = await service.loadCard(LIVE);
+  expect(card.localPlan).toMatchObject({ title: "Plan", drawing: true });
+  await expect(service.loadDrawing(LIVE)).rejects.toThrow(/nie odpowiada|does not answer/);
+  const keep = (plan: string) => {
+    const place = { box: { minX: 0, minY: 0, maxX: 1, maxY: 1 }, width: 1, height: 1 };
+    writeFileSync(cached("plan-cuts.json"), JSON.stringify({ plan, drawing: "https://a.pl/x.tif", places: { layer: place, near: place, wide: place } }));
+    for (const name of ["layer", "near", "wide"]) writeFileSync(cached(`plan-${name}.png`), name);
+  };
+  const act = (JSON.parse(readFileSync(cached("json"), "utf8")) as { localPlans: { id: string }[] }).localPlans[0]!.id;
+  keep(act);
+  expect((await service.loadDrawing(LIVE)).image).toBe(`data:image/png;base64,${btoa("layer")}`);
+  keep("an older plan");
+  await expect(service.loadDrawing(LIVE)).rejects.toThrow(/nie odpowiada|does not answer/);
+  writeFileSync(cached("plan.json"), JSON.stringify({ plan: act, zones: [{ symbol: "5MN", share: 100 }], lines: [], inResolution: true }));
+  delete holder.parcelCards;
+  expect((await service.readZoning(LIVE, undefined, undefined, true)).notice).toMatch(/Nie udało się odczytać rysunku planu/);
+  expect((await service.loadCard(LIVE)).card.localPlan!.zone).toBe("5MN");
+  const { zoning } = await service.loadProject(LIVE);
+  const typed = { ...zoning!, values: { ...zoning!.values, maxCoverage: 33, minGreen: 44 }, confirmed: true };
+  await service.patchProject(LIVE, { zoning: typed });
+  rmSync(cached("plan.json"));
+  delete holder.parcelCards;
+  const failed = await service.readZoning(LIVE);
+  expect(failed.notice).toMatch(/Nie udało się odczytać rysunku planu/);
+  expect(failed.zoning).toEqual(typed);
+  expect((await service.loadProject(LIVE)).zoning).toEqual(typed);
+  writeFileSync(cached("plan.json"), JSON.stringify({ plan: act, zones: [{ symbol: "5MN", share: 100 }], lines: [], inResolution: true }));
+  delete holder.parcelCards;
+  broken = false;
+  await service.patchProject(LIVE, { zoneSymbol: "7U" });
+  expect((await service.readZoning(LIVE, undefined, undefined, true)).notice).not.toMatch(/rysunk/);
+  await expect(service.loadDrawing(LIVE)).rejects.toThrow(/nie podaje rysunku|gives no drawing/);
+  expect((await service.loadCard(LIVE)).card.localPlan).toMatchObject({ drawing: false });
+});
+
+test("the layer of a demo plot without a drawing asks no service and keeps the demo data", async () => {
+  await expect(service.loadDrawing(RECT)).rejects.toThrow(/nie podaje rysunku|gives no drawing/);
+  expect(answers.requests).toBe(0);
+  expect((await service.loadCard(RECT)).card).toMatchObject({ fromFixture: true, localPlan: { drawing: false } });
 });
 
 test("an answer that is not a photo is not kept", async () => {
@@ -296,7 +347,7 @@ test("an outline with too many points is saved with fewer, so that the person ca
   }
 });
 
-test("an export of a garden does not load the photo, and counts as a task", async () => {
+test("an export of a garden does not load the photo, and one person makes three at once", async () => {
   await service.patchProject(RECT, { skillId: "garden", variants: [] });
   await service.generateLayouts(RECT);
   const files = spyOn(await import("node:fs/promises"), "readFile");
@@ -304,7 +355,7 @@ test("an export of a garden does not load the photo, and counts as a task", asyn
     const get = () => dxf(new Request(`http://localhost/x?id=${encodeURIComponent(RECT)}`));
     expect((await get()).status).toBe(200);
     expect(files.mock.calls.filter(([path]) => String(path).endsWith(".jpg"))).toEqual([]);
-    expect((await Promise.all(Array.from({ length: 9 }, get))).filter((r) => r.status === 429)).toHaveLength(3);
+    expect((await Promise.all(Array.from({ length: 9 }, get))).filter((r) => r.status === 429)).toHaveLength(6);
   } finally {
     files.mockRestore();
   }
@@ -342,4 +393,18 @@ test("what one person typed about a plot is not in the card of another", async (
   } finally {
     measured.mockRestore();
   }
+});
+
+test("a save from an old window does not write over what was saved meanwhile", async () => {
+  const save = async (skillReason: string, version?: string) => {
+    const response = await project(new Request("http://localhost/x", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: RECT, patch: { skillReason }, version }) }));
+    return { status: response.status, body: (await response.json()) as { version: string; error: string } };
+  };
+  const first = await save("a", "");
+  expect(first.status).toBe(200);
+  const second = await save("b", first.body.version);
+  expect(second.status).toBe(200);
+  const old = await save("c", first.body.version);
+  expect([old.status, old.body.error]).toEqual([412, expect.stringContaining("zmienił się")]);
+  expect((await service.loadProject(RECT)).skillReason).toBe("b");
 });

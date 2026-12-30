@@ -23,6 +23,9 @@ services:
       # Apart from the address, because a password may hold signs that mean something in an address.
       PGPASSWORD: ${DATABASE_PASSWORD:-agent_hub}
       MODEL: ${MODEL:-}
+      DRAWING_MODEL: ${DRAWING_MODEL:-}
+      IMAGE_MODEL: ${IMAGE_MODEL:-}
+      IMAGE_DAILY_LIMIT: ${IMAGE_DAILY_LIMIT:-}
       CLAUDE_CODE_OAUTH_TOKEN: ${CLAUDE_CODE_OAUTH_TOKEN:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       GOOGLE_GENERATIVE_AI_API_KEY: ${GOOGLE_GENERATIVE_AI_API_KEY:-}
@@ -32,6 +35,7 @@ services:
       EXTENSION_ID: ${EXTENSION_ID:-}
       TASKS_AT_ONCE: ${TASKS_AT_ONCE:-}
       DESK_AT_ONCE: ${DESK_AT_ONCE:-}
+      TASK_MINUTES: ${TASK_MINUTES:-}
       AUTH_IP_HEADER: ${AUTH_IP_HEADER:-}
     volumes:
       - data:/data

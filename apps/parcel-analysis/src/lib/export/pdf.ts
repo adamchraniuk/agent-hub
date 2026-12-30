@@ -6,6 +6,7 @@ import { bounds, type Point, type Ring } from "../geo/polygon";
 import { decimal, named, skillTitle, variantName, VERDICTS } from "../names";
 import type { Project, Variant } from "../project";
 import { plantList, plantsOf } from "../garden/plants";
+import { allSides, dimensionText, placeSides } from "../garden/dimensions";
 import { labelPoints, sizeText } from "../garden/labels";
 import { lowFirst } from "../garden/order";
 import { checkLayout, NOT_CHECKED, shapeOf } from "../rules/check";
@@ -19,6 +20,7 @@ const FONTS = join(process.cwd(), "node_modules", "dejavu-fonts-ttf", "ttf");
 const n = (v: number, digits = 2) => decimal(v.toFixed(digits));
 const SCALES = [100, 200, 250, 500, 1000, 2000];
 const MM = 72 / 25.4;
+const SMALL = 4.5;
 const upright = (angle: number) => ((((angle + 90) % 180) + 180) % 180) - 90;
 
 export async function toPdf({ card, project, skill, variant }: { card: ParcelCard; project: Project; skill: Skill; variant: Variant }): Promise<Uint8Array> {
@@ -79,6 +81,12 @@ export async function toPdf({ card, project, skill, variant }: { card: ParcelCar
     centered(n(s.length), [mid[0] + ((mid[0] - middle[0]) / away) * 9, mid[1] + ((mid[1] - middle[1]) / away) * 9], 7.5, angle);
   }
   const points = labelPoints(variant.layout.elements);
+  if (garden)
+    for (const l of placeSides(allSides(card, variant.layout.elements), SMALL / k, [...points.values()].map((at) => ({ at, radius: 4 / k })))) {
+      const [w, h] = [l.text.length * SMALL * 0.62, SMALL * 1.1];
+      doc.save().translate(...at(l.at)).rotate(-l.angle).rect(-w / 2, -h / 2, w, h).fillOpacity(0.85).fill("#ffffff").restore();
+      centered(l.text, at(l.at), SMALL, -l.angle, "#0b3fd6");
+    }
   for (const [i, e] of variant.layout.elements.entries()) centered(garden ? String(i + 1) : `${e.label}\n${n(e.width)} × ${n(e.depth)}`, at(garden ? points.get(e.id)! : [e.x, e.y]), garden ? 7 : 6, e.depth > 2 * e.width ? upright(90 - e.rotation) : 0);
   if (project.assumptions.access) doc.circle(...at(project.assumptions.access), 4).fill("#d00000");
   doc.restore();
@@ -102,14 +110,16 @@ export async function toPdf({ card, project, skill, variant }: { card: ParcelCar
   const m = check.metrics;
   heading(say("Działka", "Plot"));
   line(say(`Powierzchnia z geometrii ${n(card.measurements.area, 1)} m², obwód ${n(card.measurements.perimeter)} m`, `Area from the geometry ${n(card.measurements.area, 1)} m², perimeter ${n(card.measurements.perimeter)} m`));
-  line(say(`Plan: ${card.localPlan ? `nr ${card.localPlan.plan}, strefa ${card.localPlan.zone}` : card.failed.includes("localPlans") ? "nie sprawdzono planów miejscowych" : "brak planu miejscowego"}${card.generalPlan ? `; plan ogólny ${card.generalPlan.zone}` : ""}`, `Plan: ${card.localPlan ? `no. ${card.localPlan.plan}, zone ${card.localPlan.zone}` : card.failed.includes("localPlans") ? "local plans were not checked" : "no local plan"}${card.generalPlan ? `; general plan ${card.generalPlan.zone}` : ""}`));
+  const share = card.localPlan?.zoneShare;
+  const mixed = share === undefined ? "" : say(` (główna z kilku na działce, ok. ${Math.round(share)}%)`, ` (the main one of several on the plot, about ${Math.round(share)}%)`);
+  line(say(`Plan: ${card.localPlan ? `nr ${card.localPlan.plan}, strefa ${card.localPlan.zone}${mixed}` : card.failed.includes("localPlans") ? "nie sprawdzono planów miejscowych" : "brak planu miejscowego"}${card.generalPlan ? `; plan ogólny ${card.generalPlan.zone}` : ""}`, `Plan: ${card.localPlan ? `no. ${card.localPlan.plan}, zone ${card.localPlan.zone}${mixed}` : card.failed.includes("localPlans") ? "local plans were not checked" : "no local plan"}${card.generalPlan ? `; general plan ${card.generalPlan.zone}` : ""}`));
   heading(say("Układ", "Layout"));
   if (m.garden) line(say(`Trawnik ${n(m.garden.lawn, 1)} m², rabaty i żywopłoty ${n(m.garden.planted, 1)} m², nawierzchnie ${n(m.garden.paved, 1)} m², zadaszenia ${n(m.garden.roofed, 1)} m², zieleń ${n(m.green, 1)}%`, `Lawn ${n(m.garden.lawn, 1)} m², beds and hedges ${n(m.garden.planted, 1)} m², paving ${n(m.garden.paved, 1)} m², roofs ${n(m.garden.roofed, 1)} m², green area ${n(m.green, 1)}%`));
   else line(say(`Zabudowa ${n(m.coverage, 1)}%, intensywność ${n(m.floorAreaRatio)}, zieleń ${n(m.green, 1)}%, miejsca postojowe ${m.spaces}${m.requiredSpaces === null ? "" : ` (wymagane ${m.requiredSpaces})`}`, `Coverage ${n(m.coverage, 1)}%, floor area ratio ${n(m.floorAreaRatio)}, green area ${n(m.green, 1)}%, parking spaces ${m.spaces}${m.requiredSpaces === null ? "" : ` (required ${m.requiredSpaces})`}`));
   line(variant.layout.rationale);
   if (garden) {
     heading(say("Elementy (numery na rysunku)", "Elements (numbers on the drawing)"));
-    variant.layout.elements.forEach((e, i) => line(`${i + 1}. ${e.label}: ${sizeText(e)}${e.existing ? say(" (istnieje)", " (exists)") : ""}`));
+    variant.layout.elements.forEach((e, i) => line(`${i + 1}. ${e.label}: ${dimensionText(e)}${e.existing ? say(" (istnieje)", " (exists)") : ""}`));
     heading(say("Rośliny", "Plants"));
     for (const p of plantList(variant.layout.elements)) line(say(`${p.count} × ${p.name}, szerokość ${n(p.spread, 1)} m, wysokość ${n(p.height, 1)} m: ${p.places.join(", ")}`, `${p.count} × ${p.name}, width ${n(p.spread, 1)} m, height ${n(p.height, 1)} m: ${p.places.join(", ")}`));
   }

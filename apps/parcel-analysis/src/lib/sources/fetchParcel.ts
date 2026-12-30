@@ -1,10 +1,11 @@
 import { say } from "language";
 import { area, areaOf, bounds, intersect, type Point, type Polygon } from "../geo/polygon";
-import { project, projectPolygon, surveyCrs } from "../geo/projection";
+import { project, projectPolygon, type SurveyCrs, surveyCrs } from "../geo/projection";
 import { inBialystok, PARCEL_ID } from "../parcelId";
 import type { GeneralPlanZone, ParcelSources, SourceName } from "../types";
 import { fetchText, withQuery } from "./http";
 import { field, geoJsonLines, geoJsonPolygons, numberField, parseFeatures, parseGmlPolygons, parseMembers } from "./parse";
+import type { PlanDrawing } from "./planDrawing";
 import { carriesStreet, streetsNear } from "./streets";
 import { parcelGeometry, ParcelNotFound } from "./uldk";
 
@@ -15,6 +16,7 @@ const HEIGHT = "https://services.gugik.gov.pl/nmt/";
 
 const SURROUNDINGS = 30;
 const MIN_SHARE = 0.005;
+const MAX_SHEETS = 10;
 
 type Box = ReturnType<typeof bounds>;
 
@@ -85,6 +87,24 @@ async function documentUrl(act: string): Promise<string | null> {
     withQuery(`${REGISTER}/app-mpzp/wfs`, { service: "WFS", version: "2.0.0", request: "GetFeature", typeNames: "app-mpzp:DokumentFormalny", count: 2, filter }),
   );
   return field(xml, "lacze")?.replace(/^http:/, "https:") ?? null;
+}
+
+const survey = (code: string | undefined) => (["2176", "2177", "2178", "2179"].includes(code ?? "") ? (`EPSG:${code}` as SurveyCrs) : null);
+
+/** The sheets of the plan's official drawing. */
+async function planDrawings(act: string): Promise<PlanDrawing[]> {
+  const ids = [...act.matchAll(/rysunek xlink:href="[^"]*\/RysunekAktuPlanowaniaPrzestrzennego\/([^"]+)"/g)].map((m) => m[1]!).slice(0, MAX_SHEETS);
+  if (!ids.length) return [];
+  const like = ids.map((id) => `<fes:PropertyIsLike wildCard="*" singleChar="?" escapeChar="!"><fes:ValueReference>gml:identifier</fes:ValueReference><fes:Literal>*/${id}</fes:Literal></fes:PropertyIsLike>`);
+  const filter = `<fes:Filter xmlns:fes="http://www.opengis.net/fes/2.0">${like.length > 1 ? `<fes:Or>${like.join("")}</fes:Or>` : like[0]}</fes:Filter>`;
+  const xml = await fetchText(
+    withQuery(`${REGISTER}/app-mpzp/wfs`, { service: "WFS", version: "2.0.0", request: "GetFeature", typeNames: "app-mpzp:RysunekAktuPlanowaniaPrzestrzennego", count: MAX_SHEETS, filter }),
+  );
+  return parseMembers(xml).flatMap((m) => {
+    const url = field(m, "lacze")?.replace(/^http:/, "https:");
+    const crs = survey(/EPSG\/0\/(\d+)/.exec(m)?.[1]);
+    return url && crs ? [{ url, crs }] : [];
+  });
 }
 
 export function heightPoints(polygon: Polygon): Point[] {
@@ -178,10 +198,11 @@ export async function fetchParcel(id: string): Promise<ParcelSources> {
       return Promise.all(
         acts.map(async ({ act, share }) => {
           const inForce = /ProcessStepGeneralValue\/legalForce"/.test(act);
+          const [url, drawings] = inForce ? await Promise.all([documentUrl(act), planDrawings(act).catch(() => undefined)]) : [null, []];
           return {
             id: field(act, "lokalnyId") ?? "", title: field(act, "tytul") ?? "", inForce, share,
             status: /<app-mpzp:status[^>]*xlink:title="([^"]*)"/.exec(act)?.[1] ?? "",
-            documentUrl: inForce ? await documentUrl(act) : null,
+            documentUrl: url, drawings,
           };
         }),
       );

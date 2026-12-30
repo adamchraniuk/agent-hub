@@ -304,3 +304,13 @@ describe("what the brief and the reading of the plan say", () => {
     expect(parking({ ...zoning(), rateUse: "sklep" }, "biuro")).toBe("pass");
   });
 });
+
+test("a plot in several zones of the plan passes no rule of the plan by itself", () => {
+  const card = squareCard();
+  const mixed = { ...card, localPlan: { ...card.localPlan!, zoneShare: 60 } };
+  const plan = (c: ParcelCard) => run(goodElements(), { card: c }).results.filter((r) => r.level === "plan");
+  expect(plan(card).some((r) => r.status === "pass")).toBe(true);
+  expect(plan(mixed).filter((r) => r.status === "pass")).toEqual([]);
+  expect(get(plan(mixed), "zone-use")).toMatchObject({ status: "verify" });
+  expect(get(run(change("house", { height: 99 }), { card: mixed }).results, "plan-height")?.status).toBe("fail");
+});

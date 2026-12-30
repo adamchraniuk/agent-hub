@@ -5,10 +5,12 @@ import { inLanguage } from "language/server";
 import { z } from "zod";
 import { LayoutRefused } from "../agent/layout";
 import { ModelFailure, ModelUnavailable } from "../agent/model";
+import { LineFull } from "../sources/line";
 import { ParcelNotFound } from "../sources/uldk";
 import { auth } from "./access";
 import { Busy } from "./gate";
 import { asPerson } from "./owner";
+import { ProjectChanged } from "./service";
 import { store, TooManyProjects } from "./store";
 
 const MAX_BODY = 20_000;
@@ -72,8 +74,9 @@ function explain(error: unknown): { status: number; shown: string } {
   const status =
     error instanceof BadRequest ? 400
       : error instanceof ParcelNotFound ? 404
+        : error instanceof ProjectChanged ? 412
         : error instanceof LayoutRefused || error instanceof TooManyProjects ? 409
-          : error instanceof Busy ? 429
+          : error instanceof Busy || error instanceof LineFull ? 429
             : error instanceof ModelUnavailable ? 503
               : 502;
   if (status === 502) console.error(error);

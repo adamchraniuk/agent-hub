@@ -13,6 +13,7 @@ import { PARCEL_IN_TEXT } from "../parcelId";
 import type { Project, ProjectPatch } from "../project";
 import { asTask } from "../server/gate";
 import { shownError } from "../server/respond";
+import { type ModelUsage, withUsage } from "../server/usage";
 import { command, generateLayouts, LayoutRefused, loadCard, locate, loadProject, patchProject, readZoning, reviseLayout, suggest } from "../server/service";
 import { loadSkills } from "../skills";
 import { replyLanguage } from "../textLanguage";
@@ -44,7 +45,7 @@ export interface MapData {
   at: Point | null;
   zoom: number;
 }
-export type ChatMessage = UIMessage<never, { status: { text: string }; step: Step; parcel: ParcelCardData; map: MapData; choices: { label: string; send: string }[] }>;
+export type ChatMessage = UIMessage<never, { status: { text: string }; usage: ModelUsage; step: Step; parcel: ParcelCardData; map: MapData; choices: { label: string; send: string }[] }>;
 type Chunk = InferUIMessageChunk<ChatMessage>;
 
 /** The reason was saved in the language of the screen at that time, so another language gets only the fact. */
@@ -58,7 +59,7 @@ export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<
   let doing = say("Pracuję.", "Working.");
   return createUIMessageStream<ChatMessage>({
     onError: shownError,
-    execute: ({ writer }) => withHubSkills(fromHub, () => asTask(async () => {
+    execute: ({ writer }) => withUsage(() => withHubSkills(fromHub, () => asTask(async () => {
       const status = (words: string) => {
         doing = words;
         writer.write({ type: "data-status", data: { text: words }, transient: true });
@@ -147,7 +148,7 @@ export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<
         choose([{ label: say("Ułóż warianty", "Lay out variants"), send: inSpoken(BUTTONS.layout) }]);
         const { origin, unread } = project.zoning!;
         return reply(() => intro() + (origin === "local-plan" ? say("Odczytałem parametry planu. Są w panelu obok, każdy z cytatem.", "I have read the parameters of the plan. They are in the panel beside the chat, each with a quote.")
-          : `${unread ? `${saidUnread(unread)}.` : card.localPlan ? say("Nie odczytałem planu miejscowego, bo publiczne usługi nie podają tu symbolu strefy. Odczytaj go z rysunku planu i wpisz w zakładce „Plan”.", "I have not read the local plan, because public services do not give the zone symbol here. Read it from the drawing of the plan and type it in the “Plan” tab.") : say("Nie znam tu planu miejscowego.", "I know of no local plan here.")} ${card.generalPlan ? say("W panelu są wartości z planu ogólnego.", "The panel shows the values of the general plan.") : say("Limity możesz wpisać sam w zakładce „Plan”.", "You can type the limits yourself in the “Plan” tab.")}`));
+          : `${unread ? `${saidUnread(unread)}.` : card.localPlan ? say("Nie odczytałem planu miejscowego, bo rejestr nie podaje tu symbolu strefy i nie udało się go odczytać z rysunku. Odczytaj go sam z rysunku planu i wpisz w zakładce „Plan”.", "I have not read the local plan, because the register does not give the zone symbol here and it could not be read from the drawing. Read it yourself from the drawing of the plan and type it in the “Plan” tab.") : say("Nie znam tu planu miejscowego.", "I know of no local plan here.")} ${card.generalPlan ? say("W panelu są wartości z planu ogólnego.", "The panel shows the values of the general plan.") : say("Limity możesz wpisać sam w zakładce „Plan”.", "You can type the limits yourself in the “Plan” tab.")}`));
       }
 
       if (read.action === "layout") {
@@ -198,7 +199,7 @@ export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<
           if (zoning?.acceptedBy === "agent") accepted = () => {
             const missing = (Object.keys(PARAMETERS) as ZoningKey[]).filter((key) => zoning.values[key] === null && key !== (use === "service" ? "parkingPerDwelling" : "parkingPer1000")).map((key) => inSpoken(PARAMETERS[key]).split(",")[0]);
             const source = zoning.origin === "local-plan" ? say("Parametry planu przyjąłem sam, bez Twojego sprawdzenia: masz je z cytatami w zakładce „Plan”.", "I accepted the parameters of the plan myself, without your check: they are in the “Plan” tab, with quotes.")
-              : card.localPlan ? say(`Obowiązuje tu plan miejscowy, ale nie odczytałem z niego liczb. ${zoning.unread ? `${saidUnread(zoning.unread)}.` : "Publiczne usługi nie podają symbolu strefy: odczytaj go z rysunku planu i wpisz w zakładce „Plan”."} Układ powstał ${card.generalPlan ? "na wartościach z planu ogólnego" : "bez limitów zabudowy"}.`, `A local plan is in force here, but I have not read its figures. ${zoning.unread ? `${saidUnread(zoning.unread)}.` : "Public services do not give the zone symbol: read it from the drawing of the plan and type it in the “Plan” tab."} The layout was made ${card.generalPlan ? "with the values of the general plan" : "without limits for building"}.`)
+              : card.localPlan ? say(`Obowiązuje tu plan miejscowy, ale nie odczytałem z niego liczb. ${zoning.unread ? `${saidUnread(zoning.unread)}.` : "Symbolu strefy nie ma w rejestrze ani nie udało się go odczytać z rysunku: odczytaj go sam z rysunku planu i wpisz w zakładce „Plan”."} Układ powstał ${card.generalPlan ? "na wartościach z planu ogólnego" : "bez limitów zabudowy"}.`, `A local plan is in force here, but I have not read its figures. ${zoning.unread ? `${saidUnread(zoning.unread)}.` : "The zone symbol is not in the register and could not be read from the drawing: read it yourself from the drawing of the plan and type it in the “Plan” tab."} The layout was made ${card.generalPlan ? "with the values of the general plan" : "without limits for building"}.`)
                 : card.generalPlan ? say("Parametry wziąłem z planu ogólnego i przyjąłem sam, bez Twojego sprawdzenia.", "I took the parameters from the general plan and accepted them myself, without your check.") : say("Nie ma tu danych o limitach zabudowy, więc układ ich nie uwzględnia.", "There is no data about limits for building here, so the layout does not consider them.");
             return ` ${source}${missing.length ? say(` Nie znalazłem w planie: ${missing.join(", ")}.`, ` I did not find in the plan: ${missing.join(", ")}.`) : ""}`;
           };
@@ -224,6 +225,6 @@ export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<
       show();
       const { layout } = project.variants[index]!;
       reply(() => `${isDeepStrictEqual(layout.elements, before.elements) ? say(`Rysunek wariantu „${shownName(layout.name)}” zostaje bez zmian.`, `The drawing of the variant “${shownName(layout.name)}” stays as it was.`) : say(`Zmieniłem wariant „${shownName(layout.name)}”.`, `I have changed the variant “${shownName(layout.name)}”.`)} ${layout.rationale}`);
-    }, (waits) => writer.write({ type: "data-status", data: { text: waits ? say("Czekam na wolny model.", "Waiting for a free model.") : doing }, transient: true }))),
+    }, (waits) => writer.write({ type: "data-status", data: { text: waits ? say("Czekam na wolny model.", "Waiting for a free model.") : doing }, transient: true }))), (data) => writer.write({ type: "data-usage", data, transient: true })),
   });
 }

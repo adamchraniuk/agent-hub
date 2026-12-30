@@ -1,5 +1,7 @@
 import { say } from "language";
 import { checkedByUser } from "../agent/zoning";
+import { allSides, besideSide } from "../garden/dimensions";
+import { sizeText } from "../garden/labels";
 import { plantList, plantsOf } from "../garden/plants";
 import { bounds, dist, type Point, type Ring } from "../geo/polygon";
 import { named } from "../names";
@@ -81,7 +83,12 @@ export function toDxf({ card, project, skill, variant }: { card: ParcelCard; pro
   }
   for (const e of variant.layout.elements) {
     poly(shapeOf(e), LAYER_OF[e.kind], true);
-    label([e.x, e.y], 0.5, `${e.label} ${e.width.toFixed(2)} x ${e.depth.toFixed(2)}`, "LABELS", ((((e.rotation + 90) % 180) + 180) % 180) - 90);
+    label([e.x, e.y], 0.5, e.outline || e.round ? `${e.label} ${sizeText(e)}` : `${e.label} ${e.width.toFixed(2)} x ${e.depth.toFixed(2)}`, "LABELS", ((((e.rotation + 90) % 180) + 180) % 180) - 90);
+  }
+  for (const { segment: [a, b], ring: shape } of skill.rules.use === "garden" ? allSides(card, variant.layout.elements) : []) {
+    if (dist(a, b) < 0.3) continue;
+    const { at: beside, angle } = besideSide([a, b], shape, 0.2);
+    label(beside, 0.2, dist(a, b).toFixed(2), "DIMENSIONS", angle);
   }
   for (const p of variant.layout.elements.flatMap(plantsOf)) {
     put(0, "CIRCLE", 8, "PLANTS");

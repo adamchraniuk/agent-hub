@@ -2,10 +2,11 @@ import { createUIMessageStream, type UIMessageChunk } from "ai";
 import { say } from "language";
 import { z } from "zod";
 import { agentById, statusOf } from "./agents/registry";
-import { type Acting, AGENT_IDS, agentNames, type HubMessage, type RunRecord, type RunStatus, type RunStep, type Skill, type SkillOwner } from "./contract";
+import { type Acting, AGENT_IDS, agentNames, type HubMessage, type ModelUsage, type RunRecord, type RunStatus, type RunStep, type Skill, type SkillOwner } from "./contract";
 import { AgentProblem } from "./http";
 import { type HubTurn, hubTurn } from "./hub";
-import { interruptedText, SHUTDOWN } from "./queue/words";
+import { addUsage } from "./model/usage";
+import { interruptedText, SHUTDOWN, timeUpText } from "./queue/words";
 import type { HubStore } from "./store/db";
 import { MAX_ACTIVE } from "./store/skills";
 import { textOf, threadOf, untilQuestion } from "./stream/thread";
@@ -13,6 +14,7 @@ import { writeStatus, writeText } from "./stream/write";
 
 export const MAX_TEXT = 4000;
 const MAX_RESULT = 600;
+const LIMIT_MS = 20 * 60_000;
 
 export const chatRequest = z.object({
   id: z.string().min(1).max(80),
@@ -42,16 +44,20 @@ export interface TurnInput {
   refusal?: string;
   /** What the hub needs for its own answers. */
   hub?: Partial<Pick<HubTurn, "stop" | "start" | "call">>;
+  /** Longer work is broken off, so that an agent that never ends does not hold a place in the queue. */
+  limitMs?: number;
 }
 
 /** One answer, from the chosen agent to the saved result. It runs in the worker, not in the page's request. */
-export function turnStream({ run, messages, person, refusal, hub }: TurnInput, signal: AbortSignal, store: HubStore): ReadableStream<UIMessageChunk> {
+export function turnStream({ run, messages, person, refusal, hub, limitMs = LIMIT_MS }: TurnInput, stop: AbortSignal, store: HubStore): ReadableStream<UIMessageChunk> {
   const { conversationId, agentId, context = {} } = run;
   const decision = run.route!;
   const saved = messages.find((m) => m.id === run.messageId)!;
   const meta = { ...saved.metadata, agentId, runId: run.id };
   const started = performance.now();
   const steps: RunStep[] = [];
+  let usage: ModelUsage[] = run.usage ?? [];
+  const used = (spent: ModelUsage) => { usage = addUsage(usage, spent); };
   let skills: Skill[] = [];
   let end: { status: RunStatus; error?: string } = { status: "ok" };
   const usable = async (agent: SkillOwner, who: Acting) => {
@@ -63,6 +69,8 @@ export function turnStream({ run, messages, person, refusal, hub }: TurnInput, s
   return createUIMessageStream<HubMessage>({
     originalMessages: [saved],
     async execute({ writer }) {
+      const limit = AbortSignal.timeout(limitMs);
+      const signal = AbortSignal.any([stop, limit]);
       const finish = (status: RunStatus, error?: string) => {
         end = { status, error };
         writer.write({ type: "finish" });
@@ -89,7 +97,7 @@ export function turnStream({ run, messages, person, refusal, hub }: TurnInput, s
           const question = untilQuestion(messages, saved.id);
           const mine = asked ? [...question.slice(0, -1), { ...question.at(-1)!, parts: [{ type: "text" as const, text: asked }] }] : question;
           skills = await usable("hub", who);
-          await hubTurn({ run, who, skills, messages: mine, store, writer, signal, step: (step) => void steps.push(step), stop: async () => false, start: async () => {}, ...hub });
+          await hubTurn({ run, who, skills, messages: mine, store, writer, signal, step: (step) => void steps.push(step), used, stop: async () => false, start: async () => {}, ...hub });
         } else {
           writeStatus(writer, `${agentNames(say)[agentId]}: ${say("agent pracuje.", "the agent is working.")}`);
           const agent = agentById(agentId);
@@ -100,24 +108,25 @@ export function turnStream({ run, messages, person, refusal, hub }: TurnInput, s
             if (!accepts) skills = [];
           }
           const thread = threadOf(messages, agentId, saved.id);
-          await agent.run({ conversationId, thread, text: textOf(thread.findLast((m) => m.role === "user")), context, skills, who, writer, signal, step: (step) => void steps.push(step) });
+          await agent.run({ conversationId, thread, text: textOf(thread.findLast((m) => m.role === "user")), context, skills, who, writer, signal, used, step: (step) => void steps.push(step) });
         }
         finish("ok");
       } catch (error) {
-        if (signal.aborted && signal.reason !== SHUTDOWN) {
+        if (stop.aborted && stop.reason !== SHUTDOWN) {
           writer.write({ type: "message-metadata", messageMetadata: { ...meta, stopped: true } });
           return finish("aborted");
         }
-        const lost = signal.aborted;
-        if (!lost && !(error instanceof AgentProblem)) console.error("Turn failed:", error instanceof z.ZodError ? "unexpected data" : error);
-        const shown = lost ? interruptedText(!!run.decides) : error instanceof AgentProblem ? error.message : say("Coś poszło nie tak w hubie. Spróbuj ponownie.", "Something went wrong in the hub. Try again.");
+        const lost = stop.aborted;
+        const late = !lost && limit.aborted;
+        if (!lost && !late && !(error instanceof AgentProblem)) console.error("Turn failed:", error instanceof z.ZodError ? "unexpected data" : error);
+        const shown = lost ? interruptedText(!!run.decides) : late ? timeUpText(Math.ceil(limitMs / 60_000), !!run.decides) : error instanceof AgentProblem ? error.message : say("Coś poszło nie tak w hubie. Spróbuj ponownie.", "Something went wrong in the hub. Try again.");
         writer.write({ type: "data-problem", data: { text: shown } });
         finish(lost ? "interrupted" : "error", shown);
       }
     },
     async onEnd({ responseMessage }) {
       await store.finish({
-        ...run, ...end, status: end.status === "ok" && waits(responseMessage) ? "waiting" : end.status, steps, ...(skills.length && { skills: skills.map(({ id, version, name }) => ({ id, version, name })) }), ms: Math.round(performance.now() - started) + decision.ms,
+        ...run, ...end, status: end.status === "ok" && waits(responseMessage) ? "waiting" : end.status, steps, ...(usage.length && { usage }), ...(skills.length && { skills: skills.map(({ id, version, name }) => ({ id, version, name })) }), ms: Math.round(performance.now() - started) + decision.ms,
         result: textOf(responseMessage).slice(0, MAX_RESULT) || undefined, ref: agentRef(responseMessage),
       }, responseMessage);
     },

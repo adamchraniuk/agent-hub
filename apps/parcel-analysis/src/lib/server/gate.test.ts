@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 import { inLanguage } from "language/server";
 import type { ModelCall } from "../agent/model";
 import * as sources from "../sources/pictures";
-import { asTask, Busy, inTurn, shared } from "./gate";
+import { asExport, asTask, Busy, inTurn, shared } from "./gate";
 import { asPerson } from "./owner";
 import { NAMES_OF_ALL, NAMES_OF_ONE, plantPictures } from "./pictures";
 
@@ -171,4 +171,15 @@ test("names of plants that nobody asks about any more are not looked for", async
   } finally {
     find.mockRestore();
   }
+});
+
+test("files to download take no place of the people who work with the agent", async () => {
+  process.env.MAX_PEOPLE = "1";
+  const { until, open } = held();
+  const file = asPerson("ola", () => asExport(() => until));
+  expect(await asPerson("jan", () => asTask(async () => "done"))).toBe("done");
+  const task = asPerson("jan", () => asTask(() => until));
+  expect(await asPerson("eva", () => asExport(async () => "file"))).toBe("file");
+  open();
+  await Promise.all([file, task]);
 });

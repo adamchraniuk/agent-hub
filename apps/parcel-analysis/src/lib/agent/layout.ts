@@ -164,13 +164,13 @@ export async function runLayout(
   };
   const edits = change?.edits ?? [];
   const byHand = edits.length
-    ? `\n\nThe user changed this by hand on the drawing, and the current layout already has it:\n<edits>\n${describeEdits(edits)}\n</edits>\nKeep these decisions: a changed element stays where the user put it, with its id (move it at most ${NUDGE} m, only to fix a rule or line it up), and a removed one does not come back. Fit the design around them: bring drives and paths to the new place, reshape beds and planting there, and give the place that became empty a purpose, so that nothing looks cut off or left over.`
+    ? `\n\nThe user changed this by hand on the drawing, and the current layout already has it:\n<edits>\n${describeEdits(edits)}\n</edits>\nKeep these decisions: a changed element stays where the user put it, with its id (move it at most ${NUDGE} m, only to fix a rule or line it up), an added one stays with its plants, and a removed one does not come back. Fit the design around them: bring drives and paths to the new place, reshape beds and planting there, and give the place that became empty a purpose, so that nothing looks cut off or left over.`
     : "";
   const words = change?.request ? `\n\nThe user asks for a change:\n<request>${change.request}</request>` : "";
   let prompt = change
     ? `${task}\n\nThe current layout:\n${written(change.layout)}${byHand}${words}${byHand && words ? "\nWhere the request and the changes by hand disagree, the request wins." : ""}\nReturn the whole layout with this change. Keep the rest as it is unless the change or a rule forces you to move it.`
     : task;
-  const removed = new Set(edits.filter((e) => !e.after).map((e) => e.before.kind));
+  const removed = new Set(edits.flatMap((e) => (e.before && !e.after ? [e.before.kind] : [])));
   // The user may remove a required element. The panel reports it, but the agent must not spend attempts on bringing it back.
   const asked = { ...skill.rules, rules: skill.rules.rules.flatMap((r): Skill["rules"]["rules"] => {
     if (r.type !== "required") return [r];

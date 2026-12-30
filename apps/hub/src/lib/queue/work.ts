@@ -3,8 +3,9 @@ import { DelayedError, UnrecoverableError, Worker } from "bullmq";
 import { say } from "language";
 import { inLanguage } from "language/server";
 import { actingFor } from "../access";
-import type { Matter, RunRecord } from "../contract";
+import type { Matter, ModelUsage, RunRecord } from "../contract";
 import type { ModelCall } from "../model/resolve";
+import { addUsage } from "../model/usage";
 import { route } from "../router";
 import type { HubStore } from "../store/db";
 import { untilQuestion } from "../stream/thread";
@@ -21,7 +22,7 @@ const cardFirst = () => say("Ten agent czeka na Twoją decyzję na karcie powyż
 const status = (text: string) => ({ type: "data-status", data: { text }, transient: true }) as UIMessageChunk;
 
 /** Does the tasks. Only one worker may run at a time: at the start it closes everything that an earlier one left behind. */
-export async function startWorker(store: HubStore, { concurrency = 2, desk = 2, choose = route, person = actingFor, hubCall, tidyMs = TIDY_MS }: { concurrency?: number; desk?: number; tidyMs?: number; person?: typeof actingFor; hubCall?: ModelCall; choose?: (...args: Parameters<typeof route>) => Promise<Matter[]> } = {}) {
+export async function startWorker(store: HubStore, { concurrency = 2, desk = 2, choose = route, person = actingFor, hubCall, limitMs, tidyMs = TIDY_MS }: { concurrency?: number; limitMs?: number; desk?: number; tidyMs?: number; person?: typeof actingFor; hubCall?: ModelCall; choose?: (...args: Parameters<typeof route>) => Promise<Matter[]> } = {}) {
   const redis = connect({ patient: true });
   const listener = connect({ patient: true, listens: true });
   const tasks = new Tasks(store, redis);
@@ -49,9 +50,10 @@ export async function startWorker(store: HubStore, { concurrency = 2, desk = 2, 
   /** Finds out whose the message is. Other matters of the same message become tasks of their own. */
   async function assign(run: RunRecord, signal: AbortSignal): Promise<RunRecord> {
     await log.append(run.id, status(say("Wybieram agenta.", "Choosing an agent.")));
-    const [first, ...others] = await choose(untilQuestion((await store.messages(run.conversationId)) ?? [], run.messageId!), run.context ?? {}, signal);
+    let usage: ModelUsage[] = [];
+    const [first, ...others] = await choose(untilQuestion((await store.messages(run.conversationId)) ?? [], run.messageId!), run.context ?? {}, signal, undefined, (spent) => { usage = addUsage(usage, spent); });
     signal.throwIfAborted();
-    const mine: RunRecord = { ...run, status: "running", ...taken(first!) };
+    const mine: RunRecord = { ...run, status: "running", ...taken(first!), ...(usage.length && { usage }) };
     await store.saveRun(mine);
     const saved = await store.message(run.conversationId, run.messageId!);
     if (saved) await store.saveMessage(run.conversationId, { ...saved, metadata: { agentId: mine.agentId, runId: run.id, ...(first!.text && { asked: first!.text }) } });
@@ -86,7 +88,7 @@ export async function startWorker(store: HubStore, { concurrency = 2, desk = 2, 
     if (entry === "park") return log.append(mine.id, status(say("Czeka, aż ten agent skończy poprzednią sprawę.", "Waits until this agent finishes the previous matter.")));
     const messages = await store.messages(mine.conversationId);
     if (!messages) return;
-    const chunks = turnStream({ run: mine, messages, person, refusal: entry === "card" ? cardFirst() : undefined, hub: { stop: (id) => tasks.stop(id), start: (work) => add(mine, work.map(({ agentId, send }) => ({ route: { decision: "handoff", agentId, by: "model", reason: say("Zlecone przez hub.", "Given by the hub."), ms: 0 }, text: send }))), ...(hubCall && { call: hubCall }) } }, signal, store) as unknown as AsyncIterable<UIMessageChunk>;
+    const chunks = turnStream({ run: mine, messages, person, limitMs, refusal: entry === "card" ? cardFirst() : undefined, hub: { stop: (id) => tasks.stop(id), start: (work) => add(mine, work.map(({ agentId, send }) => ({ route: { decision: "handoff", agentId, by: "model", reason: say("Zlecone przez hub.", "Given by the hub."), ms: 0 }, text: send }))), ...(hubCall && { call: hubCall }) } }, signal, store) as unknown as AsyncIterable<UIMessageChunk>;
     for await (const chunk of chunks) await log.append(mine.id, chunk);
     await log.end(mine.id);
   }
