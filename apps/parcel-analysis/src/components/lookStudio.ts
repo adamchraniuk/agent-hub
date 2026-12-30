@@ -74,8 +74,22 @@ export class LookStudio {
     const ratio = Math.min(2, window.devicePixelRatio);
     const [width, height] = [Math.round(canvas.clientWidth * ratio), Math.round(canvas.clientHeight * ratio)];
     if (!width || !height) return;
-    const { species: s, state, years, turn = 0.4 } = shot;
     this.drawn.set(canvas, shot);
+    this.render(shot, width, height);
+    Object.assign(canvas, { width, height });
+    canvas.getContext("2d")!.drawImage(this.renderer.domElement, 0, 0);
+    canvas.dataset.painted = `${shot.state} ${shot.years}`;
+  }
+
+  /** A picture of its own size, for a place that is not on the page. */
+  picture(shot: Shot, width: number, height: number): HTMLCanvasElement {
+    this.render(shot, width, height);
+    const canvas = Object.assign(document.createElement("canvas"), { width, height });
+    canvas.getContext("2d")!.drawImage(this.renderer.domElement, 0, 0);
+    return canvas;
+  }
+
+  private render({ species: s, state, years, turn = 0.4 }: Shot, width: number, height: number) {
     const standing = JSON.stringify([s.form, s.spread, s.height, s.evergreen, s.bloom, s.leaf, s.autumn, s.look, state, years]);
     if (standing !== this.standing) {
       this.plant.geometry.dispose();
@@ -88,9 +102,6 @@ export class LookStudio {
     const { domElement } = this.renderer;
     if (domElement.width !== width || domElement.height !== height) this.renderer.setSize(width, height, false);
     this.renderer.render(this.scene, this.camera);
-    Object.assign(canvas, { width, height });
-    canvas.getContext("2d")!.drawImage(domElement, 0, 0);
-    canvas.dataset.painted = `${state} ${years}`;
   }
 
   /** The frame fits the grown plant at every age, so a young one looks small. */

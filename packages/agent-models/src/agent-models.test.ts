@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { MockLanguageModelV4 } from "ai/test";
 import { z } from "zod";
 import { passedEnv } from "./claudeCode";
-import { claudeCodeModel, modelCall, ModelFailure, ModelUnavailable, ProviderFailure, PROVIDERS, resolveModel, type RunClaude } from "./index";
+import { claudeCodeModel, modelCall, ModelFailure, ModelUnavailable, ProviderFailure, PROVIDERS, resolveImageModel, resolveModel, type RunClaude, takesSeveralPictures } from "./index";
 
 const schema = z.object({ area: z.number() });
 const usage = { input_tokens: 2, output_tokens: 5, cache_creation_input_tokens: 10, cache_read_input_tokens: 3 };
@@ -82,4 +82,11 @@ test("an API error is a provider failure, and its details stay in the cause", as
   expect(error).toBeInstanceOf(ProviderFailure);
   expect((error as Error).message).not.toContain("sk-123");
   expect(((error as Error).cause as Error).message).toContain("sk-123");
+});
+
+test("several pictures go only to an image model that is known to take them", async () => {
+  const env = { GOOGLE_GENERATIVE_AI_API_KEY: "x", OPENAI_API_KEY: "x" };
+  const takes = async (spec: string) => takesSeveralPictures(resolveImageModel(spec, { env }));
+  for (const spec of ["google:gemini-3-pro-image-preview", "openai:gpt-image-2"]) expect([spec, await takes(spec)]).toEqual([spec, true]);
+  for (const spec of ["openai:dall-e-2", "openai:dall-e-3", "google:some-new-model"]) expect([spec, await takes(spec)]).toEqual([spec, false]);
 });

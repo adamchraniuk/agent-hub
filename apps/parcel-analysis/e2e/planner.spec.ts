@@ -104,7 +104,8 @@ test.describe(() => {
     await canvas.screenshot({ path: "test-results/16-above.png" });
     await page.getByRole("button", { name: "Pokaż jak na zdjęciu", expanded: false }).last().click();
     const panel = page.getByTestId("photo-panel");
-    await panel.getByRole("button", { name: "Zrób obraz z tego widoku" }).click();
+    const [sent] = await Promise.all([page.waitForRequest("**/api/garden-picture"), panel.getByRole("button", { name: "Zrób obraz z tego widoku" }).click()]);
+    expect(sent.postDataJSON()).toMatchObject({ view: expect.stringMatching(/^data:image\/jpeg/), board: { image: expect.stringMatching(/^data:image\/jpeg/), photos: [] } });
     await expect(panel.getByRole("img", { name: "Ogród jak na zdjęciu" })).toBeVisible();
     const [view] = await Promise.all([page.waitForEvent("download"), panel.getByRole("button", { name: "Pobierz widok" }).click()]);
     expect(view.suggestedFilename()).toBe("widok-ogrodu.jpg");

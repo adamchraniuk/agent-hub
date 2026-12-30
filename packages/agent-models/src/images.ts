@@ -20,3 +20,8 @@ export function resolveImageModel(spec: string | undefined, { env, variable = "I
   if (!apiKey) throw new ModelUnavailable(say.noKey(key));
   return create(match[2]!, apiKey);
 }
+
+/** Whether several input pictures may go to the model. The library knows only whether a model takes any, and the old DALL-E edits exactly one. */
+export async function takesSeveralPictures(model: ImageModel): Promise<boolean> {
+  return typeof model !== "string" && "supportsFileInputs" in model && (await model.supportsFileInputs) === true && !model.modelId.startsWith("dall-e");
+}
