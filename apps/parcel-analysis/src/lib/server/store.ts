@@ -10,6 +10,7 @@ import { FIRST_CARE } from "./starterCare";
 import { FIRST_LOOKS } from "./starterLooks";
 import { SHRUB_LOOKS } from "./starterShrubLooks";
 import { STARTER_SPECIES } from "./starterSpecies";
+import { TREE_LOOKS } from "./starterTreeLooks";
 
 export class TooManyProjects extends Error {}
 const mostProjects = () => Number(/^[1-9]\d{0,5}$/.exec(process.env.MAX_PROJECTS?.trim() ?? "")?.[0] ?? 100);
@@ -37,6 +38,7 @@ export const MIGRATIONS = [
   FIRST_LOOKS,
   FIRST_CARE,
   SHRUB_LOOKS,
+  TREE_LOOKS,
 ];
 export const openParcelDatabase = (url?: string) => openDatabase({ schema: "parcel", migrations: MIGRATIONS, url });
 

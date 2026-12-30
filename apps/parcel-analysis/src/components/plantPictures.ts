@@ -71,6 +71,51 @@ function line(g: G, width: number, colour: string, path: () => void) {
 }
 const BOTH = [-1, 1] as const;
 
+/** A leaf cut into pointed or blunt lobes, which spread from the end of its stalk. */
+function lobed(g: G, x: number, y: number, turn: number, size: number, lobes: number, pointed: boolean, light: number) {
+  g.save();
+  g.translate(x, y);
+  g.rotate(turn);
+  const tips = Array.from({ length: lobes }, (_, i) => { const k = i - (lobes - 1) / 2; return { a: k * (pointed ? 0.62 : 0.72), long: size * (1 - Math.abs(k) * (pointed ? 0.14 : 0.2)) }; });
+  g.fillStyle = grey(light);
+  for (const { a, long } of tips) {
+    const wide = pointed ? size * 0.17 : size * 0.3;
+    const at = (far: number, aside: number): Point => [Math.cos(a) * far - Math.sin(a) * aside, Math.sin(a) * far + Math.cos(a) * aside];
+    g.beginPath();
+    g.moveTo(0, 0);
+    if (pointed) { g.quadraticCurveTo(...at(long * 0.55, wide * 1.5), ...at(long, 0)); g.quadraticCurveTo(...at(long * 0.55, -wide * 1.5), 0, 0); }
+    else for (const p of [at(long * 0.55, wide * 0.7), at(long * 0.86, wide * 0.75), at(long, 0), at(long * 0.86, -wide * 0.75), at(long * 0.55, -wide * 0.7)]) g.lineTo(...p);
+    g.fill();
+  }
+  for (const { a, long } of tips) line(g, Math.max(1.5, size * 0.025), "rgba(255,255,235,.45)", () => { g.moveTo(0, 0); g.lineTo(Math.cos(a) * long * 0.85, Math.sin(a) * long * 0.85); });
+  g.restore();
+}
+
+/** Twigs that spread from the bottom of the picture, with a place on both sides of each for a leaf. */
+function branched(g: G, r: Random, twigs: number, places: number, wide: number, draw: (x: number, y: number, turn: number) => void) {
+  for (let s = 0; s < twigs; s++) {
+    const k = twigs > 1 ? (s / (twigs - 1)) * 2 - 1 : 0;
+    const a = -Math.PI / 2 + k * wide;
+    const length = 400 - Math.abs(k) * 90 + r() * 40;
+    const along = (t: number): Point => [256 + Math.cos(a) * length * t, 500 + Math.sin(a) * length * t];
+    line(g, 5, grey(115), () => { g.moveTo(256, 508); g.lineTo(...along(1)); });
+    for (let i = 0; i < places; i++) for (const q of BOTH) draw(...along(0.3 + (0.68 * i) / places + r() * 0.04), a + q * (0.7 + r() * 0.5));
+    draw(...along(0.96), a);
+  }
+}
+
+function blossoms(g: G, r: Random, count: number, size: number, narrow: number) {
+  for (let i = 0; i < count; i++) {
+    const k = Math.sqrt((count - i - 0.5) / count) * 200;
+    const [x, y, turn, light] = [256 + Math.cos(i * 2.39996) * k * (0.85 + r() * 0.3), 256 + Math.sin(i * 2.39996) * k * (0.85 + r() * 0.3), r() * TURN, 212 + r() * 43];
+    for (let q = 0; q < 5; q++) leaf(g, x, y, turn + (q * TURN) / 5, size, size * narrow, grey(light - (q % 2) * 14), "rgba(120,90,100,.18)", 0.6);
+    g.fillStyle = "rgb(214,196,120)";
+    g.beginPath();
+    g.arc(x, y, size * 0.17, 0, TURN);
+    g.fill();
+  }
+}
+
 /** One leaf from its edge, given as part of the length and of half the width. */
 function cutLeaf(g: G, x: number, y: number, turn: number, length: number, width: number, edge: Point[], fill: string, veins: (at: (k: number, w: number) => Point) => void) {
   g.save();
@@ -158,16 +203,17 @@ const DRAW: Record<Picture, (g: G, r: Random) => void> = {
     g.fillRect(0, 0, SIZE, SIZE);
   },
   birch(g, r) {
-    for (let s = 0; s < 5; s++) {
-      let [x, y, a] = [256 + (s - 2) * 42, 6 + Math.abs(s - 2) * r() * 60, Math.PI / 2 + (s - 2) * 0.34];
-      const steps = 8 + r() * 10;
-      for (let i = 0; i < steps; i++) {
+    for (let s = 0; s < 8; s++) {
+      const k = (s - 3.5) / 3.5;
+      let [x, y, a] = [256 + k * 34, 4 + Math.abs(k) * 20, Math.PI / 2 - k * 1.15];
+      const steps = 13 + r() * 16;
+      for (let i = 0; i < steps && y < 480; i++) {
         const [x0, y0] = [x, y];
-        x += Math.cos(a) * 25;
-        y += Math.sin(a) * 25;
-        a += (Math.PI / 2 - a) * 0.12;
+        x += Math.cos(a) * 17;
+        y += Math.sin(a) * 17;
+        a += (Math.PI / 2 - a) * 0.13 + (r() - 0.5) * 0.12;
         line(g, 3, "#6b5548", () => { g.moveTo(x0, y0); g.lineTo(x, y); });
-        for (const q of BOTH) if (r() > 0.3) leaf(g, x, y, a + q * (0.7 + r() * 0.5), 44 + r() * 14, 38, grey(170 + r() * 85), "rgba(90,90,60,.4)", 0.2);
+        for (const q of BOTH) if (r() > 0.45) leaf(g, x, y, a + q * (0.5 + r() * 0.8), 27 + r() * 13, 25, grey(160 + r() * 95), "rgba(90,90,60,.4)", 0.2);
       }
     }
   },
@@ -324,6 +370,69 @@ const DRAW: Record<Picture, (g: G, r: Random) => void> = {
     g.beginPath();
     g.arc(256, 256, 46, 0, TURN);
     g.fill();
+  },
+  "maple-leaves"(g, r) { branched(g, r, 5, 3, 1.05, (x, y, a) => lobed(g, x, y, a, 66 + r() * 22, 5, false, 150 + r() * 105)); },
+  "palm-leaves"(g, r) { branched(g, r, 5, 3, 1.1, (x, y, a) => lobed(g, x, y, a, 84 + r() * 26, 7, true, 150 + r() * 105)); },
+  "pleated-leaves"(g, r) {
+    branched(g, r, 4, 4, 0.95, (x, y, a) => {
+      const [length, width] = [84 + r() * 16, 52];
+      leaf(g, x, y, a, length, width, grey(165 + r() * 80), "rgba(255,255,235,.7)", 0.3);
+      g.save();
+      g.translate(x, y);
+      g.rotate(a);
+      for (let i = 1; i < 7; i++) for (const q of BOTH) line(g, 2.5, "rgba(20,40,15,.3)", () => { g.moveTo(length * (i / 8), 0); g.lineTo(length * (i / 8 + 0.14), q * width * 0.34 * Math.sin((Math.PI * (i + 1)) / 8.5)); });
+      g.restore();
+    });
+  },
+  blossom(g, r) { blossoms(g, r, 24, 44, 0.95); },
+  "starry-blossom"(g, r) { blossoms(g, r, 24, 56, 0.42); },
+  "small-leaves"(g, r) { branched(g, r, 7, 6, 1.15, (x, y, a) => leaf(g, x, y, a, 50 + r() * 10, 36, grey(150 + r() * 105), "rgba(255,255,255,.35)", 0.35)); },
+  "dense-leaves"(g, r) {
+    g.fillStyle = grey(70);
+    g.fillRect(0, 0, SIZE, SIZE);
+    for (let i = 0; i < 1500; i++) leaf(g, r() * SIZE, r() * SIZE, -Math.PI / 2 + (r() - 0.5) * 2.6, 28 + r() * 10, 20, grey(85 + (i / 1500) * 90 + r() * 75), "rgba(255,255,255,.2)");
+  },
+  "scale-spray"(g, r) {
+    const spray = (x: number, y: number, a: number, length: number, width: number, deep: number) => {
+      const steps = Math.ceil(length / 15);
+      for (let i = 0; i < steps; i++) {
+        const t = i / steps;
+        const [px, py] = [x + Math.cos(a) * length * t, y + Math.sin(a) * length * t];
+        if (deep) for (const q of BOTH) if (i > 1 && i % 4 === (q > 0 ? 0 : 2)) spray(px, py, a + q * 0.66, length * 0.5 * (1 - t * 0.72), width * 0.72, deep - 1);
+        leaf(g, px, py, a, 27, width * (1.25 - t * 0.5), grey(145 + t * 60 + r() * 50), "rgba(20,45,20,.35)", 0.5);
+      }
+    };
+    for (const k of [-1, 1, 0]) spray(256 + k * 12, 505, -Math.PI / 2 + k * 0.5, 440 - Math.abs(k) * 70, 15, 2);
+  },
+  "needle-spray"(g, r) {
+    const shoot = (x: number, y: number, a: number, length: number) => {
+      line(g, 7, grey(125), () => { g.moveTo(x, y); g.lineTo(x + Math.cos(a) * length, y + Math.sin(a) * length); });
+      for (let i = 0; i < length / 9; i++) for (const q of BOTH) {
+        const t = (i * 9) / length;
+        leaf(g, x + Math.cos(a) * length * t, y + Math.sin(a) * length * t, a + q * (1.12 - t * 0.35), 62 * (1 - t * 0.45), 11, grey(140 + r() * 115), "rgba(255,255,255,.25)", 0.4);
+      }
+    };
+    for (const q of BOTH) for (const [t, long] of [[0.12, 250], [0.42, 180]] as const) shoot(256, 505 - 470 * t, -Math.PI / 2 + q * 0.68, long);
+    shoot(256, 508, -Math.PI / 2, 470);
+  },
+  needles(g, r) {
+    line(g, 13, "#8a735c", () => { g.moveTo(256, 512); g.lineTo(256, 170); });
+    for (let i = 0; i < 150; i++) {
+      const t = i / 150;
+      const a = -Math.PI / 2 + (r() - 0.5) * (2.5 - t * 1.1);
+      const [x, y, long] = [256 + (r() - 0.5) * 12, 490 - t * 330, 165 + r() * 55];
+      line(g, 6.5, grey(120 + t * 50 + r() * 85), () => { g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * long * 0.6, y + Math.sin(a) * long * 0.6, x + Math.cos(a) * long, y + Math.sin(a) * long - 14); });
+    }
+  },
+  "oval-leaves"(g, r) {
+    branched(g, r, 3, 3, 0.75, (x, y, a) => {
+      leaf(g, x, y, a, 128 + r() * 16, 92, grey(150 + r() * 85), "rgba(255,255,220,.95)", 0.3);
+      g.save();
+      g.translate(x, y);
+      g.rotate(a);
+      for (let i = 1; i < 5; i++) for (const q of BOTH) line(g, 2.5, "rgba(255,255,220,.6)", () => { g.moveTo(22 * i, 0); g.lineTo(22 * i + 20, q * 24); });
+      g.restore();
+    });
   },
   "toothed-sprig"(g, r) {
     shoots(g, r, 2, (x, y, turn, light, size) => cutLeaf(g, x, y, turn, 165 * size, 96 * size, SAW, grey(light), (at) => {

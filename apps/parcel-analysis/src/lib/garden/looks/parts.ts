@@ -14,6 +14,9 @@ export interface Drawn {
   flower: Colour;
   autumn: boolean;
   bare: boolean;
+  winter: boolean;
+  /** Stands alone as a tree. A species of trees may also grow in a hedge. */
+  tree: boolean;
   /** Dead leaves of a grass that stand through the winter. */
   dry: boolean;
   /** Bare wood with its first small leaves. */

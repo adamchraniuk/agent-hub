@@ -2,6 +2,7 @@ import { bright, dir, GOLDEN, mix, tone, TURN, UP, v, WHITE } from "./mesh";
 import { type Drawn, filling, onDome, outward, some, spread, steep, stems, treeFrame, TWIG, twigs, upAlong } from "./parts";
 import type { SettingsOf, ShapeId } from "./settings";
 import { SHRUBS } from "./shrubs";
+import { TREE_BUILDERS } from "./trees";
 
 export type Builders = { [I in ShapeId]: (d: Drawn, settings: SettingsOf<I>) => void };
 
@@ -201,4 +202,6 @@ export const BUILDERS: Builders = {
       mesh.card(e.at.clone().add(aside).add(v(0, 0.3, 0)), dir(random() * TURN, 0), v(0, -1, 0), long * 0.62, long, "birch", bright(d.leaf, 1.25 * (0.82 + random() * 0.36)), { bend: 0.12, hang: true });
     }
   },
+
+  ...TREE_BUILDERS,
 };
