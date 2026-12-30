@@ -4,7 +4,7 @@ The Invoices of an accounting Office in one list, whichever Source they came fro
 
 **Everything is made up:** companies, people, addresses, amounts. Tax numbers start with 00, as in Northdesk. There is no connection to KSeF or to any other real service: what the screen calls KSeF is a simulation inside this app, and it says so.
 
-It is the first part of an agent that is being built. It does not answer questions yet and is not in the hub's chat.
+A person can also ask about the Invoices: in the hub's chat, with this screen beside it, or in the field at the bottom of the screen. The agent only answers. It cannot approve, reject, correct, send or delete anything.
 
 ![What needs attention, and an Invoice open at the place where its VAT is wrong](docs/screen.png)
 
@@ -20,7 +20,7 @@ bun run --cwd ../auth admin you@example.com   # once: the first account
 bun run dev                                   # http://127.0.0.1:3060
 ```
 
-No model is needed. Settings are in `.env.example`; none has to be set.
+Only the questions need a model (`MODEL`, `claude-code:haiku` when it is not set). With an empty `MODEL` the chat says what it needs and the rest works. Settings are in `.env.example`; none has to be set.
 
 ```sh
 bun run test                   # the API over HTTP, with a real Postgres
@@ -34,14 +34,17 @@ bun run build && bun run e2e   # the screen in Chromium; first: bunx playwright 
 flowchart LR
   Browser --> Web[web: Next.js, 3060]
   Hub -. frame .-> Web
+  Hub -- questions --> Web
   Web -- /api/* --> API[api: NestJS, 3070]
   API -- Invoices, originals, import jobs --> DB[(Postgres, schema invoices)]
+  API -- question, then facts --> Model[language model]
   API -- who is it? --> Auth[(auth, 3050)]
   API -- accepted orders, as the admin who asks --> Northdesk[Northdesk, 3006]
 ```
 
 - **`api`** owns the data and all rules. **`web`** only shows them and passes `/api/*` on under its own address. `shared` has the types of both.
 - **Both listen only on 127.0.0.1**, and the API takes a browser's request only from the screen.
+- **After signing in** the Office of a guest moves to the account, with its imports and decisions. An account that has an Office keeps its own.
 - **Login:** a page of its own needs an account. In the hub's frame (`?embed=1`) a guest is enough. Only the hub may show the frame.
 - **Every row belongs to a person.** Data of somebody else looks like something that does not exist.
 - **Money is in whole grosze**, in the database and in the API. Only the price of one unit may have a part of a grosz, as in the price of energy. Only the screen turns it into złoty.
@@ -49,6 +52,7 @@ flowchart LR
 
 | Address | What it does |
 |---|---|
+| `GET /api/agent`, `POST /api/agent/chat` | the agent, in the [protocol of the hub](../hub/docs/protocol.md). Its own screen uses the same one |
 | `GET /api/office` | the Companies, and the months that have Invoices; the first visit makes the Office |
 | `GET /api/invoices?company=&month=&state=&source=` | the list from the newest, with sums of sales and of costs; rejected Invoices and those out of scope are not in the sums. Each says which kinds of Findings it has open |
 | `GET /api/invoices/:id` | one Invoice with its sides, lines and Findings |
@@ -64,6 +68,32 @@ flowchart LR
 | `POST /api/imports/file?name=` | adds one file, which is the body of the request |
 | `GET /api/imports` | the imports with their state, from the newest, and the Sources from which this person may import |
 | `POST /api/imports/:id/retry`, `DELETE /api/imports/:id` | tries a failed import again, or removes it |
+
+## The agent
+
+```mermaid
+flowchart LR
+  Question -- model --> Filter[fixed form: what, Company, month, grouping]
+  Filter -- code --> Facts[facts, card, view]
+  Facts -- model --> Words
+  Words --> Check{every number in the facts?}
+  Check -- yes --> Answer
+  Check -- no --> Plain[the facts in the words of code]
+```
+
+- **The model never sees the data as a whole and has no tools.** It turns a message into a form with a fixed set of values (`api/src/agent/question.ts`), and every field is only a filter. Then it gets the facts that code found and puts them into words (`write.ts`).
+- **Every number is compared with the facts** (`guard.ts`): an amount has to be an amount there, a date a date, a count a count, also when it is written as a word. Percentages, rounding and sums of the model's own are refused. So are links, claims that something was done, and tax advice. A refused answer is replaced by the one from code, and the run shows that step.
+- **It reads and does nothing else.** `answers.ts` gets the data and no way to change it. A request to approve, correct, send or delete ends with a fixed answer and the Invoices in the panel, and so does a question for tax advice, without the Invoices.
+- **Text in an Invoice, a skill or a message is data.** A skill changes only how the answer is written.
+- **The card names the Invoices** behind the answer, and each opens in the panel. It also has `view`, from which the screen sets its filters.
+- **The next question goes on from the last one**, because the card comes back with it.
+- **At most two model calls run at once** (`MAX_MODEL_CALLS`), and one person has at most two answers at a time.
+
+A new ability is a word in `WANTED` with its meaning for the model, and an entry in `ANSWERS`.
+
+## Categories of costs
+
+Each cost Invoice has one category, on the list and in the answers: rent, energy, internet and phone, fuel, software, waste, goods and materials, equipment, services or other. A simple rule decides (`api/src/invoices/category.ts`), not a model: it takes the line with the largest net amount and looks for known words in its name. An Invoice is never split, so the categories add up to the costs. Nobody can change a category yet, and it has no effect on tax.
 
 ## Findings and decisions
 
@@ -120,7 +150,7 @@ Marked as out of scope: a currency other than PLN, `RodzajFaktury` other than `V
 
 ## Demo data
 
-It is in `api/src/office/demo.ts`: what each Company sells and buys every month. Dates are counted from the day on which the Office is made or restored, in Polish time: the current month and four before it, and nothing from the future. A restore on the same day gives exactly the same data. On another day the dates and numbers of Invoices move, and the ids stay, so links keep working.
+It is in `api/src/office/demo.ts`: what each Company sells and buys every month. Dates are counted from the day on which the Office is made or restored, in Polish time: the current month and four before it, and nothing from the future. A restore on the same day gives exactly the same data. On another day the dates and numbers of Invoices move, and the ids stay, so links keep working, also after the Office has moved from a guest to an account.
 
 Costs whose date had passed on that day are paid, and most Invoices are clean. On any day of a month there is one of each Finding, all in the previous month:
 

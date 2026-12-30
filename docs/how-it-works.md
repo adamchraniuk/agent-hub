@@ -29,7 +29,7 @@ docker compose exec agent-hub bun run --cwd apps/auth admin you@example.com   # 
 - Only this computer can open them, because `compose.yaml` gives the ports only to `127.0.0.1`. Do not remove that part: inside the container the apps check only the `Host` header, which stops web pages but not a program that writes its own. Such a program in the same Docker network can reach them, so do not add other containers to it besides the database.
 - Postgres has a container of its own. All apps run in one, because the browser and the apps must know each other by one address, `127.0.0.1`.
 - Accounts, conversations, projects, orders and invoices are kept in the volume `agent-hub_database`, the keys and the queue in `agent-hub_data`. `docker compose down` keeps them, `docker compose down -v` deletes them. Data made without Docker, in the `.local` folders, is not copied, and neither is data from versions up to 29 December 2026, which used SQLite.
-- Without `MODEL` the system starts too. Keywords choose the agent, and pc-builder and the plot agent give prepared demo answers. Northdesk and the translations need a model, the invoices do not.
+- Without `MODEL` the system starts too. Keywords choose the agent, and pc-builder and the plot agent give prepared demo answers. Northdesk and the translations need a model. The invoices need one only to answer questions.
 - `docker compose logs -f` shows what each part does.
 
 **It is a local tool.** The hub answers only at `127.0.0.1`. The router uses the Claude Code login on this computer (`claude-code:haiku`), which counts towards your subscription and is only for your own local work. An API key works too, for example `ROUTER_MODEL=anthropic:<model>`; the setting comes from [agent-models](../packages/agent-models), shared by every app here. Northdesk takes only its queue for model calls and has a model setting of its own. `ROUTER_MODEL=rules` needs no model. `HUB_MODEL` can give the hub's own answers to another model.
@@ -44,7 +44,7 @@ One login works in the whole system. [apps/auth](../apps/auth) keeps the account
 | Own skills | | yes | yes |
 | Shared skills, runs, graphs, marks, agents, accounts | | | yes |
 
-A visitor is a guest at once, without signing in. After signing in, the guest's conversations and artifacts go to the account. Conversations and skills from before the accounts go to the first admin who signs in.
+A visitor is a guest at once, without signing in. After signing in, the guest's conversations and artifacts go to the account, and so does the office with the invoices, unless the account has one. Conversations and skills from before the accounts go to the first admin who signs in.
 
 ```mermaid
 flowchart LR
@@ -58,7 +58,7 @@ flowchart LR
 
 The agents' own pages and the Chrome extension work for accounts. Guests reach the agents only through the hub. Northdesk's back office is for admins.
 
-The [invoice assistant](../apps/invoice-assistant) is not in the chat yet, so for now only accounts reach it, on its own page. Its screen (3060) passes every request on to its API (3070), so the browser and the hub know one address. An admin can import the sales invoices of accepted orders from Northdesk: the API asks Northdesk (3006, `NORTHDESK_URL`) with the session of that admin. Its imports wait in Postgres and not in Redis, because it also has to work without the hub ([ADR 0001](adr/0001-invoice-imports-wait-in-postgres.md)).
+The [invoice assistant](../apps/invoice-assistant) answers in the chat, and its own screen stands beside it in a frame, as the plot editor does. The screen shows the company and month that the answer is about. On a page of its own it needs an account and has a field to ask. Its screen (3060) passes every request on to its API (3070), so the browser and the hub know one address. An admin can import the sales invoices of accepted orders from Northdesk: the API asks Northdesk (3006, `NORTHDESK_URL`) with the session of that admin. Its imports wait in Postgres and not in Redis, because it also has to work without the hub ([ADR 0001](adr/0001-invoice-imports-wait-in-postgres.md)).
 
 ## How a task goes
 
@@ -85,11 +85,12 @@ flowchart LR
 - **The hub as an agent:** ask what it offers, who takes a matter, what is going on or what was done, or tell it to stop a task. The model reads only facts from the program, points to tasks by number, and code does the stopping. It decides by itself: what the user wants done goes to the agents at once. Only an order still needs a click on its card.
 - **Chat:** the chosen agent and the reason are above each answer. A wrong choice can be handed over to another agent.
 - **Plots:** the panel next to the chat is the agent's own editor in a frame. It waits while the agent works on the plot. It also opens on the whole screen, with a field for changes that go straight to this agent.
+- **Invoices:** the panel shows the agent's own list, set to the company and month of the last answer. A click on an invoice in the answer opens it there. The agent only answers, and the person approves or rejects in the panel.
 - **Graphs:** each agent sends a graph of how it is built, and every real run can be replayed on it.
 - **Artifacts:** the page keeps computer builds and texts with all their versions, each with its date and conversation. A change adds a version, and the same result again adds nothing. "Continue" opens the conversation of a version, or a new one when it was deleted, and gives the agent that version. A plot has one artifact with the times of its changes in the chat, and it always opens the current project, which stays with the plot agent. A person can search, rename and delete their artifacts, and nobody else sees them, not even an admin.
 - **Skills:** instructions that a user writes once on the "Skills" page and gives to chosen agents. They work in that user's conversations, or in everyone's when an admin shares them. The hub sends them with each task. A saved version never changes: an edit, also going back to an old text, adds a new one. Every run keeps the versions that its agent got, so each version shows how many answers it gave and how many of them were bad.
 - **Marks:** a bad answer goes with a short reason to a list on the "Evaluations" page, and one click makes a test case of it in `apps/hub/.local/cases`. In `apps/hub`, `bun run eval` runs the cases about a wrong choice of agent, `bun run eval:hub` the ones about the hub's own answers; the others belong to the tests of the agent.
-- **Phone:** the list of conversations and the plot open over the chat.
+- **Phone:** the list of conversations and the panel open over the chat.
 
 ## Languages
 

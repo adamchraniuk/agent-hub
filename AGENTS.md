@@ -2,7 +2,7 @@
 
 Instructions for an AI agent that was told "run this for me". Do the steps in order and check each one. Rules for changing the code are in [CLAUDE.md](CLAUDE.md).
 
-The result: a chat with four AI agents at http://127.0.0.1:3040, only on this computer.
+The result: a chat with five AI agents at http://127.0.0.1:3040, only on this computer.
 
 ## Before you start
 
@@ -44,7 +44,7 @@ Then ask the person to open `.env` in their editor and fill in the secret:
 | a Google, OpenAI or xAI key | `google:<model>`, `openai:<model>`, `xai:<model>` | `GOOGLE_GENERATIVE_AI_API_KEY`, `OPENAI_API_KEY`, `XAI_API_KEY` |
 | nothing, only wants to look | empty | none |
 
-Without a model the pages work, the PC builder and the plot agent give prepared demo answers, and office supplies and translations do not work. The invoices need no model.
+Without a model the pages work, the PC builder and the plot agent give prepared demo answers, and office supplies and translations do not work. The invoices work without one too: the list, the import, the checks and the approval. Only questions about them need a model.
 
 Check that the secret is there without showing it: `grep -cE '^(CLAUDE_CODE_OAUTH_TOKEN|[A-Z_]*API_KEY)=.+' .env` must print 1 or more, unless `MODEL` is empty.
 
@@ -88,8 +88,8 @@ In a few sentences, in their language:
 
 - the address, http://127.0.0.1:3040, and which model answers;
 - the command from step 5, if they have no account yet;
-- one message to try for each agent: "Do you have A4 printer paper?", "Build me an office PC for up to 5000 PLN", "Show me the plot 206101_1.0002.506/19", "Correct: Yesterday I goed to the shop";
-- the invoice assistant, not yet a part of the chat, is a page of its own for people with an account: http://127.0.0.1:3060. All its data is made up;
+- one message to try for each agent: "Do you have A4 printer paper?", "Build me an office PC for up to 5000 PLN", "Show me the plot 206101_1.0002.506/19", "Correct: Yesterday I goed to the shop", "What is missing for Kwarcowa Piekarnia last month?";
+- the invoice assistant answers in the chat, and also has a page of its own for people with an account: http://127.0.0.1:3060. All its data is made up;
 - how to stop it: `docker compose down`. The data stays, and `docker compose up -d` starts it again. Without Docker it is Ctrl+C in the terminal where it runs.
 
 ## When something is wrong

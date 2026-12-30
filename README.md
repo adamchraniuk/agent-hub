@@ -1,6 +1,6 @@
 # Agent Hub
 
-One chat, four AI agents. You write what you need, and the hub finds the right agent, shows its work step by step and keeps the history.
+One chat, five AI agents. You write what you need, and the hub finds the right agent, shows its work step by step and keeps the history.
 
 ![A house laid out on a real plot and an order for office supplies, in one conversation](apps/hub/docs/chat.png)
 
@@ -12,10 +12,9 @@ One chat, four AI agents. You write what you need, and the hub finds the right a
 | [Office supplies](apps/northdesk-sales-assistant) | Answers a wholesaler's customers about products, stock and prices, and takes orders. An order goes out only after a click. |
 | [PC builder](apps/pc-builder) | Chooses parts for a computer within your budget. Code checks that they fit together. |
 | [Translation and correction](apps/writing-assistant) | Translates between Polish and English and corrects texts, also in a Chrome extension. |
+| [Invoices](apps/invoice-assistant) | Answers an accountant's questions about the invoices of several made-up companies: what is missing or wrong, costs and sales. Code finds and counts, and only a person approves. |
 
 Each agent is an app of its own and works without the hub.
-
-A fifth one is being built: the [invoice assistant](apps/invoice-assistant), an accounting office on made-up data. For now it is a page of its own with a list of invoices, checks that show what needs attention, approval, and their import from XML files, a simulated KSeF or accepted orders of Northdesk, not yet a part of the chat.
 
 ## How it works
 
@@ -26,17 +25,15 @@ flowchart LR
   Hub --> Queue[(Redis queue)]
   Queue --> Worker
   Worker -- which agent? --> Router
-  Worker --> Agents[Four agents]
+  Worker --> Agents[Five agents]
   Agents -- steps, cards, text --> Worker
-  Agents -- plots, orders --> DB
+  Agents -- plots, orders, invoices --> DB
   Worker -- answers, artifacts --> DB
   Worker -- live progress --> You
-  You -- list of invoices --> Invoices[Invoice assistant]
-  Invoices --> DB
-  Invoices -- accepted orders of Northdesk --> Agents
+  You -- plot editor and invoices, beside the chat --> Agents
 ```
 
-- **The model decides, code checks.** Prices, stock, building rules and sums are calculated in code, not by the model.
+- **The model decides, code checks.** Prices, stock, building rules and sums are calculated in code, not by the model. A number about invoices that code did not count never reaches you.
 - **Work goes on without you.** Close the page and come back: the answer is there. Two matters in one message go to two agents at once.
 - **Results stay.** Computer builds and texts are kept as artifacts with every version, and you can go on from any of them. A plot opens with its current project.
 - **One database.** Accounts, conversations, artifacts, tasks, plots, orders and invoices are in one Postgres.

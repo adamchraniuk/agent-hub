@@ -27,7 +27,7 @@ Parts of the stream:
 |---|---|
 | `data-status` | what is going on now |
 | `data-step` | a finished step and its way through the graph |
-| `data-pcBuilds`, `data-parcel`, `data-text` | a card |
+| `data-pcBuilds`, `data-parcel`, `data-text`, `data-invoices` | a card |
 | `data-map` | asks the hub to show the map of plots |
 | `data-artifact` | `{ kind, key?, name }`: a card of this answer is an Artifact, see below |
 | `data-choices` | buttons |
@@ -35,6 +35,21 @@ Parts of the stream:
 | text | the answer |
 
 A hub from before 30 December 2026 refuses `data-usage` and `data-artifact` and marks the answer as failed, so update the hub first or together with the agents.
+
+## A screen beside the chat
+
+An agent may have a screen of its own, which the hub shows in a frame beside the chat or on the whole screen: the plot editor for `data-parcel` and `data-map`, and the list of invoices for `data-invoices`. The panel follows the last such card, and a click on an older card brings that one back.
+
+Both sides use `postMessage`, and each takes messages only from the other's origin (`src/components/AgentFrame.tsx`):
+
+| Message | Meaning |
+|---|---|
+| `{ type: "ready" }` to the hub | the screen has loaded |
+| `{ type: "host", busy, version }` from the hub | the agent works; another `version` means that it has answered, so the screen loads its data again |
+| `showing: { key, view }` in the same message | what the screen should show, only for invoices: `view` has `company`, `month`, `state` and `invoice`. Another `key` shows it again |
+| `{ type: "open", parcel, variant }`, `{ type: "pick", parcel }` to the hub | only for plots: the chosen layout, or a plot picked on the map |
+
+The page of the hub may frame only the addresses in `src/proxy.ts`.
 
 ## Artifacts
 

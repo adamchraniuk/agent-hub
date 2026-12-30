@@ -45,8 +45,8 @@ export function Ask({ onOpen, onView }: { onOpen: Open; onView: (view: View) => 
     onView(answer.card.view);
   }
 
-  const links = [...(last?.card?.rows ?? []).flatMap(({ invoice, title, tag }) => (invoice ? [{ invoice, name: tag ? `${tag}: ${title}` : title }] : [])), ...(last?.card?.basis ?? []).map(({ invoice, number }) => ({ invoice, name: number }))]
-    .filter(({ invoice }, at, all) => all.findIndex((one) => one.invoice === invoice) === at);
+  const { basis = [], rows = [] } = last?.card ?? {};
+  const links = basis.length ? basis.map(({ invoice, number }) => ({ invoice, name: number })) : rows.flatMap(({ invoice, title, tag }) => (invoice ? [{ invoice, name: tag ? `${tag}: ${title}` : title }] : []));
   return (
     <section className="ask" aria-label={say("Zapytaj agenta", "Ask the agent")}>
       {last && shown && (
@@ -58,7 +58,7 @@ export function Ask({ onOpen, onView }: { onOpen: Open; onView: (view: View) => 
           </div>
           {last.problem && <p role="alert" className="problem">{last.problem}</p>}
           {links.length > 0 && (
-            <p className="links">{say("Otwórz fakturę", "Open an invoice")}: {links.slice(0, MAX_LINKS).map(({ invoice, name }) => <button key={invoice} type="button" className="small" lang="pl" onClick={() => onOpen(invoice)}>{name}</button>)}</p>
+            <p className="links">{say("Otwórz fakturę", "Open an invoice")}: {links.slice(0, MAX_LINKS).map(({ invoice, name }) => <button key={`${invoice} ${name}`} type="button" className="small" lang="pl" onClick={() => onOpen(invoice)}>{name}</button>)}</p>
           )}
         </div>
       )}
