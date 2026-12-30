@@ -112,6 +112,23 @@ test("a new species comes to the palette, and hiding it takes it from the hand o
   } finally { await putBack("", latin); }
 });
 
+test("an admin chooses the kind of leaves from a list, and the preview and the saved species follow", async ({ page }) => {
+  try {
+    await openSpecies(page, "Pięciornik krzewiasty");
+    const plant = preview(page).getByRole("img");
+    await expect(plant).toHaveAttribute("data-painted", "bloom 20");
+    const before = await plant.screenshot();
+    const leaves = page.getByLabel("Kształt liści");
+    await expect(leaves).toHaveValue("fingers");
+    await leaves.selectOption({ label: "Jak u róży" });
+    await expect.poll(async () => (await plant.screenshot()).equals(before)).toBe(false);
+    await page.getByRole("button", { name: "Zapisz" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Zapisano." })).toBeVisible();
+    await openSpecies(page, "Pięciornik krzewiasty");
+    await expect(leaves).toHaveValue("rose");
+  } finally { await putBack("cinquefoil"); }
+});
+
 test("of two admins the second hears about the newer version and decides what to do with it", async ({ page, browser }) => {
   try {
     const other = await (await browser.newContext({ storageState: ADMIN_STATES[1] })).newPage();

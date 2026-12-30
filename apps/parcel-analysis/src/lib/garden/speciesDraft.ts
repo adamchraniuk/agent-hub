@@ -118,7 +118,7 @@ export function problemsOf(d: SpeciesDraft): Record<string, string> {
   add("look", !shape && say("Wybierz kształt.", "Choose a Shape."));
   if (shape) for (const [key, setting] of Object.entries<Setting>(shape.settings)) {
     const value = d.look!.settings[key];
-    add(`look.${key}`, value !== undefined && !allows(setting, value) && (setting.kind === "number" ? say(`Wartość od ${setting.min} do ${setting.max}${setting.step === 1 ? ", bez ułamków" : ""}.`, `A value from ${setting.min} to ${setting.max}${setting.step === 1 ? ", without fractions" : ""}.`) : notColour()));
+    add(`look.${key}`, value !== undefined && !allows(setting, value) && (setting.kind === "number" ? say(`Wartość od ${setting.min} do ${setting.max}${setting.step === 1 ? ", bez ułamków" : ""}.`, `A value from ${setting.min} to ${setting.max}${setting.step === 1 ? ", without fractions" : ""}.`) : setting.kind === "choice" ? say("Wybierz jedną z możliwości.", "Choose one of the options.") : notColour()));
   }
 
   const { care } = d;
