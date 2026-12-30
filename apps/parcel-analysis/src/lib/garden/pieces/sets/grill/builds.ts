@@ -548,7 +548,7 @@ export const BUILDS = {
       logs(k, [0, 0, 0], [bw * 0.6, 0.32, bd - 0.3]);
     } else {
       const beam = paint.roughWood("#a57f58");
-      for (let i = 0; i < 4; i++) for (const e of [-1, 1]) { const y = i * 0.19; if (i % 2) k.beam([-bw / 2, y + 0.095, e * (bd / 2 - 0.09)], [bw / 2, y + 0.095, e * (bd / 2 - 0.09)], [0.17, 0.185], beam); else k.beam([e * (bw / 2 - 0.09), y + 0.095, -bd / 2], [e * (bw / 2 - 0.09), y + 0.095, bd / 2], [0.17, 0.185], beam); }
+      for (let i = 0; i < 4; i++) for (const e of [-1, 1]) { const y = i * 0.19 - 0.003; if (i % 2) k.beam([-bw / 2, y + 0.095, e * (bd / 2 - 0.09)], [bw / 2, y + 0.095, e * (bd / 2 - 0.09)], [0.17, 0.185], beam); else k.beam([e * (bw / 2 - 0.09), y + 0.095, -bd / 2], [e * (bw / 2 - 0.09), y + 0.095, bd / 2], [0.17, 0.185], beam); }
       logs(k, [0, 0, 0], [bw - 0.42, 0.3, bd - 0.1]);
     }
     k.box([0, t, 0], [w, 0.07, d], paint.concrete("#aaa69d"));
