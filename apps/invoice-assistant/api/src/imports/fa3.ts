@@ -77,6 +77,9 @@ function line(row: Element): Line {
   return { name: text(row, "P_7"), quantity: Number(quantity), unit: maybe(row, "P_8A") ?? "", unitPrice: price(text(row, "P_9A"), "P_9A"), vatRate, net, vat, gross: net + vat };
 }
 
+/** KSeF allows 10,000. The list and the Findings read the lines of a whole Office each time. */
+const MAX_LINES = 500;
+
 function scopeOf(body: Element, currency: string, rows: Element[]): OutOfScope[] {
   const kind = text(body, "RodzajFaktury");
   const found = [...(currency === "PLN" ? [] : ["currency" as const]), ...(Object.hasOwn(KINDS, kind) ? KINDS[kind]! : wrong("RodzajFaktury"))];
@@ -84,6 +87,7 @@ function scopeOf(body: Element, currency: string, rows: Element[]): OutOfScope[]
   // Lines of the other kinds may lack anything, so they are looked at only in a plain Invoice.
   if (found.length) return found;
   if (!rows.length) refuse("Faktura nie ma pozycji.", "The invoice has no lines.");
+  if (rows.length > MAX_LINES) refuse(`Faktura ma ${rows.length} pozycji. Najwięcej może być ${MAX_LINES}.`, `The invoice has ${rows.length} lines. There can be at most ${MAX_LINES}.`);
   const rates = rows.map((row) => text(row, "P_12"));
   if (!rates.every((rate) => Object.hasOwn(RATES, rate) || OTHER_RATES.includes(rate))) wrong("P_12");
   if (rates.some((rate) => OTHER_RATES.includes(rate))) found.push("rate");

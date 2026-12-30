@@ -5,6 +5,7 @@ import { say } from "language";
 import { bareTaxId, isPolishTaxId } from "../../../shared/taxId.ts";
 import { type Company, type Direction, type Joined, MAX_COMPANIES, type Source as SourceName } from "../../../shared/types.ts";
 import { DATABASE } from "../core/tokens.ts";
+import { shareWith } from "../invoices/save.ts";
 import { plain, sidesOf } from "../invoices/sides.ts";
 import { bringIn, newSide } from "./bringIn.ts";
 import { ImportsService } from "./imports.service.ts";
@@ -40,7 +41,10 @@ export class CompaniesService {
         throw new ConflictException(say(`Biuro może mieć najwyżej ${MAX_COMPANIES} firm. Przywrócenie danych usuwa dodane.`, `An office can have at most ${MAX_COMPANIES} companies. Restoring the data removes the added ones.`));
       }
       const company = known ?? { id: randomUUID(), name, taxId, address };
-      if (!known) await on.run("INSERT INTO companies (id, owner, position, name, tax_id, address) SELECT $2, $1, max(position) + 1, $3, $4, $5 FROM companies WHERE owner = $1", [owner, company.id, company.name, company.taxId, company.address]);
+      if (!known) {
+        await on.run("INSERT INTO companies (id, owner, position, name, tax_id, address) SELECT $2, $1, max(position) + 1, $3, $4, $5 FROM companies WHERE owner = $1", [owner, company.id, company.name, company.taxId, company.address]);
+        await shareWith(on, owner, company);
+      }
 
       const waiting = await on.all<{ id: string; source: SourceName; read: ReadInvoice }>("SELECT id, source, read FROM imports WHERE owner = $1 AND state = 'no_company' ORDER BY position", [owner]);
       const came = [];

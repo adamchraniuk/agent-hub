@@ -159,6 +159,10 @@ const MIGRATIONS = [
   -- The text as the agent wrote it, without the words of a person, which are found by comparing. Unknown for the messages from before.
   ALTER TABLE messages ADD COLUMN drafted TEXT;
   `,
+  `
+  -- Apart from the Office, which a person may restore whenever they like.
+  CREATE TABLE model_reads (owner TEXT PRIMARY KEY, day DATE NOT NULL, reads INTEGER NOT NULL);
+  `,
 ];
 
 export const openInvoicesDatabase = (url?: string): Database => openDatabase({ schema: "invoices", migrations: MIGRATIONS, url });

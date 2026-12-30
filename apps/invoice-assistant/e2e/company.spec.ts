@@ -48,6 +48,9 @@ test.describe(() => {
     await view.getByRole("button", { name: "Wróć do listy" }).click();
     await page.getByLabel("Firma").selectOption("Pracownia Cicha Sowa");
     await expect(page.getByTestId("count")).toHaveText("2");
+    await page.getByRole("button", { name: "Zaznacz do zatwierdzenia: 1" }).click();
+    await expect(page.getByRole("checkbox", { name: /TD\/2026\/12\/41/ })).not.toBeChecked();
+    await page.getByRole("button", { name: "Odznacz" }).click();
 
     await page.getByRole("button", { name: "Przywróć dane" }).click();
     const question = page.getByRole("dialog", { name: "Przywrócić dane przykładowe?" });

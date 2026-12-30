@@ -21,11 +21,18 @@ export interface Times {
 export const TIMES = Symbol("TIMES");
 
 const TRIES = 3;
+/** Of one person in one day. Removing an import or restoring the data does not give them back. */
+export const MODEL_READS = 100;
 /** Reading at the same time in one program. What a model reads takes long, so it does not stand in the way of the rest. */
 const AT_ONCE = { quick: 4, model: 3 };
 const FOR_MODEL = "(type = 'application/pdf' OR type LIKE 'image/%')";
 const MS = "* INTERVAL '1 millisecond'";
 const GAVE_UP: Both = { pl: "Nie udało się odczytać tego dokumentu, mimo trzech prób.", en: "This document could not be read, in spite of three tries." };
+
+const READ_ENOUGH: Both = {
+  pl: `Dzisiaj model przeczytał już ${MODEL_READS} Twoich dokumentów, więcej się nie da. Plik czeka: spróbuj ponownie jutro.`,
+  en: `The model has already read ${MODEL_READS} of your documents today, and that is the most. The file waits: try again tomorrow.`,
+};
 
 type Job = Original & { id: string; source: SourceName; tries: number; turn: string };
 
@@ -65,7 +72,7 @@ export class ImportWorker implements OnApplicationBootstrap, OnModuleDestroy {
       let job: Job | undefined;
       try {
         job = await this.take(forModel);
-        if (job) await this.work(job);
+        if (job) await this.work(job, forModel);
         this.troubled = false;
       } catch (error) {
         if (!this.troubled) console.error("Imports:", error);
@@ -84,19 +91,32 @@ export class ImportWorker implements OnApplicationBootstrap, OnModuleDestroy {
     });
   }
 
+  /** Counts the reading too. */
+  private async mayRead({ id }: Job) {
+    const counted = await this.db.one<{ reads: number }>(
+      `INSERT INTO model_reads (owner, day, reads) SELECT owner, (now() AT TIME ZONE 'Europe/Warsaw')::date, 1 FROM imports WHERE id = $1
+       ON CONFLICT (owner) DO UPDATE SET day = excluded.day, reads = CASE WHEN model_reads.day = excluded.day THEN model_reads.reads + 1 ELSE 1 END RETURNING reads`,
+      [id],
+    );
+    return !counted || counted.reads <= MODEL_READS;
+  }
+
+  /** Whoever has the fewest files being read goes first, so nobody waits for all the files of another person. */
   private take(forModel: boolean) {
     return this.db.one<Job>(
       `UPDATE imports SET state = 'reading', tries = tries + 1, turn = $1, free_at = now() + $2 ${MS}
-       WHERE id = (SELECT id FROM imports WHERE state IN ('waiting', 'reading') AND free_at <= now() AND ${FOR_MODEL} = $3 ORDER BY position LIMIT 1 FOR UPDATE SKIP LOCKED)
+       WHERE id = (SELECT id FROM imports WHERE state IN ('waiting', 'reading') AND free_at <= now() AND ${FOR_MODEL} = $3
+         ORDER BY (SELECT count(*) FROM imports AS busy WHERE busy.owner = imports.owner AND busy.state = 'reading' AND busy.free_at > now()), position LIMIT 1 FOR UPDATE SKIP LOCKED)
        RETURNING id, source, key, name, type, content, tries, turn`,
       [randomUUID(), this.times.hold, forModel],
     );
   }
 
-  private async work(job: Job) {
+  private async work(job: Job, forModel: boolean) {
     const holding = setInterval(() => void this.db.run(`UPDATE imports SET free_at = now() + $3 ${MS} WHERE id = $1 AND turn = $2 AND state = 'reading'`, [job.id, job.turn, this.times.hold]).catch(() => {}), this.times.hold / 3);
     try {
       if (job.tries > TRIES) throw new Refused(GAVE_UP);
+      if (forModel && !(await this.mayRead(job))) throw new Held(READ_ENOUGH);
       const source = this.sources[job.source];
       if (!source) throw new Error(`No Source ${job.source}`);
       await this.finish(job, await Promise.race([source.read(job, this.stopping.signal), this.stopped]));

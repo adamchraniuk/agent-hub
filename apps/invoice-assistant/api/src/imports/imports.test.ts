@@ -223,3 +223,28 @@ test("an Office has a limit of imports, and restoring the data clears them", asy
   await lena.ask("office/restore", "POST");
   expect(await everything(lena)).toEqual(before);
 });
+
+test("an e-invoice with more than 500 lines is refused, and one with 500 comes in", async () => {
+  const iga = person("iga");
+  const row = /<FaWiersz>[\s\S]*?<\/FaWiersz>/.exec(bakery)![0];
+  const others = bakery.match(/<FaWiersz>/g)!.length;
+  const withLines = (number: string, many: number) => bakery.replace("OR/2026/12/308", number).replace(row, row.repeat(many - others + 1));
+  await iga.add("500.xml", withLines("L/500", 500));
+  await iga.add("501.xml", withLines("L/501", 501));
+  const files = await iga.settled();
+  expect(files.find(({ name }) => name === "500.xml")).toMatchObject({ state: "done" });
+  expect(files.find(({ name }) => name === "501.xml")).toMatchObject({ state: "failed", error: "Faktura ma 501 pozycji. Najwięcej może być 500." });
+});
+
+test("the same number with other spaces in a second file gives a duplicate, which stops the approval", async () => {
+  const nina = person("nina");
+  await nina.add("a.xml", bakery);
+  await nina.add("b.xml", bakery.replace("OR/2026/12/308", "OR / 2026/12/308"));
+  await nina.settled();
+  const both = (await nina.list()).invoices.filter(({ number }) => number.startsWith("OR"));
+  expect(both.map(({ attention }) => attention)).toEqual([["duplicate", "unpaid"], ["duplicate", "unpaid"]]);
+  const [, decided] = await nina.send<{ changed: string[] }>("invoices/decide", { ids: both.map(({ id }) => id), state: "approved" });
+  expect(decided.changed).toEqual([]);
+  await nina.send("invoices/decide", { ids: [both[1]!.id], state: "rejected" });
+  expect((await nina.list()).invoices.find(({ id }) => id === both[0]!.id)!.attention).toEqual(["unpaid"]);
+});

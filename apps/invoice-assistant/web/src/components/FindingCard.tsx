@@ -81,7 +81,7 @@ function Values({ finding }: { finding: Finding }) {
     case "duplicate":
       return (
         <>
-          <p>{say("Ta sama faktura przyszła z więcej niż jednego źródła. Odrzuć zbędną.", "The same invoice came from more than one source. Reject the spare one.")}</p>
+          <p>{say("Ta sama faktura jest w biurze więcej niż raz. Odrzuć zbędną.", "The same invoice is in the office more than once. Reject the spare one.")}</p>
           <dl className="values">{finding.copies.map(({ invoiceId, source, gross, currency }) => <div key={invoiceId}><dt>{sourceName(say)[source]}</dt><dd>{format.money(gross, currency)}</dd></div>)}</dl>
         </>
       );

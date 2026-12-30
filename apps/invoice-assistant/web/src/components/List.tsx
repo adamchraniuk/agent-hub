@@ -6,7 +6,8 @@ import { WaitingNote } from "./WaitingNote";
 import { categoryName, directionName, findingName, formats, numberName, outOfScopeName, sourceName, stateName } from "./words";
 
 const DIRECTIONS: Direction[] = ["sales", "cost"];
-const isClean = ({ state, attention, outOfScope, unsure }: InvoiceSummary) => state === "to_check" && !unsure.length && !outOfScope.length && !attention.some((kind) => STOPS_APPROVAL.includes(kind));
+/** What a model read has to be seen by a person first, so it is marked one by one. */
+const isClean = ({ state, attention, outOfScope, unsure, byModel, corrected }: InvoiceSummary) => state === "to_check" && (!byModel || corrected) && !unsure.length && !outOfScope.length && !attention.some((kind) => STOPS_APPROVAL.includes(kind));
 
 interface Props extends InvoiceList {
   companies: Company[];

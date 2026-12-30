@@ -189,7 +189,7 @@ Each cost Invoice has one category, on the list and in the answers: rent, energy
 
 | Finding | When |
 |---|---|
-| Duplicate | the same seller and number came to one Company from two Sources |
+| Duplicate | one Company has the same seller and number more than once: from two Sources, or from two files with other spaces in the number |
 | Sums disagree | net or VAT differs from the lines by more than one grosz for each line, or net and VAT together are not the gross amount, or the VAT stated on a line differs by more than one grosz from its net amount and rate |
 | Wrong tax number | ten digits with a wrong check digit, or another count of digits; numbers with letters and missing ones are not checked |
 | Missing invoice | a supplier sent a cost Invoice in each of three months in a row, and none in the next one; only Invoices with a read date count, and nothing is said while one without a date may be the missing one |
@@ -218,17 +218,18 @@ flowchart LR
 
 - **A Source has two steps** (`api/src/imports/source.ts`). `collect` works while the person waits and gives the original documents. `read` works later in a job and turns one document into the common Invoice format. A new Source is an adapter, its name in `shared/types.ts` and `shared/words.ts`, an entry in `imports.module.ts`, an address in `imports.controller.ts` and a way to start it in the import dialog. The jobs, the checks and the list stay as they are.
 - **Jobs wait in Postgres** ([ADR 0001](../../docs/adr/0001-invoice-imports-wait-in-postgres.md)), in one row with the original. Every program with the API takes them, and never two the same one. A program that works on a job keeps renewing its hold; when it dies, another one takes the job after a minute. A guest may sign in while a file is read: the result goes to the account that has the job by then.
+- **A model reads at most 100 documents a day for one person**, also after they remove imports or restore the data. The rest are held until they try again the next day. Whoever has the fewest files being read goes first.
 - **Three tries** for a failure that may pass. A document that is wrong itself fails at once, because another try would end the same way. The person sees why and can start it again.
 - **Held.** A PDF or a picture without a model, or with one that does not answer, waits and says why. That uses up no try, and the person starts it again.
 - **Repeating is harmless.** The same document from the same Source is taken once. A file with an Invoice that a file already brought (the same seller and number) adds nothing, and is refused when its date or amounts differ, unless the earlier one is rejected. The same Invoice from two Sources is there twice.
 - **An Invoice between two Companies of the Office** is added to both: a sale of one and a cost of the other. An Invoice of nobody in the Office waits, see below.
-- **A new Company** (`api/src/imports/companies.service.ts`). When no side of an Invoice is a Company of the Office, the import stops in a state of its own and keeps what was read. A person picks one of the sides, corrects its name and tax number, and the Invoice comes in without a second reading, together with the other imports that wait for the same Company.
+- **A new Company** (`api/src/imports/companies.service.ts`). When no side of an Invoice is a Company of the Office, the import stops in a state of its own and keeps what was read. A person picks one of the sides, corrects its name and tax number, and the Invoice comes in without a second reading, together with the other imports that wait for the same Company. The Invoices that the Office already has with it as the other side come to it too, to be checked.
   - **Only a click on the screen makes a Company**, never the agent and never words in a file.
   - **The tax number must have a right check digit.** One that is wrong or was not read has to be corrected first. A side without a Polish tax number in the document cannot be added. A number that the Office already has leads to that Company, and no second one is made.
   - **Other documents with the same mistake** come in too when both the wrong number and the name are the same. Each keeps the number that stands in it, with its Finding, because the person corrected only the one that they saw.
   - **For values that a model read, the correction also goes into the Invoice.** What an e-invoice says stays, so a wrong number in it gives a Finding.
   - **Names are different from each other**, because a question to the agent names a Company. An Office holds at most 20.
-- **Limits:** 1 MB for an XML file, as in KSeF, 8 MB for a PDF or a picture, 10 pages, and 200 imports or 200 MB in an Office. A file is known by its content, not by its name. XML with a `DOCTYPE` is refused, so entities are never read.
+- **Limits:** 1 MB and 500 lines for an XML file, 8 MB for a PDF or a picture, 10 pages, and 200 imports or 200 MB in an Office. A file is known by its content, not by its name. XML with a `DOCTYPE` is refused, so entities are never read.
 
 - **Northdesk** (`api/src/imports/northdesk.ts`) is asked over HTTP with the session of the person who imports, and never through its tables. Orders hold what other people typed, so only an admin gets them; everybody else has the prepared Invoices of Northdesk in the demo data. Northdesk gives its orders in pages of 50, and three of them are read, because an Office holds at most 200 imports. When Northdesk does not answer or answers something else, also for one page, nothing is added. A living Invoice has six letters and digits at the end of its number, a prepared one has two digits, so they never meet. The day of sale is the day on which the order was accepted. `NORTHDESK_URL` says where Northdesk is.
 
@@ -245,6 +246,8 @@ flowchart LR
 ```
 
 - **The model reads and code decides** (`api/src/documents`). The model gets no tools and fills in a form. Code turns its texts into amounts and dates, finds the Company and counts the Findings, as for any other Invoice.
+- **Marking all to approve leaves out what a model read** and nobody corrected. A person marks those one by one.
+- **An amount with three decimals is not read**, because "10.000" may be ten zlotys or ten thousand.
 - **What the model did not find stays empty** and is named on the screen. Such an Invoice cannot be approved until a person fills it in. So is a date that is there but cannot be read, and a tax number with letters that are not the code of a country.
 - **A date that the document does not give is not a date that was not read.** Without a date of sale the date of issue stands in for it, and without a payment date there is none. The Invoice, the correction form and the agent say so, the cell of the CSV is empty, and approval is not stopped. In FA(3) a missing `P_6` means by definition that the sale was on the date of issue, so nothing is said there.
 - **Text in a file is data.** It goes to the model between marks that nobody can know in advance, and the instructions never hold any of it. Whatever the answer says, it can only be a value of an Invoice that waits for a person.

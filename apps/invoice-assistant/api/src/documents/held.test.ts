@@ -1,6 +1,8 @@
 import { expect, spyOn, test } from "bun:test";
 import { type ModelCall, ModelFailure, ProviderFailure } from "agent-models";
 import { pdfOf } from "../evals/paper.ts";
+import { openInvoicesDatabase } from "../core/database.ts";
+import { MODEL_READS } from "../imports/worker.ts";
 import { openInvoices } from "../testing/app.ts";
 import { answerOf, paper } from "../testing/papers.ts";
 
@@ -8,8 +10,10 @@ spyOn(console, "error").mockImplementation(() => {});
 
 let calls = 0;
 let answering: () => unknown = () => answerOf(paper);
-const model = (async ({ schema }) => {
+let waiting = async (_prompt: string) => {};
+const model = (async ({ schema, prompt }) => {
   calls++;
+  await waiting(prompt);
   return { value: schema.parse(answering()), usage: { input: 0, output: 0 } };
 }) as ModelCall;
 const without = await openInvoices({ today: "2026-12-30" });
@@ -51,4 +55,46 @@ test("an answer in a wrong format is asked for again, three times at most", asyn
   await ewa.add("a.pdf", await pdfOf(paper));
   expect(await ewa.settled()).toMatchObject([{ state: "failed" }]);
   expect(calls).toBe(3);
+});
+
+test("after the last reading of the day a PDF waits, also after the data are restored, and other files go on", async () => {
+  const iza = withModel.person("iza");
+  answering = () => answerOf(paper);
+  await iza.add("a.pdf", await pdfOf(paper));
+  expect(await iza.settled()).toMatchObject([{ state: "done" }]);
+  const db = openInvoicesDatabase(withModel.database);
+  try {
+    expect(await db.run("UPDATE model_reads SET reads = $1 WHERE owner = 'iza' AND reads = 1", [MODEL_READS])).toBe(1);
+    await iza.ask("office/restore", "POST");
+    calls = 0;
+    await iza.add("b.pdf", await pdfOf(paper));
+    await iza.add("b.xml", xml);
+    const [file, held] = await iza.settled();
+    expect([file, held]).toMatchObject([{ name: "b.xml", state: "done" }, { name: "b.pdf", state: "held", error: `Dzisiaj model przeczytał już ${MODEL_READS} Twoich dokumentów, więcej się nie da. Plik czeka: spróbuj ponownie jutro.` }]);
+    expect(calls).toBe(0);
+    await db.run("UPDATE model_reads SET day = day - 1 WHERE owner = 'iza'");
+    await iza.ask(`imports/${held!.id}/retry`, "POST");
+    expect((await iza.settled())[1]).toMatchObject({ name: "b.pdf", state: "done" });
+  } finally {
+    await db.close();
+  }
+});
+
+test("a person with one file does not wait for all the files of another one", async () => {
+  const [zoe, max] = [withModel.person("zoe"), withModel.person("max")];
+  const order: string[] = [];
+  let go = () => {};
+  const gate = new Promise<void>((done) => { go = done; });
+  waiting = async (prompt) => { order.push(/of-(\w+)/.exec(prompt)![1]!); await gate; };
+  try {
+    for (let at = 0; at < 6; at++) await zoe.add(`${at}.pdf`, await pdfOf({ ...paper, number: `Z/${at}`, note: "of-zoe" }));
+    await max.add("max.pdf", await pdfOf({ ...paper, note: "of-max" }));
+    go();
+    await Promise.all([zoe.settled(), max.settled()]);
+  } finally {
+    go();
+    waiting = async () => {};
+  }
+  expect(order.indexOf("max")).toBeLessThan(5);
+  expect(order).toHaveLength(7);
 });

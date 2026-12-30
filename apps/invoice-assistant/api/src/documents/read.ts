@@ -65,7 +65,9 @@ function number(value: string | null): number | null {
   const read = hundredths(value?.replace(/\s/g, "").replace(",", ".") ?? "");
   return read === null || Math.abs(read) >= LARGEST ? null : read;
 }
+/** "10.000" may be ten zlotys or ten thousand, so an amount with more than two decimals is not read. */
 const money = (value: string | null) => {
+  if (/[.,]\d{3,}$/.test(value?.replace(/\s/g, "") ?? "")) return null;
   const amount = number(value);
   return amount === null ? null : Math.round(amount);
 };
@@ -124,7 +126,7 @@ export function invoiceFrom(said: Form, { key, today, pages, texts = [] }: { key
     net: known(money(said.net), "net", 0), vat: known(money(said.vat), "vat", 0), gross: known(money(said.gross), "gross", 0),
   };
   const left = money(said.leftToPay);
-  if (left !== null && left > 0 && left !== invoice.gross) invoice.paidOn = null;
+  if (left === null ? short(said.leftToPay) : left > 0 && left !== invoice.gross) invoice.paidOn = null;
   const isKnown = invoice.number && (seller.taxId || seller.name);
   return { key: isKnown ? invoiceKey(invoice) : key, byModel: true, pages, texts, unsure: [...unsure], ...invoice };
 }
