@@ -95,6 +95,7 @@ test.each([
   ["Koszty to około 8400 zł.", "strange number: 8400"],
   ["Zatwierdziłem fakturę OZ/10/2026/56.", "claim: Zatwierdziłem"],
   ["", "empty"],
+  ["Koszty to 8357,97 zł. All of the invoices are on the card.", "another language: All of the invoices are on the card."],
 ])("the step says why the words of the program are shown, and nothing when they are the model's: %s", async (words, reason) => {
   understands = october;
   writes = () => words;

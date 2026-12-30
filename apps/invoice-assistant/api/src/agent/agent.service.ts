@@ -18,19 +18,21 @@ import { ImportsService } from "../imports/imports.service.ts";
 import type { Asking } from "../imports/source.ts";
 import { type Times, TIMES } from "../imports/worker.ts";
 import { InvoicesService } from "../invoices/invoices.service.ts";
-import { earlierLetter, type Letter, type Matters, plainLetter, refusalOf, tidy, writeLetter } from "../messages/letter.ts";
+import { composeLetter } from "../messages/compose.ts";
+import { type Earlier, fromCard, fromDraft } from "../messages/earlier.ts";
+import type { Matters } from "../messages/letter.ts";
 import { MessagesService } from "../messages/messages.service.ts";
 import { OfficeMoved, OfficeService } from "../office/office.service.ts";
 import { ReportsService } from "../reports/reports.service.ts";
 import { ANSWERS, type Books, unknownCompany } from "./answers.ts";
-import { cardOf, type Found, type Quoted, sourcesOf, strangeAnswer, tellPassages, writeFromPassages } from "./contents.ts";
+import { cardOf, claimOfAbsence, type Found, type Quoted, sourcesOf, strangeAnswer, tellPassages, writeFromPassages } from "./contents.ts";
 import { type AboutFiles, aboutFiles, fileId, importsOf, isAtWork, narrowed } from "./files.ts";
 import { liveGraph } from "./graph.ts";
 import { strangeClaim, strangeNumber } from "./guard.ts";
 import { known, NO_FILTERS, type Question, question, readQuestion } from "./question.ts";
 import type { ChatRequest } from "./schema.ts";
 import { Sheet } from "./sheet.ts";
-import { answerLanguage } from "./textLanguage.ts";
+import { answerLanguage, strangeSentence } from "./textLanguage.ts";
 import { unbroken, writeAnswer } from "./write.ts";
 
 /** Next.js gives up on an answer without a sign of life after 30 seconds, and a model or the queue for it may take longer. */
@@ -127,18 +129,18 @@ export class AgentService {
   }
 
   /** One answer in a chat: what is being done, the card and the text. */
-  turn(owner: string, { text, files, last, skills }: ChatRequest, signal: AbortSignal): ReadableStream<InferUIMessageChunk<ChatMessage>> {
+  turn(owner: string, { text, files, last, artifact, skills }: ChatRequest, signal: AbortSignal): ReadableStream<InferUIMessageChunk<ChatMessage>> {
     return createUIMessageStream<ChatMessage>({
       onError: shown,
       execute: async ({ writer }) => {
         const seed = await this.offices.seedFor(owner);
         const imports = await this.read(seed, files, writer, signal);
-        await places.forPerson(owner, () => this.answer(seed, { text, files, last, skills }, imports, writer, signal));
+        await places.forPerson(owner, () => this.answer(seed, { text, files, last, artifact, skills }, imports, writer, signal));
       },
     });
   }
 
-  private async answer(seed: string, { text, files, last, skills }: ChatRequest, imports: Import[], writer: UIMessageStreamWriter<ChatMessage>, signal: AbortSignal): Promise<void> {
+  private async answer(seed: string, { text, files, last, artifact, skills }: ChatRequest, imports: Import[], writer: UIMessageStreamWriter<ChatMessage>, signal: AbortSignal): Promise<void> {
     let doing = "";
     const status = (words: string) => {
       doing = words;
@@ -196,7 +198,7 @@ export class AgentService {
       step(say("Program liczy i szuka", "The program counts and searches"), card ? `${card.title}. ${card.label}.` : answer.made ? `${answer.made.name}.` : answer.letter ? `${say("Sprawy do wiadomości", "Matters for the message")}: ${answer.letter.findings.length}.` : found ? `${say("Fragmenty dokumentów", "Passages of documents")}: ${found.given.length}.` : say("To pytanie nie sięga do danych.", "This question does not reach the data."), found ? ["chat", "answers", "search", "store"] : ["chat", "answers", ...(card || answer.made || answer.letter ? ["books"] : [])], started);
       if (card) show(card, asked);
       if (answer.made) keep(answer.made);
-      if (answer.letter) return await this.writeMessage(answer.letter, facts, { seed, text, last, skills, asked, language, signal }, { status, step, keep, show, tell, asking });
+      if (answer.letter) return await this.writeMessage(answer.letter, facts, { seed, text, last, artifact, skills, asked, language, signal }, { status, step, keep, show, tell, asking });
       if (found) return await this.answerFrom(found, facts, makeCard!, books, { text, skills, asked, language, signal }, { status, step, keep, show, tell, asking });
       if (answer.fixed) return tell(facts);
       const warning = answer.warn && inLanguage(language, () => answer.warn!(sheet));
@@ -257,8 +259,11 @@ export class AgentService {
     }
     const words = said.answer.trim();
     const strange = inLanguage(language, () => strangeAnswer(said, given, companyOf, new Sheet(language)));
-    if (!words || strange !== null) {
-      step(say("Odpowiedź modelu odrzucona", "The model's answer is refused"), say("Miała coś, czego nie ma w podanych fragmentach. Pokazuję same fragmenty.", "It had something that is not in the passages that it names. The passages themselves are shown."), ["writeAnswer", "check", "chat"], undefined, { tone: "denied", reason: words ? `not in the passages: ${strange}` : "empty" });
+    const absent = claimOfAbsence(words);
+    const foreign = strangeSentence(words, language, given.flatMap(({ invoice }) => [invoice.partner, companyOf(invoice)]));
+    const reason = !words ? "empty" : strange !== null ? `not in the passages: ${strange}` : absent !== null ? `claim of absence: ${absent}` : foreign !== null ? `another language: ${foreign}` : null;
+    if (reason !== null) {
+      step(say("Odpowiedź modelu odrzucona", "The model's answer is refused"), say("Miała coś, czego nie ma w podanych fragmentach. Pokazuję same fragmenty.", "It had something that is not in the passages that it names. The passages themselves are shown."), ["writeAnswer", "check", "chat"], undefined, { tone: "denied", reason });
       return showPassages();
     }
     step(say("Odpowiedź zgadza się z fragmentami", "The answer agrees with the passages"), say("Są w nich wszystkie jej liczby i cytaty.", "They have each of its numbers and quotes."), ["writeAnswer", "check", "chat"]);
@@ -267,31 +272,37 @@ export class AgentService {
     tell([unbroken(words), inLanguage(language, () => sourcesOf(words, used, found))].filter(Boolean).join("\n"));
   }
 
-  private async writeMessage(matters: Matters, facts: string, { seed, text, last, skills, asked, language, signal }: Pick<ChatRequest, "text" | "last" | "skills"> & { seed: string; asked: Question; language: Language; signal: AbortSignal }, { status, step, keep, tell, asking }: Telling): Promise<void> {
-    const own = new Sheet(language);
-    const { matters: given, ...plain } = inLanguage(language, () => plainLetter(own, matters));
-    const earlier = earlierLetter(last, matters);
+  /** The saved draft goes before the card in the chat, which does not have what the person edited. */
+  private async earlierLetter(seed: string, { last, artifact }: Pick<ChatRequest, "last" | "artifact">, matters: Matters, language: Language): Promise<Earlier | null> {
+    const saved = artifact ? await this.offices.follow(seed, (owner) => this.messages.earlier(owner, artifact, matters.company.id)) : null;
+    return inLanguage(language, () => (saved ? fromDraft(saved.message, saved.drafted, language, matters) : fromCard(last, matters)));
+  }
+
+  private async writeMessage(matters: Matters, facts: string, { seed, text, last, artifact, skills, asked, language, signal }: Pick<ChatRequest, "text" | "last" | "artifact" | "skills"> & { seed: string; asked: Question; language: Language; signal: AbortSignal }, { status, step, keep, tell, asking }: Telling): Promise<void> {
+    const earlier = await this.earlierLetter(seed, { last, artifact }, matters, language);
     status(say("Piszę szkic wiadomości.", "Writing the draft of a message."));
     const started = performance.now();
-    let letter: Letter = plain;
-    try {
-      const raw = await asking("letter", () => inLanguage(language, () => writeLetter(this.model!, { message: text, matters: given, earlier }, language, skills, signal)));
-      const written = inLanguage(language, () => tidy(raw));
-      step(say("Model pisze szkic", "The model writes the draft"), earlier ? say("Dostał sprawy, które znalazł program, i tekst wcześniejszej wersji.", "It got the matters that the program found and the words of the earlier version.") : say("Dostał tylko sprawy, które znalazł program.", "It got only the matters that the program found."), ["chat", "writeAnswer", "model"], started);
-      const reason = inLanguage(language, () => refusalOf(written, own, matters, earlier));
-      if (reason === null) {
-        letter = written;
-        step(say("Szkic się zgadza", "The draft agrees"), say("Są w nim wszystkie sprawy i żadnej obcej liczby.", "It has every matter and no strange number."), ["writeAnswer", "check", "chat"]);
-      } else step(say("Szkic modelu odrzucony", "The model's draft is refused"), say("Czegoś w nim brakowało albo miał coś, czego nie ma w faktach. Szkic jest z programu.", "It lacked something or had something that is not in the facts. The draft is written by the program."), ["writeAnswer", "check", "chat"], undefined, { tone: "denied", reason });
-    } catch (error) {
-      if (signal.aborted || !(error instanceof ModelFailure || error instanceof ProviderFailure)) throw error;
-      step(say("Model nie napisał szkicu", "The model wrote no draft"), say("Szkic jest z programu.", "The draft is written by the program."), ["chat", "writeAnswer", "model"], started, unanswered(error));
+    const composed = await inLanguage(language, () => composeLetter((ask) => asking("letter", ask), this.model!, { message: text, matters, earlier, sheet: new Sheet(language), language, skills, signal }));
+    const { by, asks, tries, reason, error, words, letter } = composed;
+    if (error) step(say("Model nie napisał szkicu", "The model wrote no draft"), by === "kept" ? say("Zostaje wcześniejsza wersja.", "The earlier version stays.") : say("Szkic jest z programu.", "The draft is written by the program."), ["chat", "writeAnswer", "model"], started, unanswered(error));
+    else {
+      const got = earlier ? say("Dostał sprawy, które znalazł program, i tekst wcześniejszej wersji.", "It got the matters that the program found and the words of the earlier version.") : say("Dostał tylko sprawy, które znalazł program.", "It got only the matters that the program found.");
+      step(say("Model pisze szkic", "The model writes the draft"), [got, tries > 1 && say("Pierwsza próba wróciła do poprawy.", "The first try went back to be corrected.")].filter(Boolean).join(" "), ["chat", "writeAnswer", "model"], started);
+      if (by === "model") step(say("Szkic się zgadza", "The draft agrees"), say("Są w nim wszystkie sprawy i żadnej obcej liczby.", "It has every matter and no strange number."), ["writeAnswer", "check", "chat"]);
+      else step(say("Szkic modelu odrzucony", "The model's draft is refused"), `${say("Czegoś w nim brakowało, był za długi albo miał coś, czego nie ma w faktach.", "It lacked something, was too long or had something that is not in the facts.")} ${by === "kept" ? say("Zostaje wcześniejsza wersja.", "The earlier version stays.") : say("Szkic jest z programu.", "The draft is written by the program.")}`, ["writeAnswer", "check", "chat"], undefined, { tone: "denied", ...(reason && { reason }) });
     }
-    const { message, kept, sentAt } = await this.offices.follow(seed, (owner) => this.messages.draft(owner, matters, language, letter, asked), true);
-    step(say("Szkic zapisany", "The draft is saved"), say("Czeka na człowieka. Nikt go nie wysłał.", "It waits for a person. Nobody has sent it."), ["chat", "books", "store"]);
+
+    const same = by === "kept" ? earlier?.draft : undefined;
+    const { message, kept, sentAt } = same ? { message: same, kept: false, sentAt: null } : await this.offices.follow(seed, (owner) => this.messages.draft(owner, matters, language, letter, composed.drafted, asked), true);
+    if (!same) step(say("Szkic zapisany", "The draft is saved"), say("Czeka na człowieka. Nikt go nie wysłał.", "It waits for a person. Nobody has sent it."), ["chat", "books", "store"]);
     keep(message);
+    const from = asks === "new" ? null : earlier;
     tell(inLanguage(language, () => [
       facts,
+      by !== "model" && from && `${asks === "shorter" ? say("Nie udało się jej skrócić", "I could not make it shorter") : say("Nie udało się jej zmienić", "I could not change it")}${by === "kept" ? say(", więc zostaje bez zmian.", ", so it stays as it was.") : say(", a tamta wersja nie pasuje już do spraw, które czekają. Ten szkic napisał program.", ", and that version no longer fits the matters that are waiting. The program wrote this draft.")}`,
+      words && say(`Udało się ją skrócić tylko z ${words.before} do ${words.now} słów, bo każda sprawa, numer i kwota mają zostać.`, `It got shorter only from ${words.before} to ${words.now} words, because every matter, number and amount has to stay.`),
+      !same && from && from.own.length > 0 && [say("Twoje zdania zostały w nim bez zmian.", "Your own sentences are in it unchanged."), from.own.some((one) => /\d/.test(one)) && say("Liczb w nich nie porównałem z fakturami.", "I have not compared the numbers in them with the invoices.")].filter(Boolean).join(" "),
+      !same && from && from.dropped > 0 && say("Pominąłem Twoje zdanie o sprawie, która już nie czeka.", "I left out your sentence about a matter that is no longer waiting."),
       kept && say("Twojej poprawionej wiadomości nie zmieniłem, to jest nowy szkic.", "I have not changed the message that you edited; this is a new draft."),
       sentAt && `${say("Wcześniejsza wiadomość o tym samym okresie jest wysłana", "An earlier message about the same time was sent on")} ${formatsIn(localeOf(language)).day(polishDay(new Date(sentAt)))}.`,
       say("Przeczytaj go, popraw i wyślij w panelu. Ja niczego nie wysyłam, a wysyłka jest tylko symulowana.", "Read it, edit it and send it in the panel. I send nothing, and the sending is only simulated."),
@@ -328,7 +339,9 @@ function refusalOfAnswer(words: string, sheet: Sheet, facts: string): string | n
   const number = strangeNumber(words, sheet);
   if (number !== null) return `strange number: ${number}`;
   const claim = strangeClaim(words, facts);
-  return claim === null ? null : `claim: ${claim}`;
+  if (claim !== null) return `claim: ${claim}`;
+  const foreign = strangeSentence(words, sheet.language, sheet.names);
+  return foreign === null ? null : `another language: ${foreign}`;
 }
 
 /** For a stream, which has already answered with 200 when an error comes. */

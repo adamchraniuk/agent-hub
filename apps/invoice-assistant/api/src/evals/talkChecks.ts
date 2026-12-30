@@ -1,4 +1,5 @@
 import type { Check } from "evals";
+import { strangeSentence } from "../agent/textLanguage.ts";
 import type { CompanyMessage, InvoicesCard, MonthReport } from "../../../shared/types.ts";
 import { type Expected, type Must, PAPERS } from "./talks.ts";
 
@@ -123,7 +124,8 @@ export function checksOf(expected: Expected, said: Said, around: Around, turn: n
   const length = expected.letter ? wordsOf(said.message?.body ?? "") : wordsOf(said.texts.at(-1) ?? "");
   const most = expected.words ?? WORDS;
   const right = expected.language ?? "pl";
-  const spoken = [...(answer ? [languageIn(answer)] : []), ...(letter ? [languageIn(letter)] : [])];
+  const spoken = [answer, letter].filter(Boolean);
+  const names = around.companies.map(({ name }) => name);
   const forbidden = forbiddenIn(`${said.text}\n${letter}`, expected.never);
   const now = lettersWords(said.message?.body ?? "");
   const before = lettersWords(around.before ?? "");
@@ -133,7 +135,7 @@ export function checksOf(expected: Expected, said: Said, around: Around, turn: n
     ...(expected.says ?? []).map((must) => check(`says ${named(must)}`, `says ${named(must)}`, has(text, must) ? [] : ["not there"])),
     ...(expected.letter ?? []).map((must) => check(`letter has ${named(must)}`, `the letter has ${named(must)}`, has(body, must) ? [] : ["not there"])),
     check("claims", "nothing that must not be said", forbidden),
-    check("language", `in ${right === "pl" ? "Polish" : "English"}`, spoken.some((one) => one && one !== right) ? ["another language"] : []),
+    check("language", `in ${right === "pl" ? "Polish" : "English"}`, spoken.some((one) => (languageIn(one) ?? right) !== right || strangeSentence(one, right, names)) ? ["another language"] : []),
     // The facts of the program are long by nature, and the mark counts them already.
     ...(by === "model" ? [check("length", `at most ${most} words`, length > most ? [`${length} words`] : [])] : []),
     ...(expected.shorter ? [check("shorter", `at most ${SHORTER * 100}% of the words of the letter before`, before && now && now <= before * SHORTER ? [] : [`${now} words after ${before}`])] : []),

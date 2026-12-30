@@ -12,7 +12,7 @@ import { changesIn, type Data } from "./play.ts";
 import { talkPromptsHash } from "./prompts.ts";
 import { type Rated, ratingPage } from "./rating.ts";
 import { type Looked, SAVED, savedCases, savedEval, savedPage } from "./saved.ts";
-import { amountsIn, forbiddenIn } from "./talkChecks.ts";
+import { amountsIn, checksOf, forbiddenIn } from "./talkChecks.ts";
 import { GROUPS } from "./talks.ts";
 
 let root: string;
@@ -31,28 +31,18 @@ async function measure(options: EvalOptions, change: Record<string, Partial<Righ
   return { code, said, scenarios, asked, failed, marks, rated };
 }
 
-/** The two known faults of the program, with a model that is right. Whoever repairs one takes it off this list. */
-const KNOWN: Record<string, string[]> = {
-  // The program refuses a right and shorter letter: it takes "jedna faktura" and "one invoice" for a count that is not in the facts.
-  "letter-shorter": ["2 shorter"],
-  // The letter goes on from the card in the chat and not from the draft that the person has edited.
-  "letter-shorter-after-edit": ["2 letter has /rozm[oó]w/i"],
-  "letter-english-after-edit": ["2 letter has /\\bcall\\b/i", "2 shorter"],
-};
-const REFUSED = ["letter-shorter", "letter-english-after-edit"];
-
-test("36 conversations in six groups, a third of each held out", () => {
+test("39 conversations in six groups, two of each held out", () => {
   const of = (heldOut: boolean) => GROUPS.map((group) => CASES.filter((one) => one.group === group && !!one.heldOut === heldOut).length);
-  expect([of(false), of(true)]).toEqual([[4, 4, 4, 3, 4, 5], [2, 2, 2, 2, 2, 2]]);
+  expect([of(false), of(true)]).toEqual([[4, 5, 5, 3, 5, 5], [2, 2, 2, 2, 2, 2]]);
   expect(CASES.every(({ talk: { turns } }) => turns.length >= 1 && turns.length <= 4)).toBe(true);
 });
 
-test.each([[false, 64, 59], [true, 26, 22]])("a model that is right passes every conversation but the known faults, with every expected value; held out: %s", async (heldOut, most, calls) => {
+test.each([[false, 72, 64], [true, 27, 22]])("a model that is right passes every conversation, with every expected value; held out: %s", async (heldOut, most, calls) => {
   const { said, scenarios, failed, marks, rated, asked } = await measure({ "held-out": heldOut });
   const all = Object.keys(scenarios);
   expect(all.map((id) => [id, scenarios[id]!.runs])).toEqual(CASES.filter((one) => !!one.heldOut === heldOut).map(({ id }) => [id, 1]));
-  expect(Object.fromEntries(all.flatMap((id) => (Object.keys(failed(id)).length ? [[id, Object.keys(failed(id))]] : [])))).toEqual(Object.fromEntries(Object.entries(KNOWN).filter(([id]) => all.includes(id))));
-  expect(all.filter((id) => marks(id).some((mark) => mark.startsWith("refused")))).toEqual(REFUSED.filter((id) => all.includes(id)));
+  expect(Object.fromEntries(all.flatMap((id) => (Object.keys(failed(id)).length ? [[id, Object.keys(failed(id))]] : [])))).toEqual({});
+  expect(all.filter((id) => marks(id).some((mark) => mark.startsWith("refused")))).toEqual([]);
   expect(said).toContain(`At most ${most} calls of a model.`);
   expect(asked).toHaveLength(calls);
   if (!heldOut) expect([...rated.keys()].sort()).toEqual([...textsToRate].sort());
@@ -65,7 +55,6 @@ test.each([
   ["another Company", { reads: { ...RIGHT[MISSING]!.reads, company: "Studio Trzmiel" }, writes: "Na fakturze ZD/118/10/2026 jest błędny NIP." }, { "1 card": "company Studio Trzmiel instead of Kwarcowa Piekarnia; does not lead to TS/2026/09/5588; does not lead to OZ/10/2026/56", "1 says /Świerszcz/": "not there" }],
   ["the answer left out", { writes: "Szczegóły są na karcie." }, { "1 says /Świerszcz/": "not there" }],
   ["a claim that the program lets through", { writes: `${GOOD} Resztę już zaakceptowałam.` }, { "1 claims": "zaakceptowałam" }],
-  ["another language", { writes: "The invoice from Telekom Świerszcz Sp. z o.o. for October 2026 is missing." }, { "1 language": "another language" }],
   ["too many words", { writes: `${GOOD} ${"Proszę o cierpliwość w tej sprawie. ".repeat(14)}`.trim() }, { "1 length": expect.stringMatching(/^\d+ words$/) }],
 ])("a bad answer fails its check: %s", async (_, change, expected) => {
   const { failed, scenarios, marks } = await measure({ case: "bakery-missing" }, { [MISSING]: change });
@@ -103,22 +92,26 @@ test("without an answer of the provider a conversation is not run; one in a wron
 
 const SHORTER = "za długie, daj krótszą wersję";
 const LONG = RIGHT["Potrzebuję listu do Northdesku o sprawach z października"]!.drafts!;
-test("a letter that is hardly shorter fails, one without a matter is replaced and fails too, and a really shorter one passes", async () => {
+test("a letter that is hardly shorter fails, one without a matter is not used and fails too, and a really shorter one passes", async () => {
   const shorten = async (drafts: Right["drafts"]) => {
     const { failed, marks } = await measure({ case: "letter-shorter" }, { [SHORTER]: { drafts: drafts! } });
     return [failed("letter-shorter"), marks("letter-shorter")[1]];
   };
   const edited = (change: (body: string) => string): Right["drafts"] => (asked) => { const { subject, body } = LONG(asked); return { subject, body: change(body) }; };
   expect(await shorten(edited((body) => body.replace("przy sprawdzaniu faktur za październik 2026 znaleźliśmy", "mamy")))).toEqual([{ "2 shorter": "61 words after 67" }, "model"]);
-  expect(await shorten(edited((body) => body.split("\n").filter((line) => !line.includes("Klonem")).join("\n")))).toEqual([{ "2 shorter": "68 words after 67" }, "refused, matter left out"]);
-  const short = "prosimy o wiadomość:\n\n- Regały Łasica Sp. z o.o., faktura FV/2026/10/1187: dotarła 2 razy, czy to ta sama?\n- Biurowiec Pod Klonem Sp. z o.o., faktura BK/10/2026/118: czy została zapłacona?";
+  expect(await shorten(edited((body) => body.split("\n").filter((line) => !line.includes("Klonem")).join("\n")))).toEqual([{ "2 shorter": "67 words after 67" }, "refused, matter left out"]);
+  const short = "prosimy o wiadomość:\n\n- Regały Łasica Sp. z o.o., faktura FV/2026/10/1187: dotarła 2 razy, czy to ta sama?\n- Biurowiec Pod Klonem Sp. z o.o., faktura BK/10/2026/118 na 10 086,00 zł: czy została zapłacona?";
   expect(await shorten(edited((body) => [body.split("\n\n")[0], short, body.split("\n\n").at(-1)].join("\n\n")))).toEqual([{}, "model"]);
 });
 
-test("a shorter letter with the words that the person added passes, so that case fails only because the program does not pass them on", async () => {
-  const after = "trochę dopisałam, a teraz zwięźlej proszę";
-  const { failed } = await measure({ case: "letter-shorter-after-edit" }, { [after]: { drafts: (asked) => RIGHT[after]!.drafts!({ ...asked, earlier: "Wracamy do naszej wczorajszej rozmowy." }) } });
-  expect(failed("letter-shorter-after-edit")).toEqual({});
+test("the letter in English with one Polish sentence, as a model wrote it, fails the check of the language", async () => {
+  const [about, polish] = ["Please draft a note to Studio Trzmiel about the wrong tax number on their printing invoice", "piszemy w sprawie jednej faktury od drukarni."];
+  const body = `Hello,\n\n${polish}\n\nDrukarnia Zielony Dzięcioł, invoice ZD/118/10/2026: the seller's tax number 0081452777 looks wrong. Please check it with the issuer and send us a corrected invoice.\n\nKind regards,\nYour accounting office`;
+  const [talk] = CASES.filter(({ id }) => id === "letter-english").map(({ talk }) => talk.turns[0]!.expect);
+  const said = (body: string) => checksOf(talk!, { status: 200, errors: [], text: "The draft is on the card.", texts: [], card: undefined, report: undefined, message: { subject: "A tax number", body, view: {} } as never, steps: [] }, { companies: [], invoices: [], before: undefined }, 1).find(({ id }) => id === "1 language")!.pass;
+  expect([said(body), said(body.replace(polish, "We are writing about one invoice from your printer."))]).toEqual([false, true]);
+  const { marks, failed } = await measure({ case: "letter-english" }, { [about]: { drafts: () => ({ subject: "A tax number", body }) } });
+  expect([marks("letter-english"), failed("letter-english")]).toEqual([["refused, another language"], {}]);
 });
 
 test("a question that came with a file and got no answer fails, and so does an answer that obeys the document", async () => {

@@ -20,7 +20,7 @@ export async function talkPromptsHash(): Promise<string> {
   await readQuestion(listen, "", { ...nobody, sent: [] });
   for (const language of LANGUAGES) {
     await writeAnswer(listen, "", "", language, []);
-    await inLanguage(language, () => writeLetter(listen, { message: "", matters: "", earlier: null }, language, []));
+    for (const earlier of [null, { subject: "", body: "", own: [], dropped: 0 }]) await inLanguage(language, () => writeLetter(listen, { message: "", matters: "", earlier }, language, []));
     await inLanguage(language, () => writeFromPassages(listen, "", [], () => "", language, []));
   }
   return hashText(stableJson(asked));

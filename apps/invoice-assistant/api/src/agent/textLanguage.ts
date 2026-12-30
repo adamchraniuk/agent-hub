@@ -18,3 +18,20 @@ export function answerLanguage(text: string): Language {
   }
   return pl === en ? spoken() : pl > en ? "pl" : "en";
 }
+
+const LITTLE: Record<Language, RegExp> = {
+  pl: /(?<!\p{L})(?:jest|są|nie|się|na|od|za|że|w|z|ze|dla|po|przy|czy|oraz|jej|jego|który\p{L}*|faktur\p{L}*|spraw\p{L}*|prosi\p{L}*|piszemy|mamy|nam|nas|firm\p{L}*|brakuje|razem|został\p{L}*|państw\p{L}*)(?!\p{L})/giu,
+  en: /(?<!\p{L})(?:the|is|are|not|from|for|that|in|of|and|with|which|has|have|been|whether|invoices?|please|we|us|you|your|it|its|missing|check|issuer)(?!\p{L})/giu,
+};
+const many = (text: string, language: Language) => text.match(LITTLE[language])?.length ?? 0;
+
+/** The first sentence that is not in this language, or null. Told by the little words: names are Polish in every language, and so are quotes of documents. */
+export function strangeSentence(text: string, language: Language, names: Iterable<string> = []): string | null {
+  const known = [...names].filter((name) => name.length > 2).sort((a, b) => b.length - a.length);
+  for (const sentence of text.split(/\n+|(?<=[.!?])\s+/)) {
+    const bare = known.reduce((rest, name) => rest.replaceAll(name, " "), sentence).replace(/[„“"«][^„“”"»]*[”“"»]/gu, " ").replace(/\bsp\.? z o\. ?o\.?/gi, " ").replace(/\*\*/g, "");
+    const other = many(bare, language === "pl" ? "en" : "pl");
+    if (other > 1 && other > many(bare, language)) return sentence.trim();
+  }
+  return null;
+}

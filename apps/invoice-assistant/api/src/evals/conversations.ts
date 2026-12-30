@@ -48,8 +48,8 @@ export const talksEval = (open: () => { model: ModelCall; spec: string }, prompt
   command: "bun run eval:talks",
   today: [TODAY],
   cases: CASES,
-  /** One to understand the message and one to write. A file alone needs none. */
-  calls: ({ talk }) => 2 * talk.turns.filter(({ text }) => text).length,
+  /** One to understand the message and one to write, and one more try at a shorter letter. A file alone needs none. */
+  calls: ({ talk }) => 2 * talk.turns.filter(({ text }) => text).length + talk.turns.filter(({ expect }) => expect.shorter).length,
   ...(promptHash && { promptHash }),
   atOnce: 2,
   async open() {

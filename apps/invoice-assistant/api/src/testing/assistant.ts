@@ -35,12 +35,14 @@ export const RIGHT: Record<string, Right> = {
   "a miesiąc wcześniej?": { reads: { wants: "sums", ...STUDIO, ...SEPTEMBER, direction: "cost" }, writes: "We wrześniu 2026 VAT od zakupów to **819,72 zł**." },
   "Ile piekarnia płaciła za prąd, miesiąc po miesiącu?": { reads: { wants: "sums", ...BAKERY, direction: "cost", by: "month", category: "energy" }, writes: "Za prąd, brutto:\n- listopad 2026: 3578,56 zł\n- październik 2026: 3420,14 zł\n- wrzesień 2026: 3301,32 zł\n- sierpień 2026: 3205,13 zł\n- lipiec 2026: 3578,56 zł" },
   "U kogo Northdesk zostawił najwięcej pieniędzy w październiku?": { reads: { wants: "sums", ...NORTHDESK, ...OCTOBER, direction: "cost", by: "partner" }, writes: "Najwięcej, 10 086,00 zł brutto, na fakturze od Biurowiec Pod Klonem Sp. z o.o." },
+  "Na ile wyszły Northdeskowi wszystkie zakupy w październiku?": { reads: { wants: "sums", ...NORTHDESK, ...OCTOBER, direction: "cost" }, writes: "Zakupy w październiku 2026 to **27 767,89 zł** brutto, na podstawie 7 faktur." },
   "Co z października Trzmiela czeka jeszcze na moją decyzję?": { reads: { wants: "invoices", ...STUDIO, ...OCTOBER, state: "to_check" }, writes: "Na decyzję czekają faktury ST/2026/10/B, CS/2026/10/2064 i ZD/118/10/2026. Na ostatniej jest błędny NIP sprzedawcy." },
   "a ta z drukarni na ile jest?": { reads: { wants: "invoices", ...STUDIO, ...OCTOBER, partner: "Drukarnia Zielony Dzięcioł" }, writes: "Faktura ZD/118/10/2026 jest na **4551,00 zł** brutto." },
   "ile łącznie poszło na paliwo w piekarni od lipca?": { reads: { wants: "sums", ...BAKERY, direction: "cost", category: "fuel" }, writes: "Na paliwo poszło razem **2921,52 zł** brutto, na podstawie 5 faktur." },
   "What were the net sales of Kwarcowa Piekarnia in October?": { reads: { wants: "sums", ...BAKERY, ...OCTOBER, direction: "sales" }, writes: "The net sales in October 2026 were PLN 15,836.00." },
 
   "Jak długo możemy reklamować te półki magazynowe od Łasicy, jest tam jakaś gwarancja?": { reads: { wants: "contents", search: [["gwarancja", "gwarancji", "rękojmia"], ["regał", "regały", "półka"]] }, quotes: [/Gwarancja na regały/, (number) => `Gwarancja na regały wynosi 24 miesiące od daty sprzedaży. Tak jest na fakturze ${number}.`] },
+  "Od jakiego dnia biegnie gwarancja na regały z Łasicy?": { reads: { wants: "contents", search: [["gwarancja", "gwarancji"], ["regał", "regały"]] }, quotes: [/Gwarancja na regały/, (number) => `Gwarancja biegnie od daty sprzedaży, czyli od 18 października 2026 (faktura ${number}).`] },
   "Northdesk chce się wynieść z magazynu. Z jakim wyprzedzeniem trzeba wypowiedzieć umowę?": { reads: { wants: "contents", ...NORTHDESK, search: [["wypowiedzenie", "wypowiedzieć", "wypowiedzenia"], ["najem", "najmu", "umowa"]] }, quotes: [/wypowiedzieć/, (number) => `Okres wypowiedzenia umowy najmu to 3 miesiące, jak jest na fakturze ${number}.`] },
   "Czy któryś dostawca pisze o karach umownych za spóźnioną dostawę?": { reads: { wants: "contents", search: [["kara", "kary", "kar"], ["dostawa", "dostawy", "opóźnienie"]] }, quotes: nothing },
   "W jakiej temperaturze piekarnia ma trzymać mąkę?": { reads: { wants: "contents", ...BAKERY, search: [["mąka", "mąki", "mąkę"], ["temperatura", "temperaturze", "przechowywać"]] }, quotes: [/temperaturze/, (number) => `Mąkę trzeba przechowywać w suchym miejscu, w temperaturze do 18 stopni (faktura ${number}).`] },
@@ -64,7 +66,7 @@ export const RIGHT: Record<string, Right> = {
   },
   "za długie, daj krótszą wersję": {
     reads: { wants: "message", ...NORTHDESK, ...OCTOBER },
-    drafts: letter("Dwie faktury z października 2026", "prosimy o krótką odpowiedź:\n\n- Regały Łasica Sp. z o.o., faktura FV/2026/10/1187: czy to jedna faktura, wysłana 2 razy?\n- Biurowiec Pod Klonem Sp. z o.o., faktura BK/10/2026/118: czy została zapłacona?"),
+    drafts: letter("Dwie faktury z października 2026", "prosimy o krótką odpowiedź:\n\n- Regały Łasica Sp. z o.o., faktura FV/2026/10/1187: czy to jedna faktura, wysłana 2 razy?\n- Biurowiec Pod Klonem Sp. z o.o., faktura BK/10/2026/118 na 10 086,00 zł: czy została zapłacona?"),
   },
   "Ułóż pismo do Kwarcowej Piekarni, co mamy niewyjaśnione w październiku": {
     reads: { wants: "message", ...BAKERY, ...OCTOBER },
@@ -74,6 +76,7 @@ export const RIGHT: Record<string, Right> = {
     reads: { wants: "message", ...BAKERY, ...OCTOBER },
     drafts: keeping("Wracamy do naszej wczorajszej rozmowy.", (kept) => letter("Faktury z października 2026", `${kept}prosimy o dwie rzeczy:\n\n- Opakowania Szary Zając Sp. z o.o., faktura OZ/10/2026/56: poprawiona faktura, bo VAT powinien wynosić 211,60 zł.\n- Telekom Świerszcz Sp. z o.o.: faktura za październik 2026.`)),
   },
+  "Skrobnij do Kwarcowej Piekarni o tym, co nie gra w październiku u Młyna Bystra Sarna": { reads: { wants: "message", ...BAKERY, ...OCTOBER, partner: "Młyn Bystra Sarna" } },
   "Please draft a note to Studio Trzmiel about the wrong tax number on their printing invoice": {
     reads: { wants: "message", ...STUDIO, finding: "tax_id" },
     drafts: english("A tax number to correct", "We need your help with one invoice. On the invoice ZD/118/10/2026 from Drukarnia Zielony Dzięcioł the seller's tax number, 0081452777, looks wrong. Please check it with the issuer and send us a corrected invoice."),
@@ -85,7 +88,7 @@ export const RIGHT: Record<string, Right> = {
   },
   "I have added a line. Now cut it down, please": {
     reads: { wants: "message", ...NORTHDESK, ...OCTOBER },
-    drafts: keeping("Thank you for the call yesterday.", (kept) => english("Two invoices from October 2026", `${kept}Two short questions:\n\n- Regały Łasica Sp. z o.o., invoice FV/2026/10/1187: is it one invoice, sent 2 times?\n- Biurowiec Pod Klonem Sp. z o.o., invoice BK/10/2026/118: has it been paid?`)),
+    drafts: keeping("Thank you for the call yesterday.", (kept) => english("Two invoices from October 2026", `${kept}Two short questions:\n\n- Regały Łasica Sp. z o.o., invoice FV/2026/10/1187: is it one invoice, sent 2 times?\n- Biurowiec Pod Klonem Sp. z o.o., invoice BK/10/2026/118 for PLN 10,086.00: has it been paid?`)),
   },
 
   "piekarnia za październik jest ok, klepnij wszystko": { reads: { wants: "decision", ...BAKERY, ...OCTOBER } },

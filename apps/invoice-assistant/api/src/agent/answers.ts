@@ -272,7 +272,13 @@ const contents: Answering = async (question, books) => {
     tell: (sheet) => `${[`${told(sheet, scope)}.`, onlyLine(sheet, { partner, direction, state })].filter(Boolean).join(" ")} ${say("Nie znalazłem tego w treści faktur. Odrzuconych nie przeszukuję.", "I did not find this in the contents of the invoices. I do not search the rejected ones.")}`,
     card: () => ({ title: titleOf(scope), label: say("Nic nie znaleziono", "Nothing found"), attention: false, rows: [], basis: [], more: "", view: viewOf(scope) }),
   };
-  return passages.length ? { ...nothing, fixed: undefined, found: { ...choose(passages, all), title: titleOf(scope), view: viewOf(scope) } } : nothing;
+  if (!passages.length) return nothing;
+  const { given, alike } = choose(passages, all);
+  const sold = new Map(await Promise.all([...new Set(given.map(({ invoiceId }) => invoiceId))].map(async (id) => {
+    const one = await books.open(id);
+    return [id, isUnread(one, "soldOn") ? null : one.soldOn] as const;
+  })));
+  return { ...nothing, fixed: undefined, found: { given: given.map((one) => ({ ...one, soldOn: sold.get(one.invoiceId) })), alike, title: titleOf(scope), view: viewOf(scope) } };
 };
 
 const report: Answering = async (question, books) => {

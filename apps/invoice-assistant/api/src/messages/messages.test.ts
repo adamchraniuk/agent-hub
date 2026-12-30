@@ -8,7 +8,7 @@ import { answerOf, paper } from "../testing/papers.ts";
 
 const OCTOBER = { wants: "message", company: "Kwarcowa Piekarnia", month: "2026-10" };
 let understands: object = OCTOBER;
-let drafts: (asked: Extract<Asked, { kind: "draft" }>) => Letter = ({ matters }) => letterOf(matters);
+let drafts: (asked: Extract<Asked, { kind: "draft" }>) => Letter & { asks?: string } = ({ matters }) => letterOf(matters);
 const model = modelThat({ reads: () => understands, drafts: (asked) => drafts(asked) });
 /** What the model finds in a PDF. */
 let reading: object = {};
@@ -194,7 +194,7 @@ test("going on from a version works on the words of that version, and the matter
   const lila = person("lila");
   const { message } = await drafted(lila);
   const mine = { ...message, subject: "Moje sprawy", body: GOOD.replace("potrzebujemy Państwa pomocy", "bardzo prosimy o pomoc") };
-  const said = await shorter(lila, mine, ({ earlier }) => ({ subject: "Krótko", body: earlier!.split("\n").slice(2).join("\n") }));
+  const said = await shorter(lila, mine, ({ earlier }) => ({ asks: "changed", subject: "Krótko", body: earlier!.split("\n").slice(2).join("\n") }));
   expect(draftAsked()).toMatchObject({ message: "Skróć ją", earlier: `Moje sprawy\n\n${mine.body}` });
   expect(draftAsked().matters).toContain("OZ/10/2026/56");
   expect(said.message).toMatchObject({ subject: "Krótko", body: mine.body });

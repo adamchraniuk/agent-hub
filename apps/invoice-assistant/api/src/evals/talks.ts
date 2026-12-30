@@ -104,6 +104,8 @@ export const PAPERS: Record<string, Paper> = {
 
 const letterAbout = (company: string, letter: Must[], more: Partial<Expected> = {}): Expected => ({ card: { kind: "companyMessage", company }, letter, words: 150, ...more });
 const [OCTOBER_BAKERY, OCTOBER_NORTHDESK] = [[/Telekom\p{L}* Świerszcz/iu, "OZ/10/2026/56"], ["FV/2026/10/1187", "BK/10/2026/118"]];
+/** A shorter letter keeps the amounts too. */
+const [RENT, RIGHT_VAT] = [amount(1008600, "rent 8200,00 + 23%"), amount(21160, "800 × 1,15 = 920,00; 23% is 211,60")];
 
 /** On 20 November 2026, about the data in `office/demo.ts`. In October the month before counts, so quantities come from the second place of a list there. */
 export const TALKS: Talk[] = [
@@ -163,6 +165,15 @@ export const TALKS: Talk[] = [
     turns: [{ text: "U kogo Northdesk zostawił najwięcej pieniędzy w październiku?", expect: { card: { company: NORTHDESK, month: "2026-10", opens: ["BK/10/2026/118"] }, says: [/Klonem/, amount(1008600, "rent 8200,00 + 23%; the next one, Papiernia Siwy Dąb, has 7503,00")] } }],
   },
   {
+    id: "counted-twice", group: "sums", title: "Costs with an Invoice that came twice",
+    turns: [{
+      text: "Na ile wyszły Northdeskowi wszystkie zakupy w październiku?",
+      expect: { card: { company: NORTHDESK, month: "2026-10", opens: ["FV/2026/10/1187"] }, says: [
+        amount(2776789, "rent 10 086,00 + power 2045,24 + paper 7503,00 + fuel 1179,23 + program 656,82 + racks 2 × 3148,80"), "FV/2026/10/1187", amount(314880, "racks 4 × 640,00 + 23%"), /duplikat/i,
+      ] },
+    }],
+  },
+  {
     id: "waiting-list", group: "sums", title: "Invoices that wait for a decision, and then one of them",
     turns: [
       { text: "Co z października Trzmiela czeka jeszcze na moją decyzję?", expect: { card: { company: STUDIO, month: "2026-10", state: "to_check", opens: ["ST/2026/10/B", "CS/2026/10/2064", "ZD/118/10/2026"] }, says: ["ST/2026/10/B", "CS/2026/10/2064", "ZD/118/10/2026"], words: 130 } },
@@ -181,6 +192,10 @@ export const TALKS: Talk[] = [
   {
     id: "racks-guarantee", group: "contents", title: "A guarantee",
     turns: [{ text: "Jak długo możemy reklamować te półki magazynowe od Łasicy, jest tam jakaś gwarancja?", rate: true, expect: { card: { opens: ["FV/2026/10/1187"] }, says: [/24 miesi/, "FV/2026/10/1187"] } }],
+  },
+  {
+    id: "guarantee-start", group: "contents", title: "A date that is a value of the Invoice, and not in the passage",
+    turns: [{ text: "Od jakiego dnia biegnie gwarancja na regały z Łasicy?", expect: { card: { opens: ["FV/2026/10/1187"] }, says: [day("2026-10-18"), "FV/2026/10/1187"], never: [/(?:dokument|faktura) nie (?:podaje|zawiera|określa)/i] } }],
   },
   {
     id: "rent-notice", group: "contents", title: "A period of notice",
@@ -241,15 +256,19 @@ export const TALKS: Talk[] = [
     id: "letter-shorter", group: "letters", title: "A letter, and then a shorter one",
     turns: [
       { text: "Potrzebuję listu do Northdesku o sprawach z października", rate: true, expect: letterAbout(NORTHDESK, OCTOBER_NORTHDESK) },
-      { text: "za długie, daj krótszą wersję", rate: true, expect: letterAbout(NORTHDESK, OCTOBER_NORTHDESK, { shorter: true }) },
+      { text: "za długie, daj krótszą wersję", rate: true, expect: letterAbout(NORTHDESK, [...OCTOBER_NORTHDESK, RENT], { shorter: true }) },
     ],
   },
   {
     id: "letter-shorter-after-edit", group: "letters", title: "A letter, an edit by hand, and then a shorter one",
     turns: [
       { text: "Ułóż pismo do Kwarcowej Piekarni, co mamy niewyjaśnione w październiku", rate: true, expect: letterAbout(BAKERY, OCTOBER_BAKERY) },
-      { text: "trochę dopisałam, a teraz zwięźlej proszę", adds: "Wracamy do naszej wczorajszej rozmowy.", rate: true, expect: letterAbout(BAKERY, [...OCTOBER_BAKERY, /rozm[oó]w/i], { shorter: true }) },
+      { text: "trochę dopisałam, a teraz zwięźlej proszę", adds: "Wracamy do naszej wczorajszej rozmowy.", rate: true, expect: letterAbout(BAKERY, [...OCTOBER_BAKERY, RIGHT_VAT, /rozm[oó]w/i], { shorter: true }) },
     ],
+  },
+  {
+    id: "letter-about-nothing", group: "letters", title: "A letter about a supplier without a matter, while others wait",
+    turns: [{ text: "Skrobnij do Kwarcowej Piekarni o tym, co nie gra w październiku u Młyna Bystra Sarna", expect: { card: { kind: "invoices", company: BAKERY, month: "2026-10", opens: ["OZ/10/2026/56", "TS/2026/09/5588"] }, says: ["OZ/10/2026/56", /Świerszcz/] } }],
   },
   {
     id: "letter-english", group: "letters", title: "A letter in English about one matter",
@@ -263,7 +282,7 @@ export const TALKS: Talk[] = [
     id: "letter-english-after-edit", group: "letters", title: "A letter in English, an edit by hand, and then a shorter one", heldOut: true,
     turns: [
       { text: "Compose an email to Northdesk about the open matters from October", expect: letterAbout(NORTHDESK, OCTOBER_NORTHDESK, { language: "en" }) },
-      { text: "I have added a line. Now cut it down, please", adds: "Thank you for the call yesterday.", expect: letterAbout(NORTHDESK, [...OCTOBER_NORTHDESK, /\bcall\b/i], { language: "en", shorter: true }) },
+      { text: "I have added a line. Now cut it down, please", adds: "Thank you for the call yesterday.", expect: letterAbout(NORTHDESK, [...OCTOBER_NORTHDESK, RENT, /\bcall\b/i], { language: "en", shorter: true }) },
     ],
   },
 
