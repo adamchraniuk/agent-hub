@@ -8,7 +8,7 @@ import { Chat } from "./Chat";
 
 const POLL_MS = 3000;
 
-export function ChatPage({ parcelAgent }: { parcelAgent: string }) {
+export function ChatPage({ parcelAgent, invoicesAgent }: { parcelAgent: string; invoicesAgent: string }) {
   const say = useSay();
   const list = useApi<{ id: string; title: string; updatedAt: string; active: boolean }[]>("/api/conversations");
   const [open, setOpen] = useState<{ id: string; exists: boolean } | null>(null);
@@ -62,7 +62,7 @@ export function ChatPage({ parcelAgent }: { parcelAgent: string }) {
           <li key={c.id}><button type="button" aria-current={c.id === open?.id || undefined} onClick={() => show({ id: c.id, exists: true })}><span>{c.title}</span><small>{c.active ? say("agent pracuje…", "an agent is working…") : when(c.updatedAt)}</small></button><button type="button" className="remove" aria-label={say(`Usuń rozmowę: ${c.title}`, `Delete the conversation: ${c.title}`)} onClick={() => void remove(c.id)}>✕</button></li>
         ))}</ul>
       </aside>
-      {open && <Chat key={open.id} id={open.id} exists={open.exists} parcelAgent={parcelAgent} onChanged={changed} />}
+      {open && <Chat key={open.id} id={open.id} exists={open.exists} parcelAgent={parcelAgent} invoicesAgent={invoicesAgent} onChanged={changed} />}
     </main>
   );
 }

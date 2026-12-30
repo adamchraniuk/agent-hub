@@ -116,6 +116,44 @@ test("the plot opens on the whole screen without loading again, and a change wri
   await fills(page);
 });
 
+test("an answer about Invoices has a card, and the panel shows what it is about, also after a click and on the whole screen", async ({ page }) => {
+  await say(page, "Czego brakuje w fakturach Kwarcowej Piekarni?");
+  const card = page.getByRole("region", { name: "Kwarcowa Piekarnia · listopad 2026" });
+  await expect(card.getByText("Do wyjaśnienia: 2")).toBeVisible();
+  const panel = page.getByRole("complementary", { name: "Panel faktur" });
+  await expect(panel.getByText("Odpowiedź o: Kwarcowa Piekarnia · listopad 2026")).toBeVisible();
+  const screen = page.frameLocator("iframe");
+  await expect(screen.getByRole("heading")).toHaveText("2026-11 lista");
+  await screen.locator("body").evaluate((body) => { body.dataset.kept = "yes"; });
+  await card.getByRole("button", { name: "Telekom Świerszcz" }).click();
+  await expect(screen.getByRole("heading")).toHaveText(/^2026-11 faktura/);
+
+  await page.getByRole("button", { name: "Cały ekran" }).click();
+  await expect(page.getByRole("dialog").getByText("Odpowiedź o: Kwarcowa Piekarnia · listopad 2026")).toBeVisible();
+  await page.getByLabel("Zapytaj o faktury").fill("a koszty według kategorii?");
+  await page.getByRole("dialog").getByRole("button", { name: "Wyślij" }).click();
+  await expect(screen.getByRole("heading")).toHaveText("2026-11 lista");
+  await expect(page.getByRole("dialog").getByRole("status").filter({ hasText: "8357,97" })).toBeVisible();
+  expect((await stats(page)).bodies.map((b: { path: string }) => b.path)).toEqual(["/invoices/api/agent/chat", "/invoices/api/agent/chat"]);
+  await fills(page);
+  await page.keyboard.press("Escape");
+  await expect(screen.locator("body")).toHaveAttribute("data-kept", "yes");
+});
+
+test("the panel follows the last answer, and an older card brings its own back", async ({ page }) => {
+  await say(page, "Czego brakuje w fakturach Kwarcowej Piekarni?");
+  await expect(page.getByRole("complementary", { name: "Panel faktur" })).toBeVisible();
+  await say(page, "Pokaż działkę 206101_1.0002.506/19");
+  await expect(page.getByRole("complementary", { name: "Panel działki" })).toBeVisible();
+  await expect(page.locator("iframe")).toHaveCount(1);
+  await page.getByRole("region", { name: "Kwarcowa Piekarnia" }).getByRole("button", { name: "Otwórz panel" }).click();
+  await expect(page.getByRole("complementary", { name: "Panel faktur" })).toBeVisible();
+  await page.locator(".plot-line").getByRole("button", { name: "Otwórz panel" }).click();
+  await expect(page.getByRole("complementary", { name: "Panel działki" })).toBeVisible();
+  await page.getByRole("button", { name: "Zamknij panel" }).click();
+  await expect(page.locator("iframe")).toHaveCount(0);
+});
+
 test("Stop ends the agent's work, and the run is saved as stopped", async ({ page }) => {
   await say(page, "papier wolno");
   await expect.poll(async () => (await stats(page)).bodies.length).toBe(1);

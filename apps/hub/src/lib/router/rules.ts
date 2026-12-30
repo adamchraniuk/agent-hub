@@ -32,11 +32,14 @@ const STOP = /^\s*(?:zatrzymaj|przerwij|stop)(?=[\s,.!]|$)/iu;
 /** What follows the colon is the text to work on, and it may name anything, also paper or a plot. */
 const WITH_TEXT = /^\s*(?:(?:proszę|możesz|please|can you|could you)\s+)?(?:przetłumacz|translate|proofread|(?:correct|fix|check)\s+(?:the\s+|my\s+)?(?:mistakes|errors|text|spelling|punctuation|grammar)|popraw\s+(?:błędy|tekst|ortografię|pisownię|interpunkcję|gramatykę)|sprawdź\s+(?:ortografię|pisownię|interpunkcję|gramatykę))[^:\n]{0,60}:/iu;
 
+/** An invoice that a buyer wants with an order. Any other one is a document in the books. */
+const FOR_ORDER = /z fakturą|na fakturę|wystaw\p{L}*(?: \p{L}+)? faktur\p{L}*|faktur\p{L}* (?:na firmę|(?:do|za) (?:\p{L}+ )?zamówieni)|(?:with|issue) an invoice|invoice for (?:my|the) order/giu;
 const WORDS: Record<AgentId, RegExp> = {
-  northdesk: /papier|\bryz|toner|tusz|segregator|zszywk|długopis|koper|biurow|hurtown|zamówieni|zamawiam|faktur|dostaw|notes|etykiet|laminat|drukark|niszczark|\bpaper|\breams?\b|\bink\b|binder|staple|envelope|office suppl|wholesale|\border(?:s|ed)?\b(?! to)|invoice|deliver|notebook|\blabels?\b|printer|shredder/giu,
+  northdesk: /papier|\bryz|toner|tusz|segregator|zszywk|długopis|koper|biurow|hurtown|zamówieni|zamawiam|dostaw(?!c)|notes|etykiet|laminat|drukark|niszczark|\bpaper|\breams?\b|\bink\b|binder|staple|envelope|office suppl|wholesale|\border(?:s|ed)?\b(?! to)|deliver|notebook|\blabels?\b|printer|shredder/giu,
   "pc-builder": /komputer|\bpc\b|procesor|kart[aęy] graficzn|do gier|zasilacz|płyt[aęy] główn|\bram\b|\brtx\b|\bssd\b|obudow|chłodzeni|gaming|computer|processor|\b[cg]pu\b|graphics card|power supply|motherboard/giu,
   parcel: /dział(?:k|c|ek)|ogr[oó]d|zabudow|plan miejscow|plan[uy]? zagospodarowania|dom woln|bliźniak|taras|podjazd|warunki zabudowy|geodez|\bplots?\b|\bgardens?\b|zoning|detached house|\bterrace|driveway|building permit/giu,
   writing: /tłumacz|ortograf|pisowni|interpunkc|literów|korekt|popraw (?:błędy|tekst)|(?:po|na) angielsk|na polski|translat|spelling|punctuation|proofread|\btypos?\b|(?:correct|fix) (?:the |my )?(?:mistakes|errors|text)|(?:in|into) (?:english|polish)\b/giu,
+  invoices: /faktur|\bksef\b|księgow|kontrahent|dostawc|niezapłacon|nieopłacon|przeterminowan|po terminie|duplikat|wydatk|koszt(?:y|ów|ach|ami)(?! (?:dostaw|wysyłki|przesyłki|budowy))|(?<!na )sprzedaż|\binvoices?\b|supplier|unpaid|overdue|expenses|\bcosts (?:by|for|in|last|this)\b|bookkeep|accountant/giu,
 };
 
 /** Things that stand or grow on a plot. They count when the conversation has a plot or no agent yet: a text to translate may name them too. */
@@ -44,7 +47,10 @@ const ON_PLOT = /altan|trawnik|żywopłot|krzew|drzew|kwiat|roślin|lawend|\btuj
 /** Words that could mean other things, so they count only when the editor of a plot is open. */
 const IN_EDITOR = /projek[tc]|wariant|układ|rabat(?:[aęy]|ach|k[aięo])\b|cieni|słoneczn|stół|krzes|ławk|oświetleni|\bdom(?:u|em)?\b|\bdesign\b|variant|layout|shade|sunny|\btable\b|chairs?\b|bench|lighting|\bhouse\b/iu;
 
-const scoresOf = (text: string) => (Object.keys(WORDS) as AgentId[]).map((id) => ({ id, score: text.match(WORDS[id])?.length ?? 0 })).toSorted((a, b) => b.score - a.score);
+const scoresOf = (text: string) => {
+  const said = text.replace(FOR_ORDER, " zamówienie ");
+  return (Object.keys(WORDS) as AgentId[]).map((id) => ({ id, score: said.match(WORDS[id])?.length ?? 0 })).toSorted((a, b) => b.score - a.score);
+};
 /** The one agent that the words fit best; null when none does or two fit equally. */
 const best = (text: string) => { const [first, second] = scoresOf(text); return first!.score > second!.score ? first! : null; };
 

@@ -2,7 +2,7 @@ import { useLanguage, useSay } from "language/react";
 import { type ReactNode, useState } from "react";
 import { type Company, type Direction, type InvoiceList, type InvoiceSummary, STOPS_APPROVAL } from "../../../shared/types";
 import { DecideButtons } from "./DecideButtons";
-import { directionName, findingName, formats, outOfScopeName, sourceName, stateName } from "./words";
+import { categoryName, directionName, findingName, formats, outOfScopeName, sourceName, stateName } from "./words";
 
 const DIRECTIONS: Direction[] = ["sales", "cost"];
 const isClean = ({ state, attention, outOfScope }: InvoiceSummary) => state === "to_check" && !outOfScope.length && !attention.some((kind) => STOPS_APPROVAL.includes(kind));
@@ -71,7 +71,7 @@ export function List({ invoices, sums, companies, waiting, opened, csv, onOpen, 
               <span className="when">{format.day(one.issuedOn)}</span>
               <span className="source">{sourceName(say)[one.source]}</span>
               <span className="state"><span className={`flag ${one.state}`}>{stateName(say)[one.state]}</span></span>
-              <span className="amount"><b>{format.money(one.gross, one.currency)}</b><small>{directionName(say)[one.direction]}</small></span>
+              <span className="amount"><b>{format.money(one.gross, one.currency)}</b><small>{one.category ? categoryName(say)[one.category] : directionName(say)[one.direction]}</small></span>
             </button>
           </li>
         ))}

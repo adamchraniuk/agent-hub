@@ -3,7 +3,8 @@
 import { LanguageSwitch, useLanguage, useSay } from "language/react";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { type FindingList, type InvoiceList, type Office, SOURCES, STATES } from "../../../shared/types";
+import { type FindingList, type InvoiceList, type Office, SOURCES, STATES, type View } from "../../../shared/types";
+import { Ask } from "./Ask";
 import type { Open } from "./FindingCard";
 import { Findings } from "./Findings";
 import { ImportDialog } from "./ImportDialog";
@@ -11,20 +12,23 @@ import { InvoiceView, type Point } from "./InvoiceView";
 import { List } from "./List";
 import { RestoreButton } from "./RestoreButton";
 import { useAnswer } from "./useAnswer";
+import { useHost } from "./useHost";
 import { useImports } from "./useImports";
 import { formats, sourceName, stateName } from "./words";
 
 const FILTERS = ["company", "month", "state", "source"] as const;
 type Filter = (typeof FILTERS)[number];
 
-/** The address holds what is shown, so that a link, "back" and the hub can open the same view. */
-export function Workspace({ framed }: { framed: boolean }) {
+/** The address holds what is shown, so that a link, "back" and the hub can open the same view. `host` is the hub when the screen stands in its frame. */
+export function Workspace({ host }: { host: string | null }) {
   const say = useSay();
   const format = formats(useLanguage());
   const address = useSearchParams();
   const [said, setSaid] = useState("");
   const [version, setVersion] = useState(0);
   const [point, setPoint] = useState<Point | null>(null);
+  /** What the hub or an answer shows must not take the focus from the field in which the person writes. */
+  const [asked, setAsked] = useState(false);
   const filter = new URLSearchParams(FILTERS.flatMap((name) => (address.get(name) ? [[name, address.get(name)!]] : [])));
   const part = (...names: Filter[]) => new URLSearchParams([...filter].filter(([name]) => names.includes(name as Filter)));
   const office = useAnswer<Office>("office", version);
@@ -42,15 +46,23 @@ export function Workspace({ framed }: { framed: boolean }) {
   };
   const open: Open = (invoice, kind) => {
     setSaid("");
+    setAsked(false);
     setPoint(kind ? { kind } : null);
     if (invoice !== opened) go({ invoice }, "pushState");
   };
   const changed = (text = "") => { setSaid(text); refresh(); };
+  const show = (view: View, how: "pushState" | "replaceState") => {
+    setSaid("");
+    setAsked(true);
+    setPoint(null);
+    go({ company: "", month: "", state: "", source: "", invoice: "", ...view }, how);
+  };
+  useHost(host, { onAnswer: refresh, onView: (view) => show(view, "replaceState") });
   const clear = () => go({ company: "", month: "", state: "", source: "", invoice: "" }, "replaceState");
 
   const last = useRef(opened);
   useEffect(() => {
-    if (last.current && !opened) document.getElementById(`invoice-${last.current}`)?.focus();
+    if (last.current && !opened && !asked) document.getElementById(`invoice-${last.current}`)?.focus();
     last.current = opened;
   }, [opened]);
 
@@ -71,7 +83,7 @@ export function Workspace({ framed }: { framed: boolean }) {
           <ImportDialog {...imports} companies={companies} onOpen={open} />
           <RestoreButton onRestored={() => { clear(); imports.again(); changed(say("Dane przykładowe są znowu takie jak na początku.", "The demo data is again as it was at the start.")); }} />
         </div>
-        {!framed && <LanguageSwitch className="seg" />}
+        {!host && <LanguageSwitch className="seg" />}
       </header>
       <form className="filters" onSubmit={(event) => event.preventDefault()}>
         {FILTERS.map((name) => (
@@ -95,8 +107,9 @@ export function Workspace({ framed }: { framed: boolean }) {
             {findings.body && <Findings {...findings.body} companies={companies} onOpen={open} onChanged={changed} />}
           </List>
         ) : !problem && <p className="quiet pane">{say("Wczytuję faktury…", "Loading the invoices…")}</p>}
-        {opened && <InvoiceView key={opened} id={opened} companies={companies} version={version} point={point} onOpen={open} onChanged={changed} onClose={() => go({ invoice: "" }, "pushState")} />}
+        {opened && <InvoiceView key={opened} id={opened} companies={companies} version={version} point={point} onOpen={open} onChanged={changed} quiet={asked} onClose={() => { setAsked(false); go({ invoice: "" }, "pushState"); }} />}
       </main>
+      {!host && <Ask onOpen={open} onView={(view) => show(view, "pushState")} />}
     </div>
   );
 }

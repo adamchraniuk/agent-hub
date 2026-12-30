@@ -5,18 +5,18 @@ import { agentNames, isActive, type RunRecord, type RunStep } from "../contract"
 const X = [108, 324, 544, 764, 992, 1212] as const;
 
 export const hubGraph: AgentGraph = define({
-  width: 1330, height: 590,
+  width: 1330, height: 640,
   groups: [
-    { id: "browser", label: "Browser", x: 10, y: 14, width: 196, height: 562 },
-    { id: "hub", label: "Hub · port 3040", x: 222, y: 14, width: 204, height: 562 },
-    { id: "data", label: "Data", x: 442, y: 14, width: 204, height: 562 },
+    { id: "browser", label: "Browser", x: 10, y: 14, width: 196, height: 612 },
+    { id: "hub", label: "Hub · port 3040", x: 222, y: 14, width: 204, height: 612 },
+    { id: "data", label: "Data", x: 442, y: 14, width: 204, height: 612 },
     { id: "worker", label: "Worker · its own program", x: 662, y: 14, width: 426, height: 390 },
-    { id: "agents", label: "Agents · own services", x: 1104, y: 14, width: 216, height: 562 },
+    { id: "agents", label: "Agents · own services", x: 1104, y: 14, width: 216, height: 612 },
   ],
   nodes: [
     { id: "user", label: "You", sub: "write a message", kind: "actor", x: X[0], y: 80, what: "You write what you need. You can also choose the agent yourself." },
     { id: "chat", label: "Chat", sub: "Chat · useTalk", kind: "ui", x: X[0], y: 200, what: "Shows the agents' answers and cards, and the router's decision.", code: ["src/components/Chat.tsx", "src/components/useTalk.ts"] },
-    { id: "panel", label: "Cards and plot editor", sub: "the agents' data", kind: "ui", x: X[0], y: 340, what: "The hub draws the cards from data that the agent sends. The plot panel is the agent's own editor, shown in a frame.", code: ["src/components/PcCard.tsx", "src/components/TextCard.tsx", "src/components/ParcelPanel.tsx"] },
+    { id: "panel", label: "Cards and panel", sub: "the agents' data", kind: "ui", x: X[0], y: 340, what: "The hub draws the cards from data that the agent sends. The panel beside the chat is the agent's own screen in a frame: the plot editor or the invoices.", code: ["src/components/PcCard.tsx", "src/components/TextCard.tsx", "src/components/SidePanel.tsx"] },
     { id: "pages", label: "Monitoring", sub: "runs · evals · graphs", kind: "ui", x: X[0], y: 500, what: "The pages where you watch and rate the agents.", code: ["src/app/runs/page.tsx", "src/app/evals/page.tsx", "src/components/GraphsPage.tsx"] },
     { id: "chatRoute", label: "POST /api/chat", sub: "task and live view", kind: "route", x: X[1], y: 200, what: "Checks who writes and whose conversation it is, saves the task and puts it in the queue. A stream beside it shows the page the whole conversation live.", code: ["src/app/api/chat/route.ts", "src/lib/queue/tasks.ts", "src/lib/queue/watch.ts"] },
     { id: "auth", label: "Login", sub: "auth · 3050", kind: "route", x: X[1], y: 80, what: "A separate service with the accounts. The hub checks its signed token for each session, and the worker gets from it a token of the person it works for.", code: ["src/lib/access.ts", "src/proxy.ts"] },
@@ -30,17 +30,18 @@ export const hubGraph: AgentGraph = define({
     { id: "to-northdesk", label: "Orders adapter", sub: "stream as it is", kind: "agent", x: X[4], y: 80, what: "Passes on the agent's stream unchanged, together with the confirmation card.", code: ["src/lib/agents/northdesk.ts"] },
     { id: "to-agents", label: "Shared adapter", sub: "one protocol", kind: "agent", x: X[4], y: 270, what: "Sends the message to POST /api/agent/chat and passes on steps, cards and text as they come.", code: ["src/lib/agents/protocol.ts", "src/lib/agents/registry.ts"] },
     { id: "northdesk", label: "Orders", sub: "northdesk · 3006", kind: "tool", x: X[5], y: 80, what: "The assistant of an office supplies wholesaler. It has its own chat, tools and back office." },
-    { id: "pc-builder", label: "Computers", sub: "pc-builder · 3030", kind: "tool", x: X[5], y: 200, what: "Chooses parts, and code checks that they fit together." },
-    { id: "parcel", label: "Plots", sub: "parcel-analysis · 3020", kind: "tool", x: X[5], y: 340, what: "Analyses a plot and lays out buildings or a garden on it." },
-    { id: "writing", label: "Translation", sub: "writing-assistant · 3010", kind: "tool", x: X[5], y: 500, what: "Translates and corrects texts. It also works as a browser extension." },
+    { id: "pc-builder", label: "Computers", sub: "pc-builder · 3030", kind: "tool", x: X[5], y: 190, what: "Chooses parts, and code checks that they fit together." },
+    { id: "parcel", label: "Plots", sub: "parcel-analysis · 3020", kind: "tool", x: X[5], y: 300, what: "Analyses a plot and lays out buildings or a garden on it." },
+    { id: "writing", label: "Translation", sub: "writing-assistant · 3010", kind: "tool", x: X[5], y: 420, what: "Translates and corrects texts. It also works as a browser extension." },
+    { id: "invoices", label: "Invoices", sub: "invoice-assistant · 3060", kind: "tool", x: X[5], y: 540, what: "Answers questions about the invoices of the companies of an accounting office. A person approves them on its screen." },
   ],
   edges: [
     ["user", "chat", "message"], ["chat", "chatRoute", "message, live view"], ["chatRoute", "auth", "who writes"], ["chatRoute", "db", "task before the start"], ["chatRoute", "queue", "task, live progress"], ["queue", "worker", "task, progress"], ["worker", "rules", "last message"], ["rules", "router", "when rules are not enough"], ["worker", "db", "result and status"],
     ["rules", "to-northdesk", "part of the conversation"], ["rules", "to-agents", "part of the conversation"],
     ["router", "to-northdesk", "part of the conversation"], ["router", "to-agents", "part of the conversation"],
     ["rules", "self", "question to the hub"], ["router", "self", "question to the hub"], ["self", "db", "status of tasks"], ["self", "queue", "stop", "rare"],
-    ["to-northdesk", "northdesk", "POST /api/chat"], ["to-agents", "pc-builder", "message"], ["to-agents", "parcel", "message"], ["to-agents", "writing", "message"],
-    ["panel", "parcel", "editor in a frame"],
+    ["to-northdesk", "northdesk", "POST /api/chat"], ["to-agents", "pc-builder", "message"], ["to-agents", "parcel", "message"], ["to-agents", "writing", "message"], ["to-agents", "invoices", "message"],
+    ["panel", "parcel", "editor in a frame"], ["panel", "invoices", "screen in a frame"],
     ["pages", "views", "read"], ["views", "db", "runs"], ["views", "to-agents", "graphs and evals", "rare", 420],
   ],
 });

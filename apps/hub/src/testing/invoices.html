@@ -1,0 +1,14 @@
+<!doctype html><meta charset="utf-8"><title>Faktury</title>
+<h1></h1><p role="status"></p><p id="version"></p>
+<script>
+  // Takes messages from the hub like the real screen of invoice-assistant.
+  let loads = 0;
+  const show = (view) => { document.querySelector("h1").textContent = `${view.month ?? "wszystkie"} ${view.invoice ? `faktura ${view.invoice}` : "lista"}`; };
+  show(Object.fromEntries(new URLSearchParams(location.search)));
+  addEventListener("message", ({ data }) => {
+    document.querySelector("[role=status]").textContent = data.busy ? "Agent pracuje" : "";
+    document.querySelector("#version").textContent = data.version;
+    show(data.showing.view);
+  });
+  parent.postMessage({ type: "ready" }, "*");
+</script>

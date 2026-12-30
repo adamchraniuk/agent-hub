@@ -2,25 +2,29 @@
 
 import type { Say } from "language";
 import { useSay } from "language/react";
+import { generateId } from "ai";
 import Link from "next/link";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { api, messageOf, seconds, useApi } from "./api";
 import { BadForm } from "./BadForm";
 import { Fields, NorthdeskPart } from "./NorthdeskCards";
-import { ParcelPanel } from "./ParcelPanel";
+import { InvoicesCard } from "./InvoicesCard";
+import { InvoicesFrame } from "./InvoicesFrame";
 import { PcCard } from "./PcCard";
+import { PlotFrame } from "./PlotFrame";
+import { SidePanel } from "./SidePanel";
 import { Text } from "./Text";
 import { TextCard } from "./TextCard";
 import { useNarrow } from "./useNarrow";
 import { useWho } from "./Who";
 import { useTalk } from "./useTalk";
 import type { SalesMessage, SalesPart } from "@/lib/agents/vendor/northdesk/salesChat";
-import { AGENT_IDS, orderSent, agentNames, type AgentId, linkTo, type HubMessage, type RunRecord, type TaskView } from "@/lib/contract";
+import { AGENT_IDS, orderSent, agentNames, type AgentId, linkTo, type HubMessage, type InvoicesView, type RunRecord, type TaskView } from "@/lib/contract";
 import { threadOf } from "@/lib/stream/thread";
 
 const examplesIn = (say: Say) => [
   say("Potrzebuję 30 ryz papieru A4", "I need 30 reams of A4 paper"), say("Komputer do gier w 1440p do 9000 zł", "A gaming PC for 1440p, up to 9000 zł"), say("Znajdź działkę: Szczecin, Jagiellońska 1", "Find the plot: Szczecin, Jagiellońska 1"),
-  say("Przetłumacz na angielski: Spotkanie przełożone na piątek", "Translate into Polish: The meeting has been moved to Friday"), say("Zamów 10 ryz papieru i złóż komputer do biura do 5000 zł", "Order 10 reams of paper and build an office PC up to 5000 zł"),
+  say("Czego brakuje w Kwarcowej Piekarni w zeszłym miesiącu?", "What is missing for Kwarcowa Piekarnia last month?"), say("Przetłumacz na angielski: Spotkanie przełożone na piątek", "Translate into Polish: The meeting has been moved to Friday"), say("Zamów 10 ryz papieru i złóż komputer do biura do 5000 zł", "Order 10 reams of paper and build an office PC up to 5000 zł"),
 ];
 const decidedIn = (say: Say) => ({ rule: say("reguła", "rule"), model: "router", "rules-fallback": say("słowa kluczowe, router nie odpowiedział", "keywords, the router did not answer") });
 type Mark = "good" | "bad";
@@ -34,10 +38,11 @@ interface Props {
   /** False until the first message creates the conversation in the hub. */
   exists: boolean;
   parcelAgent: string;
+  invoicesAgent: string;
   onChanged: () => void;
 }
 
-export function Chat({ id, exists, parcelAgent, onChanged }: Props) {
+export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Props) {
   const say = useSay();
   const names = agentNames(say);
   const decided = decidedIn(say);
@@ -45,7 +50,9 @@ export function Chat({ id, exists, parcelAgent, onChanged }: Props) {
   const [agent, setAgent] = useState<AgentId | "">("");
   const [variants, setVariants] = useState<{ pc?: { card: string; name: string }; parcel: number }>({ parcel: 0 });
   const [closed, setClosed] = useState<string | null>(null);
-  /** On a narrow screen the plot covers the chat, so it opens only when asked for. */
+  /** What the user opened from a card. It lasts until the next answer that has something for the panel. */
+  const [chosen, setChosen] = useState<{ since: string; key?: string; view?: InvoicesView } | null>(null);
+  /** On a narrow screen the panel covers the chat, so it opens only when asked for. */
   const [opened, setOpened] = useState<string | null>(null);
   const [wide, setWide] = useState(false);
   /** A plot picked on the map, maybe while the agent still finishes its answer. */
@@ -69,23 +76,42 @@ export function Chat({ id, exists, parcelAgent, onChanged }: Props) {
   const pcMessage = messages.findLast((m) => m.parts.some((p) => p.type === "data-pcBuilds"));
   const pcCard = pcMessage && `${pcMessage.id}${pcMessage.metadata?.runId}`;
   const pcVariant = variants.pc?.card === pcCard ? variants.pc?.name : undefined;
-  const shown = messages.flatMap((m) => m.parts.map((p, i) => ({ p, key: `${m.id}${i}` }))).findLast(({ p }) => p.type === "data-parcel" || p.type === "data-map");
-  const parcelId = shown?.p.type === "data-parcel" ? shown.p.data.parcelId : undefined;
-  const mapData = shown?.p.type === "data-map" ? shown.p.data : undefined;
+  const forPanel = messages.flatMap((m) => m.parts.flatMap((p, i) => (p.type === "data-parcel" || p.type === "data-map" || p.type === "data-invoices" ? [{ p, key: `${m.id}${i}` }] : [])));
+  const newest = forPanel.at(-1);
+  const lastPlot = forPanel.findLast(({ p }) => p.type !== "data-invoices");
+  const parcelId = lastPlot?.p.type === "data-parcel" ? lastPlot.p.data.parcelId : undefined;
+  const mapData = lastPlot?.p.type === "data-map" ? lastPlot.p.data : undefined;
   /** The plot in the panel, or the map of one answer. */
-  const target = parcelId ?? (mapData && shown?.key);
-  const plot = target && (narrow ? opened === target : closed !== target) ? target : null;
-  const openPanel = () => { setClosed(null); setOpened(target!); };
-  const parcelBusy = tasks.some((t) => t.agentId === "parcel");
-  // Each new or finished answer of this agent makes the panel load the plot again.
-  const parcelState = messages.filter((m) => m.metadata?.agentId === "parcel").map((m) => `${m.metadata!.runId}${m.parts.length}${taskOf(m) ? "…" : ""}`).join();
+  const plotKey = parcelId ?? lastPlot?.key;
+  const wanted = chosen && chosen.since === newest?.key ? chosen : null;
+  /** The answer about Invoices for the panel. None while a plot is there. */
+  const invoices = wanted ? (wanted.view && { key: wanted.key!, view: wanted.view }) : newest?.p.type === "data-invoices" ? { key: newest.key, view: newest.p.data.view } : undefined;
+  const target = invoices?.key ?? plotKey;
+  const panel = target && (narrow ? opened === target : closed !== target) ? target : null;
+  const plot = invoices ? null : panel;
+  const openPanel = (key: string, view?: InvoicesView) => { setChosen({ since: newest!.key, key, view }); setClosed(null); setOpened(key); };
+  /** Each click is a new key, so that the panel shows the Invoice also when the user has gone elsewhere in it. */
+  const openInvoices = (key: string, view: InvoicesView) => openPanel(`${key} ${generateId()}`, view);
+  const invoicesCard = panel && invoices ? invoices.key.split(" ")[0] : null;
+  const invoicesTitle = forPanel.flatMap(({ p, key }) => (p.type === "data-invoices" && key === invoices?.key.split(" ")[0] ? [p.data.title] : []))[0] ?? "";
+  // Each new or finished answer of an agent makes the panel load its data again.
+  const work = (agentId: AgentId) => {
+    const task = tasks.find((t) => t.agentId === agentId);
+    const own = messages.filter((m) => m.metadata?.agentId === agentId);
+    return {
+      busy: !!task,
+      version: own.map((m) => `${m.metadata!.runId}${m.parts.length}${taskOf(m) ? "…" : ""}`).join(),
+      note: task?.note ?? own.findLast((m) => m.parts.some((p) => p.type === "text"))?.parts.flatMap((p) => (p.type === "text" ? [p.text] : [])).at(-1)?.replaceAll("**", "") ?? "",
+    };
+  };
+  const parcelWork = work("parcel");
+  const parcelBusy = parcelWork.busy;
   useEffect(() => { if (parcelBusy) setClosed(null); }, [parcelBusy]);
-  const parcelTask = tasks.find((t) => t.agentId === "parcel");
-  const parcelNote = parcelTask?.note ?? messages.findLast((m) => m.metadata?.agentId === "parcel" && m.parts.some((p) => p.type === "text"))?.parts.flatMap((p) => (p.type === "text" ? [p.text] : [])).at(-1)?.replaceAll("**", "") ?? "";
   const running = tasks.map((t) => `${t.id}${t.agentId}`).join();
   useEffect(() => { if (messages.length) onChanged(); }, [running, messages.length]);
   useEffect(() => { if (!running) setStopping(new Set()); }, [running]);
 
+  const invoicesWork = work("invoices");
   const act = async (work: () => Promise<unknown>) => {
     try {
       await work();
@@ -160,13 +186,17 @@ export function Chat({ id, exists, parcelAgent, onChanged }: Props) {
     if (p.type === "text") return p.text.trim() ? <div key={i} className="bubble"><Text text={p.text} /></div> : null;
     if (p.type === "data-problem") return <p key={i} className="problem">{p.data.text}{repeatable && message.metadata && <> <button type="button" className="link" onClick={() => void again(message.metadata!.runId)}>{say("Spróbuj ponownie", "Try again")}</button></>}</p>;
     if (p.type === "data-pcBuilds") return <PcCard key={i} data={p.data} chosen={pcVariant} active={message.id === pcMessage?.id} onChoose={(name) => setVariants((v) => ({ ...v, pc: { card: pcCard!, name } }))} />;
+    if (p.type === "data-invoices") {
+      const key = `${message.id}${i}`;
+      return <InvoicesCard key={i} data={p.data} shown={invoicesCard === key} onShow={(view) => openInvoices(key, view)} />;
+    }
     if (p.type === "data-text") return <TextCard key={i} data={p.data} />;
     if (p.type === "data-artifact") return p.data.id ? <p key={i} className="quiet">{say("Artefakt:", "Artifact:")} <Link href={`/artifacts/${p.data.id}?v=${p.data.version}`}>{p.data.name}</Link>{!linkTo[p.data.kind] && ` · v${p.data.version}`}</p> : null;
     if (p.type === "data-parcel") return (
-      <div key={i} className="card plot-line"><span><strong>{say("Działka", "Plot")} {p.data.parcelId}</strong><small>{p.data.area === undefined ? say("obecny projekt", "the current project") : <>{Math.round(p.data.area)} m² · {p.data.zone ?? say("bez strefy", "no zone")} · {say("warianty", "variants")}: {p.data.variants}{p.data.zoningRead && !p.data.zoningConfirmed ? say(" · parametry czekają na zatwierdzenie", " · the parameters wait for approval") : ""}</>}</small></span>{p.data.parcelId === parcelId && !plot && <button type="button" onClick={openPanel}>{say("Otwórz panel", "Open the panel")}</button>}</div>
+      <div key={i} className="card plot-line"><span><strong>{say("Działka", "Plot")} {p.data.parcelId}</strong><small>{p.data.area === undefined ? say("obecny projekt", "the current project") : <>{Math.round(p.data.area)} m² · {p.data.zone ?? say("bez strefy", "no zone")} · {say("warianty", "variants")}: {p.data.variants}{p.data.zoningRead && !p.data.zoningConfirmed ? say(" · parametry czekają na zatwierdzenie", " · the parameters wait for approval") : ""}</>}</small></span>{p.data.parcelId === parcelId && !plot && <button type="button" onClick={() => openPanel(plotKey!)}>{say("Otwórz panel", "Open the panel")}</button>}</div>
     );
     if (p.type === "data-map") return (
-      <div key={i} className="card plot-line"><span><strong>{say("Mapa działek", "Map of plots")}</strong><small>{p.data.label || say("cała Polska", "the whole of Poland")}</small></span>{`${message.id}${i}` === target && !plot && <button type="button" onClick={openPanel}>{say("Otwórz mapę", "Open the map")}</button>}</div>
+      <div key={i} className="card plot-line"><span><strong>{say("Mapa działek", "Map of plots")}</strong><small>{p.data.label || say("cała Polska", "the whole of Poland")}</small></span>{`${message.id}${i}` === plotKey && !plot && <button type="button" onClick={() => openPanel(plotKey)}>{say("Otwórz mapę", "Open the map")}</button>}</div>
     );
     if (p.type === "data-choices") return <div key={i} className="row">{p.data.map((c) => <button type="button" className="round" key={c.send} disabled={!open} onClick={() => void ask(c.send, c.agentId ?? (message.metadata?.agentId === "hub" ? undefined : message.metadata?.agentId))}>{c.label}</button>)}</div>;
     if (p.type.startsWith("tool-")) {
@@ -216,8 +246,9 @@ export function Chat({ id, exists, parcelAgent, onChanged }: Props) {
     );
   };
 
+  const shell = { problem, wide, onWide: setWide, onClose: () => { setWide(false); setClosed(panel); setOpened(null); } };
   return (
-    <div className={plot ? "talk with-panel" : "talk"}>
+    <div className={panel ? "talk with-panel" : "talk"}>
       <section className="chat" aria-label={say("Czat", "Chat")}>
         <div className="messages" ref={list} onScroll={(e) => follow(e.currentTarget)}><div>
           {!messages.length && !exists && (
@@ -238,8 +269,19 @@ export function Chat({ id, exists, parcelAgent, onChanged }: Props) {
           </div>
         </form>
       </section>
-      {plot && <ParcelPanel key={plot} agent={parcelAgent} id={parcelId ?? null} map={mapData} version={parcelState} busy={parcelBusy} onVariant={(parcel) => setVariants((v) => (v.parcel === parcel ? v : { ...v, parcel }))} onPick={setPicked} wide={wide} onWide={setWide} onOther={() => void ask(say("Chcę wybrać inną działkę", "I want to choose another plot"), "parcel")}
-        onAsk={(text) => ask(text, "parcel")} note={parcelNote} problem={problem} onClose={() => { setWide(false); setClosed(plot); setOpened(null); }} />}
+      {plot && (
+        <SidePanel key={plot} {...shell} name={say("Panel działki", "Plot panel")} wideName={say("Edytor działki na całym ekranie", "Plot editor on the whole screen")} title={parcelId ? say(`Działka ${parcelId}`, `Plot ${parcelId}`) : say("Wybierz działkę", "Choose a plot")}
+          tools={parcelId && <button type="button" disabled={parcelBusy} onClick={() => void ask(say("Chcę wybrać inną działkę", "I want to choose another plot"), "parcel")}>{say("Inna działka", "Another plot")}</button>}
+          field={say("Co zmienić", "What to change")} example={say("Napisz, co zmienić, np. więcej kwiatów przy tarasie", "Write what to change, e.g. more flowers by the terrace")} note={parcelWork.note} onAsk={(text) => ask(text, "parcel")}>
+          <PlotFrame agent={parcelAgent} id={parcelId ?? null} map={mapData} version={parcelWork.version} busy={parcelBusy} onVariant={(parcel) => setVariants((v) => (v.parcel === parcel ? v : { ...v, parcel }))} onPick={setPicked} />
+        </SidePanel>
+      )}
+      {panel && invoices && (
+        <SidePanel key="invoices" {...shell} name={say("Panel faktur", "Invoices panel")} wideName={say("Faktury na całym ekranie", "Invoices on the whole screen")} title={say(`Odpowiedź o: ${invoicesTitle}`, `The answer is about: ${invoicesTitle}`)}
+          field={say("Zapytaj o faktury", "Ask about the invoices")} example={say("Zapytaj, np. jakie są koszty według kategorii?", "Ask, e.g. what are the costs by category?")} note={invoicesWork.note} onAsk={(text) => ask(text, "invoices")}>
+          <InvoicesFrame agent={invoicesAgent} showing={invoices} version={invoicesWork.version} busy={invoicesWork.busy} />
+        </SidePanel>
+      )}
     </div>
   );
 }

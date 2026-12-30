@@ -38,7 +38,7 @@ export function openPlot(messages: HubMessage[]): string | undefined {
 }
 
 /** The last card of an agent, with the key of the Artifact that it is. Cards from before the Artifacts have no key. */
-export function lastCard<K extends "pcBuilds" | "parcel" | "text">(thread: HubMessage[], name: K): { data: HubData[K]; artifact?: ArtifactData } | undefined {
+export function lastCard<K extends "pcBuilds" | "parcel" | "text" | "invoices">(thread: HubMessage[], name: K): { data: HubData[K]; artifact?: ArtifactData } | undefined {
   const message = thread.findLast((m) => m.parts.some((p) => p.type === `data-${name}`));
   const part = message?.parts.findLast((p) => p.type === `data-${name}`);
   if (!part || !("data" in part)) return undefined;

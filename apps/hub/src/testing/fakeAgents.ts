@@ -1,3 +1,4 @@
+import invoices from "./recorded/invoices.json";
 import northdesk from "./recorded/northdesk.json";
 import parcel from "./recorded/parcel.json";
 import pc from "./recorded/pc.json";
@@ -121,12 +122,15 @@ export function startFakeAgents(port = 0) {
         case "/parcel/": case "/": return new Response(Bun.file(new URL("./editor.html", import.meta.url)));
         case "/writing/api/agent": return Response.json({ ...writing.about, skills: true });
         case "/writing/api/agent/chat": return local(body, /popraw/i.test(body.text) ? writing.correct : writing.translate, request.signal);
+        case "/invoices/api/agent": return Response.json(invoices.about);
+        case "/invoices/api/agent/chat": return local(body, body.last ? invoices.sums : invoices.findings, request.signal);
+        case "/invoices/": return new Response(Bun.file(new URL("./invoices.html", import.meta.url)));
         default: return pathname.startsWith("/northdesk/api/flow/conversations/CH-") ? Response.json({ conversation: { turns: [] }, steps: [{ title: "Tool", hops: [{ from: "agentLoop", to: "checkAvailability" }] }] }) : Response.json({ error: "Nie ma takiego adresu." }, { status: 404 });
       }
     },
   });
   const base = `http://127.0.0.1:${server.port}`;
-  return { base, urls: { NORTHDESK_URL: `${base}/northdesk`, PC_BUILDER_URL: `${base}/pc`, PARCEL_URL: `${base}/parcel`, WRITING_URL: `${base}/writing` }, stats: () => stats, reset: () => { stats = fresh(); }, stop: () => server.stop(true) };
+  return { base, urls: { NORTHDESK_URL: `${base}/northdesk`, PC_BUILDER_URL: `${base}/pc`, PARCEL_URL: `${base}/parcel`, WRITING_URL: `${base}/writing`, INVOICES_URL: `${base}/invoices` }, stats: () => stats, reset: () => { stats = fresh(); }, stop: () => server.stop(true) };
 }
 
 if (import.meta.main) startFakeAgents(Number(process.argv[2]));

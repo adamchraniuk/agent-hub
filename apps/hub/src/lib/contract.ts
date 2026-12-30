@@ -3,10 +3,10 @@ import type { UIMessage, UIMessageStreamWriter } from "ai";
 import type { Role } from "auth-client";
 import type { Both, Language, Say } from "language";
 
-export const AGENT_IDS = ["northdesk", "pc-builder", "parcel", "writing"] as const;
+export const AGENT_IDS = ["northdesk", "pc-builder", "parcel", "writing", "invoices"] as const;
 export type AgentId = (typeof AGENT_IDS)[number];
 export const agentNames = (say: Say): Record<AgentId | "hub", string> => ({
-  northdesk: say("Zamówienia z hurtowni", "Office supplies"), "pc-builder": say("Składanie komputera", "PC builder"), parcel: say("Działki", "Plots of land"), writing: say("Tłumaczenie i korekta", "Translation and correction"), hub: "Hub",
+  northdesk: say("Zamówienia z hurtowni", "Office supplies"), "pc-builder": say("Składanie komputera", "PC builder"), parcel: say("Działki", "Plots of land"), writing: say("Tłumaczenie i korekta", "Translation and correction"), invoices: say("Faktury", "Invoices"), hub: "Hub",
 });
 
 export interface RouteDecision {
@@ -66,6 +66,26 @@ export interface ParcelData {
   zoningConfirmed: boolean;
 }
 
+/** What an answer about Invoices is about. The panel shows the same. */
+export interface InvoicesView {
+  company?: string;
+  month?: string;
+  state?: string;
+  invoice?: string;
+}
+
+export interface InvoicesData {
+  title: string;
+  label: string;
+  attention: boolean;
+  /** One with the id of an Invoice opens it in the panel. */
+  rows: { title: string; detail: string; amount: string; tag?: string; invoice?: string }[];
+  /** The Invoices from which the sums were counted. */
+  basis: { invoice: string; number: string; partner: string; amount: string }[];
+  more: string;
+  view: InvoicesView;
+}
+
 /** A map in which the user picks a plot; without `at` it shows the whole country. */
 export interface MapData {
   label: string;
@@ -114,6 +134,7 @@ export type HubData = {
   parcel: Pick<ParcelData, "parcelId"> & Partial<ParcelData>;
   map: MapData;
   text: TextData;
+  invoices: InvoicesData;
   artifact: ArtifactData;
   problem: { text: string };
   choices: { label: string; send: string; agentId?: AgentId }[];

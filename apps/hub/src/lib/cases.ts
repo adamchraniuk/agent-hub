@@ -19,7 +19,7 @@ export interface AgentCase {
   answer: string;
 }
 
-const CARD = { "pc-builder": "pcBuilds", parcel: "parcel", writing: "text" } as const;
+const CARD = { "pc-builder": "pcBuilds", parcel: "parcel", writing: "text", invoices: "invoices" } as const;
 const folder = () => config.cases();
 type CaseFile = AgentId | "hub" | "router";
 export const casesFile = (name: CaseFile) => join(/* turbopackIgnore: true */ folder(), `${name}.json`);

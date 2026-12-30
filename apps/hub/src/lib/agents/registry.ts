@@ -44,6 +44,20 @@ export const agents: AgentAdapter[] = [
       markdownEvals("writing", say("Poprawianie tekstu", "Correction of a text"), "writing-assistant/evals/results-correct.md"),
     ]),
   }),
+  localAgent({
+    id: "invoices", url: config.invoices, card: "invoices",
+    offers: {
+      pl: "odpowiada na pytania o faktury firm z biura rachunkowego: czego brakuje, co wymaga wyjaśnienia, jakie są koszty i sprzedaż",
+      en: "answers questions about the invoices of the companies of an accounting office: what is missing, what has to be looked into, what the costs and sales are",
+    },
+    description: "Works for an accountant who keeps the books of several companies. Answers questions about their sales and cost invoices, also those from KSeF: which are missing, doubled, wrong or overdue, the costs and sales by category, supplier or month, and what is on one invoice. Northdesk is also one of these companies, so a question about its invoices, costs or sales is for this agent. It only answers: the user approves invoices on the screen.",
+    examples: {
+      pl: ["Czego brakuje w Kwarcowej Piekarni w październiku?", "Jakie koszty miało Studio Trzmiel według kategorii?", "Które faktury Northdeska są po terminie?"],
+      en: ["What is missing for Kwarcowa Piekarnia in October?", "What were the costs of Studio Trzmiel by category?", "Which invoices of Northdesk are overdue?"],
+    },
+    notFor: ["ordering goods, also with an invoice for the order", "the price, stock or delivery of office supplies", "tax advice"],
+    evals: async () => [],
+  }),
 ];
 export const agentById = (id: AgentId): AgentAdapter => agents.find((a) => a.id === id)!;
 

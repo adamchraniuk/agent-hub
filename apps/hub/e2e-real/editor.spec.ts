@@ -30,7 +30,7 @@ for (const [width, height] of [[1440, 860], [1100, 700]] as const)
     const parts = editor.getByTestId("garden-list").locator(".parts li");
     await expect(parts.first()).toBeVisible();
 
-    expect((await box(page.locator(".parcel-panel .heading"))).height).toBeLessThan(40);
+    expect((await box(page.locator(".side-panel .heading"))).height).toBeLessThan(40);
     const composer = await box(page.locator(".composer-box").first());
     expect(composer.x + composer.width).toBeLessThanOrEqual((await box(page.getByRole("complementary", { name: "Panel działki" }))).x);
 

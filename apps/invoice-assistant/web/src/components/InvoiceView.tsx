@@ -6,7 +6,7 @@ import { DecideButtons } from "./DecideButtons";
 import { FindingCard, type Open } from "./FindingCard";
 import { useAction } from "./useAction";
 import { useAnswer } from "./useAnswer";
-import { directionName, formats, outOfScopeName, rateName, sourceName, stateName } from "./words";
+import { categoryName, directionName, formats, outOfScopeName, rateName, sourceName, stateName } from "./words";
 
 /** A place in the Invoice to which a Finding points. A new object points again. */
 export interface Point {
@@ -18,12 +18,14 @@ interface Props {
   companies: Company[];
   version: number;
   point: Point | null;
+  /** Opened without a click here, so the focus stays where it is. */
+  quiet: boolean;
   onOpen: Open;
   onClose: () => void;
   onChanged: (said?: string) => void;
 }
 
-export function InvoiceView({ id, companies, version, point, onOpen, onClose, onChanged }: Props) {
+export function InvoiceView({ id, companies, version, point, quiet, onOpen, onClose, onChanged }: Props) {
   const say = useSay();
   const format = formats(useLanguage());
   const { body: invoice, error, again } = useAnswer<Invoice>(`invoices/${encodeURIComponent(id)}`, version);
@@ -39,8 +41,8 @@ export function InvoiceView({ id, companies, version, point, onOpen, onClose, on
   }, []);
   const shown = invoice && `${invoice.id} ${invoice.state}`;
   useEffect(() => {
-    if (shown && !(point && show(point.kind))) heading.current?.focus();
-  }, [shown, point, show]);
+    if (shown && !(point && show(point.kind)) && !quiet) heading.current?.focus();
+  }, [shown, point, show, quiet]);
 
   const open = invoice?.findings.filter(({ closed }) => !closed) ?? [];
   const found = <Kind extends FindingKind>(kind: Kind) => open.find((one): one is Extract<typeof one, { kind: Kind }> => one.kind === kind);
@@ -80,6 +82,7 @@ export function InvoiceView({ id, companies, version, point, onOpen, onClose, on
           )}
           <dl className="facts">
             <div><dt>{say("Firma", "Company")}</dt><dd lang="pl">{companies.find((company) => company.id === invoice.companyId)?.name}</dd></div>
+            {invoice.category && <div><dt>{say("Kategoria kosztu", "Category of cost")}</dt><dd data-testid="category">{categoryName(say)[invoice.category]}</dd></div>}
             <div><dt>{say("Źródło", "Source")}</dt><dd data-testid="source">{place("duplicate", !!found("duplicate"), sourceName(say)[invoice.source])}</dd></div>
             {invoice.original && <div><dt>{say("Oryginał", "Original")}</dt><dd><a href={`/api/invoices/${invoice.id}/original`} download={invoice.original}>{invoice.original}</a></dd></div>}
             <div><dt>{say("Wystawiona", "Issued")}</dt><dd>{format.day(invoice.issuedOn)}</dd></div>
