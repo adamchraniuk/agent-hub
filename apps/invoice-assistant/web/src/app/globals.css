@@ -179,6 +179,7 @@ button.link { padding: 0; border: 0; background: none; color: var(--accent); fon
 .report section.attention.none h3 { font-size: .92rem; color: var(--accent); }
 .report-tools { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; }
 .waiting-note { padding: .6rem .8rem; border-radius: 10px; background: var(--gap); color: var(--gap-ink); font-size: .88rem; }
+.waiting-note + .quiet { margin-top: .6rem; }
 .points { list-style: none; margin-top: .5rem; }
 .points li { display: grid; grid-template-columns: 11rem minmax(0, 1fr) auto; align-items: baseline; gap: .2rem .9rem; padding: .5rem 0; border-top: 1px solid var(--line); }
 .points .flag { justify-self: start; }
