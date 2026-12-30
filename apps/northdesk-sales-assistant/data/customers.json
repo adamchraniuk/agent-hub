@@ -18,7 +18,7 @@
   {
     "id": "CUS-0001",
     "company": "Baltic Print Sp. z o.o.",
-    "taxId": "0077611532",
+    "taxId": "0077611539",
     "city": "Gdańsk",
     "address": {
       "street": "ul. Grunwaldzka 82",
@@ -50,7 +50,7 @@
   {
     "id": "CUS-0003",
     "company": "Nordic Office Solutions Sp. z o.o.",
-    "taxId": "0089552135",
+    "taxId": "0089552133",
     "city": "Warszawa",
     "address": {
       "street": "ul. Prosta 20",
@@ -66,7 +66,7 @@
   {
     "id": "CUS-0004",
     "company": "Nordic Office Sp. k.",
-    "taxId": "0026847192",
+    "taxId": "0026847195",
     "city": "Poznań",
     "address": {
       "street": "ul. Półwiejska 2",
@@ -98,7 +98,7 @@
   {
     "id": "CUS-0006",
     "company": "Vistula Ledger Accounting",
-    "taxId": "0060937382",
+    "taxId": "0060937383",
     "city": "Warszawa",
     "address": {
       "street": "ul. Marszałkowska 100",
@@ -114,7 +114,7 @@
   {
     "id": "CUS-0007",
     "company": "Greenfield Architects Sp. z o.o.",
-    "taxId": "0068524070",
+    "taxId": "0068524077",
     "city": "Kraków",
     "address": {
       "street": "ul. Długa 5",
@@ -146,7 +146,7 @@
   {
     "id": "CUS-0009",
     "company": "Tatra Ridge Engineering",
-    "taxId": "0061885684",
+    "taxId": "0061885688",
     "city": "Kraków",
     "address": {
       "street": "ul. Wielicka 28",
@@ -162,7 +162,7 @@
   {
     "id": "CUS-0010",
     "company": "Lanternworks Studio",
-    "taxId": "0025770073",
+    "taxId": "0025770071",
     "city": "Wrocław",
     "address": {
       "street": "ul. Ruska 22",
@@ -178,7 +178,7 @@
   {
     "id": "CUS-0011",
     "company": "Pinecone Language School",
-    "taxId": "0017202579",
+    "taxId": "0017202576",
     "city": "Poznań",
     "address": {
       "street": "ul. Garbary 10",
@@ -194,7 +194,7 @@
   {
     "id": "CUS-0012",
     "company": "Silesia Freight Forwarding Sp. z o.o.",
-    "taxId": "0098174188",
+    "taxId": "0098174185",
     "city": "Katowice",
     "address": {
       "street": "ul. Mariacka 10",
@@ -226,7 +226,7 @@
   {
     "id": "CUS-0014",
     "company": "Mazovia Property Management",
-    "taxId": "0098160864",
+    "taxId": "0098160869",
     "city": "Warszawa",
     "address": {
       "street": "ul. Puławska 145",
@@ -242,7 +242,7 @@
   {
     "id": "CUS-0015",
     "company": "Quillstone Publishing House",
-    "taxId": "0023353453",
+    "taxId": "0023353452",
     "city": "Kraków",
     "address": {
       "street": "ul. Starowiślna 40",
@@ -258,7 +258,7 @@
   {
     "id": "CUS-0016",
     "company": "Redbrick Coworking Sp. z o.o.",
-    "taxId": "0096096080",
+    "taxId": "0096096096",
     "city": "Łódź",
     "address": {
       "street": "ul. Piotrkowska 120",
@@ -274,7 +274,7 @@
   {
     "id": "CUS-0017",
     "company": "Oakmill Insurance Brokers",
-    "taxId": "0090178042",
+    "taxId": "0090178048",
     "city": "Lublin",
     "address": {
       "street": "ul. Narutowicza 12",
@@ -290,7 +290,7 @@
   {
     "id": "CUS-0018",
     "company": "Stork Meadow Kindergarten",
-    "taxId": "0067889199",
+    "taxId": "0067889196",
     "city": "Bydgoszcz",
     "address": {
       "street": "ul. Gdańska 60",
@@ -306,7 +306,7 @@
   {
     "id": "CUS-0019",
     "company": "Ironbridge Machinery S.A.",
-    "taxId": "0031200542",
+    "taxId": "0031200556",
     "city": "Katowice",
     "address": {
       "street": "ul. Chorzowska 50",
@@ -322,7 +322,7 @@
   {
     "id": "CUS-0020",
     "company": "Skylark Travel Agency",
-    "taxId": "0054283291",
+    "taxId": "0054283296",
     "city": "Wrocław",
     "address": {
       "street": "ul. Świdnicka 8",
@@ -338,7 +338,7 @@
   {
     "id": "CUS-0021",
     "company": "Foxglove Veterinary Practice",
-    "taxId": "0013027825",
+    "taxId": "0013027828",
     "city": "Rzeszów",
     "address": {
       "street": "ul. Rejtana 10",
@@ -354,7 +354,7 @@
   {
     "id": "CUS-0022",
     "company": "Bluewater Tax Advisers Sp. z o.o.",
-    "taxId": "0085610455",
+    "taxId": "0085610454",
     "city": "Gdynia",
     "address": {
       "street": "ul. Władysława IV 12",
@@ -386,7 +386,7 @@
   {
     "id": "CUS-0024",
     "company": "Hazelwood Notary Office",
-    "taxId": "0081181976",
+    "taxId": "0081181973",
     "city": "Toruń",
     "address": {
       "street": "ul. Szeroka 20",
@@ -402,7 +402,7 @@
   {
     "id": "CUS-0025",
     "company": "Cedar Court Hotel",
-    "taxId": "0059351435",
+    "taxId": "0059351430",
     "city": "Zakopane",
     "address": {
       "street": "ul. Krupówki 15",

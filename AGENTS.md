@@ -2,7 +2,7 @@
 
 Instructions for an AI agent that was told "run this for me". Do the steps in order and check each one. Rules for changing the code are in [CLAUDE.md](CLAUDE.md).
 
-The result: a chat with four AI agents at http://127.0.0.1:3040, only on this computer.
+The result: a chat with five AI agents at http://127.0.0.1:3040, only on this computer.
 
 ## Before you start
 
@@ -21,7 +21,7 @@ docker compose version && docker info --format '{{.ServerVersion}}'
 
 - No project folder yet: `git clone https://github.com/adamchraniuk/agent-hub.git && cd agent-hub`
 - `docker info` fails: Docker is not installed or not running. Ask the person to install or start [Docker Desktop](https://www.docker.com), or use the way [without Docker](#without-docker).
-- These ports must be free: 3010, 3020, 3030, 3040, 3050, 5176. `lsof -nP -iTCP:3040 -sTCP:LISTEN` (macOS), `sudo ss -ltnp 'sport = :3040'` (Linux) or `netstat -ano | findstr :3040` (Windows) shows who has one. If one is taken, tell the person by which program and ask. The ports cannot be changed. If it is Agent Hub itself, it already runs: go to step 4.
+- These ports must be free: 3010, 3020, 3030, 3040, 3050, 3060, 5176, and without Docker also 3006 and 3070. `lsof -nP -iTCP:3040 -sTCP:LISTEN` (macOS), `sudo ss -ltnp 'sport = :3040'` (Linux) or `netstat -ano | findstr :3040` (Windows) shows who has one. If one is taken, tell the person by which program and ask. The ports cannot be changed. If it is Agent Hub itself, it already runs: go to step 4.
 
 ## 2. Choose the model
 
@@ -44,7 +44,7 @@ Then ask the person to open `.env` in their editor and fill in the secret:
 | a Google, OpenAI or xAI key | `google:<model>`, `openai:<model>`, `xai:<model>` | `GOOGLE_GENERATIVE_AI_API_KEY`, `OPENAI_API_KEY`, `XAI_API_KEY` |
 | nothing, only wants to look | empty | none |
 
-Without a model the pages work, the PC builder and the plot agent give prepared demo answers, and office supplies and translations do not work.
+Without a model the pages work, the PC builder and the plot agent give prepared demo answers, and office supplies and translations do not work. The invoices need one only to answer questions and to read PDFs and pictures; the list, the checks and the approval work without it.
 
 Check that the secret is there without showing it: `grep -cE '^(CLAUDE_CODE_OAUTH_TOKEN|[A-Z_]*API_KEY)=.+' .env` must print 1 or more, unless `MODEL` is empty.
 
@@ -88,7 +88,8 @@ In a few sentences, in their language:
 
 - the address, http://127.0.0.1:3040, and which model answers;
 - the command from step 5, if they have no account yet;
-- one message to try for each agent: "Do you have A4 printer paper?", "Build me an office PC for up to 5000 PLN", "Show me the plot 206101_1.0002.506/19", "Correct: Yesterday I goed to the shop";
+- one message to try for each agent: "Do you have A4 printer paper?", "Build me an office PC for up to 5000 PLN", "Show me the plot 206101_1.0002.506/19", "Correct: Yesterday I goed to the shop", "What is missing for Kwarcowa Piekarnia last month?";
+- the invoice assistant answers in the chat, and also has a page of its own for people with an account: http://127.0.0.1:3060. All its data is made up;
 - how to stop it: `docker compose down`. The data stays, and `docker compose up -d` starts it again. Without Docker it is Ctrl+C in the terminal where it runs.
 
 ## When something is wrong
@@ -115,4 +116,4 @@ bun run build
 CHAT_MODEL=claude-code:haiku bun run start    # keeps running; Ctrl+C stops it
 ```
 
-Ask the person to run the last command in a terminal of their own: a program that you start in the background may stop when your session ends. It is ready when http://127.0.0.1:3050/login answers 200 and http://127.0.0.1:3040 answers 307. Postgres comes with `bun install`. The first start builds Redis from source and may take a few minutes. The account from step 5 is made with `bun run --cwd apps/auth admin you@example.com`, while the system runs. The file `.env` from step 2 is only for Docker; for another model each app has its own `.env.example`.
+Ask the person to run the last command in a terminal of their own: a program that you start in the background may stop when your session ends. It is ready when http://127.0.0.1:3050/login answers 200 and http://127.0.0.1:3040 answers 307. Postgres comes with `bun install`. The first start builds Redis from source and may take a few minutes. The account from step 5 is made with `bun run --cwd apps/auth admin you@example.com`, while the system runs. The file `.env` from step 2 is only for Docker. Here every agent uses the Claude Code login without any setting, except the office supplies, which need the `CHAT_MODEL` in the command; for another model each app has its own `.env.example`.

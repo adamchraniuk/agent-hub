@@ -58,7 +58,13 @@ await places.forPerson(user.id, () => places.run(() => call(request), { signal }
 - Whoever aborts gives the place back, also while waiting. Start a timeout inside `run`, or the wait counts too.
 - `limitsFrom` reads `MAX_MODEL_CALLS`, `MAX_PEOPLE` and `MAX_PER_PERSON`. The state belongs to one process: two processes have two queues.
 
-PC builder, the writing assistant and Northdesk use it. The plot agent has a queue of its own, which also limits the calls of one person.
+PC builder, the writing assistant, the invoice assistant and Northdesk use it. The plot agent has a queue of its own, which also limits the calls of one person.
+
+## Skills of the user
+
+A person keeps instructions for all agents in the hub, which sends them with each message. `agent-models/skills` has their schema (`hubSkills`) and the part of the system prompt that they make: `skillsPrompt(skills, rules)`, where `rules` say how far they reach in the agent. `withHubSkills(skills, work)` keeps them for one message, and `skilled(call)` adds them to each model call made in it.
+
+The hub, PC builder, the plot agent and the invoice assistant use it. Northdesk and the writing assistant build this part of the prompt in their own way.
 
 ## What it takes care of
 

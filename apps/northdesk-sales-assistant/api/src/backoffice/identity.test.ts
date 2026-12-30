@@ -8,11 +8,11 @@ function customer(id: string, company: string, city: string, name: string, taxId
 }
 
 const CUSTOMERS: Customer[] = [
-  customer("CUS-0001", "Baltic Print Sp. z o.o.", "Gdańsk", "Piotr Sokolik", "0077611532", "piotr.sokolik@baltic-print.example.com"),
+  customer("CUS-0001", "Baltic Print Sp. z o.o.", "Gdańsk", "Piotr Sokolik", "0077611539", "piotr.sokolik@baltic-print.example.com"),
   customer("CUS-0002", "Baltic Print Services", "Gdynia", "Joanna Lipiec", "0013666149", "joanna.lipiec@baltic-print-services.example.com"),
-  customer("CUS-0003", "Nordic Office Solutions Sp. z o.o.", "Warszawa", "Tomasz Szafran", "0089552135", "tomasz@nordic.example.com"),
-  customer("CUS-0004", "Nordic Office Sp. k.", "Poznań", "Anna Jawor", "0026847192", "anna@nordic-office.example.com"),
-  customer("CUS-0009", "Tatra Ridge Engineering", "Kraków", "Piotr Sokolik", "0061885684", "piotr.sokolik@tatra.example.com"),
+  customer("CUS-0003", "Nordic Office Solutions Sp. z o.o.", "Warszawa", "Tomasz Szafran", "0089552133", "tomasz@nordic.example.com"),
+  customer("CUS-0004", "Nordic Office Sp. k.", "Poznań", "Anna Jawor", "0026847195", "anna@nordic-office.example.com"),
+  customer("CUS-0009", "Tatra Ridge Engineering", "Kraków", "Piotr Sokolik", "0061885688", "piotr.sokolik@tatra.example.com"),
 ];
 
 const ref = (id: string) => {
@@ -23,9 +23,9 @@ const ref = (id: string) => {
 
 describe("normalisation", () => {
   test("tax ids ignore spaces, dashes, dots, case and the PL prefix", () => {
-    expect(normalizeTaxId("PL 007-761-15-32")).toBe("0077611532");
-    expect(normalizeTaxId("pl0077611532")).toBe("0077611532");
-    expect(normalizeTaxId("007.761.15.32")).toBe("0077611532");
+    expect(normalizeTaxId("PL 007-761-15-39")).toBe("0077611539");
+    expect(normalizeTaxId("pl0077611539")).toBe("0077611539");
+    expect(normalizeTaxId("007.761.15.39")).toBe("0077611539");
   });
 
   test("e-mails ignore case and surrounding spaces", () => {
@@ -38,19 +38,19 @@ describe("identifyCustomer", () => {
 
   test("one identifier that fits one account identifies it", () => {
     expect(identify({ company: "Tatra Ridge" })).toEqual({ status: "identified", customer: ref("CUS-0009") });
-    expect(identify({ taxId: "PL 0077611532" })).toEqual({ status: "identified", customer: ref("CUS-0001") });
+    expect(identify({ taxId: "PL 0077611539" })).toEqual({ status: "identified", customer: ref("CUS-0001") });
     expect(identify({ email: " TOMASZ@nordic.example.com " })).toEqual({ status: "verified", customer: ref("CUS-0003") });
     expect(identify({ contactName: "joanna lipiec" })).toEqual({ status: "identified", customer: ref("CUS-0002") });
   });
 
   test("only the registered e-mail verifies; a tax id, public as it is, only identifies", () => {
-    expect(identify({ company: "Baltic Print", taxId: "007-761-15-32" })).toEqual({ status: "identified", customer: ref("CUS-0001") });
-    expect(identify({ contactName: "Piotr Sokolik", taxId: "0061885684" })).toEqual({ status: "identified", customer: ref("CUS-0009") });
+    expect(identify({ company: "Baltic Print", taxId: "007-761-15-39" })).toEqual({ status: "identified", customer: ref("CUS-0001") });
+    expect(identify({ contactName: "Piotr Sokolik", taxId: "0061885688" })).toEqual({ status: "identified", customer: ref("CUS-0009") });
     expect(identify({ contactName: "Sokolik Piotr", email: "piotr.sokolik@tatra.example.com" })).toEqual({
       status: "verified",
       customer: ref("CUS-0009"),
     });
-    expect(identify({ taxId: "0026847192", email: "anna@nordic-office.example.com" })).toEqual({
+    expect(identify({ taxId: "0026847195", email: "anna@nordic-office.example.com" })).toEqual({
       status: "verified",
       customer: ref("CUS-0004"),
     });
@@ -76,7 +76,7 @@ describe("identifyCustomer", () => {
   });
 
   test("identifiers that disagree, or fit nothing, find nothing", () => {
-    expect(identify({ company: "Tatra Ridge", taxId: "0077611532" })).toEqual({ status: "not_found" });
+    expect(identify({ company: "Tatra Ridge", taxId: "0077611539" })).toEqual({ status: "not_found" });
     expect(identify({ company: "Nordwind" })).toEqual({ status: "not_found" });
     expect(identify({ taxId: "0077611" })).toEqual({ status: "not_found" });
     expect(identify({ email: "piotr.sokolik@baltic-print.example" })).toEqual({ status: "not_found" });
@@ -87,19 +87,19 @@ describe("identifyCustomer", () => {
   test("the output never carries contact details or tax ids", () => {
     const outputs = [
       identify({ company: "Baltic Print" }),
-      identify({ taxId: "0077611532", company: "Baltic" }),
+      identify({ taxId: "0077611539", company: "Baltic" }),
       identify({ contactName: "Piotr Sokolik" }),
     ];
     for (const output of outputs) {
-      expect(JSON.stringify(output)).not.toMatch(/taxId|email|contact|phone|0077611532|sokolik@/i);
+      expect(JSON.stringify(output)).not.toMatch(/taxId|email|contact|phone|0077611539|sokolik@/i);
     }
   });
 
   test("a tax id or registered e-mail decides on its own; other words only must not point to another account", () => {
     // The company words match no account at all: no contradiction, so the tax id alone identifies.
-    expect(identify({ company: "Zupełnie Inna Firma", taxId: "0077611532" })).toEqual({ status: "identified", customer: ref("CUS-0001") });
+    expect(identify({ company: "Zupełnie Inna Firma", taxId: "0077611539" })).toEqual({ status: "identified", customer: ref("CUS-0001") });
     // The company words point to a different account: stop.
-    expect(identify({ company: "Tatra Ridge", taxId: "0077611532" })).toEqual({ status: "not_found" });
+    expect(identify({ company: "Tatra Ridge", taxId: "0077611539" })).toEqual({ status: "not_found" });
     // They match several accounts, including this one: agreeing.
     expect(identify({ company: "Baltic Print", email: "piotr.sokolik@baltic-print.example.com" })).toEqual({
       status: "verified",
@@ -111,7 +111,7 @@ describe("identifyCustomer", () => {
       customer: ref("CUS-0009"),
     });
     // Two secrets for two different accounts: stop.
-    expect(identify({ taxId: "0077611532", email: "tomasz@nordic.example.com" })).toEqual({ status: "not_found" });
+    expect(identify({ taxId: "0077611539", email: "tomasz@nordic.example.com" })).toEqual({ status: "not_found" });
   });
 
   test("an e-mail registered on no account neither verifies nor hides the company it came with", () => {
@@ -119,7 +119,7 @@ describe("identifyCustomer", () => {
       status: "identified",
       customer: ref("CUS-0009"),
     });
-    expect(identify({ taxId: "0077611532", email: "zakupy@baltic.example.com" })).toEqual({
+    expect(identify({ taxId: "0077611539", email: "zakupy@baltic.example.com" })).toEqual({
       status: "identified",
       customer: ref("CUS-0001"),
     });
@@ -135,7 +135,7 @@ describe("identifyCustomer", () => {
 
   test("role-play regressions on the generated customers", () => {
     const real = (input: Parameters<typeof identifyCustomer>[1]) => identifyCustomer(REAL_CUSTOMERS, input);
-    expect(real({ company: "przedszkole Stork Meadow", taxId: "006-788-91-99" })).toEqual({
+    expect(real({ company: "przedszkole Stork Meadow", taxId: "006-788-91-96" })).toEqual({
       status: "identified",
       customer: { id: "CUS-0018", company: "Stork Meadow Kindergarten", city: "Bydgoszcz" },
     });
@@ -167,8 +167,8 @@ describe("proofMatches", () => {
   });
 
   test("never accepts the tax id: it is printed on invoices and listed in public registers", () => {
-    expect(proofMatches(account, "0077611532")).toBe(false);
-    expect(proofMatches(account, "PL 007-761-15-32")).toBe(false);
+    expect(proofMatches(account, "0077611539")).toBe(false);
+    expect(proofMatches(account, "PL 007-761-15-39")).toBe(false);
   });
 
   test("refuses anything else", () => {

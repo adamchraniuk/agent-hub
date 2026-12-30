@@ -2,7 +2,7 @@ import { generateText, Output, type LanguageModel } from "ai";
 import { z } from "zod";
 import type { Language } from "../../../shared/types.ts";
 
-export type Command = { action: "translate" | "correct" | "other"; target?: Language; text: string; /** In which the person wrote the request. */ language: Language };
+export type Command = { action: "translate" | "correct" | "other"; target?: Language; text: string; /** In which the person wrote the request. */ language: Language; /** The text is the previous result. */ previous: boolean };
 
 const SYSTEM = `A person writes in a chat with a tool that can do two things with a text: translate it between Polish and English, and correct its spelling, punctuation, grammar and clumsy phrases. Find what the message asks for. You do not translate or correct anything.
 
@@ -44,5 +44,6 @@ export async function readCommand(model: LanguageModel, message: string, previou
     abortSignal,
   });
   const own = textWithout(message, output.instruction);
-  return { action: output.action, ...(output.target && { target: output.target }), text: output.previous && previous ? previous : own, language: output.language };
+  const again = output.previous && !!previous;
+  return { action: output.action, ...(output.target && { target: output.target }), text: again ? previous : own, language: output.language, previous: again };
 }

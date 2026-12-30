@@ -1,0 +1,334 @@
+export const STATES = ["to_check", "approved", "rejected"] as const;
+export type InvoiceState = (typeof STATES)[number];
+
+export const SOURCES = ["northdesk", "ksef", "file"] as const;
+export type Source = (typeof SOURCES)[number];
+
+/** Why the assistant does not check an Invoice and leaves it out of the sums. */
+export const OUT_OF_SCOPE = ["currency", "correction", "advance", "simplified", "rate", "procedure", "gross_prices"] as const;
+export type OutOfScope = (typeof OUT_OF_SCOPE)[number];
+
+/** Values that the model did not find. A person has to look at each of them. */
+export const UNSURE = ["number", "issuedOn", "soldOn", "dueOn", "seller", "sellerTaxId", "buyer", "buyerTaxId", "currency", "lines", "net", "vat", "gross"] as const;
+export type Unsure = (typeof UNSURE)[number];
+
+export type Direction = "sales" | "cost";
+export const VAT_RATES = ["23", "8", "5", "0", "exempt"] as const;
+export type VatRate = (typeof VAT_RATES)[number];
+
+export interface Party {
+  name: string;
+  taxId: string;
+  address: string;
+}
+
+export interface Company extends Party {
+  id: string;
+}
+
+export interface Office {
+  companies: Company[];
+  /** YYYY-MM, those with Invoices, from the newest. */
+  months: string[];
+}
+
+/** What a cost was for. The rule is in api/src/invoices/category.ts. */
+export const CATEGORIES = ["rent", "energy", "telecom", "fuel", "software", "waste", "materials", "equipment", "services", "other"] as const;
+export type Category = (typeof CATEGORIES)[number];
+
+/** All in whole grosze. */
+export interface Sums {
+  net: number;
+  vat: number;
+  gross: number;
+}
+
+export interface InvoiceSummary extends Sums {
+  id: string;
+  companyId: string;
+  direction: Direction;
+  number: string;
+  /** The other side: the buyer of a sales Invoice, the supplier of a cost one. */
+  partner: string;
+  state: InvoiceState;
+  source: Source;
+  /** YYYY-MM-DD */
+  issuedOn: string;
+  /** Null when the document gives none, or when it is in `unsure`. */
+  dueOn: string | null;
+  /** Known only when the document or a person said so. */
+  paidOn: string | null;
+  /** Of all its amounts. Only PLN is in scope. */
+  currency: string;
+  /** Empty for an Invoice that is checked and counted. */
+  outOfScope: OutOfScope[];
+  /** None for a sales Invoice. */
+  category: Category | null;
+  /** Read by a model from a PDF or a picture. Only such values may be corrected. */
+  byModel: boolean;
+  /** A person has corrected or confirmed the values. */
+  corrected: boolean;
+  /** Empty values that wait for a person. As long as there are any, the Invoice cannot be approved. */
+  unsure: Unsure[];
+  /** The kinds of its open Findings. */
+  attention: FindingKind[];
+}
+
+/** Invoices that are in no sum until a person fills in what was not read. */
+export interface Waiting {
+  waiting: number;
+  /** How many of them may be of another month, because their date was not read. Zero when no month was asked for. */
+  undated: number;
+}
+
+export interface InvoiceList extends Waiting {
+  invoices: InvoiceSummary[];
+  /** Of the listed Invoices without the rejected ones, those out of scope and those that wait. */
+  sums: Record<Direction, Sums>;
+}
+
+/** What became of a decision about many Invoices. */
+export interface Decided {
+  changed: string[];
+  skipped: { id: string; number: string; why: "decided" | "findings" | "unsure" }[];
+}
+
+export interface Line extends Sums {
+  name: string;
+  quantity: number;
+  unit: string;
+  /** In grosze as well, but it may have a part of one: 12.17 is 0,1217 zł. */
+  unitPrice: number;
+  vatRate: VatRate;
+}
+
+export interface Invoice extends InvoiceSummary {
+  /** Null when the document gives none, or when it is in `unsure`. When none is given, the date of issue stands in for it. */
+  soldOn: string | null;
+  seller: Party;
+  buyer: Party;
+  /** None when it is out of scope: then only the original has them. */
+  lines: Line[];
+  /** Also those closed as fine. */
+  findings: Finding[];
+  /** The name of the file from which it was read. */
+  original: string | null;
+  /** How many pages of the original can be shown as pictures. */
+  pages: number;
+}
+
+/** What a person may correct. The rest of the Invoice is counted from it. */
+export interface Correction extends Sums {
+  number: string;
+  issuedOn: string;
+  soldOn: string | null;
+  dueOn: string | null;
+  seller: Party;
+  buyer: Party;
+  currency: string;
+  /** Without "currency", which follows from the currency itself. */
+  outOfScope: OutOfScope[];
+  /** Left out when the Invoice is out of scope. */
+  lines: Omit<Line, "gross">[];
+}
+
+export const FINDING_KINDS = ["duplicate", "sums", "tax_id", "missing", "unpaid"] as const;
+export type FindingKind = (typeof FINDING_KINDS)[number];
+/** An Invoice with one of these open cannot be approved. A late payment says nothing against the Invoice itself. */
+export const STOPS_APPROVAL: readonly FindingKind[] = ["duplicate", "sums", "tax_id"];
+
+interface AnyFinding {
+  /** Made from the values it is about, so a Finding with other values is another one. */
+  id: string;
+  companyId: string;
+  /** YYYY-MM, or null when the date of an Invoice that it is about was not read. */
+  month: string | null;
+  /** The name of the other side. */
+  partner: string;
+  /** The Invoices it stands at. A missing one has none. */
+  invoices: string[];
+  /** Closed as fine by a person. */
+  closed: { reason: string; at: string } | null;
+}
+export interface DuplicateFinding extends AnyFinding {
+  kind: "duplicate";
+  number: string;
+  copies: { invoiceId: string; source: Source; issuedOn: string; gross: number; currency: string; state: InvoiceState }[];
+}
+export interface SumsFinding extends AnyFinding {
+  kind: "sums";
+  number: string;
+  /** What the Invoice states, and what its other values give. With `line` it is about that line, counted from 1, and otherwise about the whole Invoice. */
+  parts: { part: keyof Sums; stated: number; counted: number; line?: { at: number; name: string } }[];
+}
+export interface TaxIdFinding extends AnyFinding {
+  kind: "tax_id";
+  number: string;
+  side: "seller" | "buyer";
+  taxId: string;
+}
+export interface MissingFinding extends AnyFinding {
+  kind: "missing";
+  month: string;
+  /** One from each of the three months before, from the newest. */
+  earlier: { invoiceId: string; number: string; issuedOn: string; gross: number; currency: string }[];
+}
+export interface UnpaidFinding extends AnyFinding {
+  kind: "unpaid";
+  number: string;
+  dueOn: string;
+  gross: number;
+}
+export type Finding = DuplicateFinding | SumsFinding | TaxIdFinding | MissingFinding | UnpaidFinding;
+
+export interface FindingList {
+  findings: Finding[];
+}
+
+/** As in KSeF, for an e-invoice without attachments. */
+export const MAX_XML_BYTES = 1_000_000;
+/** A PDF or a picture. Next.js passes on at most 10 MB. */
+export const MAX_FILE_BYTES = 8_000_000;
+
+/** "held" needs a model, which is not there. It goes on when a person asks for it. */
+export type ImportState = "waiting" | "reading" | "done" | "failed" | "held";
+
+/** One file, or one document of another Source, on its way to the Office. */
+export interface Import {
+  id: string;
+  source: Source;
+  name: string;
+  state: ImportState;
+  /** Why it failed or is held. */
+  error: string | null;
+  /** The Office already had this Invoice from this Source, so nothing was added. */
+  known: boolean;
+  /** Two, when both sides are Companies of the Office. */
+  invoices: { id: string; companyId: string; number: string }[];
+}
+
+export interface ImportList {
+  /** From the newest. */
+  imports: Import[];
+}
+
+export interface Imports extends ImportList {
+  /** Those from which this person may import. */
+  sources: Source[];
+}
+
+export interface Imported extends ImportList {
+  /** How many of them were not known before. */
+  fresh: number;
+}
+
+/** What the screen can show, as the names in its address. */
+export interface View {
+  company?: string;
+  month?: string;
+  state?: InvoiceState;
+  invoice?: string;
+  message?: string;
+}
+
+/** An answer of the agent as a card, with ready texts, so that the hub can draw it without knowing Invoices. */
+export interface InvoicesCard {
+  /** The Company and the month. */
+  title: string;
+  label: string;
+  /** Something in it needs a person. */
+  attention: boolean;
+  rows: { title: string; detail: string; amount: string; tag?: string; invoice?: string }[];
+  /** The Invoices behind the numbers. */
+  basis: { invoice: string; number: string; partner: string; amount: string }[];
+  /** What the card leaves out. */
+  more: string;
+  view: View;
+  /** The question as the agent understood it. It comes back with the next message, because the agent remembers no conversation. */
+  asked: unknown;
+}
+
+/** The same as in `language`, which this folder cannot reach. */
+type Both<T = string> = Record<"pl" | "en", T>;
+
+/** One line about a Finding, with ready texts. */
+export interface FindingText {
+  title: string;
+  tag: string;
+  detail: string;
+  amount: string;
+}
+/** What a Finding said at that moment. A kept result has this and not the id, which changes with the values. */
+export interface SaidFinding {
+  said: Both<FindingText>;
+  invoice?: string;
+}
+
+/**
+ * One Company in one month. The hub keeps it, so it holds everything that is needed to draw it later. Nothing in it depends on
+ * the language of the person or on the moment, or the same month would look like a new version.
+ */
+export interface MonthReport extends Waiting {
+  company: string;
+  /** YYYY-MM */
+  month: string;
+  /** Sales, then costs. The Invoices in no sum are the rejected ones, those out of scope and those with a value that was not read. */
+  totals: ({ direction: Direction; invoices: number } & Sums)[];
+  /** Of costs, from the largest. */
+  categories: ({ name: Both; invoices: number } & Sums)[];
+  /** From the lines. When they do not give the sums that stand on the Invoices, one more row has the difference. */
+  rates: ({ direction: Direction; name: Both } & Sums)[];
+  /** The open ones. */
+  findings: SaidFinding[];
+  /** All of the month, from the newest, and those that may be of it, because their date was not read. A value that was not read is null or empty. */
+  invoices: { id: string; number: string; partner: string; direction: Direction; issuedOn: string | null; gross: number | null; currency: string; counted: boolean; about: Both }[];
+  /** How many are rejected or out of scope. */
+  uncounted: number;
+  view: View;
+  /** Comes back with the next message, as in InvoicesCard. */
+  asked: unknown;
+}
+
+export const MAX_SUBJECT = 200;
+export const MAX_BODY = 5000;
+
+/** A letter to a Company about its Findings: a draft of the agent, the same after an edit, or sent. Each of these states is a version of one Artifact. */
+export interface CompanyMessage {
+  company: string;
+  /** A made-up address. */
+  to: string;
+  /** Of the letter. */
+  language: "pl" | "en";
+  subject: string;
+  /** Plain text. */
+  body: string;
+  /** The Findings of the draft, as they were then. */
+  about: SaidFinding[];
+  /** A person has changed the words of the agent. */
+  edited: boolean;
+  /** When a person clicked to send it. The sending is simulated. */
+  sentAt: string | null;
+  view: View;
+  /** Comes back with the next message, as in InvoicesCard. */
+  asked: unknown;
+}
+export interface OpenMessage extends Made<CompanyMessage> {
+  /** Goes back with an edit and with the click to send, so that nobody changes or sends a text that they did not see. */
+  revision: number;
+}
+export interface MessageList {
+  /** From the one changed last. */
+  messages: ({ id: string; companyId: string; month: string | null } & Pick<CompanyMessage, "subject" | "edited" | "sentAt">)[];
+}
+
+/** The cards that the hub keeps as Artifacts. */
+export const MADE_KINDS = ["monthReport", "companyMessage"] as const;
+export type MadeKind = (typeof MADE_KINDS)[number];
+/** A lasting result. The same key always leads to the same one, with the content of now. */
+export interface Made<Content = unknown> {
+  kind: MadeKind;
+  key: string;
+  /** In the language of the person. */
+  name: string;
+  content: Content;
+}

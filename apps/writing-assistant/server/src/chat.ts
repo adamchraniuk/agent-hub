@@ -22,6 +22,8 @@ const chatRequest = z.strictObject({
   /** The data of the last card that this agent sent in the conversation. */
   last: z.object({ result: z.string().max(MAX_TEXT_LENGTH * 2) }).nullable(),
   selected: z.unknown().optional(),
+  /** The key of the Artifact that the last card is. */
+  artifact: z.string().max(200).optional(),
   skills: z.array(z.object({ name: z.string().min(1).max(80), description: z.string().max(300), content: z.string().min(1).max(6000) })).max(10).default([]),
 });
 
@@ -33,13 +35,19 @@ export type TextCard = {
   notes: string;
   warnings: string[];
 };
-export type ChatMessage = UIMessage<never, { status: { text: string }; step: Step; text: TextCard }>;
+export type ChatMessage = UIMessage<never, { status: { text: string }; step: Step; text: TextCard; artifact: { kind: "text"; key?: string; name: string } }>;
 
 const TRANSLATED: Record<Language, Both> = { pl: { pl: "Tłumaczenie na polski", en: "Translation into Polish" }, en: { pl: "Tłumaczenie na angielski", en: "Translation into English" } };
 const KINDS: Record<CheckWarning["kind"], Both> = {
   number: { pl: "liczba", en: "number" }, url: { pl: "adres", en: "address" }, email: { pl: "e-mail", en: "e-mail" }, term: { pl: "nazwa", en: "name" }, format: { pl: "formatowanie", en: "formatting" },
 };
 const inWords = (warnings: CheckWarning[]) => warnings.map(({ kind, value }) => `${inSpoken(KINDS[kind])}${value ? say(` „${value}”`, ` “${value}”`) : ""}`);
+
+const NAME_LENGTH = 60;
+const nameOf = ({ title, result }: TextCard) => {
+  const words = result.replace(/\s+/g, " ").trim();
+  return `${title}: ${words.length > NAME_LENGTH ? `${words.slice(0, NAME_LENGTH).trimEnd()}…` : words}`;
+};
 
 /** A model with nothing to add sometimes sends quotation marks or a dash. */
 const written = (notes: string) => (/[\p{L}\p{N}]/u.test(notes) ? notes : "");
@@ -65,7 +73,7 @@ export const fromLocalProgram = (headers: Headers) => !headers.get("origin") && 
 export async function chatResponse(request: Request, model: LanguageModel, own: Rules, inPlace: (work: () => Promise<void>) => Promise<void>, timeoutMs = TIMEOUT_MS): Promise<Response | null> {
   const parsed = chatRequest.safeParse(await readJson(request, MAX_BODY));
   if (!parsed.success) return null;
-  const { text: message, last, skills } = parsed.data;
+  const { text: message, last, artifact, skills } = parsed.data;
   const rules = withSkills(own, skills);
   const left = request.signal;
 
@@ -80,6 +88,10 @@ export async function chatResponse(request: Request, model: LanguageModel, own: 
         writer.write({ type: "text-start", id });
         writer.write({ type: "text-delta", id, delta: inLanguage(command.language, text) });
         writer.write({ type: "text-end", id });
+      };
+      const show = (data: TextCard) => {
+        writer.write({ type: "data-text", data });
+        writer.write({ type: "data-artifact", data: { kind: "text", ...(command.previous && { key: artifact }), name: nameOf(data) } });
       };
       const timed = async <T>(title: string, detail: string, path: string[], work: Promise<T>): Promise<T> => {
         const started = performance.now();
@@ -100,7 +112,7 @@ export async function chatResponse(request: Request, model: LanguageModel, own: 
         status(say("Tłumaczę.", "Translating."));
         const done = await timed(say("Tłumaczenie", "Translation"), say("Kod sprawdza, czy nic nie zginęło.", "Code checks that nothing was lost."), ["chat", "translate", "rules", "translate", "model", "translate", "checks", "translate", "chat", "hub"], translate({ model, rules, request: { ...request, target: command.target }, notesIn: command.language, timeoutMs, signal }));
         if (done.status !== "translated") return other();
-        writer.write({ type: "data-text", data: { title: inSpoken(TRANSLATED[done.targetLanguage]), result: done.translation, changes: [], notes: written(done.notes), warnings: inWords(done.warnings) } });
+        show({ title: inSpoken(TRANSLATED[done.targetLanguage]), result: done.translation, changes: [], notes: written(done.notes), warnings: inWords(done.warnings) });
         return reply(() => done.warnings.length ? say("Przetłumaczyłem, ale w wyniku czegoś brakuje. Sprawdź uwagi na karcie.", "The translation is ready, but something is missing from it. See the remarks on the card.") : say("Gotowe.", "Done."));
       }
 
@@ -108,10 +120,10 @@ export async function chatResponse(request: Request, model: LanguageModel, own: 
       const done = await timed(say("Poprawianie", "Correction"), say("Listę zmian liczy kod z różnicy między wersjami.", "Code makes the list of changes from the difference between the versions."), ["chat", "correct", "rules", "correct", "model", "correct", "checks", "correct", "chat", "hub"], correct({ model, rules, request, notesIn: command.language, timeoutMs, signal }));
       if (done.status !== "corrected") return other();
       const kept = done.changes.filter((change) => !change.warnings.length);
-      writer.write({ type: "data-text", data: {
+      show({
         title: say("Poprawiony tekst", "Corrected text"), result: applyChanges(command.text, kept), notes: written(done.notes), warnings: [],
         changes: done.changes.map(({ before, after, reason, warnings }) => ({ before, after, reason, blocked: warnings.length ? say(`Pominięta, bo zniknęłoby: ${inWords(warnings).join(", ")}`, `Left out, because this would be lost: ${inWords(warnings).join(", ")}`) : "" })),
-      } });
+      });
       reply(() => kept.length ? say(`Poprawki: ${kept.length}.`, `Corrections: ${kept.length}.`) : say("Nie znalazłem błędów.", "I found no mistakes."));
     }),
   });

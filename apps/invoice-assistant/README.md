@@ -1,0 +1,220 @@
+# Invoice assistant
+
+The Invoices of an accounting Office in one list, whichever Source they came from. Each person gets an Office of their own with three Companies, filters its Invoices, opens one, imports new ones from a simulated KSeF, from XML files, PDFs and pictures or, as an admin, from accepted orders of [Northdesk](../northdesk-sales-assistant), and can restore the data at any time. Code checks the Invoices and shows only what needs attention; the person looks into it, approves or rejects, and takes a CSV.
+
+**Everything is made up:** companies, people, addresses, amounts. Tax numbers start with 00, as in Northdesk. There is no connection to KSeF or to any other real service: what the screen calls KSeF is a simulation inside this app, and it says so.
+
+A person can also ask about the Invoices: in the hub's chat, with this screen beside it, or in the field at the bottom of the screen. The agent only answers, prepares the Month Report and drafts a Company Message. A person edits the message and sends it with a click, and the sending is simulated: nothing leaves the computer. The agent cannot approve, reject, correct, send or delete anything.
+
+![What needs attention, and an Invoice open at the place where its VAT is wrong](docs/screen.png)
+
+## Run
+
+`bun run start` in the top folder starts it with the whole system. Alone it needs only Postgres and the login; Northdesk is needed only to import its orders:
+
+```sh
+bun install
+bun run --cwd ../.. database                  # the shared Postgres, in its own terminal
+bun run --cwd ../auth start                   # the login, in its own terminal
+bun run --cwd ../auth admin you@example.com   # once: the first account
+bun run dev                                   # http://127.0.0.1:3060
+```
+
+Only questions, PDFs and pictures need a model. As in the other agents, it is the Claude Code login on this computer (`claude-code:haiku`), which counts towards your subscription, until `MODEL` in `.env` names another one ([agent-models](../../packages/agent-models)). With `MODEL=none`, or when the model does not answer, the chat says so, PDFs and pictures wait, and everything else works. Settings are in `.env.example`; none has to be set.
+
+```sh
+bun run test                   # the API over HTTP, with a real Postgres
+bun run typecheck
+bun run build && bun run e2e   # the screen in Chromium; first: bunx playwright install chromium
+bun run eval --model claude-code:haiku --files 12   # how well a real model reads; uses your limit
+bun run eval:files             # only writes the made-up files of that check to .local/evals
+```
+
+## How it is built
+
+```mermaid
+flowchart LR
+  Browser --> Web[web: Next.js, 3060]
+  Hub -. frame .-> Web
+  Hub -- questions --> Web
+  Web -- /api/* --> API[api: NestJS, 3070]
+  API -- Invoices, originals, import jobs --> DB[(Postgres, schema invoices)]
+  API -- who is it? --> Auth[(auth, 3050)]
+  Web -- who is it? --> Auth
+  API -- questions with facts, PDFs and pictures --> Model[model, optional]
+  API -- accepted orders, as the admin who asks --> Northdesk[Northdesk, 3006]
+```
+
+- **`api`** owns the data and all rules. **`web`** only shows them and passes `/api/*` on under its own address. `shared` has the types of both.
+- **Both listen only on 127.0.0.1**, and the API takes a browser's request only from the screen.
+- **After signing in** the Office of a guest moves to the account, with its imports and decisions. An account that has an Office keeps its own.
+- **Login:** a page of its own needs an account. In the hub's frame (`?embed=1`) a guest is enough. Only the hub may show the frame.
+- **Every row belongs to a person.** Data of somebody else looks like something that does not exist.
+- **Money is in whole grosze**, in the database and in the API. Only the price of one unit may have a part of a grosz, as in the price of energy. Only the screen turns it into złoty.
+- **The Month Report** is counted by code, the same for the chat and the screen. Nothing of it is kept here: the hub keeps the versions as Artifacts, and alone the screen shows only the numbers of now. Its key is the Company and the month, which stay the same after a restore of the data and after the Office moves to an account. An Invoice with a value that was not read is on its list without that value and in no sum, and the report says how many wait for a person. One without a date may be of any month, so every report of the Company has it.
+- **A Company Message** (`api/src/messages`) is kept here, in the table `messages`, because a person edits it. Its key is the id of its row, so the draft, each saved edit and the sent state are versions of one Artifact.
+  - **A second draft** for the same Company and month rewrites the first one only when nobody has edited or sent it. Otherwise it is a new message and a new Artifact, so the words of a person are never replaced.
+  - **Sending is simulated.** It only writes the time, once: a repeated or parallel request gets the same sent message. The screen says so before and after the click. The address is made up from the name of the Company, at example.com. A sent message cannot be edited.
+  - **An edit or a sending names the `revision` that the person saw.** When the message has changed since then, it is refused with 409, so nobody sends words that they have not seen.
+  - **What a person types is not compared with the facts.** It is only text, never HTML, with a limit of length.
+  - **It remembers what the Findings said then,** so an old version does not change with the Invoices. Restoring the data removes the messages of the Office, and the Artifacts stay in the hub.
+- **The address of the page** holds the filters, the open Invoice, the open message and the open report (`?company=…&month=2026-12&state=to_check&source=ksef&invoice=…&message=…&report=1`), so a link shows the same view.
+
+| Address | What it does |
+|---|---|
+| `GET /api/agent`, `POST /api/agent/chat` | the agent, in the [protocol of the hub](../hub/docs/protocol.md). Its own screen uses the same one. Each question to the model, also for a letter or a document, is saved with [model-usage](../../packages/model-usage) |
+| `GET /api/agent/artifact?kind=&key=` | for the hub only: a `monthReport` or a `companyMessage` by its key, when a person saves it in the panel |
+| `GET /api/reports?company=&month=` | the Month Report with the numbers of now: Invoices, sums by category and by VAT rate, open Findings. 404 when the month has nothing |
+| `GET /api/messages?company=&month=`, `GET /api/messages/:id` | the Company Messages, and one with its text |
+| `POST /api/messages/:id/edit` | `{ subject, body, revision }`: the words of a person instead of the draft; 409 after the sending |
+| `POST /api/messages/:id/send` | `{ revision }`: the simulated sending, made once |
+| `GET /api/office` | the Companies, and the months that have Invoices; the first visit makes the Office |
+| `GET /api/invoices?company=&month=&state=&source=` | the list from the newest, with sums of sales and of costs, and the number of Invoices that wait for a person to fill in what was not read. Each says which kinds of Findings it has open |
+| `GET /api/invoices/:id` | one Invoice with its sides, lines and Findings |
+| `GET /api/invoices/csv?company=&month=&source=` | the approved Invoices as a file for a spreadsheet |
+| `POST /api/invoices/decide` | `{ ids, state }`: approves or rejects up to 500 Invoices, and says which it left out and why |
+| `POST /api/invoices/:id/paid` | `{ paid }`: says that a cost Invoice is paid today, or takes it back |
+| `GET /api/findings?company=&month=` | the Findings, open and closed |
+| `POST /api/findings/:id/close`, `POST /api/findings/:id/reopen` | closes a Finding as fine with a `{ reason }`, or opens it again |
+| `POST /api/invoices/:id/correct` | the values of an Invoice that a model read, as a person corrected them; only before the decision |
+| `GET /api/invoices/:id/pages/:page` | one page of a PDF or a picture, as a new JPEG |
+| `GET /api/invoices/:id/original` | the file from which it was read, byte for byte |
+| `POST /api/office/restore` | the demo data again, without the imports; the screen asks before it |
+| `POST /api/imports/ksef` | asks the simulated KSeF for Invoices |
+| `POST /api/imports/northdesk` | for an admin: the sales Invoices of the 150 orders accepted last in Northdesk |
+| `POST /api/imports/file?name=` | adds one file, which is the body of the request |
+| `GET /api/imports` | the imports with their state, from the newest, and the Sources from which this person may import |
+| `POST /api/imports/:id/retry`, `DELETE /api/imports/:id` | tries a failed or a held import again, or removes it |
+
+## The agent
+
+```mermaid
+flowchart LR
+  Question -- model --> Filter[fixed form: what, Company, month, grouping]
+  Filter -- code --> Facts[facts, card, view]
+  Facts -- model --> Words
+  Words --> Check{every number in the facts?}
+  Check -- yes --> Answer
+  Check -- no --> Plain[the facts in the words of code]
+```
+
+- **The model never sees the data as a whole and has no tools.** It turns a message into a form with a fixed set of values (`api/src/agent/question.ts`), and every field is only a filter. Then it gets the facts that code found and puts them into words (`write.ts`).
+- **Every number is compared with the facts** (`guard.ts`): an amount has to be an amount there, a date a date, a count a count, also when it is written as a word. An Invoice number made of digits only, such as 100, is let through only where it stands as a number of an Invoice ("faktura 100"), so it cannot excuse an amount or a count. Percentages, rounding and sums of the model's own are refused. So are links, claims that something was done, and tax advice. A refused answer is replaced by the one from code, and the run shows that step.
+- **A letter is checked too** (`api/src/messages/letter.ts`). The model gets only the matters that code found, and must name each of them. On top of the numbers, code refuses threats, deadlines, attachments, claims that something was done, and places to fill in. A refused letter is replaced by one written by code. A Finding about a supplier or a number that was not read is not in a letter, because the Company could not tell which Invoice is meant.
+- **"Make it shorter" works on the version in the conversation.** The subject and the text of the last message card go to the model as data, between marks that nobody can know in advance and with a limit of length, and only for the same Company. The Findings of now stay the only truth: a letter that brings back a supplier or a buyer without an open Finding is refused, like one that lacks a matter.
+- **It reads, and writes only its own drafts.** `answers.ts` gets the data and no way to change it. A request to approve, correct, send or delete ends with a fixed answer and the Invoices in the panel, and so does a question for tax advice, without the Invoices.
+- **A value that was not read is never a fact** (`api/src/invoices/unread.ts`). The answer about the Invoice says that it was not read. An Invoice with any such value is in no sum: the list, the agent and the Month Report follow one rule (`api/src/invoices/sums.ts`), and each says how many wait for a person. An Invoice whose date was not read may be of any month, so it is among those that wait in every month, and on the list its row is only among all months.
+- **Text in an Invoice, a skill or a message is data.** A skill changes only how the answer is written.
+- **The card names the Invoices** behind the answer, and each opens in the panel. It also has `view`, from which the screen sets its filters.
+- **The next question goes on from the last one**, because the card comes back with it.
+- **At most two model calls run at once** (`MAX_MODEL_CALLS`), and one person has at most two answers at a time.
+
+A new ability is a word in `WANTED` with its meaning for the model, and an entry in `ANSWERS`.
+
+## Categories of costs
+
+Each cost Invoice has one category, on the list and in the answers: rent, energy, internet and phone, fuel, software, waste, goods and materials, equipment, services or other. A simple rule decides (`api/src/invoices/category.ts`), not a model: it takes the line with the largest net amount and looks for known words in its name. An Invoice is never split, so the categories add up to the costs. Nobody can change a category yet, and it has no effect on tax.
+
+## Findings and decisions
+
+| Finding | When |
+|---|---|
+| Duplicate | the same seller and number came to one Company from two Sources |
+| Sums disagree | net or VAT differs from the lines by more than one grosz for each line, or net and VAT together are not the gross amount, or the VAT stated on a line differs by more than one grosz from its net amount and rate |
+| Wrong tax number | ten digits with a wrong check digit, or another count of digits; numbers with letters and missing ones are not checked |
+| Missing invoice | a supplier sent a cost Invoice in each of three months in a row, and none in the next one; only Invoices with a read date count, and nothing is said while one without a date may be the missing one |
+| Overdue | a cost Invoice is not marked as paid, and its date has passed |
+
+- **Counted when somebody asks** (`api/src/findings/find.ts`), from the Invoices as they are and from the day in Poland. Nothing has to be counted again after an import, a restore or midnight. Only the decisions of people are kept.
+- **A Finding is known by its values.** Its id is made from them, so a Finding closed with a reason stays closed as long as they are the same, and other values make a new, open one.
+- **A Finding about an Invoice without a read date is of no month.** It is listed only among all months, and says so. It gets its month when a person fills in the date, and one that was closed stays closed.
+- **Missing** is said only after the latest day on which the supplier's Invoice came in those three months, and three days more. So nothing is reported too early in a month, and a whole month without the Invoice shows from the first days of the next one. A supplier who stops gives one Finding, not one for each later month.
+- **VAT may differ by a few grosze**, because some programs round each line and others the whole rate. Quantity times price is not compared with the amount of a line, because a discount is not read.
+- **States:** from *to check* to *approved* or *rejected*, only by a person, and not back. An Invoice with an open duplicate, sums or tax number cannot be approved: a person closes the Finding with a reason or rejects the Invoice. A late payment does not stop approval.
+- **Rejected Invoices** give no Findings and do not count as sent, so rejecting one of two copies ends their Finding. One does not stand in the way of a corrected Invoice with the same number: when the date or the amounts differ, the new one comes in beside it. The same content fetched again ends as known and points to the rejected one, so an import never brings it back.
+- **Out of scope** are other currencies, corrections, advances and their settlements, simplified invoices, other VAT rates, special procedures and lines with gross prices only. They are on the list and marked, are not in the sums, and are looked at only as a duplicate or a monthly Invoice. A person can still approve or reject them.
+- **The CSV** has semicolons, decimal commas and a mark of UTF-8, as a Polish spreadsheet expects. A text that starts as a formula gets an apostrophe. A tax number has dashes, because a spreadsheet drops zeros at the start of a number.
+
+## Imports
+
+```mermaid
+flowchart LR
+  KSeF[simulated KSeF] -- collect --> Jobs[(imports)]
+  File[XML files, PDFs, pictures] -- collect --> Jobs
+  Northdesk[accepted orders of Northdesk] -- collect --> Jobs
+  Jobs -- read, in a job --> Format[common format] --> Invoices[(invoices)]
+```
+
+- **A Source has two steps** (`api/src/imports/source.ts`). `collect` works while the person waits and gives the original documents. `read` works later in a job and turns one document into the common Invoice format. A new Source is an adapter, its name in `shared/types.ts` and `shared/words.ts`, an entry in `imports.module.ts`, an address in `imports.controller.ts` and a way to start it in the import dialog. The jobs, the checks and the list stay as they are.
+- **Jobs wait in Postgres** ([ADR 0001](../../docs/adr/0001-invoice-imports-wait-in-postgres.md)), in one row with the original. Every program with the API takes them, and never two the same one. A program that works on a job keeps renewing its hold; when it dies, another one takes the job after a minute. A guest may sign in while a file is read: the result goes to the account that has the job by then.
+- **Three tries** for a failure that may pass. A document that is wrong itself fails at once, because another try would end the same way. The person sees why and can start it again.
+- **Held.** A PDF or a picture without a model, or with one that does not answer, waits and says why. That uses up no try, and the person starts it again.
+- **Repeating is harmless.** The same document from the same Source is taken once. A file with an Invoice that a file already brought (the same seller and number) adds nothing, and is refused when its date or amounts differ, unless the earlier one is rejected. The same Invoice from two Sources is there twice.
+- **An Invoice between two Companies of the Office** is added to both: a sale of one and a cost of the other. An Invoice of nobody in the Office is refused.
+- **Limits:** 1 MB for an XML file, as in KSeF, 8 MB for a PDF or a picture, 10 pages, and 200 imports or 200 MB in an Office. A file is known by its content, not by its name. XML with a `DOCTYPE` is refused, so entities are never read.
+
+- **Northdesk** (`api/src/imports/northdesk.ts`) is asked over HTTP with the session of the person who imports, and never through its tables. Orders hold what other people typed, so only an admin gets them; everybody else has the prepared Invoices of Northdesk in the demo data. Northdesk gives its orders in pages of 50, and three of them are read, because an Office holds at most 200 imports. When Northdesk does not answer or answers something else, also for one page, nothing is added. A living Invoice has six letters and digits at the end of its number, a prepared one has two digits, so they never meet. The day of sale is the day on which the order was accepted. `NORTHDESK_URL` says where Northdesk is.
+
+Files to try are in `samples`: two XML files, a PDF and a photo.
+
+### PDFs and pictures
+
+```mermaid
+flowchart LR
+  File[PDF, JPEG, PNG, WebP] --> Program[a program of its own opens it]
+  Program -- text of a page, or a picture of it --> Model
+  Model -- a filled form --> Code[code checks each value] --> Invoice[Invoice to check]
+  Person -- corrects, approves --> Invoice
+```
+
+- **The model reads and code decides** (`api/src/documents`). The model gets no tools and fills in a form. Code turns its texts into amounts and dates, finds the Company and counts the Findings, as for any other Invoice.
+- **What the model did not find stays empty** and is named on the screen. Such an Invoice cannot be approved until a person fills it in. So is a date that is there but cannot be read, and a tax number with letters that are not the code of a country.
+- **A date that the document does not give is not a date that was not read.** Without a date of sale the date of issue stands in for it, and without a payment date there is none. The Invoice, the correction form and the agent say so, the cell of the CSV is empty, and approval is not stopped. In FA(3) a missing `P_6` means by definition that the sale was on the date of issue, so nothing is said there.
+- **Text in a file is data.** It goes to the model between marks that nobody can know in advance, and the instructions never hold any of it. Whatever the answer says, it can only be a value of an Invoice that waits for a person.
+- **A file is opened in a separate program** without settings or keys and with a time limit, so one made to break its reader takes nothing else down. The type comes from the content.
+- **A page with text goes as text**, with its columns marked. A page without it goes as a picture.
+- **The original stands beside the values** as pictures that the API makes anew, so nothing from the file runs in the browser. The file itself can be downloaded.
+- **A person may correct** only values read by a model, and only before the decision. The Findings follow at once. The Invoice remembers what the model first read, so the same document does not come back as a new one, read wrong again or right.
+- **A Company is found by its name** when no tax number fits, because the model or the supplier may be wrong about a digit. The number then needs a look.
+- **At most two calls of a model at once** (`MAX_MODEL_CALLS`). PDFs and pictures have lines of their own, so XML does not wait for them.
+
+The check on a real model makes 50 files from made-up data: 20 PDFs with text in three layouts, 12 scans, and 18 photos that are turned, in a shadow or faint. Among them are missing values, wrong sums, other currencies, corrections and orders to the program that reads. **Only 12 of the 50 were measured**, once, with `claude-code:haiku` on 30 December 2026:
+
+| Kind | Files | Fields right, of 19 in each file |
+|---|---|---|
+| PDF with text | 3 | 55 of 57 |
+| scan | 3 | 57 of 57 |
+| photo, turned | 2 | 38 of 38 |
+| photo in a shadow | 2 | 38 of 38 |
+| photo, faint | 2 | 38 of 38 |
+
+The two wrong ones were in one file: "5 l" from the name of a line got into its quantity. Since then the columns are marked in the text, and the instructions of the model, which are the same for every kind of file, say what the mark means. **Nothing was measured again after this change.** Twelve files say little about rare mistakes, so `bun run eval --model …` without `--files` reads all 50 and shows each field by kind.
+
+### What is read from FA(3)
+
+The names of the fields come from the schema of the Ministry of Finance, [`schemat_FA(3)_v1-0E.xsd`](https://github.com/CIRFMF/ksef-docs/tree/main/faktury/schemy/FA), and the KSeF number from [its documentation](https://github.com/CIRFMF/ksef-docs/blob/main/faktury/numer-ksef.md). The samples and the documents of the simulated KSeF fit that schema with one exception: it does not allow a tax number that starts with 00, and all of ours do.
+
+| Read | Fields |
+|---|---|
+| Sides | `Podmiot1`, `Podmiot2`: `NIP`, for a buyer also `NrVatUE` or `NrID`, `Nazwa`, `Adres` |
+| Number and dates | `P_2`, `P_1`, `P_6` or `OkresFa` or `P_6A`, the last `Termin` in `Platnosc`; paid: `Zaplacono` with `DataZaplaty`, or `ZnacznikZaplatyCzesciowej` 2 with the last `DataZaplatyCzesciowej` |
+| Sums, as the document states them | `P_13_1`, `P_13_2`, `P_13_3`, `P_13_6_1`, `P_13_7`, `P_14_1` to `P_14_3`, `P_15` |
+| Lines | `P_7`, `P_8A`, `P_8B`, `P_9A`, `P_11`, `P_12`, `P_11Vat`; without the last one VAT is counted from the rate |
+
+Marked as out of scope: a currency other than PLN, `RodzajFaktury` other than `VAT`, rates other than 23, 8, 5, `0 KR` and `zw`, margin and other special procedures (`P_13_4` and the like), and lines with gross prices only (`P_11A`). Their sums hold every `P_13` and `P_14`, and their lines are not read. Other fields are not read, but they stay in the original. A file is not checked against the whole schema.
+
+## Demo data
+
+It is in `api/src/office/demo.ts`: what each Company sells and buys every month. Dates are counted from the day on which the Office is made or restored, in Polish time: the current month and four before it, and nothing from the future. A restore on the same day gives exactly the same data. On another day the dates and numbers of Invoices move, and the ids stay, so links keep working, also after the Office has moved from a guest to an account.
+
+Costs whose date had passed on that day are paid, and most Invoices are clean. On any day of a month there is one of each Finding, all in the previous month:
+
+- Northdesk has the invoice for warehouse racks twice: the supplier sent it to KSeF, and the Company sent it as a file.
+- Northdesk has not paid the rent.
+- The bakery's supplier of boxes swapped two digits in VAT.
+- The bakery's phone invoice came every month, and last month it did not.
+- The studio's printer has two digits of the tax number swapped.
+
+Findings follow the real day. In an Office that nobody restores for weeks, payments get late and monthly Invoices go missing, as in a real one.
+
+The simulated KSeF (`api/src/imports/ksef.ts`) has eight more documents that are not in the Office at the start, among them one in euro and a correction. They are counted from the day of the Office too, so the same import brings the same Invoices on any later day.

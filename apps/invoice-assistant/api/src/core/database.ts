@@ -1,0 +1,138 @@
+import { type Database, openDatabase } from "database";
+
+const MIGRATIONS = [
+  `
+  CREATE TABLE offices (
+    owner TEXT PRIMARY KEY,
+    created_at TIMESTAMPTZ NOT NULL
+  );
+
+  CREATE TABLE companies (
+    id UUID PRIMARY KEY,
+    owner TEXT NOT NULL REFERENCES offices ON UPDATE CASCADE ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    tax_id TEXT NOT NULL,
+    address TEXT NOT NULL,
+    UNIQUE (owner, id)
+  );
+
+  CREATE TABLE invoices (
+    id UUID PRIMARY KEY,
+    owner TEXT NOT NULL,
+    company_id UUID NOT NULL,
+    direction TEXT NOT NULL CHECK (direction IN ('sales', 'cost')),
+    number TEXT NOT NULL,
+    state TEXT NOT NULL,
+    source TEXT NOT NULL,
+    issued_on DATE NOT NULL,
+    sold_on DATE NOT NULL,
+    due_on DATE NOT NULL,
+    seller JSONB NOT NULL,
+    buyer JSONB NOT NULL,
+    net BIGINT NOT NULL,
+    vat BIGINT NOT NULL,
+    gross BIGINT NOT NULL,
+    FOREIGN KEY (owner, company_id) REFERENCES companies (owner, id) ON UPDATE CASCADE ON DELETE CASCADE
+  );
+  CREATE INDEX invoices_newest ON invoices (owner, issued_on DESC);
+  CREATE INDEX invoices_of_company ON invoices (owner, company_id, issued_on DESC);
+
+  CREATE TABLE invoice_lines (
+    invoice_id UUID NOT NULL REFERENCES invoices ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    quantity NUMERIC NOT NULL,
+    unit TEXT NOT NULL,
+    unit_price BIGINT NOT NULL,
+    vat_rate TEXT NOT NULL,
+    net BIGINT NOT NULL,
+    vat BIGINT NOT NULL,
+    gross BIGINT NOT NULL,
+    PRIMARY KEY (invoice_id, position)
+  );
+  `,
+  `
+  CREATE TABLE imports (
+    id UUID PRIMARY KEY,
+    position BIGINT GENERATED ALWAYS AS IDENTITY,
+    owner TEXT NOT NULL REFERENCES offices ON UPDATE CASCADE ON DELETE CASCADE,
+    source TEXT NOT NULL,
+    key TEXT NOT NULL,
+    name TEXT NOT NULL,
+    type TEXT NOT NULL,
+    content BYTEA NOT NULL,
+    state TEXT NOT NULL DEFAULT 'waiting' CHECK (state IN ('waiting', 'reading', 'done', 'failed')),
+    tries INTEGER NOT NULL DEFAULT 0,
+    turn UUID,
+    free_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    error JSONB,
+    known BOOLEAN NOT NULL DEFAULT false,
+    invoice_ids UUID[] NOT NULL DEFAULT '{}',
+    UNIQUE (owner, source, key)
+  );
+  CREATE INDEX imports_to_do ON imports (position) WHERE state IN ('waiting', 'reading');
+
+  ALTER TABLE invoices ADD COLUMN source_key TEXT, ADD COLUMN import_id UUID REFERENCES imports ON DELETE SET NULL;
+  UPDATE invoices SET source_key = (seller->>'taxId') || '/' || number;
+  ALTER TABLE invoices ALTER COLUMN source_key SET NOT NULL, ALTER COLUMN due_on DROP NOT NULL, ADD UNIQUE (owner, company_id, source, source_key);
+  CREATE INDEX invoices_of_import ON invoices (import_id);
+
+  ALTER TABLE invoice_lines ALTER COLUMN unit_price TYPE NUMERIC;
+  `,
+  `
+  ALTER TABLE invoices ADD COLUMN paid_on DATE, ADD COLUMN currency TEXT NOT NULL DEFAULT 'PLN', ADD COLUMN out_of_scope TEXT[] NOT NULL DEFAULT '{}';
+  -- An Office made before this version has only what the demo data had, all of it paid in time.
+  UPDATE invoices SET paid_on = due_on WHERE direction = 'cost' AND due_on < now() AND import_id IS NULL;
+
+  CREATE TABLE closed_findings (
+    owner TEXT NOT NULL REFERENCES offices ON UPDATE CASCADE ON DELETE CASCADE,
+    finding TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    closed_at TIMESTAMPTZ NOT NULL,
+    PRIMARY KEY (owner, finding)
+  );
+  `,
+  `
+  ALTER TABLE invoices ADD COLUMN by_model BOOLEAN NOT NULL DEFAULT false, ADD COLUMN corrected BOOLEAN NOT NULL DEFAULT false, ADD COLUMN unsure TEXT[] NOT NULL DEFAULT '{}';
+  ALTER TABLE imports ADD COLUMN pages INTEGER NOT NULL DEFAULT 0, DROP CONSTRAINT imports_state_check, ADD CHECK (state IN ('waiting', 'reading', 'done', 'failed', 'held'));
+  `,
+  `
+  -- From it come the ids of the demo data. They stay when the Office moves to an account, and the guest who had it can open another one.
+  ALTER TABLE offices ADD COLUMN seed TEXT;
+  UPDATE offices SET seed = owner;
+  ALTER TABLE offices ALTER COLUMN seed SET NOT NULL;
+  `,
+  `
+  CREATE TABLE messages (
+    id UUID PRIMARY KEY,
+    position BIGINT GENERATED ALWAYS AS IDENTITY,
+    owner TEXT NOT NULL,
+    company_id UUID NOT NULL,
+    month TEXT,
+    recipient TEXT NOT NULL,
+    language TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    body TEXT NOT NULL,
+    about JSONB NOT NULL,
+    asked JSONB NOT NULL,
+    edited BOOLEAN NOT NULL DEFAULT false,
+    revision INTEGER NOT NULL DEFAULT 1,
+    changed_at TIMESTAMPTZ NOT NULL,
+    sent_at TIMESTAMPTZ,
+    FOREIGN KEY (owner, company_id) REFERENCES companies (owner, id) ON UPDATE CASCADE ON DELETE CASCADE
+  );
+  CREATE INDEX messages_of_company ON messages (owner, company_id);
+  `,
+  `
+  -- A rejected Invoice does not stand in the way of a corrected one with the same number.
+  ALTER TABLE invoices DROP CONSTRAINT invoices_owner_company_id_source_source_key_key;
+  CREATE INDEX invoices_of_source ON invoices (owner, company_id, source, source_key);
+  CREATE UNIQUE INDEX invoices_once ON invoices (owner, company_id, source, source_key) WHERE state <> 'rejected';
+  `,
+  `
+  ALTER TABLE invoices ALTER COLUMN sold_on DROP NOT NULL;
+  `,
+];
+
+export const openInvoicesDatabase = (url?: string): Database => openDatabase({ schema: "invoices", migrations: MIGRATIONS, url });

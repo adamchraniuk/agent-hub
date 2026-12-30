@@ -1,17 +1,25 @@
-import { say } from "language";
-import { parseJsonEventStream, type UIMessageChunk, uiMessageChunkSchema } from "ai";
+import { LANGUAGES, say } from "language";
+import { generateId, parseJsonEventStream, type UIMessageChunk, uiMessageChunkSchema } from "ai";
 import { RUN_HEADER } from "model-usage";
 import { z } from "zod";
 import type { AgentGraph } from "agent-graph";
-import type { Acting, AgentAdapter, AgentId, HubData, HubWriter, RunStep, TurnContext } from "../contract";
-import { agentNames } from "../contract";
+import type { Acting, AgentAdapter, AgentId, HubWriter, RunStep, TurnContext } from "../contract";
+import { agentNames, ARTIFACT_KINDS } from "../contract";
 import { AgentProblem, askAgent, problemFrom, reach } from "../http";
-import { lastData } from "../stream/thread";
+import { lastCard } from "../stream/thread";
 import { writeStatus } from "../stream/write";
 
 const STATUS_MS = 3000;
+const RESULT_MS = 15_000;
 const text = z.string();
 const step = z.object({ title: text, detail: text.optional(), path: z.array(text), ms: z.number().nullish(), tone: z.enum(["ok", "error", "denied"]).optional() });
+
+const both = <T extends z.ZodType>(value: T) => z.object({ pl: value, en: value });
+const direction = z.enum(["sales", "cost"]);
+const grosze = z.number().int();
+const sums = { net: grosze, vat: grosze, gross: grosze };
+const invoicesView = z.object({ company: text.optional(), month: text.optional(), state: text.optional(), invoice: text.optional(), message: text.optional() });
+const saidFindings = z.array(z.object({ said: both(z.object({ title: text, tag: text, detail: text, amount: text })), invoice: text.optional() }));
 
 /** What each kind of card must hold. The rest of a card's data is the agent's own and goes back to it unread. */
 const CARDS = {
@@ -22,9 +30,26 @@ const CARDS = {
   parcel: z.looseObject({ parcelId: text, area: z.number(), zone: text.nullable(), variants: z.number(), zoningRead: z.boolean(), zoningConfirmed: z.boolean() }),
   map: z.object({ label: text, at: z.tuple([z.number(), z.number()]).nullable(), zoom: z.number() }),
   text: z.looseObject({ title: text, result: text, changes: z.array(z.object({ before: text, after: text, reason: text, blocked: text })), notes: text, warnings: z.array(text) }),
+  invoices: z.looseObject({
+    title: text, label: text, attention: z.boolean(), more: text,
+    rows: z.array(z.object({ title: text, detail: text, amount: text, tag: text.optional(), invoice: text.optional() })),
+    basis: z.array(z.object({ invoice: text, number: text, partner: text, amount: text })),
+    view: invoicesView,
+  }),
+  monthReport: z.looseObject({
+    company: text, month: text.regex(/^\d{4}-(0[1-9]|1[0-2])$/), waiting: z.number(), undated: z.number(), uncounted: z.number(), view: invoicesView,
+    totals: z.array(z.object({ direction, invoices: z.number(), ...sums })),
+    categories: z.array(z.object({ name: both(text), invoices: z.number(), ...sums })),
+    rates: z.array(z.object({ direction, name: both(text), ...sums })),
+    findings: saidFindings,
+    invoices: z.array(z.object({ id: text, number: text, partner: text, direction, issuedOn: z.iso.date().nullable(), gross: grosze.nullable(), currency: text.regex(/^[A-Z]{3}$/), counted: z.boolean(), about: both(text) })),
+  }),
+  companyMessage: z.looseObject({ company: text, to: text, language: z.enum(LANGUAGES), subject: text, body: text, about: saidFindings, edited: z.boolean(), sentAt: z.iso.datetime().nullable(), view: invoicesView }),
   choices: z.array(z.object({ label: text, send: text })),
 };
 type Card = keyof typeof CARDS;
+const artifactTitle = text.trim().min(1).max(200);
+const artifact = z.object({ kind: z.enum(ARTIFACT_KINDS), key: text.min(1).max(200).optional(), name: artifactTitle });
 
 const graph = z.object({
   width: z.number(), height: z.number(),
@@ -46,6 +71,7 @@ export const aboutAgent = (agent: AgentAdapter, who: Acting, signal?: AbortSigna
 async function passOn(body: ReadableStream<Uint8Array>, name: string, writer: HubWriter, note: (step: RunStep) => void): Promise<string[]> {
   const failed: string[] = [];
   let status = "";
+  const shown = new Set<string>();
   const chunks = parseJsonEventStream({ stream: body, schema: uiMessageChunkSchema }) as unknown as AsyncIterable<{ success: true; value: UIMessageChunk } | { success: false }>;
   const unknown = () => new AgentProblem(say(`Agent „${name}” odpowiedział w nieznanym formacie. Mógł się zmienić od czasu, gdy powstał hub.`, `The agent “${name}” answered in an unknown format. It may have changed since the hub was made.`));
   for await (const parsed of chunks) {
@@ -63,35 +89,47 @@ async function passOn(body: ReadableStream<Uint8Array>, name: string, writer: Hu
       if (status) writeStatus(writer, say(`${status} Ostatni krok: ${done.data.title}.`, `${status} Last step: ${done.data.title}.`));
     } else if (chunk.type === "data-usage") {
       // Agents from before the shared table of model calls still send it.
+    } else if (chunk.type === "data-artifact") {
+      const made = artifact.safeParse(chunk.data);
+      if (!made.success || !shown.has(made.data.kind)) throw unknown();
+      writer.write({ type: "data-artifact", data: { ...made.data, key: made.data.key ?? generateId() } });
     } else if (chunk.type.startsWith("data-")) {
       const { type, id, data } = chunk as { type: `data-${Card}`; id?: string; data: unknown };
-      const card = CARDS[type.slice("data-".length) as Card]?.safeParse(data);
+      const kind = type.slice("data-".length) as Card;
+      const card = CARDS[kind]?.safeParse(data);
       if (!card?.success) throw unknown();
+      shown.add(kind);
       writer.write({ type, id, data: card.data } as Parameters<HubWriter["write"]>[0]);
     }
   }
   return failed;
 }
 
-interface Local extends Omit<AgentAdapter, "status" | "run"> {
+interface Local extends Omit<AgentAdapter, "status" | "run" | "result"> {
   id: Exclude<AgentId, "northdesk">;
-  /** The card whose data the agent needs with the next message, because it keeps no conversation. */
-  card: Exclude<keyof typeof CARDS, "choices" | "map"> & keyof HubData;
   selected?: (context: TurnContext) => string | number | undefined;
 }
 
-/** An agent that speaks the common protocol: `GET /api/agent` and `POST /api/agent/chat`. */
-export function localAgent({ card, selected, ...own }: Local): AgentAdapter {
+/** An agent that speaks the common protocol: `GET /api/agent`, `POST /api/agent/chat` and, for results made in its panel, `GET /api/agent/artifact`. */
+export function localAgent({ selected, ...own }: Local): AgentAdapter {
   const agent: AgentAdapter = {
     ...own,
     async status(who) {
       const { model, skills } = await aboutAgent(agent, who, AbortSignal.timeout(STATUS_MS));
       return { up: true, modelReady: model.ready, skills, model: model.name, message: model.message || undefined };
     },
+    async result(kind, key, who) {
+      const name = agentNames(say)[own.id];
+      const signal = AbortSignal.timeout(RESULT_MS);
+      return askAgent(`${own.url()}/api/agent/artifact?${new URLSearchParams({ kind, key })}`, name, z.object({ name: artifactTitle, content: CARDS[kind] }), { headers: who.headers, signal }).catch((cause: unknown) => {
+        throw signal.aborted ? new AgentProblem(say(`Agent „${name}” nie odpowiada. Spróbuj ponownie.`, `The agent “${name}” does not answer. Try again.`), { cause }) : cause;
+      });
+    },
     async run({ runId, thread, text, context, skills, who, writer, step, signal }) {
       const name = agentNames(say)[own.id];
+      const last = lastCard(thread, own.id);
       const response = await reach(`${own.url()}/api/agent/chat`, name, {
-        method: "POST", headers: { ...who.headers, [RUN_HEADER]: runId, "Content-Type": "application/json" }, body: JSON.stringify({ text, last: lastData(thread, card) ?? null, selected: selected?.(context), ...(skills.length && { skills }) }), signal,
+        method: "POST", headers: { ...who.headers, [RUN_HEADER]: runId, "Content-Type": "application/json" }, body: JSON.stringify({ text, last: last?.data ?? null, selected: selected?.(context), artifact: last?.artifact?.key, ...(skills.length && { skills }) }), signal,
       });
       if (response.status === 404) throw new AgentProblem(say(`Agent „${name}” działa w starej wersji, bez czatu dla huba. Zaktualizuj go i uruchom ponownie.`, `The agent “${name}” runs in an old version, without a chat for the hub. Update it and start it again.`));
       if (!response.ok || !response.body) throw await problemFrom(response, name);

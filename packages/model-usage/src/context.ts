@@ -9,6 +9,8 @@ export interface Work {
   /** The hub's task. */
   run?: string;
   source?: Source;
+  /** For an app that has one model for everything. The purpose given with the model goes first. */
+  purpose?: string;
 }
 
 /** Tells an agent for which of its tasks the hub asks. */
@@ -20,7 +22,7 @@ export const currentWork = (): Work => shared().work.getStore() ?? {};
 export const asUsage = <T>(work: Work, inside: () => T): T => shared().work.run({ ...currentWork(), ...work }, inside);
 
 /** Only the hub may name a task, or anybody could add costs to somebody else's. */
-export function fromRequest(who: { id: string; viaHub: boolean }, headers: Headers): Work {
+export function fromRequest(who: { id: string; viaHub: boolean }, headers: Pick<Headers, "get">): Work {
   if (!who.viaHub) return { person: who.id, source: "page" };
   const run = headers.get(RUN_HEADER);
   return { person: who.id, source: "web", ...(run && /^[\w-]{1,80}$/.test(run) && { run }) };

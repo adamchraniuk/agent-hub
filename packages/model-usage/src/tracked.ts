@@ -39,7 +39,7 @@ interface Answer {
 /** Gives back what ends the call. Only its first use counts. */
 function begin({ app, model, purpose }: CallInfo, usualId: string, price = priceOf) {
   const started = performance.now();
-  const { person = null, run = null, source = shared().usual } = currentWork();
+  const { person = null, run = null, source = shared().usual, purpose: ofWork } = currentWork();
   let open = true;
   return (outcome: Outcome, { tokens, modelId = usualId, metadata }: Answer = {}) => {
     if (!open) return;
@@ -48,7 +48,7 @@ function begin({ app, model, purpose }: CallInfo, usualId: string, price = price
     const subscription = model.startsWith("claude-code:");
     const known = subscription ? claudeCodeCost(metadata) : tokens ? (price(modelId, tokens, at) ?? price(usualId, tokens, at)) : null;
     writeCall({
-      at, app, purpose: purpose ?? null, model, modelId, billing: subscription ? "subscription" : "api", ...(tokens ?? NONE), ms: Math.round(performance.now() - started), outcome,
+      at, app, purpose: purpose ?? ofWork ?? null, model, modelId, billing: subscription ? "subscription" : "api", ...(tokens ?? NONE), ms: Math.round(performance.now() - started), outcome,
       costUsd: known, costFrom: known === null ? null : subscription ? "claude-code" : "prices", run, person, source,
     });
   };

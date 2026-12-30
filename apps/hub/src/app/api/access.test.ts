@@ -13,6 +13,13 @@ import { proxy } from "../../proxy";
 const ROUTES: Record<string, "guest" | "user" | "admin" | "owner" | "owner or admin"> = {
   "GET agents": "user",
   "POST chat": "guest",
+  "GET artifacts": "guest",
+  "POST artifacts": "guest",
+  "GET artifacts/[id]": "owner",
+  "PATCH artifacts/[id]": "owner",
+  "DELETE artifacts/[id]": "owner",
+  "POST artifacts/[id]/continue": "owner",
+  "GET artifacts/[id]/versions/[version]": "owner",
   "GET conversations": "guest",
   "DELETE conversations/[id]": "owner",
   "GET conversations/[id]/events": "owner",
@@ -34,6 +41,8 @@ const ROUTES: Record<string, "guest" | "user" | "admin" | "owner" | "owner or ad
   "PATCH skills/[id]": "user",
 };
 const BODIES: Record<string, unknown> = {
+  "PATCH artifacts/[id]": { name: "Nie moje" },
+  "POST artifacts/[id]/continue": { version: 1 },
   "POST decisions": { conversationId: "c-ola", messageId: "a", approvalId: "x", approved: true },
   "PATCH runs/[id]": { mark: "good" },
   "POST runs/[id]/again": {},
@@ -42,32 +51,34 @@ const BODIES: Record<string, unknown> = {
 const agents = startFakeAgents();
 const people: Record<string, Record<string, string>> = { nobody: {} };
 let login: TestAuth;
+let build: string;
 const before = { ...process.env };
 
 beforeAll(async () => {
   login = await startTestAuth({ serviceKey: "test-key" });
   // The store and the login of the hub live as long as the process, so another test file must not have made them earlier.
   Object.assign(globalThis, { hubStore: undefined, hubAuth: undefined, hubTasks: undefined });
-  Object.assign(process.env, agents.urls, { AUTH_URL: login.url, AUTH_SERVICE_KEY: "test-key", DATABASE_URL: await testDatabase(), ROUTER_MODEL: "rules" });
+  Object.assign(process.env, agents.urls, { AUTH_URL: login.url, AUTH_SERVICE_KEY: "test-key", DATABASE_URL: await testDatabase(), REDIS_URL: "redis://127.0.0.1:1", ROUTER_MODEL: "rules" });
   people.guest = login.signIn({ role: "guest", id: "guest" });
   people.jan = login.signIn({ role: "user", id: "jan" });
   people.ola = login.signIn({ role: "user", id: "ola" });
   people.admin = login.signIn({ role: "admin", id: "boss" });
   await store().ask({ id: "r-ola", conversationId: "c-ola", messageId: "a", agentId: "northdesk", route: null, status: "ok", startedAt: "2026-12-29T10:00:00Z", ms: 1, steps: [], request: "Papier Oli" }, { id: "q", role: "user", parts: [{ type: "text", text: "Papier Oli" }] }, "Papier Oli", "ola");
   await store().skills.create({ name: "Oli", description: "zawsze", content: "Tajne", note: "" }, { enabled: true, shared: false, agents: ["parcel"] }, { id: "ola", role: "user" });
+  build = (await store().artifacts.save({ owner: "ola", agentId: "pc-builder", kind: "pcBuilds", key: "k", name: "Komputer Oli", content: { cards: [] }, conversationId: "c-ola", runId: "r-ola" })).id;
 });
 afterAll(async () => {
   agents.stop();
   await login.stop();
-  for (const name of ["AUTH_URL", "AUTH_SERVICE_KEY", "DATABASE_URL", ...Object.keys(agents.urls)]) if (before[name] === undefined) delete process.env[name]; else process.env[name] = before[name];
+  for (const name of ["AUTH_URL", "AUTH_SERVICE_KEY", "DATABASE_URL", "REDIS_URL", ...Object.keys(agents.urls)]) if (before[name] === undefined) delete process.env[name]; else process.env[name] = before[name];
   Object.assign(globalThis, { hubStore: undefined, hubAuth: undefined, hubTasks: undefined });
 });
 
-async function call(who: string, name: string, { id = name.includes("skills/") ? "oli" : name.includes("conversations/") ? "c-ola" : "r-ola", query = "", body = BODIES[name] }: { id?: string; query?: string; body?: unknown } = {}): Promise<Response> {
+async function call(who: string, name: string, { id = name.includes("artifacts/") ? build : name.includes("skills/") ? "oli" : name.includes("conversations/") ? "c-ola" : "r-ola", query = "", body = BODIES[name] }: { id?: string; query?: string; body?: unknown } = {}): Promise<Response> {
   const [method, path] = name.split(" ") as [string, string];
   const route = (await import(`./${path}/route.ts`)) as Record<string, (request: Request, context: object) => Promise<Response>>;
   const headers = { ...people[who], ...(method !== "GET" && { "Content-Type": "application/json" }) };
-  return route[method]!(new Request(`http://127.0.0.1:3040/api/${path}${query}`, { method, headers, ...(method !== "GET" && method !== "DELETE" && { body: JSON.stringify(body ?? {}) }) }), { params: Promise.resolve({ id, agentId: "hub" }) });
+  return route[method]!(new Request(`http://127.0.0.1:3040/api/${path}${query}`, { method, headers, ...(method !== "GET" && method !== "DELETE" && { body: JSON.stringify(body ?? {}) }) }), { params: Promise.resolve({ id, agentId: "hub", version: "1" }) });
 }
 const statuses = async (name: string) => Object.fromEntries(await Promise.all(["nobody", "guest", "jan", "admin"].map(async (who) => [who, (await call(who, name)).status])));
 
@@ -93,7 +104,7 @@ for (const [name, needed] of Object.entries(ROUTES)) {
   });
 }
 
-test("a person sees only their own conversations, runs and skills", async () => {
+test("a person sees only their own conversations, runs, skills and artifacts", async () => {
   const read = async (who: string, name: string, options = {}) => (await call(who, name, options)).json();
   expect(await read("ola", "GET conversations")).toHaveLength(1);
   expect(await read("jan", "GET conversations")).toEqual([]);
@@ -102,6 +113,9 @@ test("a person sees only their own conversations, runs and skills", async () => 
   expect((await call("jan", "GET runs", { query: "?conversation=c-ola" })).status).toBe(404);
   expect((await call("ola", "GET runs", { query: "?fix=1" })).status).toBe(403);
   for (const query of ["?conversation=c-ola&fix=1", "?conversation=c-ola&fix"]) expect((await call("ola", "GET runs", { query })).status).toBe(403);
+  expect(await read("ola", "GET artifacts")).toMatchObject([{ name: "Komputer Oli" }]);
+  for (const who of ["guest", "jan", "admin"]) expect(await read(who, "GET artifacts")).toEqual([]);
+  expect((await call("ola", "GET artifacts/[id]")).status).toBe(200);
   expect(await read("ola", "GET skills")).toHaveLength(1);
   expect(await read("jan", "GET skills")).toEqual([]);
   expect((await call("jan", "GET skills/[id]")).status).toBe(404);
@@ -129,6 +143,7 @@ test("pages lead a visitor to a session, and away from what is not for them", as
   expect(await go("nobody", "/?c=1")).toBe(`${login.url}/guest?to=${back("/?c=1")}`);
   expect(await go("nobody", "/skills/oli")).toBe(`${login.url}/login?to=${back("/skills/oli")}`);
   expect(await go("guest", "/")).toBe(200);
+  expect(await go("guest", "/artifacts")).toBe(200);
   expect(await go("guest", "/runs")).toBe(`${login.url}/login?to=${back("/runs")}`);
   expect(await go("jan", "/skills")).toBe(200);
   for (const path of ["/runs", "/runs/r-ola", "/monitoring", "/evals", "/graphs", "/agents"]) {

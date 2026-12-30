@@ -7,7 +7,7 @@ import { type Both, inSpoken, say } from "language";
 import { fakeCall } from "@/testing/fakeModel";
 import { type Command, MEANING, readCommand } from "../agent/command";
 import { readDrawing } from "../agent/drawing";
-import { skilled } from "../agent/hubSkills";
+import { skilled } from "agent-models/skills";
 import { LayoutRefused, runLayout, suggestSkill } from "../agent/layout";
 import { DEFAULT_MODEL, type ModelCall, ModelUnavailable, type Purpose, resolveCall } from "../agent/model";
 import { readPlace } from "../agent/place";

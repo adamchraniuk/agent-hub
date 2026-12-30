@@ -35,9 +35,9 @@ const model = (reply: object, seen: string[] = []) => (async ({ prompt }: { prom
 
 test("without a model the hub still says what its team does", async () => {
   const message = await answer(await save("Jakie usługi oferujesz?"), null);
-  for (const name of ["Zamówienia z hurtowni", "Składanie komputera", "Działki", "Tłumaczenie i korekta"]) expect(text(message)).toContain(name);
+  for (const name of ["Zamówienia z hurtowni", "Składanie komputera", "Działki", "Tłumaczenie i korekta", "Faktury"]) expect(text(message)).toContain(name);
   expect(text(message)).not.toContain("nikt");
-  expect(choices(message).map((c) => c.agentId)).toEqual(["northdesk", "pc-builder", "parcel", "writing"]);
+  expect(choices(message).map((c) => c.agentId)).toEqual(["northdesk", "pc-builder", "parcel", "writing", "invoices"]);
 });
 
 test("the model reads the team, the work in progress and the results, but not its own task", async () => {
@@ -46,7 +46,7 @@ test("the model reads the team, the work in progress and the results, but not it
   const seen: string[] = [];
   await answer(await save("Co się dzieje?"), model({}, seen));
   const state = JSON.parse(/<state>\n([\s\S]*)\n<\/state>/.exec(seen[0]!)![1]!);
-  expect(state.team).toHaveLength(4);
+  expect(state.team).toHaveLength(5);
   expect(state.tasks).toMatchObject([{ number: 1, agent: "Działki", asked: "Pokaż działkę" }]);
   expect(state.tasks[0].thisConversation).toBeUndefined();
   expect(state.recent).toMatchObject([{ reference: "OR-ABC123", thisConversation: true }]);

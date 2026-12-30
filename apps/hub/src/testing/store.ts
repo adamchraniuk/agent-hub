@@ -14,7 +14,7 @@ export const usageRows = () => usage.all<Record<string, unknown>>("SELECT * FROM
 /** A store with nothing in it. The tests of one run share its database. */
 export async function emptyStore(): Promise<HubStore> {
   const open = await hubDatabase();
-  await open.run("TRUNCATE conversations, messages, runs, skills, skill_versions RESTART IDENTITY");
+  await open.run("TRUNCATE conversations, messages, runs, skills, skill_versions, artifacts, artifact_versions RESTART IDENTITY");
   await usage.run("TRUNCATE calls");
   return new HubStore(open);
 }

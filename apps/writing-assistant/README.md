@@ -63,7 +63,7 @@ right-click ─► service worker ─► injects content script into the frame w
 [Agent Hub](../../README.md) uses this agent in its chat. The extension works without it.
 
 - `GET /api/agent`: name, model state and the graph of the agent.
-- `POST /api/agent/chat` with `{ text, last, selected, skills }`: one answer as an AI SDK UI message stream, with a `data-text` card. `last` is the data of the last card or `null`. `selected` is optional and not used here. `skills` is an optional list of at most ten instructions from the hub, each `{ name, description, content }`, that are added to the rules for the text.
+- `POST /api/agent/chat` with `{ text, last, selected, artifact, skills }`: one answer as an AI SDK UI message stream, with a `data-text` card. `last` is the data of the last card or `null`. `selected` is optional and not used here. Each card is an Artifact in the hub (`data-artifact`): work on the previous result gives back the key from `artifact`, and a text of its own in the message makes a new one. `skills` is an optional list of at most ten instructions from the hub, each `{ name, description, content }`, that are added to the rules for the text.
 
 A model finds which words of a message are the request. Code cuts them off, so the model cannot change the text before the work starts. A change that would lose a number, an address or a name is left out of the corrected text and shown on the card. The hub sends a signed token of the person for whom it works. The chat address answers only programs on this computer: a request with an `Origin` header, which every website and extension sends, is refused.
 

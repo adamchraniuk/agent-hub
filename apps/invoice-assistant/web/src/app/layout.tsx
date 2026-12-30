@@ -1,0 +1,20 @@
+import type { Metadata } from "next";
+import { languageOf, sayIn } from "language";
+import { LanguageProvider } from "language/react";
+import { headers } from "next/headers";
+import type { ReactNode } from "react";
+import "./globals.css";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const say = sayIn(languageOf(await headers()));
+  return { title: say("Asystent faktur", "Invoice assistant"), description: say("Faktury firm biura rachunkowego w jednym miejscu", "Invoices of an accounting office's companies in one place") };
+}
+
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  const language = languageOf(await headers());
+  return (
+    <html lang={language}>
+      <body><LanguageProvider language={language}>{children}</LanguageProvider></body>
+    </html>
+  );
+}

@@ -81,7 +81,7 @@ export const northdesk: AgentAdapter = {
     pl: ["Potrzebuję 30 ryz papieru A4", "Jaki toner pasuje do Brother HL-L2350DW?", "Pokaż moje ostatnie zamówienia"],
     en: ["I need 30 reams of A4 paper", "Which toner fits a Brother HL-L2350DW?", "Show my recent orders"],
   },
-  notFor: ["choosing parts for a desktop computer", "plots of land, houses and gardens"],
+  notFor: ["questions about invoices, costs or sales of a company, also of Northdesk itself", "choosing parts for a desktop computer", "plots of land, houses and gardens"],
 
   async status({ headers }) {
     const { chatAvailable, acceptsSkills } = await askAgent(`${config.northdesk()}/api/config`, NAME, z.looseObject({ chatAvailable: z.boolean(), acceptsSkills: z.boolean().optional() }), { headers, signal: AbortSignal.timeout(3000) });

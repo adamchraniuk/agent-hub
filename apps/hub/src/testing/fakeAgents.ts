@@ -1,3 +1,4 @@
+import invoices from "./recorded/invoices.json";
 import northdesk from "./recorded/northdesk.json";
 import parcel from "./recorded/parcel.json";
 import pc from "./recorded/pc.json";
@@ -7,11 +8,16 @@ type Chunk = Record<string, unknown> & { type: string };
 type Part = { type: string; state?: string; toolCallId?: string; text?: string; approval?: { id: string; approved?: boolean } };
 
 const ORDER = "call-order";
+const NEW_PC = /nowy komputer/i;
 const say = (text: string): Chunk[] => [{ type: "start-step" }, { type: "text-start", id: "t" }, { type: "text-delta", id: "t", delta: text }, { type: "text-end", id: "t" }, { type: "finish-step" }];
 
 /** The agents with recorded answers, so that tests need neither a model nor the real agents. */
 export function startFakeAgents(port = 0) {
-  const fresh = () => ({ orders: 0, aborted: 0, bodies: [] as { path: string; body: any }[], runs: [] as (string | null)[], plan: "none" as "none" | "read" | "confirmed", layouts: false });
+  /** An Invoice of the report was rejected since it was recorded. */
+  const REJECTED = 63_827;
+  const { key: reportKey, name: reportName } = invoices.report.find((c) => c.type === "data-artifact")!.data as { key: string; name: string };
+  const { key: messageKey, name: messageName } = invoices.message.find((c) => c.type === "data-artifact")!.data as { key: string; name: string };
+  const fresh = () => ({ rejected: false, message: {} as { body?: string; edited?: true; sentAt?: string }, orders: 0, aborted: 0, bodies: [] as { path: string; body: any }[], runs: [] as (string | null)[], plan: "none" as "none" | "read" | "confirmed", layouts: false });
   let stats = fresh();
 
   const chat = (body: { messages: { role: string; parts: Part[] }[] }, signal: AbortSignal) => {
@@ -46,10 +52,26 @@ export function startFakeAgents(port = 0) {
   };
 
   const lines = (chunks: Chunk[]) => chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`).join("");
-  /** The common protocol. "wolno" never ends, "usterka" reports an error. Both kinds of answer end with the tokens used, as older agents still send them. */
-  const local = (body: { text: string }, chunks: unknown, signal: AbortSignal) => {
-    const all = chunks as Chunk[];
-    const failed = /usterka/i.test(body.text) ? [...all.slice(0, 2), { type: "error", errorText: "Model nie odpowiedział." }] : all;
+  /** A build is changed until somebody wants a new computer, and a text only when the message has none of its own. */
+  const artifactOf = ({ text, artifact }: { text: string; artifact?: string }, { type, data }: Chunk): Chunk[] => {
+    if (type === "data-pcBuilds") {
+      const { cards, summary } = data as { cards: unknown[]; summary: string };
+      return cards.length ? [{ type: "data-artifact", data: { kind: "pcBuilds", ...(!NEW_PC.test(text) && { key: artifact }), name: `Komputer: ${summary}` } }] : [];
+    }
+    if (type !== "data-text") return [];
+    const { title, result } = data as { title: string; result: string };
+    return [{ type: "data-artifact", data: { kind: "text", ...(/^a teraz/i.test(text) && { key: artifact }), name: `${title}: ${result}` } }];
+  };
+  /** Answers after which the project of the plot is not the same. */
+  const CHANGES: unknown[] = [parcel.zoning, parcel.layouts, parcel.change];
+  const plotOf = (chunks: Chunk[]): Chunk[] => {
+    const { parcelId } = chunks.find((c) => c.type === "data-parcel")!.data as { parcelId: string };
+    return [{ type: "data-artifact", data: { kind: "parcel", key: parcelId, name: `Działka ${parcelId}` } }];
+  };
+  /** The common protocol. "wolno" never ends, "usterka" reports an error, "usterka na końcu" after the whole answer. Both kinds of answer end with the tokens used, as older agents still send them. */
+  const local = (body: { text: string; artifact?: string }, chunks: unknown, signal: AbortSignal) => {
+    const all = [...(chunks as Chunk[]).flatMap((c) => [c, ...artifactOf(body, c)]), ...(CHANGES.includes(chunks) ? plotOf(chunks as Chunk[]) : [])];
+    const failed = /usterka na końcu/i.test(body.text) ? [...all, { type: "error", errorText: "Model nie odpowiedział." }] : /usterka/i.test(body.text) ? [...all.slice(0, 2), { type: "error", errorText: "Model nie odpowiedział." }] : all;
     const spent = [{ model: "small", input: 100, output: 10 }, { model: "large", input: 2000, output: 300 }].map((data) => ({ type: "data-usage", data, transient: true }));
     const stream = new ReadableStream({
       start(controller) {
@@ -66,7 +88,7 @@ export function startFakeAgents(port = 0) {
     return new Response(stream, { headers: { "Content-Type": "text/event-stream" } });
   };
   const pcAnswer = ({ text, last }: { text: string; last: { proposals?: unknown[] } | null }) => {
-    if (last?.proposals) return /\?/.test(text) ? pc.question : pc.change;
+    if (last?.proposals && !NEW_PC.test(text)) return /\?/.test(text) ? pc.question : pc.change;
     const budget = Number(/(\d+) zł/.exec(text)?.[1] ?? 0);
     return !budget ? pc.noBudget : budget < 2000 ? pc.shortage : pc.builds;
   };
@@ -77,6 +99,27 @@ export function startFakeAgents(port = 0) {
     if (stats.plan === "read") return parcel.unconfirmed;
     if (!stats.layouts) { stats.layouts = true; return parcel.layouts; }
     return /ułóż|zaprojektuj/i.test(text) ? parcel.replace : parcel.change;
+  };
+
+  const reportNow = () => {
+    const report = structuredClone(invoices.report.find((c) => c.type === "data-monthReport")!.data) as unknown as { totals: { gross: number }[] };
+    if (stats.rejected) report.totals[1]!.gross -= REJECTED;
+    return report;
+  };
+  const messageNow = () => ({ ...invoices.message.find((c) => c.type === "data-companyMessage")!.data, ...stats.message });
+  const invoicesAnswer = ({ text, last }: { text: string; last: object | null }) => {
+    if (/raport/i.test(text)) return invoices.report.map((c) => (c.type === "data-monthReport" ? { ...c, data: reportNow() } : c));
+    if (/wiadomość/i.test(text)) return invoices.message.map((c) => (c.type === "data-companyMessage" ? { ...c, data: messageNow() } : c));
+    return last ? invoices.sums : invoices.findings;
+  };
+  /** By its key, only for a person for whom the hub works. */
+  const resultOf = (request: Request) => {
+    const asked = new URL(request.url).searchParams;
+    if (!request.headers.get("authorization")?.startsWith("Bearer ")) return Response.json({ error: "Zaloguj się." }, { status: 401 });
+    if (asked.get("key") === "broken") return Response.json({ name: "Raport", content: { company: "Nikt" } });
+    if (asked.get("kind") === "companyMessage" && asked.get("key") === messageKey) return Response.json({ name: messageName, content: messageNow() });
+    if (asked.get("kind") !== "monthReport" || asked.get("key") !== reportKey) return Response.json({ error: "Nie ma takiej firmy w Twoim biurze." }, { status: 404 });
+    return Response.json({ name: reportName, content: reportNow() });
   };
 
   const server = Bun.serve({
@@ -107,12 +150,19 @@ export function startFakeAgents(port = 0) {
         case "/parcel/": case "/": return new Response(Bun.file(new URL("./editor.html", import.meta.url)));
         case "/writing/api/agent": return Response.json({ ...writing.about, skills: true });
         case "/writing/api/agent/chat": return local(body, /popraw/i.test(body.text) ? writing.correct : writing.translate, request.signal);
+        case "/invoices/api/agent": return Response.json(invoices.about);
+        case "/invoices/api/agent/chat": return local(body, invoicesAnswer(body), request.signal);
+        case "/invoices/api/agent/artifact": return resultOf(request);
+        case "/invoices/reject": stats.rejected = true; return Response.json({});
+        case "/invoices/edit": Object.assign(stats.message, { body: body.body, edited: true }); return Response.json({});
+        case "/invoices/send": stats.message.sentAt ??= "2026-12-30T11:00:00.000Z"; return Response.json({});
+        case "/invoices/": return new Response(Bun.file(new URL("./invoices.html", import.meta.url)));
         default: return pathname.startsWith("/northdesk/api/flow/conversations/CH-") ? Response.json({ conversation: { turns: [] }, steps: [{ title: "Tool", hops: [{ from: "agentLoop", to: "checkAvailability" }] }] }) : Response.json({ error: "Nie ma takiego adresu." }, { status: 404 });
       }
     },
   });
   const base = `http://127.0.0.1:${server.port}`;
-  return { base, urls: { NORTHDESK_URL: `${base}/northdesk`, PC_BUILDER_URL: `${base}/pc`, PARCEL_URL: `${base}/parcel`, WRITING_URL: `${base}/writing` }, stats: () => stats, reset: () => { stats = fresh(); }, stop: () => server.stop(true) };
+  return { base, urls: { NORTHDESK_URL: `${base}/northdesk`, PC_BUILDER_URL: `${base}/pc`, PARCEL_URL: `${base}/parcel`, WRITING_URL: `${base}/writing`, INVOICES_URL: `${base}/invoices` }, stats: () => stats, reset: () => { stats = fresh(); }, stop: () => server.stop(true) };
 }
 
 if (import.meta.main) startFakeAgents(Number(process.argv[2]));

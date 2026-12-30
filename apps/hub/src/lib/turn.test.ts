@@ -174,6 +174,16 @@ test("writing: the text goes to the agent letter for letter, and the next messag
   expect(sent().body.last).toEqual(card);
 });
 
+test("invoices: the card comes with what the panel shows, and goes back with the next question", async () => {
+  const messages = await send("Czego brakuje w fakturach Kwarcowej Piekarni?");
+  const { data } = find(messages, "data-invoices");
+  expect(data).toMatchObject({ title: "Kwarcowa Piekarnia · listopad 2026", label: "Do wyjaśnienia: 2", view: { month: "2026-11" } });
+  expect(text(messages)).toContain("Brakujące faktury: 1.");
+  await send("a koszty według kategorii?");
+  expect(agents.stats().bodies.at(-1)).toMatchObject({ path: "/invoices/api/agent/chat", body: { text: "a koszty według kategorii?", last: { asked: data.asked } } });
+  expect(paths()).toEqual(["/invoices/api/agent/chat", "/invoices/api/agent/chat"]);
+});
+
 test("local agents: an error, a broken answer, an old version and strange data are shown in words", async () => {
   expect(problem(await send("Komputer usterka"))).toBe("Model nie odpowiedział.");
   const breaking = createServer((_, answer) => { answer.write(`data: {"type":"text-start","id":"t"}\n\n`, () => setTimeout(() => answer.destroy(), 20)); });
