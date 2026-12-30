@@ -56,6 +56,9 @@ jobs:
       - run: bunx playwright install --with-deps ${{ matrix.browser }} chromium
         working-directory: apps/${{ matrix.app }}
       - run: bun run --cwd apps/${{ matrix.app }} build
+      # The hub is also tested with the real plot editor.
+      - if: matrix.app == 'hub'
+        run: bun run --cwd apps/parcel-analysis build
       - run: bun run --cwd apps/${{ matrix.app }} e2e
         env:
           E2E_SCREENSHOTS: test-results

@@ -96,7 +96,7 @@ summary { cursor: pointer; padding: .3rem 0; }
 .map-dialog { width: min(1100px, 94vw); height: min(760px, 90vh); border: 0; border-radius: 10px; padding: 0; }
 .map-dialog[open] { display: flex; flex-direction: column; } .map-dialog::backdrop { background: rgb(15 23 32 / .5); }
 .map-dialog header { display: flex; justify-content: space-between; align-items: center; padding: .6rem 1rem; } .map-dialog header p { margin: 0; } .map { flex: 1; }
-@media (max-width: 960px) { .workspace { height: auto; } .columns { grid-template-columns: 1fr; } .drawing { height: 62vh; } .panel { border-left: 0; } .content { overflow: visible; } .model { margin-left: 0; } }
+@media (max-width: 960px) { .workspace { height: auto; } .columns { grid-template-columns: 1fr; } .drawing { position: sticky; top: 0; z-index: 2; height: 48dvh; } .panel { border-left: 0; } .content { overflow: visible; } .model { margin-left: 0; } }
 .drawing svg.pannable { cursor: move; }
 .zoom { position: absolute; right: .7rem; bottom: .7rem; z-index: 1; display: flex; gap: .3rem; } .zoom button { background: rgb(255 255 255 / .95); min-width: 2.3rem; font-weight: 600; }
 .lawn { fill: #a9cb84; fill-opacity: .93; pointer-events: none; } .house { fill: #f3f1ec; stroke: #39414d; stroke-width: 1.5px; vector-effect: non-scaling-stroke; pointer-events: none; }
@@ -144,4 +144,5 @@ summary { cursor: pointer; padding: .3rem 0; }
 .steps { position: absolute; left: .8rem; bottom: .8rem; display: grid; grid-template-columns: repeat(3, 2.7rem); gap: .3rem; } .steps button { height: 2.7rem; padding: 0; background: rgb(255 255 255 / .85); font-size: 1.1rem; touch-action: none; user-select: none; }
 .hint { position: absolute; left: 10.5rem; bottom: .8rem; margin: 0; max-width: 26rem; padding: .3rem .6rem; border-radius: 6px; background: rgb(255 255 255 / .8); }
 .stage aside { position: absolute; top: 0; right: 0; bottom: 0; width: min(24rem, 92vw); overflow-y: auto; padding: .9rem 1rem; background: var(--card); } .stage aside figure { margin: 0 0 .8rem; } .stage aside figure img { width: 100%; border-radius: 8px; display: block; margin-bottom: .4rem; }
-@media (max-width: 960px) { .hint { display: none; } }
+@media (max-width: 960px) { .hint { display: none; } .edits { position: static; } .content :is(input, select, textarea, button) { scroll-margin-top: 50dvh; } }
+@media (max-width: 480px) { .layers, .open-3d { top: .4rem; } .arming { top: auto; right: .4rem; bottom: 3.6rem; } .layers { left: .4rem; max-width: calc(100% - 9.5rem); padding: .25rem .45rem; font-size: .74rem; } .open-3d { right: .4rem; flex-direction: column; align-items: stretch; } .open-3d button { padding: .25rem .45rem; font-size: .76rem; } }
