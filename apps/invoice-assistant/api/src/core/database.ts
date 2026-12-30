@@ -163,6 +163,18 @@ const MIGRATIONS = [
   -- Apart from the Office, which a person may restore whenever they like.
   CREATE TABLE model_reads (owner TEXT PRIMARY KEY, day DATE NOT NULL, reads INTEGER NOT NULL);
   `,
+  `
+  -- Decisions from before this table, and those of the demo data, have no row, because nobody knows who made them and when.
+  CREATE TABLE decisions (
+    invoice_id UUID NOT NULL REFERENCES invoices ON DELETE CASCADE,
+    position BIGINT GENERATED ALWAYS AS IDENTITY,
+    state_before TEXT NOT NULL,
+    state_after TEXT NOT NULL CHECK (state_after IN ('to_check', 'approved', 'rejected') AND state_after <> state_before),
+    person JSONB NOT NULL,
+    decided_at TIMESTAMPTZ NOT NULL,
+    PRIMARY KEY (invoice_id, position)
+  );
+  `,
 ];
 
 export const openInvoicesDatabase = (url?: string): Database => openDatabase({ schema: "invoices", migrations: MIGRATIONS, url });

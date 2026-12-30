@@ -2,7 +2,7 @@ import { say } from "language";
 import type { Invoice } from "../../../shared/types.ts";
 import { directionName, outOfScopeName, sourceName } from "../../../shared/words.ts";
 
-export type Row = Omit<Invoice, "attention" | "category" | "findings" | "lines" | "original"> & { company: string };
+export type Row = Omit<Invoice, "attention" | "category" | "findings" | "decisions" | "lines" | "original"> & { company: string };
 
 /** A spreadsheet runs a text that starts so, and an apostrophe stops it. */
 const FORMULA = /^\s*[=+\-@\t\r＝＋－＠]/;
