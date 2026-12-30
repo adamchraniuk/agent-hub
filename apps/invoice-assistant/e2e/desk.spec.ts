@@ -43,6 +43,19 @@ test.describe("taking a decision back", () => {
     await shoot(page, "history");
   });
 
+  test("on a phone the message stands above the bar with the decision, which can be taken back at once", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+    await bakery(page);
+    await rows(page).filter({ hasText: "RL-11-2026-1174" }).getByRole("button").click();
+    const view = viewOf(page);
+    await view.getByRole("button", { name: "Zatwierdź" }).click();
+    await expect(said(page, "Zatwierdzone faktury: 1.")).toBeVisible();
+    await expect(view.getByRole("button", { name: /^Następna sprawa/ })).toBeVisible();
+    await view.getByRole("button", { name: "Cofnij decyzję" }).click();
+    await expect(said(page, "Cofnięte decyzje: 1.")).toBeVisible();
+  });
+
   test("a decision of the demo data has no name and no date, and the screen says so", async ({ page }) => {
     await page.goto("/");
     await bakery(page);
@@ -120,6 +133,10 @@ test.describe("one by one", () => {
     await expect(heading).toHaveText("Wszystko sprawdzone");
     await expect(here).toContainText("Załatwione sprawy: 4.");
     await shoot(page, "queue-end");
+    await page.getByRole("button", { name: "Cofnij", exact: true }).click();
+    await expect(heading).toHaveText("Zatwierdzić koszt od Opakowania Szary Zając Sp. z o.o.?");
+    await here.getByRole("button", { name: "Zatwierdź" }).click();
+    await expect(heading).toHaveText("Wszystko sprawdzone");
     await here.getByRole("button", { name: "Pokaż raport miesiąca" }).click();
     await expect(page.getByRole("region", { name: "Raport miesiąca" }).getByRole("heading", { level: 2 })).toHaveText(/^Raport miesiąca: /);
   });

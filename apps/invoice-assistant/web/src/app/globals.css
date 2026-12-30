@@ -88,7 +88,7 @@ main { flex: 1; min-height: 0; container: main / inline-size; }
 .sheets img { display: block; width: 100%; min-height: 8rem; background: #fff; color: #333; }
 .sheets img + img { margin-top: 8px; }
 .large .sheets img { width: 230%; max-width: none; }
-.end { position: sticky; bottom: 0; z-index: 3; display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; padding: 11px clamp(16px, 2.6cqw, 34px); background: var(--bg); border-top: 1px solid var(--line); }
+.end { anchor-name: --end; position: sticky; bottom: 0; z-index: 3; display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; padding: 11px clamp(16px, 2.6cqw, 34px); background: var(--bg); border-top: 1px solid var(--line); }
 .end button { min-height: var(--tap); padding-inline: 20px; }
 .end .error { flex-basis: 100%; }
 .step > .end small { flex-basis: 100%; order: -1; text-align: center; }
@@ -165,6 +165,11 @@ main { flex: 1; min-height: 0; container: main / inline-size; }
 .toast button:hover:not(:disabled) { color: inherit; border-color: currentColor; text-decoration: underline; }
 .toast .shut { display: grid; place-items: center; width: var(--ctl); padding: 0; border: 0; }
 .framed .toast { bottom: 84px; }
+/* The bar with the decision has as many rows as it needs. A browser without anchors keeps the distances above. */
+@supports (bottom: anchor(top)) {
+  .toast { position-anchor: --end; position-visibility: always; bottom: calc(anchor(top, 132px) + 10px); }
+  .framed .toast { bottom: calc(anchor(top, 74px) + 10px); }
+}
 
 @container main (min-width: 840px) {
   .desk, .desk.has { grid-template-columns: minmax(330px, 2fr) minmax(0, 3.2fr); }
