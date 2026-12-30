@@ -93,7 +93,8 @@ export function hubPrompt({ role, team, tasks, recent }: Facts, messages: HubMes
     const text = saidIn(m).slice(0, MAX_TEXT);
     return text ? [`${m.role === "user" ? "user" : agentNames(say)[m.metadata?.agentId ?? "hub"]}: ${text}`] : [];
   });
-  return `<state>\n${JSON.stringify(state, null, 1)}\n</state>\n<conversation>\n${turns.join("\n")}\n</conversation>\n<last_message>\n${textOf(messages.at(-1)).slice(0, MAX_TEXT)}\n</last_message>`;
+  // A request also has the names of its files, and a tag in one must not end the state.
+  return `<state>\n${JSON.stringify(state, null, 1).replaceAll("<", "\\u003c")}\n</state>\n<conversation>\n${turns.join("\n")}\n</conversation>\n<last_message>\n${textOf(messages.at(-1)).slice(0, MAX_TEXT)}\n</last_message>`;
 }
 
 export async function askHub(call: ModelCall, facts: Facts, messages: HubMessage[], conversationId: string, signal: AbortSignal, skills: Skill[] = []): Promise<HubReply> {

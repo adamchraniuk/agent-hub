@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { request } from "node:http";
 import { expect, type Page, test } from "@playwright/test";
 
 const AGENTS = "http://127.0.0.1:3042";
@@ -117,6 +118,28 @@ test("the plot opens on the whole screen without loading again, and a change wri
 });
 
 const file = (name: string, content = "%PDF-1.7 made up") => ({ name, mimeType: "application/octet-stream", buffer: Buffer.from(content) });
+test("a file goes to the agent as it comes, whole also above 10 MB, and a stranger is refused before sending it", async ({ page, baseURL }) => {
+  const size = 12_000_000;
+  await page.request.get(`${AGENTS}/invoices/large`);
+  const cookie = (await page.context().cookies()).map(({ name, value }) => `${name}=${value}`).join("; ");
+  const sending = (name: string, headers: Record<string, string>) => {
+    const out = request(`${baseURL}/api/files?name=${name}`, { method: "POST", headers: { "Content-Type": "application/octet-stream", "Content-Length": size, ...headers } });
+    const answer = new Promise<number>((done, fail) => out.on("response", (response) => { response.resume(); done(response.statusCode!); }).on("error", fail));
+    out.write(Buffer.alloc(1_000_000, "a"));
+    return { out, answer };
+  };
+  const stranger = sending("obcy.pdf", {});
+  expect(await stranger.answer).toBe(401);
+  stranger.out.on("error", () => {}).destroy();
+
+  const mine = sending("moja.pdf", { cookie });
+  await expect.poll(async () => (await stats(page)).begun).toEqual(["moja.pdf"]);
+  expect((await stats(page)).files).toEqual([]);
+  mine.out.end(Buffer.alloc(size - 1_000_000, "a"));
+  expect(await mine.answer).toBe(200);
+  expect((await stats(page)).files).toMatchObject([{ name: "moja.pdf", size }]);
+});
+
 /** As the browser gives files that a person drags from a folder or copies. */
 const give = (page: Page, how: "drop" | "paste", name: string) => page.evaluate(([how, name]) => {
   const data = new DataTransfer();

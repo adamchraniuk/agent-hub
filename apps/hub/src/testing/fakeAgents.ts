@@ -17,7 +17,7 @@ export function startFakeAgents(port = 0) {
   const REJECTED = 63_827;
   const { key: reportKey, name: reportName } = invoices.report.find((c) => c.type === "data-artifact")!.data as { key: string; name: string };
   const { key: messageKey, name: messageName } = invoices.message.find((c) => c.type === "data-artifact")!.data as { key: string; name: string };
-  const fresh = () => ({ rejected: false, message: {} as { body?: string; edited?: true; sentAt?: string }, orders: 0, aborted: 0, bodies: [] as { path: string; body: any }[], files: [] as { name: string; size: number; hash: string; person: string | null }[], runs: [] as (string | null)[], plan: "none" as "none" | "read" | "confirmed", layouts: false });
+  const fresh = () => ({ rejected: false, message: {} as { body?: string; edited?: true; sentAt?: string }, orders: 0, aborted: 0, bodies: [] as { path: string; body: any }[], files: [] as { name: string; size: number; hash: string; person: string | null }[], begun: [] as string[], takes: invoices.about.files, runs: [] as (string | null)[], plan: "none" as "none" | "read" | "confirmed", layouts: false });
   let stats = fresh();
 
   const chat = (body: { messages: { role: string; parts: Part[] }[] }, signal: AbortSignal) => {
@@ -116,7 +116,9 @@ export function startFakeAgents(port = 0) {
   /** "awaria" in the name stands for a file that the agent refuses by its content. */
   const takeFile = async (request: Request) => {
     const name = new URL(request.url).searchParams.get("name")!;
-    const content = new Uint8Array(await request.arrayBuffer());
+    const parts: Uint8Array<ArrayBuffer>[] = [];
+    await request.body!.pipeTo(new WritableStream({ write(part) { if (parts.push(new Uint8Array(part)) === 1) stats.begun.push(name); } }));
+    const content = new Uint8Array(await new Blob(parts).arrayBuffer());
     if (/awaria/.test(name)) return Response.json({ error: "To nie jest plik XML, PDF ani zdjęcie JPEG, PNG lub WebP." }, { status: 415 });
     return Response.json({ id: `file-${stats.files.push({ name, size: content.length, hash: Bun.hash(content).toString(), person: request.headers.get("authorization") })}` }, { status: 201 });
   };
@@ -159,7 +161,8 @@ export function startFakeAgents(port = 0) {
         case "/parcel/": case "/": return new Response(Bun.file(new URL("./editor.html", import.meta.url)));
         case "/writing/api/agent": return Response.json({ ...writing.about, skills: true });
         case "/writing/api/agent/chat": return local(body, /popraw/i.test(body.text) ? writing.correct : writing.translate, request.signal);
-        case "/invoices/api/agent": return Response.json(invoices.about);
+        case "/invoices/api/agent": return Response.json({ ...invoices.about, files: stats.takes });
+        case "/invoices/large": stats.takes = { ...stats.takes, kinds: stats.takes.kinds.map((kind) => ({ ...kind, maxBytes: 20_000_000 })) }; return Response.json({});
         case "/invoices/api/agent/chat": return local(body, invoicesAnswer(body), request.signal);
         case "/invoices/api/agent/artifact": return resultOf(request);
         case "/invoices/reject": stats.rejected = true; return Response.json({});

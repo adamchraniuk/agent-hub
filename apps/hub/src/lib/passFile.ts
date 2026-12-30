@@ -4,14 +4,11 @@ import type { Acting, FileRef, FilesOffer } from "./contract";
 import { refusalOf, takerOf } from "./files";
 import { BadRequest } from "./respond";
 
-const UPLOAD_MS = 60_000;
-/** Next.js cuts the body of a request off at 10 MB without an error, so an agent cannot take more. */
-const MAX_BYTES = 10_000_000;
 const MAX_NAME = 255;
 
 export async function filesOffers(who: Acting): Promise<FilesOffer[]> {
   const all = await Promise.all(agents.filter(({ takeFile }) => takeFile).map(async (agent) => ({ agentId: agent.id, files: (await statusOf(agent, who)).files })));
-  return all.flatMap(({ agentId, files }) => (files ? [{ agentId, atOnce: files.atOnce, kinds: files.kinds.map(({ extensions, maxBytes }) => ({ extensions, maxBytes: Math.min(maxBytes, MAX_BYTES) })) }] : []));
+  return all.flatMap(({ agentId, files }) => (files ? [{ agentId, ...files }] : []));
 }
 
 /** Gives a file to the agent that takes it, as the bytes come. Nothing of it stays here. */
@@ -25,6 +22,6 @@ export async function passFile(request: Request, who: Acting): Promise<FileRef> 
   const refusal = refusalOf(say, offers, { name, size: Number(length) });
   if (refusal) throw new BadRequest(refusal);
   const { agentId } = takerOf(offers, name)!;
-  const id = await agentById(agentId).takeFile!(name, request.body, who, AbortSignal.any([request.signal, AbortSignal.timeout(UPLOAD_MS)]));
+  const id = await agentById(agentId).takeFile!(name, request.body, who, request.signal);
   return { agentId, id, name };
 }

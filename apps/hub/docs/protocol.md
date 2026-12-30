@@ -51,7 +51,8 @@ A hub from before 30 December 2026 refuses `data-artifact` and marks the answer 
 - **The agent keeps the files**, for the person in the token. An id of somebody else's file is for the agent like one that does not exist.
 - **Trying again sends the same ids**, so an agent must accept an id more than once. A file whose message was never sent stays with the agent.
 - **Stop ends the answer**, not the work on a file.
-- **A file has at most 10 MB**, also when an agent allows more, because Next.js cuts a longer body off without an error.
+- **The hub checks the host, the origin and the session before it reads the file.** `src/proxy.ts` leaves this one address to its route, because the proxy of Next.js would hold the whole body in memory first and cut it off at 10 MB. An agent behind such a proxy of its own has that limit, so it must not offer more.
+- **An agent has a minute to take a file.** After that the person reads that this agent does not answer.
 - **An agent from before this part** has no `files` in its description, so the hub says that nobody takes files now. **A hub from before it** ignores the field in the description, but leaves out `import` below, so the answer also says in words where to look.
 
 The invoices make of a file the same import as of one from their own screen. The answer waits up to three minutes and says which files are still being read.

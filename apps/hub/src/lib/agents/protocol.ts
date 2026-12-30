@@ -5,12 +5,13 @@ import { z } from "zod";
 import type { AgentGraph } from "agent-graph";
 import type { Acting, AgentAdapter, AgentId, HubWriter, RunStep, TurnContext } from "../contract";
 import { agentNames, ARTIFACT_KINDS } from "../contract";
-import { AgentProblem, askAgent, problemFrom, reach } from "../http";
+import { AgentProblem, answerOf, askAgent, problemFrom, reach } from "../http";
 import { lastCard } from "../stream/thread";
 import { writeStatus } from "../stream/write";
 
 const STATUS_MS = 3000;
 const RESULT_MS = 15_000;
+const UPLOAD_MS = 60_000;
 const text = z.string();
 const step = z.object({ title: text, detail: text.optional(), path: z.array(text), ms: z.number().nullish(), tone: z.enum(["ok", "error", "denied"]).optional() });
 
@@ -112,6 +113,14 @@ interface Local extends Omit<AgentAdapter, "status" | "run" | "result" | "takeFi
   selected?: (context: TurnContext) => string | number | undefined;
 }
 
+/** Says by name that the agent does not answer when its time is up. Work that somebody else stopped ends as it was stopped. */
+async function inTime<Found>(agent: string, ms: number, work: (signal: AbortSignal) => Promise<Found>, stop?: AbortSignal): Promise<Found> {
+  const limit = AbortSignal.timeout(ms);
+  return work(stop ? AbortSignal.any([stop, limit]) : limit).catch((cause: unknown) => {
+    throw limit.aborted && !stop?.aborted ? new AgentProblem(say(`Agent „${agent}” nie odpowiada. Spróbuj ponownie.`, `The agent “${agent}” does not answer. Try again.`), { cause }) : cause;
+  });
+}
+
 /** An agent that speaks the common protocol: `GET /api/agent`, `POST /api/agent/chat` and, when it needs them, `GET /api/agent/artifact` and `POST /api/agent/files`. */
 export function localAgent({ selected, ...own }: Local): AgentAdapter {
   const agent: AgentAdapter = {
@@ -122,16 +131,14 @@ export function localAgent({ selected, ...own }: Local): AgentAdapter {
     },
     async result(kind, key, who) {
       const name = agentNames(say)[own.id];
-      const signal = AbortSignal.timeout(RESULT_MS);
-      return askAgent(`${own.url()}/api/agent/artifact?${new URLSearchParams({ kind, key })}`, name, z.object({ name: artifactTitle, content: CARDS[kind] }), { headers: who.headers, signal }).catch((cause: unknown) => {
-        throw signal.aborted ? new AgentProblem(say(`Agent „${name}” nie odpowiada. Spróbuj ponownie.`, `The agent “${name}” does not answer. Try again.`), { cause }) : cause;
-      });
+      return inTime(name, RESULT_MS, (signal) => askAgent(`${own.url()}/api/agent/artifact?${new URLSearchParams({ kind, key })}`, name, z.object({ name: artifactTitle, content: CARDS[kind] }), { headers: who.headers, signal }));
     },
-    async takeFile(name, content, who, signal) {
+    async takeFile(name, content, who, stop) {
       const agentName = agentNames(say)[own.id];
-      const response = await reach(`${own.url()}/api/agent/files?${new URLSearchParams({ name })}`, agentName, { method: "POST", headers: { ...who.headers, "Content-Type": "application/octet-stream" }, body: content, duplex: "half", signal } as RequestInit);
-      if (!response.ok) throw await problemFrom(response, agentName);
-      return z.object({ id: text.min(1).max(200) }).parse(await response.json()).id;
+      return inTime(agentName, UPLOAD_MS, async (signal) => {
+        const response = await reach(`${own.url()}/api/agent/files?${new URLSearchParams({ name })}`, agentName, { method: "POST", headers: { ...who.headers, "Content-Type": "application/octet-stream" }, body: content, duplex: "half", signal } as RequestInit);
+        return (await answerOf(response, agentName, z.object({ id: text.min(1).max(200) }))).id;
+      }, stop);
     },
     async run({ runId, thread, text, files, context, skills, who, writer, step, signal }) {
       const name = agentNames(say)[own.id];

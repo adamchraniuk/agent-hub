@@ -5,9 +5,12 @@ export const textOf = (message: HubMessage | undefined): string =>
 
 export const filesOf = (message: HubMessage | undefined): FileRef[] => (message?.parts ?? []).flatMap((p) => (p.type === "data-files" ? p.data : []));
 
+/** A name of a file comes from whoever made the file, so it must not look like a part of a prompt. */
+const harmless = (name: string) => name.replace(/[<>[\]\s\p{C}]+/gu, " ").trim();
+
 /** What a model reads of a message: its words, and the names of its files. */
 export const saidIn = (message: HubMessage | undefined): string =>
-  [textOf(message), filesOf(message).length && `[files: ${filesOf(message).map(({ name }) => name).join(", ")}]`].filter(Boolean).join("\n");
+  [textOf(message), filesOf(message).length && `[files: ${filesOf(message).map(({ name }) => harmless(name)).join(", ")}]`].filter(Boolean).join("\n");
 
 export const activeAgent = (messages: HubMessage[]): AgentId | null => {
   const id = messages.findLast((m) => m.role === "assistant" && m.metadata && m.metadata.agentId !== "hub")?.metadata?.agentId;
