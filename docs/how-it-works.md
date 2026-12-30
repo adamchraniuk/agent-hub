@@ -13,7 +13,7 @@ bun run start      # http://127.0.0.1:3040, Ctrl+C stops everything it started
 bun run --cwd apps/auth admin you@example.com   # once, in another terminal while it runs: the first account
 ```
 
-One command starts the database (Postgres), the login service, the queue (Redis), the worker, the hub and the agents that are not running yet. `bun run dev` does the same in development mode, `--no-agents` leaves the agents out. Docker is not needed for this: Postgres comes from npm, and the first start builds Redis from source in `node_modules` (needs `make` and a C compiler). `DATABASE_URL` and `REDIS_URL` point to ones of your own. Each app has its own settings: see `.env.example` in its folder. Without a `.env` the agents use the Claude Code login; only the Northdesk chat needs `CHAT_MODEL` set first.
+One command starts the database (Postgres), the login service, the queue (Redis), the worker, the hub and the agents that are not running yet. `bun run dev` does the same in development mode, `--no-agents` leaves the agents out. Docker is not needed for this: Postgres comes from npm, and the first start builds Redis from source in `node_modules` (needs `make` and a C compiler). `DATABASE_URL` and `REDIS_URL` point to ones of your own. Each app has its own settings: see `.env.example` in its folder. Without a `.env` the agents use the Claude Code login, also the invoices for questions, PDFs and pictures (`MODEL=none` in `apps/invoice-assistant/.env` turns that off). Only the Northdesk chat needs `CHAT_MODEL` set first.
 
 ### With Docker
 
@@ -25,11 +25,11 @@ docker compose up -d --build
 docker compose exec agent-hub bun run --cwd apps/auth admin you@example.com   # once: the first account
 ```
 
-- The addresses are the same as without Docker, so stop one before you start the other. The hub is at http://127.0.0.1:3040, Northdesk's panel at http://127.0.0.1:5176.
+- The addresses are the same as without Docker, so stop one before you start the other. The hub is at http://127.0.0.1:3040, Northdesk's panel at http://127.0.0.1:5176, the invoices at http://127.0.0.1:3060.
 - Only this computer can open them, because `compose.yaml` gives the ports only to `127.0.0.1`. Do not remove that part: inside the container the apps check only the `Host` header, which stops web pages but not a program that writes its own. Such a program in the same Docker network can reach them, so do not add other containers to it besides the database.
 - Postgres has a container of its own. All apps run in one, because the browser and the apps must know each other by one address, `127.0.0.1`.
-- Accounts, conversations, projects and orders are kept in the volume `agent-hub_database`, the keys and the queue in `agent-hub_data`. `docker compose down` keeps them, `docker compose down -v` deletes them. Data made without Docker, in the `.local` folders, is not copied, and neither is data from versions up to 29 December 2026, which used SQLite.
-- Without `MODEL` the system starts too. Keywords choose the agent, and pc-builder and the plot agent give prepared demo answers. Northdesk and the translations need a model.
+- Accounts, conversations, projects, orders and invoices are kept in the volume `agent-hub_database`, the keys and the queue in `agent-hub_data`. `docker compose down` keeps them, `docker compose down -v` deletes them. Data made without Docker, in the `.local` folders, is not copied, and neither is data from versions up to 29 December 2026, which used SQLite.
+- Without `MODEL` the system starts too. Keywords choose the agent, and pc-builder and the plot agent give prepared demo answers. Northdesk and the translations need a model. The invoices need one only to answer questions, also for a report or a message in the chat, and to read PDFs and pictures, which wait for one.
 - `docker compose logs -f` shows what each part does.
 
 **It is a local tool.** The hub answers only at `127.0.0.1`. The router uses the Claude Code login on this computer (`claude-code:haiku`), which counts towards your subscription and is only for your own local work. An API key works too, for example `ROUTER_MODEL=anthropic:<model>`; the setting comes from [agent-models](../packages/agent-models), shared by every app here. Northdesk takes only its queue for model calls and has a model setting of its own. `ROUTER_MODEL=rules` needs no model. `HUB_MODEL` can give the hub's own answers to another model.
@@ -40,11 +40,11 @@ One login works in the whole system. [apps/auth](../apps/auth) keeps the account
 
 | | guest | user | admin |
 |---|---|---|---|
-| Chat and own conversations | yes | yes | yes |
+| Chat, own conversations and artifacts | yes | yes | yes |
 | Own skills | | yes | yes |
 | Shared skills, runs, monitoring, graphs, marks, agents, accounts, plant species | | | yes |
 
-A visitor is a guest at once, without signing in. After signing in, the guest's conversations go to the account. Conversations and skills from before the accounts go to the first admin who signs in.
+A visitor is a guest at once, without signing in. After signing in, the guest's conversations and artifacts go to the account, and so does the office with the invoices, unless the account has one. Conversations and skills from before the accounts go to the first admin who signs in.
 
 ```mermaid
 flowchart LR
@@ -57,6 +57,8 @@ flowchart LR
 ```
 
 The agents' own pages and the Chrome extension work for accounts. Guests reach the agents only through the hub. Northdesk's back office is for admins.
+
+The [invoice assistant](../apps/invoice-assistant) answers in the chat, and its own screen stands beside it in a frame, as the plot editor does. The screen shows the company and month that the answer is about. On a page of its own it needs an account and has a field to ask. Its screen (3060) passes every request on to its API (3070), so the browser and the hub know one address. An admin can import the sales invoices of accepted orders from Northdesk: the API asks Northdesk (3006, `NORTHDESK_URL`) with the session of that admin. Its imports wait in Postgres and not in Redis, because it also has to work without the hub ([ADR 0001](adr/0001-invoice-imports-wait-in-postgres.md)).
 
 ## How a task goes
 
@@ -83,11 +85,13 @@ flowchart LR
 - **The hub as an agent:** ask what it offers, who takes a matter, what is going on or what was done, or tell it to stop a task. The model reads only facts from the program, points to tasks by number, and code does the stopping. It decides by itself: what the user wants done goes to the agents at once. Only an order still needs a click on its card.
 - **Chat:** the chosen agent and the reason are above each answer. A wrong choice can be handed over to another agent.
 - **Plots:** the panel next to the chat is the agent's own editor in a frame. It waits while the agent works on the plot. It also opens on the whole screen, with a field for changes that go straight to this agent.
+- **Invoices:** the panel shows the agent's own list, set to the company and month of the last answer. A click on an invoice in the answer opens it there. "Prepare a report of Kwarcowa Piekarnia for last month" gives a month report, and the button "Month report" in the panel makes the same one, which "Save in Artifacts" keeps. The page of the hub gets only its key, and the hub's server asks the agent for the content. "Write a message to Kwarcowa Piekarnia about last month's findings" gives a draft. The person edits it in the panel and sends it there with a click; the sending is simulated, and nothing leaves the computer. The draft, each edit and the sent message are versions of one artifact. The agent only answers and drafts, and the person approves, rejects and sends in the panel.
 - **Graphs:** each agent sends a graph of how it is built, and every real run can be replayed on it.
-- **Monitoring:** what goes on now (tasks at work and in the queue, places in use, whether the worker and the agents are up), and for today, 7 or 30 days: errors, times of work and in the queue, who chose the agent, and tokens. The tokens are not complete: only the hub and the plot agent report them, and a deleted conversation takes its numbers with it.
+- **Artifacts:** the page keeps computer builds, texts, month reports and messages to companies with all their versions, each with its date and conversation. A change adds a version, and the same result again adds nothing. "Continue" opens the conversation of a version, or a new one when it was deleted, and gives the agent that version. A month report keeps the numbers of its time, and going on from it uses the invoices of now. A plot has one artifact with the times of its changes in the chat, and it always opens the current project, which stays with the plot agent. A person can search, rename and delete their artifacts, and nobody else sees them, not even an admin.
+- **Monitoring:** what goes on now (tasks at work and in the queue, places in use, whether the worker and the agents are up), and for today, 7 or 30 days: errors, times of work and in the queue, who chose the agent, and tokens. The tokens are not complete: only the hub, the plot agent and the invoices agent report them, and a deleted conversation takes its numbers with it.
 - **Skills:** instructions that a user writes once on the "Skills" page and gives to chosen agents. They work in that user's conversations, or in everyone's when an admin shares them. The hub sends them with each task. A saved version never changes: an edit, also going back to an old text, adds a new one. Every run keeps the versions that its agent got, so each version shows how many answers it gave and how many of them were bad.
 - **Marks:** a bad answer goes with a short reason to a list on the "Evaluations" page, and one click makes a test case of it in `apps/hub/.local/cases`. In `apps/hub`, `bun run eval` runs the cases about a wrong choice of agent, `bun run eval:hub` the ones about the hub's own answers; the others belong to the tests of the agent.
-- **Phone:** the list of conversations and the plot open over the chat.
+- **Phone:** the list of conversations and the panel open over the chat.
 
 ## Languages
 
@@ -99,9 +103,9 @@ An agent needs two addresses, `GET /api/agent` and `POST /api/agent/chat`, and a
 
 ## Where data is kept
 
-One Postgres holds everything that people make: accounts, conversations, the task log with the marks, skills, plot projects and orders. The plant species of the garden planner are there too: a migration puts them in, and an admin edits them at `/species` of the planner. Each app has its own schema in it, listed in [packages/database](../packages/database), which also says how to look inside. Tasks that wait are in Redis, and a finished one stays in the table `hub.runs`.
+One Postgres holds everything that people make: accounts, conversations, artifacts, the task log with the marks, skills, plot projects, orders and invoices. The plant species of the garden planner are there too: a migration puts them in, and an admin edits them at `/species` of the planner. Each app has its own schema in it, listed in [packages/database](../packages/database), which also says how to look inside. Tasks that wait are in Redis, and a finished one stays in the table `hub.runs`.
 
-On this computer the data is in `.local/postgres`, outside git. Deleting a conversation deletes its messages and runs, but not the test cases made from it: those are files in `apps/hub/.local/cases`.
+On this computer the data is in `.local/postgres`, outside git. Deleting a conversation deletes its messages and runs, but not its artifacts, which a person deletes on their own page, and not the test cases made from it: those are files in `apps/hub/.local/cases`.
 
 ## Checks
 
@@ -109,10 +113,10 @@ On this computer the data is in `.local/postgres`, outside git. Deleting a conve
 bun run test        # every app and package; no model, but a real Postgres, Redis and worker
 bun run typecheck
 bun run build
-bun run test:e2e    # after the build: every app in a real browser, with a fake model; the hub also with the real plot editor
+bun run test:e2e    # after the build: every app in a real browser, with a fake model; the hub also with the real plot editor, invoices and Northdesk
 ```
 
-The browser tests need Chromium once: `bunx playwright install chromium` in `apps/hub`. Northdesk has none. Those of writing-assistant use its fixed port 3010, so stop that agent first. `bun run e2e` in the folder of an app runs only its own.
+The browser tests need Chromium once: `bunx playwright install chromium` in `apps/hub`. Northdesk has none of its own: its panel is tested in the story that goes through the whole hub, from an order to a message to a company (`apps/hub/e2e-real/story.spec.ts`). Those of writing-assistant use its fixed port 3010, so stop that agent first. `bun run e2e` in the folder of an app runs only its own, and `bun run e2e:real` in `apps/hub` only the ones with real agents. Those start the plot editor on port 3021, as the tests of parcel-analysis do; `PLOTS_TEST_PORT` gives them another one.
 
 GitHub Actions runs all of this in every pull request and after every push to `staging` and `main`, the browser tests of each app in a job of its own. A branch without a pull request is not tested there. One more job builds the Docker image, starts it without a model and waits until every app answers. When one fails, its screenshots and Playwright traces (writing-assistant has only screenshots) are kept with the run for 7 days; `bunx playwright show-trace trace.zip` opens a trace.
 

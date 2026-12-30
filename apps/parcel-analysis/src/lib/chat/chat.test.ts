@@ -25,13 +25,13 @@ afterAll(() => {
 
 const ID = "206101_1.0002.506/19";
 const linked = new Set(GRAPH.edges.flatMap((e) => [`${e.from}|${e.to}`, `${e.to}|${e.from}`]));
-async function say(text: string, selected?: number, last: object | null = { parcelId: ID }) {
-  const response = await POST(new Request("http://localhost/x", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, last, selected }) }));
+async function say(text: string, selected?: number, last: object | null = { parcelId: ID }, artifact?: string) {
+  const response = await POST(new Request("http://localhost/x", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, last, selected, artifact }) }));
   const chunks = (await response.text()).split("\n\n").filter((l) => l.startsWith("data: {")).map((l) => JSON.parse(l.slice(6)));
   const of = (type: string) => chunks.filter((c) => c.type === type);
   const steps = of("data-step").map((c) => c.data as { title: string; path: string[] });
   for (const s of steps) for (const [i, to] of s.path.slice(1).entries()) expect([s.title, s.path[i], to, linked.has(`${s.path[i]}|${to}`)]).toEqual([s.title, s.path[i], to, true]);
-  return { status: response.status, steps: steps.map((s) => s.title), card: of("data-parcel").at(-1)?.data, map: of("data-map").at(-1)?.data, choices: of("data-choices").at(-1)?.data, text: of("text-delta").map((c) => c.delta).join(" "), errors: of("error").map((c) => c.errorText) };
+  return { status: response.status, steps: steps.map((s) => s.title), card: of("data-parcel").at(-1)?.data, map: of("data-map").at(-1)?.data, choices: of("data-choices").at(-1)?.data, artifacts: of("data-artifact").map((c) => c.data), text: of("text-delta").map((c) => c.delta).join(" "), errors: of("error").map((c) => c.errorText) };
 }
 const confirm = () => patchProject(ID, ({ zoning }) => ({ zoning: { ...zoning!, values: { ...zoning!.values, parkingPerDwelling: 1 }, confirmed: true } }));
 
@@ -57,6 +57,34 @@ test("from the first message to a changed layout without a question, and the pla
   const afterChange = structuredClone((await loadProject(ID)).variants[1]!.layout.elements);
   expect((await say("Zmniejsz taras w drugim wariancie", 0)).text).toStartWith(Bun.deepEquals((await loadProject(ID)).variants[1]!.layout.elements, afterChange) ? "Rysunek wariantu" : "Zmieniłem wariant");
   expect((await say("Ile ma działka?")).text).toBe("Odpowiedź testowa, bez modelu.");
+});
+
+test("a plot is an artifact when the answer changed its project, also before an error, and not when it only talks", async () => {
+  const plot = { kind: "parcel", key: ID, name: `Działka ${ID}` };
+  expect((await say("Pokaż moją działkę", 0, null)).artifacts).toEqual([]);
+  expect((await say(`Pokaż działkę ${ID}`, 0, null)).artifacts).toEqual([]);
+  expect((await say("Chcę dom wolnostojący z tarasem")).artifacts).toEqual([plot]);
+  const asked = await say("Ile ma działka?", 0, { parcelId: ID }, ID);
+  expect([asked.status, asked.text, asked.artifacts]).toEqual([200, "Odpowiedź testowa, bez modelu.", []]);
+
+  await patchProject(ID, { variants: [] });
+  const broken = spyOn(service, "generateLayouts").mockRejectedValueOnce(new service.LayoutRefused("Układ się nie udał."));
+  try {
+    const wish = await say("Zaprojektuj dom z garażem");
+    expect([wish.errors, wish.artifacts]).toEqual([["Układ się nie udał."], [plot]]);
+  } finally {
+    broken.mockRestore();
+  }
+});
+
+test("a change that leaves the drawing as it was is not a change of the artifact", async () => {
+  await say("Chcę dom wolnostojący z tarasem");
+  let answer = await say("Zmniejsz taras w drugim wariancie");
+  for (let i = 0; i < 3 && answer.text.startsWith("Zmieniłem"); i++) {
+    expect(answer.artifacts).toHaveLength(1);
+    answer = await say("Zmniejsz taras w drugim wariancie");
+  }
+  expect([answer.text.startsWith("Rysunek wariantu"), answer.artifacts]).toEqual([true, []]);
 });
 
 test("layouts changed by hand are replaced only on the user's clear words, others at once", async () => {

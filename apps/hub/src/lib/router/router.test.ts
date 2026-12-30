@@ -55,6 +55,14 @@ for (const c of cases.filter((c) => c.kind === "two")) {
   test(`keywords: two: ${c.text}`, async () => expect((await route(talk(c), { parcelOpen: "open" in c }, never, null)).map((m) => m.route.agentId).join("+")).toBe(c.expected));
 }
 
+test("a translation asked for after the invoices goes to the writing agent without asking the model, and changing the letter does not", async () => {
+  const after = (text: string) => route([user("u0", "Napisz do Kwarcowej Piekarni"), from("invoices"), user("u1", text)], {}, never, says({ matters: [matter("invoices")], question: null }));
+  for (const text of ["Przetłumacz tę wiadomość do firmy na angielski", "Możesz przetłumaczyć ją na angielski?", "Popraw błędy w tym tekście: Brakuje nam faktóry", "Please translate this message into English"]) {
+    expect([text, await after(text)]).toMatchObject([text, [{ route: { agentId: "writing", by: "rule" } }]]);
+  }
+  for (const text of ["Skróć ją", "Napisz ją po angielsku", "Przetłumacz ją na angielski i pokaż faktury po terminie"]) expect([text, await after(text)]).toMatchObject([text, [{ route: { agentId: "invoices", by: "model" } }]]);
+});
+
 test("the model splits a message; an agent gets the whole message when its part is not in the user's words", async () => {
   const split = await route([user("u", both)], {}, never, says({ matters: [matter("northdesk", "Zamów 10 ryz papieru A4"), matter("pc-builder", "Złóż komputer za 9000 zł"), matter("northdesk", "papieru"), matter("none", "x")], question: null }));
   expect(split.map((m) => [m.route.agentId, m.text])).toEqual([["northdesk", "Zamów 10 ryz papieru A4"], ["pc-builder", both]]);

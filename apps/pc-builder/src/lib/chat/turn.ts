@@ -4,7 +4,7 @@ import { say, spoken } from "language";
 import { inLanguage } from "language/server";
 import { z } from "zod";
 import { unsure } from "../agent/command";
-import { hubSkills, withHubSkills } from "../agent/hubSkills";
+import { hubSkills, withHubSkills } from "agent-models/skills";
 import { ModelFailure } from "../agent/model";
 import { budgetProblem } from "../budget";
 import { buildKey, buildName } from "../buildNames";
@@ -27,13 +27,15 @@ export const chatRequest = z.strictObject({
   last: chatState.nullable(),
   /** The build that the user has selected on the card. */
   selected: z.string().max(80).optional(),
+  /** The key of the Artifact that the last card is. */
+  artifact: z.string().max(200).optional(),
   skills: hubSkills,
 });
-export type ChatMessage = UIMessage<never, { status: { text: string }; step: Step; pcBuilds: ChatCards }>;
+export type ChatMessage = UIMessage<never, { status: { text: string }; step: Step; pcBuilds: ChatCards; artifact: { kind: "pcBuilds"; key?: string; name: string } }>;
 type Chunk = InferUIMessageChunk<ChatMessage>;
 
 /** One answer in a chat: what is being done, the cards and the text. */
-export function chatTurn({ text, last, selected, skills: fromHub }: z.infer<typeof chatRequest>, signal: AbortSignal, person: string): ReadableStream<Chunk> {
+export function chatTurn({ text, last, selected, artifact, skills: fromHub }: z.infer<typeof chatRequest>, signal: AbortSignal, person: string): ReadableStream<Chunk> {
   return createUIMessageStream<ChatMessage>({
     onError: shownError,
     execute: ({ writer }) => withHubSkills(fromHub, () => forPerson(person, async () => {
@@ -50,6 +52,7 @@ export function chatTurn({ text, last, selected, skills: fromHub }: z.infer<type
       const show = (state: ChatState): ChatCards => {
         const data = withCards(catalog, skills, state);
         writer.write({ type: "data-pcBuilds", data });
+        if (data.cards.length) writer.write({ type: "data-artifact", data: { kind: "pcBuilds", key, name: `${say("Komputer", "Computer")}: ${data.summary}` } });
         return data;
       };
       const totals = (data: ChatCards) => data.cards.map((c) => `**${c.name}**: ${c.total}`).join(", ");
@@ -65,6 +68,7 @@ export function chatTurn({ text, last, selected, skills: fromHub }: z.infer<type
 
       const chosen = called(selected ?? last?.chosen) ?? last?.proposals?.[0];
       let words = text;
+      let key: string | undefined;
       let budget: number | null = null;
       if (last) {
         status(say("Sprawdzam, czego dotyczy wiadomość.", "Checking what the message is about."));
@@ -72,6 +76,7 @@ export function chatTurn({ text, last, selected, skills: fromHub }: z.infer<type
         const asked = await command({ shown: inWords(withCards(catalog, skills, last), chosen && buildName(chosen.name)), builds: names, budget: last.needs.budget }, text, signal, live);
         if (asked.action === "question") return tell(() => asked.answer ?? unsure());
         budget = asked.budget;
+        if (asked.action !== "new") key = artifact;
 
         const target = called(asked.build) ?? chosen;
         if (asked.action === "choose" && target && last.proposals) {

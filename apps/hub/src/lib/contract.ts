@@ -3,10 +3,10 @@ import type { UIMessage, UIMessageStreamWriter } from "ai";
 import type { Role } from "auth-client";
 import type { Both, Language, Say } from "language";
 
-export const AGENT_IDS = ["northdesk", "pc-builder", "parcel", "writing"] as const;
+export const AGENT_IDS = ["northdesk", "pc-builder", "parcel", "writing", "invoices"] as const;
 export type AgentId = (typeof AGENT_IDS)[number];
 export const agentNames = (say: Say): Record<AgentId | "hub", string> => ({
-  northdesk: say("Zamówienia z hurtowni", "Office supplies"), "pc-builder": say("Składanie komputera", "PC builder"), parcel: say("Działki", "Plots of land"), writing: say("Tłumaczenie i korekta", "Translation and correction"), hub: "Hub",
+  northdesk: say("Zamówienia z hurtowni", "Office supplies"), "pc-builder": say("Składanie komputera", "PC builder"), parcel: say("Działki", "Plots of land"), writing: say("Tłumaczenie i korekta", "Translation and correction"), invoices: say("Faktury", "Invoices"), hub: "Hub",
 });
 
 export interface RouteDecision {
@@ -25,6 +25,8 @@ export type HubMetadata = {
   stopped?: boolean;
   /** The agent's own part of the user's message, when the message was split between agents. */
   asked?: string;
+  /** Not an answer: a version of an Artifact, put here because the user goes on from it. */
+  continued?: true;
 };
 
 /** The agent keeps no conversation: it gets all of this back with the next message, and the hub draws only `cards`. */
@@ -64,6 +66,75 @@ export interface ParcelData {
   zoningConfirmed: boolean;
 }
 
+/** What an answer about Invoices is about. The panel shows the same. */
+export interface InvoicesView {
+  company?: string;
+  month?: string;
+  state?: string;
+  invoice?: string;
+  message?: string;
+}
+
+export interface InvoicesData {
+  title: string;
+  label: string;
+  attention: boolean;
+  /** One with the id of an Invoice opens it in the panel. */
+  rows: { title: string; detail: string; amount: string; tag?: string; invoice?: string }[];
+  /** The Invoices from which the sums were counted. */
+  basis: { invoice: string; number: string; partner: string; amount: string }[];
+  more: string;
+  view: InvoicesView;
+}
+
+interface Sums {
+  /** In grosze, as every amount of a report. */
+  net: number;
+  vat: number;
+  gross: number;
+}
+type Direction = "sales" | "cost";
+/** What was to look into, as it was then. */
+export interface SaidFinding {
+  said: Both<{ title: string; tag: string; detail: string; amount: string }>;
+  invoice?: string;
+}
+/** One company in one month, as it was when the report was made. The same in both languages, so the page draws an old one in the language of the reader. */
+export interface MonthReportData {
+  company: string;
+  /** YYYY-MM */
+  month: string;
+  totals: ({ direction: Direction; invoices: number } & Sums)[];
+  categories: ({ name: Both; invoices: number } & Sums)[];
+  rates: ({ direction: Direction; name: Both } & Sums)[];
+  findings: SaidFinding[];
+  /** A value that was not read is null. One that is not counted is in no sum. */
+  invoices: { id: string; number: string; partner: string; direction: Direction; issuedOn: string | null; gross: number | null; currency: string; counted: boolean; about: Both }[];
+  /** How many are in no sum until a person fills in what was not read. */
+  waiting: number;
+  /** How many of these may be of another month, because their date was not read. */
+  undated: number;
+  /** How many are rejected or out of scope. */
+  uncounted: number;
+  view: InvoicesView;
+}
+
+/** A letter to a company, as it was in one state: a draft of the agent, edited by a person, or sent. */
+export interface CompanyMessageData {
+  company: string;
+  to: string;
+  /** Of the letter, not of the reader. */
+  language: Language;
+  subject: string;
+  /** Plain text, also typed by a person. */
+  body: string;
+  about: SaidFinding[];
+  edited: boolean;
+  /** The sending is simulated. */
+  sentAt: string | null;
+  view: InvoicesView;
+}
+
 /** A map in which the user picks a plot; without `at` it shows the whole country. */
 export interface MapData {
   label: string;
@@ -71,13 +142,64 @@ export interface MapData {
   zoom: number;
 }
 
+/** The cards whose data is a lasting result. The page of an Artifact draws them as the chat does. */
+export const ARTIFACT_KINDS = ["pcBuilds", "text", "parcel", "monthReport", "companyMessage"] as const satisfies (keyof HubData)[];
+export type ArtifactKind = (typeof ARTIFACT_KINDS)[number];
+/** The cards of each agent that go back to it with the next message, because it keeps no conversation. The last one counts. */
+export const cardsOf = {
+  northdesk: [], "pc-builder": ["pcBuilds"], parcel: ["parcel"], writing: ["text"], invoices: ["invoices", "monthReport", "companyMessage"],
+} as const satisfies Record<AgentId, readonly (keyof HubData)[]>;
+export type CardKind = (typeof cardsOf)[AgentId][number];
+/** Results that stay with their agent, which has only the current one. The key leads to it, and a version is only the time of a change. */
+export const linkTo: { [K in ArtifactKind]?: (key: string) => HubData[K] } = { parcel: (parcelId) => ({ parcelId }) };
+/** Says that the card of this kind in the same answer is an Artifact. */
+export interface ArtifactData {
+  kind: ArtifactKind;
+  key: string;
+  name: string;
+  /** Known from the moment when the whole answer is saved. */
+  id?: string;
+  version?: number;
+}
+/** What the page gets after it saved a result made in the panel. */
+export interface ArtifactSaved {
+  id: string;
+  name: string;
+  version: number;
+  /** False when nothing has changed since this version. */
+  added: boolean;
+}
+export interface ArtifactRow {
+  id: string;
+  agentId: AgentId;
+  kind: ArtifactKind;
+  name: string;
+  /** The number of the last version, which is also how many there are. */
+  version: number;
+  updatedAt: string;
+}
+export interface ArtifactView extends ArtifactRow {
+  /** The newest first. The conversation is null when there was none. */
+  versions: { version: number; createdAt: string; conversation: { id: string; title: string } | "deleted" | null }[];
+}
+export interface ArtifactVersion {
+  version: number;
+  createdAt: string;
+  content: unknown;
+}
+
 export type HubData = {
   route: RouteDecision;
   status: { text: string };
   pcBuilds: PcBuildsData;
-  parcel: ParcelData;
+  /** With only the number when the user goes on from an Artifact: the agent has the current figures. */
+  parcel: Pick<ParcelData, "parcelId"> & Partial<ParcelData>;
   map: MapData;
   text: TextData;
+  invoices: InvoicesData;
+  monthReport: MonthReportData;
+  companyMessage: CompanyMessageData;
+  artifact: ArtifactData;
   problem: { text: string };
   choices: { label: string; send: string; agentId?: AgentId }[];
 };
@@ -307,6 +429,8 @@ export interface AgentAdapter {
   notFor: string[];
   status: (who: Acting) => Promise<AgentStatus>;
   run: (turn: Turn) => Promise<void>;
+  /** A result with a lasting key, as the agent has it now for this person. Missing in an agent that makes none in its panel. */
+  result?: (kind: ArtifactKind, key: string, who: Acting) => Promise<{ name: string; content: unknown }>;
   evals: (who: Acting) => Promise<EvalView[]>;
 }
 

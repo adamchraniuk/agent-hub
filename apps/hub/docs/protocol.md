@@ -1,6 +1,6 @@
 # Agent protocol
 
-An agent that works in the hub gives two addresses. The stream is an AI SDK UI message stream.
+An agent that works in the hub gives two addresses, and a third one when a result can be made on its own screen. The stream is an AI SDK UI message stream.
 
 Every request carries `Authorization: Bearer <token>` with the person for whom the hub works. The token comes from the login service and says `via: "hub"`. The agent checks it with [auth-client](../../../packages/auth-client) and keeps what it saves for that person.
 
@@ -14,10 +14,11 @@ Every request carries `Authorization: Bearer <token>` with the person for whom t
 
 ## `POST /api/agent/chat`
 
-The body is `{ text, last, selected, skills }`, the response is one answer.
+The body is `{ text, last, selected, artifact, skills }`, the response is one answer.
 
 - `last`: the data of the agent's last card in this conversation. The agent itself remembers no conversation.
 - `selected`: the build or layout chosen on the screen.
+- `artifact`: the key of the Artifact that `last` is. The field is missing when `last` is none, so an agent that never sends `data-artifact` never gets it.
 - `skills`: a list of `{ id, version, name, description, content }`. The field is missing when the agent has no skill.
 
 Parts of the stream:
@@ -26,18 +27,60 @@ Parts of the stream:
 |---|---|
 | `data-status` | what is going on now |
 | `data-step` | a finished step and its way through the graph |
-| `data-pcBuilds`, `data-parcel`, `data-text` | a card |
+| `data-pcBuilds`, `data-parcel`, `data-text`, `data-invoices`, `data-monthReport`, `data-companyMessage` | a card |
 | `data-map` | asks the hub to show the map of plots |
+| `data-artifact` | `{ kind, key?, name }`: a card of this answer is an Artifact, see below |
 | `data-choices` | buttons |
 | `data-usage` | `{ model, input, output }`: the tokens that one model used for this answer. One part for each model, at the end, also after an error. The hub saves it with the run |
 | text | the answer |
 
-A hub from before 30 December 2026 refuses `data-usage` and marks the answer as failed, so update the hub first or together with the agents.
+A hub from before 30 December 2026 refuses `data-usage` and `data-artifact` and marks the answer as failed, so update the hub first or together with the agents.
+
+## `GET /api/agent/artifact?kind=&key=`
+
+Only for an agent on whose screen a person can make a lasting result, now the month report and the message to a company, both of the invoices. The answer is `{ name, content }`: the result as the agent has it now for the person in the token, with the same `content` as its card in the chat, so the same result from both places is one version. A result that is not there, or is somebody else's, gives 404 with `{ error }`.
+
+## A screen beside the chat
+
+An agent may have a screen of its own, which the hub shows in a frame beside the chat or on the whole screen: the plot editor for `data-parcel` and `data-map`, and the list of invoices for `data-invoices`, `data-monthReport` and `data-companyMessage`. The panel follows the last such card, and a click on an older card brings that one back.
+
+Both sides use `postMessage`, and each takes messages only from the other's origin (`src/components/AgentFrame.tsx`):
+
+| Message | Meaning |
+|---|---|
+| `{ type: "ready" }` to the hub | the screen has loaded |
+| `{ type: "host", busy, version }` from the hub | the agent works; another `version` means that it has answered, so the screen loads its data again |
+| `showing: { key, view }` in the same message | what the screen should show, only for invoices: `view` has `company`, `month`, `state`, `invoice` and `message`. Another `key` shows it again |
+| `{ type: "open", parcel, variant }`, `{ type: "pick", parcel }` to the hub | only for plots: the chosen layout, or a plot picked on the map |
+| `{ type: "artifact", kind, key }` to the hub | the person saves a result made on the screen, or has edited or sent a message there; now only for invoices. The hub saves one after another. There is no content in it: the page sends the kind and the key to `POST /api/artifacts`, and the hub's server takes the rest from `GET /api/agent/artifact` as this person |
+
+The page of the hub may frame only the addresses in `src/proxy.ts`.
+
+## Artifacts
+
+An Artifact is a lasting result that a person comes back to, on the hub's page "Artifacts". An agent says so with `data-artifact`, sent after the card:
+
+- `kind`: the name of the card without `data-`, now `pcBuilds`, `text`, `parcel`, `monthReport` or `companyMessage`. The content of the version is the data of the last card of this kind in the same answer. A new kind needs an entry in `ARTIFACT_KINDS` and in `cardsOf` (`src/lib/contract.ts`) and a drawing in `src/components/ArtifactCard.tsx`.
+- `key`: which Artifact it is, up to 200 characters. An agent that changed the earlier result gives back the `artifact` that came with the message. Without a key it is a new Artifact, and the hub makes the key. An agent whose results have a lasting name of their own can give that as the key, also the first time.
+- `name`: up to 200 characters, in the language of the screen. It is the name on the page until the person gives another.
+
+A plot stays with its agent, which has only the current project. The key is the number of the plot, and a version is only the time of a change, without content, so every `data-artifact` adds one. The agent therefore sends it only after an answer that changed the project, also one that ended with an error. A kind like this needs an entry in `linkTo` (`src/lib/contract.ts`), which makes the card from the key.
+
+A month report has the key of its company and month, so a report of the same month is always the same Artifact, from the chat or from the panel. Its content holds names in both languages and no date of its making, because either would make a new version without a change. A report shows its own numbers for ever, also when the invoices have changed since.
+
+A message to a company has a key of its own, which its agent makes with the first draft. The draft, each saved edit and the sent state are versions under this key. The agent keeps the message, and its screen reports the key after each saved edit and after the sending.
+
+A key counts only within one person, agent and kind. The hub saves the version together with the answer, also when the answer ends with an error after the card. A content equal to the last version adds nothing. A card without `data-artifact`, such as a question about the budget, is not kept, and neither are cards from before this part of the protocol.
+
+"Continue" puts the chosen version at the end of its conversation, so the agent gets it as `last` with its key, like any other last card. When the conversation was deleted, or there was none, it opens a new one. For a plot `last` is then only `{ parcelId }`. After a month report the agent keeps the company and the month, and counts from the invoices of now. After a message the panel shows it as it is now, and an older version stays only in the Artifact.
+
+After signing in, the Artifacts of a guest go to the account. When both have one under the same key, all their versions become one history in the order of time, with new numbers, and the links in the answers follow.
 
 The description of an agent for the router stays in the hub (`src/lib/agents/registry.ts`), because the router must also know an agent that is down.
 
 ## Decisions behind the hub
 
+- Artifacts and their versions are apart from the conversations, and only their owner sees them, not even an admin ([ADR 0002](../../../docs/adr/0002-artifacts-outlive-conversations.md)).
 - Everything belongs to a person: a conversation, its tasks and its skills. Somebody else's looks like something that does not exist. An admin sees everything of the work: all runs with their requests and results, skills, and the replay of a run with its messages. The list of conversations shows only one's own.
 - A skill works only in its writer's conversations. An admin can share it with everyone, and from then on only admins change it, because it speaks to everyone's agents.
 - At most two tasks run at once, and never two for the same agent in one conversation. Choosing an agent and the hub's own answers have a queue of their own.

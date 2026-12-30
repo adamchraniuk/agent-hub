@@ -13,13 +13,13 @@ const HUB = { origin: "", require: async () => ({ id: "g", role: "guest" as cons
 const LOCAL = { "Content-Type": "application/json", Host: "127.0.0.1:3010" };
 const linked = new Set(GRAPH.edges.flatMap((e) => [`${e.from}|${e.to}`, `${e.to}|${e.from}`]));
 
-async function say(answers: unknown[], text: string, last: object | null = null, headers: Record<string, string> = LOCAL) {
+async function say(answers: unknown[], text: string, last: object | null = null, headers: Record<string, string> = LOCAL, artifact?: string) {
   const { model, prompts } = jsonModel(...answers);
   const app = createApp({ auth: HUB, model: { ok: true, model, spec: "test:model" }, rules, log: () => {} });
-  const response = await app(new Request("http://127.0.0.1:3010/api/agent/chat", { method: "POST", headers, body: JSON.stringify({ text, last }) }));
+  const response = await app(new Request("http://127.0.0.1:3010/api/agent/chat", { method: "POST", headers, body: JSON.stringify({ text, last, artifact }) }));
   const chunks = (await response.text()).split("\n\n").filter((l) => l.startsWith("data: {")).map((l) => JSON.parse(l.slice(6)));
   for (const { data } of chunks.filter((c) => c.type === "data-step")) for (const [i, to] of data.path.slice(1).entries()) expect([data.path[i], to, linked.has(`${data.path[i]}|${to}`)]).toEqual([data.path[i], to, true]);
-  return { status: response.status, prompts, steps: chunks.filter((c) => c.type === "data-step").map((c) => c.data.title), card: chunks.find((c) => c.type === "data-text")?.data, text: chunks.filter((c) => c.type === "text-delta").map((c) => c.delta).join(" ") };
+  return { status: response.status, prompts, steps: chunks.filter((c) => c.type === "data-step").map((c) => c.data.title), card: chunks.find((c) => c.type === "data-text")?.data, artifact: chunks.find((c) => c.type === "data-artifact")?.data, text: chunks.filter((c) => c.type === "text-delta").map((c) => c.delta).join(" ") };
 }
 const command = (rest: object) => ({ action: "translate", target: null, instruction: "", previous: false, language: "pl", ...rest });
 
@@ -40,6 +40,17 @@ test("a message about the previous result works on that result", async () => {
   const done = await say([command({ instruction: "a teraz po angielsku", previous: true }), { sourceLanguage: "pl", translation: "Tomorrow", notes: "" }], "a teraz po angielsku", { title: "x", result: "Jutro" });
   expect(done.prompts[1]).toContain("Jutro");
   expect(done.card.result).toBe("Tomorrow");
+});
+
+test("work on the previous result gives back its key, and a text of its own is a new artifact", async () => {
+  const last = { title: "x", result: "Jutro" };
+  const translated = { sourceLanguage: "pl", translation: "Tomorrow", notes: "" };
+  expect((await say([command({ previous: true }), translated], "a teraz po angielsku", last, LOCAL, "k1")).artifact).toEqual({ kind: "text", key: "k1", name: "Tłumaczenie na angielski: Tomorrow" });
+  expect((await say([command({ instruction: "Przetłumacz:" }), translated], "Przetłumacz: Jutro", last, LOCAL, "k1")).artifact).toEqual({ kind: "text", name: "Tłumaczenie na angielski: Tomorrow" });
+  const long = await say([command({ action: "correct", instruction: "Popraw:" }), { language: "pl", segments: ["Ala ma\nkota. ".repeat(20).trim()], changes: [], notes: "" }], `Popraw: ${"Ala ma\nkota. ".repeat(20)}`);
+  expect(long.artifact.name).toStartWith("Poprawiony tekst: Ala ma kota. Ala");
+  expect(long.artifact.name.length).toBeLessThan(100);
+  expect((await say([command({ action: "other" })], "Napisz wiersz", last, LOCAL, "k1")).artifact).toBeUndefined();
 });
 
 test("without a text or with another request the agent says what it can do", async () => {

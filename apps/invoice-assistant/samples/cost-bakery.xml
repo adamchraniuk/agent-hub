@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Faktura xmlns="http://crd.gov.pl/wzor/2025/06/25/13775/">
+	<Naglowek>
+		<KodFormularza kodSystemowy="FA (3)" wersjaSchemy="1-0E">FA</KodFormularza>
+		<WariantFormularza>3</WariantFormularza>
+		<DataWytworzeniaFa>2026-12-15T09:30:00Z</DataWytworzeniaFa>
+		<SystemInfo>Przykład na zmyślonych danych</SystemInfo>
+	</Naglowek>
+	<Podmiot1>
+		<DaneIdentyfikacyjne>
+			<NIP>0067633605</NIP>
+			<Nazwa>Opakowania Ryś &amp; Syn Sp. z o.o.</Nazwa>
+		</DaneIdentyfikacyjne>
+		<Adres>
+			<KodKraju>PL</KodKraju>
+			<AdresL1>ul. Tekturowa 11</AdresL1>
+			<AdresL2>00-013 Warszawa</AdresL2>
+		</Adres>
+	</Podmiot1>
+	<Podmiot2>
+		<DaneIdentyfikacyjne>
+			<NIP>0048757499</NIP>
+			<Nazwa>Kwarcowa Piekarnia</Nazwa>
+		</DaneIdentyfikacyjne>
+		<Adres>
+			<KodKraju>PL</KodKraju>
+			<AdresL1>ul. Drożdżowa 5</AdresL1>
+			<AdresL2>00-011 Warszawa</AdresL2>
+		</Adres>
+		<JST>2</JST>
+		<GV>2</GV>
+	</Podmiot2>
+	<Fa>
+		<KodWaluty>PLN</KodWaluty>
+		<P_1>2026-12-15</P_1>
+		<P_2>OR/2026/12/308</P_2>
+		<P_6>2026-12-14</P_6>
+		<P_13_1>187.55</P_13_1>
+		<P_14_1>43.14</P_14_1>
+		<P_13_2>90.00</P_13_2>
+		<P_14_2>7.20</P_14_2>
+		<P_15>327.89</P_15>
+		<Adnotacje>
+			<P_16>2</P_16>
+			<P_17>2</P_17>
+			<P_18>2</P_18>
+			<P_18A>2</P_18A>
+			<Zwolnienie>
+				<P_19N>1</P_19N>
+			</Zwolnienie>
+			<NoweSrodkiTransportu>
+				<P_22N>1</P_22N>
+			</NoweSrodkiTransportu>
+			<P_23>2</P_23>
+			<PMarzy>
+				<P_PMarzyN>1</P_PMarzyN>
+			</PMarzy>
+		</Adnotacje>
+		<RodzajFaktury>VAT</RodzajFaktury>
+		<FaWiersz>
+			<NrWierszaFa>1</NrWierszaFa>
+			<P_7>Torba papierowa z nadrukiem</P_7>
+			<P_8A>szt.</P_8A>
+			<P_8B>1500</P_8B>
+			<P_9A>0.1217</P_9A>
+			<P_11>182.55</P_11>
+			<P_12>23</P_12>
+		</FaWiersz>
+		<FaWiersz>
+			<NrWierszaFa>2</NrWierszaFa>
+			<P_7>Taśma papierowa</P_7>
+			<P_8A>szt.</P_8A>
+			<P_8B>2</P_8B>
+			<P_9A>2.50</P_9A>
+			<P_11>5.00</P_11>
+			<P_12>23</P_12>
+		</FaWiersz>
+		<FaWiersz>
+			<NrWierszaFa>3</NrWierszaFa>
+			<P_7>Dostawa</P_7>
+			<P_8A>kurs</P_8A>
+			<P_8B>1.5</P_8B>
+			<P_9A>60.00</P_9A>
+			<P_11>90.00</P_11>
+			<P_12>8</P_12>
+		</FaWiersz>
+		<Platnosc>
+			<TerminPlatnosci>
+				<Termin>2026-12-29</Termin>
+			</TerminPlatnosci>
+			<FormaPlatnosci>6</FormaPlatnosci>
+		</Platnosc>
+	</Fa>
+</Faktura>

@@ -5,8 +5,8 @@ const AGENTS = "http://127.0.0.1:3042";
 const stats = async (page: Page) => (await page.request.get(`${AGENTS}/stats`)).json();
 const say = async (page: Page, text: string) => {
   await expect(page.getByRole("button", { name: "Wyślij" })).toBeVisible();
-  await page.getByLabel("Wiadomość").fill(text);
-  await page.getByLabel("Wiadomość").press("Enter");
+  await page.getByRole("textbox", { name: "Wiadomość", exact: true }).fill(text);
+  await page.getByRole("textbox", { name: "Wiadomość", exact: true }).press("Enter");
 };
 const answers = (page: Page, agent: string) => page.getByRole("article", { name: agent });
 let problems: string[] = [];
@@ -114,6 +114,44 @@ test("the plot opens on the whole screen without loading again, and a change wri
   await expect(page.getByRole("complementary", { name: "Panel działki" })).toBeVisible();
   await expect(editor.locator("body")).toHaveAttribute("data-kept", "yes");
   await fills(page);
+});
+
+test("an answer about Invoices has a card, and the panel shows what it is about, also after a click and on the whole screen", async ({ page }) => {
+  await say(page, "Czego brakuje w fakturach Kwarcowej Piekarni?");
+  const card = page.getByRole("region", { name: "Kwarcowa Piekarnia · listopad 2026" });
+  await expect(card.getByText("Do wyjaśnienia: 2")).toBeVisible();
+  const panel = page.getByRole("complementary", { name: "Panel faktur" });
+  await expect(panel.getByText("Odpowiedź o: Kwarcowa Piekarnia · listopad 2026")).toBeVisible();
+  const screen = page.frameLocator("iframe");
+  await expect(screen.getByRole("heading")).toHaveText("2026-11 lista");
+  await screen.locator("body").evaluate((body) => { body.dataset.kept = "yes"; });
+  await card.getByRole("button", { name: "Telekom Świerszcz" }).click();
+  await expect(screen.getByRole("heading")).toHaveText(/^2026-11 faktura/);
+
+  await page.getByRole("button", { name: "Cały ekran" }).click();
+  await expect(page.getByRole("dialog").getByText("Odpowiedź o: Kwarcowa Piekarnia · listopad 2026")).toBeVisible();
+  await page.getByLabel("Zapytaj o faktury").fill("a koszty według kategorii?");
+  await page.getByRole("dialog").getByRole("button", { name: "Wyślij" }).click();
+  await expect(screen.getByRole("heading")).toHaveText("2026-11 lista");
+  await expect(page.getByRole("dialog").getByRole("status").filter({ hasText: "8357,97" })).toBeVisible();
+  expect((await stats(page)).bodies.map((b: { path: string }) => b.path)).toEqual(["/invoices/api/agent/chat", "/invoices/api/agent/chat"]);
+  await fills(page);
+  await page.keyboard.press("Escape");
+  await expect(screen.locator("body")).toHaveAttribute("data-kept", "yes");
+});
+
+test("the panel follows the last answer, and an older card brings its own back", async ({ page }) => {
+  await say(page, "Czego brakuje w fakturach Kwarcowej Piekarni?");
+  await expect(page.getByRole("complementary", { name: "Panel faktur" })).toBeVisible();
+  await say(page, "Pokaż działkę 206101_1.0002.506/19");
+  await expect(page.getByRole("complementary", { name: "Panel działki" })).toBeVisible();
+  await expect(page.locator("iframe")).toHaveCount(1);
+  await page.getByRole("region", { name: "Kwarcowa Piekarnia" }).getByRole("button", { name: "Otwórz panel" }).click();
+  await expect(page.getByRole("complementary", { name: "Panel faktur" })).toBeVisible();
+  await page.locator(".plot-line").getByRole("button", { name: "Otwórz panel" }).click();
+  await expect(page.getByRole("complementary", { name: "Panel działki" })).toBeVisible();
+  await page.getByRole("button", { name: "Zamknij panel" }).click();
+  await expect(page.locator("iframe")).toHaveCount(0);
 });
 
 test("Stop ends the agent's work, and the run is saved as stopped", async ({ page }) => {
@@ -322,7 +360,7 @@ test("on a phone the list of conversations and the plot open over the chat", asy
   await page.screenshot({ path: "test-results/phone-list.png" });
   await page.getByRole("button", { name: /^Pokaż działkę/ }).first().click();
   await expect(page.getByText("Działka 206101_1.0002.506/19: 1226 m²")).toBeVisible();
-  for (const path of ["/", "/runs", "/monitoring", "/evals", "/graphs", "/agents", "/skills", "/skills/new"]) {
+  for (const path of ["/", "/artifacts", "/runs", "/monitoring", "/evals", "/graphs", "/agents", "/skills", "/skills/new"]) {
     await page.goto(path);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
@@ -364,4 +402,32 @@ test("a skill: written once, given to an agent, changed, restored and switched o
 
   await page.goto("/runs");
   await page.screenshot({ path: "test-results/runs.png" });
+});
+
+test("a long title of the panel keeps its buttons together in the first row, also on a phone", async ({ page }) => {
+  await say(page, "Napisz do Kwarcowej Piekarni wiadomość o uwagach z zeszłego miesiąca");
+  const panel = page.getByRole("complementary", { name: "Panel faktur" });
+  const title = panel.getByText("Odpowiedź o: Wiadomość do firmy Kwarcowa Piekarnia");
+  const [wide, close] = [panel.getByRole("button", { name: "Cały ekran" }), panel.getByRole("button", { name: "Zamknij panel" })];
+  const inOneRow = async () => {
+    const [text, last, frame] = [(await title.boundingBox())!, (await close.boundingBox())!, (await panel.boundingBox())!];
+    expect(last.x).toBeGreaterThanOrEqual(text.x + text.width);
+    expect(last.y).toBeLessThan(text.y + text.height);
+    expect(frame.x + frame.width - last.x - last.width).toBeLessThan(20);
+    return last;
+  };
+  for (const width of [1440, 1100]) {
+    await page.setViewportSize({ width, height: 900 });
+    const [{ y, x }, before] = [await inOneRow(), (await wide.boundingBox())!];
+    expect(before.y).toBe(y);
+    expect(x - before.x - before.width).toBeLessThan(20);
+    await page.screenshot({ path: `test-results/panel-title-${width}.png` });
+  }
+  await page.setViewportSize({ width: 390, height: 800 });
+  await expect(panel).toBeHidden();
+  await page.getByRole("button", { name: "Popraw albo wyślij w panelu" }).click();
+  await expect(title).toBeVisible();
+  await expect(wide).toBeHidden();
+  await inOneRow();
+  await page.screenshot({ path: "test-results/panel-title-390.png" });
 });

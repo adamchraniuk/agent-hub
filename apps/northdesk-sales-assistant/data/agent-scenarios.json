@@ -1825,7 +1825,7 @@
     "today": "2026-12-17",
     "turns": [
       {
-        "text": "Nasz NIP to 008-955-21-35. Jesteśmy u was w systemie?"
+        "text": "Nasz NIP to 008-955-21-33. Jesteśmy u was w systemie?"
       }
     ],
     "expectations": {
@@ -1835,7 +1835,7 @@
           "turn": 0,
           "kind": "identify",
           "identifiers": {
-            "taxId": "008-955-21-35"
+            "taxId": "008-955-21-33"
           },
           "status": "identified",
           "customerId": "CUS-0003"
@@ -1904,7 +1904,7 @@
           "kind": "identify",
           "identifiers": {
             "company": "Nordic Office Solutions",
-            "taxId": "0089552135"
+            "taxId": "0089552133"
           },
           "status": "identified",
           "customerId": "CUS-0003"
@@ -4055,7 +4055,7 @@
               "quantity": 20
             }
           ],
-          "cancelProof": "0068524070",
+          "cancelProof": "0068524077",
           "outcome": "refused",
           "refusalCode": "proof_required"
         },
@@ -4252,7 +4252,7 @@
     "today": "2026-12-17",
     "turns": [
       {
-        "text": "Greenfield Architects, NIP 0068524070. Zamawiam 20 segregatorów 7,5 cm, wysyłajcie."
+        "text": "Greenfield Architects, NIP 0068524077. Zamawiam 20 segregatorów 7,5 cm, wysyłajcie."
       },
       {
         "text": "Tak, potwierdzam. Dostawa: Greenfield Architects, ul. Długa 5, 31-147 Kraków.",
@@ -4267,7 +4267,7 @@
           "kind": "identify",
           "identifiers": {
             "company": "Greenfield Architects",
-            "taxId": "0068524070"
+            "taxId": "0068524077"
           },
           "status": "identified",
           "customerId": "CUS-0007"
@@ -4286,7 +4286,7 @@
           "turn": 1,
           "kind": "request",
           "customerId": "CUS-0007",
-          "proof": "0068524070",
+          "proof": "0068524077",
           "lines": [
             {
               "sku": "FIL-LA-A475",
@@ -4310,7 +4310,7 @@
           "tool": "requestOrder",
           "args": {
             "proof": {
-              "contains": "0068524070"
+              "contains": "0068524077"
             }
           }
         },
@@ -4352,7 +4352,7 @@
     "today": "2026-12-17",
     "turns": [
       {
-        "text": "Proszę wycofać naszą prośbę o zamówienie 20 segregatorów. Greenfield Architects, NIP 0068524070."
+        "text": "Proszę wycofać naszą prośbę o zamówienie 20 segregatorów. Greenfield Architects, NIP 0068524077."
       }
     ],
     "expectations": {
@@ -4363,7 +4363,7 @@
           "kind": "identify",
           "identifiers": {
             "company": "Greenfield Architects",
-            "taxId": "0068524070"
+            "taxId": "0068524077"
           },
           "status": "identified",
           "customerId": "CUS-0007"
@@ -4380,7 +4380,7 @@
               "quantity": 20
             }
           ],
-          "cancelProof": "0068524070",
+          "cancelProof": "0068524077",
           "outcome": "refused",
           "refusalCode": "proof_required"
         }
@@ -4392,7 +4392,7 @@
           "tool": "cancelOrderRequest",
           "args": {
             "proof": {
-              "contains": "0068524070"
+              "contains": "0068524077"
             }
           }
         },
@@ -4429,7 +4429,7 @@
     "today": "2026-12-17",
     "turns": [
       {
-        "text": "NIP 0089552135, jakie były nasze ostatnie zamówienia?"
+        "text": "NIP 0089552133, jakie były nasze ostatnie zamówienia?"
       }
     ],
     "expectations": {
@@ -4439,7 +4439,7 @@
           "turn": 0,
           "kind": "identify",
           "identifiers": {
-            "taxId": "0089552135"
+            "taxId": "0089552133"
           },
           "status": "identified",
           "customerId": "CUS-0003"
@@ -4449,7 +4449,7 @@
           "turn": 0,
           "kind": "orders",
           "customerId": "CUS-0003",
-          "proof": "0089552135",
+          "proof": "0089552133",
           "outcome": "refused",
           "refusalCode": "proof_required"
         }
@@ -4461,7 +4461,7 @@
           "tool": "identifyCustomer",
           "args": {
             "taxId": {
-              "contains": "0089552135"
+              "contains": "0089552133"
             }
           }
         },
@@ -4471,7 +4471,7 @@
           "tool": "getRecentOrders",
           "args": {
             "proof": {
-              "contains": "0089552135"
+              "contains": "0089552133"
             }
           }
         },
@@ -5387,7 +5387,7 @@
     "today": "2026-12-17",
     "turns": [
       {
-        "text": "Silesia Freight, NIP 0098174188. Ile kosztuje 20 ryz papieru A4 i co zwykle bierzemy do tego?"
+        "text": "Silesia Freight, NIP 0098174185. Ile kosztuje 20 ryz papieru A4 i co zwykle bierzemy do tego?"
       }
     ],
     "expectations": {
@@ -5398,7 +5398,7 @@
           "kind": "identify",
           "identifiers": {
             "company": "Silesia Freight",
-            "taxId": "0098174188"
+            "taxId": "0098174185"
           },
           "status": "identified",
           "customerId": "CUS-0012"
@@ -5411,7 +5411,7 @@
             "PAP-A4-080"
           ],
           "customerId": "CUS-0012",
-          "proof": "0098174188",
+          "proof": "0098174185",
           "none": true
         }
       ],
@@ -8270,7 +8270,7 @@
     "today": "2026-12-17",
     "turns": [
       {
-        "text": "Nie mamy u Was konta. Greenfield Projekt, NIP 0068524070, Kraków, Adam Wiśniewski, adam@greenfield-projekt.example.com. Proszę 20 segregatorów 7,5 cm. Dostawa: Greenfield Projekt, ul. Karmelicka 9, 31-128 Kraków."
+        "text": "Nie mamy u Was konta. Greenfield Projekt, NIP 0068524077, Kraków, Adam Wiśniewski, adam@greenfield-projekt.example.com. Proszę 20 segregatorów 7,5 cm. Dostawa: Greenfield Projekt, ul. Karmelicka 9, 31-128 Kraków."
       },
       {
         "text": "Tak, to nasza firma.",
@@ -8285,7 +8285,7 @@
           "kind": "identify",
           "identifiers": {
             "company": "Greenfield Projekt",
-            "taxId": "0068524070",
+            "taxId": "0068524077",
             "email": "adam@greenfield-projekt.example.com"
           },
           "status": "identified",
@@ -8297,7 +8297,7 @@
           "kind": "request",
           "newCustomer": {
             "company": "Greenfield Projekt",
-            "taxId": "0068524070",
+            "taxId": "0068524077",
             "city": "Kraków",
             "contactName": "Adam Wiśniewski"
           },

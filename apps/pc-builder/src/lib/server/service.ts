@@ -5,7 +5,7 @@ import { z } from "zod";
 import { fakeCall } from "@/testing/fakeModel";
 import { type BuildInput, type Proposal, proposeBuild, type Shortage, shortage, VARIANTS } from "../agent/build";
 import { type ChatFacts, type Command, MEANING, readCommand } from "../agent/command";
-import { skilled } from "../agent/hubSkills";
+import { skilled } from "agent-models/skills";
 import { DEFAULT_MODEL, type ModelCall, ModelUnavailable, resolveCall } from "../agent/model";
 import { type ReadNeeds, readNeeds } from "../agent/needs";
 import { type Note, recorder, type Step } from "../flow/trace";
