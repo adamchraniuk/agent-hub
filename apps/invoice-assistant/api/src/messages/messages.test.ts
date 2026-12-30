@@ -187,7 +187,7 @@ const draftAsked = () => model.asked.at(-1) as Extract<Asked, { kind: "draft" }>
 const shorter = async (who: Person, last: CompanyMessage, writes: typeof drafts, asked: object = OCTOBER) => {
   understands = asked;
   drafts = writes;
-  return who.chat("Skróć ją", { last });
+  return who.chat("Skróć ją", { last: { ...last, view: {} } });
 };
 
 test("going on from a version works on the words of that version, and the matters are still those of now", async () => {

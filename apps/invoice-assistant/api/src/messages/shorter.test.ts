@@ -119,6 +119,13 @@ test("a shorter letter starts from the draft that the person edited, keeps their
   expect(again.message!.body).toBe(said.message!.body);
 });
 
+test("the app's own screen names the draft in its card, and an edit is seen from there too", async () => {
+  const pola = person("pola");
+  const { message, key } = await first(pola);
+  await edit(pola, key, (body) => body.replace("przy sprawdzaniu", `${OWN} przy sprawdzaniu`));
+  expect((await shorten(pola, { message }, letter(`${OWN} ${SHORT}`))).asked[0]!.earlier).toContain(OWN);
+});
+
 test("a number of the person excuses nobody else: anywhere but in their sentence it is still strange", async () => {
   const zoe = person("zoe");
   const { message, key } = await first(zoe);

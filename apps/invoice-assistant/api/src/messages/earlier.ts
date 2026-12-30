@@ -39,6 +39,8 @@ export const countWords = (text: string) => text.split(/\s+/).filter((word) => /
 const sentencesOf = (text: string) => text.split("\n").flatMap((line) => line.replace(/^\s*[-•]\s*/, "").split(/(?<=[.!?])\s+(?=[\p{Lu}„"])|(?<=(?:\p{L}{4}|\d\d|\))[.!?])\s+/u)).map((one) => one.trim()).filter((one) => /\p{L}/u.test(one));
 
 const card = z.object({ company: z.string(), subject: z.string(), body: z.string() });
+/** The key of the message on the last card, which the app's own screen sends without naming the artifact. */
+export const keyOnCard = (last: unknown) => z.object({ view: z.object({ message: z.string().max(200) }) }).safeParse(last).data?.view.message;
 /** The letter on the last card of the conversation, for the same Company only. Nobody knows whose words are in it, so none are the person's. */
 export function fromCard(last: unknown, { company }: Matters): Earlier | null {
   const { data } = card.safeParse(last);

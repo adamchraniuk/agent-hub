@@ -19,7 +19,7 @@ import type { Asking } from "../imports/source.ts";
 import { type Times, TIMES } from "../imports/worker.ts";
 import { InvoicesService } from "../invoices/invoices.service.ts";
 import { composeLetter } from "../messages/compose.ts";
-import { type Earlier, fromCard, fromDraft } from "../messages/earlier.ts";
+import { type Earlier, fromCard, fromDraft, keyOnCard } from "../messages/earlier.ts";
 import type { Matters } from "../messages/letter.ts";
 import { MessagesService } from "../messages/messages.service.ts";
 import { OfficeMoved, OfficeService } from "../office/office.service.ts";
@@ -274,7 +274,8 @@ export class AgentService {
 
   /** The saved draft goes before the card in the chat, which does not have what the person edited. */
   private async earlierLetter(seed: string, { last, artifact }: Pick<ChatRequest, "last" | "artifact">, matters: Matters, language: Language): Promise<Earlier | null> {
-    const saved = artifact ? await this.offices.follow(seed, (owner) => this.messages.earlier(owner, artifact, matters.company.id)) : null;
+    const key = artifact ?? keyOnCard(last);
+    const saved = key ? await this.offices.follow(seed, (owner) => this.messages.earlier(owner, key, matters.company.id)) : null;
     return inLanguage(language, () => (saved ? fromDraft(saved.message, saved.drafted, language, matters) : fromCard(last, matters)));
   }
 
