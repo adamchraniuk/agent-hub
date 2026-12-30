@@ -149,7 +149,7 @@ export const BUILDS = {
       const top = h - (s.roof === "arch" ? 0.05 : 0.24);
       for (const a of SIDES) {
         const x = a * (bw / 2 - 0.02);
-        k.box([x + a * 0.0, 0, 0], [0.045, top, 0.09], wood);
+        k.box([x, 0, 0], [0.045, top, 0.09], wood);
         for (const b of SIDES) k.beam([x, box * 0.5, b * bd * 0.28], [x, h * 0.42, b * 0.03], [0.03, 0.06], wood);
         k.pole([x - a * 0.03, top - 0.12, 0], [x + a * 0.018, top - 0.12, 0], 0.03, paint.plastic("#33383d"), { sides: 8 });
       }
@@ -379,7 +379,7 @@ export const BUILDS = {
     const outer = paint.paintedWood(s.paint);
     const shape = (u: number, v: number): At => {
       const x = 2 * u - 1;
-      const wide = (d / 2 - 0.02) * (1 - Math.abs(x) ** 2.6) ** 0.8 * (x < 0 ? 1 : 1);
+      const wide = (d / 2 - 0.02) * (1 - Math.abs(x) ** 2.6) ** 0.8;
       const a = v * Math.PI;
       const rim = (h - 0.02) * (0.74 + 0.26 * x * x);
       return [x * (w / 2 - 0.02), rim * (1 - Math.sin(a) ** 0.62), -Math.cos(a) * wide];
@@ -409,7 +409,7 @@ export const BUILDS = {
       toys(k, h * 0.55, [0, 0], r * 0.85, ["#e0a63a", "#c9443b"], h);
       return;
     }
-    const r = h - 0.0;
+    const r = h;
     const n = Math.max(6, Math.round((Math.PI * (w + d) / 2 - 0.4) / (2 * r)));
     const colours = [s.tones, "#e0a63a", "#4f8f9c", "#5f9150"];
     for (let i = 0; i < n; i++) { const a = (i / n) * TURN; k.within([Math.sin(a) * (w / 2 - 0.09), 0, Math.cos(a) * (d / 2 - 0.09)], a, () => {
@@ -602,7 +602,7 @@ export const BUILDS = {
     k.within([x, 0, 0], 0, () => k.deck([0, h - 0.028, 0], [lid, d], { board: 0.13, gap: 0.008, thick: 0.028, along: "z" }, wood));
     for (const z of [-1, 0, 1]) k.box([x, h - 0.075, z * (d / 2 - 0.12)], [lid - 0.04, 0.047, 0.04], wood);
     for (const a of SIDES) for (const z of SIDES) k.wheel([x + a * lid * 0.38, low + 0.062, z * (d / 2 - 0.03)], 0.026, 0.024, paint.rubber(), paint.galvanised(), { axle: "z", spokes: 0 });
-    k.tube([[x - lid / 2 + 0.05, h - 0.002, -0.1], [x - lid / 2 + 0.05, h - 0.0, -0.08], [x - lid / 2 + 0.05, h - 0.0, 0.08], [x - lid / 2 + 0.05, h - 0.002, 0.1]], 0.008, paint.galvanised());
+    k.tube([[x - lid / 2 + 0.05, h - 0.002, -0.1], [x - lid / 2 + 0.05, h, -0.08], [x - lid / 2 + 0.05, h, 0.08], [x - lid / 2 + 0.05, h - 0.002, 0.1]], 0.008, paint.galvanised());
     toys(k, low * 0.66, [-w / 2 + box * 0.42, 0.06], Math.min(box, d) * 0.5, undefined, h);
   }),
 
@@ -641,7 +641,7 @@ export const BUILDS = {
         k.box([0, 0.02, 0], [reach - 0.01, 0.006, 0.2], paint.water("#8fbcc4"));
         if (i === 1) k.box([0.1, 0, 0], [0.02, 0.12, 0.22], paint.plastic("#c9443b"));
       });
-      for (const z of SIDES) k.beam([x + 0.1, 0, z * 0.24], [x + 0.1, y + 0.0, z * 0.06], [0.055, 0.055], wood);
+      for (const z of SIDES) k.beam([x + 0.1, 0, z * 0.24], [x + 0.1, y, z * 0.06], [0.055, 0.055], wood);
     });
     const px = -w / 2 + 0.2;
     k.box([px, 0, 0], [0.4, 0.05, 0.5], paint.stone("#b3aa9a"));
@@ -756,7 +756,7 @@ export const BUILDS = {
     const fence = (from: Flat, to: Flat, high = 1) => { const long = Math.hypot(to[0] - from[0], to[1] - from[1]); const way = Math.atan2(-(to[1] - from[1]), to[0] - from[0]); k.within([from[0], 0, from[1]], way, () => { for (const q of [0.22, 0.72]) k.box([long / 2, h * q * high, -0.012], [long, 0.06, 0.022], white); const n = Math.round(long / 0.125); for (let i = 0; i < n; i++) { const c = ((i + 0.5) / n) * long; const t = h * high - 0.03; k.slab([[c - 0.035, 0.05, 0.01], [c + 0.035, 0.05, 0.01], [c + 0.035, t - 0.04, 0.01], [c, t, 0.01], [c - 0.035, t - 0.04, 0.01]], 0.018, white, { grain: [0, 1, 0] }); } }); };
     const gate = 0.32;
     fence([-x, z], [-gate, z]); fence([gate, z], [x, z]); fence([x, -z], [-x, -z]); fence([-x, -z], [-x, z]); fence([x, z], [x, -z]);
-    k.within([-gate + 0.03, 0, z], -0.0, () => fence([0.02, 0], [2 * gate - 0.08, 0], 0.92));
+    k.within([-gate + 0.03, 0, z], 0, () => fence([0.02, 0], [2 * gate - 0.08, 0], 0.92));
     for (const [a, b] of [[-x, z], [x, z], [-x, -z], [x, -z], [-gate, z], [gate, z]] as const) { k.box([a, 0, b], [0.06, h - 0.02, 0.06], white); k.box([a, h - 0.02, b], [0.07, 0.02, 0.07], white); }
     for (const y of [0.24, 0.7]) k.box([-gate + 0.06, h * y, z + 0.024], [0.12, 0.03, 0.008], paint.metal());
   }),
