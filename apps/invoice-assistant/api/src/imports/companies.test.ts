@@ -60,6 +60,17 @@ test("a person adds one of the sides as a Company, and the Invoice comes in with
   expect(await added(ola, "next.xml", xml({ number: "OR/2027/1/1" }))).toMatchObject({ state: "done", invoices: [{ companyId: company.id }] });
 });
 
+test("a discount of a line is still known after the Invoice waited for its Company", async () => {
+  const iga = person("iga");
+  const stated = xml().replace("<P_9A>2.50</P_9A>", "<P_9A>2.50</P_9A><P_10>1.00</P_10>");
+  await join(iga, (await added(iga, "rabat.xml", stated)).id, {});
+  const { invoices } = await iga.list();
+  const id = invoices.find(({ number }) => number === "OR/2026/12/308")!.id;
+  const { lines, findings } = await iga.ask<Invoice>(`invoices/${id}`);
+  expect(lines[1]!.discount).toBe(100);
+  expect(findings.filter(({ kind }) => kind === "sums")).toMatchObject([{ kind: "sums", parts: [{ part: "net", stated: 500, counted: 400, line: { at: 2, discount: 100 } }] }]);
+});
+
 test("the seller becomes a Company with a sale", async () => {
   const jan = person("jan");
   const file = await readByModel(jan, {});
@@ -224,7 +235,7 @@ test("questions, Findings, the Month Report and a message work for an added Comp
 
 test("what the Office already has with the new Company comes to it too, to be checked", async () => {
   const unai = person("unai");
-  const bakeryCost = (number: string) => bakery.replace("OR/2026/12/308", number).replace("Opakowania Ryś &amp; Syn Sp. z o.o.", OWL.name).replace("0067633605", OWL.taxId);
+  const bakeryCost = (number: string) => bakery.replace("OR/2026/12/308", number).replace("Opakowania Ryś &amp; Syn Sp. z o.o.", OWL.name).replace("0067633605", OWL.taxId).replace("<P_9A>2.50</P_9A>", "<P_9A>3.00</P_9A><P_10>1.00</P_10>");
   await added(unai, "earlier.xml", bakeryCost("CS/1"));
   await added(unai, "rejected.xml", bakeryCost("CS/2"));
   const { invoices } = await unai.list();
@@ -242,6 +253,7 @@ test("what the Office already has with the new Company comes to it too, to be ch
   expect(file.invoices).toHaveLength(2);
   const [sale, cost] = await Promise.all(file.invoices.map(({ id }) => unai.ask<Invoice>(`invoices/${id}`)));
   expect(cost).toMatchObject({ id: idOf("CS/1"), state: "approved", direction: "cost" });
+  expect(cost!.lines[1]!.discount).toBe(100);
   expect(sale).toMatchObject({ companyId: company.id, lines: cost!.lines, texts: cost!.texts, seller: cost!.seller, buyer: cost!.buyer, gross: cost!.gross, original: "earlier.xml" });
   expect(await added(unai, "again.xml", `${bakeryCost("CS/1")}\n`)).toMatchObject({ state: "done", known: true });
 });

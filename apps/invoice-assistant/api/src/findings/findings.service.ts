@@ -46,7 +46,7 @@ export class FindingsService {
   async all(on: Queries, owner: string): Promise<Finding[]> {
     const invoices = await on.all<Checked>(
       `SELECT ${SUMMARY}, seller, buyer, (
-         SELECT COALESCE(json_agg(json_build_object('name', name, 'rate', vat_rate, 'net', net, 'vat', vat) ORDER BY position), '[]') FROM invoice_lines WHERE invoice_id = invoices.id
+         SELECT COALESCE(json_agg(json_build_object('name', name, 'quantity', quantity::float8, 'unitPrice', unit_price::float8, 'discount', CASE WHEN knows_discounts THEN COALESCE(discount, 0) ELSE discount END::float8, 'rate', vat_rate, 'net', net, 'vat', vat) ORDER BY position), '[]') FROM invoice_lines WHERE invoice_id = invoices.id
        ) AS lines
        FROM invoices WHERE owner = $1`,
       [owner],

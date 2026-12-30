@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { DECIDING, DECIDING_GUEST, framing } from "./setup.ts";
+import { COMPARING, DECIDING, DECIDING_GUEST, framing } from "./setup.ts";
 
 const errors: string[] = [];
 test.beforeEach(({ page }) => {
@@ -119,5 +119,41 @@ test.describe(() => {
     await expect(view(screen)).toContainText("Asystent nie sprawdza takiej faktury i nie wlicza jej do sum.");
     await shoot(page, "frame-380-outside");
     expect(await overflows(screen.locator("body"))).toBe(false);
+  });
+});
+
+test.describe(() => {
+  test.use({ storageState: COMPARING });
+  test("a difference in the net amount and one in the VAT of a line stand each in its own cell, and say what they come from", async ({ page }) => {
+    const xml = [
+      ["<P_8B>1500</P_8B>", "<P_8B>1000</P_8B>"],
+      ["<P_11>182.55</P_11>", "<P_11>182.55</P_11><P_11Vat>14.99</P_11Vat>"],
+      ["<P_9A>2.50</P_9A>", "<P_9A>2.50</P_9A><P_10>1.00</P_10>"],
+    ].reduce((text, [from, to]) => {
+      expect(text).toContain(from!);
+      return text.replace(from!, to!);
+    }, readFileSync("samples/cost-bakery.xml", "utf8"));
+    await page.goto("/");
+    await page.getByRole("button", { name: "Importuj" }).click();
+    const dialog = page.getByRole("dialog", { name: "Import faktur" });
+    await dialog.getByTestId("files").setInputFiles({ name: "pozycje.xml", mimeType: "text/xml", buffer: Buffer.from(xml) });
+    await dialog.getByRole("button", { name: "OR/2026/12/308" }).click();
+
+    const row = (name: RegExp) => view(page).getByRole("row", { name });
+    const [bags, tape] = [row(/Torba papierowa/).getByRole("cell"), row(/Taśma papierowa/).getByRole("cell")];
+    await expect(bags.nth(1)).toHaveText("182,55 złwychodzi 121,70 zł");
+    await expect(bags.nth(2)).toHaveText("14,99 złwychodzi 41,99 zł23%");
+    await expect(tape.nth(1)).toHaveText("5,00 złwychodzi 4,00 zł");
+    await expect(tape.nth(2)).toHaveText("1,15 zł23%");
+
+    const finding = view(page).getByRole("listitem", { name: "Kwoty się nie zgadzają" });
+    await expect(finding).toContainText("Netto w pozycji 1182,55 złZ jej ilości i ceny121,70 zł");
+    await expect(finding).toContainText("VAT w pozycji 114,99 złZ jej kwoty netto i stawki41,99 zł");
+    await expect(finding).toContainText("Netto w pozycji 25,00 złZ jej ilości, ceny i rabatu4,00 zł");
+    await shoot(page, "finding-lines");
+    await page.getByRole("button", { name: "English" }).click();
+    const same = page.getByRole("region", { name: "Invoice", exact: true });
+    await expect(same).toContainText("From its quantity and price");
+    await expect(same).toContainText("From its quantity, price and discount");
   });
 });

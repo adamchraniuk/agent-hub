@@ -22,6 +22,8 @@ export function partnerOf(one: InvoiceSummary, name = asItIs): string {
 export const dayOf = (one: InvoiceSummary, day: Named) => (isUnread(one, "issuedOn") ? notRead("issuedOn") : day(one.issuedOn));
 /** Without its currency an amount says nothing. */
 export const isAmountUnread = (one: InvoiceSummary, part: "net" | "vat" | "gross") => isUnread(one, part, "currency");
+/** Before a person has compared the values with the document, a difference may be a mistake of the model and not of the issuer. */
+export const mayBeMisread = ({ byModel, corrected }: Pick<InvoiceSummary, "byModel" | "corrected">) => byModel && !corrected;
 export const waitsFor = ({ unsure }: InvoiceSummary) => unsure.length > 0 && `${say("czeka na uzupełnienie przez człowieka", "waits for a person to fill in")}: ${unsure.map((name) => unsureName(say)[name]).join(", ")}`;
 
 /** Also when it is not known whether the Invoice belongs here, because that very value was not read. */

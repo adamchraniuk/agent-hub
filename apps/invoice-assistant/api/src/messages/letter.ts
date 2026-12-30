@@ -8,7 +8,7 @@ import { strangeSentence } from "../agent/textLanguage.ts";
 import { type HubSkills, skillsPrompt } from "agent-models/skills";
 import type { Sheet } from "../agent/sheet.ts";
 import { SKILL_RULES } from "../agent/write.ts";
-import { isAmountUnread, isUnread, sideOf } from "../invoices/unread.ts";
+import { isAmountUnread, isUnread, mayBeMisread, sideOf } from "../invoices/unread.ts";
 import { aboutOf } from "../findings/findingRow.ts";
 import { cameBack, type Earlier, flat, greeting, isNamed, lacksOwn, signature, withoutOwn } from "./earlier.ts";
 
@@ -45,7 +45,15 @@ function matterLine(sheet: Sheet, one: Finding, invoices: InvoiceSummary[]): str
       return `${invoice}: ${say("dotarła do nas", "it reached us")} ${sheet.count(one.copies.length)} ${say("razy. Prosimy o potwierdzenie, że to jedna i ta sama faktura", "times. Please confirm that it is one and the same invoice")}.`;
     case "sums": {
       const names: Record<keyof Sums, string> = { net: say("kwota netto", "the net amount"), vat: say("kwota VAT", "the VAT amount"), gross: say("kwota brutto", "the gross amount") };
-      return `${invoice}: ${one.parts.map(({ part, stated, counted, line }) => `${names[part]} ${line ? `${say("w pozycji", "of the line")} „${sheet.name(line.name)}” ` : ""}${say("na fakturze to", "on the invoice is")} ${sheet.money(stated, about.currency)}, ${line ? say("a z jej kwoty netto i stawki wychodzi", "and its net amount and rate give") : say("a z pozostałych wartości wychodzi", "and the other values give")} ${sheet.money(counted, about.currency)}`).join("; ")}. ${say("Prosimy o wyjaśnienie tego z wystawcą i przesłanie poprawionej faktury", "Please clear this up with the issuer and send us a corrected invoice")}.`;
+      const givenBy = ({ part, line }: (typeof one.parts)[number]) =>
+        !line ? say("a z pozostałych wartości wychodzi", "and the other values give")
+          : part !== "net" ? say("a z jej kwoty netto i stawki wychodzi", "and its net amount and rate give")
+            : line.discount ? say("a z jej ilości, ceny i rabatu wychodzi", "and its quantity, price and discount give")
+              : say("a z jej ilości i ceny wychodzi", "and its quantity and price give");
+      const [onIt, request] = mayBeMisread(about)
+        ? [say("według naszego odczytu to", "as we read it is"), say("Prosimy o porównanie tego z fakturą, a jeśli tak na niej jest, o wyjaśnienie z wystawcą i przesłanie poprawionej faktury", "Please compare this with the invoice, and if it says the same, clear it up with the issuer and send us a corrected one")]
+        : [say("na fakturze to", "on the invoice is"), say("Prosimy o wyjaśnienie tego z wystawcą i przesłanie poprawionej faktury", "Please clear this up with the issuer and send us a corrected invoice")];
+      return `${invoice}: ${one.parts.map((of) => `${names[of.part]} ${of.line ? `${say("w pozycji", "of the line")} „${sheet.name(of.line.name)}” ` : ""}${onIt} ${sheet.money(of.stated, about.currency)}, ${givenBy(of)} ${sheet.money(of.counted, about.currency)}`).join("; ")}. ${request}.`;
     }
     case "tax_id":
       return `${invoice}: ${one.side === "seller" ? say("NIP sprzedawcy", "the seller's tax number") : say("NIP nabywcy", "the buyer's tax number")} ${sheet.taxId(one.taxId)} ${say("wygląda na błędny. Prosimy o sprawdzenie go z wystawcą i przesłanie poprawionej faktury", "looks wrong. Please check it with the issuer and send us a corrected invoice")}.`;
