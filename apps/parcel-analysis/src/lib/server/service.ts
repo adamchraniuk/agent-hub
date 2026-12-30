@@ -35,7 +35,7 @@ import { writeWhole } from "./files";
 import { asTask, inTurn, shared, type Size } from "./gate";
 import { countFetch } from "./limits";
 import { owner } from "./owner";
-import { store, withSpecies } from "./store";
+import { store, withCatalogue } from "./store";
 
 const LOCAL = join(process.cwd(), ".local");
 const CACHE = join(LOCAL, "cache");
@@ -273,7 +273,7 @@ export async function command(id: string, text: string, selected: number, signal
   const project = await loadProject(id);
   const started = performance.now();
   const skills = await loadSkills();
-  const shown = await withSpecies(async () => [factsOf(card, project, selected, skills), plantFacts(project, selected, text)].filter(Boolean).join("\n"));
+  const shown = await withCatalogue(async () => [factsOf(card, project, selected, skills), plantFacts(project, selected, text)].filter(Boolean).join("\n"));
   const read = await readCommand(skilled(commandModel("command")), { shown, variants: project.variants.map((v) => v.layout.name), skills, found }, text, signal);
   live?.({ title: say("Model rozumie polecenie", "The model understands the request"), detail: inSpoken(MEANING[read.action]), path: ["chat", "readCommand", "model", "readCommand", "chat"], ms: Math.round(performance.now() - started) });
   return read;
@@ -367,7 +367,7 @@ function savableRun(run: Awaited<ReturnType<typeof runLayout>>) {
 }
 
 /** One list of Species for the whole work, so a change by an admin does not break the corrections of a design. */
-export const generateLayouts = (id: string, signal?: AbortSignal, live?: Note) => withSpecies(() => generate(id, signal, live));
+export const generateLayouts = (id: string, signal?: AbortSignal, live?: Note) => withCatalogue(() => generate(id, signal, live));
 
 async function generate(id: string, signal?: AbortSignal, live?: Note): Promise<Project & { notice: string }> {
   const { project: before, skill, base } = await layoutInput(id);
@@ -385,7 +385,7 @@ async function generate(id: string, signal?: AbortSignal, live?: Note): Promise<
   return { ...project, notice: lost.map((l) => `${say(`Nie powstał wariant „${l.name}”`, `The variant “${variantName(l.name, [skill])}” was not made`)}: ${l.reason instanceof Error ? l.reason.message : String(l.reason)}`).join(" ") };
 }
 
-export const reviseLayout = (id: string, index: number, request: string, signal?: AbortSignal, live?: Note) => withSpecies(() => revise(id, index, request, signal, live));
+export const reviseLayout = (id: string, index: number, request: string, signal?: AbortSignal, live?: Note) => withCatalogue(() => revise(id, index, request, signal, live));
 
 async function revise(id: string, index: number, request: string, signal?: AbortSignal, live?: Note): Promise<Project & { notice: string }> {
   const { project, base } = await layoutInput(id);

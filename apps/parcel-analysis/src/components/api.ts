@@ -2,6 +2,7 @@ import { localeOf, say, spoken } from "language";
 import type { Project, ProjectPatch } from "@/lib/project";
 import type { Species } from "@/lib/garden/catalogue";
 import type { Moment } from "@/lib/garden/growth";
+import type { Piece } from "@/lib/garden/pieces/piece";
 import type { SpeciesDraft } from "@/lib/garden/speciesDraft";
 import type { Skill } from "@/lib/skills";
 import type { PlantPictures } from "@/lib/server/pictures";
@@ -20,6 +21,7 @@ export interface AppState {
   parcels: { id: string; title: string; private: boolean }[];
   skills: Skill[];
   species: Species[];
+  pieces: Piece[];
   model: { ready: boolean; fake: boolean; name: string; message: string };
   /** Making realistic pictures: set up here, and allowed for this person. */
   pictures: { ready: boolean; name: string; allowed: boolean };

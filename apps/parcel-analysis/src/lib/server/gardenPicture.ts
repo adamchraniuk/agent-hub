@@ -10,7 +10,7 @@ import { asTask, turn } from "./gate";
 import { owner } from "./owner";
 import { loadProject } from "./service";
 import { plantPictures } from "./pictures";
-import { withSpecies } from "./store";
+import { withCatalogue } from "./store";
 
 const WAIT_MS = 180_000;
 const spec = () => process.env.IMAGE_MODEL?.trim() ?? "";
@@ -63,7 +63,7 @@ export async function gardenPicture(id: string, variant: number, moment: Moment,
   if (!isFake() && !pictureStatus().ready) throw new ModelUnavailable(say("Tworzenie obrazów nie jest włączone.", "Making pictures is not switched on."));
   const used = board && (isFake() || (await takesSeveralPictures(model()))) ? board : undefined;
   const credits = used && (await plantPictures(used.photos)).found;
-  const text = await withSpecies(async () => pictureText(layout.elements, moment, credits));
+  const text = await withCatalogue(async () => pictureText(layout.elements, moment, credits));
   const made = await asTask(() => turn("large", signal, () => {
     const stop = AbortSignal.any([AbortSignal.timeout(WAIT_MS), ...(signal ? [signal] : [])]);
     return pictures().spend(owner(), stop, () => make(text, used ? [view, used.image] : [view], ratio, stop));

@@ -13,7 +13,7 @@ import { pictureText } from "../garden/picture";
 import type { LayoutElement } from "../types";
 import { correctStarterSpecies } from "./starterSpecies";
 import { fileTitle } from "../sources/pictures";
-import { MIGRATIONS, openParcelDatabase, type ProjectStore, projectStore, withSpecies } from "./store";
+import { MIGRATIONS, openParcelDatabase, type ProjectStore, projectStore, withCatalogue } from "./store";
 
 const holder = globalThis as Record<string, unknown>;
 const people: Record<string, Record<string, string>> = { nobody: {} };
@@ -101,7 +101,7 @@ test("a change made by another program is in the next answer, without the name o
   const answer = await (await state("guest")).text();
   expect(find((JSON.parse(answer) as { species: Species[] }).species, "rose")).toMatchObject({ spread: 0.95, hidden: true });
   expect(answer).not.toContain("admin-7");
-  await withSpecies(async () => expect(speciesOf("Róża okrywowa")?.id).toBe("rose"));
+  await withCatalogue(async () => expect(speciesOf("Róża okrywowa")?.id).toBe("rose"));
 });
 
 const bed: LayoutElement = { id: "b", kind: "bed", label: "B", x: 0, y: 0, width: 3, depth: 3, rotation: 0, plants: [{ name: "Szałwia omszona", count: 3, spread: 0.4, height: 0.5 }] };
@@ -110,10 +110,10 @@ const july = { month: 7, hour: 12, years: 5 };
 test("requests that run at the same time each keep the list they started with", async () => {
   const change = Promise.withResolvers<void>();
   const read = () => [lookOf("Szałwia omszona", 7, "perennial").fill, /- (Salvia \w+)/.exec(pictureText([bed], july))?.[1]];
-  const earlier = withSpecies(async () => { const first = read(); await change.promise; return [first, read()]; });
+  const earlier = withCatalogue(async () => { const first = read(); await change.promise; return [first, read()]; });
   await Bun.sleep(50);
   await other.run("UPDATE species SET latin = 'Salvia pratensis', bloom_colour = '#112233' WHERE id = 'sage'");
-  const later = await withSpecies(async () => read());
+  const later = await withCatalogue(async () => read());
   change.resolve();
   expect(later).toEqual(["#112233", "Salvia pratensis"]);
   expect(await earlier).toEqual([["#6750b5", "Salvia nemorosa"], ["#6750b5", "Salvia nemorosa"]]);
@@ -122,7 +122,7 @@ test("requests that run at the same time each keep the list they started with", 
 test("Latin names of known species come from the database, without a model", async () => {
   await other.run("UPDATE species SET latin = 'Hosta plantaginea' WHERE id = 'hosta'");
   const noModel: ModelCall = async () => { throw new Error("The model was asked."); };
-  expect(await withSpecies(() => latinNames(noModel, ["Funkia Siebolda", "Hosta"]))).toEqual(new Map([["Funkia Siebolda", { latin: "Hosta plantaginea", variety: null, english: false }], ["Hosta", { latin: "Hosta plantaginea", variety: null, english: true }]]));
+  expect(await withCatalogue(() => latinNames(noModel, ["Funkia Siebolda", "Hosta"]))).toEqual(new Map([["Funkia Siebolda", { latin: "Hosta plantaginea", variety: null, english: false }], ["Hosta", { latin: "Hosta plantaginea", variety: null, english: true }]]));
 });
 
 test("the database refuses a second species with the same Latin name", async () => {

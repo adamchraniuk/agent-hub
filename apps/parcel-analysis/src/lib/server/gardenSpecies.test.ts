@@ -11,7 +11,7 @@ import type { Project } from "../project";
 import { poisonOf } from "../garden/catalogue";
 import { designText } from "../garden/designText";
 import type { Layout, LayoutElement, Plant } from "../types";
-import { openParcelDatabase, projectStore, withSpecies } from "./store";
+import { openParcelDatabase, projectStore, withCatalogue } from "./store";
 
 const holder = globalThis as { parcelStore?: unknown };
 const before = process.env.MODEL;
@@ -69,7 +69,7 @@ function answers(...all: object[]) {
 }
 const design = async (language?: string) => { await save({ skillId: "garden" }); return (await post(layouts, { id: PLOT }, language)).variants[0]!; };
 const revised = async (request: string) => (await post(revise, { id: PLOT, variant: 0, request })).variants[0]!;
-const told = (layout: Layout) => withSpecies(async () => designText(layout));
+const told = (layout: Layout) => withCatalogue(async () => designText(layout));
 const plants = (elements: LayoutElement[], id = "bed") => elements.find((e) => e.id === id)?.plants;
 /** Saves a garden as an older version of the app did. */
 const saved = (own: Plant[], over: Partial<LayoutElement> = {}, more: LayoutElement[] = []) => save({
@@ -383,7 +383,7 @@ describe("what a review found", () => {
     const text = await told((await revised("Mam kota i małe dziecko")).layout);
     expect(text).toContain("Nie wiadomo, czy trujące dla zwierząt są: Christmas rose.");
     expect(text).toContain("Nie wiadomo, czy trujące dla dzieci są: Christmas rose.");
-    await withSpecies(async () => {
+    await withCatalogue(async () => {
       expect(["Lenten rose", "Róża okrywowa 'The Fairy'", "Róże okrywowe", "Cis japoński"].map((name) => poisonOf({ name }, "pets"))).toEqual(["unknown", "no", "no", "yes"]);
     });
   });
