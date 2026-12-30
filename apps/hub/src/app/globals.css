@@ -77,6 +77,7 @@ h1.heading { margin: .35rem 0; text-transform: none; letter-spacing: 0; color: v
 .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .25rem 1rem; margin: .4rem 0 0; font-size: .9rem; }
 .facts dt { color: var(--muted); }
 .facts dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.facts .pair { display: contents; }
 .facts.totals dd { text-align: right; }
 .facts .total { font-size: 1.1rem; font-weight: 700; }
 .account .seg { justify-self: start; margin-bottom: .4rem; }
@@ -218,6 +219,7 @@ table { width: 100%; border-collapse: collapse; font-size: .88rem; font-variant-
 th, td { padding: .4rem .6rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
 th { font-size: .74rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); white-space: nowrap; }
 tbody tr:last-child td { border-bottom: 0; }
+th.number, td.number { text-align: right; }
 .share { display: inline-flex; align-items: center; gap: .5rem; white-space: nowrap; }
 progress { appearance: none; width: 6rem; height: .4rem; border: 0; border-radius: 999px; overflow: hidden; background: var(--line); }
 progress::-webkit-progress-bar { background: var(--line); }
