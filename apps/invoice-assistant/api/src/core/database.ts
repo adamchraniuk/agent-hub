@@ -134,6 +134,18 @@ const MIGRATIONS = [
   ALTER TABLE invoices ALTER COLUMN sold_on DROP NOT NULL;
   `,
   `
+  CREATE TABLE passages (
+    invoice_id UUID NOT NULL REFERENCES invoices ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('line', 'text')),
+    position INTEGER NOT NULL,
+    text TEXT NOT NULL,
+    words TSVECTOR NOT NULL,
+    PRIMARY KEY (invoice_id, kind, position)
+  );
+  -- Those saved before get their passages when somebody first asks, because code reads them from the originals.
+  ALTER TABLE invoices ADD COLUMN has_passages BOOLEAN NOT NULL DEFAULT false;
+  `,
+  `
   -- What was read waits here until a person adds a Company, so that the file is not read again.
   ALTER TABLE imports ADD COLUMN read JSONB, DROP CONSTRAINT imports_state_check, ADD CHECK (state IN ('waiting', 'reading', 'done', 'failed', 'held', 'no_company'));
   `,

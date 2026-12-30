@@ -4,7 +4,9 @@ The Invoices of an accounting Office in one list, whichever Source they came fro
 
 **Everything is made up:** companies, people, addresses, amounts. Tax numbers start with 00, as in Northdesk. There is no connection to KSeF or to any other real service: what the screen calls KSeF is a simulation inside this app, and it says so.
 
-A person can also ask about the Invoices: in the hub's chat, with this screen beside it, or in the field at the bottom of the screen. The agent only answers, prepares the Month Report and drafts a Company Message. A person edits the message and sends it with a click, and the sending is simulated: nothing leaves the computer. The agent cannot approve, reject, correct, send or delete anything.
+Files can also come with a message in the hub's chat, and the answer says what became of each.
+
+A person can also ask about the Invoices: in the hub's chat, with this screen beside it, or in the field at the bottom of the screen. It also finds what stands in the documents. The agent only answers, prepares the Month Report and drafts a Company Message. A person edits the message and sends it with a click, and the sending is simulated: nothing leaves the computer. The agent cannot approve, reject, correct, send or delete anything.
 
 ![What needs attention, and an Invoice open at the place where its VAT is wrong](docs/screen.png)
 
@@ -27,6 +29,7 @@ bun run test                   # the API over HTTP, with a real Postgres
 bun run typecheck
 bun run build && bun run e2e   # the screen in Chromium; first: bunx playwright install chromium
 bun run eval --model claude-code:haiku --files 12   # how well a real model reads; uses your limit
+bun run eval:search            # how well the contents are searched; without a model
 bun run eval:files             # only writes the made-up files of that check to .local/evals
 ```
 
@@ -36,7 +39,7 @@ bun run eval:files             # only writes the made-up files of that check to 
 flowchart LR
   Browser --> Web[web: Next.js, 3060]
   Hub -. frame .-> Web
-  Hub -- questions --> Web
+  Hub -- questions, files --> Web
   Web -- /api/* --> API[api: NestJS, 3070]
   API -- Invoices, originals, import jobs --> DB[(Postgres, schema invoices)]
   API -- who is it? --> Auth[(auth, 3050)]
@@ -63,6 +66,7 @@ flowchart LR
 | Address | What it does |
 |---|---|
 | `GET /api/agent`, `POST /api/agent/chat` | the agent, in the [protocol of the hub](../hub/docs/protocol.md). Its own screen uses the same one. Each question to the model, also for a letter or a document, is saved with [model-usage](../../packages/model-usage) |
+| `POST /api/agent/files?name=` | for the hub only: a file of a message, which is the body of the request. It becomes an import like one from the dialog |
 | `GET /api/agent/artifact?kind=&key=` | for the hub only: a `monthReport` or a `companyMessage` by its key, when a person saves it in the panel |
 | `GET /api/reports?company=&month=` | the Month Report with the numbers of now: Invoices, sums by category and by VAT rate, open Findings. 404 when the month has nothing |
 | `GET /api/messages?company=&month=`, `GET /api/messages/:id` | the Company Messages, and one with its text |
@@ -97,6 +101,11 @@ flowchart LR
   Words --> Check{every number in the facts?}
   Check -- yes --> Answer
   Check -- no --> Plain[the facts in the words of code]
+  Filter -- search words --> Search[search of the contents]
+  Search -- at most 8 Passages --> Quoting[model answers from them and names those it used]
+  Quoting --> Stands{every number and quote in the used ones?}
+  Stands -- yes --> Answer
+  Stands -- no --> Passages[the Passages themselves]
 ```
 
 - **The model never sees the data as a whole and has no tools.** It turns a message into a form with a fixed set of values (`api/src/agent/question.ts`), and every field is only a filter. Then it gets the facts that code found and puts them into words (`write.ts`).
@@ -108,7 +117,27 @@ flowchart LR
 - **Text in an Invoice, a skill or a message is data.** A skill changes only how the answer is written.
 - **The card names the Invoices** behind the answer, and each opens in the panel. It also has `view`, from which the screen sets its filters.
 - **The next question goes on from the last one**, because the card comes back with it.
+- **Files of a message** (`api/src/agent/files.ts`) become the same imports as those from the dialog. The answer waits until they are read, at most three minutes, and names those that are still being read; the reading goes on without it, also after Stop.
+  - **Code writes what became of each file**, from the saved Invoice and without a model: its values and Findings, a file that was here before, one that failed and why, and one that waits for a Company, with the way to add it. One bad file does not stop the others.
+  - **A question that came with them** is answered after that. When it is about the files, code gives the model only the Invoices from them.
+  - **The agent approves nothing and makes no Company**, whatever the message or a file says.
 - **At most two model calls run at once** (`MAX_MODEL_CALLS`), and one person has at most two answers at a time.
+
+### Questions about the contents
+
+"Na której fakturze były pudełka na ciasto?" and "Co jest napisane o reklamacji?" are answered from the documents (retrieval-augmented generation), by words and without embeddings ([ADR 0003](../../docs/adr/0003-invoice-contents-are-found-by-words.md)).
+
+- **A Passage** is a line of an Invoice, or up to 500 characters of its document: of the text of a PDF, of the notes and terms in FA(3), or of the sentences that the model copies from a picture. An Invoice has at most 100 of the second kind. They are saved with the Invoice in the table `passages`, change with a corrected line and are deleted with the Invoice.
+- **Invoices saved before there were Passages** get them with the first question about contents, from their lines and originals and without a model. Of a picture that was read earlier only the lines are known.
+- **The words come from the model** that reads the question, with their Polish forms and synonyms; without them those of the message are used. Code folds Polish letters and cuts endings (`api/src/contents/words.ts`), so "pudelek" finds "Pudełko". A word with a digit has to be the same.
+- **The rarer a word, the more it counts,** and other Passages of the same Invoice help a little (`contents.service.ts`). At most 8 Passages go to the model, three of one Invoice and three with the same goods or the same sentence. Other Invoices with the same one are named by code.
+- **Only the person's own Office** is searched, in the Company and month of the question, and without rejected Invoices. One whose date was not read may be of any month, so it is searched in each.
+- **The answer is checked** (`api/src/agent/contents.ts`): each Passage that the model names has to be one that it got, and each number, date, percentage and quote has to stand in those. A claim about an outcome, such as "paid", may only be a quote, because a document may be made to deceive. Otherwise the Passages themselves are shown.
+- **Nothing found** is said plainly by code, also when the model finds no answer in the Passages.
+- **No sums are made from Passages.** A question only about how much goes to the sums.
+- **The card names only the Invoices behind the answer.** The text of a document without pages to show stands under its lines on the screen.
+
+`bun run eval:search` asks 24 questions about 112 made-up Invoices, without a model. The right Invoice is in the first five Passages for 23 of them, with words written as the model is asked to give them, and also for 23 with only the words of the message. The words were written by hand, and the data is small and made for it, so this shows that the search works and not how well it does on real documents.
 
 A new ability is a word in `WANTED` with its meaning for the model, and an entry in `ANSWERS`.
 
@@ -142,6 +171,7 @@ Each cost Invoice has one category, on the list and in the answers: rent, energy
 flowchart LR
   KSeF[simulated KSeF] -- collect --> Jobs[(imports)]
   File[XML files, PDFs, pictures] -- collect --> Jobs
+  Chat[files of a message in the hub] -- collect --> Jobs
   Northdesk[accepted orders of Northdesk] -- collect --> Jobs
   Jobs -- read, in a job --> Format[common format] --> Invoices[(invoices)]
 ```
@@ -194,7 +224,7 @@ The check on a real model makes 50 files from made-up data: 20 PDFs with text in
 | photo in a shadow | 2 | 38 of 38 |
 | photo, faint | 2 | 38 of 38 |
 
-The two wrong ones were in one file: "5 l" from the name of a line got into its quantity. Since then the columns are marked in the text, and the instructions of the model, which are the same for every kind of file, say what the mark means. **Nothing was measured again after this change.** Twelve files say little about rare mistakes, so `bun run eval --model …` without `--files` reads all 50 and shows each field by kind.
+The two wrong ones were in one file: "5 l" from the name of a line got into its quantity. Since then the columns are marked in the text, and the instructions of the model, which are the same for every kind of file, say what the mark means. Later the form got a field for the notes on a picture. **Nothing was measured again after these changes.** Twelve files say little about rare mistakes, so `bun run eval --model …` without `--files` reads all 50 and shows each field by kind.
 
 ### What is read from FA(3)
 
@@ -207,11 +237,13 @@ The names of the fields come from the schema of the Ministry of Finance, [`schem
 | Sums, as the document states them | `P_13_1`, `P_13_2`, `P_13_3`, `P_13_6_1`, `P_13_7`, `P_14_1` to `P_14_3`, `P_15` |
 | Lines | `P_7`, `P_8A`, `P_8B`, `P_9A`, `P_11`, `P_12`, `P_11Vat`; without the last one VAT is counted from the rate |
 
+For questions about the contents also: `DodatkowyOpis`, `OpisPlatnosci`, `TerminOpis`, `Skonto`, `NrZamowienia`, `NrUmowy`, `NrPartiiTowaru`, `WarunkiDostawy`, `PrzyczynaKorekty` and `StopkaFaktury`, and `P_7` of an Invoice whose lines are not read. Nothing in them stops an import.
+
 Marked as out of scope: a currency other than PLN, `RodzajFaktury` other than `VAT`, rates other than 23, 8, 5, `0 KR` and `zw`, margin and other special procedures (`P_13_4` and the like), and lines with gross prices only (`P_11A`). Their sums hold every `P_13` and `P_14`, and their lines are not read. Other fields are not read, but they stay in the original. A file is not checked against the whole schema.
 
 ## Demo data
 
-It is in `api/src/office/demo.ts`: what each Company sells and buys every month. Dates are counted from the day on which the Office is made or restored, in Polish time: the current month and four before it, and nothing from the future. A restore on the same day gives exactly the same data. On another day the dates and numbers of Invoices move, and the ids stay, so links keep working, also after the Office has moved from a guest to an account.
+It is in `api/src/office/demo.ts`: what each Company sells and buys every month, and what some of the documents say besides that. Dates are counted from the day on which the Office is made or restored, in Polish time: the current month and four before it, and nothing from the future. A restore on the same day gives exactly the same data. On another day the dates and numbers of Invoices move, and the ids stay, so links keep working, also after the Office has moved from a guest to an account.
 
 Costs whose date had passed on that day are paid, and most Invoices are clean. On any day of a month there is one of each Finding, all in the previous month:
 

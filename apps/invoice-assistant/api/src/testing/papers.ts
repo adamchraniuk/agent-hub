@@ -20,10 +20,10 @@ export const strangers: Paper = {
 };
 
 /** What a model that reads everything right says about it. */
-export const answerOf = ({ number, issuedOn, soldOn, dueOn, paidOn, currency, seller, buyer, lines, net, vat, gross }: Paper) => ({
+export const answerOf = ({ number, issuedOn, soldOn, dueOn, paidOn, currency, seller, buyer, lines, net, vat, gross, note }: Paper) => ({
   kind: "invoice", number, issuedOn, soldOn, dueOn, paidOn, currency, seller, buyer, specialProcedure: false,
   lines: lines.map((line) => ({ ...line, quantity: String(line.quantity), unitPrice: zloty(line.unitPrice), net: zloty(line.net), vat: zloty(line.vat), gross: zloty(line.gross) })),
-  net: zloty(net), vat: zloty(vat), gross: zloty(gross),
+  net: zloty(net), vat: zloty(vat), gross: zloty(gross), notes: note ? [note] : [],
 });
 const zloty = (grosze: number) => (grosze / 100).toFixed(2);
 

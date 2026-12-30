@@ -124,6 +124,19 @@ test("a question that came with files is answered after they were read, and only
   expect(said.card).toMatchObject({ title: "Faktury z wysłanych plików", asked: expect.not.objectContaining({ files: "about" }) });
 });
 
+test("a question about what stands in the sent files searches only them, also after a Company was added for one", async () => {
+  const eryk = person("eryk");
+  const noted = (document: string, note: string) => document.replace("</Fa>", `</Fa><Stopka><Informacje><StopkaFaktury>${note}</StopkaFaktury></Informacje></Stopka>`);
+  const files = await sent(eryk, { "a.xml": noted(bakery, "Reklamacje opakowań w ciągu 9 dni."), "obca.xml": noted(stranger, "Reklamacje desek w ciągu 11 dni.") });
+  understands = { wants: "contents", files: "about", search: [["reklamacja", "reklamacje"]] };
+  const said = await eryk.chat("Co tam pisze o reklamacji?", { files });
+  expect(said.text).toContain("Reklamacje opakowań w ciągu 9 dni.");
+  expect(said.card).toMatchObject({ title: "Faktury z wysłanych plików", rows: [{ title: "OR/2026/12/308" }] });
+
+  await eryk.send(`imports/${files[1]!.id}/company`, { side: "buyer", name: strangers.buyer.name, taxId: strangers.buyer.taxId });
+  expect((await eryk.chat("Co tam pisze o reklamacji?", { files })).card).toMatchObject({ rows: expect.arrayContaining([expect.objectContaining({ title: "OR/9", detail: expect.stringContaining("Reklamacje desek w ciągu 11 dni") })]) });
+});
+
 test("a message that only asks to add the files needs no second answer, and one that asks to approve is refused", async () => {
   const ula = person("ula");
   understands = { wants: "decision", files: "done" };

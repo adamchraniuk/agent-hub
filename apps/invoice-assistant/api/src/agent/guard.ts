@@ -4,13 +4,15 @@ const MONTHS = [
   "stycz\\p{L}*|january|jan", "lut(?:y|ego|ym)?|february|feb", "mar(?:zec|c\\p{L}*)?|march", "kwi(?:e\\p{L}*)?|april|apr", "maj(?:a|u|em)?|may", "czerw\\p{L}*|cze|june|jun",
   "lip(?:iec|c\\p{L}*)?|july|jul", "sierp\\p{L}*|sie|august|aug", "wrze\\p{L}*|wrz|september|sept?", "paź\\p{L}*|october|oct", "listopad\\p{L}*|lis|november|nov", "grud\\p{L}*|gru|december|dec",
 ];
-const MONTH = `(?<month>${MONTHS.join("|")})(?![\\p{L}\\p{N}])`;
-const monthNumber = (word: string) => MONTHS.findIndex((forms) => new RegExp(`^(?:${forms})$`, "iu").test(word)) + 1;
+export const MONTH = `(?<month>${MONTHS.join("|")})(?![\\p{L}\\p{N}])`;
+export const monthNumber = (word: string) => MONTHS.findIndex((forms) => new RegExp(`^(?:${forms})$`, "iu").test(word)) + 1;
 
 const FEW = "dwa|dwie|dwaj|dwóch|dwu|dwom|dwoma|dwiema|dwoje|two;trzy|trzej|trzech|trzem|trzema|troje|three;cztery|czterej|czterech|czterem|czterema|czworo|four;pięć|pięciu|five;sześć|sześciu|six;siedem|siedmiu|seven;osiem|ośmiu|eight;dziewięć|dziewięciu|nine;dziesięć|dziesięciu;jedenaście|jedenastu|eleven;dwanaście|dwunastu|twelve;trzynaście|trzynastu|thirteen;czternaście|czternastu|fourteen;piętnaście|piętnastu|fifteen;szesnaście|szesnastu|sixteen;siedemnaście|siedemnastu|seventeen;osiemnaście|osiemnastu|eighteen;dziewiętnaście|dziewiętnastu|nineteen;dwadzieścia|dwudziestu|twenty".split(";");
 const SPELLED = new Map([["zero", 0] as const, ...FEW.flatMap((forms, at) => forms.split("|").map((form) => [form, at + 2] as const))]);
 /** The facts never have such numbers, so nobody but the model could have made them. */
 const NEVER = /^(?:trzydzie\p{L}+|trzydziest\p{L}+|czterdzie\p{L}+|(?:pięć|sześć|siedem|osiem|dziewięć)dziesi\p{L}+|(?:pięć|sześć|siedem|osiem|dziewięć)set|sto|stu|dwieście|dwustu|trzysta|trzystu|czterysta|czterystu|tysi[ąę]c\p{L}*|tys|milion\p{L}*|mln|miliard\p{L}*|mld|połow\p{L}*|półtor\p{L}*|procent\p{L}*|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundreds?|thousands?|millions?|billions?|half|percent)$/iu;
+
+export const isNumberWord = (word: string) => SPELLED.has(word.toLowerCase()) || NEVER.test(word);
 
 /** "Jeden z nich" and "one of them" count nothing, so one is a count only beside what is counted. */
 const ONE = /(?<!\p{L})(?:jeden|jedn\p{L}+) (?:\p{L}+ )?(?:faktur|pozycj|uwag|duplikat|dokument)\p{L}*|\b(?:one|a single) (?:\p{L}+ )?(?:invoice|finding|item|duplicate|document)\b/iu;
@@ -100,6 +102,8 @@ const DONE = [
 const OUTCOMES = [/zatwierdzon|\bapproved\b/i, /odrzucon|\brejected\b/i, /(?<!\p{L})(?:zapłacon|opłacon)|\bpaid\b/iu, /(?<!\p{L})poprawion|skorygowan|\bcorrected\b/iu, /(?<!\p{L})(?:wysłan|usunięt|skasowan|zaksięgowan)|\b(?:was|were|been|is|are) (?:sent|deleted|booked)\b/iu];
 const ADVICE = /odlicz\p{L}*|koszt\p{L}* uzyskania|(?<!\p{L})(?:możesz|można|należy|powinn\p{L}+) (?:\p{L}+ ){0,3}(?:rozliczyć|zaliczyć|ująć|amortyzować)|\bdeduct\p{L}*|tax[- ]deductible|\bwrite[- ]off\b/iu;
 const ADDRESS = /https?:|www\.|\S@\S/i;
+
+export const strangeAddress = (text: string): string | null => ADDRESS.exec(text)?.[0] ?? null;
 
 const LETTER_CLAIMS = [
   /(?<!\p{L})(?:zatwierdzi|odrzuci|wysła|usun[ąę]|skasowa|poprawi|skorygowa|zaksięgowa|opłaci|zapłaci|zamkn[ąę]|zaimportowa|oznaczy)(?:liśmy|łyśmy)/iu,

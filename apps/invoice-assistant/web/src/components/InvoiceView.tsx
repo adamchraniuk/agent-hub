@@ -143,6 +143,12 @@ export function InvoiceView({ id, companies, version, point, quiet, from, onOpen
                   </tbody>
                   <tfoot><tr data-testid="total"><th scope="row">{say("Razem", "Total")}</th>{total("net")}{total("vat")}{total("gross")}</tr></tfoot>
                 </table>
+                {invoice.texts.length > 0 && !invoice.pages && (
+                  <section className="texts" aria-label={say("Treść dokumentu", "Text of the document")}>
+                    <h3>{say("Treść dokumentu", "Text of the document")}</h3>
+                    {invoice.texts.map((text, at) => <p key={at} lang="pl">{text}</p>)}
+                  </section>
+                )}
               </>}
             </div>
           </div>

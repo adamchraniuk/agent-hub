@@ -98,6 +98,23 @@ function paidOn(payment: Element): string | null {
   return day === undefined ? null : date(day, "DataZaplaty");
 }
 
+const TEXTS: Record<string, (field: Element) => string> = {
+  DodatkowyOpis: (field) => [one(field, "Klucz"), one(field, "Wartosc")].filter(Boolean).join(": "),
+  OpisPlatnosci: (field) => field.text,
+  TerminOpis: (field) => `Termin płatności: ${["Ilosc", "Jednostka", "ZdarzeniePoczatkowe"].map((name) => one(field, name)).filter(Boolean).join(" ")}`,
+  Skonto: (field) => `Skonto: ${["WysokoscSkonta", "WarunkiSkonta"].map((name) => one(field, name)).filter(Boolean).join(", ")}`,
+  NrZamowienia: (field) => `Numer zamówienia: ${field.text}`,
+  NrUmowy: (field) => `Numer umowy: ${field.text}`,
+  NrPartiiTowaru: (field) => `Numer partii towaru: ${field.text}`,
+  WarunkiDostawy: (field) => `Warunki dostawy: ${field.text}`,
+  PrzyczynaKorekty: (field) => `Przyczyna korekty: ${field.text}`,
+  StopkaFaktury: (field) => field.text,
+};
+const one = (from: Element, name: string) => all(from, name)[0]?.text.trim() || undefined;
+/** Nothing in them can be wrong, so they never stop an import. */
+const textsIn = (from: Element): string[] =>
+  from.children.flatMap((child) => (Object.hasOwn(TEXTS, child.name) ? TEXTS[child.name]!(child).trim() || [] : textsIn(child)));
+
 /** The sums are those that the document states, also when its lines say something else. */
 export function readFa3(content: Uint8Array): ReadInvoice {
   const root = find(readXml(content, FA3), "Faktura") ?? refuse("To nie jest e-faktura w strukturze FA(3).", "This is not an e-invoice in the FA(3) structure.");
@@ -122,6 +139,8 @@ export function readFa3(content: Uint8Array): ReadInvoice {
     currency,
     outOfScope,
     lines: outOfScope.length ? [] : rows.map(line),
+    // Without its lines the names of the goods are still a part of the contents.
+    texts: [...(outOfScope.length ? rows.flatMap((row) => one(row, "P_7") ?? []) : []), ...textsIn(root)],
     net: sum(body, [...NET, ...ELSEWHERE]),
     vat: sum(body, [...VAT, ...VAT_ELSEWHERE]),
     gross: money(text(body, "P_15"), "P_15"),

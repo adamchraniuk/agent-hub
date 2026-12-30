@@ -280,3 +280,6 @@ dialog.import { width: 46rem; max-width: calc(100vw - 2rem); max-height: calc(10
 @container (min-width: 60rem) {
   .editing { scroll-padding-top: 1rem; }
 }
+.texts { margin-top: 1rem; }
+.texts h3 { margin: 0 0 .25rem; font-size: .95rem; }
+.texts p { margin: .2rem 0; font-size: .88rem; overflow-wrap: anywhere; white-space: pre-line; }

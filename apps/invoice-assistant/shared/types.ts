@@ -115,6 +115,8 @@ export interface Invoice extends InvoiceSummary {
   original: string | null;
   /** How many pages of the original can be shown as pictures. */
   pages: number;
+  /** What the document says besides the values, such as terms of complaints. The agent answers from it. */
+  texts: string[];
 }
 
 /** What a person may correct. The rest of the Invoice is counted from it. */

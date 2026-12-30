@@ -61,6 +61,7 @@ test("a file gives the same kind of Invoice as KSeF, with everything that is in 
     gross: 32789,
     original: "koszt.xml",
     pages: 0,
+    texts: [],
     byModel: false,
     corrected: false,
     unsure: [],
