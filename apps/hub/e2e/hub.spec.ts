@@ -90,15 +90,20 @@ test("the plot editor in the panel knows when the agent works and says which lay
   await expect(editor.getByRole("heading")).toBeVisible();
 });
 
+/** The editor takes the height of the window, not only what a browser gives an empty frame. */
+const fills = (page: Page, part = 0.6) => expect.poll(async () => (await page.locator("iframe").boundingBox())!.height / page.viewportSize()!.height).toBeGreaterThan(part);
+
 test("the plot opens on the whole screen without loading again, and a change written there goes to its agent", async ({ page }) => {
   await say(page, "Pokaż działkę 206101_1.0002.506/19");
   const editor = page.frameLocator("iframe");
   await expect(editor.locator("#version")).not.toBeEmpty();
   const before = (await stats(page)).bodies.length;
   await editor.locator("body").evaluate((body) => { body.dataset.kept = "yes"; });
+  await fills(page);
   const small = (await page.locator("iframe").boundingBox())!.width;
   await page.getByRole("button", { name: "Cały ekran" }).click();
   expect((await page.locator("iframe").boundingBox())!.width).toBeGreaterThan(small * 1.3);
+  await fills(page);
   await page.screenshot({ path: "test-results/plot-whole-screen.png" });
   await page.getByLabel("Co zmienić").fill("Mniej kostki, więcej zieleni");
   await page.getByRole("dialog").getByRole("button", { name: "Wyślij" }).click();
@@ -108,6 +113,7 @@ test("the plot opens on the whole screen without loading again, and a change wri
   await expect(page.getByLabel("Co zmienić")).toHaveCount(0);
   await expect(page.getByRole("complementary", { name: "Panel działki" })).toBeVisible();
   await expect(editor.locator("body")).toHaveAttribute("data-kept", "yes");
+  await fills(page);
 });
 
 test("Stop ends the agent's work, and the run is saved as stopped", async ({ page }) => {
@@ -122,6 +128,25 @@ test("Stop ends the agent's work, and the run is saved as stopped", async ({ pag
   await expect(page.getByRole("region", { name: "Dostępność" })).toBeVisible();
   await page.goto("/runs");
   await expect(page.getByRole("row").nth(2)).toContainText("zatrzymane");
+});
+
+test("the monitoring shows work at hand, and then its time and tokens", async ({ page }) => {
+  await say(page, "papier wolno");
+  await expect.poll(async () => (await stats(page)).bodies.length).toBe(1);
+  await page.getByRole("navigation", { name: "Główna" }).getByRole("link", { name: "Monitoring" }).click();
+  const now = page.getByRole("region", { name: "Teraz" });
+  await expect(now.getByRole("row", { name: /Zamówienia z hurtowni w toku/ })).toBeVisible();
+  await expect(now).toContainText("1 z 2 zajęte");
+  await page.goBack();
+  await page.getByRole("button", { name: /^Zatrzymaj/ }).click();
+  await say(page, "Pokaż działkę 206101_1.0002.506/19");
+  await expect(page.frameLocator("iframe").getByRole("heading")).toBeVisible();
+  await page.goto("/monitoring");
+  await page.getByRole("button", { name: "Dziś" }).click();
+  await expect(page.getByRole("region", { name: "Zdrowie" }).getByRole("row", { name: /^Działki/ })).toContainText(" s");
+  await expect(page.getByRole("region", { name: "Tokeny" }).getByRole("row", { name: /^large/ })).toBeVisible();
+  await expect(page.getByText("Liczby są niepełne.")).toBeVisible();
+  await page.screenshot({ path: "test-results/monitoring.png", fullPage: true });
 });
 
 test("the agent goes on after the page is closed, and the page shows its work again", async ({ page }) => {
@@ -221,6 +246,8 @@ test("agents and scores", async ({ page }) => {
   await page.goto("/agents");
   await expect(page.getByRole("region", { name: "Składanie komputera" })).toContainText("działa");
   await expect(page.getByRole("region", { name: "Tłumaczenie i korekta" })).toContainText("claude-code:haiku");
+  await expect(page.getByRole("link", { name: /^Gatunki roślin/ })).toHaveCount(1);
+  await expect(page.getByRole("link", { name: /^Gatunki roślin/ })).toHaveAttribute("href", "http://127.0.0.1:3042/parcel/species");
   await page.goto("/evals");
   await expect(page.getByRole("row", { name: /B-1/ })).toContainText("90%");
 });
@@ -264,6 +291,7 @@ test("a plot is picked on the map in the panel, and later changed for another on
   await expect(panel.getByText("Wybierz działkę")).toBeVisible();
   await expect(editor.getByRole("heading", { name: /^Mapa/ })).toBeVisible();
   await expect(editor.locator("#version")).not.toBeEmpty();
+  await fills(page);
   await page.getByRole("button", { name: "Cały ekran" }).click();
   await editor.getByRole("button", { name: "Wariant 1" }).click();
   await expect(page.getByText("Działka 206101_1.0002.506/19: 1226 m²")).toHaveCount(2);
@@ -282,6 +310,7 @@ test("on a phone the list of conversations and the plot open over the chat", asy
   await expect(page.getByRole("complementary", { name: "Panel działki" })).toHaveCount(0);
   await page.getByRole("button", { name: "Otwórz panel" }).click();
   await expect(page.frameLocator("iframe").getByRole("heading")).toBeVisible();
+  await fills(page);
   await page.screenshot({ path: "test-results/phone-plot.png" });
   await page.getByRole("button", { name: "Zamknij panel" }).click();
   await page.getByRole("button", { name: "Nowa rozmowa" }).click();
@@ -293,7 +322,7 @@ test("on a phone the list of conversations and the plot open over the chat", asy
   await page.screenshot({ path: "test-results/phone-list.png" });
   await page.getByRole("button", { name: /^Pokaż działkę/ }).first().click();
   await expect(page.getByText("Działka 206101_1.0002.506/19: 1226 m²")).toBeVisible();
-  for (const path of ["/", "/runs", "/evals", "/graphs", "/agents", "/skills", "/skills/new"]) {
+  for (const path of ["/", "/runs", "/monitoring", "/evals", "/graphs", "/agents", "/skills", "/skills/new"]) {
     await page.goto(path);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }

@@ -7,6 +7,7 @@ import { BUTTONS, type Command, fromButton, showWords, wantsReplaced, withoutAga
 import { hubSkills, withHubSkills } from "../agent/hubSkills";
 import type { Note, Step } from "../flow/trace";
 import type { Point } from "../geo/polygon";
+import { designText, poisonText } from "../garden/designText";
 import { coordinates } from "../locate";
 import { variantName } from "../names";
 import { PARCEL_IN_TEXT } from "../parcelId";
@@ -15,9 +16,10 @@ import { asTask } from "../server/gate";
 import { shownError } from "../server/respond";
 import { type ModelUsage, withUsage } from "../server/usage";
 import { command, generateLayouts, LayoutRefused, loadCard, locate, loadProject, patchProject, readZoning, reviseLayout, suggest } from "../server/service";
+import { withSpecies } from "../server/store";
 import { loadSkills } from "../skills";
 import { replyLanguage } from "../textLanguage";
-import type { ZoningKey } from "../types";
+import type { Layout, ZoningKey } from "../types";
 import { num, PARAMETERS } from "./facts";
 
 const MAX_REQUEST = 1000;
@@ -52,6 +54,17 @@ type Chunk = InferUIMessageChunk<ChatMessage>;
 function saidUnread(unread: string): string {
   const fact = say("Nie udało się odczytać uchwały", "The resolution could not be read");
   return unread.startsWith(fact) ? unread : fact;
+}
+
+/** The reasons of all variants. What was already said about one is not repeated for the next, except a warning, without which the next would look safe. */
+function reasons(variants: { name: string; layout: Layout }[]): string {
+  const said = new Set<string>();
+  return variants.flatMap(({ name, layout }) => {
+    const own = [layout.rationale, layout.about?.notes ?? ""].join(" ").split(/(?<=[.!?])\s+/).filter((s) => s && !said.has(s) && said.add(s));
+    const poison = poisonText(layout);
+    if (poison) own.unshift(poison);
+    return own.length ? [`**${name}**: ${own.join(" ")}`] : [];
+  }).join("\n\n");
 }
 
 /** One answer in a chat about a plot. It uses the same functions as the editor, so both see the same project. */
@@ -215,7 +228,10 @@ export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<
         if (notice && !sameLanguage) live({ title: say("Nie wszystkie warianty powstały", "Not every variant was made"), detail: notice, path: ["runLayout", "chat"], ms: null, tone: "error" });
         const names = () => project.variants.map((v) => `**${shownName(v.layout.name)}**`).join(", ");
         const missed = () => (sameLanguage ? notice : lost.map((v) => say(`Nie powstał wariant „${shownName(v.name)}”.`, `The variant “${shownName(v.name)}” was not made.`)).join(" "));
-        return reply(() => `${intro()}${say(`Gotowe warianty: ${names()}. Obejrzysz je w panelu.`, `Variants ready: ${names()}. You can see them in the panel.`)}${accepted()}${notice ? ` ${missed()}` : ""}`);
+        // Only in a garden, where the reasons say which plants were not on the list and what to check.
+        const about = garden ? project.variants.map((v) => ({ name: shownName(v.layout.name), layout: v.layout })).filter((v) => replyLanguage(v.layout.rationale) === language) : [];
+        const why = await withSpecies(async () => reasons(about));
+        return reply(() => `${intro()}${say(`Gotowe warianty: ${names()}. Obejrzysz je w panelu.`, `Variants ready: ${names()}. You can see them in the panel.`)}${accepted()}${notice ? ` ${missed()}` : ""}${why && `\n\n${why}`}`);
       }
 
       const index = read.variant ?? Math.min(selected, project.variants.length - 1);
@@ -224,7 +240,8 @@ export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<
       project = await reviseLayout(plot, index, text.slice(0, MAX_REQUEST), signal, live);
       show();
       const { layout } = project.variants[index]!;
-      reply(() => `${isDeepStrictEqual(layout.elements, before.elements) ? say(`Rysunek wariantu „${shownName(layout.name)}” zostaje bez zmian.`, `The drawing of the variant “${shownName(layout.name)}” stays as it was.`) : say(`Zmieniłem wariant „${shownName(layout.name)}”.`, `I have changed the variant “${shownName(layout.name)}”.`)} ${layout.rationale}`);
+      const design = await withSpecies(async () => designText(layout));
+      reply(() => `${isDeepStrictEqual(layout.elements, before.elements) ? say(`Rysunek wariantu „${shownName(layout.name)}” zostaje bez zmian.`, `The drawing of the variant “${shownName(layout.name)}” stays as it was.`) : say(`Zmieniłem wariant „${shownName(layout.name)}”.`, `I have changed the variant “${shownName(layout.name)}”.`)} ${design}`);
     }, (waits) => writer.write({ type: "data-status", data: { text: waits ? say("Czekam na wolny model.", "Waiting for a free model.") : doing }, transient: true }))), (data) => writer.write({ type: "data-usage", data, transient: true })),
   });
 }

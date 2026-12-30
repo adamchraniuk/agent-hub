@@ -9,7 +9,8 @@
     "start": "bun scripts/start.ts",
     "test": "bun --no-env-file test src",
     "typecheck": "tsc --noEmit",
-    "e2e": "playwright test",
+    "e2e": "playwright test && bun run e2e:real",
+    "e2e:real": "playwright test -c e2e-real/playwright.config.ts",
     "eval": "bun evals/router.ts",
     "eval:hub": "bun evals/hub.ts"
   },

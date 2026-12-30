@@ -42,7 +42,7 @@ One login works in the whole system. [apps/auth](../apps/auth) keeps the account
 |---|---|---|---|
 | Chat and own conversations | yes | yes | yes |
 | Own skills | | yes | yes |
-| Shared skills, runs, graphs, marks, agents, accounts | | | yes |
+| Shared skills, runs, monitoring, graphs, marks, agents, accounts, plant species | | | yes |
 
 A visitor is a guest at once, without signing in. After signing in, the guest's conversations go to the account. Conversations and skills from before the accounts go to the first admin who signs in.
 
@@ -84,6 +84,7 @@ flowchart LR
 - **Chat:** the chosen agent and the reason are above each answer. A wrong choice can be handed over to another agent.
 - **Plots:** the panel next to the chat is the agent's own editor in a frame. It waits while the agent works on the plot. It also opens on the whole screen, with a field for changes that go straight to this agent.
 - **Graphs:** each agent sends a graph of how it is built, and every real run can be replayed on it.
+- **Monitoring:** what goes on now (tasks at work and in the queue, places in use, whether the worker and the agents are up), and for today, 7 or 30 days: errors, times of work and in the queue, who chose the agent, and tokens. The tokens are not complete: only the hub and the plot agent report them, and a deleted conversation takes its numbers with it.
 - **Skills:** instructions that a user writes once on the "Skills" page and gives to chosen agents. They work in that user's conversations, or in everyone's when an admin shares them. The hub sends them with each task. A saved version never changes: an edit, also going back to an old text, adds a new one. Every run keeps the versions that its agent got, so each version shows how many answers it gave and how many of them were bad.
 - **Marks:** a bad answer goes with a short reason to a list on the "Evaluations" page, and one click makes a test case of it in `apps/hub/.local/cases`. In `apps/hub`, `bun run eval` runs the cases about a wrong choice of agent, `bun run eval:hub` the ones about the hub's own answers; the others belong to the tests of the agent.
 - **Phone:** the list of conversations and the plot open over the chat.
@@ -98,7 +99,7 @@ An agent needs two addresses, `GET /api/agent` and `POST /api/agent/chat`, and a
 
 ## Where data is kept
 
-One Postgres holds everything that people make: accounts, conversations, the task log with the marks, skills, plot projects and orders. Each app has its own schema in it, listed in [packages/database](../packages/database), which also says how to look inside. Tasks that wait are in Redis, and a finished one stays in the table `hub.runs`.
+One Postgres holds everything that people make: accounts, conversations, the task log with the marks, skills, plot projects and orders. The plant species of the garden planner are there too: a migration puts them in, and an admin edits them at `/species` of the planner. Each app has its own schema in it, listed in [packages/database](../packages/database), which also says how to look inside. Tasks that wait are in Redis, and a finished one stays in the table `hub.runs`.
 
 On this computer the data is in `.local/postgres`, outside git. Deleting a conversation deletes its messages and runs, but not the test cases made from it: those are files in `apps/hub/.local/cases`.
 
@@ -108,7 +109,7 @@ On this computer the data is in `.local/postgres`, outside git. Deleting a conve
 bun run test        # every app and package; no model, but a real Postgres, Redis and worker
 bun run typecheck
 bun run build
-bun run test:e2e    # after the build: every app in a real browser, with a fake model
+bun run test:e2e    # after the build: every app in a real browser, with a fake model; the hub also with the real plot editor
 ```
 
 The browser tests need Chromium once: `bunx playwright install chromium` in `apps/hub`. Northdesk has none. Those of writing-assistant use its fixed port 3010, so stop that agent first. `bun run e2e` in the folder of an app runs only its own.

@@ -34,8 +34,8 @@ variant_2_en: Natural garden
 
 ## Rośliny
 
-- Podawaj konkretne gatunki lub odmiany znane w polskich szkółkach, odporne na mróz, w tym samym języku co etykiety.
-- Szerokość i wysokość to wymiary dorosłej rośliny. Na rabatę 3–6 gatunków, sadzonych grupami.
+- Wybieraj tylko gatunki z listy w zadaniu. Odmianę podaj, gdy jest znana w polskich szkółkach: dopisuje się do nazwy i nie zmienia wymiarów.
+- Dobieraj rośliny do światła i gleby. Na jednej rabacie sadź te, które mają podobne potrzeby. Na rabatę 3–6 gatunków, sadzonych grupami.
 - Na wąskiej działce wybieraj drzewa o koronie 2–3,5 m.
 - Trawnik to wszystko, czego nie zakryjesz. Zostaw go jako jedną prostą powierzchnię, najwyżej dwie.
 - Pas za wąski na trawnik, na przykład między domem a granicą, zagospodaruj jako ścieżkę lub rabatę cienioznośną.

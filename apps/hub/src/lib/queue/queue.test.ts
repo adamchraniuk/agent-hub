@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
 import { Queue } from "bullmq";
 import type { Database } from "database";
+import { Redis } from "ioredis";
 import { testDatabase } from "database/testing";
 import { startTestAuth, type TestAuth } from "auth-client/testing";
 import { startFakeAgents } from "../../testing/fakeAgents";
@@ -87,6 +88,22 @@ test("without the worker nothing is accepted or saved", async () => {
   const id = fresh();
   await expect(ask(id, "papier")).rejects.toThrow("Program wykonujący zadania nie działa");
   expect(await store.messages(id)).toBeNull();
+});
+
+test("the load says whether the worker lives and how many places are taken", async () => {
+  expect(await tasks.load()).toEqual({ redis: true, worker: false, places: { agents: { taken: 0, of: 2 }, hub: { taken: 0, of: 2 } } });
+  await work();
+  const runId = await ask(fresh(), "papier wolno");
+  await until(async () => (await tasks.load()).places.agents.taken === 1);
+  expect(await tasks.load()).toMatchObject({ worker: true, places: { agents: { taken: 1 }, hub: { taken: 0 } } });
+  await tasks.stop(runId);
+  await ends(runId, "aborted");
+  await until(async () => (await tasks.load()).places.agents.taken === 0);
+});
+
+test("without Redis the load says so and does not fail", async () => {
+  const away = new Tasks(store, new Redis("redis://127.0.0.1:1", { lazyConnect: true, enableOfflineQueue: false, retryStrategy: () => null, maxRetriesPerRequest: null }).on("error", () => {}));
+  expect(await away.load()).toMatchObject({ redis: false, worker: false, places: { agents: { taken: 0 } } });
 });
 
 test("the work goes on without a page, and a page opened later gets the whole answer", async () => {

@@ -1,3 +1,4 @@
+import { config } from "./lib/config";
 import { startWorker } from "./lib/queue/work";
 import { store } from "./lib/store/db";
 
@@ -5,7 +6,8 @@ const TRIES = 8;
 const minutes = Number(process.env.TASK_MINUTES);
 const start = async (left = TRIES): Promise<Awaited<ReturnType<typeof startWorker>>> => {
   try {
-    return await startWorker(store(), { concurrency: Number(process.env.TASKS_AT_ONCE) || 2, desk: Number(process.env.DESK_AT_ONCE) || 2, limitMs: (minutes > 0 ? minutes : 20) * 60_000 });
+    const { agents, hub } = config.places();
+    return await startWorker(store(), { concurrency: agents, desk: hub, limitMs: (minutes > 0 ? minutes : 20) * 60_000 });
   } catch (error) {
     // After a crash the old worker's sign of life lasts a few more seconds.
     if (!left) throw error;

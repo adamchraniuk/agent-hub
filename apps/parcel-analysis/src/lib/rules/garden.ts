@@ -2,6 +2,7 @@ import { type Both, say } from "language";
 import { plotArea } from "../card";
 import { isAssumed } from "../agent/zoning";
 import { unrealSize } from "../garden/dimensions";
+import { clashesIn } from "../garden/needs";
 import { plantsOf } from "../garden/plants";
 import { area, areaOf, capsule, dist, intersect, overlapArea, type Polygon, polygonDistance, segmentDistance, segments, subtract, union } from "../geo/polygon";
 import type { Assumptions, ElementKind, Layout, LayoutElement, ParcelCard, Zoning } from "../types";
@@ -15,7 +16,7 @@ export const GARDEN_NOT_CHECKED: Both<string[]> = {
     "dokładne nasłonecznienie i cień sąsiednich budynków",
     "drzwi, okna tarasowe i bramy: ewidencja ich nie podaje",
     "formalności dla wiaty, altany i oczka wodnego",
-    "odporność roślin i ich wymagania",
+    "odporność roślin na mróz i to, czy gleba im pasuje",
     "uzgodnienia z sąsiadem przy granicy",
   ],
   en: [
@@ -24,7 +25,7 @@ export const GARDEN_NOT_CHECKED: Both<string[]> = {
     "exact sunlight and the shade of buildings nearby",
     "doors, terrace windows and gates: the register does not give them",
     "formalities for a carport, a gazebo and a pond",
-    "hardiness of the plants and their needs",
+    "hardiness of the plants, and whether the soil suits them",
     "agreements with the neighbour at the boundary",
   ],
 };
@@ -103,6 +104,11 @@ export function checkGarden(card: ParcelCard, zoning: Zoning, skill: SkillRules,
   if (of("bed").length)
     add("layout", "beds-full", design, "Rabaty są obsadzone", bare.length ? "fail" : "pass",
       bare.length ? say(`Dorosłe rośliny zajmą mniej niż ${MIN_COVER * 100}% powierzchni: ${bare.map((e) => e.label).join(", ")}`, `Grown plants will take less than ${MIN_COVER * 100}% of the area: ${bare.map((e) => e.label).join(", ")}`) : say("Dorosłe rośliny wypełnią rabaty.", "Grown plants will fill the beds."), bare.map((e) => e.id));
+  if (of("bed", "hedge").length) {
+    const clashes = clashesIn(elements);
+    add("layout", "plants-together", design, "Rośliny obok siebie mają zgodne potrzeby", clashes.length ? "verify" : "pass",
+      clashes.length ? clashes.map((c) => c.text).join("; ") : say("Światło, gleba i wilgotność według danych o gatunkach.", "Light, soil and moisture by the data about the species."), [...new Set(clashes.map((c) => c.id))]);
+  }
   const empty = of("bed", "hedge", "tree").filter((e) => !e.existing && !e.plants?.length);
   if (empty.length) add("layout", "plants-named", design, "Rabaty i drzewa mają podane rośliny", "fail", empty.map((e) => e.label).join(", "), empty.map((e) => e.id));
 

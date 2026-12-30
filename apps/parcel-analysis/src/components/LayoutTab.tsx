@@ -3,7 +3,9 @@ import { useLanguage, useSay } from "language/react";
 import { checkedByUser } from "@/lib/agent/zoning";
 import { type FormEvent, useDeferredValue, useMemo, useState } from "react";
 import { editsSince, editText } from "@/lib/edits";
+import { designText } from "@/lib/garden/designText";
 import { dimensionText } from "@/lib/garden/dimensions";
+import { approximatePlants, isApproximate } from "@/lib/garden/looks/approximatePlants";
 import { plantList } from "@/lib/garden/plants";
 import type { Species } from "@/lib/garden/catalogue";
 import type { Moment } from "@/lib/garden/growth";
@@ -107,7 +109,7 @@ export function LayoutTab({ garden, card, moment, armed, onArm, onPlant, onCount
           <thead><tr><td />{project.variants.map((v, i) => <th key={i}><button type="button" className={i === active ? "tab on" : "tab"} aria-pressed={i === active} onClick={() => onActive(i)}>{variantName(v.layout.name, skills)}</button></th>)}</tr></thead>
           <tbody>{ROWS.map(([name, value]) => <tr key={name}><th>{name}</th>{checks.map((c, i) => <td key={i} className={i === active ? "on" : ""}>{value(c)}</td>)}</tr>)}</tbody>
         </table>
-        <p>{variant.layout.rationale}</p>
+        <p>{designText(variant.layout)}</p>
         <p><small>{variant.edited ? say("Zmieniony ręcznie. ", "Changed by hand. ") : ""}{say("Poprawki agenta:", "Corrections by the agent:")} {variant.corrections}.</small></p>
         <div className="row">
           <button type="button" onClick={() => onDownload("dxf")}>{say("Pobierz DXF", "Download DXF")}</button>
@@ -125,11 +127,11 @@ export function LayoutTab({ garden, card, moment, armed, onArm, onPlant, onCount
         <section data-testid="garden-list">
           <h2>{say("Co gdzie stoi", "What stands where")}</h2>
           <ol className="parts">{variant.layout.elements.map((e) => (
-            <li key={e.id}><button type="button" className={e.id === selected?.id ? "on" : ""} onClick={() => onSelect(e.id)}><span>{e.label}{e.existing ? say(" (istnieje)", " (exists)") : ""}</span><small>{dimensionText(e)}</small></button></li>
+            <li key={e.id}><button type="button" className={e.id === selected?.id ? "on" : ""} onClick={() => onSelect(e.id)}><span>{e.label}{e.existing ? say(" (istnieje)", " (exists)") : ""}</span><small>{dimensionText(e)}{e.existing && approximatePlants([e]).length > 0 && say(", wygląd przybliżony", ", approximate look")}</small></button></li>
           ))}</ol>
           <h3>{say("Rośliny do kupienia", "Plants to buy")}</h3>
           <table className="plants"><thead><tr><th>{say("Zdjęcie", "Picture")}</th><th>{say("Roślina", "Plant")}</th><th>{say("Sztuk", "Number")}</th><th>{say("Szer.", "Width")}</th><th>{say("Wys.", "Height")}</th></tr></thead><tbody>{plants.map((p) => (
-            <tr key={`${p.name}${p.spread}`}><td><PlantPicture plant={p} picture={pictures.found[p.name]} loading={pictures.pending.includes(p.name)} /></td><td><i className="dot" style={{ background: PLANT_COLORS[[...new Set(plants.map((x) => x.name.toLowerCase()))].indexOf(p.name.toLowerCase()) % PLANT_COLORS.length] }} />{p.name}<br /><small>{p.places.join(", ")}</small></td><td>{p.count}</td><td>{num(p.spread, 1)} m</td><td>{num(p.height, 1)} m</td></tr>
+            <tr key={`${p.name}${p.spread}`}><td><PlantPicture plant={p} picture={pictures.found[p.name]} loading={pictures.pending.includes(p.name)} /></td><td><i className="dot" style={{ background: PLANT_COLORS[[...new Set(plants.map((x) => x.name.toLowerCase()))].indexOf(p.name.toLowerCase()) % PLANT_COLORS.length] }} />{p.name}<br /><small>{p.places.join(", ")}{isApproximate(p) && <span title={say("W 3D ta roślina ma ogólny kształt swojego rodzaju.", "In 3D this plant has the general shape of its kind.")}>{say(" · wygląd przybliżony", " · approximate look")}</span>}</small></td><td>{p.count}</td><td>{num(p.spread, 1)} m</td><td>{num(p.height, 1)} m</td></tr>
           ))}</tbody></table>
         </section>
       )}
