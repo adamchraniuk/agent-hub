@@ -161,6 +161,13 @@ test("files are added with the button, by dropping and by pasting, and go withou
   await expect(page.getByRole("complementary", { name: "Rozmowy" }).getByRole("button", { name: /^faktura\.xml, zepsuta\.xml, obca\.xml/ }).first()).toBeVisible();
 });
 
+test("the largest file reaches its agent whole", async ({ page }) => {
+  await page.getByTestId("files").setInputFiles([{ name: "skan.pdf", mimeType: "application/pdf", buffer: Buffer.alloc(8_000_000, "made up ") }]);
+  await page.getByRole("button", { name: "Wyślij" }).click();
+  await expect(page.getByRole("list", { name: "Wysłane pliki" })).toContainText("skan.pdf");
+  expect((await stats(page)).files).toMatchObject([{ name: "skan.pdf", size: 8_000_000 }]);
+});
+
 test("a file that the agent refuses stays by the field with the reason, and the others go with the words", async ({ page }) => {
   const picked = page.getByRole("list", { name: "Pliki do wysłania" });
   await page.getByTestId("files").setInputFiles([file("awaria.pdf")]);

@@ -24,6 +24,17 @@ test("the browser's language counts first, then the choice of the person, on eve
   await expect(page.getByRole("heading", { name: "Przebiegi" })).toBeVisible();
 });
 
+test("the limits of files and the reason of a refusal are in English", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByText(/Files: PDF, JPG, JPEG, PNG, WEBP up to 8 MB, XML up to 1 MB/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add files" })).toBeVisible();
+  await page.getByTestId("files").setInputFiles([{ name: "invoice.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7") }, { name: "contract.docx", mimeType: "application/octet-stream", buffer: Buffer.from("x") }]);
+  const picked = page.getByRole("list", { name: "Files to send" }).getByRole("listitem");
+  await expect(picked.filter({ hasText: "contract.docx" }).locator("small")).toHaveText(/up to 8 MB/);
+  await expect(picked.locator("small")).toHaveCount(1);
+  await page.screenshot({ path: "test-results/files-english.png" });
+});
+
 test("the login speaks the same language, and a choice made there counts in the hub", async ({ page }) => {
   await page.context().clearCookies();
   await page.goto("/");
