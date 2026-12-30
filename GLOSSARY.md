@@ -36,6 +36,10 @@ _Avoid_: Provider, integration, channel
 Something about an **Invoice**, or about one that is missing, that a person has to look at. Code finds it, not the model.
 _Avoid_: Error, issue, alert, warning
 
+**Passage**:
+A line of an **Invoice**, or a few sentences of its document. Questions about contents are answered only from **Passages**.
+_Avoid_: Chunk, fragment, snippet
+
 **Month Report**:
 The state of one **Company** in one month: its **Invoices**, sums and open **Findings**. It is an **Artifact**.
 _Avoid_: Summary, statement, closing

@@ -6,20 +6,22 @@ Every request carries `Authorization: Bearer <token>` with the person for whom t
 
 ## `GET /api/agent`
 
-`{ protocol: 1, model: { ready, name, message }, skills, graph, example }`
+`{ protocol: 1, model: { ready, name, message }, skills, files, graph, example }`
 
 - `skills: true` says that the agent accepts skills. Without it the hub does not send them.
+- `files: { kinds: [{ extensions, maxBytes }], atOnce }` says that the agent takes files with a message, which kinds, how large each may be and how many at once. Without it the hub sends none. Now only the invoices take them.
 - The hub sends `accept-language: pl` or `en` with each request. Statuses, steps, labels of cards and errors come back in this language. The answer itself is in the language of the message.
 - The hub draws the graph, but the agent describes it, so a change in the agent needs no change in the hub. The format is `AgentGraph` from [agent-graph](../../../packages/agent-graph), and its texts are in English.
 
 ## `POST /api/agent/chat`
 
-The body is `{ text, last, selected, artifact, skills }`, the response is one answer.
+The body is `{ text, last, selected, artifact, skills, files }`, the response is one answer.
 
 - `last`: the data of the agent's last card in this conversation. The agent itself remembers no conversation.
 - `selected`: the build or layout chosen on the screen.
 - `artifact`: the key of the Artifact that `last` is. The field is missing when `last` is none, so an agent that never sends `data-artifact` never gets it.
 - `skills`: a list of `{ id, version, name, description, content }`. The field is missing when the agent has no skill.
+- `files`: a list of `{ id, name }`, the files of this message, see [below](#files-with-a-message). The field is missing when the message has none. With files `text` may be empty.
 
 Parts of the stream:
 
@@ -37,6 +39,24 @@ With each message the hub sends the header `x-hub-run`, the number of its task. 
 
 A hub from before 30 December 2026 refuses `data-artifact` and marks the answer as failed, so update the hub first or together with the agents.
 
+## Files with a message
+
+`POST /api/agent/files?name=` takes one file. The body is its bytes, as `application/octet-stream`. The answer is `{ id }`, any text up to 200 characters by which the agent finds the file again. A file that the agent refuses gives a status of 4xx with `{ error }`, which the person reads beside the name.
+
+1. The page of the hub shows the limits from `GET /api/files` and refuses what does not fit before anything is sent.
+2. When the person sends the message, the page sends each file to `POST /api/files?name=` of the hub, one after another. The hub chooses the agent by the extension and passes the bytes on as they come, with the token of the person. **It writes no file anywhere.** A file that the agent refuses stays beside the field, and the others go.
+3. The message has the names and the ids. Only they are saved with it, and the run has only the names.
+
+- **A message with files goes to the agent that has them**, without a question to the router, also when the person has chosen another agent. Another agent cannot take it over, and no test case is made from it.
+- **The agent keeps the files**, for the person in the token. An id of somebody else's file is for the agent like one that does not exist.
+- **Trying again sends the same ids**, so an agent must accept an id more than once. A file whose message was never sent stays with the agent.
+- **Stop ends the answer**, not the work on a file.
+- **The hub checks the host, the origin and the session before it reads the file.** `src/proxy.ts` leaves this one address to its route, because the proxy of Next.js would hold the whole body in memory first and cut it off at 10 MB. An agent behind such a proxy of its own has that limit, so it must not offer more.
+- **An agent has a minute to take a file.** After that the person reads that this agent does not answer.
+- **An agent from before this part** has no `files` in its description, so the hub says that nobody takes files now. **A hub from before it** ignores the field in the description, but leaves out `import` below, so the answer also says in words where to look.
+
+The invoices make of a file the same import as of one from their own screen. The answer waits up to three minutes and says which files are still being read.
+
 ## `GET /api/agent/artifact?kind=&key=`
 
 Only for an agent on whose screen a person can make a lasting result, now the month report and the message to a company, both of the invoices. The answer is `{ name, content }`: the result as the agent has it now for the person in the token, with the same `content` as its card in the chat, so the same result from both places is one version. A result that is not there, or is somebody else's, gives 404 with `{ error }`.
@@ -51,7 +71,7 @@ Both sides use `postMessage`, and each takes messages only from the other's orig
 |---|---|
 | `{ type: "ready" }` to the hub | the screen has loaded |
 | `{ type: "host", busy, version }` from the hub | the agent works; another `version` means that it has answered, so the screen loads its data again |
-| `showing: { key, view }` in the same message | what the screen should show, only for invoices: `view` has `company`, `month`, `state`, `invoice` and `message`. Another `key` shows it again |
+| `showing: { key, view }` in the same message | what the screen should show, only for invoices: `view` has `company`, `month`, `state`, `invoice`, `message` and `import`, an import that waits for a person to choose a company. A row of the card `data-invoices` may have such an `import` in place of `invoice`, and a click on it opens the choice. Another `key` shows it again |
 | `{ type: "open", parcel, variant }`, `{ type: "pick", parcel }` to the hub | only for plots: the chosen layout, or a plot picked on the map |
 | `{ type: "artifact", kind, key }` to the hub | the person saves a result made on the screen, or has edited or sent a message there; now only for invoices. The hub saves one after another. There is no content in it: the page sends the kind and the key to `POST /api/artifacts`, and the hub's server takes the rest from `GET /api/agent/artifact` as this person |
 

@@ -27,6 +27,10 @@ export async function askAgent<T>(url: string, agent: string, schema: z.ZodType<
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
     signal: init.signal,
   });
+  return answerOf(response, agent, schema);
+}
+
+export async function answerOf<T>(response: Response, agent: string, schema: z.ZodType<T>): Promise<T> {
   if (!response.ok) throw await problemFrom(response, agent);
   const parsed = schema.safeParse(await response.json().catch(() => null));
   if (!parsed.success) throw new AgentProblem(say(`Agent „${agent}” odpowiedział w nieznanym formacie. Mógł się zmienić od czasu, gdy powstał hub.`, `The agent “${agent}” answered in an unknown format. It may have changed since the hub was made.`));

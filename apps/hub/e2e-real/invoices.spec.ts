@@ -41,6 +41,22 @@ test("the real screen of invoices stands beside the chat, shows what the answer 
   await expect(waiting).toHaveCount(before);
 });
 
+test("a question about what stands in the documents is answered with the Invoice, which opens in the panel", async ({ page }) => {
+  await page.goto("/");
+  await send(page, "Co jest napisane o reklamacji pudełek?");
+  const card = page.getByRole("region", { name: "Wszystkie firmy" });
+  await expect(page.getByText(/^W dokumencie jest: „Reklamacje uszkodzonych pudełek/)).toBeVisible();
+  const screen = page.frameLocator("iframe");
+  await card.getByRole("button", { name: /^OZ\// }).click();
+  await expect(screen.getByRole("heading", { name: /^OZ\// })).toBeVisible();
+  await screen.getByRole("region", { name: "Treść dokumentu" }).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: "test-results/real-contents.png" });
+  await page.setViewportSize({ width: 390, height: 800 });
+  await card.scrollIntoViewIfNeeded();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: "test-results/real-contents-phone.png" });
+});
+
 test("on a phone the panel of invoices opens over the chat", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto("/");
@@ -170,4 +186,49 @@ test("the report in the chat says how many Invoices wait for a person, also thos
   await link.click();
   await expect(page.getByRole("region", { name: /^Wersja/ }).getByText(/^Czekają na uzupełnienie/)).toBeVisible();
   await look("real-waiting-artifact");
+});
+
+test("real PDFs in the chat: one is read and opens beside it, the other waits until a person makes a company of one side", async ({ page }) => {
+  const sample = (name: string) => new URL(`../../invoice-assistant/samples/${name}`, import.meta.url).pathname;
+  await page.goto("/");
+  await page.getByTestId("files").setInputFiles([sample("cost-bakery.pdf"), sample("new-company.pdf")]);
+  await page.getByRole("button", { name: "Wyślij" }).click();
+  await expect(page.getByRole("list", { name: "Wysłane pliki" }).getByRole("listitem")).toHaveText(["cost-bakery.pdf", "new-company.pdf"]);
+  const card = page.getByRole("region", { name: /^Kwarcowa Piekarnia/ });
+  await expect(card).toContainText("Wczytane pliki: 1 z 2");
+  const answer = page.getByRole("article", { name: "Faktury" });
+  await expect(answer).toContainText("new-company.pdf: faktura TD/2026/12/41 nie należy do żadnej firmy z Twojego biura. Sprzedawca: Tartak Stary Dąb, nabywca: Pracownia Cicha Sowa.");
+  const screen = page.frameLocator("iframe");
+  await expect(screen.getByRole("heading", { name: /^SK\// })).toBeVisible();
+  await expect(screen.getByRole("dialog")).toHaveCount(0);
+  await page.screenshot({ path: "test-results/real-files.png" });
+
+  await card.getByRole("button", { name: "new-company.pdf" }).click();
+  const dialog = screen.getByRole("dialog");
+  await expect(dialog).toContainText("Tartak Stary Dąb");
+  await page.screenshot({ path: "test-results/real-files-company.png" });
+  await dialog.getByRole("radio", { name: /Pracownia Cicha Sowa/ }).check();
+  await dialog.getByLabel("NIP", { exact: true }).fill("0051203316");
+  await dialog.getByRole("button", { name: /^Dodaj firmę/ }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(screen.getByRole("heading", { name: "TD/2026/12/41" })).toBeVisible();
+  await page.screenshot({ path: "test-results/real-files-added.png" });
+  await page.reload();
+  await expect(card).toContainText("Wczytane pliki: 1 z 2");
+
+  await page.getByTestId("files").setInputFiles([sample("cost-bakery.pdf"), sample("new-company.pdf")]);
+  await send(page, "Ile to razem?");
+  const again = page.getByRole("article", { name: "Faktury" }).last();
+  await expect(again).toContainText("cost-bakery.pdf: ta faktura już jest w biurze, nic nie dodałem.");
+  await expect(again).toContainText("Tylko faktury z wysłanych plików");
+  await expect(again).toContainText("4920,00 zł brutto");
+  await expect(again.getByRole("region", { name: "Faktury z wysłanych plików" })).toBeVisible();
+  await page.screenshot({ path: "test-results/real-files-question.png" });
+  await page.setViewportSize({ width: 390, height: 800 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: "test-results/real-files-phone.png" });
+  await page.goto("/graphs?agent=invoices");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.getByText("/api/agent/files")).toBeVisible();
+  await page.screenshot({ path: "test-results/real-files-graph.png", fullPage: true });
 });

@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { afterEach, expect, test } from "bun:test";
 import { MockLanguageModelV4 } from "ai/test";
 import type { Identity } from "auth-client";
 import { modelCartridgeHint } from "../agent/agent.ts";
@@ -12,10 +12,18 @@ import { callsTool, type Chunks, says } from "../scenarios/scriptedModel.ts";
 import { openApp, scripted } from "../testing/app.ts";
 
 const soon = () => Bun.sleep(40);
+const until = async (done: () => boolean) => {
+  for (const end = Date.now() + 10_000; !done() && Date.now() < end; ) await Bun.sleep(5);
+};
+
+// The places belong to the whole process, so a test that fails would keep them from the next ones.
+const opened: (() => void)[] = [];
+afterEach(() => { for (const open of opened.splice(0)) open(); });
 
 /** Answers after `open`. */
 async function openHeldChat(loginMs = 0) {
   const held = Promise.withResolvers<void>();
+  opened.push(held.resolve);
   const seen = { started: 0, running: 0, most: 0 };
   const model = new MockLanguageModelV4({
     doStream: async ({ abortSignal, toolChoice }) => {
@@ -58,7 +66,7 @@ async function openHeldChat(loginMs = 0) {
 test("customers above the limit wait for the model and all get an answer", async () => {
   const { seen, open, ask } = await openHeldChat();
   const answers = Array.from({ length: LIMITS.calls + 2 }, (_, i) => ask(`p${i}`));
-  await soon();
+  await until(() => seen.started >= LIMITS.calls);
   expect(seen.started).toBe(LIMITS.calls);
   open();
   for (const { status, text } of await Promise.all(answers)) {
@@ -70,9 +78,9 @@ test("customers above the limit wait for the model and all get an answer", async
 });
 
 test("one person has only so many answers in work, and each finished one makes room", async () => {
-  const { open, ask } = await openHeldChat();
+  const { seen, open, ask } = await openHeldChat();
   const answers = Array.from({ length: LIMITS.perPerson }, () => ask("ola"));
-  await soon();
+  await until(() => seen.started === LIMITS.perPerson);
   const refused = await ask("ola");
   expect([refused.status, JSON.parse(refused.text)]).toEqual([429, { error: "Asystent pisze już dla Ciebie odpowiedź. Poczekaj, aż skończy." }]);
   open();
@@ -84,16 +92,16 @@ test("a customer who leaves gives the place back, also while waiting", async () 
   const { seen, open, ask } = await openHeldChat();
   const [running, waiting] = [new AbortController(), new AbortController()];
   const gone = Array.from({ length: LIMITS.calls }, (_, i) => ask(`p${i}`, running.signal).catch(() => "left"));
-  await soon();
+  await until(() => seen.started === LIMITS.calls);
   gone.push(...Array.from({ length: LIMITS.perPerson }, () => ask("waiting", waiting.signal).catch(() => "left")));
   await soon();
   waiting.abort();
   await soon();
   running.abort();
   await Promise.all(gone);
-  await soon();
+  await until(() => seen.running === 0);
   const again = ask("waiting");
-  await soon();
+  await until(() => seen.started > LIMITS.calls);
   expect(seen).toMatchObject({ started: LIMITS.calls + 1, running: 1 });
   open();
   expect((await again).status).toBe(200);
@@ -122,6 +130,7 @@ test("a request that is refused for its content leaves no place taken", async ()
 
 test("the judge and the cartridge hint wait too, and their time starts after the wait", async () => {
   const held = Promise.withResolvers<void>();
+  opened.push(held.resolve);
   const busy = Array.from({ length: LIMITS.calls }, () => places.run(() => held.promise));
   const verdict = jsonModel({ reasoning: "x", supporting_turns: [], verdict: "kept", verdict_probability: 0.9 });
   const codes = jsonModel({ codes: ["TN-2420"] });

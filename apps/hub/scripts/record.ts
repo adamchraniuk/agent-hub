@@ -8,8 +8,8 @@ import { config } from "../src/lib/config";
 type Chunk = { type: string; data?: unknown };
 const signedIn = { cookie: process.env.RECORD_COOKIE ?? "" };
 const json = async (url: string) => (await fetch(url, { headers: signedIn })).json();
-async function ask(base: string, text: string, last: unknown = null, selected?: unknown): Promise<Chunk[]> {
-  const response = await fetch(`${base}/api/agent/chat`, { method: "POST", headers: { ...signedIn, "Content-Type": "application/json" }, body: JSON.stringify({ text, last, selected }) });
+async function ask(base: string, text: string, last: unknown = null, selected?: unknown, files?: object[]): Promise<Chunk[]> {
+  const response = await fetch(`${base}/api/agent/chat`, { method: "POST", headers: { ...signedIn, "Content-Type": "application/json" }, body: JSON.stringify({ text, last, selected, files }) });
   if (!response.ok) throw new Error(`${base}: ${response.status} ${await response.text()}`);
   return (await response.text()).split("\n\n").filter((line) => line.startsWith("data: {")).map((line) => JSON.parse(line.slice(6)));
 }
@@ -40,4 +40,9 @@ await save("writing", { about: await json(`${writing}/api/agent`), translate: aw
 
 const invoices = config.invoices();
 const findings = await ask(invoices, "Czego brakuje w Kwarcowej Piekarni w zeszłym miesiącu?");
-await save("invoices", { about: await json(`${invoices}/api/agent`), findings, sums: await ask(invoices, "Jakie koszty według kategorii?", card(findings, "data-invoices")), report: await ask(invoices, "Przygotuj raport Kwarcowej Piekarni za zeszły miesiąc"), message: await ask(invoices, "Napisz do Kwarcowej Piekarni wiadomość o uwagach z zeszłego miesiąca") });
+const sample = await Bun.file(new URL("../../invoice-assistant/samples/cost-bakery.xml", import.meta.url)).text();
+const files = await Promise.all(Object.entries({ "faktura.xml": sample, "zepsuta.xml": "<Faktura>", "obca.xml": sample.replace("OR/2026/12/308", "OR/9").replace("Kwarcowa Piekarnia", "Pracownia Cicha Sowa").replace("0048757499", "0051203316") }).map(async ([name, body]) => {
+  const { id } = (await (await fetch(`${invoices}/api/agent/files?name=${name}`, { method: "POST", headers: { ...signedIn, "Content-Type": "application/octet-stream" }, body })).json()) as { id: string };
+  return { id, name };
+}));
+await save("invoices", { about: await json(`${invoices}/api/agent`), findings, sums: await ask(invoices, "Jakie koszty według kategorii?", card(findings, "data-invoices")), report: await ask(invoices, "Przygotuj raport Kwarcowej Piekarni za zeszły miesiąc"), message: await ask(invoices, "Napisz do Kwarcowej Piekarni wiadomość o uwagach z zeszłego miesiąca"), files: await ask(invoices, "", null, undefined, files) });

@@ -7,13 +7,14 @@ import { configureApp } from "../core/configureApp.ts";
 import { readSettings } from "../core/settings.ts";
 import { MODEL, SETTINGS } from "../core/tokens.ts";
 import { fakeModel } from "./fakeModel.ts";
-import { answerOf, paper } from "./papers.ts";
+import { answerOf, paper, strangers } from "./papers.ts";
 
 /** Answers questions, and reads a text right, but for one digit of VAT. From a picture it does not get everything. */
 const model = (async (request) => {
   const { prompt, images, schema } = request;
   if (prompt.includes("<message>")) return fakeModel(request);
   if (prompt.includes("LIMIT")) throw new ProviderFailure("The limit is used up");
+  if (prompt.includes(strangers.seller.name)) return { value: schema.parse({ ...answerOf(strangers), buyer: { ...strangers.buyer, taxId: "0051203361" } }), usage: { input: 0, output: 0 } };
   const said = answerOf({ ...paper, number: /nr (\S+)/.exec(prompt)?.[1] ?? paper.number });
   if (prompt.includes("UNDATED")) return { value: schema.parse({ ...said, issuedOn: null }), usage: { input: 0, output: 0 } };
   return { value: schema.parse(images?.length ? { ...said, number: null, gross: null, soldOn: null, dueOn: "unreadable", lines: [{ ...said.lines[0], quantity: null }] } : { ...said, vat: "480.00" }), usage: { input: 0, output: 0 } };

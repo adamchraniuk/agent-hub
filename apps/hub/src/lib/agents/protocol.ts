@@ -5,12 +5,13 @@ import { z } from "zod";
 import type { AgentGraph } from "agent-graph";
 import type { Acting, AgentAdapter, AgentId, HubWriter, RunStep, TurnContext } from "../contract";
 import { agentNames, ARTIFACT_KINDS } from "../contract";
-import { AgentProblem, askAgent, problemFrom, reach } from "../http";
+import { AgentProblem, answerOf, askAgent, problemFrom, reach } from "../http";
 import { lastCard } from "../stream/thread";
 import { writeStatus } from "../stream/write";
 
 const STATUS_MS = 3000;
 const RESULT_MS = 15_000;
+const UPLOAD_MS = 60_000;
 const text = z.string();
 const step = z.object({ title: text, detail: text.optional(), path: z.array(text), ms: z.number().nullish(), tone: z.enum(["ok", "error", "denied"]).optional() });
 
@@ -18,7 +19,7 @@ const both = <T extends z.ZodType>(value: T) => z.object({ pl: value, en: value 
 const direction = z.enum(["sales", "cost"]);
 const grosze = z.number().int();
 const sums = { net: grosze, vat: grosze, gross: grosze };
-const invoicesView = z.object({ company: text.optional(), month: text.optional(), state: text.optional(), invoice: text.optional(), message: text.optional() });
+const invoicesView = z.object({ company: text.optional(), month: text.optional(), state: text.optional(), invoice: text.optional(), message: text.optional(), import: text.optional() });
 const saidFindings = z.array(z.object({ said: both(z.object({ title: text, tag: text, detail: text, amount: text })), invoice: text.optional() }));
 
 /** What each kind of card must hold. The rest of a card's data is the agent's own and goes back to it unread. */
@@ -32,7 +33,7 @@ const CARDS = {
   text: z.looseObject({ title: text, result: text, changes: z.array(z.object({ before: text, after: text, reason: text, blocked: text })), notes: text, warnings: z.array(text) }),
   invoices: z.looseObject({
     title: text, label: text, attention: z.boolean(), more: text,
-    rows: z.array(z.object({ title: text, detail: text, amount: text, tag: text.optional(), invoice: text.optional() })),
+    rows: z.array(z.object({ title: text, detail: text, amount: text, tag: text.optional(), invoice: text.optional(), import: text.optional() })),
     basis: z.array(z.object({ invoice: text, number: text, partner: text, amount: text })),
     view: invoicesView,
   }),
@@ -48,6 +49,7 @@ const CARDS = {
   choices: z.array(z.object({ label: text, send: text })),
 };
 type Card = keyof typeof CARDS;
+const takenFiles = z.object({ kinds: z.array(z.object({ extensions: z.array(text.regex(/^\.[a-z0-9]+$/)).min(1), maxBytes: z.number().int().positive() })).min(1), atOnce: z.number().int().min(1) });
 const artifactTitle = text.trim().min(1).max(200);
 const artifact = z.object({ kind: z.enum(ARTIFACT_KINDS), key: text.min(1).max(200).optional(), name: artifactTitle });
 
@@ -61,6 +63,7 @@ const about = z.object({
   protocol: z.literal(1),
   model: z.object({ ready: z.boolean(), name: text, message: text }),
   skills: z.boolean().optional(),
+  files: takenFiles.optional(),
   graph,
   example: z.object({ date: text, steps: z.array(step) }).nullable(),
 });
@@ -105,31 +108,43 @@ async function passOn(body: ReadableStream<Uint8Array>, name: string, writer: Hu
   return failed;
 }
 
-interface Local extends Omit<AgentAdapter, "status" | "run" | "result"> {
+interface Local extends Omit<AgentAdapter, "status" | "run" | "result" | "takeFile"> {
   id: Exclude<AgentId, "northdesk">;
   selected?: (context: TurnContext) => string | number | undefined;
 }
 
-/** An agent that speaks the common protocol: `GET /api/agent`, `POST /api/agent/chat` and, for results made in its panel, `GET /api/agent/artifact`. */
+/** Says by name that the agent does not answer when its time is up. Work that somebody else stopped ends as it was stopped. */
+async function inTime<Found>(agent: string, ms: number, work: (signal: AbortSignal) => Promise<Found>, stop?: AbortSignal): Promise<Found> {
+  const limit = AbortSignal.timeout(ms);
+  return work(stop ? AbortSignal.any([stop, limit]) : limit).catch((cause: unknown) => {
+    throw limit.aborted && !stop?.aborted ? new AgentProblem(say(`Agent „${agent}” nie odpowiada. Spróbuj ponownie.`, `The agent “${agent}” does not answer. Try again.`), { cause }) : cause;
+  });
+}
+
+/** An agent that speaks the common protocol: `GET /api/agent`, `POST /api/agent/chat` and, when it needs them, `GET /api/agent/artifact` and `POST /api/agent/files`. */
 export function localAgent({ selected, ...own }: Local): AgentAdapter {
   const agent: AgentAdapter = {
     ...own,
     async status(who) {
-      const { model, skills } = await aboutAgent(agent, who, AbortSignal.timeout(STATUS_MS));
-      return { up: true, modelReady: model.ready, skills, model: model.name, message: model.message || undefined };
+      const { model, skills, files } = await aboutAgent(agent, who, AbortSignal.timeout(STATUS_MS));
+      return { up: true, modelReady: model.ready, skills, files, model: model.name, message: model.message || undefined };
     },
     async result(kind, key, who) {
       const name = agentNames(say)[own.id];
-      const signal = AbortSignal.timeout(RESULT_MS);
-      return askAgent(`${own.url()}/api/agent/artifact?${new URLSearchParams({ kind, key })}`, name, z.object({ name: artifactTitle, content: CARDS[kind] }), { headers: who.headers, signal }).catch((cause: unknown) => {
-        throw signal.aborted ? new AgentProblem(say(`Agent „${name}” nie odpowiada. Spróbuj ponownie.`, `The agent “${name}” does not answer. Try again.`), { cause }) : cause;
-      });
+      return inTime(name, RESULT_MS, (signal) => askAgent(`${own.url()}/api/agent/artifact?${new URLSearchParams({ kind, key })}`, name, z.object({ name: artifactTitle, content: CARDS[kind] }), { headers: who.headers, signal }));
     },
-    async run({ runId, thread, text, context, skills, who, writer, step, signal }) {
+    async takeFile(name, content, who, stop) {
+      const agentName = agentNames(say)[own.id];
+      return inTime(agentName, UPLOAD_MS, async (signal) => {
+        const response = await reach(`${own.url()}/api/agent/files?${new URLSearchParams({ name })}`, agentName, { method: "POST", headers: { ...who.headers, "Content-Type": "application/octet-stream" }, body: content, duplex: "half", signal } as RequestInit);
+        return (await answerOf(response, agentName, z.object({ id: text.min(1).max(200) }))).id;
+      }, stop);
+    },
+    async run({ runId, thread, text, files, context, skills, who, writer, step, signal }) {
       const name = agentNames(say)[own.id];
       const last = lastCard(thread, own.id);
       const response = await reach(`${own.url()}/api/agent/chat`, name, {
-        method: "POST", headers: { ...who.headers, [RUN_HEADER]: runId, "Content-Type": "application/json" }, body: JSON.stringify({ text, last: last?.data ?? null, selected: selected?.(context), artifact: last?.artifact?.key, ...(skills.length && { skills }) }), signal,
+        method: "POST", headers: { ...who.headers, [RUN_HEADER]: runId, "Content-Type": "application/json" }, body: JSON.stringify({ text, last: last?.data ?? null, selected: selected?.(context), artifact: last?.artifact?.key, ...(skills.length && { skills }), ...(files.length && { files: files.map(({ id, name }) => ({ id, name })) }) }), signal,
       });
       if (response.status === 404) throw new AgentProblem(say(`Agent „${name}” działa w starej wersji, bez czatu dla huba. Zaktualizuj go i uruchom ponownie.`, `The agent “${name}” runs in an old version, without a chat for the hub. Update it and start it again.`));
       if (!response.ok || !response.body) throw await problemFrom(response, name);

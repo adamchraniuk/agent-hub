@@ -4,6 +4,7 @@ import { say } from "language";
 import { type Company, type Correction, type Decided, type Direction, type Finding, type Invoice, type InvoiceList, type InvoiceState, type InvoiceSummary, type Line, type OutOfScope, STOPS_APPROVAL } from "../../../shared/types.ts";
 import { polishDay } from "../core/polishDay.ts";
 import { type Clock, CLOCK, DATABASE } from "../core/tokens.ts";
+import { saveLinePassages } from "../contents/passages.ts";
 import { pictureOf } from "../documents/pages.ts";
 import { FindingsService } from "../findings/findings.service.ts";
 import { OfficeService } from "../office/office.service.ts";
@@ -67,7 +68,8 @@ export class InvoicesService {
     await this.offices.ensure(owner);
     return this.db.together(async (on) => {
       const invoice = await on.one<Kept<Invoice>>(
-        `SELECT ${SUMMARY}, sold_on::text AS "soldOn", seller, buyer, (SELECT name FROM imports WHERE imports.id = import_id) AS original, COALESCE((SELECT pages FROM imports WHERE imports.id = import_id), 0) AS pages FROM invoices WHERE owner = $1 AND id::text = $2`,
+        `SELECT ${SUMMARY}, sold_on::text AS "soldOn", seller, buyer, (SELECT name FROM imports WHERE imports.id = import_id) AS original, COALESCE((SELECT pages FROM imports WHERE imports.id = import_id), 0) AS pages,
+           ARRAY(SELECT text FROM passages WHERE invoice_id = invoices.id AND kind = 'text' ORDER BY position) AS texts FROM invoices WHERE owner = $1 AND id::text = $2`,
         [owner, id],
       );
       if (!invoice) throw unknown();
@@ -123,6 +125,7 @@ export class InvoicesService {
         );
         await on.run("DELETE FROM invoice_lines WHERE invoice_id = $1", [copy.id]);
         await saveLines(on, [{ id: copy.id, lines: values.lines }]);
+        await saveLinePassages(on, { id: copy.id, lines: values.lines, unsure: [] });
       }
     }, { lock: owner });
     return this.one(owner, id);

@@ -6,6 +6,8 @@ import { shifted } from "../findings/find.ts";
 import { aboutOf, findingRow, openOf, readCopy } from "../findings/findingRow.ts";
 import { isCounted, isWaiting, sumsOf } from "../invoices/sums.ts";
 import { canBeNamed, type Matters } from "../messages/letter.ts";
+import { choose, type Found } from "./contents.ts";
+import type { Passage } from "../contents/contents.service.ts";
 import type { Question, Wanted } from "./question.ts";
 import type { Sheet } from "./sheet.ts";
 import { dayOf, isAmountUnread, isUnread, mayBeFrom, mayMatch, monthOf, notRead, numberOf, partnerOf, waitsFor } from "../invoices/unread.ts";
@@ -16,6 +18,10 @@ export interface Books {
   invoices: InvoiceSummary[];
   findings: Finding[];
   open: (id: string) => Promise<Invoice>;
+  /** Places in the contents of these Invoices, the best first. */
+  search: (invoiceIds: string[], things: string[][]) => Promise<Passage[]>;
+  /** All that stands in these Invoices, in its order. */
+  everything: (invoiceIds: string[]) => Promise<Passage[]>;
   /** Null when the month has nothing to report. */
   report: (companyId: string, month: string) => Promise<Made<MonthReport> | null>;
   /** The message to a Company, or to any, that waits for a person to send it. */
@@ -34,14 +40,16 @@ export interface Answer {
   made?: Made;
   /** A letter to write about these matters. It becomes the card of the answer, and `tell` speaks about it. */
   letter?: Matters;
+  /** Places in the documents. The model answers from them, and `tell` is what is said when it finds no answer there. */
+  found?: Found;
   /** The words of the code are the answer, and no model writes another one. */
-  fixed?: true;
+  fixed?: true | undefined;
 }
 type Answering = (question: Question, books: Books) => Answer | Promise<Answer>;
 
 const MAX_ROWS = 12;
 const MAX_NAMED = 12;
-const formats = () => formatsIn(localeOf(spoken()));
+export const formats = () => formatsIn(localeOf(spoken()));
 const same = (text: string) => text.normalize("NFKD").replace(/[^\p{L}\p{N}]/gu, "").toLowerCase();
 const companyOf = ({ company }: Question, { office }: Books): Company | undefined => office.companies.find(({ name }) => name === company);
 
@@ -51,8 +59,8 @@ interface Scope {
 }
 const scopeOf = (question: Question, books: Books): Scope => ({ company: companyOf(question, books), month: question.month });
 const isIn = ({ company, month }: Scope) => (one: { companyId: string }, of: string | null) => (!company || one.companyId === company.id) && (!month || of === month);
-const titleOf = ({ company, month }: Scope) => [company?.name ?? say("Wszystkie firmy", "All companies"), month && formats().month(month)].filter(Boolean).join(" · ");
-const viewOf = ({ company, month }: Scope): View => ({ ...(company && { company: company.id }), ...(month && { month }) });
+export const titleOf = ({ company, month }: Scope) => [company?.name ?? say("Wszystkie firmy", "All companies"), month && formats().month(month)].filter(Boolean).join(" · ");
+export const viewOf = ({ company, month }: Scope): View => ({ ...(company && { company: company.id }), ...(month && { month }) });
 const told = (sheet: Sheet, { company, month }: Scope) => `${company ? sheet.name(company.name) : say("Wszystkie firmy", "All companies")}, ${month ? sheet.month(month) : say("wszystkie miesiące", "all months")}`;
 const nameOf = (books: Books, id: string) => books.office.companies.find((one) => one.id === id)?.name ?? "";
 const heading = (direction: Direction) => (direction === "sales" ? say("Sprzedaż", "Sales") : say("Koszty", "Costs"));
@@ -67,7 +75,7 @@ const waitingIn = ({ company, month }: Scope, { partner, direction, category }: 
     && mayMatch(one, "issuedOn", !month || monthOf(one) === month) && mayBeFrom(one, partner) && mayMatch(one, "lines", !category || one.category === category));
 
 
-function findingLine(sheet: Sheet, one: Finding, books: Books): string {
+export function findingLine(sheet: Sheet, one: Finding, books: Books): string {
   const about = aboutOf(books.invoices, one);
   const name = (text: string) => sheet.name(text);
   const from = partnerOf(about, name);
@@ -177,6 +185,19 @@ function soldLine(sheet: Sheet, one: Invoice): string {
   return one.soldOn ? `${say("data sprzedaży", "date of sale")} ${sheet.day(one.soldOn)}` : say("daty sprzedaży nie podano, przyjęto datę wystawienia", "no date of sale is given, so the date of issue is taken");
 }
 
+/** One Invoice in one line. `full` is the same one when all of it was read. */
+export function invoiceLine(sheet: Sheet, one: InvoiceSummary, full?: Invoice | null): string {
+  return `**${numberOf(one, (text) => sheet.name(text))}**, ${directionName(say)[one.direction]}, ${partnerOf(one, (text) => sheet.name(text))}, ${isUnread(one, "issuedOn") ? "" : `${say("z dnia", "of")} `}${dayOf(one, (iso) => sheet.day(iso))}: ${isUnread(one, "currency") ? notRead("currency") : amountsOf(sheet, one)}. ${[
+    `${say("Stan", "State")}: ${stateName(say)[one.state]}`, `${say("źródło", "source")}: ${sourceName(say)[one.source]}`,
+    one.direction === "cost" && (one.paidOn ? `${say("zapłacona", "paid on")} ${sheet.day(one.paidOn)}` : say("nie jest oznaczona jako zapłacona", "is not marked as paid")),
+    isUnread(one, "dueOn") ? notRead("dueOn") : one.dueOn ? `${say("termin", "due")} ${sheet.day(one.dueOn)}` : say("terminu płatności nie podano", "no payment date is given"),
+    full && soldLine(sheet, full),
+    waitsFor(one),
+    one.outOfScope.length > 0 && `${say("poza zakresem", "out of scope")}: ${one.outOfScope.map((why) => outOfScopeName(say)[why]).join(", ")}`,
+    one.attention.length > 0 && `${say("do wyjaśnienia", "to look into")}: ${one.attention.map((kind) => findingName(say)[kind]).join(", ")}`,
+      ].filter(Boolean).join(", ")}.`;
+}
+
 const invoices: Answering = async (question, books) => {
   const { number, partner, direction, category, state } = question;
   const wanted = number && same(number);
@@ -192,15 +213,7 @@ const invoices: Answering = async (question, books) => {
     tell: (sheet) => [
       `${told(sheet, at)}. ${say("Znalezione faktury", "Invoices found")}: ${sheet.count(all.length)}.`,
       wanted && !all.length && say("W biurze nie ma faktury o takim numerze.", "The office has no invoice with this number."),
-      ...shown.map((one) => `- **${numberOf(one, (text) => sheet.name(text))}**, ${directionName(say)[one.direction]}, ${partnerOf(one, (text) => sheet.name(text))}, ${isUnread(one, "issuedOn") ? "" : `${say("z dnia", "of")} `}${dayOf(one, (iso) => sheet.day(iso))}: ${isUnread(one, "currency") ? notRead("currency") : amountsOf(sheet, one)}. ${[
-        `${say("Stan", "State")}: ${stateName(say)[one.state]}`, `${say("źródło", "source")}: ${sourceName(say)[one.source]}`,
-        one.direction === "cost" && (one.paidOn ? `${say("zapłacona", "paid on")} ${sheet.day(one.paidOn)}` : say("nie jest oznaczona jako zapłacona", "is not marked as paid")),
-        isUnread(one, "dueOn") ? notRead("dueOn") : one.dueOn ? `${say("termin", "due")} ${sheet.day(one.dueOn)}` : say("terminu płatności nie podano", "no payment date is given"),
-        only && soldLine(sheet, only),
-        waitsFor(one),
-        one.outOfScope.length > 0 && `${say("poza zakresem", "out of scope")}: ${one.outOfScope.map((why) => outOfScopeName(say)[why]).join(", ")}`,
-        one.attention.length > 0 && `${say("do wyjaśnienia", "to look into")}: ${one.attention.map((kind) => findingName(say)[kind]).join(", ")}`,
-      ].filter(Boolean).join(", ")}.`),
+      ...shown.map((one) => `- ${invoiceLine(sheet, one, only)}`),
       ...(only && !isUnread(only, "lines", "currency") ? only.lines.slice(0, MAX_ROWS).map((line) => `- ${say("pozycja", "line")}: ${sheet.name(line.name)}, ${sheet.money(line.net)} ${say("netto", "net")}, ${sheet.money(line.gross)} ${say("brutto", "gross")}`) : []),
       ...(only ? openOf(books.invoices, only.findings).map((one) => `- **${findingName(say)[one.kind]}**: ${findingLine(sheet, one, books)}`) : []),
       all.length > shown.length && `${say("Pozostałe są w panelu", "The others are in the panel")}: ${sheet.count(all.length - shown.length)}.`,
@@ -212,6 +225,25 @@ const invoices: Answering = async (question, books) => {
       basis: [], more: moreOf(all.length - shown.length, waiting), view: { ...viewOf(at), ...(state && { state }), ...(only && { invoice: only.id }) },
     }),
   };
+};
+
+const contents: Answering = async (question, books) => {
+  const { partner, direction, state } = question;
+  const isNumber = (word: string) => /\d/.test(word) && word.length > 3 && books.invoices.some((one) => same(one.number) === same(word));
+  const number = question.number ?? question.search?.flat().find(isNumber);
+  const wanted = number && same(number);
+  const things = (question.search ?? []).filter((forms) => !forms.some(isNumber));
+  const scope: Scope = wanted ? { month: null } : scopeOf(question, books);
+  const all = books.invoices.filter((one) => one.state !== "rejected" && (!scope.company || one.companyId === scope.company.id) && mayMatch(one, "issuedOn", !scope.month || monthOf(one) === scope.month)
+    && (!wanted || same(one.number) === wanted) && mayBeFrom(one, partner) && (!direction || one.direction === direction) && (!state || one.state === state));
+  const ids = all.map(({ id }) => id);
+  const passages = wanted && !things.length ? await books.everything(ids) : await books.search(ids, things);
+  const nothing: Answer = {
+    fixed: true,
+    tell: (sheet) => `${told(sheet, scope)}. ${say("Nie znalazłem tego w treści faktur. Odrzuconych nie przeszukuję.", "I did not find this in the contents of the invoices. I do not search the rejected ones.")}`,
+    card: () => ({ title: titleOf(scope), label: say("Nic nie znaleziono", "Nothing found"), attention: false, rows: [], basis: [], more: "", view: viewOf(scope) }),
+  };
+  return passages.length ? { ...nothing, fixed: undefined, found: { ...choose(passages, all), title: titleOf(scope), view: viewOf(scope) } } : nothing;
 };
 
 const report: Answering = async (question, books) => {
@@ -283,9 +315,9 @@ const decision: Answering = async (question, books) => ({
 
 /** An answer for each thing that a person may want. A new ability is a new entry. */
 export const ANSWERS: Record<Wanted, Answering> = {
-  findings, sums, invoices, report, message, send, decision,
+  findings, sums, invoices, contents, report, message, send, decision,
   tax: () => ({ fixed: true, tell: () => say("Nie doradzam w sprawach podatków. Taką decyzję podejmuje księgowy albo doradca podatkowy. Mogę za to pokazać kwoty, brakujące faktury i to, co wymaga wyjaśnienia.", "I give no tax advice. An accountant or a tax adviser decides about that. What I can show are the amounts, the missing invoices and what has to be looked into.") }),
-  other: () => ({ fixed: true, tell: () => say("Odpowiadam na pytania o faktury firm z Twojego biura: czego brakuje, co wymaga wyjaśnienia, jakie są koszty i sprzedaż według kategorii, dostawcy albo miesiąca. Przygotuję też raport miesiąca i szkic wiadomości do firmy. Napisz na przykład: „Czego brakuje w Kwarcowej Piekarni w zeszłym miesiącu?”", "I answer questions about the invoices of the companies in your office: what is missing, what has to be looked into, and the costs and sales by category, supplier or month. I also prepare a report of a month and a draft of a message to a company. For example: “What is missing for Kwarcowa Piekarnia last month?”") }),
+  other: () => ({ fixed: true, tell: () => say("Odpowiadam na pytania o faktury firm z Twojego biura: czego brakuje, co wymaga wyjaśnienia, jakie są koszty i sprzedaż według kategorii, dostawcy albo miesiąca, i co jest napisane w dokumentach. Przygotuję też raport miesiąca i szkic wiadomości do firmy. Napisz na przykład: „Czego brakuje w Kwarcowej Piekarni w zeszłym miesiącu?”", "I answer questions about the invoices of the companies in your office: what is missing, what has to be looked into, the costs and sales by category, supplier or month, and what the documents say. I also prepare a report of a month and a draft of a message to a company. For example: “What is missing for Kwarcowa Piekarnia last month?”") }),
 };
 
 export const unknownCompany = ({ office }: Books): Answer => ({

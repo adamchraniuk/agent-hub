@@ -20,6 +20,7 @@ export const hubGraph: AgentGraph = define({
     { id: "pages", label: "Monitoring", sub: "load · runs · evals", kind: "ui", x: X[0], y: 500, what: "The pages where you watch the load, the times, the tokens and the costs, and rate the agents.", code: ["src/app/monitoring/page.tsx", "src/app/runs/page.tsx", "src/app/evals/page.tsx", "src/components/GraphsPage.tsx"] },
     { id: "chatRoute", label: "POST /api/chat", sub: "task and live view", kind: "route", x: X[1], y: 200, what: "Checks who writes and whose conversation it is, saves the task and puts it in the queue. A stream beside it shows the page the whole conversation live.", code: ["src/app/api/chat/route.ts", "src/lib/queue/tasks.ts", "src/lib/queue/watch.ts"] },
     { id: "auth", label: "Login", sub: "auth · 3050", kind: "route", x: X[1], y: 80, what: "A separate service with the accounts. The hub checks its signed token for each session, and the worker gets from it a token of the person it works for.", code: ["src/lib/access.ts", "src/proxy.ts"] },
+    { id: "filesRoute", label: "/api/files", sub: "passed on, not kept", kind: "route", x: X[1], y: 412, what: "Says which files the agents take, and passes a file of a message on to its agent while it comes in. The hub keeps only its name and the number that the agent gave it.", code: ["src/app/api/files/route.ts", "src/lib/passFile.ts"] },
     { id: "queue", label: "Redis", sub: "queue · progress", kind: "storage", x: X[2], y: 200, what: "Keeps the tasks in a BullMQ queue, and everything an agent has written so far, so a page can come back in the middle of an answer.", code: ["src/lib/queue/redis.ts", "src/lib/queue/log.ts"] },
     { id: "worker", label: "Worker", sub: "up to 2 tasks at once", kind: "agent", x: X[3], y: 72, what: "Does the tasks from the queue, also after the page is closed, and takes each one only once. Choosing an agent and the hub's own answers have a separate queue, so the hub answers also when the agents are busy.", code: ["src/worker.ts", "src/lib/queue/work.ts", "src/lib/turn.ts"] },
     { id: "views", label: "/api/runs · evals", sub: "/api/graphs", kind: "route", x: X[1], y: 500, what: "Runs, marks, costs and numbers for the monitoring from the database, the places in use from the queue, graphs and eval results from the agents.", code: ["src/app/api/evals/route.ts", "src/app/api/monitoring/route.ts", "src/lib/store/monitoring.ts"] },
@@ -33,7 +34,7 @@ export const hubGraph: AgentGraph = define({
     { id: "pc-builder", label: "Computers", sub: "pc-builder · 3030", kind: "tool", x: X[5], y: 190, what: "Chooses parts, and code checks that they fit together." },
     { id: "parcel", label: "Plots", sub: "parcel-analysis · 3020", kind: "tool", x: X[5], y: 300, what: "Analyses a plot and lays out buildings or a garden on it." },
     { id: "writing", label: "Translation", sub: "writing-assistant · 3010", kind: "tool", x: X[5], y: 420, what: "Translates and corrects texts. It also works as a browser extension." },
-    { id: "invoices", label: "Invoices", sub: "invoice-assistant · 3060", kind: "tool", x: X[5], y: 540, what: "Answers questions about the invoices of the companies of an accounting office, prepares month reports and drafts messages to the companies. A person approves invoices and sends messages on its screen." },
+    { id: "invoices", label: "Invoices", sub: "invoice-assistant · 3060", kind: "tool", x: X[5], y: 540, what: "Answers questions about the invoices of the companies of an accounting office and about what stands in them, prepares month reports and drafts messages to the companies. A person approves invoices and sends messages on its screen." },
   ],
   edges: [
     ["user", "chat", "message"], ["chat", "chatRoute", "message, live view"], ["chatRoute", "auth", "who writes"], ["chatRoute", "db", "task before the start"], ["chatRoute", "queue", "task, live progress"], ["queue", "worker", "task, progress"], ["worker", "rules", "last message"], ["rules", "router", "when rules are not enough"], ["worker", "db", "result and status"],
@@ -41,7 +42,7 @@ export const hubGraph: AgentGraph = define({
     ["router", "to-northdesk", "part of the conversation"], ["router", "to-agents", "part of the conversation"],
     ["rules", "self", "question to the hub"], ["router", "self", "question to the hub"], ["self", "db", "status of tasks"], ["self", "queue", "stop", "rare"],
     ["to-northdesk", "northdesk", "POST /api/chat"], ["to-agents", "pc-builder", "message"], ["to-agents", "parcel", "message"], ["to-agents", "writing", "message"], ["to-agents", "invoices", "message"],
-    ["panel", "parcel", "editor in a frame"], ["panel", "invoices", "screen in a frame"],
+    ["chat", "filesRoute", "files"], ["filesRoute", "invoices", "bytes of a file", "rare", 440], ["panel", "parcel", "editor in a frame"], ["panel", "invoices", "screen in a frame"],
     ["pages", "views", "read"], ["views", "db", "runs"], ["views", "to-agents", "graphs and evals", "rare", 420],
   ],
 });

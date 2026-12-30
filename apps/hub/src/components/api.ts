@@ -2,11 +2,17 @@
 
 import { localeOf, say, spoken } from "language";
 import { useCallback, useEffect, useState } from "react";
+import type { FileRef } from "@/lib/contract";
 
-export async function api<T>(url: string, init?: { method: string; body?: unknown }): Promise<T> {
+export const api = <T,>(url: string, init?: { method: string; body?: unknown }): Promise<T> =>
+  reach(url, init && { method: init.method, headers: { "Content-Type": "application/json" }, body: init.body === undefined ? undefined : JSON.stringify(init.body) });
+
+export const passFile = (file: File): Promise<FileRef> => reach(`/api/files?name=${encodeURIComponent(file.name)}`, { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file });
+
+async function reach<T>(url: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(url, init && { method: init.method, headers: { "Content-Type": "application/json" }, body: init.body === undefined ? undefined : JSON.stringify(init.body) });
+    response = await fetch(url, init);
   } catch {
     throw new Error(say("Hub nie odpowiada. Sprawdź, czy jest uruchomiony.", "The hub does not answer. Check that it is running."));
   }

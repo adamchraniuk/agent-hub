@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { request } from "node:http";
 import { expect, type Page, test } from "@playwright/test";
 
 const AGENTS = "http://127.0.0.1:3042";
@@ -114,6 +115,114 @@ test("the plot opens on the whole screen without loading again, and a change wri
   await expect(page.getByRole("complementary", { name: "Panel działki" })).toBeVisible();
   await expect(editor.locator("body")).toHaveAttribute("data-kept", "yes");
   await fills(page);
+});
+
+const file = (name: string, content = "%PDF-1.7 made up") => ({ name, mimeType: "application/octet-stream", buffer: Buffer.from(content) });
+test("a file goes to the agent as it comes, whole also above 10 MB, and a stranger is refused before sending it", async ({ page, baseURL }) => {
+  const size = 12_000_000;
+  await page.request.get(`${AGENTS}/invoices/large`);
+  const cookie = (await page.context().cookies()).map(({ name, value }) => `${name}=${value}`).join("; ");
+  const sending = (name: string, headers: Record<string, string>) => {
+    const out = request(`${baseURL}/api/files?name=${name}`, { method: "POST", headers: { "Content-Type": "application/octet-stream", "Content-Length": size, ...headers } });
+    const answer = new Promise<number>((done, fail) => out.on("response", (response) => { response.resume(); done(response.statusCode!); }).on("error", fail));
+    out.write(Buffer.alloc(1_000_000, "a"));
+    return { out, answer };
+  };
+  const stranger = sending("obcy.pdf", {});
+  expect(await stranger.answer).toBe(401);
+  stranger.out.on("error", () => {}).destroy();
+
+  const mine = sending("moja.pdf", { cookie });
+  await expect.poll(async () => (await stats(page)).begun).toEqual(["moja.pdf"]);
+  expect((await stats(page)).files).toEqual([]);
+  mine.out.end(Buffer.alloc(size - 1_000_000, "a"));
+  expect(await mine.answer).toBe(200);
+  expect((await stats(page)).files).toMatchObject([{ name: "moja.pdf", size }]);
+});
+
+/** As the browser gives files that a person drags from a folder or copies. */
+const give = (page: Page, how: "drop" | "paste", name: string) => page.evaluate(([how, name]) => {
+  const data = new DataTransfer();
+  data.items.add(new File(["%PDF-1.7 made up"], name!, { lastModified: 1 }));
+  if (how === "paste") document.activeElement!.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+  else for (const type of ["dragover", "drop"]) document.body.dispatchEvent(new DragEvent(type, { dataTransfer: data, bubbles: true, cancelable: true }));
+}, [how, name]);
+
+test("files are added with the button, by dropping and by pasting, and go without a word to the agent that takes them", async ({ page }) => {
+  await expect(page.getByText(/Pliki: PDF, JPG, JPEG, PNG, WEBP do 8 MB, XML do 1 MB/)).toBeVisible();
+  const picked = page.getByRole("list", { name: "Pliki do wysłania" });
+  await page.getByTestId("files").setInputFiles([file("faktura.xml", "<a/>"), file("zbędna.pdf"), file("umowa.docx"), file("duża.xml", "x".repeat(1_000_001))]);
+  await give(page, "drop", "zepsuta.xml");
+  await page.getByRole("textbox", { name: "Wiadomość", exact: true }).focus();
+  await give(page, "paste", "obca.xml");
+  await expect(picked.getByRole("listitem")).toHaveCount(6);
+  await expect(picked.getByRole("listitem").filter({ hasText: "umowa.docx" })).toContainText("nikt nie przyjmuje");
+  await expect(picked.getByRole("listitem").filter({ hasText: "duża.xml" })).toContainText("Limit to 1 MB");
+  await picked.getByRole("button", { name: "Usuń plik: zbędna.pdf" }).click();
+  await page.getByTestId("files").setInputFiles(Array.from({ length: 8 }, (_, at) => file(`${at}.pdf`)));
+  await expect(picked.getByRole("listitem").filter({ hasText: "7.pdf" })).toContainText("Najwyżej naraz: 10");
+  for (const at of [0, 1, 2, 3, 4, 5, 6]) await picked.getByRole("button", { name: `Usuń plik: ${at}.pdf` }).click();
+  await expect(picked.getByRole("listitem").filter({ hasText: "7.pdf" })).toHaveText("7.pdf✕");
+  await picked.getByRole("button", { name: "Usuń plik: 7.pdf" }).click();
+  await page.screenshot({ path: "test-results/files-picked.png" });
+  expect((await stats(page)).files).toEqual([]);
+  await page.getByRole("button", { name: "Wyślij" }).click();
+
+  const sent = page.getByRole("list", { name: "Wysłane pliki" });
+  await expect(sent.getByRole("listitem")).toHaveText(["faktura.xml", "zepsuta.xml", "obca.xml"]);
+  await expect(picked).toHaveCount(0);
+  const card = answers(page, "Faktury").getByRole("region", { name: /^Kwarcowa Piekarnia/ });
+  await expect(card).toContainText("Wczytane pliki: 1 z 3");
+  expect((await stats(page)).bodies.at(-1)).toMatchObject({ path: "/invoices/api/agent/chat", body: { text: "", files: [{ name: "faktura.xml" }, { name: "zepsuta.xml" }, { name: "obca.xml" }] } });
+  await expect(page.getByText("Zły agent?")).toHaveCount(0);
+  await card.getByRole("button", { name: "obca.xml" }).click();
+  await expect(page.frameLocator("iframe").getByRole("heading")).toHaveText(/ import [\w-]{36}$/);
+  await page.screenshot({ path: "test-results/files-answer.png" });
+
+  await page.reload();
+  await expect(sent.getByRole("listitem")).toHaveText(["faktura.xml", "zepsuta.xml", "obca.xml"]);
+  await expect(page.getByRole("complementary", { name: "Rozmowy" }).getByRole("button", { name: /^faktura\.xml, zepsuta\.xml, obca\.xml/ }).first()).toBeVisible();
+});
+
+test("the largest file reaches its agent whole", async ({ page }) => {
+  await page.getByTestId("files").setInputFiles([{ name: "skan.pdf", mimeType: "application/pdf", buffer: Buffer.alloc(8_000_000, "made up ") }]);
+  await page.getByRole("button", { name: "Wyślij" }).click();
+  await expect(page.getByRole("list", { name: "Wysłane pliki" })).toContainText("skan.pdf");
+  expect((await stats(page)).files).toMatchObject([{ name: "skan.pdf", size: 8_000_000 }]);
+});
+
+test("a file that the agent refuses stays by the field with the reason, and the others go with the words", async ({ page }) => {
+  const picked = page.getByRole("list", { name: "Pliki do wysłania" });
+  await page.getByTestId("files").setInputFiles([file("awaria.pdf")]);
+  await say(page, "Ile to razem?");
+  await expect(picked.getByRole("listitem")).toContainText("To nie jest plik XML");
+  await expect(page.getByRole("textbox", { name: "Wiadomość", exact: true })).toHaveValue("Ile to razem?");
+  await expect(page.getByRole("article")).toHaveCount(0);
+  await page.getByTestId("files").setInputFiles([file("dobra.pdf")]);
+  await page.getByRole("button", { name: "Wyślij" }).click();
+  await expect(page.getByRole("list", { name: "Wysłane pliki" }).getByRole("listitem")).toHaveText(["dobra.pdf"]);
+  await expect(picked.getByRole("listitem")).toHaveCount(1);
+  await expect(page.getByRole("textbox", { name: "Wiadomość", exact: true })).toHaveValue("");
+  expect((await stats(page)).bodies.at(-1).body).toMatchObject({ text: "Ile to razem?", files: [{ name: "dobra.pdf" }] });
+});
+
+test("files go also from the field of the panel on the whole screen, and the chat fits a phone with them", async ({ page }) => {
+  await say(page, "Czego brakuje w fakturach Kwarcowej Piekarni?");
+  await page.getByRole("button", { name: "Cały ekran" }).click();
+  const dialog = page.getByRole("dialog", { name: "Faktury na całym ekranie" });
+  await give(page, "drop", "z-panelu.pdf");
+  await expect(dialog.getByRole("list", { name: "Pliki do wysłania" })).toContainText("z-panelu.pdf");
+  await page.screenshot({ path: "test-results/files-wide.png" });
+  await dialog.getByRole("button", { name: "Wyślij" }).click();
+  await expect(dialog.getByRole("list", { name: "Pliki do wysłania" })).toHaveCount(0);
+  await expect(dialog.getByRole("status").filter({ hasText: "obca.xml" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByLabel("Zapytaj o faktury")).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.getByTestId("files").setInputFiles([file("bardzo-długa-nazwa-pliku-z-fakturą-za-energię-elektryczną-grudzień-2026.pdf"), file("umowa.docx")]);
+  await expect(page.getByRole("list", { name: "Pliki do wysłania" }).getByRole("listitem")).toHaveCount(2);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: "test-results/files-phone.png" });
 });
 
 test("an answer about Invoices has a card, and the panel shows what it is about, also after a click and on the whole screen", async ({ page }) => {
