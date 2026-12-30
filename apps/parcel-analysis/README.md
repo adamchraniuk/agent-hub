@@ -49,7 +49,7 @@ On the finished garden you can:
 - **walk through it in 3D** (Three.js, no model), or look from above;
 - **show it as a photo**: an image model (`IMAGE_MODEL`) paints over the 3D view. Without one, download the view and its description and paste both into ChatGPT or Gemini.
 
-The drawing stays the source of truth. Growth, seasons and light needs come from the catalogue in `src/lib/garden/catalogue.ts` and are estimates.
+The drawing stays the source of truth. Growth, seasons and light needs come from the species in the database and are estimates.
 
 1. **Karta** (Card): dimensions, zoning, gaps, sources. The app starts with a map: type an address, coordinates, or a precinct and a number, or click. The plot is marked, and **Analizuj tę działkę** opens it.
 2. **Plan**: the model reads the resolution. Each value has a quote and a page, and code rejects a quote that is not in the document. You confirm the values. A value that you change, or any value without a local plan, is shown as your assumption. A PDF made before you confirm says so.
@@ -78,9 +78,9 @@ skills/<id>/SKILL.md + rules.json ───────────────�
 - `src/lib/locate.ts`: from an address, a point or a number to a plot. In the chat the model only copies the place out of the message, and the registers search. Several matches are offered, none opens the map.
 - `src/lib/rules/check.ts`: every rule. The same code runs in the agent loop and in the browser.
 - `src/lib/agent/`: zoning extraction, the layout loop, the eval.
-- `src/lib/garden/`: plant catalogue, spacing, growth, seasons, position of the sun and shadows. `src/components/scene3d.ts` builds the 3D garden from the same data.
+- `src/lib/garden/`: plant species, spacing, growth, seasons, position of the sun and shadows. `src/components/scene3d.ts` builds the 3D garden from the same data.
 - `src/lib/export/`: DXF R12 in metres of the PL-2000 zone of the plot (EPSG:2176 to 2179), PDF to scale on A3. Both name the assumptions, broken rules and rules to verify; in the DXF they are on the layer NOTES.
-- `src/lib/server/store.ts`: storage behind a small interface, Postgres, one project for each person and plot.
+- `src/lib/server/store.ts`: storage behind a small interface, Postgres, one project for each person and plot, and the plant species, which are the same for everybody. A migration puts the 45 starter species there, so a new database needs no extra step. A page reads them with `/api/state`, so a change in the database shows after a reload. On the server `withSpecies` gives one request its own list. A later migration corrects a starter species with `correctStarterSpecies`, which leaves alone what an admin changed.
 
 The model proposes positions and sizes. It never computes a dimension or ratio that the app shows. If three corrections do not fix a layout, or the provider stops answering after a first attempt, you get the best attempt with the broken rules listed.
 

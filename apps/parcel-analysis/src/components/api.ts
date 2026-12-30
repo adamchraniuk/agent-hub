@@ -1,5 +1,6 @@
 import { localeOf, say, spoken } from "language";
 import type { Project, ProjectPatch } from "@/lib/project";
+import type { Species } from "@/lib/garden/catalogue";
 import type { Moment } from "@/lib/garden/growth";
 import type { Skill } from "@/lib/skills";
 import type { PlantPictures } from "@/lib/server/pictures";
@@ -15,6 +16,7 @@ export interface AppState {
   account: { name: string; url: string };
   parcels: { id: string; title: string; private: boolean }[];
   skills: Skill[];
+  species: Species[];
   model: { ready: boolean; fake: boolean; name: string; message: string };
   /** Making realistic pictures: set up here, and allowed for this person. */
   pictures: { ready: boolean; name: string; allowed: boolean };

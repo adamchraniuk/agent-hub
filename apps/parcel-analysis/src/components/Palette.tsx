@@ -1,6 +1,6 @@
 import { useLanguage, useSay } from "language/react";
-import { useMemo, useState } from "react";
-import { CATALOGUE, type Form, type Light, type Species } from "@/lib/garden/catalogue";
+import { useState } from "react";
+import { type Form, knownSpecies, type Light, type Species } from "@/lib/garden/catalogue";
 import type { LayoutElement } from "@/lib/types";
 import { num } from "./api";
 import { usePictures } from "./PlantPicture";
@@ -20,8 +20,9 @@ export function Palette({ armed, bed, disabled, onArm, onPlant }: Props) {
   const language = useLanguage();
   const [form, setForm] = useState<Form | "all">("all");
   const [light, setLight] = useState<Light | "all">("all");
-  const shown = useMemo(() => CATALOGUE.filter((s) => (form === "all" || s.form === form) && (light === "all" || s.light.includes(light))), [form, light]);
-  const pictures = usePictures(CATALOGUE.map((s) => s.name[language]));
+  const offered = knownSpecies().filter((s) => !s.hidden);
+  const shown = offered.filter((s) => (form === "all" || s.form === form) && (light === "all" || s.light.includes(light)));
+  const pictures = usePictures(offered.map((s) => s.name[language]));
   const bloom = (s: Species) => s.bloom ? say(`kwitnie ${s.bloom[0]}–${s.bloom[1]}`, `flowers in months ${s.bloom[0]}–${s.bloom[1]}`) : s.evergreen ? say("zimozielona", "evergreen") : "";
   return (
     <section data-testid="palette">

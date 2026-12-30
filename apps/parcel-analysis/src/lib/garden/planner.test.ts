@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import gardenFile from "../../../fixtures/gardens/206101_1.0013.366-46.json";
 import parcelFile from "../../../fixtures/parcels/206101_1.0013.366-46.json";
 import { gardenAnswer, toGarden } from "../agent/garden";
@@ -7,14 +7,18 @@ import { describeEdits, editsSince, editText, lostEdits, undoEdit } from "../edi
 import type { Point } from "../geo/polygon";
 import { elementsSchema } from "../project";
 import { shapeOf } from "../rules/check";
+import { emptyStore } from "@/testing/store";
 import type { LayoutElement, ParcelCard, ParcelSources } from "../types";
-import { CATALOGUE, speciesById, speciesOf } from "./catalogue";
+import { knownSpecies, showSpecies, speciesById, speciesOf } from "./catalogue";
 import { formOf, GROWN, grownPart, lookOf } from "./growth";
 import { wrongLight } from "./light";
 import { pictureText } from "./picture";
 import { changeCount, insideOf, plantAt } from "./planting";
 import { plantsOf } from "./plants";
 import { lightFor, shadowOf, type Solid, solidsOf, sunAt, sunHours, sunOn } from "./sun";
+
+beforeAll(async () => showSpecies(await (await emptyStore()).species.all()));
+afterAll(() => showSpecies(null));
 
 const card = buildCard(parcelFile as unknown as ParcelSources, true);
 const garden = toGarden(gardenAnswer.parse(gardenFile), card, { name: "A", priority: "" } as never).elements;
@@ -60,7 +64,7 @@ describe("sun", () => {
 describe("plants", () => {
   test("every plant of the saved garden is known, under both names, and no name is caught by another species", () => {
     for (const e of garden) for (const p of e.plants ?? []) expect(speciesOf(p.name)?.id ?? p.name).not.toBe(p.name);
-    for (const s of CATALOGUE) expect([speciesOf(s.name.pl)?.id, speciesOf(s.name.en)?.id]).toEqual([s.id, s.id]);
+    for (const s of knownSpecies()) expect([speciesOf(s.name.pl)?.id, speciesOf(s.name.en)?.id]).toEqual([s.id, s.id]);
     for (const name of ["Dereń jadalny", "Trzmielina oskrzydlona", "Hortensja pnąca", "Róg jelenia", "Rosemary", "Apple mint", "Sosna zwyczajna", "Pineapple lily"]) expect(speciesOf(name)).toBeNull();
     expect(speciesOf("Hortensja bukietowa 'Limelight'")?.id).toBe("panicle-hydrangea");
     expect(speciesOf("Pineapple sage")?.id).toBe("sage");
@@ -140,7 +144,7 @@ describe("planting", () => {
 
   test("on the lawn every species gets a bed or a crown of its own that can be saved", () => {
     const at = lawn(garden);
-    for (const s of CATALOGUE) {
+    for (const s of knownSpecies()) {
       const r = plantAt(card, garden, s, at);
       if ("problem" in r) throw new Error(r.problem);
       const added = r.elements.at(-1)!;
