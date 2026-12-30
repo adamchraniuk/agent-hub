@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { openDatabase } from "database";
 import { designGarden, download, panel } from "./garden";
-import { DATABASE_URL, ownState } from "./setup";
+import { DATABASE_URL, framing, HOST, ownState } from "./setup";
 
 const PLOT = "326201_1.2010.9/36";
 
@@ -272,11 +272,73 @@ test.describe(() => {
     await house.click();
     await ask.getByRole("button", { name: "Zostaw obecne" }).click();
     await expect(page.getByRole("radio", { name: /Ogród/ })).toBeChecked();
-    expect(designs).toBe(0);
+
+    let suggestions = 0;
+    page.on("request", (r) => { if (r.url().endsWith("/api/suggest")) suggestions++; });
+    await page.getByRole("button", { name: "Zaproponuj na podstawie opisu" }).click();
+    await expect(ask).toContainText("jeśli agent wybierze inny rodzaj projektu");
+    await ask.getByRole("button", { name: "Zostaw obecne" }).click();
+    expect([designs, suggestions]).toEqual([0, 0]);
 
     await design.click();
     await ask.getByRole("button", { name: "Zastąp" }).click();
     await expect(page.getByTestId("compare")).toBeVisible();
     expect(designs).toBe(1);
+  });
+});
+
+test.describe(() => {
+  test.use({ storageState: ownState(19) });
+  test("a change that could not be saved waits, blocks the agent and is sent again, and a size over the limit is not taken", async ({ page }) => {
+    await garden(page);
+    await page.locator(".parts button").first().click();
+    let refuse = true;
+    await page.route("**/api/project", (route) => (refuse ? route.fulfill({ status: 503, json: { error: "Baza nie odpowiada." } }) : route.continue()));
+    await page.getByLabel("Położenie X").fill("3");
+    const alert = page.getByRole("alert").filter({ hasText: "nie są zapisane" });
+    await expect(alert).toContainText("Baza nie odpowiada.");
+    let revisions = 0;
+    page.on("request", (r) => { if (r.url().endsWith("/api/revise")) revisions++; });
+    await panel(page, "Zmiany");
+    await page.getByRole("button", { name: "Dopasuj projekt do moich zmian" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "Najpierw muszą się zapisać" })).toBeVisible();
+    expect(revisions).toBe(0);
+
+    refuse = false;
+    await alert.getByRole("button", { name: "Zapisz teraz" }).click();
+    await expect(alert).toHaveCount(0);
+    await page.reload();
+    await page.getByRole("tab", { name: "Projekt" }).click();
+    await panel(page, "Elementy");
+    await page.locator(".parts button").first().click();
+    await expect(page.getByLabel("Położenie X")).toHaveValue("3");
+
+    const width = page.getByLabel("Szerokość");
+    const before = Number(await width.inputValue());
+    await width.fill("600");
+    expect(Number(await width.inputValue())).toBe(before);
+  });
+});
+
+test.describe(() => {
+  test.use({ storageState: ownState(20) });
+  test("an answer in the chat that did not change the plot leaves the undo and the words of a decision", async ({ page, baseURL }) => {
+    await garden(page);
+    await page.goto(HOST + framing(`${baseURL}/?embed=1&parcel=${encodeURIComponent(PLOT)}`));
+    const editor = page.frameLocator("iframe");
+    await editor.getByRole("tab", { name: "Projekt" }).click();
+    await panel(editor, "Elementy");
+    await editor.locator(".parts button").first().click();
+    const saved = page.waitForResponse((r) => r.url().endsWith("/api/project"));
+    await editor.getByLabel("Położenie X").fill("3");
+    expect((await saved).status()).toBe(200);
+    await editor.getByRole("tab", { name: "Decyzja" }).click();
+    await editor.getByLabel("Powód").fill("Czekam na wycenę");
+    const loaded = page.waitForResponse((r) => r.url().includes("/api/parcel?"));
+    await page.evaluate(() => (window as unknown as { tell: (busy: boolean, version: string) => void }).tell(false, "2"));
+    await loaded;
+    await expect(editor.getByLabel("Powód")).toHaveValue("Czekam na wycenę");
+    await editor.getByRole("tab", { name: "Projekt" }).click();
+    await expect(editor.getByRole("button", { name: "Cofnij", exact: true })).toBeEnabled();
   });
 });

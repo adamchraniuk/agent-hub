@@ -253,7 +253,7 @@ export function Design({ plot, variants, checks, skill, garden, step, host, side
           {editing && !comparison && !host.framed && <ChangeField garden={garden} text={words} busy={busy} ready={app.model.ready} onText={setWords} onSend={() => void revise()} />}
         </div>
       </div>
-      {walk && variant && <Walk card={card} elements={variant.layout.elements} variant={active} moment={moment ?? START} pictures={app.pictures} photo={walk.photo} onMoment={setMoment} onFlush={plot.flush} onClose={() => setWalk(null)} />}
+      {walk && variant && <Walk card={card} elements={variant.layout.elements} variant={active} moment={moment ?? START} pictures={app.pictures} photo={walk.photo} onMoment={setMoment} onFlush={plot.saved} onClose={() => setWalk(null)} />}
     </>
   );
 }

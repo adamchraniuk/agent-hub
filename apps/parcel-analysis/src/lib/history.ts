@@ -15,7 +15,7 @@ export interface History<T> {
 export const emptyHistory = <T,>(): History<T> => ({ past: [], next: [], gesture: null });
 
 export function recorded<T>(h: History<T>, before: Step<T>, gesture: string | null = null): History<T> {
-  if (gesture !== null && gesture === h.gesture) return h;
+  if (gesture !== null && gesture === h.gesture && h.past.at(-1)?.at === before.at) return h;
   return { past: [...h.past, before].slice(-MOST), next: [], gesture };
 }
 

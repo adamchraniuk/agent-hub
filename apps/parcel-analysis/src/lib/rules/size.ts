@@ -2,6 +2,12 @@ import { bounds, dist, gap, type Point, pointToSegment, type Ring, type Segment,
 import type { LayoutElement } from "../types";
 import { shapeOf } from "./check";
 
+/** Metres from the corner of the plot. */
+export const FARTHEST = 10_000;
+/** The longest side and the greatest height of an element, in metres. */
+export const LONGEST = 500;
+export const TALLEST = 100;
+
 /** Together they keep one check of a layout under about a second. The agent returns at most 70 elements, and its gardens have a few hundred corners. */
 export const LARGEST = { elements: 70, corners: 4000, crossings: 6000, plants: 12_000 };
 

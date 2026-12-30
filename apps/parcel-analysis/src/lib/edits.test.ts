@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { goodElements } from "@/testing/cards";
-import { describeEdits, editsSince, editText, lostEdits, undoEdit } from "./edits";
+import { describeEdits, editsSince, editText, lostEdits, takenBack, undoEdit } from "./edits";
 import type { LayoutElement } from "./types";
 
 const base = goodElements();
@@ -19,6 +19,8 @@ describe("changes by hand", () => {
   test("an answer that takes them back is refused, a small shift is not", () => {
     const edits = editsSince(base, mine);
     expect(lostEdits(edits, mine)).toEqual([]);
+    expect(takenBack(edits, mine)).toBe("");
+    expect(takenBack(edits, base)).toContain(edits.map((e) => e.label).join(", "));
     expect(lostEdits(edits, move(mine, "terrace", { x: 27.4 }))).toEqual([]);
     expect(lostEdits(edits, base)).toHaveLength(2);
     expect(lostEdits(edits, [...mine, { ...base.find((e) => e.id === "path")!, id: "path-2" }])).toHaveLength(1);

@@ -44,6 +44,10 @@ describe("quotes", () => {
     expect(rate(50, "1 mp/50 m²")).toBeNull();
     expect(rate(10, "1 mp/50 m²")).toBeNull();
     expect(rate(20, "1 mp/50 zatrudnionych")).toBeNull();
+    expect(rate(20, "2 miejsca postojowe na każde rozpoczęte 100 m² pow. użytkowej")).toBe(20);
+    expect(rate(2, "2 miejsca postojowe na każde rozpoczęte 100 m² pow. użytkowej")).toBeNull();
+    expect(rate(2, "2 miejsca parkingowe dla samochodów osobowych na każde 100 m²")).toBeNull();
+    expect(rate(25, "25 miejsc parkingowych dla samochodów osobowych na 1000 m²")).toBe(25);
   });
   test("empty and very short quotes are rejected", () => {
     expect(findQuote("", pages)).toBeNull();

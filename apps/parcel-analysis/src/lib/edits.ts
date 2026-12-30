@@ -78,6 +78,12 @@ const middle = (e: LayoutElement): Point => {
   return [(b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2];
 };
 
+/** What the user set by hand and the answer changed, with names for the user. A request in words may ask for it, so it is told and not refused. */
+export function takenBack(edits: Edit[], answer: LayoutElement[]): string {
+  const names = [...new Set(edits.filter((e) => lostEdits([e], answer).length).map((e) => e.label))].join(", ");
+  return names && say(`Tych ręcznych zmian agent nie zachował: ${names}. Jeśli mają zostać, napisz to w kolejnej prośbie.`, `The agent did not keep these changes made by hand: ${names}. If they should stay, say so in the next request.`);
+}
+
 /** Changes that the answer took back. Beds and hedges are left out, because code trims them to what stands next to them. */
 export function lostEdits(edits: Edit[], answer: LayoutElement[]): string[] {
   return edits.flatMap(({ id, label, before, after }) => {

@@ -1,10 +1,15 @@
 import type { Both } from "language";
 import { useLanguage, useSay } from "language/react";
 import { useRef } from "react";
+import { FARTHEST, LONGEST, TALLEST } from "@/lib/rules/size";
 import type { LayoutElement, Wall } from "@/lib/types";
 
 const WALLS: [Wall, Both][] = [["front", { pl: "przód", en: "front" }], ["right", { pl: "prawa", en: "right" }], ["back", { pl: "tył", en: "back" }], ["left", { pl: "lewa", en: "left" }]];
 type Size = "x" | "y" | "width" | "depth" | "rotation" | "height";
+const RANGE: Record<Size, [number, number]> = { x: [-FARTHEST, FARTHEST], y: [-FARTHEST, FARTHEST], width: [0, LONGEST], depth: [0, LONGEST], height: [0, TALLEST], rotation: [-Infinity, Infinity] };
+const fits = (key: Size, v: number) => Number.isFinite(v) && v >= RANGE[key][0] && v <= RANGE[key][1] && (v > 0 || RANGE[key][0] < 0);
+/** Counted over all panels, because each new panel shares the history of changes with the last one. */
+let visits = 0;
 
 interface Props {
   element: LayoutElement;
@@ -17,11 +22,11 @@ interface Props {
 export function ElementPanel({ element: e, busy, onMove, onCount, onRemove }: Props) {
   const say = useSay();
   const language = useLanguage();
-  const visits = useRef(0);
+  const visit = useRef(0);
   const field = (key: Size, label: string, unit: string) => (
     <label key={key} className="f">{label}, {unit}
-      <input type="number" step={key === "rotation" ? 0.5 : 0.1} value={e[key] === undefined ? "" : Math.round(e[key] * 100) / 100} disabled={busy} aria-label={label} onFocus={() => { visits.current++; }}
-        onChange={({ target }) => { const v = Number(target.value); if (target.value !== "" && Number.isFinite(v) && (key === "x" || key === "y" || key === "rotation" || v > 0)) onMove(e.id, { [key]: v }, `${key}-${e.id}-${visits.current}`); }} />
+      <input type="number" step={key === "rotation" ? 0.5 : 0.1} value={e[key] === undefined ? "" : Math.round(e[key] * 100) / 100} disabled={busy} aria-label={label} onFocus={() => { visit.current = ++visits; }}
+        onChange={({ target }) => { const v = Number(target.value); if (target.value !== "" && fits(key, v)) onMove(e.id, { [key]: v }, `${key}-${e.id}-${visit.current}`); }} />
     </label>
   );
   return (
