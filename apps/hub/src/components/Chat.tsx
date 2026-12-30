@@ -6,22 +6,22 @@ import { generateId } from "ai";
 import Link from "next/link";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { api, messageOf, seconds, useApi } from "./api";
+import { ArtifactWindow } from "./ArtifactWindow";
 import { BadForm } from "./BadForm";
 import { Fields, NorthdeskPart } from "./NorthdeskCards";
 import { invoicesCardOf, isInvoicesPart } from "./invoicesCards";
 import { AddFiles, pasteFiles, PickedFiles } from "./FilesField";
-import { InvoicesFrame, type MadeInPanel } from "./InvoicesFrame";
+import { InvoicesFrame, type MadeInWindow } from "./InvoicesFrame";
 import { PcCard } from "./PcCard";
 import { PlotFrame } from "./PlotFrame";
-import { SidePanel } from "./SidePanel";
 import { Text } from "./Text";
 import { TextCard } from "./TextCard";
 import { type Files, useFiles } from "./useFiles";
-import { useNarrow } from "./useNarrow";
+import { useWindow } from "./useWindow";
 import { useWho } from "./Who";
 import { useTalk } from "./useTalk";
 import type { SalesMessage, SalesPart } from "@/lib/agents/vendor/northdesk/salesChat";
-import { AGENT_IDS, orderSent, agentNames, type AgentId, type ArtifactSaved, linkTo, type HubMessage, type InvoicesView, type RunRecord, type TaskView } from "@/lib/contract";
+import { AGENT_IDS, orderSent, agentNames, type AgentId, type ArtifactSaved, linkTo, type HubMessage, type InvoicesView, type MapData, type RunRecord, type TaskView } from "@/lib/contract";
 import { limitsOf } from "@/lib/files";
 import { filesOf, textOf, threadOf } from "@/lib/stream/thread";
 
@@ -35,6 +35,9 @@ type Mark = "good" | "bad";
 const waits = (message: HubMessage) => message.parts.some((p) => "state" in p && p.state === "approval-requested" && !p.approval.isAutomatic);
 /** The answers after the last message of the user. Only these can be handed over or repeated. */
 const latest = (messages: HubMessage[]) => new Set(messages.slice(messages.findLastIndex((m) => m.role === "user") + 1).map((m) => m.id));
+
+/** What the window shows. `key` makes it anew for a plot, and for Invoices shows the view again. */
+type Shown = { key: string } & ({ plot: { id: string | null; map?: MapData } } | { view: InvoicesView; title: string });
 
 interface Props {
   id: string;
@@ -51,18 +54,14 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
   const decided = decidedIn(say);
   const [draft, setDraft] = useState("");
   const [agent, setAgent] = useState<AgentId | "">("");
-  const [variants, setVariants] = useState<{ pc?: { card: string; name: string }; parcel: number }>({ parcel: 0 });
-  const [closed, setClosed] = useState<string | null>(null);
-  /** What the user opened from a card. It lasts until the next answer that has something for the panel. */
-  const [chosen, setChosen] = useState<{ since: string; key?: string; view?: InvoicesView } | null>(null);
-  /** On a narrow screen the panel covers the chat, so it opens only when asked for. */
-  const [opened, setOpened] = useState<string | null>(null);
-  const [wide, setWide] = useState(false);
+  const [variants, setVariants] = useState<{ pc?: { card: string; name: string }; parcel?: { key: string; at: number } }>({});
+  const [shown, setShown] = useState<Shown | null>(null);
+  /** The last card at the time of a question asked in the window. The window follows only the answer to that. */
+  const followed = useRef<number | null>(null);
   /** A plot picked on the map, maybe while the agent still finishes its answer. */
   const [picked, setPicked] = useState<string | null>(null);
-  /** The result that the person has just saved in the panel of Invoices. */
+  /** The result that the person has just saved in the window of Invoices. */
   const [kept, setKept] = useState<ArtifactSaved | "saving" | { problem: string } | null>(null);
-  const narrow = useNarrow();
   const { may } = useWho();
   const [explaining, setExplaining] = useState<string | null>(null);
   const [marks, setMarks] = useState<Record<string, Mark | null>>({});
@@ -71,6 +70,7 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
   const [stopping, setStopping] = useState<ReadonlySet<string>>(new Set());
   const list = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
+  const { place, narrow, open: openWindow, move, close } = useWindow(!!shown, input);
   const pinned = useRef(true);
   const lastTop = useRef(0);
   const { messages, tasks, offline, connect } = useTalk(id, exists);
@@ -81,29 +81,33 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
   const pcMessage = messages.findLast((m) => m.parts.some((p) => p.type === "data-pcBuilds"));
   const pcCard = pcMessage && `${pcMessage.id}${pcMessage.metadata?.runId}`;
   const pcVariant = variants.pc?.card === pcCard ? variants.pc?.name : undefined;
-  const forPanel = messages.flatMap((m) => m.parts.flatMap((p, i) => (p.type === "data-parcel" || p.type === "data-map" || isInvoicesPart(p) ? [{ p, key: `${m.id}${i}` }] : [])));
-  const newest = forPanel.at(-1);
-  const lastPlot = forPanel.findLast(({ p }) => p.type === "data-parcel" || p.type === "data-map");
-  const parcelId = lastPlot?.p.type === "data-parcel" ? lastPlot.p.data.parcelId : undefined;
-  const mapData = lastPlot?.p.type === "data-map" ? lastPlot.p.data : undefined;
-  /** The plot in the panel, or the map of one answer. */
-  const plotKey = parcelId ?? lastPlot?.key;
-  const wanted = chosen && chosen.since === newest?.key ? chosen : null;
-  /** The answer about Invoices for the panel. None while a plot is there. */
-  const invoices = wanted ? (wanted.view && { key: wanted.key!, view: wanted.view }) : newest && isInvoicesPart(newest.p) ? { key: newest.key, view: newest.p.data.view } : undefined;
-  const target = invoices?.key ?? plotKey;
-  const panel = target && (narrow ? opened === target : closed !== target) ? target : null;
-  const plot = invoices ? null : panel;
-  const openPanel = (key: string, view?: InvoicesView) => { setChosen({ since: newest!.key, key, view }); setClosed(null); setOpened(key); };
-  /** Each click is a new key, so that the panel shows the Invoice also when the user has gone elsewhere in it. */
-  const openInvoices = (key: string, view: InvoicesView) => openPanel(`${key} ${generateId()}`, view);
-  const invoicesCard = panel && invoices ? invoices.key.split(" ")[0] : null;
-  const invoicesTitle = forPanel.flatMap(({ p, key }) => (key === invoices?.key.split(" ")[0] && isInvoicesPart(p) ? [invoicesCardOf(p).titleOf(p.data)] : []))[0] ?? "";
+  const forWindow = messages.flatMap((m) => m.parts.flatMap((p, i): Shown[] => {
+    const key = `${m.id}${i}`;
+    if (p.type === "data-parcel") return [{ key: p.data.parcelId, plot: { id: p.data.parcelId } }];
+    if (p.type === "data-map") return [{ key, plot: { id: null, map: p.data } }];
+    return isInvoicesPart(p) ? [{ key, view: p.data.view, title: invoicesCardOf(p).titleOf(p.data) }] : [];
+  }));
+  const cards = forWindow.length;
+  const newest = forWindow.at(-1);
+  const lastPlot = forWindow.findLast((one) => "plot" in one);
+  const plot = shown && "plot" in shown ? shown : null;
+  const invoices = shown && "view" in shown ? shown : null;
+  /** The agent changes the last plot of the conversation, and the window may show an earlier one. */
+  const plotIsCurrent = plot?.key === lastPlot?.key;
+  const show = (next: Shown) => { followed.current = null; setShown(next); openWindow(); };
+  /** Each click is a new key, so that the window shows the Invoice also when the user has gone elsewhere in it. */
+  const showInvoices = (card: string, view: InvoicesView, title: string) => show({ key: `${card} ${generateId()}`, view, title });
+  useEffect(() => {
+    if (!place) followed.current = null;
+    if (followed.current === null || !newest || followed.current === cards) return;
+    followed.current = null;
+    setShown(newest);
+  }, [cards, place]);
   const shownInvoices = invoices?.key;
   useEffect(() => setKept(null), [shownInvoices]);
   /** One after another, because a message may be edited and sent while the hub still saves the edit. */
   const keeping = useRef<Promise<void>>(Promise.resolve());
-  const keep = (made: MadeInPanel) => {
+  const keep = (made: MadeInWindow) => {
     setKept("saving");
     keeping.current = keeping.current.then(async () => setKept(await api<ArtifactSaved>("/api/artifacts", { method: "POST", body: { agentId: "invoices", ...made } }).catch((e: unknown) => ({ problem: messageOf(e) }))));
   };
@@ -111,7 +115,7 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
     : !kept ? null
     : "problem" in kept ? <p className="problem">{kept.problem}</p>
     : <p className="kept">{kept.added ? say("Zapisane w Artefaktach:", "Saved in Artifacts:") : say("Nic się nie zmieniło, więc nie ma nowej wersji:", "Nothing has changed, so there is no new version:")} <Link href={`/artifacts/${kept.id}?v=${kept.version}`}>{kept.name}</Link> · v{kept.version}</p>;
-  // Each new or finished answer of an agent makes the panel load its data again.
+  // Each new or finished answer of an agent makes the window load its data again.
   const work = (agentId: AgentId) => {
     const task = tasks.find((t) => t.agentId === agentId);
     const own = messages.filter((m) => m.metadata?.agentId === agentId);
@@ -123,13 +127,12 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
   };
   const parcelWork = work("parcel");
   const parcelBusy = parcelWork.busy;
-  useEffect(() => { if (parcelBusy) setClosed(null); }, [parcelBusy]);
   const running = tasks.map((t) => `${t.id}${t.agentId}`).join();
   useEffect(() => { if (messages.length) onChanged(); }, [running, messages.length]);
   useEffect(() => { if (!running) setStopping(new Set()); }, [running]);
 
   const invoicesWork = work("invoices");
-  const files = useFiles(!wide || !!invoices);
+  const files = useFiles(place !== "full" || !!invoices);
   const act = async (work: () => Promise<unknown>) => {
     try {
       await work();
@@ -141,9 +144,10 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
       return false;
     }
   };
-  const ask = async (text: string, chosen?: AgentId, added?: Files) => {
+  const ask = async (text: string, chosen?: AgentId, added?: Files, inWindow = false) => {
     if ((!text.trim() && !added?.ready) || sending) return false;
     pinned.current = true;
+    followed.current = inWindow ? cards : null;
     setSending(true);
     const own = text === draft;
     const refs = added?.ready ? await added.pass() : [];
@@ -152,7 +156,7 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
       return false;
     }
     const agentId = chosen ?? (agent || undefined);
-    const sent = await act(() => api("/api/chat", { method: "POST", body: { id, text: text.trim(), files: refs, context: { agentId, pcVariant, parcelVariant: variants.parcel, parcelOpen: !!plot } } }));
+    const sent = await act(() => api("/api/chat", { method: "POST", body: { id, text: text.trim(), files: refs, context: { agentId, pcVariant, parcelVariant: variants.parcel && variants.parcel.key === lastPlot?.key ? variants.parcel.at : 0, parcelOpen: !!place && !!plot && plotIsCurrent } } }));
     if (sent && own) setDraft("");
     if (sent) added?.sent(refs);
     setSending(false);
@@ -161,7 +165,7 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
   useEffect(() => {
     if (!picked || parcelBusy || sending) return;
     setPicked(null);
-    void ask(say(`Pokaż działkę ${picked}`, `Show plot ${picked}`), "parcel");
+    void ask(say(`Pokaż działkę ${picked}`, `Show plot ${picked}`), "parcel", undefined, true);
   }, [picked, parcelBusy, sending]);
   const decide = (messageId: string, approvalId: string, approved: boolean) => {
     pinned.current = true;
@@ -192,7 +196,7 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
   useEffect(() => {
     const box = list.current;
     if (!box) return;
-    const watch = new ResizeObserver(() => { if (pinned.current) box.scrollTop = box.scrollHeight; });
+    const watch = new ResizeObserver(() => { if (pinned.current && !box.querySelector(".welcome")) box.scrollTop = box.scrollHeight; });
     watch.observe(box.firstElementChild!);
     return () => watch.disconnect();
   }, []);
@@ -208,20 +212,20 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
     const open = recent.has(message.id) && !taskOf(message);
     const repeatable = open && !orderSent(message);
     if (p.type === "text") return p.text.trim() ? <div key={i} className="bubble"><Text text={p.text} /></div> : null;
-    if (p.type === "data-problem") return <p key={i} className="problem">{p.data.text}{repeatable && message.metadata && <> <button type="button" className="link" onClick={() => void again(message.metadata!.runId)}>{say("Spróbuj ponownie", "Try again")}</button></>}</p>;
+    if (p.type === "data-problem") return <p key={i} className="problem">{p.data.text}{repeatable && message.metadata && <> <button type="button" className="txt" onClick={() => void again(message.metadata!.runId)}>{say("Spróbuj ponownie", "Try again")}</button></>}</p>;
     if (p.type === "data-pcBuilds") return <PcCard key={i} data={p.data} chosen={pcVariant} active={message.id === pcMessage?.id} onChoose={(name) => setVariants((v) => ({ ...v, pc: { card: pcCard!, name } }))} />;
     if (isInvoicesPart(p)) {
       const key = `${message.id}${i}`;
-      const { Card } = invoicesCardOf(p);
-      return <Card key={i} data={p.data} chat={{ shown: invoicesCard === key, onShow: (view) => openInvoices(key, view) }} />;
+      const { Card, titleOf } = invoicesCardOf(p);
+      return <Card key={i} data={p.data} chat={{ onShow: (view) => showInvoices(key, view, titleOf(p.data)) }} />;
     }
     if (p.type === "data-text") return <TextCard key={i} data={p.data} />;
     if (p.type === "data-artifact") return p.data.id ? <p key={i} className="quiet">{say("Artefakt:", "Artifact:")} <Link href={`/artifacts/${p.data.id}?v=${p.data.version}`}>{p.data.name}</Link>{!linkTo[p.data.kind] && ` · v${p.data.version}`}</p> : null;
     if (p.type === "data-parcel") return (
-      <div key={i} className="card plot-line"><span><strong>{say("Działka", "Plot")} {p.data.parcelId}</strong><small>{p.data.area === undefined ? say("obecny projekt", "the current project") : <>{Math.round(p.data.area)} m² · {p.data.zone ?? say("bez strefy", "no zone")} · {say("warianty", "variants")}: {p.data.variants}{p.data.zoningRead && !p.data.zoningConfirmed ? say(" · parametry czekają na zatwierdzenie", " · the parameters wait for approval") : ""}</>}</small></span>{p.data.parcelId === parcelId && !plot && <button type="button" onClick={() => openPanel(plotKey!)}>{say("Otwórz panel", "Open the panel")}</button>}</div>
+      <div key={i} className="card plot-line"><span><strong>{say("Działka", "Plot")} {p.data.parcelId}</strong><small>{p.data.area === undefined ? say("obecny projekt", "the current project") : <>{Math.round(p.data.area)} m² · {p.data.zone ?? say("bez strefy", "no zone")} · {say("warianty", "variants")}: {p.data.variants}{p.data.zoningRead && !p.data.zoningConfirmed ? say(" · parametry czekają na zatwierdzenie", " · the parameters wait for approval") : ""}</>}</small></span>{p.data.parcelId === lastPlot?.key && <button type="button" className="main" onClick={() => show(lastPlot)}>{say("Otwórz działkę", "Open the plot")}</button>}</div>
     );
     if (p.type === "data-map") return (
-      <div key={i} className="card plot-line"><span><strong>{say("Mapa działek", "Map of plots")}</strong><small>{p.data.label || say("cała Polska", "the whole of Poland")}</small></span>{`${message.id}${i}` === plotKey && !plot && <button type="button" onClick={() => openPanel(plotKey)}>{say("Otwórz mapę", "Open the map")}</button>}</div>
+      <div key={i} className="card plot-line"><span><strong>{say("Mapa działek", "Map of plots")}</strong><small>{p.data.label || say("cała Polska", "the whole of Poland")}</small></span>{`${message.id}${i}` === lastPlot?.key && <button type="button" className="main" onClick={() => show(lastPlot)}>{say("Otwórz mapę", "Open the map")}</button>}</div>
     );
     if (p.type === "data-choices") return <div key={i} className="row">{p.data.map((c) => <button type="button" className="round" key={c.send} disabled={!open} onClick={() => void ask(c.send, c.agentId ?? (message.metadata?.agentId === "hub" ? undefined : message.metadata?.agentId))}>{c.label}</button>)}</div>;
     if (p.type.startsWith("tool-")) {
@@ -232,7 +236,7 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
     return <Fields key={i} title={p.type} value={p} />;
   };
 
-  const show = (message: HubMessage) => {
+  const drawn = (message: HubMessage) => {
     if (message.role === "user") return <article key={message.id} className="message user">{textOf(message) && <div className="bubble"><Text text={textOf(message)} /></div>}{filesOf(message).length > 0 && <ul className="sent-files" aria-label={say("Wysłane pliki", "Sent files")}>{filesOf(message).map(({ id, name }) => <li key={id}>{name}</li>)}</ul>}</article>;
     const meta = message.metadata;
     const agentId = meta?.agentId ?? "hub";
@@ -243,24 +247,23 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
     const others = recent.has(message.id) && !filesOf(messages.findLast((m) => m.role === "user")).length && !waits(message) && !orderSent(message) && <div className="row">{AGENT_IDS.filter((a) => a !== agentId).map((a) => <button type="button" key={a} className="round" onClick={() => void again(meta!.runId, a)}>{names[a]}</button>)}</div>;
     return (
       <article key={message.id} className={`message agent-${agentId}`} aria-label={names[agentId]}>
-        <span className="avatar" aria-hidden="true">{agentId === "hub" ? "A" : names[agentId][0]}</span>
         <div className="parts">
-          <p className="by"><strong>{names[agentId]}</strong>{decision && <span title={decision.reason}>{decision.decision === "handoff" ? `${decision.reason} · ` : ""}{decided[decision.by]}{decision.by === "rule" ? "" : ` ${seconds(decision.ms)}`}</span>}</p>
-          {meta?.continued && <p className="quiet">{agentId === "parcel" ? say("Pracujesz dalej na tej działce. Napisz, co zmienić.", "You go on with this plot. Write what to change.") : agentId === "invoices" && message.parts.some((p) => p.type === "data-companyMessage") ? say("Zaczynasz od tekstu tej wersji, a sprawy pochodzą z obecnych faktur. W panelu jest obecny stan wiadomości.", "You go on from the words of this version, and the matters come from the current invoices. The panel has the message as it is now.") : agentId === "invoices" ? say("Firma i miesiąc są ustawione jak w tym raporcie. Pytania i nowy raport korzystają z obecnych faktur.", "The company and the month are set as in this report. Questions and a new report use the current invoices.") : say("Od tej wersji zaczynasz. Napisz, co zmienić.", "You go on from this version. Write what to change.")}</p>}
+          <p className="by"><i className="avatar" aria-hidden="true">{agentId === "hub" ? "A" : names[agentId][0]}</i><strong>{names[agentId]}</strong>{decision && <span title={decision.reason}>{decision.decision === "handoff" ? `${decision.reason} · ` : ""}{decided[decision.by]}{decision.by === "rule" ? "" : ` ${seconds(decision.ms)}`}</span>}</p>
+          {meta?.continued && <p className="quiet">{agentId === "parcel" ? say("Pracujesz dalej na tej działce. Napisz, co zmienić.", "You go on with this plot. Write what to change.") : agentId === "invoices" && message.parts.some((p) => p.type === "data-companyMessage") ? say("Zaczynasz od tekstu tej wersji, a sprawy pochodzą z obecnych faktur. W oknie jest obecny stan wiadomości.", "You go on from the words of this version, and the matters come from the current invoices. The window has the message as it is now.") : agentId === "invoices" ? say("Firma i miesiąc są ustawione jak w tym raporcie. Pytania i nowy raport korzystają z obecnych faktur.", "The company and the month are set as in this report. Questions and a new report use the current invoices.") : say("Od tej wersji zaczynasz. Napisz, co zmienić.", "You go on from this version. Write what to change.")}</p>}
           {meta?.asked && <p className="quiet">{say("Sprawa: „", "Matter: “")}{meta.asked}”</p>}
           {message.parts.map((p, i) => part(message, p, i))}
           {task && (
             <p className="bubble typing" role="status"><span className="dots" aria-hidden="true"><i /><i /><i /></span>{task.note}
-              <button type="button" className="link" disabled={stopping.has(task.id)} aria-label={say(`Zatrzymaj: ${names[agentId]}`, `Stop: ${names[agentId]}`)} onClick={() => void halt(task)}>{stopping.has(task.id) ? say("Zatrzymuję…", "Stopping…") : say("Zatrzymaj", "Stop")}</button></p>
+              <button type="button" className="txt" disabled={stopping.has(task.id)} aria-label={say(`Zatrzymaj: ${names[agentId]}`, `Stop: ${names[agentId]}`)} onClick={() => void halt(task)}>{stopping.has(task.id) ? say("Zatrzymuję…", "Stopping…") : say("Zatrzymaj", "Stop")}</button></p>
           )}
           {!task && meta?.stopped && <p className="quiet">{say("Zatrzymane.", "Stopped.")} {agentId === "hub" ? say("Żaden agent nie zaczął pracy.", "No agent began to work.") : say("Ta odpowiedź może być niepełna.", "This answer may be incomplete.")}</p>}
           {!task && meta && asks && others}
           {!task && meta && explaining === meta.runId && <BadForm runId={meta.runId} agentId={agentId} review={history.data?.find((r) => r.id === meta.runId)?.review} onSaved={() => { setExplaining(null); history.reload(); }} />}
           {!task && meta && !meta.continued && (
             <footer>
-              <span className="seg" role="group" aria-label={say("Twoja ocena", "Your mark")}>
-                <button type="button" aria-pressed={markOf(meta.runId) === "good"} aria-label={say("Dobra odpowiedź", "Good answer")} onClick={() => mark(meta.runId, "good")}>{say("Dobra", "Good")}</button>
-                <button type="button" className="bad" aria-pressed={markOf(meta.runId) === "bad"} aria-label={say("Zła odpowiedź", "Bad answer")} onClick={() => mark(meta.runId, "bad")}>{say("Zła", "Bad")}</button>
+              <span className="rate" role="group" aria-label={say("Twoja ocena", "Your mark")}>
+                <button type="button" className="txt" aria-pressed={markOf(meta.runId) === "good"} onClick={() => mark(meta.runId, "good")}>{say("Dobra odpowiedź", "Good answer")}</button>
+                <button type="button" className="txt bad" aria-pressed={markOf(meta.runId) === "bad"} onClick={() => mark(meta.runId, "bad")}>{say("Zła odpowiedź", "Bad answer")}</button>
               </span>
               {may("admin") && <Link href={`/runs/${meta.runId}`}>{say("Przebieg", "Run")}</Link>}
               {!asks && others && <details><summary>{say("Zły agent?", "Wrong agent?")}</summary>{others}</details>}
@@ -271,16 +274,16 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
     );
   };
 
-  const shell = { problem, wide, onWide: setWide, onClose: () => { setWide(false); setClosed(panel); setOpened(null); } };
+  const inWindow = { place, narrow, problem, onPlace: move, onClose: close, dropping: files.over };
   return (
-    <div className={`talk ${panel ? "with-panel" : ""} ${files.over ? "dropping" : ""}`}>
+    <div className={`talk ${files.over ? "dropping" : ""}`}>
       <section className="chat" aria-label={say("Czat", "Chat")}>
         <div className="messages" ref={list} onScroll={(e) => follow(e.currentTarget)}><div>
           {!messages.length && !exists && (
-            <div className="welcome"><h1>{say("Dzień dobry! W czym mogę pomóc?", "Hello! How can I help?")}</h1><p>{say("Napisz, czego potrzebujesz. Hub sam wybierze agenta.", "Write what you need. The hub chooses the agent.")}</p>
-              <div className="row">{examplesIn(say).map((e) => <button type="button" className="round" key={e} onClick={() => void ask(e)}>{e}</button>)}</div></div>
+            <div className="welcome"><h2>{say("Dzień dobry! W czym mogę pomóc?", "Hello! How can I help?")}</h2><p>{say("Napisz, czego potrzebujesz. Hub sam wybierze agenta.", "Write what you need. The hub chooses the agent.")}</p>
+              <div className="examples">{examplesIn(say).map((e) => <button type="button" key={e} onClick={() => void ask(e)}>{e}</button>)}</div></div>
           )}
-          {messages.map(show)}
+          {messages.map(drawn)}
           {offline && <p className="problem">{say("Hub nie odpowiada. Połączę się ponownie, gdy wróci.", "The hub does not answer. The page will connect again when it is back.")}</p>}
           {problem && <p className="problem">{problem}</p>}
         </div></div>
@@ -288,7 +291,7 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
           <PickedFiles files={files} />
           <div className="composer-box"><AddFiles files={files} /><textarea ref={input} aria-label={say("Wiadomość", "Message")} rows={1} maxLength={4000} value={draft} placeholder={say("Napisz wiadomość…", "Write a message…")} onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void ask(draft, undefined, files); } }} onPaste={pasteFiles(files)} />
-            <button type="submit" className="primary" disabled={(!draft.trim() && !files.ready) || sending}>{say("Wyślij", "Send")}</button>
+            <button type="submit" className="main" disabled={(!draft.trim() && !files.ready) || sending}>{say("Wyślij", "Send")}</button>
           </div>
           <div className="under"><span>{say("Enter wysyła · Shift+Enter to nowa linia", "Enter sends · Shift+Enter makes a new line")}{!files.picked.length && files.offers.map((one) => <span key={one.agentId} className="limits"> · {say("Pliki", "Files")}: {limitsOf(say, one)}</span>)}</span>
             <label>Agent: <select value={agent} onChange={(e) => setAgent(e.target.value as AgentId | "")}><option value="">{say("wybierz automatycznie", "choose automatically")}</option>{AGENT_IDS.map((a) => <option key={a} value={a}>{names[a]}</option>)}</select></label>
@@ -296,17 +299,18 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
         </form>
       </section>
       {plot && (
-        <SidePanel key={plot} {...shell} name={say("Panel działki", "Plot panel")} wideName={say("Edytor działki na całym ekranie", "Plot editor on the whole screen")} title={parcelId ? say(`Działka ${parcelId}`, `Plot ${parcelId}`) : say("Wybierz działkę", "Choose a plot")}
-          tools={parcelId && <button type="button" disabled={parcelBusy} onClick={() => void ask(say("Chcę wybrać inną działkę", "I want to choose another plot"), "parcel")}>{say("Inna działka", "Another plot")}</button>}
-          field={say("Co zmienić", "What to change")} example={say("Napisz, co zmienić, np. więcej kwiatów przy tarasie", "Write what to change, e.g. more flowers by the terrace")} note={parcelWork.note} onAsk={(text) => ask(text, "parcel")}>
-          <PlotFrame agent={parcelAgent} id={parcelId ?? null} map={mapData} version={parcelWork.version} busy={parcelBusy} onVariant={(parcel) => setVariants((v) => (v.parcel === parcel ? v : { ...v, parcel }))} onPick={setPicked} />
-        </SidePanel>
+        <ArtifactWindow key="window" {...inWindow} name={say("Okno działki", "Plot window")} title={plot.plot.id ? say(`Działka ${plot.plot.id}`, `Plot ${plot.plot.id}`) : say("Wybierz działkę", "Choose a plot")}
+          tools={plot.plot.id && plotIsCurrent && <button type="button" disabled={parcelBusy} onClick={() => void ask(say("Chcę wybrać inną działkę", "I want to choose another plot"), "parcel", undefined, true)}>{say("Inna działka", "Another plot")}</button>}
+          field={say("Co zmienić", "What to change")} example={say("Napisz, co zmienić, np. więcej kwiatów przy tarasie", "Write what to change, e.g. more flowers by the terrace")} note={parcelWork.note} onAsk={(text) => ask(text, "parcel", undefined, true)}
+          instead={!plotIsCurrent && lastPlot && <p>{say("Rozmowa dotyczy już innej działki.", "The conversation is about another plot now.")} <button type="button" onClick={() => show(lastPlot)}>{say("Pokaż ją", "Show it")}</button></p>}>
+          <PlotFrame key={plot.key} agent={parcelAgent} id={plot.plot.id} map={plot.plot.map} version={parcelWork.version} busy={parcelBusy} onVariant={(at) => setVariants((v) => (v.parcel?.key === plot.key && v.parcel.at === at ? v : { ...v, parcel: { key: plot.key, at } }))} onPick={setPicked} onEscape={close} />
+        </ArtifactWindow>
       )}
-      {panel && invoices && (
-        <SidePanel key="invoices" {...shell} name={say("Panel faktur", "Invoices panel")} wideName={say("Faktury na całym ekranie", "Invoices on the whole screen")} title={say(`Odpowiedź o: ${invoicesTitle}`, `The answer is about: ${invoicesTitle}`)}
-          field={say("Zapytaj o faktury", "Ask about the invoices")} example={say("Zapytaj, np. jakie są koszty według kategorii?", "Ask, e.g. what are the costs by category?")} said={saidOfKept} note={invoicesWork.note} files={files.offers.some(({ agentId }) => agentId === "invoices") || files.picked.length ? files : undefined} onAsk={(text) => ask(text, "invoices", files)}>
-          <InvoicesFrame agent={invoicesAgent} showing={invoices} version={invoicesWork.version} busy={invoicesWork.busy} onKeep={keep} />
-        </SidePanel>
+      {invoices && (
+        <ArtifactWindow key="window" {...inWindow} name={say("Okno faktur", "Invoices window")} title={say(`Odpowiedź o: ${invoices.title}`, `The answer is about: ${invoices.title}`)}
+          field={say("Zapytaj o faktury", "Ask about the invoices")} example={say("Zapytaj, np. jakie są koszty według kategorii?", "Ask, e.g. what are the costs by category?")} said={saidOfKept} note={invoicesWork.note} files={files.offers.some(({ agentId }) => agentId === "invoices") || files.picked.length ? files : undefined} onAsk={(text) => ask(text, "invoices", files, true)}>
+          <InvoicesFrame key="invoices" agent={invoicesAgent} showing={{ key: invoices.key, view: invoices.view }} version={invoicesWork.version} busy={invoicesWork.busy} onKeep={keep} onEscape={close} />
+        </ArtifactWindow>
       )}
     </div>
   );

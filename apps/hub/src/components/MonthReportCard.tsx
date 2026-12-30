@@ -11,13 +11,13 @@ export const reportTitle = ({ company, month }: MonthReportData) => `${company} 
 
 interface Props {
   data: MonthReportData;
-  /** In the chat, where the card is short and its Invoices open in the panel. A saved version has no links: the Invoices may have changed or gone. */
-  chat?: { shown: boolean; onShow: (view: InvoicesView) => void };
+  /** In the chat, where the card is short and its Invoices open in the window. A saved version has no links: the Invoices may have changed or gone. */
+  chat?: { onShow: (view: InvoicesView) => void };
 }
 
 export function MonthReportCard({ data, chat }: Props) {
   const { totals, categories, rates, findings, invoices, waiting, undated, uncounted, view } = data;
-  const link = (invoice: string | undefined, name: string) => (chat && invoice ? <button type="button" className="link" onClick={() => chat.onShow({ ...view, invoice })}>{name}</button> : <strong>{name}</strong>);
+  const link = (invoice: string | undefined, name: string) => (chat && invoice ? <button type="button" className="txt" onClick={() => chat.onShow({ ...view, invoice })}>{name}</button> : <strong>{name}</strong>);
   const part = (title: string, content: ReactNode) => (chat ? <details><summary>{title}</summary>{content}</details> : <section aria-label={title}><h3>{title}</h3>{content}</section>);
   return (
     <section className={`card month-report ${findings.length || waiting ? "warn" : "good"}`} aria-label={say(`Raport: ${reportTitle(data)}`, `Report: ${reportTitle(data)}`)}>
@@ -48,7 +48,7 @@ export function MonthReportCard({ data, chat }: Props) {
         ))}</ul>
       ))}
       {uncounted > 0 && <p className="quiet">{say("Faktury odrzucone albo poza zakresem, których nie ma w sumach", "Rejected invoices and those out of scope, which are not in the sums")}: {uncounted}.</p>}
-      {chat && !chat.shown && <div className="actions"><button type="button" onClick={() => chat.onShow(view)}>{say("Otwórz panel", "Open the panel")}</button></div>}
+      {chat && <div className="actions"><button type="button" className="main" onClick={() => chat.onShow(view)}>{say("Otwórz faktury", "Open the invoices")}</button></div>}
     </section>
   );
 }

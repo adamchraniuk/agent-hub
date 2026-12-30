@@ -14,7 +14,7 @@ export default function SkillsPage() {
   const { data, error } = useApi<SkillRow[]>("/api/skills");
   return (
     <main className="stack">
-      <header className="split"><h1>{say("Skille", "Skills")}</h1><Link className="button primary" href="/skills/new">{say("Nowy skill", "New skill")}</Link></header>
+      <header className="split"><h1>{say("Skille", "Skills")}</h1><Link className="button main" href="/skills/new">{say("Nowy skill", "New skill")}</Link></header>
       <p className="quiet">{say("Instrukcje dla agentów. Twój skill działa w Twoich rozmowach. Dla wszystkich udostępnia go administrator.", "Instructions for the agents. Your skill works in your conversations. An admin can share it with everyone.")}</p>
       {error && <p className="problem">{error}</p>}
       {!data && !error && <p className="quiet">{say("Wczytuję skille…", "Loading the skills…")}</p>}

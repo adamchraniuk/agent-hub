@@ -21,7 +21,7 @@ export function BadForm({ runId, agentId, review, onSaved }: { runId: string; ag
     <form className="bad-form" onSubmit={save}>
       <label className="field">{say("Co było nie tak?", "What was wrong?")}<input autoFocus maxLength={MAX_REASON} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={say("na przykład: pominął budżet", "for example: it ignored the budget")} /></label>
       <label className="field">{say("Kto powinien odpowiedzieć?", "Who should have answered?")}<select value={rightAgent} onChange={(e) => setRightAgent(e.target.value as AgentId | "hub" | "")}><option value="">{agentId === "hub" ? say("hub, ale inaczej", "the hub, but differently") : say("ten agent", "this agent")}</option>{([...AGENT_IDS, "hub"] as const).filter((a) => a !== agentId).map((a) => <option key={a} value={a}>{agentNames(say)[a]}</option>)}</select></label>
-      <button type="submit" className="primary" disabled={!reason.trim() && !rightAgent}>{say("Dodaj do poprawy", "Add to the list to fix")}</button>
+      <button type="submit" className="main" disabled={!reason.trim() && !rightAgent}>{say("Dodaj do poprawy", "Add to the list to fix")}</button>
       {problem && <p className="problem">{problem}</p>}
     </form>
   );

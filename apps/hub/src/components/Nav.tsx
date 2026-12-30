@@ -4,33 +4,34 @@ import type { Say } from "language";
 import { LanguageSwitch, useSay } from "language/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import type { Mode } from "ui";
+import { Icon, type IconName, Menu, ModeSwitch } from "ui/react";
+import type { Role } from "auth-client";
 import { useWho } from "./Who";
 
-const groupsIn = (say: Say) => [
-  [say("Praca", "Work"), [["/", say("Czat", "Chat"), "guest"], ["/artifacts", say("Artefakty", "Artifacts"), "guest"], ["/runs", say("Przebiegi", "Runs"), "admin"], ["/monitoring", "Monitoring", "admin"]]],
-  [say("Zespół", "Team"), [["/agents", say("Agenci", "Agents"), "admin"], ["/skills", say("Skille", "Skills"), "user"], ["/graphs", say("Grafy", "Graphs"), "admin"]]],
-  [say("Jakość", "Quality"), [["/evals", say("Oceny", "Evaluations"), "admin"]]],
-] as const;
+type Page = [href: string, name: string, role: Role, icon: IconName];
+const everyday = (say: Say): Page[] => [["/", say("Czat", "Chat"), "guest", "chat"], ["/artifacts", say("Artefakty", "Artifacts"), "guest", "artifacts"]];
+const others = (say: Say): Page[] => [["/runs", say("Przebiegi", "Runs"), "admin", "list"], ["/monitoring", "Monitoring", "admin", "chart"], ["/agents", say("Agenci", "Agents"), "admin", "agents"], ["/skills", say("Skille", "Skills"), "user", "skill"], ["/graphs", say("Grafy", "Graphs"), "admin", "graph"], ["/evals", say("Oceny", "Evaluations"), "admin", "check"]];
 
 /** `login` is the address of the login service, `home` the hub's own: a person comes back to the page they left. */
-export function Nav({ login, home }: { login: string; home: string }) {
+export function Nav({ login, home, mode }: { login: string; home: string; mode?: Mode }) {
   const path = usePathname();
   const say = useSay();
   const { who, may } = useWho();
-  const groups = groupsIn(say).map(([group, pages]) => [group, pages.filter(([, , role]) => may(role))] as const).filter(([, pages]) => pages.length);
   const account = `${login}/login?to=${encodeURIComponent(home + path)}`;
+  const links = (pages: Page[], className?: string) => pages.filter(([, , role]) => may(role)).map(([href, name, , icon]) => <Link key={href} href={href} className={className} aria-current={(href === "/" ? path === "/" : path.startsWith(href)) ? "page" : undefined}><Icon name={icon} />{name}</Link>);
+  const more = links(others(say));
   return (
-    <header className="sidebar">
-      <span className="brand"><span className="brand-mark" aria-hidden="true">A</span>Agent Hub</span>
-      <nav aria-label={say("Główna", "Main")}>
-        {groups.map(([group, pages]) => (
-          <div key={group} role="group" aria-label={group}>
-            <small aria-hidden="true">{group}</small>
-            {pages.map(([href, name]) => <Link key={href} href={href} aria-current={(href === "/" ? path === "/" : path.startsWith(href)) ? "page" : undefined}>{name}</Link>)}
-          </div>
-        ))}
-      </nav>
-      <div className="account"><LanguageSwitch className="seg" />{who && who.role !== "guest" ? <><span className="quiet">{who.name}</span><a href={account}>{say("Konto i wylogowanie", "Account and sign out")}</a></> : <><span className="quiet">{say("Rozmawiasz jako gość.", "You are chatting as a guest.")}</span><a href={account}>{say("Zaloguj", "Sign in")}</a></>}</div>
+    <header className="rail">
+      <span className="brand" aria-hidden="true">A</span>
+      <nav aria-label={say("Główna", "Main")}>{links(everyday(say))}{links(others(say), "wide-only")}</nav>
+      <Menu key={path} className="lft upw" label={<><span className="wide-only"><Icon name="account" />{say("Konto", "Account")}</span><span className="narrow-only"><Icon name="more" />{say("Więcej", "More")}</span></>}>
+        {more.length > 0 && <nav className="narrow-only" aria-label={say("Pozostałe strony", "Other pages")}>{more}</nav>}
+        <p>{who && who.role !== "guest" ? who.name : say("Rozmawiasz jako gość.", "You are chatting as a guest.")}</p>
+        <a href={account}>{who && who.role !== "guest" ? say("Konto i wylogowanie", "Account and sign out") : say("Zaloguj", "Sign in")}</a>
+        <div><small>{say("Wygląd", "Look")}</small><ModeSwitch className="seg" chosen={mode} /></div>
+        <div><small>{say("Język", "Language")}</small><LanguageSwitch className="seg" /></div>
+      </Menu>
     </header>
   );
 }
