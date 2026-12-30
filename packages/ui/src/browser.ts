@@ -1,3 +1,4 @@
+export { holdUnsaved, isLostInPage, isUnsaved, watchUnsaved } from "./unsaved";
 import { type Mode, MODE_COOKIE, modeInCookies } from "./index";
 
 const YEAR_S = 365 * 24 * 60 * 60;

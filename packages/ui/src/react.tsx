@@ -4,9 +4,15 @@ import { useSay } from "language/react";
 import { useEffect, useState } from "react";
 import { applyMode, chooseMode, shownMode } from "./browser";
 import type { Mode } from "./index";
+import { holdUnsaved } from "./unsaved";
 
 export { Icon, type IconName } from "./icons";
 export { Menu } from "./menu";
+
+/** For a form with typed text. `kept` when the page itself keeps the text in another view. */
+export function useUnsaved(typed: boolean, kept = false): void {
+  useEffect(() => (typed ? holdUnsaved(kept) : undefined), [typed, kept]);
+}
 
 /** `chosen` comes from the server, which does not know the mode of the system. */
 export function ModeSwitch({ chosen, className }: { chosen?: Mode; className?: string }) {
