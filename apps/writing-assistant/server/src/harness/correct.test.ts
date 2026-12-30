@@ -93,9 +93,11 @@ test("a long text with many small fixes, also blocked ones, is checked at once",
   const sentence = (at: number, fixed: boolean) => `Prosze ${fixed ? "przyjść" : "przyjsc"} jutro do ${at % 10 === 0 && fixed ? at + 1 : at} pokoju.`;
   const textOf = (fixed: boolean) => Array.from({ length: 150 }, (_, at) => sentence(at + 100, fixed)).join(" ");
   const { model } = answer([textOf(true)]);
-  const started = performance.now();
+  // Time of the processor, because other tests run at the same time and take most of the clock.
+  const started = process.cpuUsage();
   const result = await correct({ model, rules, request: { text: textOf(false) } });
-  expect(performance.now() - started).toBeLessThan(2000);
+  const { user, system } = process.cpuUsage(started);
+  expect((user + system) / 1000).toBeLessThan(2000);
   if (result.status !== "corrected") throw new Error(result.status);
   expect(result.changes).toHaveLength(165);
   expect(result.changes.filter(({ warnings }) => warnings.length)).toHaveLength(15);

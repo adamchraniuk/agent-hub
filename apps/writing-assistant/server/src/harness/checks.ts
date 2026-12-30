@@ -82,20 +82,20 @@ function containsTerm(text: string, term: string, ignoreCase: boolean): boolean 
   return termMatches(text, term, ignoreCase).length > 0;
 }
 
-function missingValues(source: string, result: string): CheckWarning[] {
-  return [
-    ...missing(digitRuns(source), digitRuns(result)).map((value) => ({ kind: "number" as const, value })),
-    ...missing(urls(source), urls(result)).map((value) => ({ kind: "url" as const, value })),
-    ...missing(emails(source), emails(result)).map((value) => ({ kind: "email" as const, value })),
-  ];
+const valuesIn = (text: string) => ({ number: digitRuns(text), url: urls(text), email: emails(text) });
+
+function missingValues(source: ReturnType<typeof valuesIn>, result: string): CheckWarning[] {
+  const kept = valuesIn(result);
+  return (["number", "url", "email"] as const).flatMap((kind) => missing(source[kind], kept[kind]).map((value) => ({ kind, value })));
 }
 
-/** Stricter than a translation: a name to keep must appear as many times as in the source. */
-export function checkCorrection(source: string, corrected: string, glossary: Glossary): CheckWarning[] {
+/** Stricter than a translation: a name to keep must appear as many times as in the source. One source is checked against many corrections. */
+export function correctionCheck(source: string, glossary: Glossary): (corrected: string) => CheckWarning[] {
   const occurrences = (text: string) => glossary.keep.flatMap((term) => termMatches(text, term, false).map(() => term));
-  return [
-    ...missingValues(source, corrected),
-    ...missing(occurrences(source), occurrences(corrected)).map((value) => ({ kind: "term" as const, value })),
+  const [values, terms] = [valuesIn(source), occurrences(source)];
+  return (corrected) => [
+    ...missingValues(values, corrected),
+    ...missing(terms, occurrences(corrected)).map((value) => ({ kind: "term" as const, value })),
   ];
 }
 
@@ -105,7 +105,7 @@ export function checkTranslation(
   targetLanguage: Language,
   glossary: Glossary,
 ): CheckWarning[] {
-  const warnings = missingValues(source, translation);
+  const warnings = missingValues(valuesIn(source), translation);
   for (const term of glossary.keep) {
     if (containsTerm(source, term, false) && !containsTerm(translation, term, false)) {
       warnings.push({ kind: "term", value: term });
