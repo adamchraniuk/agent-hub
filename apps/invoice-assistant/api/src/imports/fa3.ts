@@ -138,6 +138,7 @@ export function readFa3(content: Uint8Array): ReadInvoice {
     soldOn: date(soldOn, "P_6"),
     dueOn: dueOn === undefined ? null : date(dueOn, "Termin"),
     paidOn: payment ? paidOn(payment) : null,
+    knowsDiscounts: true,
     seller: party(root, "Podmiot1"),
     buyer: party(root, "Podmiot2"),
     currency,

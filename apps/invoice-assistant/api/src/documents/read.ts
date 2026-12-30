@@ -78,7 +78,7 @@ const COUNTRY = /^(?:AT|BE|BG|CH|CY|CZ|DE|DK|EE|EL|ES|FI|FR|GB|GR|HR|HU|IE|IT|LT
 const isTaxId = (taxId: string) => !/\p{L}/u.test(taxId) || COUNTRY.test(taxId.toUpperCase().replace(/[^\p{L}\d]/gu, ""));
 const party = ({ name, taxId, address }: Form["seller"]): Party => ({ name: short(name), taxId: bareTaxId(short(taxId)), address: short(address) });
 
-function lineOf({ name, quantity, unit, unitPrice, vatRate, ...amounts }: Form["lines"][number], discount: number | null, lost: () => void): ReadLine {
+function lineOf({ name, quantity, unit, unitPrice, vatRate, ...amounts }: Form["lines"][number], lost: () => void): ReadLine {
   const known = <Value>(value: Value | null, instead: Value): Value => {
     if (value === null || value === "") lost();
     return value ?? instead;
@@ -87,7 +87,7 @@ function lineOf({ name, quantity, unit, unitPrice, vatRate, ...amounts }: Form["
   const net = known(money(amounts.net), 0);
   const vat = money(amounts.vat) ?? vatOf(net, rate);
   const count = number(quantity);
-  return { name: known(short(name), ""), quantity: known(count === null ? null : count / 100, 0), unit: short(unit), unitPrice: known(number(unitPrice), 0), discount, vatRate: rate, net, vat, gross: net + vat };
+  return { name: known(short(name), ""), quantity: known(count === null ? null : count / 100, 0), unit: short(unit), unitPrice: known(number(unitPrice), 0), vatRate: rate, net, vat, gross: net + vat };
 }
 
 interface Asked {
@@ -124,8 +124,7 @@ export function invoiceFrom(said: Form, { key, today, pages, written, texts = []
     if (!read && (value?.trim() || written.some((page) => hasDate(page, name)))) unsure.add(name);
     return read;
   };
-  const discount = written.length < pages || written.some(namesDiscount) ? null : 0;
-  const lines = outOfScope.length ? [] : said.lines.slice(0, 500).map((line) => lineOf(line, discount, () => unsure.add("lines")));
+  const lines = outOfScope.length ? [] : said.lines.slice(0, 500).map((line) => lineOf(line, () => unsure.add("lines")));
   if (!outOfScope.length && !lines.length) unsure.add("lines");
   const invoice = {
     number: known(short(said.number), "number", ""),
@@ -137,7 +136,7 @@ export function invoiceFrom(said: Form, { key, today, pages, written, texts = []
   const isPaidInPart = left === null ? !!short(said.leftToPay) : left > 0 && left !== invoice.gross;
   const paidOn = isPaidInPart ? null : dateOr(said.paidOn, "paidOn");
   const isKnown = invoice.number && (seller.taxId || seller.name);
-  return { key: isKnown ? invoiceKey(invoice) : key, byModel: true, pages, texts, unsure: [...unsure], ...invoice, paidOn };
+  return { key: isKnown ? invoiceKey(invoice) : key, byModel: true, pages, texts, knowsDiscounts: written.length === pages && !written.some(namesDiscount), unsure: [...unsure], ...invoice, paidOn };
 }
 
 /** The text of the document stands between marks that nobody could write into it in advance. */

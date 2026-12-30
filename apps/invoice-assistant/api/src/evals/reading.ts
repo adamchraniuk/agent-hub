@@ -32,8 +32,8 @@ function inOffice(read: ReadInvoice): Checked[] {
   const companies = DEMO.map(({ name, taxId }) => ({ id: name, name, taxId }));
   const found = sidesOf(companies, read);
   return (found.length ? found : [{ direction: "cost" as const, companyId: "", byName: false }]).map((side) => {
-    const { lines, ...invoice } = invoiceOf(read, { id: side.direction, owner: "eval", source: "file", importId: null, ...side, unsure: unsureOn(read.unsure, side) });
-    return { ...invoice, partner: invoice[side.direction === "sales" ? "buyer" : "seller"].name, lines: lines.map(({ vatRate, ...line }) => ({ ...line, rate: vatRate })) };
+    const { lines, knowsDiscounts, ...invoice } = invoiceOf(read, { id: side.direction, owner: "eval", source: "file", importId: null, ...side, unsure: unsureOn(read.unsure, side) });
+    return { ...invoice, partner: invoice[side.direction === "sales" ? "buyer" : "seller"].name, lines: lines.map(({ vatRate, ...line }) => ({ ...line, discount: line.discount ?? (knowsDiscounts ? 0 : null), rate: vatRate })) };
   });
 }
 

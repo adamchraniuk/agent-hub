@@ -1,5 +1,4 @@
-import type { Company, Direction, Invoice, InvoiceState, Party, Source, VatRate } from "../../../shared/types.ts";
-import type { ReadLine } from "../imports/source.ts";
+import type { Company, Direction, Invoice, InvoiceState, Line, Party, Source, VatRate } from "../../../shared/types.ts";
 import { vatOf } from "../invoices/vat.ts";
 
 /** How many months the Invoices go back, the current one included. */
@@ -28,7 +27,7 @@ interface Deal {
 }
 
 export type DemoCompany = Omit<Company, "id"> & { key: string; deals: Deal[] };
-export type DemoInvoice = Omit<Invoice, "id" | "companyId" | "partner" | "original" | "pages" | "category" | "attention" | "findings" | "lines"> & { key: string; lines: ReadLine[] };
+export type DemoInvoice = Omit<Invoice, "id" | "companyId" | "partner" | "original" | "pages" | "category" | "attention" | "findings"> & { key: string; knowsDiscounts: boolean };
 
 const party = (name: string, taxId: string, address: string): Party => ({ name, taxId, address });
 
@@ -189,11 +188,11 @@ export const DEMO: DemoCompany[] = [
   },
 ];
 
-function lineOf([name, amount, unit, unitPrice, vatRate]: Item, ago: number): ReadLine {
+function lineOf([name, amount, unit, unitPrice, vatRate]: Item, ago: number): Line {
   const quantity = typeof amount === "number" ? amount : amount[ago % amount.length]!;
   const net = Math.round(quantity * unitPrice);
   const vat = vatOf(net, vatRate);
-  return { name, quantity, unit, unitPrice, discount: 0, vatRate, net, vat, gross: net + vat };
+  return { name, quantity, unit, unitPrice, vatRate, net, vat, gross: net + vat };
 }
 
 const isoDay = (at: Date) => at.toISOString().slice(0, 10);
@@ -224,7 +223,7 @@ export function demoInvoices(company: DemoCompany, today: string): DemoInvoice[]
         state: state ?? usualState(ago, day),
         ...(direction === "sales" ? { seller: own, buyer: partner } : { seller: partner, buyer: own }),
         paidOn: direction === "cost" && dueOn < today && unpaid !== ago ? dueOn : null,
-        currency: "PLN", outOfScope: [], byModel: false, corrected: false, unsure: [],
+        currency: "PLN", outOfScope: [], byModel: false, corrected: false, unsure: [], knowsDiscounts: true,
         net, vat, gross: net + vat,
       };
     }),

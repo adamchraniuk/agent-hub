@@ -123,10 +123,8 @@ export class InvoicesService {
              currency = $11, out_of_scope = $12, net = $13, vat = $14, gross = $15, paid_on = CASE WHEN $16 THEN $17::date ELSE paid_on END WHERE owner = $1 AND id = $2`,
           [owner, copy.id, side.companyId, side.direction, values.number, values.issuedOn, values.soldOn, values.dueOn, json(values.seller), json(values.buyer), values.currency, outOfScope, values.net, values.vat, values.gross, values.paidOn !== undefined, values.paidOn ?? null],
         );
-        // The document stays the same, so what is known about its discounts does too.
-        const { discount } = (await on.one<{ discount: number | null }>("SELECT CASE WHEN bool_and(discount = 0) THEN 0 END AS discount FROM invoice_lines WHERE invoice_id = $1", [copy.id]))!;
         await on.run("DELETE FROM invoice_lines WHERE invoice_id = $1", [copy.id]);
-        await saveLines(on, [{ id: copy.id, lines: values.lines.map((line) => ({ ...line, discount })) }]);
+        await saveLines(on, [{ id: copy.id, lines: values.lines }]);
         await saveLinePassages(on, { id: copy.id, lines: values.lines, unsure: [] });
       }
     }, { lock: owner });

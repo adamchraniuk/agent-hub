@@ -164,8 +164,10 @@ const MIGRATIONS = [
   CREATE TABLE model_reads (owner TEXT PRIMARY KEY, day DATE NOT NULL, reads INTEGER NOT NULL);
   `,
   `
-  -- How much lower the net amount of a line is than quantity times price. Null when nobody knows whether there is a discount, as in the lines from before.
+  -- What the document takes off a line, when it says so.
   ALTER TABLE invoice_lines ADD COLUMN discount NUMERIC;
+  -- Whether a line without one surely has none. Of the Invoices from before nobody knows.
+  ALTER TABLE invoices ADD COLUMN knows_discounts BOOLEAN NOT NULL DEFAULT false;
   `,
 ];
 

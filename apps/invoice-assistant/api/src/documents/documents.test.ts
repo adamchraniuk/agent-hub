@@ -251,8 +251,14 @@ test("a person who corrects a line loses the Finding about its price at once, or
   expect((await tola.send<Decided>("invoices/decide", { ids: [id], state: "approved" }))[1].skipped).toEqual([{ id, number: paper.number, why: "findings" }]);
   const say = async (quantity: number) => partsOf((await tola.send<Invoice>(`invoices/${id}/correct`, { ...correction, lines: [{ ...correction.lines[0]!, quantity }] }))[1]);
   expect(await say(40)).toEqual([]);
-  // What the text says about discounts is still known, so a lower amount is a difference too.
   expect(await say(44)).toEqual([{ part: "net", stated: 200000, counted: 220000, line: { at: 1, name: "Skrzynka na chleb" } }]);
+});
+
+test("a net amount that is wrong for its line and for the whole Invoice is told for both", async () => {
+  const lew = person("lew");
+  answers(() => ({ ...answerOf(paper), lines: [{ ...answerOf(paper).lines[0]!, net: "2500.00" }] }));
+  const parts = partsOf(await one(lew, (await added(lew, "dwie.pdf", await pdfOf(paper))).invoices[0]!.id));
+  expect(parts.filter(({ part }) => part === "net")).toEqual([{ part: "net", stated: 200000, counted: 250000 }, { part: "net", stated: 250000, counted: 200000, line: { at: 1, name: "Skrzynka na chleb" } }]);
 });
 
 test("a tax number with letters is unsure, unless they are those of a country", async () => {
