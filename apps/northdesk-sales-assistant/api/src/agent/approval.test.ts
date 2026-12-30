@@ -4,7 +4,7 @@ import type { AgentTools } from "../../../shared/types.ts";
 import { PARALLEL_DENIAL, TOOL_APPROVAL, type ApprovalStatus } from "./approval.ts";
 
 const EMAIL = "jan.nowak@example.com";
-const DELIVERY = { recipient: "Jan Nowak", street: "ul. Warszawska 5", postalCode: "15-062", city: "Białystok" };
+const DELIVERY = { recipient: "Jan Nowak", street: "ul. Warszawska 5", postalCode: "70-062", city: "Szczecin" };
 const LINES = [{ sku: "PAP-A4-080", quantity: 2 }];
 
 function chat(...customer: string[]): ModelMessage[] {
@@ -19,12 +19,12 @@ function reason(status: ApprovalStatus): string {
   return typeof status === "string" ? status : status.reason;
 }
 
-const WRITTEN = `${EMAIL}, dostawa ul. Warszawska 5, 15-062 w Białymstoku`;
+const WRITTEN = `${EMAIL}, dostawa ul. Warszawska 5, 70-062 w Szczecinie`;
 
 test("a call with everything the customer wrote waits for the customer, whatever the case and separators", () => {
   expect(order({}, chat(WRITTEN))).toBe("user-approval");
-  expect(order({ proof: "Jan.Nowak@Example.com" }, chat("Mój e-mail: JAN.NOWAK@example.com.", "Dostawa: Warszawska 5, 15 062 Białystok"))).toBe("user-approval");
-  expect(order({ delivery: { ...DELIVERY, postalCode: "15062" } }, chat(WRITTEN))).toBe("user-approval");
+  expect(order({ proof: "Jan.Nowak@Example.com" }, chat("Mój e-mail: JAN.NOWAK@example.com.", "Dostawa: Warszawska 5, 70 062 Szczecin"))).toBe("user-approval");
+  expect(order({ delivery: { ...DELIVERY, postalCode: "70062" } }, chat(WRITTEN))).toBe("user-approval");
 });
 
 test("an e-mail address the customer did not write is stopped, and the reason names it", () => {
@@ -32,11 +32,11 @@ test("an e-mail address the customer did not write is stopped, and the reason na
   expect(reason(status)).toBe(
     'Not sent: the customer has not written the e-mail address "andrzej.nowak@example.com" in this conversation. Ask the customer for what is missing; never fill in an e-mail address, a NIP, an address or a phone number yourself.',
   );
-  expect(reason(order({}, chat("dostawa ul. Warszawska 5, 15-062 Białystok, mail jan.nowak@example")))).toContain("the e-mail address");
+  expect(reason(order({}, chat("dostawa ul. Warszawska 5, 70-062 Szczecin, mail jan.nowak@example")))).toContain("the e-mail address");
 });
 
 test("a NIP counts with or without PL and separators, and an invented one is stopped", () => {
-  const newCustomer = { company: "Lipowa Studio", taxId: "PL 526-104-08-28", city: "Białystok", contactName: "Jan Nowak" };
+  const newCustomer = { company: "Lipowa Studio", taxId: "PL 526-104-08-28", city: "Szczecin", contactName: "Jan Nowak" };
   expect(order({ customerId: undefined, newCustomer }, chat(WRITTEN, "NIP 5261040828"))).toBe("user-approval");
   expect(order({ customerId: undefined, newCustomer }, chat(WRITTEN, "NIP: 526 104 08 28"))).toBe("user-approval");
   expect(reason(order({ customerId: undefined, newCustomer: { ...newCustomer, taxId: "5252525252" } }, chat(WRITTEN, "NIP 5261040828")))).toContain(
@@ -46,13 +46,13 @@ test("a NIP counts with or without PL and separators, and an invented one is sto
 });
 
 test("a city may be inflected but not invented; a postal code must be written", () => {
-  const to = (city: string, postalCode = "15-062") => ({ delivery: { ...DELIVERY, city, postalCode } });
+  const to = (city: string, postalCode = "70-062") => ({ delivery: { ...DELIVERY, city, postalCode } });
   expect(order(to("Kraków", "31-147"), chat(`${EMAIL}, ul. Warszawska 5, 31-147 w Krakowie`))).toBe("user-approval");
   expect(order(to("Opole", "45-001"), chat(`${EMAIL}, ul. Warszawska 5, 45-001 w Opolu`))).toBe("user-approval");
   expect(order(to("Łódź", "90-001"), chat(`${EMAIL}, ul. Warszawska 5, 90-001 w Łodzi`))).toBe("user-approval");
   expect(order(to("Nowy Sącz", "33-300"), chat(`${EMAIL}, ul. Warszawska 5, 33-300 Nowy Sącz`))).toBe("user-approval");
   expect(reason(order(to("Gdańsk"), chat(WRITTEN)))).toContain('the delivery city "Gdańsk"');
-  expect(reason(order(to("Białystok", "15-001"), chat(WRITTEN)))).toContain('the postal code "15-001"');
+  expect(reason(order(to("Szczecin", "70-001"), chat(WRITTEN)))).toContain('the postal code "70-001"');
   const newCustomer = { company: "Lipowa Studio", city: "Poznań", contactName: "Jan Nowak" };
   expect(reason(order({ customerId: undefined, newCustomer }, chat(WRITTEN)))).toContain(`the company's city "Poznań"`);
 });
@@ -100,13 +100,13 @@ test("a change of address is checked like a new one; adding lines needs only the
 });
 
 test("a typed postal code that is not in the typed city is stopped, naming both", () => {
-  const customer = `${EMAIL}, dostawa ul. Warszawska 5, 15-521 Warszawa`;
-  expect(order({ delivery: { ...DELIVERY, postalCode: "15-521", city: "Warszawa" } }, chat(customer))).toEqual({
+  const customer = `${EMAIL}, dostawa ul. Warszawska 5, 70-521 Warszawa`;
+  expect(order({ delivery: { ...DELIVERY, postalCode: "70-521", city: "Warszawa" } }, chat(customer))).toEqual({
     type: "denied",
-    reason: "Not sent: the postal code 15-521 is not in Warszawa (postal codes there start with 00–04). Ask the customer which of the two is right.",
+    reason: "Not sent: the postal code 70-521 is not in Warszawa (postal codes there start with 00–04). Ask the customer which of the two is right.",
   });
-  expect(order({ delivery: { ...DELIVERY, postalCode: "15-521" } }, chat(`${EMAIL}, ul. Warszawska 5, 15-521 w Białymstoku`))).toBe("user-approval");
-  expect(order({ delivery: { ...DELIVERY, postalCode: "15-521", city: "Białymstoku" } }, chat(`${EMAIL}, ul. Warszawska 5, 15-521 w Białymstoku`))).toBe(
+  expect(order({ delivery: { ...DELIVERY, postalCode: "70-521" } }, chat(`${EMAIL}, ul. Warszawska 5, 70-521 w Szczecinie`))).toBe("user-approval");
+  expect(order({ delivery: { ...DELIVERY, postalCode: "70-521", city: "Szczecinie" } }, chat(`${EMAIL}, ul. Warszawska 5, 70-521 w Szczecinie`))).toBe(
     "user-approval",
   );
   expect(order({ delivery: { ...DELIVERY, postalCode: "12-345", city: "Pcim" } }, chat(`${EMAIL}, ul. Warszawska 5, 12-345 Pcim`))).toBe("user-approval");

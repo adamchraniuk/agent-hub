@@ -20,6 +20,8 @@ export interface DrawingCut {
   height: number;
 }
 
+/** One cut lies under the editor, the other two go to the model that reads the drawing. */
+export const VIEWS = { layer: { margin: 25, outlined: false }, near: { margin: 25, outlined: true }, wide: { margin: 120, outlined: true } };
 const MAX_SIDE = 1400;
 const TIMEOUT_MS = 60_000;
 /** One part of a drawing. Whole drawings are never read. */
@@ -41,7 +43,7 @@ class Part extends BaseResponse {
   override getHeader(name: string) { return this.answer.headers[name.toLowerCase()]; }
   override async getData() { return this.answer.body.slice().buffer as ArrayBuffer; }
 }
-class PublicClient extends BaseClient {
+export class PublicClient extends BaseClient {
   private asked = 0;
   private bytes = 0;
   private whole: Uint8Array | null = null;
@@ -55,6 +57,7 @@ class PublicClient extends BaseClient {
     const to = Math.min(last, this.length - 1);
     if (this.whole && from >= this.whole.length) throw new BadDrawing("range");
     if (this.whole) return this.part(this.whole, from, to);
+    if (from > to) return new Part({ status: 416, body: new Uint8Array(), headers: {} });
     const range = { range: `bytes=${from}-${to}` };
     const once = async () => {
       if (++this.asked > MAX_REQUESTS || this.bytes > MAX_BYTES) throw new BadDrawing("size");
@@ -83,6 +86,7 @@ class PublicClient extends BaseClient {
     }
     if (said && (start !== from || body.length !== end - start + 1 || end > to || (end < to && total > 0 && end !== total - 1))) throw new BadDrawing("range");
     if (total) this.length = total;
+    else if (body.length < asked) this.length = from + body.length;
     return this.part(body, 0, body.length, from, total || Infinity);
   }
   private part(file: Uint8Array, from: number, to: number, start = from, total = file.length) {

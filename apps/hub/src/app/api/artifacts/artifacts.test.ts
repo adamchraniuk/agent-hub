@@ -59,7 +59,7 @@ function somebody(who: Partial<TestPerson> = {}) {
     version: async (artifact: string, version: number) => (await call("GET", `artifacts/${artifact}/versions/${version}`)).body as ArtifactVersion,
   };
 }
-const PLOT = "206101_1.0002.506/19";
+const PLOT = "326201_1.4119.16/9";
 const card = (message: HubMessage, type: "data-pcBuilds" | "data-text") => (message.parts.find((p) => p.type === type) as { data: unknown }).data;
 const sent = () => agents.stats().bodies.at(-1)!.body;
 

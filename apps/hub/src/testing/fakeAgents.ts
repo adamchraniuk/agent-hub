@@ -93,7 +93,7 @@ export function startFakeAgents(port = 0) {
     return !budget ? pc.noBudget : budget < 2000 ? pc.shortage : pc.builds;
   };
   const parcelAnswer = ({ text, last }: { text: string; last: object | null }) => {
-    if (/inną działkę/i.test(text) || (!last && !/206101_1/.test(text))) return parcel.which;
+    if (/inną działkę/i.test(text) || (!last && !/326201_1/.test(text))) return parcel.which;
     if (/^Pokaż/.test(text)) return parcel.show;
     if (/odczytaj/i.test(text) || stats.plan === "none") { stats.plan = "read"; return parcel.zoning; }
     if (stats.plan === "read") return parcel.unconfirmed;

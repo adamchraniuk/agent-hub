@@ -3,6 +3,7 @@
 import { type Both, localeOf } from "language";
 import { LanguageSwitch, useLanguage, useSay } from "language/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ModeSwitch } from "ui/react";
 import type { Form, Species } from "@/lib/garden/catalogue";
 import { checkedLook, SHAPES } from "@/lib/garden/looks/settings";
 import { FORMS } from "@/lib/garden/speciesDraft";
@@ -85,9 +86,9 @@ export function SpeciesPage({ hub }: { hub: string }) {
   return (
     <main className="species">
       <header className="top">
-        <h1>{say("Gatunki roślin", "Plant species")}</h1>
-        <p><a href="/">{say("Działki", "Plots")}</a> · <a href={`${hub}/agents`}>Agent Hub</a></p>
-        <LanguageSwitch className="language" />
+        <div><h1>{say("Gatunki roślin", "Plant species")}</h1><p><a href="/">{say("Działki", "Plots")}</a> · <a href={`${hub}/agents`}>Agent Hub</a></p></div>
+        <ModeSwitch className="seg" />
+        <LanguageSwitch className="seg" />
       </header>
       {error && <p className="error" role="alert">{error} <button type="button" onClick={() => setError("")}>{say("Ukryj komunikat", "Dismiss")}</button></p>}
       {!all && !error && <p className="loading">{say("Wczytuję gatunki…", "Loading the species…")}</p>}
@@ -99,7 +100,7 @@ export function SpeciesPage({ hub }: { hub: string }) {
             <select aria-label={say("Rodzaj", "Kind")} value={form} onChange={(e) => setForm(e.target.value as Form | "all")}><option value="all">{say("Każdy rodzaj", "Every kind")}</option>{FORMS.map((f) => <option key={f} value={f}>{FORM_NAMES[f][language]}</option>)}</select>
             <select aria-label={say("Które", "Which")} value={shown} onChange={(e) => setShown(e.target.value as Shown)}>{(Object.keys(SHOWN) as Shown[]).map((k) => <option key={k} value={k}>{SHOWN[k][language]}</option>)}</select>
             <span className="states" role="group" aria-label={say("Widok", "View")}><button type="button" aria-pressed={!gallery} onClick={() => go(null, false)}>{say("Lista", "List")}</button><button type="button" aria-pressed={gallery} onClick={() => go(null, true)}>{say("Galeria 3D", "3D gallery")}</button></span>
-            <button type="button" id="open-new" className="primary" onClick={() => go("new")}>{say("Dodaj gatunek", "Add a species")}</button>
+            <button type="button" id="open-new" className="main" onClick={() => go("new")}>{say("Dodaj gatunek", "Add a species")}</button>
             {gallery && <TimeOfLook time={time} onChange={setTime} />}
           </div>
           <p className="species-count" role="status">{note || say(`Gatunki: ${list.length} z ${all.length}`, `Species: ${list.length} of ${all.length}`)}</p>
@@ -119,7 +120,7 @@ export function SpeciesPage({ hub }: { hub: string }) {
           ) : list.length > 0 && (
             <div className="species-list">
               <table>
-                <thead><tr><th>{say("Gatunek", "Species")}</th><th>{say("Nazwa łacińska", "Latin name")}</th><th>{say("Rodzaj", "Kind")}</th><th>{say("Szer. × wys.", "Width × height")}</th><th>{say("Kształt", "Shape")}</th><th>{say("Ostatnia zmiana", "Last change")}</th><th><span className="unseen">{say("Działania", "Actions")}</span></th></tr></thead>
+                <thead><tr><th>{say("Gatunek", "Species")}</th><th>{say("Nazwa łacińska", "Latin name")}</th><th>{say("Rodzaj", "Kind")}</th><th>{say("Szer. × wys.", "Width × height")}</th><th>{say("Kształt", "Shape")}</th><th>{say("Ostatnia zmiana", "Last change")}</th><th><span className="vh">{say("Działania", "Actions")}</span></th></tr></thead>
                 <tbody>
                   {list.map((m) => {
                     const { species: s } = m;

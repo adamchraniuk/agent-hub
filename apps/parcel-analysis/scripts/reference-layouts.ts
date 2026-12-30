@@ -1,10 +1,14 @@
-import { buildCard } from "../src/lib/card";
-import { DEMO_PARCELS, fixtureName } from "../src/lib/demo";
+import { DEMO_PARCELS, fixtureName, resolutionName } from "../src/lib/demo";
 import type { Point } from "../src/lib/geo/polygon";
-import { type Extraction, verifyExtraction, zoningFromGeneralPlan } from "../src/lib/agent/zoning";
+import { readdir } from "node:fs/promises";
+import { gardenAnswer, toGarden } from "../src/lib/agent/garden";
+import { type Extraction, gardenZoning, verifyExtraction, zoningFromGeneralPlan } from "../src/lib/agent/zoning";
 import { checkLayout } from "../src/lib/rules/check";
 import { loadSkills } from "../src/lib/skills";
-import type { LayoutElement, ParcelSources, Zoning } from "../src/lib/types";
+import type { LayoutElement, Zoning } from "../src/lib/types";
+import { showSpecies } from "../src/lib/garden/catalogue";
+import { demoCard } from "../src/testing/demo";
+import { emptyStore } from "../src/testing/store";
 
 type Spec = Omit<LayoutElement, "x" | "y" | "rotation" | "width" | "depth"> & { u: [number, number]; v: [number, number] };
 
@@ -42,41 +46,36 @@ const service = (u: [number, number], depth: number, spaces: number): Spec[] => 
   ];
 };
 const narrow = (depth: number, storeys: number): Spec[] => [
-  { id: "house", kind: "building", label: "Dom", u: [4.3, 14.9], v: [12, 12 + depth], storeys, height: storeys === 2 ? 8 : 5.5, dwellings: 1, openings: ["front", "back"] },
-  { id: "parking", kind: "parking", label: "Parking", u: [3.2, 8.2], v: [4.5, 9.5], spaces: 2 },
-  { id: "drive", kind: "drive", label: "Podjazd", u: [3.7, 7.7], v: [0.05, 4.5] },
+  { id: "house", kind: "building", label: "Dom", u: [4.3, 14.9], v: [12, 12 + depth], storeys, height: storeys === 2 ? 7.5 : 5.5, dwellings: 1, openings: ["front", "back"] },
+  { id: "parking", kind: "parking", label: "Parking", u: [3.5, 8.5], v: [4.5, 9.5], spaces: 2 },
+  { id: "drive", kind: "drive", label: "Podjazd", u: [4, 8], v: [0.05, 4.5] },
   { id: "path", kind: "path", label: "Dojście", u: [9.5, 10.8], v: [0.1, 12] },
   { id: "terrace", kind: "terrace", label: "Taras", u: [5, 11], v: [12 + depth, 16 + depth] },
 ];
-const wide = (w: number, storeys: number): Spec[] => [
-  { id: "house", kind: "building", label: "Dom", u: [20, 20 + w], v: [7.5, 16.7], storeys, height: storeys === 2 ? 8 : 5.5, dwellings: 1, openings: ["front", "right", "back", "left"] },
-  { id: "parking", kind: "parking", label: "Parking", u: [10, 15], v: [3.2, 8.2], spaces: 2 },
-  { id: "drive", kind: "drive", label: "Podjazd", u: [10, 15], v: [0.05, 3.2] },
-  { id: "path", kind: "path", label: "Dojście", u: [22, 23.5], v: [0.1, 7.5] },
-  { id: "terrace", kind: "terrace", label: "Taras", u: [23, 30], v: [16.7, 19.6] },
+const deep = (u: [number, number], depth: number, storeys: number): Spec[] => [
+  { id: "house", kind: "building", label: "Dom", u, v: [10.5, 10.5 + depth], storeys, height: storeys === 2 ? 8 : 5.5, dwellings: 1, openings: ["front", "right", "back", "left"] },
+  { id: "parking", kind: "parking", label: "Parking", u: [4, 9], v: [3.2, 8.2], spaces: 2 },
+  { id: "drive", kind: "drive", label: "Podjazd", u: [4.5, 8.5], v: [-2.3, 3.2] },
+  { id: "path", kind: "path", label: "Dojście", u: [14, 15.5], v: [-0.5, 10.5] },
+  { id: "terrace", kind: "terrace", label: "Taras", u: [11, 18], v: [10.5 + depth, 14 + depth] },
 ];
 
 const LAYOUTS: Record<string, LayoutElement[][]> = {
-  "206101_1.0013.366/46": [semi(12.5, 2), semi(8.5, 2)].map((s) => place([41.4, 0.8], [-40.7, 19.9], s)),
-  "206101_1.0002.506/19": [narrow(16.5, 1), narrow(9, 2)].map((s) => place([0.2, 39.6], [13.6, 13.8], s)),
-  "206101_1.0018.71/6": [service([-5, 38], 17, 8), service([2, 29], 15, 5)].map((s) => place([4.9, 39.8], [22.1, 33.8], s)),
-  "206101_1.0014.1670/15": [wide(18, 1), wide(10, 2)].map((s) => place([0.3, 24.6], [65.6, 8.3], s)),
-};
-const ZONING: Record<string, [string, string]> = {
-  "206101_1.0013.366/46": ["143-1.3MN,U,ZP", "143XXXIII53817txt1"],
-  "206101_1.0002.506/19": ["84-1.8MN", "84XXIX33208txt1"],
-  "206101_1.0018.71/6": ["75-4.8P,U", "75XLV64421txt1"],
+  "326201_1.2010.9/36": [semi(12.5, 2), semi(8.5, 2)].map((s) => place([66.4, 18.7], [-47.5, -14.1], s)),
+  "326201_1.4119.16/9": [narrow(14, 1), narrow(9, 2)].map((s) => place([26.5, 54.5], [17.3, -11], s)),
+  "326201_1.4209.93/7": [service([0, 36], 16, 5), service([4, 28], 14, 4)].map((s) => place([66.6, 30.2], [-21.5, -29.6], s)),
+  "326201_1.4114.111/4": [deep([8, 22], 12, 1), deep([9, 19], 9, 2)].map((s) => place([19.8, 2.2], [-34.4, 33.1], s)),
 };
 
 const skills = await loadSkills();
 let failed = false;
 for (const { id, skill } of DEMO_PARCELS) {
-  const card = buildCard((await Bun.file(`fixtures/parcels/${fixtureName(id)}.json`).json()) as ParcelSources, true);
-  const source = ZONING[id];
-  const zoning: Zoning = source
-    ? verifyExtraction((await Bun.file(`fixtures/zoning/${source[0]}.json`).json()) as Extraction, await Bun.file(`fixtures/resolutions/${source[1]}.json`).json())
-    : { ...zoningFromGeneralPlan(card.generalPlan) };
-  if (!source) zoning.values.parkingPerDwelling = 1;
+  const card = demoCard(id);
+  const plan = card.localPlan;
+  const zoning: Zoning = plan
+    ? verifyExtraction((await Bun.file(`fixtures/zoning/${plan.plan}-${plan.zone}.json`).json()) as Extraction, await Bun.file(`fixtures/resolutions/${resolutionName(plan.documentUrl!)}.json`).json())
+    : zoningFromGeneralPlan(card.generalPlan);
+  if (!plan) zoning.values.parkingPerDwelling = 1;
   for (const [i, elements] of LAYOUTS[id]!.entries()) {
     const check = checkLayout(card, zoning, skills.find((s) => s.id === skill)!.rules, { access: null }, { name: "", priority: "", rationale: "", elements }, { buildingType: "", minArea: null, wishes: "" });
     const m = check.metrics;
@@ -86,4 +85,16 @@ for (const { id, skill } of DEMO_PARCELS) {
   }
   await Bun.write(`fixtures/layouts/${fixtureName(id)}.json`, `${JSON.stringify(LAYOUTS[id], null, 1)}\n`);
 }
-if (failed) process.exit(1);
+
+showSpecies(await (await emptyStore()).species.all());
+const gardenRules = skills.find((s) => s.id === "garden")!.rules;
+for (const file of await readdir("fixtures/gardens")) {
+  const { id } = DEMO_PARCELS.find((p) => `${fixtureName(p.id)}.json` === file)!;
+  const card = demoCard(id);
+  const { layout } = toGarden(gardenAnswer.parse(await Bun.file(`fixtures/gardens/${file}`).json()), card, { name: "", priority: "" });
+  const check = checkLayout(card, gardenZoning(null, card), gardenRules, { access: null }, layout, { buildingType: "", minArea: null, wishes: "" });
+  console.log(id, "garden", check.ok ? "OK" : "FAIL");
+  for (const r of check.results.filter((r) => r.status !== "pass")) console.log("   ", r.status, r.source, r.title, "-", r.detail);
+  failed ||= !check.ok;
+}
+process.exit(failed ? 1 : 0);

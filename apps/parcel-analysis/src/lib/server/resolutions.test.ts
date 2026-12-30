@@ -66,7 +66,7 @@ test("a file kept under the old name is not read", async () => {
 });
 
 test("a saved demo resolution is found for its own address and not for another town's file of the same name", async () => {
-  const demo = JSON.parse(readFileSync(join(process.cwd(), "fixtures/parcels/206101_1.0013.366-46.json"), "utf8")) as { localPlans: { documentUrl: string | null }[] };
+  const demo = JSON.parse(readFileSync(join(process.cwd(), "fixtures/parcels/326201_1.2010.9-36.json"), "utf8")) as { localPlans: { documentUrl: string | null }[] };
   const url = demo.localPlans.find((p) => p.documentUrl)!.documentUrl!;
   plot(ONE, url);
   await service.readZoning(ONE);

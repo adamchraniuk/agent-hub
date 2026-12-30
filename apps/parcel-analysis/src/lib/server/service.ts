@@ -12,10 +12,10 @@ import { LayoutRefused, runLayout, suggestSkill } from "../agent/layout";
 import { DEFAULT_MODEL, type ModelCall, ModelUnavailable, type Purpose, resolveCall } from "../agent/model";
 import { readPlace } from "../agent/place";
 import { extractZoning, gardenZoning, zoningFromGeneralPlan } from "../agent/zoning";
-import { withUser } from "../card";
+import { mainPlan, withUser } from "../card";
 import { factsOf } from "../chat/facts";
 import { plantFacts } from "../chat/plantFacts";
-import { DEMO_PARCELS, fixtureName } from "../demo";
+import { DEMO_PARCELS, fixtureName, resolutionName } from "../demo";
 import { editsSince } from "../edits";
 import type { Note } from "../flow/trace";
 import { bounds } from "../geo/polygon";
@@ -26,7 +26,7 @@ import { loadSkills } from "../skills";
 import { inBialystok, PARCEL_ID } from "../parcelId";
 import { fetchParcel } from "../sources/fetchParcel";
 import { fetchOrthophoto, isBlank, isJpeg } from "../sources/orthophoto";
-import { cutDrawing, type DrawingCut } from "../sources/planDrawing";
+import { cutDrawing, type DrawingCut, VIEWS } from "../sources/planDrawing";
 import { readResolution } from "../sources/resolution";
 import { ParcelNotFound } from "../sources/uldk";
 import type { ParcelCard, ParcelSources, PlanReading, Zoning } from "../types";
@@ -61,7 +61,7 @@ export async function listParcels(admin: boolean): Promise<{ id: string; title: 
 }
 
 export function requireParcelId(id: string): void {
-  if (!PARCEL_ID.test(id)) throw new ParcelNotFound(say("Podaj pełny identyfikator działki, np. 206101_1.0002.506/19.", "Give the full id of the plot, such as 206101_1.0002.506/19."));
+  if (!PARCEL_ID.test(id)) throw new ParcelNotFound(say("Podaj pełny identyfikator działki, np. 326201_1.4119.16/9.", "Give the full id of the plot, such as 326201_1.4119.16/9."));
 }
 
 export async function loadCard(id: string, refresh = false): Promise<{ card: ParcelCard; stale: string | null }> {
@@ -102,12 +102,10 @@ const savedSources = async (id: string) => {
   return (await json<ParcelSources>(cached)) ?? json<ParcelSources>(fixed);
 };
 
-const VIEWS = { layer: { margin: 25, outlined: false }, near: { margin: 25, outlined: true }, wide: { margin: 120, outlined: true } };
 type Cuts = Record<keyof typeof VIEWS, DrawingCut>;
 type Placed = Omit<DrawingCut, "image">;
 
-interface SavedCuts { plan: string; drawing: string; places: Record<keyof Cuts, Placed> }
-const mainPlan = (sources: ParcelSources) => sources.localPlans.filter((p) => p.inForce).toSorted((a, b) => b.share - a.share)[0];
+export interface SavedCuts { plan: string; drawing: string; places: Record<keyof Cuts, Placed> }
 
 /** Each cut is made once and kept for the same drawing of the same plan: the servers of municipalities refuse a computer that asks for much at a time. */
 const planCuts = (id: string) =>
@@ -225,11 +223,11 @@ export function modelStatus(): { ready: boolean; fake: boolean; name: string; me
 
 const model = (purpose: Purpose, size?: Size): ModelCall => inTurn(isFakeModel() ? fakeCall : resolveCall(modelName(), process.env, purpose), size);
 
-/** The files are named by the last part of the address, which other towns use too, so only the addresses of the demo plots may lead to them. */
+/** Two towns can give the same end of an address, so only the addresses of the demo plots may lead to them. */
 async function demoResolution(url: string): Promise<string[] | null> {
   const plots = await Promise.all(DEMO_PARCELS.map(({ id }) => json<ParcelSources>(join(FIXTURES, "parcels", `${fixtureName(id)}.json`))));
   if (!plots.some((plot) => plot?.localPlans.some((plan) => plan.documentUrl === url))) return null;
-  return json(join(FIXTURES, "resolutions", `${url.split("/").at(-1)!.replace(/\.pdf$/i, "").replace(/[^\w-]/g, "")}.json`));
+  return json(join(FIXTURES, "resolutions", `${resolutionName(url)}.json`));
 }
 
 async function resolutionPages(url: string): Promise<string[]> {

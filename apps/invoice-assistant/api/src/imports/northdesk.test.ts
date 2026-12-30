@@ -27,7 +27,7 @@ afterAll(() => northdesk.stop());
 
 const admin = person("ada", "admin");
 const amberQuay = { customerId: "CUS-0005", proof: "piotr.modrzew@amber-quay-logistics.example.com", delivery: { accountAddress: true } };
-const newcomer = { proof: "jan.nowak@example.com", delivery: { recipient: "Jan Nowak", street: "ul. Lipowa 12/3", postalCode: "15-001", city: "Białystok" } };
+const newcomer = { proof: "jan.nowak@example.com", delivery: { recipient: "Jan Nowak", street: "ul. Lipowa 12/3", postalCode: "70-001", city: "Szczecin" } };
 
 async function accept(id: string) {
   const answer = await fetch(`${northdesk.url}/api/order-requests/${id}/decide`, {

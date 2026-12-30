@@ -45,7 +45,7 @@ function emailsIn(text: string): Set<string> {
   return new Set(found.map((email) => normalizeEmail(email.replace(/\.+$/, ""))));
 }
 
-// "526-104-08-28", "15 001" and "+48 600 100 200" are one number each; a comma or a word still separates two numbers.
+// "526-104-08-28", "70 001" and "+48 600 100 200" are one number each; a comma or a word still separates two numbers.
 function joinedDigits(text: string): string {
   return text.replace(/(\d)[\s\-./]+(?=\d)/g, "$1");
 }
@@ -54,7 +54,7 @@ function words(text: string): string[] {
   return fold(text).split(/[^a-z0-9]+/).filter(Boolean).map(polishCityWord);
 }
 
-// Polish inflects names at the end ("Białystok" is "w Białymstoku", "Opole" is "w Opolu"), so a written word
+// Polish inflects names at the end ("Kraków" is "w Krakowie", "Opole" is "w Opolu"), so a written word
 // counts when it starts like the given one: at most five letters, and one fewer than a word of up to five.
 function stemOf(word: string): string {
   return word.length <= 3 ? word : word.slice(0, Math.min(5, word.length - 1));
@@ -105,7 +105,7 @@ function unwritten({ proof, taxId, city, phone, delivery, deliveryPhone }: Facts
   return missing;
 }
 
-// A customer who types "Warszawa" with a Białystok postal code has made a mistake one of the two must correct;
+// A customer who types "Warszawa" with a Szczecin postal code has made a mistake one of the two must correct;
 // staff would otherwise ship to whichever the courier reads.
 function mismatch(delivery: DeliveryAddress | undefined): string | undefined {
   if (!delivery || postalCodeFitsCity(delivery.postalCode, delivery.city) !== false) return undefined;

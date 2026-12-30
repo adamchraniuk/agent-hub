@@ -1,0 +1,436 @@
+{
+ "rationale": "Wjazd, ścieżka, taras i altana leżą w jednym ciągu przy bocznej granicy, więc reszta działki to jeden prosty trawnik do zabawy, z trampoliną, paleniskiem i drzewem, które osłania taras. Rabaty przy granicach są z krzewów, traw i bylin łatwych w pielęgnacji. Sprawdź na miejscu przebieg granic, miejsce zjazdu, spadek terenu i drzewa, które warto zostawić.",
+ "language": "pl",
+ "ground": null,
+ "safeFor": [],
+ "wanted": [],
+ "takenOut": null,
+ "missing": [],
+ "elements": [
+  {
+   "id": "drive",
+   "kind": "drive",
+   "label": "Podjazd",
+   "shape": "polygon",
+   "x": null,
+   "y": null,
+   "width": null,
+   "depth": null,
+   "rotation": null,
+   "points": [
+    {
+     "x": 74.98,
+     "y": 21.37
+    },
+    {
+     "x": 71.62,
+     "y": 20.38
+    },
+    {
+     "x": 69.8,
+     "y": 26.51
+    },
+    {
+     "x": 73.16,
+     "y": 27.51
+    }
+   ],
+   "curved": false,
+   "existing": false,
+   "height": null,
+   "spaces": null,
+   "item": null,
+   "plants": null
+  },
+  {
+   "id": "path",
+   "kind": "path",
+   "label": "Ścieżka na taras",
+   "shape": "polygon",
+   "x": null,
+   "y": null,
+   "width": null,
+   "depth": null,
+   "rotation": null,
+   "points": [
+    {
+     "x": 71.81,
+     "y": 27.11
+    },
+    {
+     "x": 70.66,
+     "y": 26.77
+    },
+    {
+     "x": 63.94,
+     "y": 37.81
+    },
+    {
+     "x": 65.09,
+     "y": 38.15
+    }
+   ],
+   "curved": false,
+   "existing": false,
+   "height": null,
+   "spaces": null,
+   "item": null,
+   "plants": null
+  },
+  {
+   "id": "terrace",
+   "kind": "terrace",
+   "label": "Taras",
+   "shape": "rectangle",
+   "x": 60.6,
+   "y": 39.95,
+   "width": 7,
+   "depth": 6,
+   "rotation": 16.5,
+   "points": null,
+   "curved": null,
+   "existing": false,
+   "height": null,
+   "spaces": null,
+   "item": null,
+   "plants": null
+  },
+  {
+   "id": "gazebo",
+   "kind": "gazebo",
+   "label": "Altana",
+   "shape": "rectangle",
+   "x": 59.15,
+   "y": 44.84,
+   "width": 4,
+   "depth": 4,
+   "rotation": 16.5,
+   "points": null,
+   "curved": null,
+   "existing": false,
+   "height": 2.8,
+   "spaces": null,
+   "item": null,
+   "plants": null
+  },
+  {
+   "id": "dining",
+   "kind": "furniture",
+   "label": "Stół dla 6 osób",
+   "shape": "rectangle",
+   "x": 59.15,
+   "y": 44.84,
+   "width": 3,
+   "depth": 2.6,
+   "rotation": 16.5,
+   "points": null,
+   "curved": null,
+   "existing": false,
+   "height": 0.8,
+   "spaces": null,
+   "item": "dining",
+   "plants": null
+  },
+  {
+   "id": "lounge",
+   "kind": "furniture",
+   "label": "Kanapy ze stolikiem",
+   "shape": "rectangle",
+   "x": 60.68,
+   "y": 39.66,
+   "width": 2.6,
+   "depth": 2.4,
+   "rotation": 16.5,
+   "points": null,
+   "curved": null,
+   "existing": false,
+   "height": 0.8,
+   "spaces": null,
+   "item": "lounge",
+   "plants": null
+  },
+  {
+   "id": "tree",
+   "kind": "tree",
+   "label": "Świdośliwa",
+   "shape": "ellipse",
+   "x": 54.74,
+   "y": 35.08,
+   "width": 4,
+   "depth": 4,
+   "rotation": 0,
+   "points": null,
+   "curved": null,
+   "existing": false,
+   "height": 5,
+   "spaces": null,
+   "item": null,
+   "plants": [
+    {
+     "species": "amelanchier",
+     "variety": null,
+     "count": 1,
+     "spread": null,
+     "height": null
+    }
+   ]
+  },
+  {
+   "id": "firepit",
+   "kind": "furniture",
+   "label": "Palenisko",
+   "shape": "ellipse",
+   "x": 51.03,
+   "y": 42.32,
+   "width": 1,
+   "depth": 1,
+   "rotation": 0,
+   "points": null,
+   "curved": null,
+   "existing": false,
+   "height": 0.4,
+   "spaces": null,
+   "item": "firepit",
+   "plants": null
+  },
+  {
+   "id": "trampoline",
+   "kind": "furniture",
+   "label": "Trampolina",
+   "shape": "ellipse",
+   "x": 45.81,
+   "y": 28.26,
+   "width": 3,
+   "depth": 3,
+   "rotation": 0,
+   "points": null,
+   "curved": null,
+   "existing": false,
+   "height": 2.4,
+   "spaces": null,
+   "item": "trampoline",
+   "plants": null
+  },
+  {
+   "id": "bed-east",
+   "kind": "bed",
+   "label": "Rabata boczna",
+   "shape": "polygon",
+   "x": null,
+   "y": null,
+   "width": null,
+   "depth": null,
+   "rotation": null,
+   "points": [
+    {
+     "x": 79.68,
+     "y": 22.77
+    },
+    {
+     "x": 64.23,
+     "y": 48.96
+    },
+    {
+     "x": 62.81,
+     "y": 48.12
+    },
+    {
+     "x": 78.09,
+     "y": 22.3
+    }
+   ],
+   "curved": false,
+   "existing": false,
+   "height": null,
+   "spaces": null,
+   "item": null,
+   "plants": [
+    {
+     "species": "panicle-hydrangea",
+     "variety": "Limelight",
+     "count": 8,
+     "spread": null,
+     "height": null
+    },
+    {
+     "species": "miscanthus",
+     "variety": "Gracillimus",
+     "count": 7,
+     "spread": null,
+     "height": null
+    },
+    {
+     "species": "japanese-spirea",
+     "variety": "Goldflame",
+     "count": 14,
+     "spread": null,
+     "height": null
+    },
+    {
+     "species": "sedum",
+     "variety": "Herbstfreude",
+     "count": 16,
+     "spread": null,
+     "height": null
+    },
+    {
+     "species": "catmint",
+     "variety": null,
+     "count": 16,
+     "spread": null,
+     "height": null
+    }
+   ]
+  },
+  {
+   "id": "bed-north",
+   "kind": "bed",
+   "label": "Rabata od drogi",
+   "shape": "polygon",
+   "x": null,
+   "y": null,
+   "width": null,
+   "depth": null,
+   "rotation": null,
+   "points": [
+    {
+     "x": 71.53,
+     "y": 20.35
+    },
+    {
+     "x": 47.18,
+     "y": 13.12
+    },
+    {
+     "x": 46.67,
+     "y": 14.85
+    },
+    {
+     "x": 71.01,
+     "y": 22.07
+    }
+   ],
+   "curved": false,
+   "existing": false,
+   "height": null,
+   "spaces": null,
+   "item": null,
+   "plants": [
+    {
+     "species": "ninebark",
+     "variety": "Diabolo",
+     "count": 8,
+     "spread": null,
+     "height": null
+    },
+    {
+     "species": "barberry",
+     "variety": "Green Carpet",
+     "count": 10,
+     "spread": null,
+     "height": null
+    },
+    {
+     "species": "reed-grass",
+     "variety": "Karl Foerster",
+     "count": 18,
+     "spread": null,
+     "height": null
+    },
+    {
+     "species": "coneflower",
+     "variety": null,
+     "count": 20,
+     "spread": null,
+     "height": null
+    }
+   ]
+  },
+  {
+   "id": "bed-southwest",
+   "kind": "bed",
+   "label": "Rabata w głębi działki",
+   "shape": "polygon",
+   "x": null,
+   "y": null,
+   "width": null,
+   "depth": null,
+   "rotation": null,
+   "points": [
+    {
+     "x": 12.42,
+     "y": 7.91
+    },
+    {
+     "x": 1.13,
+     "y": 30.85
+    },
+    {
+     "x": 32.23,
+     "y": 45.89
+    },
+    {
+     "x": 32.81,
+     "y": 43.96
+    },
+    {
+     "x": 3.72,
+     "y": 29.85
+    },
+    {
+     "x": 14.34,
+     "y": 8.48
+    }
+   ],
+   "curved": false,
+   "existing": false,
+   "height": null,
+   "spaces": null,
+   "item": null,
+   "plants": [
+    {
+     "species": "dogwood",
+     "variety": "Sibirica Variegata",
+     "count": 12,
+     "spread": null,
+     "height": null
+    },
+    {
+     "species": "grey-spirea",
+     "variety": "Grefsheim",
+     "count": 12,
+     "spread": null,
+     "height": null
+    },
+    {
+     "species": "daylily",
+     "variety": null,
+     "count": 20,
+     "spread": null,
+     "height": null
+    },
+    {
+     "species": "euonymus",
+     "variety": "Emerald Gaiety",
+     "count": 24,
+     "spread": null,
+     "height": null
+    },
+    {
+     "species": "peony",
+     "variety": null,
+     "count": 22,
+     "spread": null,
+     "height": null
+    },
+    {
+     "species": "cranesbill",
+     "variety": null,
+     "count": 50,
+     "spread": null,
+     "height": null
+    }
+   ]
+  }
+ ]
+}

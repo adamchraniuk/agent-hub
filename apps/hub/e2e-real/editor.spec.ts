@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
-const PLOT = "206101_1.0013.366/46";
+const PLOT = "326201_1.2010.9/36";
 const send = async (page: Page, text: string) => {
   await page.getByPlaceholder(/Napisz wiadomość/).fill(text);
   await page.getByRole("button", { name: "Wyślij" }).click();
@@ -32,17 +32,22 @@ for (const [width, height] of [[1440, 860], [1100, 700]] as const)
     await editor.getByRole("button", { name: "Zaprojektuj dwa warianty ogrodu" }).click();
     await expect(ask).toHaveCount(0);
     expect((await designed).ok()).toBe(true);
-    const parts = editor.getByTestId("garden-list").locator(".parts li");
-    await expect(parts.first()).toBeVisible();
+    await expect(editor.getByTestId("compare").getByRole("img")).toHaveCount(2);
+    await editor.getByRole("button", { name: "Pracuj na tym wariancie" }).first().click();
+    await expect(editor.getByLabel("Opisz zmianę słowami")).toHaveCount(0);
+    await editor.getByRole("button", { name: "Elementy" }).click();
+    await expect(editor.getByTestId("garden-list").locator(".parts li").first()).toBeVisible();
+    await editor.getByRole("button", { name: "Zamknij panel" }).click();
 
     expect((await box(page.locator(".side-panel .heading"))).height).toBeLessThan(40);
     const composer = await box(page.locator(".composer-box").first());
     expect(composer.x + composer.width).toBeLessThanOrEqual((await box(page.getByRole("complementary", { name: "Panel działki" }))).x);
 
-    const [layers, walk] = [await box(editor.locator(".layers")), await box(editor.locator(".open-3d"))];
-    expect(layers.x + layers.width <= walk.x || layers.y >= walk.y + walk.height).toBe(true);
+    const [layers, walk] = [await box(editor.locator(".tools summary")), await box(editor.getByRole("button", { name: "Spacer 3D" }))];
+    expect(layers.x + layers.width <= walk.x).toBe(true);
 
     const bed = editor.locator(".garden.bed").first();
+    await editor.locator(".tools").getByRole("button", { name: "Rośliny" }).click();
     const plant = editor.getByTestId("palette").getByRole("button", { name: /Funkia/ });
     await plant.scrollIntoViewIfNeeded();
     await expect(drawing).toBeInViewport({ ratio: 0.9 });
@@ -50,8 +55,11 @@ for (const [width, height] of [[1440, 860], [1100, 700]] as const)
     await plant.dragTo(bed);
     await expect(editor.locator(".notice")).toContainText(/Posadzono: Funkia|jest pełna/);
 
+    const area = async () => { const b = await box(drawing); return b.width * b.height; };
+    const beside = await area();
     await page.getByRole("button", { name: "Cały ekran" }).click();
-    await expect.poll(async () => (await box(drawing)).height).toBeGreaterThan(height * 0.6);
+    await expect.poll(async () => (await box(drawing)).height).toBeGreaterThan(height * 0.5);
+    expect(await area()).toBeGreaterThan(beside * 1.5);
     await page.getByRole("button", { name: "Zmniejsz" }).click();
     await expect.poll(async () => (await box(frame)).height).toBeGreaterThan(height * 0.7);
   });
@@ -65,6 +73,7 @@ test.describe(() => {
     await page.getByText(`Artefakt: Działka ${PLOT}`, { exact: true }).getByRole("link").click();
     const drawing = page.frameLocator("iframe").getByTestId("drawing");
     await expect(drawing).toBeVisible();
+    await page.frameLocator("iframe").getByRole("button", { name: "Elementy" }).click();
     await expect(page.frameLocator("iframe").getByTestId("garden-list").locator(".parts li").first()).toBeVisible();
     expect((await box(drawing)).height).toBeGreaterThan(300);
     await expect(page.getByRole("region", { name: "Historia zmian" }).getByRole("listitem")).toHaveCount(1);

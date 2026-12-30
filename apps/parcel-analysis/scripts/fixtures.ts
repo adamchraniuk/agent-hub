@@ -1,28 +1,74 @@
+import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
-import { fetchParcel } from "../src/lib/sources/fetchParcel";
+import { endUsage, evalUsage } from "model-usage";
+import { readDrawing } from "../src/lib/agent/drawing";
+import { resolveCall } from "../src/lib/agent/model";
+import { mainPlan } from "../src/lib/card";
+import { DEMO_PARCELS, fixtureName, resolutionName } from "../src/lib/demo";
 import { bounds } from "../src/lib/geo/polygon";
+import type { SavedCuts } from "../src/lib/server/service";
+import { fetchParcel } from "../src/lib/sources/fetchParcel";
 import { fetchOrthophoto } from "../src/lib/sources/orthophoto";
-import { DEMO_PARCELS, fixtureName } from "../src/lib/demo";
+import { cutDrawing, VIEWS } from "../src/lib/sources/planDrawing";
 import { readResolution } from "../src/lib/sources/resolution";
+import type { ParcelSources, PlanReading } from "../src/lib/types";
 
-await mkdir("fixtures/parcels", { recursive: true });
-await mkdir("fixtures/resolutions", { recursive: true });
-const documents = new Set<string>();
-await Promise.all(
-  DEMO_PARCELS.map(async ({ id }) => {
+/** Between plots, because the public registers refuse a computer that asks for much at a time. */
+const PAUSE_MS = 10_000;
+
+/** The annexes name private persons who objected to the plan, so they stay out of the repository. */
+export function withoutAnnexes(pages: string[]): string[] {
+  const annex = pages.findIndex((p, i) => i > 0 && /^\s*(?:Za[łl][ąa]cznik|ZA[ŁL][ĄA]CZNIK)\s*[Nn][Rr]\s*\d/m.test(p));
+  return annex > 0 ? pages.slice(0, annex) : pages;
+}
+
+async function saveResolution(url: string): Promise<string[]> {
+  const path = `fixtures/resolutions/${resolutionName(url)}.json`;
+  if (existsSync(path)) return Bun.file(path).json();
+  const all = await readResolution(url);
+  const pages = withoutAnnexes(all);
+  await Bun.write(path, `${JSON.stringify(pages, null, 1)}\n`);
+  console.log(url, pages.length, "of", all.length, "pages");
+  return pages;
+}
+
+async function saveDrawing(sources: ParcelSources, name: string) {
+  const act = mainPlan(sources);
+  if (!act?.drawings?.length) return;
+  const file = (end: string) => `fixtures/parcels/${name}.plan${end}`;
+  const names = Object.keys(VIEWS) as (keyof typeof VIEWS)[];
+  for (const sheet of act.drawings) {
+    const cuts = await cutDrawing(sheet, sources.polygon, sources.crs!, names.map((n) => VIEWS[n]));
+    if (!cuts) continue;
+    const places = Object.fromEntries(names.map((n, i) => [n, { box: cuts[i]!.box, width: cuts[i]!.width, height: cuts[i]!.height }])) as SavedCuts["places"];
+    for (const [i, n] of names.entries()) await Bun.write(file(`-${n}.png`), cuts[i]!.image);
+    await Bun.write(file("-cuts.json"), `${JSON.stringify({ plan: act.id, drawing: sheet.url, places } satisfies SavedCuts)}\n`);
+    if (existsSync(file(".json"))) return;
+    const pages = act.documentUrl ? await saveResolution(act.documentUrl) : null;
+    const [near, wide] = [cuts[names.indexOf("near")]!, cuts[names.indexOf("wide")]!];
+    const { reading, rejected } = await readDrawing(resolveCall(process.env.DRAWING_MODEL ?? "claude-code:sonnet", process.env, "drawing"), act.id, sources.polygon, near, wide, pages);
+    if (!reading.zones.length) throw new Error(`${name}: no zone was read, rejected: ${rejected.join(", ") || "none"}`);
+    await Bun.write(file(".json"), `${JSON.stringify({ ...reading, drawing: sheet.url } satisfies PlanReading)}\n`);
+    console.log("  read", reading.zones.map((z) => `${z.symbol} ${Math.round(z.share)}%`).join(", "), "lines", reading.lines.length);
+    return;
+  }
+  throw new Error(`${name}: the plot is on no sheet of the plan`);
+}
+
+if (import.meta.main) {
+  evalUsage();
+  await mkdir("fixtures/parcels", { recursive: true });
+  await mkdir("fixtures/resolutions", { recursive: true });
+  for (const [i, { id }] of DEMO_PARCELS.entries()) {
+    if (i) await Bun.sleep(PAUSE_MS);
     const sources = await fetchParcel(id);
     if (sources.failures.length) throw new Error(`${id}: ${JSON.stringify(sources.failures)}`);
-    await Bun.write(`fixtures/parcels/${fixtureName(id)}.json`, `${JSON.stringify(sources)}\n`);
-    await Bun.write(`fixtures/parcels/${fixtureName(id)}.jpg`, (await fetchOrthophoto(bounds(sources.polygon[0]!), sources.crs!)).image);
-    for (const plan of sources.localPlans) if (plan.documentUrl) documents.add(plan.documentUrl);
+    const name = fixtureName(id);
+    await Bun.write(`fixtures/parcels/${name}.json`, `${JSON.stringify(sources)}\n`);
+    await Bun.write(`fixtures/parcels/${name}.jpg`, (await fetchOrthophoto(bounds(sources.polygon[0]!), sources.crs!)).image);
     console.log(id, "zones", sources.zones.length, "lines", sources.buildingLines.length, "plans", sources.localPlans.map((p) => `${p.id}:${p.share.toFixed(2)}`).join(" ") || "-", "general", sources.generalPlan?.zone);
-  }),
-);
-for (const url of documents) {
-  const all = await readResolution(url);
-  // The annexes name private persons who objected to the plan, so they stay out of the repository.
-  const annex = all.findIndex((p, i) => i > 0 && /^\s*Za[łl][ąa]cznik\s*Nr/i.test(p));
-  const pages = annex > 0 ? all.slice(0, annex) : all;
-  await Bun.write(`fixtures/resolutions/${url.split("/").at(-1)!.replace(/\.pdf$/i, "")}.json`, `${JSON.stringify(pages, null, 1)}\n`);
-  console.log(url, pages.length, "pages", pages.reduce((n, p) => n + p.length, 0), "chars");
+    for (const plan of sources.localPlans) if (plan.documentUrl) await saveResolution(plan.documentUrl);
+    await saveDrawing(sources, name);
+  }
+  await endUsage();
 }

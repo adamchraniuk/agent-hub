@@ -16,7 +16,7 @@ test("the browser's language counts first, then the choice of the person, on eve
     await page.goto(path);
     await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
     await expect(page.getByText(/…$/)).toHaveCount(0);
-    expect((await page.locator("main").locator("h1, h2, h3, button, label:not(:has(select)), th, legend, .quiet, .hint").allInnerTexts()).filter((t) => POLISH.test(t.replace(/Białystok|Słonimska/g, "")))).toEqual([]);
+    expect((await page.locator("main").locator("h1, h2, h3, button, label:not(:has(select)), th, legend, .quiet, .hint").allInnerTexts()).filter((t) => POLISH.test(t.replace(/Szczecin|Jagiellońska/g, "")))).toEqual([]);
   }
   await page.getByRole("button", { name: "Polski" }).click();
   await expect(page.getByRole("navigation", { name: "Główna" })).toBeVisible();

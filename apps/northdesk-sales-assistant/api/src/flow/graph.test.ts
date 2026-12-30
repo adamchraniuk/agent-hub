@@ -23,7 +23,7 @@ import { replayConversation } from "./replay.ts";
 
 const TODAY = new Date("2026-12-15T09:30:00Z");
 const PROOF = { customerId: "CUS-0001", proof: "office@cus-0001.example.com" };
-const DELIVERY = { recipient: "Anna Zielny", street: "ul. Lipowa 12/3", postalCode: "15-001", city: "Białystok" };
+const DELIVERY = { recipient: "Anna Zielny", street: "ul. Lipowa 12/3", postalCode: "70-001", city: "Szczecin" };
 
 function repoDeps(): AgentDeps {
   return inMemory({

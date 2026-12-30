@@ -3,7 +3,7 @@ import { openDatabase } from "database";
 import { designGarden } from "./garden";
 import { ADMIN_STATES, DATABASE_URL, ownState } from "./setup";
 
-const PLOT = "206101_1.0013.366/46";
+const PLOT = "326201_1.2010.9/36";
 test.use({ storageState: ADMIN_STATES[0] });
 
 /** Tests of other files use the same list at the same time, so each test here has Species of its own and puts them back. */
@@ -24,7 +24,8 @@ async function garden(page: Page) {
   await page.goto(`/?parcel=${encodeURIComponent(PLOT)}`);
   await page.getByRole("tab", { name: "Zamierzenie" }).click();
   await designGarden(page);
-  await expect(page.getByTestId("garden-list")).toBeVisible();
+  await page.locator(".tools").getByRole("button", { name: "Rośliny" }).click();
+  await expect(page.getByTestId("palette")).toBeVisible();
 }
 
 test("a user who opens the screen of species is led to the plots", async ({ browser }) => {

@@ -60,7 +60,7 @@ test("an order request still waiting for the customer's approval is left out; a 
     customerId: "CUS-0003",
     proof: "1234567890",
     lines: [{ sku: "PAP-A4-080", quantity: 40 }],
-    delivery: { recipient: "Biuro", street: "ul. Lipowa 12", postalCode: "15-001", city: "Białystok" },
+    delivery: { recipient: "Biuro", street: "ul. Lipowa 12", postalCode: "70-001", city: "Szczecin" },
   };
   const pending = turnsFromMessages([
     message("m1", "user", [{ type: "text", text: "Please order 40 reams" }]),

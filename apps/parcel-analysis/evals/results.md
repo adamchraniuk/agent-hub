@@ -1,11 +1,11 @@
 # Agent eval
 
-2026-12-29, 1 runs per case, cost limit $5. "Layouts" counts layouts that meet every checked rule.
+2026-12-30, 1 runs per case, cost limit $5. "Layouts" counts layouts that meet every checked rule.
 
 | Model | Layouts | Without corrections | Mean corrections | Refusals | Zoning values | Cost | Not run |
 |---|---|---|---|---|---|---|---|
-| claude-code:opus | 8/8 | 5/8 | 0.4 | 4/4 | 2/3 | $0.00 | 0 |
+| claude-code:haiku | 9/9 | 4/9 | 0.7 | 3/3 | 2/3 | $0.00 | 0 |
 
-## claude-code:opus
+## claude-code:haiku
 
-- 1.3MN,U,ZP, zoning: parkingPer1000: 15 instead of null
+- D.W.1602.U,MN, zoning: parkingPerDwelling: 2 instead of null

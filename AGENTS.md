@@ -88,7 +88,7 @@ In a few sentences, in their language:
 
 - the address, http://127.0.0.1:3040, and which model answers;
 - the command from step 5, if they have no account yet;
-- one message to try for each agent: "Do you have A4 printer paper?", "Build me an office PC for up to 5000 PLN", "Show me the plot 206101_1.0002.506/19", "Correct: Yesterday I goed to the shop", "What is missing for Kwarcowa Piekarnia last month?";
+- one message to try for each agent: "Do you have A4 printer paper?", "Build me an office PC for up to 5000 PLN", "Show me the plot 326201_1.4119.16/9", "Correct: Yesterday I goed to the shop", "What is missing for Kwarcowa Piekarnia last month?";
 - the invoice assistant answers in the chat, and also has a page of its own for people with an account: http://127.0.0.1:3060. All its data is made up;
 - how to stop it: `docker compose down`. The data stays, and `docker compose up -d` starts it again. Without Docker it is Ctrl+C in the terminal where it runs.
 

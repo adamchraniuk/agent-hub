@@ -158,15 +158,15 @@ test("pc-builder: the agent gets back its last card and the chosen build, and it
 test("parcel: a plot is named once, and the open layout goes with each message", async () => {
   let messages = await send("Ułóż na działce dom");
   expect(find(messages, "data-map").data).toEqual({ label: "", at: null, zoom: 6 });
-  messages = await send("Pokaż działkę 206101_1.0002.506/19");
+  messages = await send("Pokaż działkę 326201_1.4119.16/9");
   expect(messages.at(-1)!.parts.filter((p) => p.type === "data-parcel")).toHaveLength(1);
   await send("Przesuń taras bliżej domu", { parcelVariant: 1 });
-  expect(sent().body).toMatchObject({ selected: 1, last: { parcelId: "206101_1.0002.506/19" } });
-  expect((await store.runs())[0]!.ref).toBe("206101_1.0002.506/19");
+  expect(sent().body).toMatchObject({ selected: 1, last: { parcelId: "326201_1.4119.16/9" } });
+  expect((await store.runs())[0]!.ref).toBe("326201_1.4119.16/9");
 });
 
 test("writing: the text goes to the agent letter for letter, and the next message can be about its result", async () => {
-  const said = "Przetłumacz na angielski: Zamów 10 ryz papieru,\nproszę — na działkę 206101_1.0002.506/19!";
+  const said = "Przetłumacz na angielski: Zamów 10 ryz papieru,\nproszę — na działkę 326201_1.4119.16/9!";
   const messages = await send(said);
   expect(sent()).toEqual({ path: "/writing/api/agent/chat", body: { text: said, last: null } });
   const card = find(messages, "data-text").data;
@@ -226,7 +226,7 @@ test("a replay loses no link: every step walks along the graph that the agent se
   await send("Jaka jest jutro pogoda?");
   await send("Komputer do gier do 9000 zł");
   await send("Popraw błędy: Wczoraj poszłem");
-  await send("Ułóż na działce 206101_1.0002.506/19 dom wolnostojący");
+  await send("Ułóż na działce 326201_1.4119.16/9 dom wolnostojący");
   agents.stats().plan = "confirmed";
   await send("Ułóż na działce warianty");
   await send("Przesuń taras bliżej domu");
@@ -280,7 +280,7 @@ test("an agent gets its skills, the run keeps their versions, and an agent from 
   await store.skills.publish(id, 1, { ...skill, content: "Pisz jednym zdaniem." }, BOSS);
   await send("Popraw błędy: Wczoraj poszłem do sklepu", { agentId: "writing" });
   expect(agents.stats().bodies.at(-1)!.body.skills).toMatchObject([{ version: 2, content: "Pisz jednym zdaniem." }]);
-  await send("Pokaż działkę 206101_1.0002.506/19", { agentId: "parcel" });
+  await send("Pokaż działkę 326201_1.4119.16/9", { agentId: "parcel" });
   expect(agents.stats().bodies.at(-1)!.body).not.toHaveProperty("skills");
   const [parcel, writing, northdesk] = await Promise.all(["parcel", "writing", "northdesk"].map(async (agentId) => (await store.runs({ agentId }))[0]!));
   expect([northdesk!.skills, writing!.skills, parcel!.skills]).toEqual([[{ id, version: 1, name: "Zwięźle" }], [{ id, version: 2, name: "Zwięźle" }], undefined]);

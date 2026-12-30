@@ -1,0 +1,153 @@
+import { useSay } from "language/react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { withUser } from "@/lib/card";
+import { showSpecies } from "@/lib/garden/catalogue";
+import type { Project, ProjectPatch } from "@/lib/project";
+import type { ParcelCard } from "@/lib/types";
+import { api, type AppState, Refused } from "./api";
+import type { MapStart } from "./MapPicker";
+
+export type Work = "parcel" | "zoning" | "suggest" | "layouts" | "revise";
+
+interface Events {
+  /** Another plot is being opened, so what was chosen on the last one ends. */
+  onLeave: () => void;
+  /** The project came from the server, and changes made before it cannot be taken back. `kept`: the plot was open before, or the hub shows it. */
+  onLoaded: (project: Project, kept: boolean) => void;
+}
+
+/** The open plot and its project: loading, autosave, and what happens when another window saved it first. */
+export function useProject(events: Events) {
+  const say = useSay();
+  const words = useRef(say);
+  words.current = say;
+  const told = useRef(events);
+  told.current = events;
+  const [app, setApp] = useState<AppState | null>(null);
+  const [plain, setCard] = useState<ParcelCard | null>(null);
+  const [project, setProject] = useState<Project | null>(null);
+  const [busy, setBusy] = useState<Work | null>(null);
+  const [error, setError] = useState("");
+  const [start, setStart] = useState<MapStart | null>(null);
+  const card = useMemo(() => plain && (project ? withUser(plain, project) : plain), [plain, project?.zoneSymbol, project?.withoutReadLines, project?.assumptions]);
+  const current = useRef("");
+  const wanted = useRef("");
+  const framed = useRef(false);
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const pending = useRef<{ id: string; patch: ProjectPatch; timer: ReturnType<typeof setTimeout> } | null>(null);
+
+  const fail = useCallback((e: unknown) => setError(e instanceof Error ? e.message : String(e)), []);
+
+  /** The version of each plot that this window last saw saved. */
+  const versions = useRef(new Map<string, string>());
+  /** The plot whose newer state is being loaded. What is changed until then would write over it. */
+  const outdated = useRef("");
+  const reload = useRef<(id: string) => Promise<void>>(async () => {});
+  const drop = (id: string) => {
+    if (pending.current?.id !== id) return false;
+    clearTimeout(pending.current.timer);
+    pending.current = null;
+    return true;
+  };
+  const flush = useCallback(() => {
+    const p = pending.current;
+    if (p) {
+      clearTimeout(p.timer);
+      pending.current = null;
+      queue.current = queue.current.then(() => api.save(p.id, p.patch, versions.current.get(p.id) ?? "")).then((saved) => { versions.current.set(p.id, saved.version ?? ""); }, (e: unknown) => {
+        if (!(e instanceof Refused) || e.status !== 412 || current.current !== p.id) return fail(e);
+        drop(p.id);
+        if (outdated.current === p.id) return;
+        if (wanted.current !== p.id) return fail(e);
+        outdated.current = p.id;
+        void reload.current(p.id).then(() => { outdated.current = ""; fail(e); });
+      });
+    }
+    return queue.current;
+  }, [fail]);
+
+  /** Shows a change at once and stores it shortly after, so that dragging does not send a request per pixel. */
+  const save = useCallback((patch: ProjectPatch) => {
+    const id = current.current;
+    if (outdated.current === id) return;
+    setProject((p) => (p && p.parcelId === id ? ({ ...p, ...patch } as Project) : p));
+    if (pending.current && pending.current.id !== id) void flush();
+    if (pending.current) clearTimeout(pending.current.timer);
+    pending.current = { id, patch: { ...pending.current?.patch, ...patch }, timer: setTimeout(() => void flush(), 250) };
+  }, [flush]);
+
+  const open = useCallback(async (id: string, refresh = false, stay = false) => {
+    wanted.current = id;
+    setBusy("parcel");
+    setError("");
+    if (!refresh && !stay) told.current.onLeave();
+    try {
+      await flush();
+      const data = await api.parcel(id, refresh);
+      if (wanted.current !== id) return;
+      current.current = id;
+      setCard(data.card);
+      if (!framed.current) history.replaceState(null, "", `?parcel=${encodeURIComponent(id)}`);
+      const newer = versions.current.has(id) && versions.current.get(id) !== (data.project.version ?? "");
+      const lost = newer && drop(id);
+      versions.current.set(id, data.project.version ?? "");
+      const next = pending.current?.id === id ? ({ ...data.project, ...pending.current.patch } as Project) : data.project;
+      setProject(next);
+      told.current.onLoaded(next, stay || framed.current);
+      if (data.stale) setError(data.stale);
+      if (lost) setError(words.current("Projekt zmienił się w międzyczasie. Pokazuję aktualny, a ostatnia zmiana stąd nie została zapisana.", "The project was changed meanwhile. This is the present one, and the last change from here was not saved."));
+    } catch (e) {
+      if (wanted.current === id) fail(e);
+    } finally {
+      if (wanted.current === id) setBusy(null);
+    }
+  }, [flush, fail]);
+  reload.current = (id) => open(id, false, true);
+
+  useEffect(() => {
+    api.state().then((s) => {
+      showSpecies(s.species);
+      setApp(s);
+      const query = new URLSearchParams(location.search);
+      framed.current = query.get("embed") === "1";
+      const first = query.get("parcel");
+      if (first) return void open(first);
+      const at = query.get("at")?.split(",").map(Number);
+      setStart(at?.length === 3 && at.every(Number.isFinite) ? { at: [at[0]!, at[1]!], zoom: at[2]! } : { at: null, zoom: 6 });
+    }).catch(fail);
+  }, [open, fail]);
+
+  const work = async (name: Work, action: (id: string) => Promise<Project & { notice?: string }>): Promise<boolean> => {
+    const id = current.current;
+    setBusy(name);
+    setError("");
+    try {
+      await flush();
+      const { notice, ...next } = await action(id);
+      versions.current.set(id, next.version ?? "");
+      if (current.current === id) {
+        setProject(next);
+        if (notice) setError(notice);
+      }
+      return true;
+    } catch (e) {
+      if (current.current === id) fail(e);
+      return false;
+    } finally {
+      if (current.current === id) setBusy(null);
+    }
+  };
+
+  const readZoning = () => work("zoning", async (id) => {
+    const next = await api.zoning(id, project?.zoning != null);
+    if (card?.localPlan?.zoneByUser) {
+      const { card: read } = await api.parcel(id);
+      if (current.current === id) setCard(read);
+    }
+    return next;
+  });
+  const download = (variant: number, kind: "dxf" | "pdf") => flush().then(() => api.download(current.current, variant, kind)).catch(fail);
+  const isOpen = useCallback(() => current.current, []);
+
+  return { app, setApp, card, project, busy, error, setError, start, save, flush, open, work, readZoning, download, isOpen };
+}

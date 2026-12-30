@@ -1,9 +1,10 @@
 import { readFile } from "node:fs/promises";
 import { expect, type Page, test } from "@playwright/test";
+import { panel } from "./garden";
 import { ownState } from "./setup";
 
 /** No other test designs a garden here for this person. */
-const PLOT = "206101_1.0002.506/19";
+const PLOT = "326201_1.4119.16/9";
 const PHOTO = { author: "Jan Testowy", license: "CC BY-SA 4.0", page: "https://commons.wikimedia.org/wiki/File:X.jpg", ofVariety: true };
 
 async function garden(page: Page, change: (elements: Record<string, unknown>[]) => void = () => {}) {
@@ -13,12 +14,13 @@ async function garden(page: Page, change: (elements: Record<string, unknown>[]) 
   const made = page.waitForResponse((r) => r.url().endsWith("/api/layouts"));
   await page.getByRole("button", { name: "Zaprojektuj dwa warianty ogrodu" }).click();
   const { variants, version } = await (await made).json() as { variants: { layout: { elements: Record<string, unknown>[] } }[]; version: string };
-  await expect(page.getByTestId("garden-list")).toBeVisible();
+  await expect(page.getByTestId("compare")).toBeVisible();
   change(variants[0]!.layout.elements);
   expect((await page.request.put("/api/project", { data: { id: PLOT, patch: { variants }, version } })).status()).toBe(200);
   await page.reload();
-  await page.getByRole("tab", { name: "Układ" }).click();
+  await page.getByRole("tab", { name: "Projekt" }).click();
 }
+const plants = (page: Page) => page.locator(".tools").getByRole("button", { name: "Rośliny" }).click();
 const tile = (page: Page, name: RegExp) => page.getByTestId("palette").getByRole("button", { name });
 /** How many different colours stand in the middle of the drawing: one for an empty or plain tile. */
 const colours = (page: Page, name: RegExp) => tile(page, name).locator("canvas").evaluate((c) => {
@@ -44,8 +46,9 @@ test.describe(() => {
       if (palette && foundLater) answersWithIt++;
       await route.fulfill({ json: { found, pending: names.filter((n) => /Funkia/.test(n) && !found[n]) } });
     });
-    await page.route("**/api/plant-pictures?name=*", async (route) => (/Je%C5%BC%C3%B3wka/i.test(route.request().url()) ? route.fulfill({ status: 404 }) : route.fulfill({ contentType: "image/jpeg", body: await readFile("fixtures/parcels/206101_1.0002.506-19.jpg") })));
+    await page.route("**/api/plant-pictures?name=*", async (route) => (/Je%C5%BC%C3%B3wka/i.test(route.request().url()) ? route.fulfill({ status: 404 }) : route.fulfill({ contentType: "image/jpeg", body: await readFile("fixtures/parcels/326201_1.4119.16-9.jpg") })));
     await garden(page);
+    await plants(page);
     await tile(page, /Funkia/).scrollIntoViewIfNeeded();
     await page.waitForTimeout(500);
     await expect(page.getByTestId("palette").locator("canvas")).toHaveCount(0);
@@ -64,8 +67,8 @@ test.describe(() => {
     await page.waitForTimeout(500);
     await expect(tile(page, /Funkia/).locator("canvas")).toHaveCount(1);
     await expect(tile(page, /Funkia/).locator("img")).toHaveCount(0);
-    await page.getByRole("tab", { name: "Karta" }).click();
-    await page.getByRole("tab", { name: "Układ" }).click();
+    await page.getByRole("tab", { name: "Działka" }).click();
+    await page.getByRole("tab", { name: "Projekt" }).click();
     await expect(tile(page, /Funkia/).locator("img")).toHaveCount(1);
   });
 });
@@ -77,6 +80,7 @@ test.describe(() => {
       elements.find((e) => e.kind === "bed" && e.plants)!.plants = [{ name: "Smokowiec olbrzymi", count: 1, spread: 0.6, height: 0.8 }, { name: "Lawenda wąskolistna", count: 1, spread: 0.4, height: 0.4 }];
       elements.push({ id: "old", kind: "tree", label: "Stare drzewo", existing: true, x: 5, y: 5, width: 3, depth: 3, rotation: 0, height: 4 });
     });
+    await panel(page, "Elementy");
     const list = page.getByTestId("garden-list");
     await expect(list.getByRole("row", { name: /Smokowiec olbrzymi/ })).toContainText("wygląd przybliżony");
     await expect(list.getByRole("row", { name: /Lawenda wąskolistna/ })).not.toContainText("wygląd przybliżony");

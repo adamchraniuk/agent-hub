@@ -1,0 +1,51 @@
+:root { color-scheme: light dark; }
+:root[data-mode=light] { color-scheme: light; }
+:root[data-mode=dark] { color-scheme: dark; }
+:root {
+  --bg: light-dark(#ffffff, #131a17);
+  --side: light-dark(#f2f6f3, #0d1310);
+  --raise: light-dark(#ffffff, #1c2521);
+  --ink: light-dark(#17211c, #e9f0ec);
+  --soft: light-dark(#526059, #a7b5ad);
+  --line: light-dark(#d6e0d9, #2f3c36);
+  --edge: light-dark(#76857c, #7b8d83);
+  --act: light-dark(#0f6b4f, #63d2a3);
+  --act-2: light-dark(#0b553e, #8be3bd);
+  --on-act: light-dark(#ffffff, #062319);
+  --pick: light-dark(#d9ebe1, #1f3b2f);
+  --warn: light-dark(#6b4300, #f6d28b);
+  --warn-bg: light-dark(#fff0cf, #392c10);
+  --ok: light-dark(#0b553e, #93e2bc);
+  --ok-bg: light-dark(#d9efe3, #153a2a);
+  --bad: light-dark(#a8281b, #ffa093);
+  --bad-bg: light-dark(#fde8e4, #43211c);
+  --shade: light-dark(rgb(16 28 22/.45), rgb(0 0 0/.6));
+  --lift: 0 18px 50px light-dark(rgb(16 28 22/.26), rgb(0 0 0/.6));
+}
+/* A plot seen from above. */
+:root {
+  --d-out: light-dark(#dfe5dc, #1a221d);
+  --d-near: light-dark(#cfd8cc, #222c26);
+  --d-roof: light-dark(#b9c1bb, #39443e);
+  --d-road: light-dark(#c9ccca, #2c3330);
+  --d-plot: light-dark(#cfe3bd, #33492f);
+  --d-line: light-dark(#17211c, #e9f0ec);
+  --d-house: light-dark(#d3705a, #b4553f);
+  --d-exist: light-dark(#a9afb2, #5b6663);
+  --d-pave: light-dark(#e6d6b8, #8c7c5e);
+  --d-drive: light-dark(#cdd1d3, #5d6664);
+  --d-wood: light-dark(#c99a62, #8d6537);
+  --d-bed: light-dark(#8a6748, #5b422d);
+  --d-water: light-dark(#8fc3dc, #3c748f);
+  --d-tree: light-dark(#5f9a4c, #4c8540);
+  --d-ink: light-dark(#17211c, #f4f8f5);
+  --d-halo: light-dark(#ffffff, #111714);
+}
+:root {
+  --font:"Hanken Grotesk Variable",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --t1:13px; --t2:14px; --t3:16px; --t4:19px; --t5:24px; --t6:32px;
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:36px;
+  --r1:6px; --r2:10px; --r3:16px; --pill:99px;
+  --ctl:38px; --ctl-s:30px; --tap:44px; --ring:2px;
+}
+@media (pointer: coarse) { :root { --ctl: 44px; --ctl-s: 44px; } }

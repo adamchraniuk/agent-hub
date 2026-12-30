@@ -96,6 +96,8 @@ function slopeOf(heights: ParcelSources["heights"]): ParcelCard["terrain"] {
   };
 }
 
+export const mainPlan = (sources: ParcelSources) => sources.localPlans.filter((p) => p.inForce).toSorted((a, b) => b.share - a.share)[0];
+
 /** Percent of the plot from which one zone counts as the only one. A model does not see the rest exactly. */
 const WHOLE = 95;
 
@@ -112,7 +114,7 @@ export function buildCard(sources: ParcelSources, fromFixture: boolean, reading:
   const roads = sources.landUse.filter((u) => ROAD_USE.test(u.code)).map((u) => local(u.polygon));
   const edges = classifyEdges(polygon, roads);
 
-  const act = sources.localPlans.filter((p) => p.inForce).toSorted((x, y) => y.share - x.share)[0];
+  const act = mainPlan(sources);
   const planNumber = act ? (/^\d+/.exec(act.id)?.[0] ?? act.id) : null;
   const zones = new Map<string, ParcelCard["zones"][number]>();
   for (const z of sources.zones) {
@@ -185,7 +187,7 @@ export function buildCard(sources: ParcelSources, fromFixture: boolean, reading:
 
   const lines = buildingLines.flatMap((l) => (l.read ? [{ ...l, read: true }] : []));
   return {
-    id: sources.id, region: sources.region, commune: sources.commune ?? "Białystok", crs: sources.crs ?? "EPSG:2179", registeredArea: sources.registeredArea ?? null, fetchedAt: sources.fetchedAt, fromFixture, origin, polygon,
+    id: sources.id, region: sources.region, commune: sources.commune ?? "", crs: sources.crs ?? "EPSG:2179", registeredArea: sources.registeredArea ?? null, fetchedAt: sources.fetchedAt, fromFixture, origin, polygon,
     measurements: measure(polygon), edges,
     neighbours: sources.neighbours.map((n) => ({ id: n.id, polygon: local(n.polygon) })),
     buildings, landUse: [...landUse].map(([code, share]) => ({ code, share })).sort((x, y) => y.share - x.share),
