@@ -15,7 +15,7 @@ for (const [width, height] of [[1440, 860], [1100, 700]] as const)
     const frame = page.locator("iframe");
     const editor = page.frameLocator("iframe");
     await expect(editor.locator(".leaflet-container")).toBeVisible();
-    expect((await box(frame)).height).toBeGreaterThan(height * 0.75);
+    expect((await box(frame)).height).toBeGreaterThan(height * 0.7);
     expect((await box(editor.locator(".leaflet-container"))).height).toBeGreaterThan(height * 0.5);
     await page.screenshot({ path: `test-results/real-map-${width}.png` });
 
@@ -30,6 +30,7 @@ for (const [width, height] of [[1440, 860], [1100, 700]] as const)
     const parts = editor.getByTestId("garden-list").locator(".parts li");
     await expect(parts.first()).toBeVisible();
 
+    expect((await box(page.locator(".parcel-panel .heading"))).height).toBeLessThan(40);
     const composer = await box(page.locator(".composer-box").first());
     expect(composer.x + composer.width).toBeLessThanOrEqual((await box(page.getByRole("complementary", { name: "Panel działki" }))).x);
 
@@ -47,5 +48,5 @@ for (const [width, height] of [[1440, 860], [1100, 700]] as const)
     await page.getByRole("button", { name: "Cały ekran" }).click();
     await expect.poll(async () => (await box(drawing)).height).toBeGreaterThan(height * 0.6);
     await page.getByRole("button", { name: "Zmniejsz" }).click();
-    await expect.poll(async () => (await box(frame)).height).toBeGreaterThan(height * 0.75);
+    await expect.poll(async () => (await box(frame)).height).toBeGreaterThan(height * 0.7);
   });
