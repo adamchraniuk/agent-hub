@@ -12,6 +12,9 @@ const SPELLED = new Map([["zero", 0] as const, ...FEW.flatMap((forms, at) => for
 /** The facts never have such numbers, so nobody but the model could have made them. */
 const NEVER = /^(?:trzydzie\p{L}+|trzydziest\p{L}+|czterdzie\p{L}+|(?:pięć|sześć|siedem|osiem|dziewięć)dziesi\p{L}+|(?:pięć|sześć|siedem|osiem|dziewięć)set|sto|stu|dwieście|dwustu|trzysta|trzystu|czterysta|czterystu|tysi[ąę]c\p{L}*|tys|milion\p{L}*|mln|miliard\p{L}*|mld|połow\p{L}*|półtor\p{L}*|procent\p{L}*|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundreds?|thousands?|millions?|billions?|half|percent)$/iu;
 
+/** "Jeden z nich" and "one of them" count nothing, so one is a count only beside what is counted. */
+const ONE = /(?<!\p{L})(?:jeden|jedn\p{L}+) (?:\p{L}+ )?(?:faktur|pozycj|uwag|duplikat|dokument)\p{L}*|\b(?:one|a single) (?:\p{L}+ )?(?:invoice|finding|item|duplicate|document)\b/iu;
+
 const plain = (text: string) => text.replace(/[\u00a0\u202f\u2009]/g, " ").replace(/[*_`]/g, "").replace(/[\u2212\u2011]/g, "-");
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -56,6 +59,9 @@ export function strangeNumber(text: string, sheet: Sheet): string | null {
   take(new RegExp(`${edge}(?<month>\\d{1,2})[./](?<year>\\d{4})(?![\\p{L}\\p{N}/-])`, "gu"), isMonth);
   take(/(?<![\p{L}\p{N}/.,-])(?<year>20\d{2})(?= ?(?:r\.|rok\p{L}*))|(?<=\b(?:in|of|year|rok|roku) )(?<other>20\d{2})(?![\p{L}\p{N}/.,-]*\d)/giu, ({ year, other }) => [...months].some((month) => month.startsWith((year ?? other)!)));
   if (strange) return strange;
+
+  const one = ONE.exec(rest)?.[0];
+  if (one && !sheet.counts.has(1)) return one;
 
   const amounts = [...sheet.amounts].map((one) => one.split(" ") as [string, string]);
   rest = rest.replace(/(?<![\d.,])(\d{1,3})((?: \d{3})+)(?!\d)/g, (_, first: string, more: string) => first + more.replaceAll(" ", ""));

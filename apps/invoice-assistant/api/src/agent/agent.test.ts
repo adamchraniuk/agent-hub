@@ -83,6 +83,16 @@ test.each([
   expect(said.text).toBe(words);
 });
 
+test("one written as a word is a count too", async () => {
+  understands = { wants: "findings", company: "Northdesk", month: "2026-10" };
+  writes = () => "Po terminie jest jedna faktura.";
+  expect((await ola.chat("Co jest po terminie w Northdesk?")).text).toBe("Po terminie jest jedna faktura.");
+  understands = { wants: "findings", company: "Northdesk", month: "2026-08" };
+  expect((await ola.chat("Co jest po terminie w Northdesk?")).text).toContain("Do wyjaśnienia: 0.");
+  writes = () => "There is one missing invoice.";
+  expect((await ola.chat("What is missing for Northdesk?")).text).toContain("To look into: 0.");
+});
+
 test("an answer is in the language of the message, and the card and the steps in that of the screen", async () => {
   understands = october;
   writes = () => "Costs in October 2026 were PLN 8,357.97, from five invoices.";

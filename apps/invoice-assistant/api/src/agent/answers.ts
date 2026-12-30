@@ -84,6 +84,7 @@ const findings: Answering = (question, books) => {
   return {
     tell: (sheet) => {
       const kinds = FINDING_KINDS.map((kind) => ({ kind, found: open.filter((one) => one.kind === kind) }));
+      for (const { found } of kinds) sheet.count(found.length);
       return [
         `${told(sheet, scope)}. ${say("Do wyjaśnienia", "To look into")}: ${sheet.count(open.length)}. ${say("Brakujące faktury", "Missing invoices")}: ${sheet.count(kinds.find(({ kind }) => kind === "missing")!.found.length)}.`,
         ...open.slice(0, MAX_ROWS).map((one) => `- **${findingName(say)[one.kind]}**${scope.company ? "" : ` (${sheet.name(nameOf(books, one.companyId))}, ${sheet.month(one.month)})`}: ${findingLine(sheet, one)}`),
