@@ -30,7 +30,11 @@ function rowOf(one: Finding, invoices: InvoiceSummary[]): InvoicesCard["rows"][n
       const copy = readCopy(invoices, one);
       return { ...row, detail: `${number} · ${one.copies.map(({ source }) => sourceName(say)[source]).join(", ")}`, amount: copy ? money(copy.gross, copy.currency) : "" };
     }
-    case "sums": return { ...row, detail: isUnread(about, "currency") ? `${number} · ${notRead("currency")}` : `${number} · ${say("powinno być", "should be")} ${money(one.parts[0]!.counted)}`, amount: amount(one.parts[0]!.stated) };
+    case "sums": {
+      const { line, stated, counted } = one.parts[0]!;
+      const should = isUnread(about, "currency") ? notRead("currency") : `${line ? `${say("VAT w pozycji", "VAT of line")} ${line.at}, ` : ""}${say("powinno być", "should be")} ${money(counted)}`;
+      return { ...row, detail: `${number} · ${should}`, amount: amount(stated) };
+    }
     case "tax_id": return { ...row, detail: `${number} · ${say("NIP", "Tax no.")} ${one.taxId}`, amount: "" };
     case "missing": return { ...row, detail: `${month(one.month)} · ${say("ostatnia", "the last one")}: ${number}`, amount: amount(about.gross, about.currency) };
     case "unpaid": return { ...row, detail: `${number} · ${say("termin", "due")} ${day(one.dueOn)}`, amount: amount(one.gross) };

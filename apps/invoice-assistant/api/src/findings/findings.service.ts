@@ -46,9 +46,8 @@ export class FindingsService {
   async all(on: Queries, owner: string): Promise<Finding[]> {
     const invoices = await on.all<Checked>(
       `SELECT ${SUMMARY}, seller, buyer, (
-         SELECT COALESCE(json_agg(json_build_object('rate', vat_rate, 'net', net, 'lines', lines)), '[]')
-         FROM (SELECT vat_rate, sum(net) AS net, count(*) AS lines FROM invoice_lines WHERE invoice_id = invoices.id GROUP BY vat_rate) AS of_rate
-       ) AS rates
+         SELECT COALESCE(json_agg(json_build_object('name', name, 'rate', vat_rate, 'net', net, 'vat', vat) ORDER BY position), '[]') FROM invoice_lines WHERE invoice_id = invoices.id
+       ) AS lines
        FROM invoices WHERE owner = $1`,
       [owner],
     );

@@ -138,6 +138,18 @@ test("a value that was not read never gets into a message, and an Invoice that c
   }
 });
 
+test("a wrong VAT of one line is a Finding of its own, and the letter and its card say which line", async () => {
+  const rita = person("rita");
+  reading = { ...answerOf(bill), lines: [{ ...answerOf(bill).lines[0]!, vat: "160.00", gross: "2160.00" }] };
+  await rita.add("pozycja.pdf", await pdfOf(bill));
+  const { invoices } = (await rita.settled())[0]!;
+  const found = (await rita.ask<{ findings: Finding[] }>("findings")).findings.find((one) => one.invoices.includes(invoices[0]!.id) && one.kind === "sums");
+  expect(found).toMatchObject({ parts: [{ part: "vat", stated: 16000, counted: 46000, line: { at: 1, name: "Skrzynka na chleb" } }] });
+  const { message } = await drafted(rita, OCTOBER, () => ({ subject: "", body: "" }));
+  expect(plain(message.body)).toContain("kwota VAT w pozycji „Skrzynka na chleb” na fakturze to 160,00 zł, a z jej kwoty netto i stawki wychodzi 460,00 zł");
+  expect(message.about.map(({ said }) => plain(`${said.pl.detail} ${said.pl.amount}`))).toContain("SK/10/2026/7 · VAT w pozycji 1, powinno być 460,00 zł 160,00 zł");
+});
+
 const list = async (who: Person, filter: Record<string, string> = {}) => (await who.ask<MessageList>(`messages?${new URLSearchParams(filter)}`)).messages;
 const one = (who: Person, key: string) => who.ask<OpenMessage>(`messages/${key}`);
 

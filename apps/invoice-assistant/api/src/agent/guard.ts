@@ -28,12 +28,19 @@ function hundredths(text: string): number | null {
 const CURRENCY: [string, RegExp][] = [["PLN", /^(?:zł|zl|pln|złot\p{L}*)$/iu], ["EUR", /^(?:€|eur|euro)$/iu], ["USD", /^(?:\$|usd|dolar\p{L}*|dollars?)$/iu]];
 const currencyOf = (word: string | undefined) => CURRENCY.find(([, forms]) => word && forms.test(word))?.[0];
 
+/** Where a number of digits only, such as 100, can be nothing but the number of an Invoice. "Faktur 100" counts them. */
+const CALLED = `(?<!\\p{L})(?:(?:faktur(?:a|y|ze|ę|ą|ach|om|ami)|invoices?)(?: (?:nr|numer|no\\.|number):?)?|nr:?|numer\\p{L}*:?|no\\.|number:?) ?["„“”(]?`;
+const CALLED_END = `(?![\\p{L}\\p{N}]|[/-][\\p{L}\\p{N}]|[.,]\\d| \\d{3}(?!\\d)| ?(?:%|€|\\$|(?:zł|zl|pln|eur|usd|gr|grosz|proc|złot|faktur|invoice|sztuk|szt)))`;
+
 /** The first number of the text that is not in the facts, with what it says it is: an amount has to be an amount there, a date a date, and a count a count. */
 export function strangeNumber(text: string, sheet: Sheet): string | null {
   let rest = plain(text);
   if (/[^\P{N}0-9]/u.test(rest)) return /[^\P{N}0-9]/u.exec(rest)![0];
   // Known names go first, the longest before those that are a part of them.
-  for (const name of [...sheet.names].map(plain).filter((one) => /\d/.test(one)).sort((a, b) => b.length - a.length)) {
+  const names = [...sheet.names].map((name) => ({ name: plain(name), bare: /^[\d\s.,]+$/.test(name) && !sheet.taxIds.has(name) })).filter(({ name }) => /\d/.test(name)).sort((a, b) => b.name.length - a.name.length);
+  const bare = names.flatMap((one) => (one.bare ? [escaped(one.name)] : [])).join("|");
+  if (bare) rest = rest.replace(new RegExp(`${CALLED}(?:${bare})${CALLED_END}(?:(?:,| i| oraz| and) (?:${bare})${CALLED_END})*`, "giu"), " ; ");
+  for (const { name } of names.filter((one) => !one.bare)) {
     rest = rest.replace(new RegExp(`(?<![\\p{L}\\p{N}]|[\\p{L}\\p{N}][/-])${escaped(name)}(?![\\p{L}\\p{N}]|[/-][\\p{L}\\p{N}])`, "giu"), " ; ");
   }
 

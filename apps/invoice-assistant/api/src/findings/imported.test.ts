@@ -61,6 +61,15 @@ test("rounding of VAT by a few grosze is no Finding, and a real difference is, w
   expect(await parts("gross", change(["<P_15>327.89", "<P_15>372.89"]))).toEqual([{ part: "gross", stated: 37289, counted: 32789 }]);
 });
 
+test("VAT that a line states is compared with its rate, also when the total is right, and a line that states none is not", async () => {
+  const stating = (vat: string) => bakery.replace(/(<P_11>90.00<\/P_11>)/, `$1<P_11Vat>${vat}</P_11Vat>`);
+  const parts = async (name: string, xml: string) => (await read(name, xml)).findings.flatMap((found) => (found.kind === "sums" ? found.parts : []));
+  expect(stating("7.20")).not.toBe(bakery);
+  expect(await parts("line right", stating("7.20"))).toEqual([]);
+  expect(await parts("line rounded", stating("7.21"))).toEqual([]);
+  expect(await parts("line wrong", stating("2.70"))).toEqual([{ part: "vat", stated: 270, counted: 720, line: { at: expect.any(Number), name: expect.any(String) } }]);
+});
+
 test("a tax number is wrong when its check digit is, and a foreign or missing one is not checked", async () => {
   const wrong = async (name: string, xml: string) => (await read(name, xml)).findings.flatMap((found) => (found.kind === "tax_id" ? [[found.side, found.taxId]] : []));
   const sale = (await Bun.file(new URL("../../../samples/sales-studio.xml", import.meta.url)).text());

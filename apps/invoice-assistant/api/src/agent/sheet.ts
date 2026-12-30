@@ -14,6 +14,7 @@ export class Sheet {
   readonly months = new Set<string>();
   /** Names, numbers of Invoices and tax numbers. Digits inside them are not amounts. */
   readonly names = new Set<string>();
+  readonly taxIds = new Set<string>();
   private readonly format: ReturnType<typeof formatsIn>;
 
   constructor(readonly language: Language) {
@@ -40,6 +41,11 @@ export class Sheet {
   month(iso: string): string {
     this.months.add(iso);
     return this.format.month(iso);
+  }
+  taxId(text: string): string {
+    const clean = this.name(text);
+    this.taxIds.add(clean);
+    return clean;
   }
   /** A text from an Invoice stays in one line, so it cannot look like a part of the prompt. */
   name(text: string): string {

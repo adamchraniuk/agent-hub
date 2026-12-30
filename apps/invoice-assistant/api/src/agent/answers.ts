@@ -81,10 +81,10 @@ function findingLine(sheet: Sheet, one: Finding, books: Books): string {
     }
     case "sums": {
       const names: Record<keyof Sums, string> = { net: say("netto", "net"), vat: "VAT", gross: say("brutto", "gross") };
-      return `${from}, ${number}: ${one.parts.map(({ part, stated, counted }) => `${names[part]} ${say("na fakturze", "on the invoice")} ${amount(stated)}, ${say("a powinno być", "and it should be")} ${amount(counted)}`).join("; ")}.${waits}`;
+      return `${from}, ${number}: ${one.parts.map(({ part, stated, counted, line }) => `${names[part]} ${line ? `${say("w pozycji", "of the line")} „${sheet.name(line.name)}” ` : ""}${say("na fakturze", "on the invoice")} ${amount(stated)}, ${say("a powinno być", "and it should be")} ${amount(counted)}`).join("; ")}.${waits}`;
     }
     case "tax_id":
-      return `${from}, ${number}: ${one.side === "seller" ? say("NIP sprzedawcy", "the seller's tax number") : say("NIP nabywcy", "the buyer's tax number")} ${sheet.name(one.taxId)} ${say("ma złą cyfrę kontrolną. Trzeba poprosić o poprawioną fakturę.", "has a wrong check digit. A corrected invoice is needed.")}${waits}`;
+      return `${from}, ${number}: ${one.side === "seller" ? say("NIP sprzedawcy", "the seller's tax number") : say("NIP nabywcy", "the buyer's tax number")} ${sheet.taxId(one.taxId)} ${say("ma złą cyfrę kontrolną. Trzeba poprosić o poprawioną fakturę.", "has a wrong check digit. A corrected invoice is needed.")}${waits}`;
     case "missing":
       return `${from}: ${say("nie ma faktury za", "there is no invoice for")} ${sheet.month(one.month)}, ${say("a przychodziła co miesiąc", "and it came every month")}. ${say("Ostatnia", "The last one")}: ${number} ${say("z dnia", "of")} ${sheet.day(about.issuedOn)}, ${amount(about.gross, about.currency)}.${waits}`;
     case "unpaid":

@@ -313,6 +313,18 @@ test("values that were not read are named in the answer about the Invoice, and n
   expect(row).toMatchObject({ title: "Sprzedawca: nie odczytano", amount: "" });
 });
 
+test("an Invoice number of digits only is let through as that number, and not as an amount or a count", async () => {
+  const pola = person("pola");
+  await unreadBy(pola, { number: "100" });
+  understands = { wants: "invoices", number: "100" };
+  const refused = async (words: string) => {
+    writes = () => words;
+    return (await pola.chat("Co jest na fakturze 100?")).steps.some(({ title }) => title === REFUSED);
+  };
+  for (const words of ["Faktura 100 czeka na decyzję.", "To faktura nr **100** na 2460,00 zł.", "Na fakturze „100” jest 2460,00 zł brutto.", "Invoice no. 100 waits."]) expect([words, await refused(words)]).toEqual([words, false]);
+  for (const words of ["Koszty to 100 zł.", "Na fakturze 100 zł to VAT.", "Masz 100 faktur.", "Liczba faktur: 100.", "Na fakturze 100,50 zł.", "Faktura 100 jest na 100 zł."]) expect([words, await refused(words)]).toEqual([words, true]);
+});
+
 test("the answer about an Invoice tells a date that is not given from one that was not read", async () => {
   const mia = person("mia");
   await unreadBy(mia, { soldOn: null, dueOn: "24 paź" });

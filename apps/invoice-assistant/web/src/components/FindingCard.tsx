@@ -86,10 +86,10 @@ function Values({ finding }: { finding: Finding }) {
         </>
       );
     case "sums":
-      return finding.parts.map(({ part, stated, counted }) => (
-        <dl key={part} className="values">
-          {pair(`${parts[part]} ${say("na fakturze", "on the invoice")}`, format.money(stated))}
-          {pair(part === "gross" ? say("Netto i VAT razem", "Net and VAT together") : `${parts[part]} ${say("z pozycji", "from the lines")}`, format.money(counted))}
+      return finding.parts.map(({ part, stated, counted, line }) => (
+        <dl key={`${part} ${line?.at}`} className="values">
+          {pair(line ? `${parts[part]} ${say("w pozycji", "of line")} ${line.at}` : `${parts[part]} ${say("na fakturze", "on the invoice")}`, format.money(stated))}
+          {pair(line ? say("Z jej kwoty netto i stawki", "From its net amount and rate") : part === "gross" ? say("Netto i VAT razem", "Net and VAT together") : `${parts[part]} ${say("z pozycji", "from the lines")}`, format.money(counted))}
         </dl>
       ));
     case "tax_id":

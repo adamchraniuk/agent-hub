@@ -60,8 +60,12 @@ export function InvoiceView({ id, companies, version, point, quiet, from, onOpen
     <div><dt>{name}</dt><dd><b lang="pl">{read(which, who)}</b><br />{(taxId || unread(`${which}TaxId`)) && <>{place("tax_id", open.some((one) => one.kind === "tax_id" && one.side === which), <>{say("NIP", "Tax no.")} {taxId || read(`${which}TaxId`, "")}</>)}{taxId && unread(`${which}TaxId`) && <> <mark>{say("sprawdź", "check")}</mark></>}<br /></>}<span lang="pl">{address}</span></dd></div>
   );
   const total = (part: keyof Sums) => {
-    const wrong = found("sums")?.parts.find((one) => one.part === part);
+    const wrong = found("sums")?.parts.find((one) => one.part === part && !one.line);
     return <td>{unread(part) ? read(part, "") : place("sums", !!wrong, <>{format.money(invoice![part], invoice!.currency)}{wrong && <small>{say("wychodzi", "should be")} {format.money(wrong.counted)}</small>}</>)}</td>;
+  };
+  const lineVat = (vat: number, at: number) => {
+    const wrong = found("sums")?.parts.find(({ line }) => line?.at === at + 1);
+    return place("sums", !!wrong, <>{format.money(vat)}{wrong && <small>{say("wychodzi", "should be")} {format.money(wrong.counted)}</small>}</>);
   };
   const pay = (paid: boolean) => paying.run(async () => { await send(`invoices/${id}/paid`, { paid }); onChanged(); });
   const finish = () => { setCorrecting(false); heading.current?.focus(); };
@@ -132,7 +136,7 @@ export function InvoiceView({ id, companies, version, point, quiet, from, onOpen
                       <tr key={at}>
                         <td><span lang="pl">{line.name}</span><small>{line.quantity ? format.amount(line.quantity) : read("lines", 0)} <span lang="pl">{line.unit}</span> × {format.price(line.unitPrice)}</small></td>
                         <td>{format.money(line.net)}</td>
-                        <td>{format.money(line.vat)}<small>{rateName(say, line.vatRate)}</small></td>
+                        <td>{lineVat(line.vat, at)}<small>{rateName(say, line.vatRate)}</small></td>
                         <td>{format.money(line.gross)}</td>
                       </tr>
                     ))}

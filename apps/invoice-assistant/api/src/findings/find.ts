@@ -6,8 +6,7 @@ import { vatOf } from "../invoices/vat.ts";
 export type Checked = Omit<InvoiceSummary, "attention" | "category"> & {
   seller: Party;
   buyer: Party;
-  /** Its lines, together for each rate. */
-  rates: { rate: VatRate; net: number; lines: number }[];
+  lines: { name: string; rate: VatRate; net: number; vat: number }[];
 };
 
 type Of<Kind> = Kind extends Finding ? Omit<Kind, "id" | "companyId" | "partner" | "closed"> : never;
@@ -52,20 +51,26 @@ function duplicates(invoices: Checked[]): Finding[] {
   });
 }
 
+/** The next ones show when these are corrected. */
+const MAX_LINES = 5;
 const NEEDED_FOR_SUMS: Unsure[] = ["lines", "net", "vat", "gross"];
 
 /** Programs round VAT of each line or of the whole rate, so up to one grosz for each line is not a difference. The document's own total has no such excuse. */
 function sums(one: Checked): Finding[] {
   if (one.unsure.some((name) => NEEDED_FOR_SUMS.includes(name))) return [];
-  const lines = one.rates.reduce((sum, rate) => sum + rate.lines, 0);
-  const net = one.rates.reduce((sum, rate) => sum + rate.net, 0);
-  const vat = one.rates.reduce((sum, rate) => sum + vatOf(rate.net, rate.rate), 0);
+  const netOf = (lines: Checked["lines"]) => lines.reduce((sum, line) => sum + line.net, 0);
+  const net = netOf(one.lines);
+  const vat = grouped(one.lines, ({ rate }) => rate).reduce((sum, lines) => sum + vatOf(netOf(lines), lines[0]!.rate), 0);
+  const ofLines = one.lines.flatMap((line, at): SumsFinding["parts"] => {
+    const counted = vatOf(line.net, line.rate);
+    return Math.abs(line.vat - counted) > 1 ? [{ part: "vat", stated: line.vat, counted, line: { at: at + 1, name: line.name } }] : [];
+  });
   const all: (SumsFinding["parts"][number] & { spare: number })[] = [
-    { part: "net", stated: one.net, counted: net, spare: lines },
-    { part: "vat", stated: one.vat, counted: vat, spare: lines },
+    { part: "net", stated: one.net, counted: net, spare: one.lines.length },
+    { part: "vat", stated: one.vat, counted: vat, spare: one.lines.length },
     { part: "gross", stated: one.gross, counted: one.net + one.vat, spare: 0 },
   ];
-  const parts = all.filter(({ stated, counted, spare }) => Math.abs(stated - counted) > spare).map(({ spare: _, ...part }) => part);
+  const parts = [...all.filter(({ stated, counted, spare }) => Math.abs(stated - counted) > spare).map(({ spare: _, ...part }) => part), ...ofLines.slice(0, MAX_LINES)];
   return parts.length ? [finding(one, { kind: "sums", month: readMonth(one), number: one.number, parts, invoices: [one.id] }, [one.id, parts])] : [];
 }
 
