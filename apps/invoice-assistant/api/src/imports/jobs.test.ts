@@ -64,12 +64,13 @@ test("a job longer than its hold stays with its program", async () => {
   expect(reads).toHaveLength(short.fresh);
 });
 test("a program that is stopped gives its job back at once", async () => {
-  breaking(() => new Promise(() => {}));
+  const { promise: stopped, resolve: go } = Promise.withResolvers<void>();
+  breaking(async (original, signal) => { await stopped; return ksef.read(original, signal); });
   const iza = leaving.person("iza");
   await iza.ksef();
   while (!reads.length) await Bun.sleep(5);
   await leaving.stop();
-  breaking(ksef.read);
+  go();
   expect((await staying.person("iza").settled()).map(({ state }) => state)).toEqual((await staying.person("iza").imports()).map(() => "done"));
 });
 
@@ -91,6 +92,7 @@ test("a job of an Office that was restored in the meantime adds nothing", async 
 });
 
 test("an import survives a program that is killed in the middle", async () => {
+  await two.stop();
   // Busy with four jobs, it leaves the rest for the other program.
   const { promise: taken, resolve: go } = Promise.withResolvers<void>();
   breaking(async (original, signal) => { await taken; return ksef.read(original, signal); });
