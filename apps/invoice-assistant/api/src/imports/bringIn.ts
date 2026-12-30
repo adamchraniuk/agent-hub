@@ -3,7 +3,7 @@ import { json, type Queries } from "database";
 import type { Company, NewSide, Source as SourceName } from "../../../shared/types.ts";
 import { hadOf } from "../invoices/same.ts";
 import { invoiceKey, type NewInvoice, saveInvoices } from "../invoices/save.ts";
-import { type Side, sidesOf } from "../invoices/sides.ts";
+import { type Side, sidesOf, unsureOn } from "../invoices/sides.ts";
 import { type ReadInvoice, refuse } from "./source.ts";
 
 export function newSide(read: ReadInvoice, side: "seller" | "buyer"): NewSide {
@@ -37,8 +37,7 @@ export async function bringIn(on: Queries, { id, source, owner }: { id: string; 
     if (had?.differs) {
       refuse(`Faktura ${invoice.number} tego sprzedawcy już jest w biurze, z inną datą albo kwotami.`, `The invoice ${invoice.number} of this seller is already in the office, with another date or amounts.`);
     }
-    const unsure = [...new Set([...(invoice.unsure ?? []), ...(byName ? [side.direction === "sales" ? "sellerTaxId" as const : "buyerTaxId" as const] : [])])];
-    found.push({ side, unsure, known: !!had, invoiceId: had?.id ?? randomUUID() });
+    found.push({ side, unsure: unsureOn(invoice.unsure, { ...side, byName }), known: !!had, invoiceId: had?.id ?? randomUUID() });
   }
   await saveInvoices(on, found.filter(({ known }) => !known).map(({ side, unsure, invoiceId }) => invoiceOf(read, { ...side, unsure, id: invoiceId, owner, source, importId: id })));
   await on.run("UPDATE imports SET state = 'done', known = $2, invoice_ids = $3, pages = $4, read = NULL WHERE id = $1", [id, found.every(({ known }) => known), found.map(({ invoiceId }) => invoiceId), pages]);

@@ -30,6 +30,7 @@ bun run typecheck
 bun run build && bun run e2e   # the screen in Chromium; first: bunx playwright install chromium
 bun run eval --model claude-code:haiku --files 12   # how well a real model reads; uses your limit
 bun run eval:search            # how well the contents are searched; without a model
+bun run eval --set-baseline latest                  # later runs are compared with this one
 bun run eval:files             # only writes the made-up files of that check to .local/evals
 ```
 
@@ -138,7 +139,7 @@ flowchart LR
 - **No sums are made from Passages.** A question only about how much goes to the sums.
 - **The card names only the Invoices behind the answer.** The text of a document without pages to show stands under its lines on the screen.
 
-`bun run eval:search` asks 24 questions about 112 made-up Invoices, without a model. The right Invoice is in the first five Passages for 23 of them, with words written as the model is asked to give them, and also for 23 with only the words of the message. The words were written by hand, and the data is small and made for it, so this shows that the search works and not how well it does on real documents.
+`bun run eval:search` asks 24 questions about 112 made-up Invoices, without a model. The right Invoice is in the first five Passages for 23 of them, with words written as the model is asked to give them, and also for 23 with only the words of the message. The words were written by hand, and the data is small and made for it, so this shows that the search works and not how well it does on real documents. The result is compared with the [baseline](evals/search/baseline.md), also in `bun run test`.
 
 A new ability is a word in `WANTED` with its meaning for the model, and an entry in `ANSWERS`.
 
@@ -226,7 +227,18 @@ The check on a real model makes 50 files from made-up data: 20 PDFs with text in
 | photo in a shadow | 2 | 38 of 38 |
 | photo, faint | 2 | 38 of 38 |
 
-The two wrong ones were in one file: "5 l" from the name of a line got into its quantity. Since then the columns are marked in the text, and the instructions of the model, which are the same for every kind of file, say what the mark means. Later the form got a field for the notes on a picture. **Nothing was measured again after these changes.** Twelve files say little about rare mistakes, so `bun run eval --model …` without `--files` reads all 50 and shows each field by kind.
+The two wrong ones were in one file: "5 l" from the name of a line got into its quantity. Since then the columns are marked in the text, and the instructions of the model, which are the same for every kind of file, say what the mark means. Later the form got a field for the notes on a picture. **Nothing was measured again after these changes.** Twelve files say little about rare mistakes, so `bun run eval --model …` without `--files` reads all 50, one call for each. `--group scan,faint` or `--case 01-text` narrows it, and `--set-baseline latest` keeps a full run for later comparisons ([evals](../../packages/evals)). There is no baseline yet.
+
+Each value gets one of four marks:
+
+| Mark | When |
+|---|---|
+| right | as on the made-up document |
+| empty | nothing was read. Also the whole file, when it was refused or the answer did not fit the form |
+| wrong but shown | wrong, but marked as unsure, or a Finding of this Invoice says that something does not agree there |
+| **silently wrong** | wrong, and nothing in the program says so. A file with such a value does not pass |
+
+The Findings come from the same code as in the app. Wrong sums concern the amounts that they compare, and a wrong tax number concerns that number. An unpaid Invoice says nothing against its values. So a wrong name, address, date, quantity or price is always silent, unless it was marked as unsure. When the model does not answer, the file counts as not measured.
 
 ### What is read from FA(3)
 
