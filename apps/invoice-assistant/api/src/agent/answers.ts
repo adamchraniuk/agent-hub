@@ -3,7 +3,7 @@ import { formatsIn } from "../../../shared/formats.ts";
 import { type Company, type Direction, type Finding, FINDING_KINDS, type Invoice, type InvoicesCard, type InvoiceSummary, type Made, type MonthReport, type Office, type Sums, type View } from "../../../shared/types.ts";
 import { categoryName, directionName, findingName, numberName, outOfScopeName, sourceName, stateName } from "../../../shared/words.ts";
 import { shifted } from "../findings/find.ts";
-import { aboutOf, findingRow, hasMonth, openOf, readCopy } from "../findings/findingRow.ts";
+import { aboutOf, findingRow, openOf, readCopy } from "../findings/findingRow.ts";
 import { isCounted, isWaiting, sumsOf } from "../invoices/sums.ts";
 import { canBeNamed, type Matters } from "../messages/letter.ts";
 import type { Question, Wanted } from "./question.ts";
@@ -50,7 +50,7 @@ interface Scope {
   month: string | null;
 }
 const scopeOf = (question: Question, books: Books): Scope => ({ company: companyOf(question, books), month: question.month });
-const isIn = ({ company, month }: Scope) => (one: { companyId: string }, of: string) => (!company || one.companyId === company.id) && (!month || of === month);
+const isIn = ({ company, month }: Scope) => (one: { companyId: string }, of: string | null) => (!company || one.companyId === company.id) && (!month || of === month);
 const titleOf = ({ company, month }: Scope) => [company?.name ?? say("Wszystkie firmy", "All companies"), month && formats().month(month)].filter(Boolean).join(" · ");
 const viewOf = ({ company, month }: Scope): View => ({ ...(company && { company: company.id }), ...(month && { month }) });
 const told = (sheet: Sheet, { company, month }: Scope) => `${company ? sheet.name(company.name) : say("Wszystkie firmy", "All companies")}, ${month ? sheet.month(month) : say("wszystkie miesiące", "all months")}`;
@@ -95,7 +95,7 @@ function findingLine(sheet: Sheet, one: Finding, books: Books): string {
 const findings: Answering = (question, books) => {
   const scope = scopeOf(question, books);
   const inScope = isIn(scope);
-  const open = openOf(books.invoices, books.findings).filter((one) => (!scope.month || hasMonth(books.invoices, one)) && inScope(one, one.month) && (!question.partner || one.partner === question.partner));
+  const open = openOf(books.invoices, books.findings).filter((one) => inScope(one, one.month) && (!question.partner || one.partner === question.partner));
   const waiting = waitingIn(scope, question, books).filter(({ id }) => !open.slice(0, MAX_ROWS).some((one) => aboutOf(books.invoices, one).id === id)).length;
   return {
     tell: (sheet) => {
@@ -103,7 +103,7 @@ const findings: Answering = (question, books) => {
       for (const { found } of kinds) sheet.count(found.length);
       return [
         `${told(sheet, scope)}. ${say("Do wyjaśnienia", "To look into")}: ${sheet.count(open.length)}. ${say("Brakujące faktury", "Missing invoices")}: ${sheet.count(kinds.find(({ kind }) => kind === "missing")!.found.length)}.`,
-        ...open.slice(0, MAX_ROWS).map((one) => `- **${findingName(say)[one.kind]}**${scope.company ? "" : ` (${[sheet.name(nameOf(books, one.companyId)), hasMonth(books.invoices, one) && sheet.month(one.month)].filter(Boolean).join(", ")})`}: ${findingLine(sheet, one, books)}`),
+        ...open.slice(0, MAX_ROWS).map((one) => `- **${findingName(say)[one.kind]}**${scope.company ? "" : ` (${[sheet.name(nameOf(books, one.companyId)), one.month && sheet.month(one.month)].filter(Boolean).join(", ")})`}: ${findingLine(sheet, one, books)}`),
         open.length > MAX_ROWS && `${say("Pozostałe są w panelu", "The others are in the panel")}: ${sheet.count(open.length - MAX_ROWS)}.`,
         waitingLine(sheet, waiting),
       ].filter(Boolean).join("\n");
@@ -218,7 +218,7 @@ const report: Answering = async (question, books) => {
   if (!made) return { fixed: true, tell: (sheet) => `${told(sheet, scope)}. ${say("Ta firma nie ma faktur z tego miesiąca, więc nie ma też raportu.", "This company has no invoices of this month, so there is no report either.")}`, card: (await findings({ ...question, month: scope.month }, books)).card };
   const { totals, categories, waiting, undated, uncounted } = made.content;
   const inScope = isIn(scope);
-  const open = openOf(books.invoices, books.findings).filter((one) => hasMonth(books.invoices, one) && inScope(one, one.month));
+  const open = openOf(books.invoices, books.findings).filter((one) => inScope(one, one.month));
   const inState = (state: Invoice["state"]) => books.invoices.filter((one) => inScope(one, monthOf(one)) && one.state === state).length;
   return {
     made,
@@ -242,7 +242,7 @@ const message: Answering = async (question, books) => {
   if (!company) return { fixed: true, tell: () => `${say("Do której firmy napisać? W biurze są", "Which company should I write to? In the office are")}: ${books.office.companies.map(({ name }) => name).join(", ")}.`, card: (await findings(question, books)).card };
   const scope = { company, month: question.month };
   const inScope = isIn(scope);
-  const open = openOf(books.invoices, books.findings).filter((one) => (!scope.month || hasMonth(books.invoices, one)) && inScope(one, one.month) && (!question.partner || one.partner === question.partner) && (!question.finding || one.kind === question.finding));
+  const open = openOf(books.invoices, books.findings).filter((one) => inScope(one, one.month) && (!question.partner || one.partner === question.partner) && (!question.finding || one.kind === question.finding));
   const named = open.filter((one) => canBeNamed(one, books.invoices));
   const shown = named.slice(0, MAX_ROWS);
   const waiting = waitingIn(scope, question, books).filter(({ id }) => !shown.some((one) => aboutOf(books.invoices, one).id === id)).length;

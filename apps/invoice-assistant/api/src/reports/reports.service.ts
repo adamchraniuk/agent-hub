@@ -8,7 +8,7 @@ import { FindingsService } from "../findings/findings.service.ts";
 import { InvoicesService } from "../invoices/invoices.service.ts";
 import { isCounted } from "../invoices/sums.ts";
 import { OfficeService } from "../office/office.service.ts";
-import { hasMonth, openOf } from "../findings/findingRow.ts";
+import { openOf } from "../findings/findingRow.ts";
 import { type Facts, reportName, reportOf } from "./report.ts";
 import { reportQuery } from "./schema.ts";
 
@@ -40,7 +40,7 @@ export class ReportsService {
       const all = await this.invoices.listed(on, owner, { company: companyId });
       const known = all.filter((one) => monthOf(one) === month);
       const invoices = all.filter((one) => mayMatch(one, "issuedOn", monthOf(one) === month) && (monthOf(one) || one.state !== "rejected"));
-      const findings = openOf(all, await this.findings.all(on, owner)).filter((one) => one.month === month && hasMonth(all, one));
+      const findings = openOf(all, await this.findings.all(on, owner)).filter((one) => one.month === month);
       if (!known.length && !findings.length) return null;
       const rates = await on.all<Facts["rates"][number]>(
         `SELECT direction, vat_rate AS rate, sum(line.net)::bigint AS net, sum(line.vat)::bigint AS vat, sum(line.gross)::bigint AS gross

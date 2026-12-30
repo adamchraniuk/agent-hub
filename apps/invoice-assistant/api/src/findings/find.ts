@@ -10,7 +10,7 @@ export type Checked = Omit<InvoiceSummary, "attention" | "category"> & {
   rates: { rate: VatRate; net: number; lines: number }[];
 };
 
-type Of<Kind> = Kind extends Finding ? Omit<Kind, "id" | "companyId" | "month" | "partner" | "closed"> : never;
+type Of<Kind> = Kind extends Finding ? Omit<Kind, "id" | "companyId" | "partner" | "closed"> : never;
 type Found = Of<Finding>;
 
 /** An Invoice that comes on another day than usual is not missing yet. */
@@ -18,12 +18,15 @@ const DAYS_TO_SPARE = 3;
 /** So many months in a row make a monthly Invoice. */
 const IN_A_ROW = 3;
 
-function finding(at: Pick<Checked, "companyId" | "partner">, month: string, found: Found, about: unknown[]): Finding {
+function finding(at: Pick<Checked, "companyId" | "partner">, found: Found, about: unknown[]): Finding {
   const id = createHash("sha256").update(JSON.stringify([found.kind, at.companyId, ...about])).digest("hex").slice(0, 32);
-  return { id, companyId: at.companyId, month, partner: at.partner, closed: null, ...found };
+  return { id, companyId: at.companyId, partner: at.partner, closed: null, ...found };
 }
 
 const monthOf = (day: string) => day.slice(0, 7);
+const isDated = ({ unsure }: Checked) => !unsure.includes("issuedOn");
+/** An Invoice without a read date holds the day of its import, which says nothing about its month. */
+const readMonth = (one: Checked) => (isDated(one) ? monthOf(one.issuedOn) : null);
 export function shifted(month: string, by: number): string {
   const [year, number] = month.split("-").map(Number) as [number, number];
   return new Date(Date.UTC(year, number - 1 + by)).toISOString().slice(0, 7);
@@ -45,7 +48,7 @@ function duplicates(invoices: Checked[]): Finding[] {
       .sort((a, b) => (a.source + a.invoiceId < b.source + b.invoiceId ? -1 : 1));
     const [first] = group as [Checked];
     const about = copies.map(({ state: _, ...values }) => values);
-    return finding(first, monthOf(copies[0]!.issuedOn), { kind: "duplicate", number: first.number, copies, invoices: copies.map(({ invoiceId }) => invoiceId) }, about);
+    return finding(first, { kind: "duplicate", month: group.every(isDated) ? monthOf(copies[0]!.issuedOn) : null, number: first.number, copies, invoices: copies.map(({ invoiceId }) => invoiceId) }, about);
   });
 }
 
@@ -63,7 +66,7 @@ function sums(one: Checked): Finding[] {
     { part: "gross", stated: one.gross, counted: one.net + one.vat, spare: 0 },
   ];
   const parts = all.filter(({ stated, counted, spare }) => Math.abs(stated - counted) > spare).map(({ spare: _, ...part }) => part);
-  return parts.length ? [finding(one, monthOf(one.issuedOn), { kind: "sums", number: one.number, parts, invoices: [one.id] }, [one.id, parts])] : [];
+  return parts.length ? [finding(one, { kind: "sums", month: readMonth(one), number: one.number, parts, invoices: [one.id] }, [one.id, parts])] : [];
 }
 
 const WEIGHTS = [6, 5, 7, 2, 3, 4, 5, 6, 7];
@@ -76,13 +79,13 @@ function wrongTaxId(taxId: string): boolean {
 const taxIds = (one: Checked): Finding[] =>
   (["seller", "buyer"] as const).flatMap((side) => {
     const { taxId } = one[side];
-    return wrongTaxId(taxId) ? [finding(one, monthOf(one.issuedOn), { kind: "tax_id", number: one.number, side, taxId, invoices: [one.id] }, [one.id, side, taxId])] : [];
+    return wrongTaxId(taxId) ? [finding(one, { kind: "tax_id", month: readMonth(one), number: one.number, side, taxId, invoices: [one.id] }, [one.id, side, taxId])] : [];
   });
 
 function unpaid(one: Checked, today: string): Finding[] {
   const { id, direction, dueOn, paidOn, number, gross, unsure } = one;
   if (direction !== "cost" || !dueOn || paidOn || dueOn >= today || unsure.includes("gross")) return [];
-  return [finding(one, monthOf(one.issuedOn), { kind: "unpaid", number, dueOn, gross, invoices: [id] }, [id, dueOn, gross])];
+  return [finding(one, { kind: "unpaid", month: readMonth(one), number, dueOn, gross, invoices: [id] }, [id, dueOn, gross])];
 }
 
 /** The first day on which an Invoice of the month counts as missing. */
@@ -92,7 +95,6 @@ function missingFrom(month: string, usualDay: number): string {
   return new Date(Date.UTC(year, number - 1, Math.min(usualDay, last) + DAYS_TO_SPARE + 1)).toISOString().slice(0, 10);
 }
 
-const isDated = ({ unsure }: Checked) => !unsure.includes("issuedOn");
 /** Also when the side was not read, or only its name or its number was. */
 function mayBeSame(supplier: Party, { seller, unsure }: Checked): boolean {
   const [noName, noNumber] = [unsure.includes("seller"), unsure.includes("sellerTaxId")];
@@ -113,15 +115,15 @@ function missing(invoices: Checked[], today: string): Finding[] {
       if (today < missingFrom(month, Math.max(...before.map(({ issuedOn }) => Number(issuedOn.slice(8)))))) return [];
       if (sent.some((one) => one.companyId === before[0]!.companyId && (!isDated(one) || monthOf(one.issuedOn) === month) && mayBeSame(before[0]!.seller, one))) return [];
       const earlier: MissingFinding["earlier"] = before.map(({ id, number, issuedOn, gross, currency }) => ({ invoiceId: id, number, issuedOn, gross, currency }));
-      return finding(before[0]!, month, { kind: "missing", earlier, invoices: [] }, [who(before[0]!.seller), month]);
+      return finding(before[0]!, { kind: "missing", month, earlier, invoices: [] }, [who(before[0]!.seller), month]);
     });
   });
 }
 
 const inOrder = (a: Finding, b: Finding) =>
-  b.month.localeCompare(a.month) || FINDING_KINDS.indexOf(a.kind) - FINDING_KINDS.indexOf(b.kind) || a.partner.localeCompare(b.partner, "pl") || a.id.localeCompare(b.id);
+  (b.month ?? "").localeCompare(a.month ?? "") || FINDING_KINDS.indexOf(a.kind) - FINDING_KINDS.indexOf(b.kind) || a.partner.localeCompare(b.partner, "pl") || a.id.localeCompare(b.id);
 
-/** Every Finding of an Office on a day, YYYY-MM-DD, from the newest month. Rejected Invoices do not count, as if they never came. */
+/** Every Finding of an Office on a day, YYYY-MM-DD, from the newest month, and those without one last. Rejected Invoices do not count, as if they never came. */
 export function findAll(all: Checked[], today: string): Finding[] {
   const invoices = all.filter(({ state }) => state !== "rejected");
   const inScope = invoices.filter(({ outOfScope }) => !outOfScope.length);

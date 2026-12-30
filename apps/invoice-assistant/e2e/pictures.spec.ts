@@ -121,6 +121,10 @@ test.describe(() => {
     await page.keyboard.press("Escape");
     const row = page.getByRole("list", { name: "Faktury", exact: true }).getByRole("listitem").filter({ hasText: "SK/12/2026/9" });
     await expect(row).toContainText("?");
+    const late = page.getByRole("region", { name: "Do wyjaśnienia" }).getByRole("listitem", { name: "Po terminie" }).filter({ hasText: "SK/12/2026/9" });
+    await expect(late).toContainText("Nie odczytano daty");
+    await late.scrollIntoViewIfNeeded();
+    await shoot(page, "finding-undated");
     await page.getByLabel("Firma").selectOption({ label: "Kwarcowa Piekarnia" });
     const note = page.getByText(/^Czekają na uzupełnienie/);
     const [month, all] = ["Mogą być z tego miesiąca albo z innego", "Zobaczysz je, gdy wybierzesz wszystkie miesiące."];
@@ -129,6 +133,7 @@ test.describe(() => {
       await expect(note).toContainText(`nie ma ich w sumach: ${waiting}. W tym bez odczytanej daty: 1. ${month}`);
       await expect(note).toContainText(all);
       await expect(row).toHaveCount(0);
+      await expect(late).toHaveCount(0);
     }
     const look = async (name: string) => {
       for (const [suffix, width, height] of [["", 1440, 900], ["-phone", 390, 800]] as const) {

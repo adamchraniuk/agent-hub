@@ -9,14 +9,17 @@ const invoiceOf = (invoices: InvoiceSummary[], id: string) => invoices.find((one
 const idsOf = (one: Finding) => (one.kind === "missing" ? one.earlier.map(({ invoiceId }) => invoiceId) : one.invoices);
 /** An import may end between the reading of the Invoices and that of the Findings. */
 export const openOf = (invoices: InvoiceSummary[], findings: Finding[]) => findings.filter((one) => !one.closed && idsOf(one).every((id) => invoices.some((invoice) => invoice.id === id)));
-/** A month counted from the day of import does not say where a Finding belongs. */
-export const hasMonth = (invoices: InvoiceSummary[], one: Finding) => one.invoices.every((id) => !isUnread(invoiceOf(invoices, id), "issuedOn"));
 /** The Invoice that a Finding is about, or the last one before the missing one. */
 export const aboutOf = (invoices: InvoiceSummary[], one: Finding) => invoiceOf(invoices, one.kind === "missing" ? one.earlier[0]!.invoiceId : one.invoices[0]!);
 export const readCopy = (invoices: InvoiceSummary[], { copies }: Extract<Finding, { kind: "duplicate" }>) => copies.find(({ invoiceId }) => !isAmountUnread(invoiceOf(invoices, invoiceId), "gross"));
 
 /** A Finding as one row of a card, in the language that is spoken now. */
 export function findingRow(one: Finding, invoices: InvoiceSummary[]): InvoicesCard["rows"][number] & { tag: string } {
+  const row = rowOf(one, invoices);
+  return one.month ? row : { ...row, detail: `${row.detail} · ${notRead("issuedOn")}` };
+}
+
+function rowOf(one: Finding, invoices: InvoiceSummary[]): InvoicesCard["rows"][number] & { tag: string } {
   const { day, money, month } = formatsIn(localeOf(spoken()));
   const about = aboutOf(invoices, one);
   const number = numberOf(about);

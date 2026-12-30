@@ -125,6 +125,7 @@ Each cost Invoice has one category, on the list and in the answers: rent, energy
 
 - **Counted when somebody asks** (`api/src/findings/find.ts`), from the Invoices as they are and from the day in Poland. Nothing has to be counted again after an import, a restore or midnight. Only the decisions of people are kept.
 - **A Finding is known by its values.** Its id is made from them, so a Finding closed with a reason stays closed as long as they are the same, and other values make a new, open one.
+- **A Finding about an Invoice without a read date is of no month.** It is listed only among all months, and says so. It gets its month when a person fills in the date, and one that was closed stays closed.
 - **Missing** is said only after the latest day on which the supplier's Invoice came in those three months, and three days more. So nothing is reported too early in a month, and a whole month without the Invoice shows from the first days of the next one. A supplier who stops gives one Finding, not one for each later month.
 - **VAT may differ by a few grosze**, because some programs round each line and others the whole rate. Quantity times price is not compared with the amount of a line, because a discount is not read.
 - **States:** from *to check* to *approved* or *rejected*, only by a person, and not back. An Invoice with an open duplicate, sums or tax number cannot be approved: a person closes the Finding with a reason or rejects the Invoice. A late payment does not stop approval.

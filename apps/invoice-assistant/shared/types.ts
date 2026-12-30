@@ -139,8 +139,8 @@ interface AnyFinding {
   /** Made from the values it is about, so a Finding with other values is another one. */
   id: string;
   companyId: string;
-  /** YYYY-MM */
-  month: string;
+  /** YYYY-MM, or null when the date of an Invoice that it is about was not read. */
+  month: string | null;
   /** The name of the other side. */
   partner: string;
   /** The Invoices it stands at. A missing one has none. */
@@ -167,6 +167,7 @@ export interface TaxIdFinding extends AnyFinding {
 }
 export interface MissingFinding extends AnyFinding {
   kind: "missing";
+  month: string;
   /** One from each of the three months before, from the newest. */
   earlier: { invoiceId: string; number: string; issuedOn: string; gross: number; currency: string }[];
 }

@@ -47,7 +47,7 @@ export function FindingCard({ finding, company, here, onOpen, onChanged }: Props
 
   return (
     <li ref={card} className={closed ? "finding closed" : "finding"} aria-label={name}>
-      <p className="top-line"><span className="flag attention">{name}</span>{!here && <small>{format.month(month)}</small>}</p>
+      <p className="top-line"><span className="flag attention">{name}</span>{!here && <small>{month ? format.month(month) : say("Nie odczytano daty", "The date was not read")}</small>}</p>
       {!here && <p className="whose"><b lang="pl">{partner}</b><small>{"number" in finding && <>{finding.number} · </>}<span lang="pl">{company}</span></small></p>}
       <Values finding={finding} />
       {closed && <p className="reason">{say("W porządku", "Fine")}: „<span lang="pl">{closed.reason}</span>” <small>{format.day(closed.at)}</small></p>}
