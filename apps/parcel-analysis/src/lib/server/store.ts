@@ -8,6 +8,7 @@ import { type SpeciesDesk, speciesDesk } from "./manageSpecies";
 import { knowing, type SpeciesStore, speciesStore } from "./species";
 import { FIRST_CARE } from "./starterCare";
 import { FIRST_LOOKS } from "./starterLooks";
+import { SHRUB_LOOKS } from "./starterShrubLooks";
 import { STARTER_SPECIES } from "./starterSpecies";
 
 export class TooManyProjects extends Error {}
@@ -35,6 +36,7 @@ export const MIGRATIONS = [
   STARTER_SPECIES,
   FIRST_LOOKS,
   FIRST_CARE,
+  SHRUB_LOOKS,
 ];
 export const openParcelDatabase = (url?: string) => openDatabase({ schema: "parcel", migrations: MIGRATIONS, url });
 

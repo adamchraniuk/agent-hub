@@ -46,7 +46,7 @@ On the finished garden you can:
 - **drag plants from a palette** of common species, 45 at the start, into a bed or onto the lawn. Code sets the number and the spacing, and refuses what does not fit;
 - **move through the year and the years**: flowering, autumn colours, bare branches, and sizes from planting to grown;
 - **see the shadow** at any hour, or the **hours of sun** in a day. Plants with clearly too much or too little sun in June are listed;
-- **walk through it in 3D** (Three.js, no model), or look from above. Plants resemble the real ones, with leaves, flowers, autumn colours and bare branches, and get larger and denser with the years. For now miscanthus, ground cover rose, silver birch, lavender, bigleaf hydrangea and hosta have a look of their own, and the others the general shape of a tree, shrub, perennial or grass;
+- **walk through it in 3D** (Three.js, no model), or look from above. Plants resemble the real ones, with leaves, flowers, autumn colours and bare branches, and get larger and denser with the years. For now miscanthus, ground cover rose, silver birch, lavender, bigleaf hydrangea, hosta and eleven more shrubs, from lilac to heather, have a look of their own, and the others the general shape of a tree, shrub, perennial or grass;
 - **show it as a photo**: an image model (`IMAGE_MODEL`) paints over the 3D view. Without one, download the view and its description and paste both into ChatGPT or Gemini.
 
 The drawing stays the source of truth. Growth, seasons and light needs come from the species in the database and are estimates.

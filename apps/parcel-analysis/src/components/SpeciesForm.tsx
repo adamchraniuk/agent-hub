@@ -151,6 +151,7 @@ export function SpeciesForm({ managed, studio, time, onTime, changeOf, onSaved, 
     const label = s.name[language];
     if (s.kind === "colour") return <div key={key}>{colour(`look.${key}`, label, String(value), set)}</div>;
     if (s.kind === "yes-no") return <label key={key} className="mark"><input type="checkbox" checked={Boolean(value)} onChange={(e) => set(e.target.checked)} />{label}</label>;
+    if (s.kind === "choice") return <Field key={key} field={`look.${key}`} label={label} problems={problems}>{(props) => <select {...props} value={String(value)} onChange={(e) => set(e.target.value)}>{Object.entries(s.options).map(([id, name]) => <option key={id} value={id}>{name[language]}</option>)}</select>}</Field>;
     return (
       <Field key={key} field={`look.${key}`} label={label} problems={problems}>{(props) => (
         <span className="slider"><input type="range" aria-label={say(`${label}, suwak`, `${label}, slider`)} min={s.min} max={s.max} step={s.step} value={Number(value)} onChange={(e) => set(Number(e.target.value))} /><input {...props} type="number" min={s.min} max={s.max} step={s.step} value={Number(value)} onChange={(e) => set(Number(e.target.value))} /></span>
