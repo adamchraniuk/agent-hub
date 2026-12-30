@@ -102,6 +102,32 @@ test.each([
   expect(plain((await ola.chat("Co jest napisane o reklamacji?")).text)).toBe(answer);
 });
 
+const RACKS = { company: "Northdesk", month: "2026-10" };
+test("the model gets the values of the Invoice with a passage, and may answer with its date of sale", async () => {
+  asks([["gwarancja", "gwarancji"]], RACKS);
+  const answer = "Gwarancja na regały z faktury FV/2026/10/1187 biegnie od daty sprzedaży, czyli od 18 października 2026. Faktura jest na 3148,80 zł, z terminem 1 listopada 2026.";
+  quotes = ({ passages }) => ({ answer, used: [passages[0]!.id] });
+  const said = await ola.chat("Od kiedy biegnie gwarancja na regały?");
+  expect(plain(said.text)).toBe(answer);
+  expect(given()[0]!.about).toMatch(/^FV\/2026\/10\/1187 \| Regały Łasica Sp\. z o\.o\. \| Northdesk \| z dnia 18 paź 2026 \| data sprzedaży 18 paź 2026 \| termin 1 lis 2026 \| brutto 3148,80.zł$/);
+  asks([["gwarancja", "gwarancji"]], RACKS);
+  quotes = ({ passages }) => ({ answer: "Gwarancja biegnie od 19 października 2026.", used: [passages[0]!.id] });
+  expect((await ola.chat("Od kiedy biegnie gwarancja na regały?")).steps.some(({ title }) => title === REFUSED)).toBe(true);
+});
+
+test.each([
+  ["Gwarancja na regały wynosi 24 miesiące. Dokument nie podaje konkretnej daty sprzedaży ani warunków reklamacji.", "claim of absence: Dokument nie podaje"],
+  ["Gwarancja na regały wynosi 24 miesiące. Na fakturze nie ma informacji o reklamacji.", "claim of absence: Na fakturze nie ma informacji"],
+  ["The guarantee on the racks is for 24 months. The invoice does not state the terms of a complaint.", "claim of absence: invoice does not state"],
+  ["Gwarancja na regały wynosi 24 miesiące. The rest is not in the passages that I have found for you.", "another language: The rest is not in the passages that I have found for you."],
+  ["Gwarancja na regały wynosi 24 miesiące. Warunków reklamacji nie znalazłem w tych fragmentach.", null],
+])("passages are only parts of a document, so an answer does not say what the document lacks: %s", async (answer, reason) => {
+  asks([["gwarancja", "gwarancji"]], RACKS);
+  quotes = ({ passages }) => ({ answer, used: [passages[0]!.id] });
+  const said = await ola.chat(answer.startsWith("The") ? "What do they say about the guarantee on the racks?" : "Jaka jest gwarancja na regały?");
+  expect(said.steps.flatMap((step) => step.reason ?? [])).toEqual(reason ? [reason] : []);
+});
+
 test("sums are never made from passages, and an Invoice that the answer does not name is named by code", async () => {
   asks([["chleb"]], october);
   quotes = ({ passages }) => ({ answer: "Razem 1000,00 zł.", used: passages.map(({ id }) => id) });

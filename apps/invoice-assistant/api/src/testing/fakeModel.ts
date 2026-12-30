@@ -12,15 +12,17 @@ export const letterOf = (matters: string): Letter => ({ subject: "Faktury do wyj
 
 const quoteOf = ({ passages: [first] }: Extract<Asked, { kind: "quote" }>) => ({ answer: `W dokumencie jest: „${first!.text}”`, used: [first!.id] });
 
+const SHORTER = /skró|krót|krócej|zwięź|shorter|cut it down/i;
+
 /** A model whose answers the test gives: what it understands, and what it writes. */
-export function modelThat({ reads, writes, drafts = ({ matters }) => letterOf(matters), quotes = quoteOf }: { reads: (asked: Extract<Asked, { kind: "read" }>) => object; writes?: (asked: Extract<Asked, { kind: "write" }>) => string; drafts?: (asked: Extract<Asked, { kind: "draft" }>) => Letter; quotes?: (asked: Extract<Asked, { kind: "quote" }>) => { answer: string; used: string[] } }) {
+export function modelThat({ reads, writes, drafts = ({ matters }) => letterOf(matters), quotes = quoteOf }: { reads: (asked: Extract<Asked, { kind: "read" }>) => object; writes?: (asked: Extract<Asked, { kind: "write" }>) => string; drafts?: (asked: Extract<Asked, { kind: "draft" }>) => Letter & { asks?: string }; quotes?: (asked: Extract<Asked, { kind: "quote" }>) => { answer: string; used: string[] } }) {
   const asked: Asked[] = [];
   const call: ModelCall = async ({ system, prompt, schema }) => {
     const message = between(prompt, "message");
     if (prompt.includes("<matters>")) {
       const one = { kind: "draft" as const, system, message, matters: between(prompt, "matters"), prompt, earlier: /<earlier ([\w-]{36})>\n([\s\S]*?)\n<\/earlier \1>/.exec(prompt)?.[2] ?? null };
       asked.push(one);
-      return { value: schema.parse(drafts(one)), usage: { input: 300, output: 30 } };
+      return { value: schema.parse({ asks: SHORTER.test(message) ? "shorter" : "new", ...drafts(one) }), usage: { input: 300, output: 30 } };
     }
     const passages = /<passages ([\w-]{36})>\n([\s\S]*?)\n<\/passages \1>/.exec(prompt)?.[2];
     if (passages !== undefined) {

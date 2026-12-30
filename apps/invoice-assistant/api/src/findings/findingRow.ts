@@ -13,6 +13,21 @@ export const openOf = (invoices: InvoiceSummary[], findings: Finding[]) => findi
 export const aboutOf = (invoices: InvoiceSummary[], one: Finding) => invoiceOf(invoices, one.kind === "missing" ? one.earlier[0]!.invoiceId : one.invoices[0]!);
 export const readCopy = (invoices: InvoiceSummary[], { copies }: Extract<Finding, { kind: "duplicate" }>) => copies.find(({ invoiceId }) => !isAmountUnread(invoiceOf(invoices, invoiceId), "gross"));
 
+/** An Invoice that may be in a sum more than once. */
+export interface Doubled {
+  finding: Finding;
+  invoice: InvoiceSummary;
+  many: number;
+  /** What the sum has too much, if they are one Invoice. */
+  gross: number;
+}
+/** Among the Invoices of a sum. Not when a person closed the Finding or rejected one of the two. */
+export const doubledIn = (counted: InvoiceSummary[], invoices: InvoiceSummary[], findings: Finding[]): Doubled[] => openOf(invoices, findings).flatMap((finding) => {
+  const copies = finding.kind === "duplicate" ? counted.filter(({ id }) => finding.invoices.includes(id)) : [];
+  const amounts = copies.map(({ gross }) => gross);
+  return copies.length > 1 ? [{ finding, invoice: copies[0]!, many: copies.length, gross: amounts.reduce((sum, one) => sum + one, 0) - Math.min(...amounts) }] : [];
+});
+
 /** A Finding as one row of a card, in the language that is spoken now. */
 export function findingRow(one: Finding, invoices: InvoiceSummary[]): InvoicesCard["rows"][number] & { tag: string } {
   const row = rowOf(one, invoices);

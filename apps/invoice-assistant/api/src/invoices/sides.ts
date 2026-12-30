@@ -1,4 +1,4 @@
-import type { Company, Direction, Invoice } from "../../../shared/types.ts";
+import type { Company, Direction, Invoice, Unsure } from "../../../shared/types.ts";
 
 export interface Side {
   direction: Direction;
@@ -6,6 +6,10 @@ export interface Side {
   /** Found by its name only, so its tax number needs a look. */
   byName: boolean;
 }
+
+/** What a person has to look at on this side: also the number of a Company that was found only by its name. */
+export const unsureOn = (unsure: Unsure[] = [], { direction, byName }: Pick<Side, "direction" | "byName">): Unsure[] =>
+  [...new Set([...unsure, ...(byName ? [direction === "sales" ? "sellerTaxId" as const : "buyerTaxId" as const] : [])])];
 
 export const plain = (name: string) => name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 

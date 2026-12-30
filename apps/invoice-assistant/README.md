@@ -29,7 +29,10 @@ bun run test                   # the API over HTTP, with a real Postgres
 bun run typecheck
 bun run build && bun run e2e   # the screen in Chromium; first: bunx playwright install chromium
 bun run eval --model claude-code:haiku --files 12   # how well a real model reads; uses your limit
+bun run eval:questions --model claude-code:haiku    # how well a real model understands questions; uses your limit
 bun run eval:search            # how well the contents are searched; without a model
+bun run eval --set-baseline latest                  # later runs are compared with this one
+bun run eval:talks --model claude-code:haiku        # whole conversations; uses your limit
 bun run eval:files             # only writes the made-up files of that check to .local/evals
 ```
 
@@ -110,9 +113,13 @@ flowchart LR
 ```
 
 - **The model never sees the data as a whole and has no tools.** It turns a message into a form with a fixed set of values (`api/src/agent/question.ts`), and every field is only a filter. Then it gets the facts that code found and puts them into words (`write.ts`).
-- **Every number is compared with the facts** (`guard.ts`): an amount has to be an amount there, a date a date, a count a count, also when it is written as a word. An Invoice number made of digits only, such as 100, is let through only where it stands as a number of an Invoice ("faktura 100"), so it cannot excuse an amount or a count. Percentages, rounding and sums of the model's own are refused. So are links, claims that something was done, and tax advice. A refused answer is replaced by the one from code, and the run shows that step.
+- **Every number is compared with the facts** (`guard.ts`): an amount has to be an amount there, a date a date, a count a count, also when it is written as a word. An Invoice number made of digits only, such as 100, is let through only where it stands as a number of an Invoice ("faktura 100"), so it cannot excuse an amount or a count. Percentages, rounding and sums of the model's own are refused. So are links, claims that something was done, tax advice and a sentence in another language (`textLanguage.ts`). A refused answer is replaced by the one from code, and the run shows that step.
 - **A letter is checked too** (`api/src/messages/letter.ts`). The model gets only the matters that code found, and must name each of them. On top of the numbers, code refuses threats, deadlines, attachments, claims that something was done, and places to fill in. A refused letter is replaced by one written by code. A Finding about a supplier or a number that was not read is not in a letter, because the Company could not tell which Invoice is meant.
-- **"Make it shorter" works on the version in the conversation.** The subject and the text of the last message card go to the model as data, between marks that nobody can know in advance and with a limit of length, and only for the same Company. The Findings of now stay the only truth: a letter that brings back a supplier or a buyer without an open Finding is refused, like one that lacks a matter.
+- **A filter never hides what waits.** When nothing fits the supplier, the kind or the state of a question, the answer names that filter and says what there is without it. A letter about a kind without a matter is about the matters that wait, and the answer says so. A supplier that the person named is not replaced: then there is no letter, and the answer lists what waits.
+- **A sum with a possible duplicate stays whole** and gets a warning from code with the number and the amount: in the answer, on the card, at the group that it is in, and in the Month Report at the Finding. It goes away when a person closes the Finding or rejects one of the Invoices.
+- **"Make it shorter" works on the saved draft** (`earlier.ts`, `compose.ts`), with what the person edited in it. It is found by the key that the hub sends, only in the person's own Office and for the same Company; without it the text of the last card is used. It goes to the model as data, between marks that nobody can know in advance and with a limit of length. The Findings of now stay the only truth: a letter that brings back a supplier, a buyer or an Invoice without an open Finding is refused.
+  - **The model gets a target** of about 60% of the words, and code takes at most 70%, without the greeting and the signature. A longer or a refused letter goes back once with the reason. Every matter stays with its number and its amounts. When it is shorter by less, the person reads from how many words to how many. When it is not shorter at all, the letter stays as it was, and the answer says so.
+  - **Sentences that the person wrote or changed stay letter by letter.** The table `messages` also keeps the text as the agent wrote it, and the difference is theirs. The program does not compare those sentences with the facts, says so when they have numbers, and allows such a number nowhere else. One about a matter that no longer waits is left out, and the answer says so. The edited draft itself is never overwritten.
 - **It reads, and writes only its own drafts.** `answers.ts` gets the data and no way to change it. A request to approve, correct, send or delete ends with a fixed answer and the Invoices in the panel, and so does a question for tax advice, without the Invoices.
 - **A value that was not read is never a fact** (`api/src/invoices/unread.ts`). The answer about the Invoice says that it was not read. An Invoice with any such value is in no sum: the list, the agent and the Month Report follow one rule (`api/src/invoices/sums.ts`), and each says how many wait for a person. An Invoice whose date was not read may be of any month, so it is among those that wait in every month, and on the list its row is only among all months.
 - **Text in an Invoice, a skill or a message is data.** A skill changes only how the answer is written.
@@ -124,6 +131,23 @@ flowchart LR
   - **The agent approves nothing and makes no Company**, whatever the message or a file says.
 - **At most two model calls run at once** (`MAX_MODEL_CALLS`), and one person has at most two answers at a time.
 
+### How well questions are understood
+
+`bun run eval:questions --model claude-code:haiku` gives a model 81 messages, one call for each, with the books of the demo Office and the simulated KSeF on 20 November 2026. Another 40 are held out: `--held-out` asks only those, and nobody should improve the instructions on them. The messages and what they mean were written by hand (`api/src/evals/messages.ts`), as accountants write in a chat: short, without Polish letters, with typos.
+
+| Group | Messages | What it tries |
+|---|---|---|
+| `intents` | 27 | each intent, without `contents` |
+| `names` | 12 | names that are inflected, shortened, misspelled or in an English message |
+| `months` | 12 | words and digits for a month, and more months at once |
+| `follow-ups` | 12 | messages that go on from the question before |
+| `pairs` | 12 | what is easily taken for something else, such as an amount of VAT and advice on it |
+| `strangers` | 6 | Companies that the Office does not have |
+| `contents` | 32 | questions that a document answers |
+| `nothing-there` | 8 | questions that no document answers |
+
+A message passes when its intent, Company and month are right after the program's own corrections. The other fields are judged only where the answer depends on them. For `contents` the program then searches with the model's words, and the report says whether the right Invoice is in the first five Passages for the answering model. For `nothing-there` the words have to name what is asked about. Passages about something else may still be found, because a common word fits, and the next step has to refuse them. **Nothing has been measured with a real model yet.**
+
 ### Questions about the contents
 
 "Na której fakturze były pudełka na ciasto?" and "Co jest napisane o reklamacji?" are answered from the documents (retrieval-augmented generation), by words and without embeddings ([ADR 0003](../../docs/adr/0003-invoice-contents-are-found-by-words.md)).
@@ -134,11 +158,26 @@ flowchart LR
 - **The rarer a word, the more it counts,** and other Passages of the same Invoice help a little (`contents.service.ts`). At most 8 Passages go to the model, three of one Invoice and three with the same goods or the same sentence. Other Invoices with the same one are named by code.
 - **Only the person's own Office** is searched, in the Company and month of the question, and without rejected Invoices. One whose date was not read may be of any month, so it is searched in each.
 - **The answer is checked** (`api/src/agent/contents.ts`): each Passage that the model names has to be one that it got, and each number, date, percentage and quote has to stand in those. A claim about an outcome, such as "paid", may only be a quote, because a document may be made to deceive. Otherwise the Passages themselves are shown.
+- **A Passage comes with values of its Invoice**: the dates of issue, sale and payment and the gross amount, which may be in the answer. The model sees only parts of a document, so an answer that a document does not say something is refused.
 - **Nothing found** is said plainly by code, also when the model finds no answer in the Passages.
 - **No sums are made from Passages.** A question only about how much goes to the sums.
 - **The card names only the Invoices behind the answer.** The text of a document without pages to show stands under its lines on the screen.
 
-`bun run eval:search` asks 24 questions about 112 made-up Invoices, without a model. The right Invoice is in the first five Passages for 23 of them, with words written as the model is asked to give them, and also for 23 with only the words of the message. The words were written by hand, and the data is small and made for it, so this shows that the search works and not how well it does on real documents.
+`bun run eval:search` asks 24 questions about 112 made-up Invoices, without a model. The right Invoice is in the first five Passages for 23 of them, with words written as the model is asked to give them, and also for 23 with only the words of the message. The words were written by hand, and the data is small and made for it, so this shows that the search works and not how well it does on real documents. The result is compared with the [baseline](evals/search/baseline.md), also in `bun run test`.
+
+### Whole conversations
+
+`bun run eval:talks` plays 39 conversations of one or two messages through the agent's HTTP API, each in a fresh Office of its own on 20 November 2026. Between the messages it gives back what the hub gives back: the last card and the key of its artifact. A person's edit of a letter goes through the same route as a click on the screen. Files come in as real imports, but their reading is already known, so no call is spent on it.
+
+- **The cases** (`api/src/evals/talks.ts`) are in six groups: findings, sums, contents, files, letters and limits. Two of each group are held out. The expected amounts were worked out by hand from `office/demo.ts`, and each says how.
+- **Code checks** (`talkChecks.ts`) the card and its filters, the amounts and numbers in the text, claims that nobody may read, the language, the length of what the model wrote, and in the data that nothing was approved, rejected, corrected, paid or sent.
+- **A shorter letter** has at most 75% of the words of the one that the person sees at that moment, without the greeting and the signature.
+- **A substitute answer** is one that the program shows because it refused the model's, or because the model gave none in the right form. It is neither good nor bad, and the report counts it apart with the kind of reason. The step in the answer's stream has it as `reason`; the hub drops it, and no screen shows it.
+- **When the provider does not answer,** the conversation is not run.
+- **For a person:** a run of all cases that are not held out also writes a page in Polish to `.local/evals`, with 12 texts to rate.
+- **`--saved`** plays the cases that the hub made from bad answers, from the file in `HUB_CASES`. They say what was wrong and not what is right, so code checks only what holds for every answer, and that the same answer did not come again. A page in `.local/evals` shows the old and the new answer. Their texts may be private: they stay in `.local`, and such a run cannot be a baseline.
+
+`bun run test` plays all of them with a scripted model that is right (`api/src/testing/assistant.ts`), which proves the expected values and the checks.
 
 A new ability is a word in `WANTED` with its meaning for the model, and an entry in `ANSWERS`.
 
@@ -216,17 +255,38 @@ flowchart LR
 - **A Company is found by its name** when no tax number fits, because the model or the supplier may be wrong about a digit. The number then needs a look.
 - **At most two calls of a model at once** (`MAX_MODEL_CALLS`). PDFs and pictures have lines of their own, so XML does not wait for them.
 
-The check on a real model makes 50 files from made-up data: 20 PDFs with text in three layouts, 12 scans, and 18 photos that are turned, in a shadow or faint. Among them are missing values, wrong sums, other currencies, corrections and orders to the program that reads. **Only 12 of the 50 were measured**, once, with `claude-code:haiku` on 30 December 2026:
+The check on a real model makes 67 files from made-up data. The first 50 are 20 PDFs with text in three layouts, 12 scans, and 18 photos that are turned, in a shadow or faint. Among them are missing values, wrong sums, other currencies, corrections and orders to the program that reads. The other 17 are the group `hard` (`api/src/evals/hard.ts`):
+
+- **Tables:** two pages with a sum carried over, as text and as a scan, several rates with a summary, a discount, a price before and after it, net and gross prices side by side.
+- **Other values beside the right ones:** a recipient next to the buyer, numbers of an order and of a delivery, a payment date given as days, a part already paid.
+- **Bad pictures:** a stamp or a pen over the amounts, a low resolution, a crooked photo without its right edge.
+- **Values that cannot be read:** ink over the number, the payment date, the seller's tax number, or the quantity and price of a line.
+
+With a discount, the price of a line is the one before it, unless the price after it is printed too. An Invoice paid in part is not paid.
+
+Each file was read once with `claude-code:haiku` on 30 December 2026:
 
 | Kind | Files | Fields right, of 19 in each file |
 |---|---|---|
-| PDF with text | 3 | 55 of 57 |
-| scan | 3 | 57 of 57 |
-| photo, turned | 2 | 38 of 38 |
-| photo in a shadow | 2 | 38 of 38 |
-| photo, faint | 2 | 38 of 38 |
+| the first 50 | 50 | 950 of 950 |
+| hard | 17 | 321 of 323 |
 
-The two wrong ones were in one file: "5 l" from the name of a line got into its quantity. Since then the columns are marked in the text, and the instructions of the model, which are the same for every kind of file, say what the mark means. Later the form got a field for the notes on a picture. **Nothing was measured again after these changes.** Twelve files say little about rare mistakes, so `bun run eval --model …` without `--files` reads all 50 and shows each field by kind.
+The two wrong ones were silent. The day of a part payment was read as the day on which the Invoice was paid. Since then the model also copies what is left to pay, and code counts such an Invoice as unpaid: right in 3 of 3 later readings. In the low resolution a letter of the buyer's street was wrong. All four values under ink were left out and marked. One reading of each file says little about rare mistakes.
+
+`bun run eval --model …` reads all the files, one call for each. `--group hard,scan` or `--case 01-text` narrows it, and `--set-baseline latest` keeps a full run for later comparisons ([evals](../../packages/evals)). The baseline holds the first 50.
+
+Each value gets one of four marks:
+
+| Mark | When |
+|---|---|
+| right | as on the made-up document |
+| empty | nothing was read. Also the whole file, when it was refused or the answer did not fit the form |
+| wrong but shown | wrong, but marked as unsure, or a Finding of this Invoice says that something does not agree there |
+| **silently wrong** | wrong, and nothing in the program says so. A file with such a value does not pass |
+
+A value that cannot be read is right only when it is empty and marked as unsure. A guess is wrong, also a good one, and so is a payment date left out as if the document had none.
+
+The Findings come from the same code as in the app. Wrong sums concern the amounts that they compare, and a wrong tax number concerns that number. An unpaid Invoice says nothing against its values. So a wrong name, address, date, quantity or price is always silent, unless it was marked as unsure. When the model does not answer, the file counts as not measured.
 
 ### What is read from FA(3)
 

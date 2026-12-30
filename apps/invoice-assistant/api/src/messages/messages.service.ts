@@ -59,6 +59,14 @@ export class MessagesService {
     return opened(await this.row(this.db, owner, id));
   }
 
+  /** A message to go on from, also after a person edited it. Null when this Office has none with such a key for the Company. */
+  async earlier(owner: string, id: string, companyId: string): Promise<{ message: OpenMessage; drafted: string | null } | null> {
+    const row = await this.db.one<Row & { drafted: string | null }>(`SELECT ${ROW}, drafted FROM messages WHERE owner = $1 AND id::text = $2 AND company_id = $3`, [owner, id, companyId]);
+    if (!row) return null;
+    const { drafted, ...message } = row;
+    return { message: opened(message), drafted };
+  }
+
   /** The draft that was changed last, for a Company, or for any. */
   async unsent(owner: string, companyId?: string): Promise<OpenMessage | null> {
     const row = await this.db.one<Row>(`SELECT ${ROW} FROM messages WHERE owner = $1 AND ($2::uuid IS NULL OR company_id = $2) AND sent_at IS NULL ORDER BY changed_at DESC, position DESC LIMIT 1`, [owner, companyId]);
@@ -66,22 +74,22 @@ export class MessagesService {
   }
 
   /** The agent rewrites only its own words. After an edit or the sending a new request makes a new message, so nothing that a person wrote is lost. */
-  draft(owner: string, { company, month, findings, invoices }: Matters, language: Language, { subject, body }: Letter, asked: unknown): Promise<Drafted> {
+  draft(owner: string, { company, month, findings, invoices }: Matters, language: Language, { subject, body }: Letter, drafted: string, asked: unknown): Promise<Drafted> {
     const about = json(findings.map((one) => saidFinding(one, invoices)));
-    const values = [language, subject, body, about, json(asked)];
+    const values = [language, subject, body, about, json(asked), drafted];
     return this.db.together(async (on) => {
       const earlier = await on.all<Pick<Row, "id" | "edited" | "sentAt">>(`SELECT id, edited, sent_at AS "sentAt" FROM messages WHERE owner = $1 AND company_id = $2 AND month IS NOT DISTINCT FROM $3 ORDER BY sent_at DESC NULLS LAST`, [owner, company.id, month]);
       const own = earlier.find(({ edited, sentAt }) => !edited && !sentAt);
       const id = own?.id ?? randomUUID();
       if (own) {
         await on.run(
-          `UPDATE messages SET language = $2, subject = $3, body = $4, about = $5, asked = $6, revision = revision + 1, changed_at = $7
+          `UPDATE messages SET language = $2, subject = $3, body = $4, about = $5, asked = $6, drafted = $7, revision = revision + 1, changed_at = $8
            WHERE id = $1 AND (language, subject, body, about, asked) IS DISTINCT FROM ($2, $3, $4, $5::jsonb, $6::jsonb)`,
           [id, ...values, this.clock().toISOString()],
         );
       } else {
         await on.run(
-          "INSERT INTO messages (id, language, subject, body, about, asked, changed_at, owner, company_id, month, recipient) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)",
+          "INSERT INTO messages (id, language, subject, body, about, asked, drafted, changed_at, owner, company_id, month, recipient) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)",
           [id, ...values, this.clock().toISOString(), owner, company.id, month, addressOf(company.name)],
         );
       }

@@ -155,6 +155,10 @@ const MIGRATIONS = [
   -- How many times the document of an earlier Invoice could not be read for its passages.
   ALTER TABLE invoices ADD COLUMN passage_tries INTEGER NOT NULL DEFAULT 0;
   `,
+  `
+  -- The text as the agent wrote it, without the words of a person, which are found by comparing. Unknown for the messages from before.
+  ALTER TABLE messages ADD COLUMN drafted TEXT;
+  `,
 ];
 
 export const openInvoicesDatabase = (url?: string): Database => openDatabase({ schema: "invoices", migrations: MIGRATIONS, url });

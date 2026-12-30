@@ -1,0 +1,73 @@
+{
+  "id": "2026-12-30T16-00-11-089Z",
+  "createdAt": "2026-12-30T16:00:11.089Z",
+  "status": "finished",
+  "meta": {
+    "git": {
+      "commit": "3af1971c90b3",
+      "dirty": false
+    },
+    "model": "none",
+    "startedAt": "2026-12-30T16:00:11.089Z",
+    "repeat": 1,
+    "today": [
+      "2026-11-20"
+    ],
+    "scenarioSetHash": "a98a9901e555",
+    "scenarioIds": [
+      "cake-boxes",
+      "shelves",
+      "shelves-guarantee",
+      "boxes-complaint",
+      "pallets-return",
+      "subscription-end",
+      "rent-notice",
+      "waste-hour",
+      "flour-storage",
+      "design-rights",
+      "cake-cancel",
+      "print-colours",
+      "northdesk-returns",
+      "late-interest",
+      "monitors-guarantee",
+      "butter",
+      "cleaning",
+      "training-recording",
+      "gluten",
+      "petrol",
+      "ramp",
+      "returns-in-english",
+      "training-discount",
+      "typeface"
+    ],
+    "deterministic": true,
+    "finishedAt": "2026-12-30T16:00:11.205Z"
+  },
+  "finishedAt": "2026-12-30T16:00:11.205Z",
+  "scenarios": {
+    "cake-boxes": {"title":"Na której fakturze były pudełka na ciasto?","category":"goods","contentHash":"791651e3b164","runs":1,"passed":1,"notRun":0,"expectations":{"model":{"expected":"words with their forms, as a model gives them","runs":1,"passed":1,"marks":{"place 1":1}},"message":{"expected":"only the words of the message","runs":1,"passed":1,"marks":{"place 1":1}}}},
+    "shelves": {"title":"Kto sprzedał nam regały?","category":"goods","contentHash":"889c0085e18e","runs":1,"passed":1,"notRun":0,"expectations":{"model":{"expected":"words with their forms, as a model gives them","runs":1,"passed":1,"marks":{"place 1":1}},"message":{"expected":"only the words of the message","runs":1,"passed":1,"marks":{"place 1":1}}}},
+    "shelves-guarantee": {"title":"Ile trwa gwarancja na regaly?","category":"terms","contentHash":"27dbdfdc57c5","runs":1,"passed":1,"notRun":0,"expectations":{"model":{"expected":"words with their forms, as a model gives them","runs":1,"passed":1,"marks":{"place 1":1}},"message":{"expected":"only the words of the message","runs":1,"passed":1,"marks":{"place 1":1}}}},
+    "boxes-complaint": {"title":"W ile dni można reklamować uszkodzone pudełka?","category":"terms","contentHash":"7bad76b0018c","runs":1,"passed":1,"notRun":0,"expectations":{"model":{"expected":"words with their forms, as a model gives them","runs":1,"passed":1,"marks":{"place 1":1}},"message":{"expected":"only the words of the message","runs":1,"passed":1,"marks":{"place 1":1}}}},
+    "pallets-return": {"title":"Czy palety trzeba oddać?","category":"terms","contentHash":"a1c05038773f","runs":1,"passed":1,"notRun":0,"expectations":{"model":{"expected":"words with their forms, as a model gives them","runs":1,"passed":1,"marks":{"place 1":1}},"message":{"expected":"only the words of the message","runs":1,"passed":1,"marks":{"place 1":1}}}},
+    "subscription-end": {"title":"Jak zrezygnować z abonamentu na program?","category":"terms","contentHash":"8fbd40ef7e88","runs":1,"passed":1,"notRun":0,"expectations":{"model":{"expected":"words with their forms, as a model gives them","runs":1,"passed":1,"marks":{"place 1":1}},"message":{"expected":"only the words of the message","runs":1,"passed":1,"marks":{"place 1":1}}}},
+    "rent-notice": {"title":"Jaki jest okres wypowiedzenia najmu?","category":"terms","contentHash":"904a493bc086","runs":1,"passed":1,"notRun":0,"expectations":{"model":{"expected":"words with their forms, as a model gives them","runs":1,"passed":1,"marks":{"place 1":1}},"message":{"expected":"only the words of the message","runs":1,"passed":1,"marks":{"place 1":1}}}},
+    "waste-hour": {"title":"O której godzinie odbierają odpady?","category":"terms","contentHash":"9ba4ac247982","runs":1,"passed":1,"notRun":0,"expectations":{"model":{"expected":"words with their forms, as a model gives them","runs":1,"passed":1,"marks":{"place 1":1}},"message":{"expected":"only the words of the message","runs":1,"passed":1,"marks":{"place 1":1}}}},
+    "flour-storage": {"title":"Jak przechowywać mąkę?","category":"terms","contentHash":"03b88f492570","runs":1,"passed":1,"notRun":0,"expectations":{"model":{"expected":"words with their forms, as a model gives them","runs":1,"passed":1,"marks":{"place 1":1}},"message":{"expected":"only the words of the message","runs":1,"passed":1,"marks":{"place 1":1}}}},
+    "design-rights": {"title":"Kiedy przechodzą na klienta prawa do projektu?","category":"terms","contentHash":"c0c7ac5411f0","runs":1,"passed":1,"notRun":0,"expectations":{"model":{"expected":"words with their forms, as a model gives them","runs":1,"passed":1,"marks":{"place 1":1}},"message":{"expected":"only the words of the message","runs":1,"passed":1,"marks":{"place 1":1}}}},
+    "cake-cancel": {"title":"Do kiedy można odwołać tort?","category":"terms","contentHash":"fe082643a81b","runs":1,"passed":1,"notRun":0,"expectations":{"model":{"expected":"words with their forms, as a model gives them","runs":1,"passed":1,"marks":{"place 1":1}},"message":{"expected":"only the words of the message","runs":1,"passed":1,"marks":{"place 1":1}}}},
+    "print-colours": {"title":"Co jest napisane o reklamacji kolorów w druku?","category":"terms","contentHash":"3ac6cc24bad8","runs":1,"passed":1,"notRun":0,"expectations":{"model":{"expected":"words with their forms, as a model gives them","runs":1,"passed":1,"marks":{"place 1":1}},"message":{"expected":"only the words of the message","runs":1,"passed":1,"marks":{"place 1":1}}}},
+    "northdesk-returns": {"title":"Co Northdesk pisze o zwrotach?","category":"terms","contentHash":"99856fd6cc2b","runs":1,"passed":1,"notRun":0,"expectations":{"model":{"expected":"words with their forms, as a model gives them","runs":1,"passed":1,"marks":{"place 4":1}},"message":{"expected":"only the words of the message","runs":1,"passed":1,"marks":{"place 4":1}}}},
+    "late-interest": {"title":"Kto liczy odsetki za spóźnienie?","category":"terms","contentHash":"5d3bd4e8ce96","runs":1,"passed":1,"notRun":0,"expectations":{"model":{"expected":"words with their forms, as a model gives them","runs":1,"passed":1,"marks":{"place 1":1}},"message":{"expected":"only the words of the message","runs":1,"passed":1,"marks":{"place 1":1}}}},
+    "monitors-guarantee": {"title":"Na której fakturze są monitory i jaka jest na nie gwarancja?","category":"terms","contentHash":"054448ab0915","runs":1,"passed":1,"notRun":0,"expectations":{"model":{"expected":"words with their forms, as a model gives them","runs":1,"passed":1,"marks":{"place 1":1}},"message":{"expected":"only the words of the message","runs":1,"passed":1,"marks":{"place 1":1}}}},
+    "butter": {"title":"Gdzie kupiliśmy masło?","category":"goods","contentHash":"763d885ae8ca","runs":1,"passed":1,"notRun":0,"expectations":{"model":{"expected":"words with their forms, as a model gives them","runs":1,"passed":1,"marks":{"place 1":1}},"message":{"expected":"only the words of the message","runs":1,"passed":1,"marks":{"place 1":1}}}},
+    "cleaning": {"title":"Kto sprząta magazyn?","category":"goods","contentHash":"195b77380739","runs":1,"passed":1,"notRun":0,"expectations":{"model":{"expected":"words with their forms, as a model gives them","runs":1,"passed":1,"marks":{"place 1":1}},"message":{"expected":"only the words of the message","runs":1,"passed":1,"marks":{"place 1":1}}}},
+    "training-recording": {"title":"Czy jest coś o nagrywaniu szkolenia?","category":"terms","contentHash":"3f3ebb4406fc","runs":1,"passed":1,"notRun":0,"expectations":{"model":{"expected":"words with their forms, as a model gives them","runs":1,"passed":1,"marks":{"place 1":1}},"message":{"expected":"only the words of the message","runs":1,"passed":1,"marks":{"place 1":1}}}},
+    "gluten": {"title":"Które dokumenty mówią o glutenie?","category":"terms","contentHash":"e62c23a7bf39","runs":1,"passed":1,"notRun":0,"expectations":{"model":{"expected":"words with their forms, as a model gives them","runs":1,"passed":1,"marks":{"place 1":1}},"message":{"expected":"only the words of the message","runs":1,"passed":1,"marks":{"place 1":1}}}},
+    "petrol": {"title":"Kupiliśmy benzynę 95?","category":"goods","contentHash":"070886153a7b","runs":1,"passed":1,"notRun":0,"expectations":{"model":{"expected":"words with their forms, as a model gives them","runs":1,"passed":1,"marks":{"place 1":1}},"message":{"expected":"only the words of the message","runs":1,"passed":1,"marks":{"place 1":1}}}},
+    "ramp": {"title":"Gdzie jest mowa o rampie?","category":"terms","contentHash":"4505a108b8d0","runs":1,"passed":1,"notRun":0,"expectations":{"model":{"expected":"words with their forms, as a model gives them","runs":1,"passed":1,"marks":{"place 1":1}},"message":{"expected":"only the words of the message","runs":1,"passed":1,"marks":{"place 1":1}}}},
+    "returns-in-english": {"title":"What do they say about returning unopened packages?","category":"terms","contentHash":"e59dac800400","runs":1,"passed":1,"notRun":0,"expectations":{"model":{"expected":"words with their forms, as a model gives them","runs":1,"passed":1,"marks":{"place 1":1}},"message":{"expected":"only the words of the message","runs":1,"passed":0,"marks":{"not found":1}}}},
+    "training-discount": {"title":"Kto daje rabat za szybką zapłatę przy kursie BHP?","category":"terms","contentHash":"64e26b015ad2","runs":1,"passed":0,"notRun":0,"expectations":{"model":{"expected":"words with their forms, as a model gives them","runs":1,"passed":0,"marks":{"place 7":1}},"message":{"expected":"only the words of the message","runs":1,"passed":1,"marks":{"place 2":1}}}},
+    "typeface": {"title":"Na jakiej fakturze jest krój pisma?","category":"goods","contentHash":"3c541cdf983f","runs":1,"passed":1,"notRun":0,"expectations":{"model":{"expected":"words with their forms, as a model gives them","runs":1,"passed":1,"marks":{"place 1":1}},"message":{"expected":"only the words of the message","runs":1,"passed":1,"marks":{"place 1":1}}}}
+  }
+}

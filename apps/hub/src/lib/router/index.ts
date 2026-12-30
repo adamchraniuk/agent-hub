@@ -4,7 +4,7 @@ import { agents } from "../agents/registry";
 import { config } from "../config";
 import { AGENT_IDS, type AgentId, type HubMessage, type Matter, type RouteDecision, type TurnContext } from "../contract";
 import { type ModelCall, resolveCall } from "../model/resolve";
-import { activeAgent, saidIn, textOf } from "../stream/thread";
+import { activeAgent, saidIn, textOf, withoutTags, withTags } from "../stream/thread";
 import { byWords, certain, type Decided, matters, toAgent, toHub } from "./rules";
 
 const TIMEOUT_MS = 20_000;
@@ -43,10 +43,10 @@ Rules:
 
 export function routerPrompt(messages: HubMessage[], context: TurnContext = {}): string {
   const turns = messages.slice(-HISTORY - 1, -1).flatMap((m) => {
-    const text = saidIn(m).slice(0, MAX_TEXT);
+    const text = withoutTags(saidIn(m)).slice(0, MAX_TEXT);
     return text ? [`${m.role === "user" ? "user" : (m.metadata?.agentId ?? "agent")}: ${text}`] : [];
   });
-  return `Active agent: ${activeAgent(messages) ?? "none"}${context.parcelOpen ? "\nOpen on the screen: the plot editor" : ""}\n<conversation>\n${turns.join("\n")}\n</conversation>\n<last_message>\n${textOf(messages.at(-1)).slice(0, MAX_TEXT)}\n</last_message>`;
+  return `Active agent: ${activeAgent(messages) ?? "none"}${context.parcelOpen ? "\nOpen on the screen: the plot editor" : ""}\n<conversation>\n${turns.join("\n")}\n</conversation>\n<last_message>\n${withoutTags(textOf(messages.at(-1))).slice(0, MAX_TEXT)}\n</last_message>`;
 }
 
 const words = (text: string) => text.toLowerCase().match(/[\p{L}\p{N}@.]+/gu) ?? [];
@@ -72,7 +72,9 @@ function partFor(agentId: AgentId | "hub", part: string, whole: string): string 
 async function byModel(call: ModelCall, messages: HubMessage[], context: TurnContext, signal: AbortSignal): Promise<{ decided: Decided; text?: string }[]> {
   const active = activeAgent(messages);
   const whole = textOf(messages.at(-1));
-  const { matters: found, question } = await call({ system: system(), prompt: routerPrompt(messages, context), schema: choiceIn(), signal: AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]) });
+  const said = await call({ system: system(), prompt: routerPrompt(messages, context), schema: choiceIn(), signal: AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]) });
+  const found = said.matters.map((m) => ({ ...m, text: withTags(m.text), reason: withTags(m.reason) }));
+  const question = said.question && withTags(said.question);
   const forAgents = found.flatMap((m, i) => (m.target === "none" || m.target === "unclear" || found.findIndex((o) => o.target === m.target) !== i ? [] : [{ ...m, target: m.target }]));
   const to = (m: (typeof forAgents)[number]) => (m.target === "hub" ? toHub("model", m.reason) : toAgent(m.target, active, "model", m.reason));
   if (forAgents.length > 1) return forAgents.map((m) => ({ decided: to(m), text: partFor(m.target, m.text, whole) }));

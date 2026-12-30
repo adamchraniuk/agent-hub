@@ -3,7 +3,7 @@ import PDFDocument from "pdfkit";
 import type { Line, Party, VatRate } from "../../../shared/types.ts";
 
 const require = createRequire(import.meta.url);
-const [FONT, BOLD] = ["DejaVuSans", "DejaVuSans-Bold"].map((name) => require.resolve(`dejavu-fonts-ttf/ttf/${name}.ttf`)) as [string, string];
+export const [FONT, BOLD, PEN] = ["DejaVuSans", "DejaVuSans-Bold", "DejaVuSerif-Italic"].map((name) => require.resolve(`dejavu-fonts-ttf/ttf/${name}.ttf`)) as [string, string, string];
 
 export const LAYOUTS = ["classic", "modern", "dense"] as const;
 
@@ -33,7 +33,7 @@ export function printed(grosze: number, layout: Paper["layout"]): string {
   const text = { classic: `${grouped(whole, " ")},${part}`, modern: `${grouped(whole, " ")},${part}`, dense: `${grouped(whole, ".")},${part}` }[layout];
   return grosze < 0 ? `-${text}` : text;
 }
-const rateOf = (rate: VatRate) => (rate === "exempt" ? "zw." : `${rate}%`);
+export const rateOf = (rate: VatRate) => (rate === "exempt" ? "zw." : `${rate}%`);
 const taxIdOf = (taxId: string, layout: Paper["layout"]) => (layout === "modern" ? taxId.replace(/^(\d{3})(\d{3})(\d{2})(\d{2})$/, "$1-$2-$3-$4") : taxId);
 function dayOf(iso: string, layout: Paper["layout"]): string {
   const [year, month, day] = iso.split("-") as [string, string, string];

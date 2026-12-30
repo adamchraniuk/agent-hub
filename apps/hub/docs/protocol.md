@@ -28,7 +28,7 @@ Parts of the stream:
 | Part | Meaning |
 |---|---|
 | `data-status` | what is going on now |
-| `data-step` | a finished step and its way through the graph |
+| `data-step` | a finished step and its way through the graph. The hub drops fields that it does not know, such as the `reason` of the invoice assistant, which only its measurements read |
 | `data-pcBuilds`, `data-parcel`, `data-text`, `data-invoices`, `data-monthReport`, `data-companyMessage` | a card |
 | `data-map` | asks the hub to show the map of plots |
 | `data-artifact` | `{ kind, key?, name }`: a card of this answer is an Artifact, see below |

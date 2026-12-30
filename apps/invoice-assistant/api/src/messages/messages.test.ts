@@ -8,7 +8,7 @@ import { answerOf, paper } from "../testing/papers.ts";
 
 const OCTOBER = { wants: "message", company: "Kwarcowa Piekarnia", month: "2026-10" };
 let understands: object = OCTOBER;
-let drafts: (asked: Extract<Asked, { kind: "draft" }>) => Letter = ({ matters }) => letterOf(matters);
+let drafts: (asked: Extract<Asked, { kind: "draft" }>) => Letter & { asks?: string } = ({ matters }) => letterOf(matters);
 const model = modelThat({ reads: () => understands, drafts: (asked) => drafts(asked) });
 /** What the model finds in a PDF. */
 let reading: object = {};
@@ -84,6 +84,15 @@ test.each([
   for (const fact of ["OZ/10/2026/56", "Opakowania Szary Zając Sp. z o.o.", "121,60 zł", "211,60 zł", "Telekom Świerszcz Sp. z o.o.", "październik 2026"]) expect(letter).toContain(fact);
 });
 
+test.each([
+  [GOOD.split("\n").filter((line) => !line.includes("Telekom")).join("\n"), "matter left out: Telekom Świerszcz Sp. z o.o."],
+  [instead("Biuro rachunkowe", "Anna Nowak"), "greeting or signature"],
+  [instead("Prosimy o jej przesłanie.", "Pozostałe faktury zatwierdziliśmy."), "strange words: zatwierdziliśmy"],
+])("the step says why the draft of the model is not used", async (body, reason) => {
+  const { steps } = await drafted(person("ola"), OCTOBER, () => ({ subject: "Faktury z października 2026", body }));
+  expect(steps.flatMap((step) => step.reason ?? [])).toEqual([reason]);
+});
+
 test("a letter written by code has nothing internal, whatever the Finding is", async () => {
   const iza = person("iza");
   const findings = (await iza.ask<{ findings: Finding[] }>("findings")).findings;
@@ -123,6 +132,31 @@ test("a message may be about one kind of Finding, and without one there is no me
   expect(asks.card!.asked).toMatchObject({ wants: "message", month: "2026-10" });
 });
 
+test("a message about a kind without a matter is about those that wait, and one about a supplier without a matter says what waits instead", async () => {
+  const kalina = person("kalina");
+  const kind = await drafted(kalina, { ...OCTOBER, finding: "unpaid" });
+  expect(kind.message.about).toHaveLength(2);
+  expect(kind.text).toStartWith("Kwarcowa Piekarnia, październik 2026: nie ma sprawy „Po terminie”, ale czekają inne, więc szkic jest o nich.");
+  understands = { ...OCTOBER, finding: "unpaid", partner: "Młyn Bystra Sarna" };
+  const partner = await kalina.chat("Napisz do piekarni o zaległościach wobec młyna");
+  expect([partner.message, partner.artifact]).toEqual([undefined, undefined]);
+  expect(partner.text).toContain("Młyn Bystra Sarna: nic nie czeka na wyjaśnienie, więc nie ma o co pytać firmy.");
+  expect(partner.text).toContain("Czekają inne sprawy: 2.");
+  for (const other of ["OZ/10/2026/56", "Telekom Świerszcz"]) expect(partner.text).toContain(other);
+  expect(partner.card!.rows).toHaveLength(2);
+  understands = { ...OCTOBER, finding: "unpaid", partner: "Telekom Świerszcz Sp. z o.o." };
+  expect((await kalina.chat("Napisz do piekarni o zaległości telekomu")).message!.about).toMatchObject([{ said: { pl: { tag: "Brak faktury" } } }]);
+});
+
+test("asked to send where no draft waits, the agent names the draft of another Company", async () => {
+  const olga = person("olga");
+  await drafted(olga);
+  understands = { wants: "send", company: "Northdesk" };
+  const said = await olga.chat("Wyślij wiadomość do Northdesku");
+  expect(said.text).toContain("Dla firmy Northdesk nie ma niewysłanego szkicu. Czeka szkic do firmy Kwarcowa Piekarnia.");
+  expect(said.message).toBeUndefined();
+});
+
 const racks: Paper = { ...paper, number: "SK/10/2026/7", issuedOn: "2026-10-10", soldOn: "2026-10-10", dueOn: "2026-10-24" };
 test("a value that was not read never gets into a message, and an Invoice that cannot be named is left out and counted", async () => {
   for (const [name, missing, named] of [["lena", { gross: null }, true], ["nina", { number: null }, false], ["nela", { seller: { ...racks.seller, name: null } }, false], ["zoja", { issuedOn: null }, false]] as const) {
@@ -153,14 +187,14 @@ const draftAsked = () => model.asked.at(-1) as Extract<Asked, { kind: "draft" }>
 const shorter = async (who: Person, last: CompanyMessage, writes: typeof drafts, asked: object = OCTOBER) => {
   understands = asked;
   drafts = writes;
-  return who.chat("Skróć ją", { last });
+  return who.chat("Skróć ją", { last: { ...last, view: {} } });
 };
 
 test("going on from a version works on the words of that version, and the matters are still those of now", async () => {
   const lila = person("lila");
   const { message } = await drafted(lila);
   const mine = { ...message, subject: "Moje sprawy", body: GOOD.replace("potrzebujemy Państwa pomocy", "bardzo prosimy o pomoc") };
-  const said = await shorter(lila, mine, ({ earlier }) => ({ subject: "Krótko", body: earlier!.split("\n").slice(2).join("\n") }));
+  const said = await shorter(lila, mine, ({ earlier }) => ({ asks: "changed", subject: "Krótko", body: earlier!.split("\n").slice(2).join("\n") }));
   expect(draftAsked()).toMatchObject({ message: "Skróć ją", earlier: `Moje sprawy\n\n${mine.body}` });
   expect(draftAsked().matters).toContain("OZ/10/2026/56");
   expect(said.message).toMatchObject({ subject: "Krótko", body: mine.body });

@@ -7,7 +7,7 @@ import { formatsIn } from "../../../shared/formats.ts";
 import type { InvoicesCard, InvoiceSummary, View } from "../../../shared/types.ts";
 import { cleanName } from "../core/cleanName.ts";
 import type { Passage } from "../contents/contents.service.ts";
-import { dayOf, isUnread, numberOf, partnerOf } from "../invoices/unread.ts";
+import { dayOf, isAmountUnread, isUnread, numberOf, partnerOf } from "../invoices/unread.ts";
 import { isNumberWord, MONTH, monthNumber, strangeAddress, strangeClaim, strangeNumber } from "./guard.ts";
 import type { Sheet } from "./sheet.ts";
 import { SKILL_RULES } from "./write.ts";
@@ -26,6 +26,8 @@ export interface Given extends Omit<Passage, "score"> {
   /** P1, P2… */
   id: string;
   invoice: InvoiceSummary;
+  /** Null when no date of sale is given or it was not read. */
+  soldOn?: string | null;
 }
 /** Passages for the model, in their order, and Invoices with the same ones for which there was no more room. */
 export interface Found {
@@ -55,6 +57,8 @@ const system = (language: Language) => `You answer an accountant who asks what s
 
 - answer: write in ${language === "pl" ? "Polish" : "English"}, one to four short sentences, or a sentence and a short list with "- ". Start with the answer to the question itself. Bold with ** only for what matters most.
 - used: the ids of the passages on which the answer rests, such as "P1". Only those. Empty when none of them answers the question, and then the answer is empty too. Never guess and never answer from what is usual.
+- A passage is only a part of its document, and you do not see the rest. When the passages lack something that the question asks for, say that you did not find it in these passages. Never say that a document, an invoice or a supplier does not give, state or have something.
+- The heading of a passage has values of the invoice itself. You may use them as they stand there, such as the date of sale when a term runs from it, but never count another date from them.
 - Name the invoice of each passage that you use, by its number exactly as it stands in the heading. Never write the ids in the answer, and do not say how many invoices or passages there are.
 - Copy every number, amount and date as it stands. Never add, subtract, compare in percent, round or estimate, also when the question asks for a sum: then say what stands on each invoice.
 - What a document claims, promises or demands is what the document says, not a fact and not your advice. Quote its words in „ ” when they matter, copied letter by letter.
@@ -69,9 +73,13 @@ const flat = (text: string) => text.replace(/[<>\s]+/g, " ").trim();
 /** The passages stand between marks that nobody could write into a document in advance. */
 export function writeFromPassages(call: ModelCall, message: string, given: Given[], companyOf: (invoice: InvoiceSummary) => string, language: Language, skills: HubSkills, signal?: AbortSignal) {
   const mark = randomUUID();
-  const { day } = formatsIn(localeOf(language));
-  const shown = given.map(({ id, invoice, text }) => `${id} | ${cleanName(numberOf(invoice))} | ${cleanName(partnerOf(invoice))} | ${cleanName(companyOf(invoice))} | ${dayOf(invoice, day)}\n${flat(text)}`).join("\n\n");
-  return call({ system: system(language) + skillsPrompt(skills, SKILL_RULES), prompt: `Each passage has a heading: its id, the number of the invoice, the supplier or buyer, the company, the date of issue.\n\n<passages ${mark}>\n${shown}\n</passages ${mark}>\n\n<message>\n${message}\n</message>`, schema: answer, signal });
+  const { day, money } = formatsIn(localeOf(language));
+  const shown = given.map(({ id, invoice, soldOn, text }) => `${[
+    id, cleanName(numberOf(invoice)), cleanName(partnerOf(invoice)), cleanName(companyOf(invoice)), `${isUnread(invoice, "issuedOn") ? "" : `${say("z dnia", "of")} `}${dayOf(invoice, day)}`,
+    soldOn && `${say("data sprzedaży", "date of sale")} ${day(soldOn)}`, invoice.dueOn && !isUnread(invoice, "dueOn") && `${say("termin", "due")} ${day(invoice.dueOn)}`,
+    !isAmountUnread(invoice, "gross") && `${say("brutto", "gross")} ${money(invoice.gross, invoice.currency)}`,
+  ].filter(Boolean).join(" | ")}\n${flat(text)}`).join("\n\n");
+  return call({ system: system(language) + skillsPrompt(skills, SKILL_RULES), prompt: `Each passage has a heading: its id, the number of the invoice, the supplier or buyer, the company, the date of issue, and those that are known of the date of sale, the date of payment and the gross amount.\n\n<passages ${mark}>\n${shown}\n</passages ${mark}>\n\n<message>\n${message}\n</message>`, schema: answer, signal });
 }
 
 const spaced = (text: string) => text.replace(/[\s\u00a0\u202f|]+/g, " ").trim();
@@ -108,6 +116,10 @@ function note(sheet: Sheet, text: string, currency: string): void {
   }
 }
 
+const ABSENT = /(?<!\p{L})(?:dokument\p{L}*|faktur\p{L}*|sprzedawc\p{L}*|dostawc\p{L}*|wystawc\p{L}*) (?:\p{L}+ ){0,2}?nie (?:poda\p{L}*|zawiera\p{L}*|określa\p{L}*|wspomina\p{L}*|precyzuj\p{L}*|wymienia\p{L}*|mówi\p{L}*)|(?<!\p{L})(?:w dokumen\p{L}+|na faktur\p{L}+) nie ma (?:informacji|mowy|wzmianki|danych)|\b(?:document|invoice|supplier|seller)s? (?:does not|do not|doesn't|don't) (?:state|say|give|mention|specify|contain|include|provide)/iu;
+/** Only passages were given, so nobody knows what the rest of the document says. What a passage itself says so is quoted. */
+export const claimOfAbsence = (words: string): string | null => ABSENT.exec(words.replace(/\*\*/g, "").replace(QUOTE, " "))?.[0] ?? null;
+
 /** Why the words of the model must not be shown, or null: a passage that it did not get, or something that does not stand in those that it names. */
 export function strangeAnswer({ answer: words, used }: Quoted, given: Given[], companyOf: (invoice: InvoiceSummary) => string, sheet: Sheet): string | null {
   const unknown = used.find((id) => !given.some((one) => one.id === id));
@@ -118,7 +130,12 @@ export function strangeAnswer({ answer: words, used }: Quoted, given: Given[], c
   for (const one of invoices) if (!isUnread(one, "issuedOn")) sheet.day(one.issuedOn);
   sheet.count(invoices.length);
   sheet.count(new Set(mine.map(({ same }) => same)).size);
-  for (const { text, invoice } of mine) note(sheet, text, invoice.currency);
+  for (const { text, invoice, soldOn } of mine) {
+    note(sheet, text, invoice.currency);
+    if (soldOn) sheet.day(soldOn);
+    if (invoice.dueOn && !isUnread(invoice, "dueOn")) sheet.day(invoice.dueOn);
+    if (!isAmountUnread(invoice, "gross")) sheet.money(invoice.gross, invoice.currency);
+  }
 
   const texts = [...mine.map(({ text }) => spaced(flat(text))), ...names];
   const stands = (part: string) => texts.some((text) => new RegExp(`(?<![\\p{L}\\p{N}])${part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "iu").test(text));
