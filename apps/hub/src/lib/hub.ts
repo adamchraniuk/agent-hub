@@ -8,7 +8,7 @@ import { type Acting, AGENT_IDS, agentNames, type AgentId, type HubMessage, type
 import { type ModelCall, resolveCall } from "./model/resolve";
 import { skillsPrompt } from "agent-models/skills";
 import type { HubStore } from "./store/db";
-import { saidIn, textOf } from "./stream/thread";
+import { saidIn, textOf, withoutTags, withTags } from "./stream/thread";
 import { writeStatus, writeText } from "./stream/write";
 
 const TIMEOUT_MS = 40_000;
@@ -90,19 +90,19 @@ export function hubPrompt({ role, team, tasks, recent }: Facts, messages: HubMes
     recent: recent.map((r) => ({ ...about(r), result: cut(r.result ?? r.error), reference: r.ref })),
   };
   const turns = messages.slice(-HISTORY - 1, -1).flatMap((m) => {
-    const text = saidIn(m).slice(0, MAX_TEXT);
+    const text = withoutTags(saidIn(m)).slice(0, MAX_TEXT);
     return text ? [`${m.role === "user" ? "user" : agentNames(say)[m.metadata?.agentId ?? "hub"]}: ${text}`] : [];
   });
   // A request also has the names of its files, and a tag in one must not end the state.
-  return `<state>\n${JSON.stringify(state, null, 1).replaceAll("<", "\\u003c")}\n</state>\n<conversation>\n${turns.join("\n")}\n</conversation>\n<last_message>\n${textOf(messages.at(-1)).slice(0, MAX_TEXT)}\n</last_message>`;
+  return `<state>\n${JSON.stringify(state, null, 1).replaceAll("<", "\\u003c")}\n</state>\n<conversation>\n${turns.join("\n")}\n</conversation>\n<last_message>\n${withoutTags(textOf(messages.at(-1))).slice(0, MAX_TEXT)}\n</last_message>`;
 }
 
 export async function askHub(call: ModelCall, facts: Facts, messages: HubMessage[], conversationId: string, signal: AbortSignal, skills: Skill[] = []): Promise<HubReply> {
   const found = await call({ system: SYSTEM + skillsPrompt(skills), prompt: hubPrompt(facts, messages, conversationId), schema: reply, signal: AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]) });
   const works = new Set(facts.team.filter((a) => a.works).map((a) => a.id));
-  const usable = (list: HubReply["delegate"], longest: number) => list.filter((d, i, all) => works.has(d.agentId) && d.send.trim() && d.send.length <= longest && all.findIndex((o) => o.send === d.send) === i);
+  const usable = (list: HubReply["delegate"], longest: number) => list.map((d) => ({ ...d, send: withTags(d.send) })).filter((d, i, all) => works.has(d.agentId) && d.send.trim() && d.send.length <= longest && all.findIndex((o) => o.send === d.send) === i);
   return {
-    answer: found.answer.trim(),
+    answer: withTags(found.answer.trim()),
     delegate: usable(found.delegate, MAX_SEND),
     start: usable(found.start, MAX_TEXT),
     stop: [...new Set(found.stop)].filter((n) => facts.tasks[n - 1]),
