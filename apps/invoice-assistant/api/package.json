@@ -12,6 +12,8 @@
     "@nestjs/common": "^12",
     "@nestjs/core": "^12",
     "@nestjs/platform-express": "^12",
+    "agent-models": "workspace:*",
+    "ai": "^7",
     "auth-client": "workspace:*",
     "database": "workspace:*",
     "language": "workspace:*",
