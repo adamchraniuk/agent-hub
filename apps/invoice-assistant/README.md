@@ -1,12 +1,12 @@
 # Invoice assistant
 
-The Invoices of an accounting Office in one list, whichever Source they came from. Each person gets an Office of their own with three Companies, filters its Invoices, opens one, imports new ones from a simulated KSeF, from XML files or, as an admin, from accepted orders of [Northdesk](../northdesk-sales-assistant), and can restore the data at any time.
+The Invoices of an accounting Office in one list, whichever Source they came from. Each person gets an Office of their own with three Companies, filters its Invoices, opens one, imports new ones from a simulated KSeF, from XML files or, as an admin, from accepted orders of [Northdesk](../northdesk-sales-assistant), and can restore the data at any time. Code checks the Invoices and shows only what needs attention; the person looks into it, approves or rejects, and takes a CSV.
 
 **Everything is made up:** companies, people, addresses, amounts. Tax numbers start with 00, as in Northdesk. There is no connection to KSeF or to any other real service: what the screen calls KSeF is a simulation inside this app, and it says so.
 
 It is the first part of an agent that is being built. It does not answer questions yet and is not in the hub's chat.
 
-![The list of Invoices and one of them open](docs/screen.png)
+![What needs attention, and an Invoice open at the place where its VAT is wrong](docs/screen.png)
 
 ## Run
 
@@ -50,8 +50,13 @@ flowchart LR
 | Address | What it does |
 |---|---|
 | `GET /api/office` | the Companies, and the months that have Invoices; the first visit makes the Office |
-| `GET /api/invoices?company=&month=&state=&source=` | the list from the newest, with sums of sales and of costs; rejected Invoices are not in the sums |
-| `GET /api/invoices/:id` | one Invoice with its sides and lines |
+| `GET /api/invoices?company=&month=&state=&source=` | the list from the newest, with sums of sales and of costs; rejected Invoices and those out of scope are not in the sums. Each says which kinds of Findings it has open |
+| `GET /api/invoices/:id` | one Invoice with its sides, lines and Findings |
+| `GET /api/invoices/csv?company=&month=&source=` | the approved Invoices as a file for a spreadsheet |
+| `POST /api/invoices/decide` | `{ ids, state }`: approves or rejects up to 500 Invoices, and says which it left out and why |
+| `POST /api/invoices/:id/paid` | `{ paid }`: says that a cost Invoice is paid today, or takes it back |
+| `GET /api/findings?company=&month=` | the Findings, open and closed |
+| `POST /api/findings/:id/close`, `POST /api/findings/:id/reopen` | closes a Finding as fine with a `{ reason }`, or opens it again |
 | `GET /api/invoices/:id/original` | the file from which it was read, byte for byte |
 | `POST /api/office/restore` | the demo data again, without the imports; the screen asks before it |
 | `POST /api/imports/ksef` | asks the simulated KSeF for Invoices |
@@ -59,6 +64,25 @@ flowchart LR
 | `POST /api/imports/file?name=` | adds one file, which is the body of the request |
 | `GET /api/imports` | the imports with their state, from the newest, and the Sources from which this person may import |
 | `POST /api/imports/:id/retry`, `DELETE /api/imports/:id` | tries a failed import again, or removes it |
+
+## Findings and decisions
+
+| Finding | When |
+|---|---|
+| Duplicate | the same seller and number came to one Company from two Sources |
+| Sums disagree | net or VAT differs from the lines by more than one grosz for each line, or net and VAT together are not the gross amount |
+| Wrong tax number | ten digits with a wrong check digit, or another count of digits; numbers with letters and missing ones are not checked |
+| Missing invoice | a supplier sent a cost Invoice in each of three months in a row, and none in the next one |
+| Overdue | a cost Invoice is not marked as paid, and its date has passed |
+
+- **Counted when somebody asks** (`api/src/findings/find.ts`), from the Invoices as they are and from the day in Poland. Nothing has to be counted again after an import, a restore or midnight. Only the decisions of people are kept.
+- **A Finding is known by its values.** Its id is made from them, so a Finding closed with a reason stays closed as long as they are the same, and other values make a new, open one.
+- **Missing** is said only after the latest day on which the supplier's Invoice came in those three months, and three days more. So nothing is reported too early in a month, and a whole month without the Invoice shows from the first days of the next one. A supplier who stops gives one Finding, not one for each later month.
+- **VAT may differ by a few grosze**, because some programs round each line and others the whole rate. Quantity times price is not compared with the amount of a line, because a discount is not read.
+- **States:** from *to check* to *approved* or *rejected*, only by a person, and not back. An Invoice with an open duplicate, sums or tax number cannot be approved: a person closes the Finding with a reason or rejects the Invoice. A late payment does not stop approval.
+- **Rejected Invoices** give no Findings and do not count as sent, so rejecting one of two copies ends their Finding.
+- **Out of scope** are other currencies, corrections, advances and their settlements, simplified invoices, other VAT rates, special procedures and lines with gross prices only. They are on the list and marked, are not in the sums, and are looked at only as a duplicate or a monthly Invoice. A person can still approve or reject them.
+- **The CSV** has semicolons, decimal commas and a mark of UTF-8, as a Polish spreadsheet expects. A text that starts as a formula gets an apostrophe. A tax number has dashes, because a spreadsheet drops zeros at the start of a number.
 
 ## Imports
 
@@ -88,14 +112,24 @@ The names of the fields come from the schema of the Ministry of Finance, [`schem
 | Read | Fields |
 |---|---|
 | Sides | `Podmiot1`, `Podmiot2`: `NIP`, for a buyer also `NrVatUE` or `NrID`, `Nazwa`, `Adres` |
-| Number and dates | `P_2`, `P_1`, `P_6` or `OkresFa` or `P_6A`, the last `Termin` in `Platnosc` |
+| Number and dates | `P_2`, `P_1`, `P_6` or `OkresFa` or `P_6A`, the last `Termin` in `Platnosc`; paid: `Zaplacono` with `DataZaplaty`, or `ZnacznikZaplatyCzesciowej` 2 with the last `DataZaplatyCzesciowej` |
 | Sums, as the document states them | `P_13_1`, `P_13_2`, `P_13_3`, `P_13_6_1`, `P_13_7`, `P_14_1` to `P_14_3`, `P_15` |
 | Lines | `P_7`, `P_8A`, `P_8B`, `P_9A`, `P_11`, `P_12`, `P_11Vat`; without the last one VAT is counted from the rate |
 
-Refused, with the reason: a currency other than PLN, `RodzajFaktury` other than `VAT` (corrections, advances, simplified), rates other than 23, 8, 5, `0 KR` and `zw`, margin and other special procedures, and lines with gross prices only (`P_9B`, `P_11A`). Other fields are not read, but they stay in the original. A file is not checked against the whole schema.
+Marked as out of scope: a currency other than PLN, `RodzajFaktury` other than `VAT`, rates other than 23, 8, 5, `0 KR` and `zw`, margin and other special procedures (`P_13_4` and the like), and lines with gross prices only (`P_11A`). Their sums hold every `P_13` and `P_14`, and their lines are not read. Other fields are not read, but they stay in the original. A file is not checked against the whole schema.
 
 ## Demo data
 
-It is in `api/src/office/demo.ts`: what each Company sells and buys every month. Dates are counted from the day on which the Office is made or restored, in Polish time: the current month and three before it, and nothing from the future. A restore on the same day gives exactly the same data. On another day the dates and numbers of Invoices move, and the ids stay, so links keep working.
+It is in `api/src/office/demo.ts`: what each Company sells and buys every month. Dates are counted from the day on which the Office is made or restored, in Polish time: the current month and four before it, and nothing from the future. A restore on the same day gives exactly the same data. On another day the dates and numbers of Invoices move, and the ids stay, so links keep working.
 
-The simulated KSeF (`api/src/imports/ksef.ts`) has six more documents that are not in the Office at the start. They are counted from the day of the Office too, so the same import brings the same Invoices on any later day.
+Costs whose date had passed on that day are paid, and most Invoices are clean. On any day of a month there is one of each Finding, all in the previous month:
+
+- Northdesk has the invoice for warehouse racks twice: the supplier sent it to KSeF, and the Company sent it as a file.
+- Northdesk has not paid the rent.
+- The bakery's supplier of boxes swapped two digits in VAT.
+- The bakery's phone bill came every month, and last month it did not.
+- The studio's printer has two digits of the tax number swapped.
+
+Findings follow the real day. In an Office that nobody restores for weeks, payments get late and monthly Invoices go missing, as in a real one.
+
+The simulated KSeF (`api/src/imports/ksef.ts`) has eight more documents that are not in the Office at the start, among them one in euro and a correction. They are counted from the day of the Office too, so the same import brings the same Invoices on any later day.
