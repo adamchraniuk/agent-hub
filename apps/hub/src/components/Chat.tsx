@@ -15,6 +15,7 @@ import { mayLeave } from "./leaving";
 import { InvoicesFrame, type MadeInWindow } from "./InvoicesFrame";
 import { PcCard } from "./PcCard";
 import { PlotFrame } from "./PlotFrame";
+import { PlotLine } from "./PlotLine";
 import { Text } from "./Text";
 import { TextCard } from "./TextCard";
 import { type Files, useFiles } from "./useFiles";
@@ -232,9 +233,7 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
     }
     if (p.type === "data-text") return <TextCard key={i} data={p.data} />;
     if (p.type === "data-artifact") return p.data.id ? <p key={i} className="quiet">{say("Artefakt:", "Artifact:")} <Link href={`/artifacts/${p.data.id}?v=${p.data.version}`}>{p.data.name}</Link>{!linkTo[p.data.kind] && ` · v${p.data.version}`}</p> : null;
-    if (p.type === "data-parcel") return (
-      <div key={i} className="card plot-line"><span><strong>{say("Działka", "Plot")} {p.data.parcelId}</strong><small>{p.data.area === undefined ? say("obecny projekt", "the current project") : <>{Math.round(p.data.area)} m² · {p.data.zone ?? say("bez strefy", "no zone")} · {say("warianty", "variants")}: {p.data.variants}{p.data.zoningRead && !p.data.zoningConfirmed ? say(" · parametry czekają na zatwierdzenie", " · the parameters wait for approval") : ""}</>}</small></span>{p.data.parcelId === lastPlot?.key && <button type="button" className="main" onClick={() => show(lastPlot)}>{say("Otwórz działkę", "Open the plot")}</button>}</div>
-    );
+    if (p.type === "data-parcel") return <PlotLine key={i} data={p.data} onOpen={p.data.parcelId === lastPlot?.key ? () => show(lastPlot) : undefined} />;
     if (p.type === "data-map") return (
       <div key={i} className="card plot-line"><span><strong>{say("Mapa działek", "Map of plots")}</strong><small>{p.data.label || say("cała Polska", "the whole of Poland")}</small></span>{`${message.id}${i}` === lastPlot?.key && <button type="button" className="main" onClick={() => show(lastPlot)}>{say("Otwórz mapę", "Open the map")}</button>}</div>
     );

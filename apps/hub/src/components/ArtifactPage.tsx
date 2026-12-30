@@ -3,10 +3,14 @@
 import { useSay } from "language/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type FormEvent, useState } from "react";
-import { agentNames, type ArtifactVersion, type ArtifactView, linkTo } from "@/lib/contract";
+import { type FormEvent, useEffect, useRef, useState } from "react";
+import { agentNames, type ArtifactVersion, type ArtifactView, type HubData, linkTo } from "@/lib/contract";
 import { api, dated, messageOf, useApi } from "./api";
 import { ArtifactCard } from "./ArtifactCard";
+import { ArtifactWindow } from "./ArtifactWindow";
+import { guardLinks, mayLeave } from "./leaving";
+import { PlotFrame } from "./PlotFrame";
+import { useWindow } from "./useWindow";
 
 interface Props {
   id: string;
@@ -29,6 +33,12 @@ export function ArtifactPage({ id, asked, parcelAgent }: Props) {
   const shown = (!current && artifact?.versions.find((v) => v.version === (picked ?? asked))) || artifact?.versions[0];
   const version = useApi<ArtifactVersion>(shown ? `${url}/versions/${shown.version}` : null);
 
+  const goOnButton = useRef<HTMLButtonElement>(null);
+  const [plot, setPlot] = useState("");
+  const [variant, setVariant] = useState(0);
+  const { open, close, move, place, narrow } = useWindow(!!plot, goOnButton);
+  useEffect(() => guardLinks(say), [say]);
+
   const act = async (work: () => Promise<unknown>) => {
     setBusy(true);
     setProblem("");
@@ -40,12 +50,19 @@ export function ArtifactPage({ id, asked, parcelAgent }: Props) {
     void act(async () => { await api(url, { method: "PATCH", body: { name } }); setName(null); reload(); });
   };
   const remove = () => {
-    if (confirm(say("Usunąć ten artefakt ze wszystkimi wersjami? Rozmowy zostaną.", "Delete this artifact with all its versions? The conversations stay."))) void act(async () => { await api(url, { method: "DELETE" }); router.push("/artifacts"); });
+    if (mayLeave(say) && confirm(say("Usunąć ten artefakt ze wszystkimi wersjami? Rozmowy zostaną.", "Delete this artifact with all its versions? The conversations stay."))) void act(async () => { await api(url, { method: "DELETE" }); router.push("/artifacts"); });
   };
-  const goOn = () => act(async () => {
-    const { conversationId } = await api<{ conversationId: string }>(`${url}/continue`, { method: "POST", body: { version: shown!.version } });
-    router.push(`/?c=${encodeURIComponent(conversationId)}`);
-  });
+  const goOn = async (text = "") => {
+    if (!mayLeave(say)) return false;
+    let gone = false;
+    await act(async () => {
+      const { conversationId } = await api<{ conversationId: string }>(`${url}/continue`, { method: "POST", body: { version: shown!.version } });
+      if (text) await api("/api/chat", { method: "POST", body: { id: conversationId, text: text.trim(), context: { agentId: artifact!.agentId, parcelVariant: variant, parcelOpen: true } } });
+      router.push(`/?c=${encodeURIComponent(conversationId)}`);
+      gone = true;
+    });
+    return gone;
+  };
 
   const history = current ? say("Historia zmian", "History of changes") : say("Historia wersji", "History of versions");
 
@@ -63,9 +80,9 @@ export function ArtifactPage({ id, asked, parcelAgent }: Props) {
           )}
           <div className={`skill artifact ${current ? "current" : ""}`}>
             <section className="stack-inner" aria-label={current ? say("Obecny projekt", "Current project") : say(`Wersja ${shown.version}`, `Version ${shown.version}`)}>
-              <div className="split"><p className="quiet">{agentNames(say)[artifact.agentId]} · {current ? say("obecny projekt", "the current project") : <>v{shown.version} · {dated(shown.createdAt)}</>}</p><button type="button" className="main" disabled={busy} onClick={() => void goOn()}>{current ? say("Kontynuuj w czacie", "Continue in the chat") : say(`Kontynuuj od v${shown.version}`, `Continue from v${shown.version}`)}</button></div>
+              <div className="split"><p className="quiet">{agentNames(say)[artifact.agentId]} · {current ? say("obecny projekt", "the current project") : <>v{shown.version} · {dated(shown.createdAt)}</>}</p><button type="button" ref={goOnButton} className={current ? "" : "main"} disabled={busy} onClick={() => void goOn()}>{current ? say("Kontynuuj w czacie", "Continue in the chat") : say(`Kontynuuj od v${shown.version}`, `Continue from v${shown.version}`)}</button></div>
               {version.error && <p className="problem">{version.error}</p>}
-              {version.data ? <ArtifactCard kind={artifact.kind} content={version.data.content} parcelAgent={parcelAgent} /> : !version.error && <p className="quiet">{say("Wczytuję wersję…", "Loading the version…")}</p>}
+              {version.data ? <ArtifactCard kind={artifact.kind} content={version.data.content} onOpen={() => { setPlot((version.data!.content as HubData["parcel"]).parcelId); open(); }} /> : !version.error && <p className="quiet">{say("Wczytuję wersję…", "Loading the version…")}</p>}
             </section>
             <section className="panel" aria-label={history}><h2>{history}</h2>
               {current && <p className="quiet">{say("Zmiany z rozmów z agentem. Otwiera się zawsze obecny projekt, bez starych wersji. Zmian zrobionych ręcznie w edytorze tu nie ma.", "Changes from the conversations with the agent. The current project always opens, without old versions. Changes made by hand in the editor are not listed.")}</p>}
@@ -78,6 +95,12 @@ export function ArtifactPage({ id, asked, parcelAgent }: Props) {
               ))}</ol></section>
           </div>
         </>
+      )}
+      {plot && (
+        <ArtifactWindow place={place} narrow={narrow} onPlace={move} onClose={close} dropping={false} name={say("Okno działki", "Plot window")} title={say(`Działka ${plot}`, `Plot ${plot}`)}
+          field={say("Co zmienić", "What to change")} example={say("Napisz, co zmienić, np. więcej kwiatów przy tarasie", "Write what to change, e.g. more flowers by the terrace")} note={say("Wiadomość otworzy rozmowę o tej działce.", "A message opens the conversation about this plot.")} problem={problem} onAsk={goOn}>
+          <PlotFrame agent={parcelAgent} id={plot} onVariant={setVariant} onEscape={close} />
+        </ArtifactWindow>
       )}
     </main>
   );
