@@ -9,6 +9,7 @@ export const config = {
   pcBuilder: () => read("PC_BUILDER_URL", "http://127.0.0.1:3030"),
   parcel: () => read("PARCEL_URL", "http://127.0.0.1:3020"),
   writing: () => read("WRITING_URL", "http://127.0.0.1:3010"),
+  invoices: () => read("INVOICES_URL", "http://127.0.0.1:3060"),
   router: (): string => read("ROUTER_MODEL", "claude-code:haiku"),
   hub: (): string => read("HUB_MODEL", config.router()),
   redis: () => read("REDIS_URL", "redis://127.0.0.1:6390"),

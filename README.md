@@ -15,6 +15,8 @@ One chat, four AI agents. You write what you need, and the hub finds the right a
 
 Each agent is an app of its own and works without the hub.
 
+A fifth one is being built: the [invoice assistant](apps/invoice-assistant), an accounting office on made-up data. For now it is a page of its own with a list of invoices, not yet a part of the chat.
+
 ## How it works
 
 ```mermaid
@@ -29,12 +31,14 @@ flowchart LR
   Agents -- plots, orders --> DB
   Worker -- answers, artifacts --> DB
   Worker -- live progress --> You
+  You -- list of invoices --> Invoices[Invoice assistant]
+  Invoices --> DB
 ```
 
 - **The model decides, code checks.** Prices, stock, building rules and sums are calculated in code, not by the model.
 - **Work goes on without you.** Close the page and come back: the answer is there. Two matters in one message go to two agents at once.
 - **Results stay.** Computer builds and texts are kept as artifacts with every version, and you can go on from any of them. A plot opens with its current project.
-- **One database.** Accounts, conversations, artifacts, tasks, plots and orders are in one Postgres.
+- **One database.** Accounts, conversations, artifacts, tasks, plots, orders and invoices are in one Postgres.
 - **One login.** Guests chat, users also write their own skills for the agents, admins see everything.
 - **Polish or English.** You choose the language of the screen, and an agent answers in the language of your message.
 
@@ -73,6 +77,7 @@ apps/parcel-analysis            plots of land                            :3020
 apps/northdesk-sales-assistant  office supplies                          :3006, panel :5176
 apps/pc-builder                 PC builder                               :3030
 apps/writing-assistant          translation, Chrome extension            :3010
+apps/invoice-assistant          invoices of an accounting office         :3060, API :3070
 packages/                       database, login check, graphs, languages, models: shared by the apps
 ```
 

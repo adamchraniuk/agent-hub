@@ -55,6 +55,54 @@
         "typescript": "5.9.3",
       },
     },
+    "apps/invoice-assistant": {
+      "name": "invoices",
+      "devDependencies": {
+        "@playwright/test": "^1.66.1",
+        "@types/bun": "^1.5.0",
+        "@types/node": "^26.6.12",
+        "auth-client": "workspace:*",
+        "database": "workspace:*",
+        "typescript": "~5.9.0",
+      },
+    },
+    "apps/invoice-assistant/api": {
+      "name": "invoices-api",
+      "dependencies": {
+        "@nestjs/common": "^12",
+        "@nestjs/core": "^12",
+        "@nestjs/platform-express": "^12",
+        "auth-client": "workspace:*",
+        "database": "workspace:*",
+        "language": "workspace:*",
+        "reflect-metadata": "^0.2.2",
+        "rxjs": "^7.8.2",
+        "zod": "^4.0.0",
+      },
+      "devDependencies": {
+        "@nestjs/testing": "^12",
+        "@types/bun": "^1.5.0",
+        "@types/express": "^5.0.6",
+        "typescript": "~5.9.0",
+      },
+    },
+    "apps/invoice-assistant/web": {
+      "name": "invoices-web",
+      "dependencies": {
+        "auth-client": "workspace:*",
+        "language": "workspace:*",
+        "next": "16.5.3",
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1",
+      },
+      "devDependencies": {
+        "@types/bun": "^1.5.0",
+        "@types/node": "^26.6.12",
+        "@types/react": "^19.3.4",
+        "@types/react-dom": "^19.3.0",
+        "typescript": "~5.9.0",
+      },
+    },
     "apps/northdesk-sales-assistant": {
       "name": "northdesk",
       "dependencies": {
@@ -793,6 +841,12 @@
     "ieee754": ["ieee754@1.2.1", "", {}, "sha512-dcyqhDvX1C46lXZcVqCpK+FtMRQVdIMN6/Df5js2zouUsqG7I6sFxitIC+7KYK29KdXOLHdu9zL4sFnoVQnqaA=="],
 
     "inherits": ["inherits@2.0.4", "", {}, "sha512-k/vGaX4/Yla3WzyMCvTQOXYeIHvqOKtnqBduzTHpzpQZzAskKMhZ2K+EnBiSM9zGSoIFeMpXKxa4dYeZIQqewQ=="],
+
+    "invoices": ["invoices@workspace:apps/invoice-assistant"],
+
+    "invoices-api": ["invoices-api@workspace:apps/invoice-assistant/api"],
+
+    "invoices-web": ["invoices-web@workspace:apps/invoice-assistant/web"],
 
     "ioredis": ["ioredis@5.11.1", "", { "dependencies": { "@ioredis/commands": "1.10.0", "cluster-key-slot": "1.1.1", "debug": "4.4.3", "denque": "2.1.0", "redis-errors": "1.2.0", "redis-parser": "3.0.0", "standard-as-callback": "2.1.0" } }, "sha512-ehuGcf94bQXhfagULNXrJdfnWO38v070jxSx/qE87Kjzmu2fU7ro5EFAb+OPituLqgfyuQaym5DlrNydW2sJ9A=="],
 

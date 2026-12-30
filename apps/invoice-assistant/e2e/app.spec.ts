@@ -1,0 +1,155 @@
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import { AUTH_PORT, ENGLISH, framing, GUEST, RESTORING } from "./setup.ts";
+
+const LOGIN = `http://127.0.0.1:${AUTH_PORT}/login`;
+const errors: string[] = [];
+test.beforeEach(({ page }) => {
+  errors.length = 0;
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => message.type() === "error" && !/Failed to load resource/.test(message.text()) && errors.push(message.text()));
+});
+test.afterEach(() => expect(errors).toEqual([]));
+
+const rows = (where: Pick<Page, "getByRole">) => where.getByRole("region", { name: "Lista faktur" }).getByRole("listitem");
+const shoot = (page: Page, name: string) => page.screenshot({ path: `test-results/${name}.png` });
+const overflows = (where: Locator) => where.evaluate((root) => root.ownerDocument.documentElement.scrollWidth > root.ownerDocument.documentElement.clientWidth);
+
+test("a person finds an Invoice with the filters and sees its lines, sums and Source", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByLabel("Firma").getByRole("option")).toHaveText(["Wszystkie", "Northdesk", "Kwarcowa Piekarnia", "Studio Trzmiel"]);
+  await expect(rows(page).first()).toBeVisible();
+  const all = await rows(page).count();
+  await shoot(page, "list");
+
+  await page.getByLabel("Firma").selectOption("Northdesk");
+  await page.getByLabel("Miesiąc").selectOption({ index: 2 });
+  await page.getByLabel("Źródło").selectOption("Northdesk");
+  await expect(rows(page)).toHaveCount(3);
+  expect(all).toBeGreaterThan(3);
+  await expect(page.getByTestId("sum-cost")).toContainText("0,00 zł");
+  await page.getByLabel("Stan").selectOption("Do sprawdzenia");
+  await expect(rows(page)).toHaveCount(1);
+
+  await rows(page).getByRole("button", { name: /Harbourlight Dental Clinic/ }).click();
+  const view = page.getByRole("region", { name: "Faktura", exact: true });
+  await expect(view.getByTestId("source")).toHaveText("Northdesk");
+  await expect(view.getByRole("row", { name: /Papier ksero A4 80 g, biały/ })).toContainText("100 ryza × 18,90 zł");
+  await expect(view.getByTestId("total")).toHaveText("Razem2898,00 zł666,54 zł3564,54 zł");
+  await shoot(page, "invoice");
+
+  await page.reload();
+  await expect(view.getByTestId("source")).toHaveText("Northdesk");
+  await expect(rows(page)).toHaveCount(1);
+  await page.goBack();
+  await expect(view).toHaveCount(0);
+  await expect(rows(page)).toHaveCount(1);
+  await page.getByRole("button", { name: "Wyczyść filtry" }).click();
+  await expect(rows(page)).toHaveCount(all);
+});
+
+test.describe(() => {
+  test.use({ storageState: RESTORING });
+  test("restoring the data asks first, and says when it is done", async ({ page }) => {
+    let restored = 0;
+    page.on("request", (request) => { if (request.url().endsWith("/api/office/restore")) restored++; });
+    await page.goto("/");
+    await expect(rows(page).first()).toBeVisible();
+    const before = await rows(page).allTextContents();
+    await page.getByLabel("Firma").selectOption("Studio Trzmiel");
+
+    const question = page.getByRole("dialog", { name: "Przywrócić dane przykładowe?" });
+    await page.getByRole("button", { name: "Przywróć dane" }).click();
+    await shoot(page, "restore");
+    await question.getByRole("button", { name: "Anuluj" }).click();
+    await expect(question).toBeHidden();
+    expect(restored).toBe(0);
+
+    await page.getByRole("button", { name: "Przywróć dane" }).click();
+    await question.getByRole("button", { name: "Przywróć", exact: true }).click();
+    await expect(page.getByRole("status")).toHaveText("Dane przykładowe są znowu takie jak na początku.");
+    await expect(question).toBeHidden();
+    await expect(rows(page)).toHaveCount(before.length);
+    expect(await rows(page).allTextContents()).toEqual(before);
+    expect(restored).toBe(1);
+  });
+});
+
+test("an unknown Invoice and a broken filter say so, and the person can go on", async ({ page }) => {
+  // Next.js keeps an empty alert of its own on every page.
+  const said = (text: string) => page.getByRole("alert").filter({ hasText: text });
+  await page.goto("/?invoice=nothing");
+  await expect(said("Nie ma takiej faktury.")).toBeVisible();
+  await page.getByRole("button", { name: "Wróć do listy" }).click();
+  await expect(rows(page).first()).toBeVisible();
+  await page.goto("/?month=never");
+  await expect(said("Nieprawidłowe dane.")).toBeVisible();
+  await page.getByRole("button", { name: "Wyczyść filtry" }).click();
+  await expect(rows(page).first()).toBeVisible();
+  await expect(said("Nieprawidłowe dane.")).toHaveCount(0);
+});
+
+test.describe(() => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+  test("a visitor without a session goes to the login and comes back to the same place", async ({ request, baseURL }) => {
+    const answer = await request.get("/?month=2026-11", { maxRedirects: 0 });
+    expect(answer.status()).toBe(307);
+    expect(answer.headers().location).toBe(`${LOGIN}?to=${encodeURIComponent(`${baseURL}/?month=2026-11`)}`);
+    expect((await request.get("/api/invoices")).status()).toBe(401);
+  });
+});
+
+test.describe(() => {
+  test.use({ storageState: GUEST });
+  test("a guest has the screen in the hub's frame, and not on a page of its own", async ({ page, request, baseURL }) => {
+    const alone = await request.get("/?embed=1", { maxRedirects: 0, headers: { "sec-fetch-dest": "document" } });
+    expect([alone.status(), alone.headers().location?.split("?")[0]]).toEqual([307, LOGIN]);
+    expect((await request.get("/", { maxRedirects: 0 })).status()).toBe(307);
+
+    for (const width of [1000, 380]) {
+      await page.goto(framing(`${baseURL}/?embed=1`, width));
+      const screen = page.frameLocator("iframe");
+      await expect(rows(screen).first()).toBeVisible();
+      await expect(screen.getByRole("button", { name: "English" })).toHaveCount(0);
+      expect(await overflows(screen.locator("body"))).toBe(false);
+      await shoot(page, `frame-${width}`);
+      await rows(screen).first().getByRole("button").click();
+      await expect(screen.getByTestId("total")).toBeVisible();
+      expect(await overflows(screen.locator("body"))).toBe(false);
+      await shoot(page, `frame-${width}-invoice`);
+      await screen.getByRole("button", { name: "Wróć do listy" }).click();
+      await expect(rows(screen).first().getByRole("button")).toBeFocused();
+    }
+  });
+});
+
+test("only the hub may show the screen in a frame", async ({ request }) => {
+  expect((await request.get("/?embed=1")).headers()["content-security-policy"]).toBe("frame-ancestors http://127.0.0.1:3062");
+});
+
+test.describe(() => {
+  test.use({ storageState: ENGLISH, locale: "en-US" });
+  test("the screen is in English, and the choice of the person goes before the browser", async ({ page }) => {
+    /** Texts of the Invoices themselves are marked as Polish. */
+    const leftover = () => page.locator("body").evaluate((root) => {
+      const texts: string[] = [];
+      const walk = (element: Element) => {
+        if (element.matches("[lang=pl], script, style, option")) return;
+        for (const name of ["aria-label", "title"]) if (element.getAttribute(name)) texts.push(element.getAttribute(name)!);
+        for (const node of element.childNodes) {
+          if (node.nodeType === Node.TEXT_NODE) texts.push(node.textContent!);
+          if (node instanceof Element) walk(node);
+        }
+      };
+      walk(root);
+      return texts.filter((text) => /[ąćęłńóśźż]|\b(?:nie|jest|oraz|faktur\w*|dane|brak)\b/i.test(text.replace("Język / Language", "")));
+    });
+    await page.goto("/");
+    await page.getByRole("region", { name: "List of invoices" }).getByRole("listitem").first().getByRole("button").click();
+    await expect(page.getByTestId("total")).toContainText("PLN");
+    expect(await leftover()).toEqual([]);
+    await shoot(page, "english");
+    await page.getByRole("button", { name: "Polski" }).click();
+    await expect(page.getByRole("heading", { name: "Asystent faktur" })).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("lang", "pl");
+  });
+});

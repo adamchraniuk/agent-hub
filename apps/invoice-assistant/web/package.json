@@ -1,0 +1,26 @@
+{
+  "name": "invoices-web",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "bun run --env-file=../.env next dev -H 127.0.0.1 -p 3060",
+    "build": "next build",
+    "start": "bun run --env-file=../.env next start -H 127.0.0.1 -p 3060",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "auth-client": "workspace:*",
+    "language": "workspace:*",
+    "next": "16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "~5.9.0"
+  }
+}

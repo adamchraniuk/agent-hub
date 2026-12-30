@@ -9,7 +9,9 @@
     "apps/writing-assistant/server",
     "apps/writing-assistant/extension",
     "apps/northdesk-sales-assistant/api",
-    "apps/northdesk-sales-assistant/web"
+    "apps/northdesk-sales-assistant/web",
+    "apps/invoice-assistant/api",
+    "apps/invoice-assistant/web"
   ],
   "scripts": {
     "start": "bun run --cwd apps/hub start",
@@ -17,7 +19,7 @@
     "database": "bun run --cwd packages/database start",
     "build": "bun run --filter './apps/*' build",
     "test": "bun run --filter './apps/*' --filter './packages/*' test",
-    "test:e2e": "bun run --cwd apps/hub e2e && bun run --cwd apps/pc-builder e2e && bun run --cwd apps/parcel-analysis e2e && bun run --cwd apps/writing-assistant e2e",
+    "test:e2e": "bun run --cwd apps/hub e2e && bun run --cwd apps/pc-builder e2e && bun run --cwd apps/parcel-analysis e2e && bun run --cwd apps/invoice-assistant e2e && bun run --cwd apps/writing-assistant e2e",
     "typecheck": "bun run --filter './apps/*' --filter './packages/*' typecheck"
   }
 }
