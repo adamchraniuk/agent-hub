@@ -22,6 +22,10 @@ _Avoid_: Type, category
 How a **Species** is drawn in the 3D garden, so that a person recognises it without a label.
 _Avoid_: Model, texture, skin
 
+**Shape**:
+A way to build a **Look**, such as a rosette of leaves or a tuft of blades. Many **Species** share one **Shape** and differ in its settings.
+_Avoid_: Form, template, builder
+
 **Season State**:
 One of four states of a **Look** in a year: leaves, bloom, autumn or winter.
 _Avoid_: Season, phase
