@@ -2,7 +2,8 @@ import { generateId } from "ai";
 import { Queue } from "bullmq";
 import { say, spoken } from "language";
 import type { Redis } from "ioredis";
-import { type AgentId, isActive, type RunRecord, type TalkEvent, type TurnContext } from "../contract";
+import { config } from "../config";
+import { type AgentId, type HubLoad, isActive, type RunRecord, type TalkEvent, type TurnContext } from "../contract";
 import { Conflict, NotFound, Unavailable } from "../respond";
 import type { HubStore } from "../store/db";
 import { textOf, untilQuestion } from "../stream/thread";
@@ -32,8 +33,13 @@ export class Tasks {
     this.desk = desk!;
   }
 
-  private async ready(): Promise<void> {
+  private async connected(): Promise<boolean> {
     for (let left = CONNECT_MS; this.redis.status !== "ready" && left > 0; left -= 50) await new Promise((done) => setTimeout(done, 50));
+    return this.redis.status === "ready";
+  }
+
+  private async ready(): Promise<void> {
+    await this.connected();
     const alive = await this.redis.exists(ALIVE).catch(() => { throw new Unavailable(noRedis()); });
     if (!alive) throw new Unavailable(workerDown());
   }
@@ -41,6 +47,15 @@ export class Tasks {
   /** A task may be queued again: for its agent, once the hub has chosen one, and after it waited for that agent. */
   async enqueue({ id: runId, agentId }: Pick<RunRecord, "id" | "agentId">): Promise<void> {
     await (agentId === "hub" ? this.desk : this.queue).add("turn", { runId }, { jobId: `${runId}-${generateId()}` });
+  }
+
+  /** The places come from the queues themselves: a task may be "running" in the database after its worker has crashed. */
+  async load(): Promise<Omit<HubLoad, "tasks">> {
+    const { agents, hub } = config.places();
+    const read = async () => Promise.all([this.redis.exists(ALIVE), this.queue.getActiveCount(), this.desk.getActiveCount()]);
+    const found = (await this.connected()) ? await read().catch(() => null) : null;
+    const [alive, forAgents, forHub] = found ?? [0, 0, 0];
+    return { redis: !!found, worker: !!alive, places: { agents: { taken: forAgents, of: agents }, hub: { taken: forHub, of: hub } } };
   }
 
   /** Ids of the tasks that Redis still holds. */

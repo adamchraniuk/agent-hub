@@ -168,6 +168,25 @@ test("Stop ends the agent's work, and the run is saved as stopped", async ({ pag
   await expect(page.getByRole("row").nth(2)).toContainText("zatrzymane");
 });
 
+test("the monitoring shows work at hand, and then its time and tokens", async ({ page }) => {
+  await say(page, "papier wolno");
+  await expect.poll(async () => (await stats(page)).bodies.length).toBe(1);
+  await page.getByRole("navigation", { name: "Główna" }).getByRole("link", { name: "Monitoring" }).click();
+  const now = page.getByRole("region", { name: "Teraz" });
+  await expect(now.getByRole("row", { name: /Zamówienia z hurtowni w toku/ })).toBeVisible();
+  await expect(now).toContainText("1 z 2 zajęte");
+  await page.goBack();
+  await page.getByRole("button", { name: /^Zatrzymaj/ }).click();
+  await say(page, "Pokaż działkę 206101_1.0002.506/19");
+  await expect(page.frameLocator("iframe").getByRole("heading")).toBeVisible();
+  await page.goto("/monitoring");
+  await page.getByRole("button", { name: "Dziś" }).click();
+  await expect(page.getByRole("region", { name: "Zdrowie" }).getByRole("row", { name: /^Działki/ })).toContainText(" s");
+  await expect(page.getByRole("region", { name: "Tokeny" }).getByRole("row", { name: /^large/ })).toBeVisible();
+  await expect(page.getByText("Liczby są niepełne.")).toBeVisible();
+  await page.screenshot({ path: "test-results/monitoring.png", fullPage: true });
+});
+
 test("the agent goes on after the page is closed, and the page shows its work again", async ({ page }) => {
   await say(page, "papier wolno");
   await expect.poll(async () => (await stats(page)).bodies.length).toBe(1);
@@ -339,7 +358,7 @@ test("on a phone the list of conversations and the plot open over the chat", asy
   await page.screenshot({ path: "test-results/phone-list.png" });
   await page.getByRole("button", { name: /^Pokaż działkę/ }).first().click();
   await expect(page.getByText("Działka 206101_1.0002.506/19: 1226 m²")).toBeVisible();
-  for (const path of ["/", "/artifacts", "/runs", "/evals", "/graphs", "/agents", "/skills", "/skills/new"]) {
+  for (const path of ["/", "/artifacts", "/runs", "/monitoring", "/evals", "/graphs", "/agents", "/skills", "/skills/new"]) {
     await page.goto(path);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }

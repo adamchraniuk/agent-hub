@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation";
 import { useWho } from "./Who";
 
 const groupsIn = (say: Say) => [
-  [say("Praca", "Work"), [["/", say("Czat", "Chat"), "guest"], ["/artifacts", say("Artefakty", "Artifacts"), "guest"], ["/runs", say("Przebiegi", "Runs"), "admin"]]],
+  [say("Praca", "Work"), [["/", say("Czat", "Chat"), "guest"], ["/artifacts", say("Artefakty", "Artifacts"), "guest"], ["/runs", say("Przebiegi", "Runs"), "admin"], ["/monitoring", "Monitoring", "admin"]]],
   [say("Zespół", "Team"), [["/agents", say("Agenci", "Agents"), "admin"], ["/skills", say("Skille", "Skills"), "user"], ["/graphs", say("Grafy", "Graphs"), "admin"]]],
   [say("Jakość", "Quality"), [["/evals", say("Oceny", "Evaluations"), "admin"]]],
 ] as const;

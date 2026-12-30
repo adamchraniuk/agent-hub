@@ -6,6 +6,7 @@ import { orderSent, ACTIVE, linkTo, type HubMessage, type Review, type RunRecord
 import { Conflict, NotFound } from "../respond";
 import { lastCard, openPlot } from "../stream/thread";
 import { ArtifactStore, type Joined } from "./artifacts";
+import { MonitoringStore } from "./monitoring";
 import { SkillStore } from "./skills";
 
 export interface ConversationRow {
@@ -81,10 +82,12 @@ const on = (db: Queries) => ({
 export class HubStore {
   readonly skills: SkillStore;
   readonly artifacts: ArtifactStore;
+  readonly monitoring: MonitoringStore;
 
   constructor(private readonly db: Database) {
     this.skills = new SkillStore(db);
     this.artifacts = new ArtifactStore(db);
+    this.monitoring = new MonitoringStore(db);
   }
 
   /** Changes of one conversation go one after another, also from the pages and the worker at once. Other conversations do not wait. */
@@ -297,7 +300,7 @@ export class HubStore {
     return this.changing(run.conversationId, async (db, does) => {
       const owner = message && (await does.ownerOf(run.conversationId));
       if (message) await does.saveMessage(run.conversationId, owner ? await this.withArtifacts(db, owner, run, message) : message);
-      await does.saveRun(run);
+      await does.saveRun({ ...run, endedAt: new Date().toISOString() });
     });
   }
 

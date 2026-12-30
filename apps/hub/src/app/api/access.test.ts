@@ -26,6 +26,8 @@ const ROUTES: Record<string, "guest" | "user" | "admin" | "owner" | "owner or ad
   "POST decisions": "owner",
   "GET evals": "admin",
   "GET graphs/[agentId]": "admin",
+  "GET monitoring": "admin",
+  "GET monitoring/history": "admin",
   "GET runs": "admin",
   "GET runs/[id]": "admin",
   "PATCH runs/[id]": "owner or admin",
@@ -120,6 +122,12 @@ test("a person sees only their own conversations, runs, skills and artifacts", a
   expect(JSON.stringify(await read("jan", "GET skills/[id]"))).not.toContain("Tajne");
 });
 
+test("the history takes only a known period and time zone", async () => {
+  const status = async (query: string) => (await call("admin", "GET monitoring/history", { query })).status;
+  for (const query of ["", "?days=1&zone=Europe/Warsaw", "?days=30&zone=UTC"]) expect(await status(query)).toBe(200);
+  for (const query of ["?days=2", "?days=1;DROP", "?zone=Nowhere/City", "?zone=%2B25:99"]) expect(await status(query)).toBe(400);
+});
+
 test("the owner marks an answer, but the list to fix is for admins", async () => {
   expect((await call("ola", "PATCH runs/[id]", { body: { mark: "bad" } })).status).toBe(200);
   expect((await call("ola", "PATCH runs/[id]", { body: { fixed: true } })).status).toBe(403);
@@ -138,7 +146,7 @@ test("pages lead a visitor to a session, and away from what is not for them", as
   expect(await go("guest", "/artifacts")).toBe(200);
   expect(await go("guest", "/runs")).toBe(`${login.url}/login?to=${back("/runs")}`);
   expect(await go("jan", "/skills")).toBe(200);
-  for (const path of ["/runs", "/runs/r-ola", "/evals", "/graphs", "/agents"]) {
+  for (const path of ["/runs", "/runs/r-ola", "/monitoring", "/evals", "/graphs", "/agents"]) {
     expect(await go("jan", path)).toBe("http://127.0.0.1:3040/");
     expect(await go("admin", path)).toBe(200);
   }

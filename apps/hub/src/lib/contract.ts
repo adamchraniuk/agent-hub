@@ -305,7 +305,11 @@ export interface RunRecord {
   /** Null until the hub has chosen an agent. */
   route: RouteDecision | null;
   status: RunStatus;
+  /** When the task was accepted. */
   startedAt: string;
+  /** When its work ended. Missing while it lasts, and in runs from before the monitoring. */
+  endedAt?: string;
+  /** The choice of the agent and the work, without the time in the queue. */
   ms: number;
   steps: RunStep[];
   /** One entry for each model. Missing when nobody reported any. */
@@ -330,6 +334,33 @@ export interface Review {
   rightAgent?: AgentId | "hub";
   /** When a test case was made from it. */
   caseAt?: string;
+}
+
+/** What the hub does right now. */
+export interface HubLoad {
+  redis: boolean;
+  worker: boolean;
+  places: Record<"agents" | "hub", { taken: number; of: number }>;
+  tasks: { agentId: AgentId | "hub"; status: RunStatus; count: number; oldest: string }[];
+}
+/** The times are null when no task has one. */
+export interface AgentHealth {
+  agentId: AgentId | "hub";
+  tasks: number;
+  failed: number;
+  stopped: number;
+  interrupted: number;
+  typicalMs: number | null;
+  worstMs: number | null;
+  typicalWaitMs: number | null;
+  worstWaitMs: number | null;
+}
+export interface HubHistory {
+  from: string;
+  agents: AgentHealth[];
+  choices: { by: RouteDecision["by"]; count: number }[];
+  days: { day: string; tasks: number; failed: number }[];
+  usage: (ModelUsage & { day: string; agentId: AgentId | "hub" })[];
 }
 
 export interface GraphStep {
