@@ -20,3 +20,6 @@ const answer = z.object({ answer: z.string().max(MAX_ANSWER) });
 
 export const writeAnswer = (call: ModelCall, message: string, facts: string, language: Language, skills: HubSkills, signal?: AbortSignal) =>
   call({ system: system(language) + skillsPrompt(skills), prompt: `<facts>\n${facts}\n</facts>\n\n<message>\n${message}\n</message>`, schema: answer, signal });
+
+/** Keeps an amount such as "16 627,80 zł" on one line, as the program writes it. */
+export const unbroken = (text: string) => text.replace(/(?<=\d) (?=\d{3}(?!\d)|zł)|(?<=PLN) (?=\d)/g, "\u00a0");

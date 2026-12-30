@@ -6,6 +6,9 @@ import { type Paper, pdfOf } from "../evals/paper.ts";
 import { openInvoices } from "../testing/app.ts";
 import { type Asked, modelThat } from "../testing/fakeModel.ts";
 import { answerOf, paper } from "../testing/papers.ts";
+import { unbroken } from "./write.ts";
+
+const plain = (text: string) => text.replace(/[\u00a0\u202f]/g, " ");
 
 let understands: object = {};
 let writes: (asked: Extract<Asked, { kind: "write" }>) => string = ({ facts }) => facts;
@@ -23,7 +26,7 @@ test("a question about what is missing gets an answer in words, and a card with 
   const { invoices } = await ola.list();
   const idOf = (number: string) => invoices.find((one) => one.number === number)!.id;
   expect(said.errors).toEqual([]);
-  expect(said.text).toBe("Brakuje faktury od Telekom Świerszcz Sp. z o.o. za październik 2026. Na fakturze OZ/10/2026/56 VAT to 121,60 zł, a z pozycji wychodzi 211,60 zł.");
+  expect(plain(said.text)).toBe("Brakuje faktury od Telekom Świerszcz Sp. z o.o. za październik 2026. Na fakturze OZ/10/2026/56 VAT to 121,60 zł, a z pozycji wychodzi 211,60 zł.");
   expect(said.card).toMatchObject({
     title: "Kwarcowa Piekarnia · październik 2026", label: "Do wyjaśnienia: 2", attention: true,
     view: { company: companies[1]!.id, month: "2026-10" },
@@ -85,7 +88,7 @@ test.each([
   understands = october;
   writes = () => words;
   const said = await ola.chat("Ile wydała piekarnia w październiku?");
-  expect(said.text).toBe(words);
+  expect(plain(said.text)).toBe(words);
 });
 
 test("one written as a word is a count too", async () => {
@@ -102,7 +105,7 @@ test("an answer is in the language of the message, and the card and the steps in
   understands = october;
   writes = () => "Costs in October 2026 were PLN 8,357.97, from five invoices.";
   const said = await ola.chat("How much did Kwarcowa Piekarnia spend in October?");
-  expect(said.text).toBe("Costs in October 2026 were PLN 8,357.97, from five invoices.");
+  expect(plain(said.text)).toBe("Costs in October 2026 were PLN 8,357.97, from five invoices.");
   expect(said.card!.title).toBe("Kwarcowa Piekarnia · październik 2026");
   writes = () => "Costs were PLN 9,000.";
   expect((await ola.chat("How much did Kwarcowa Piekarnia spend in October?")).text).toContain("Costs: **PLN");
@@ -128,7 +131,7 @@ test("a report of a month is a card counted by code, and an artifact under the k
   writes = () => "Raport jest na karcie. Koszty w październiku 2026 to 8357,97 zł, a do wyjaśnienia są dwie sprawy.";
   const said = await ola.chat("Przygotuj raport Kwarcowej Piekarni za październik");
   expect(said.errors).toEqual([]);
-  expect(said.text).toBe("Raport jest na karcie. Koszty w październiku 2026 to 8357,97 zł, a do wyjaśnienia są dwie sprawy.");
+  expect(plain(said.text)).toBe("Raport jest na karcie. Koszty w październiku 2026 to 8357,97 zł, a do wyjaśnienia są dwie sprawy.");
   expect(said.card).toBeUndefined();
   const company = (await ola.office()).companies[1]!.id;
   const { key, name, content } = await ola.ask<Made<MonthReport>>(`reports?company=${company}&month=2026-10`);
@@ -137,8 +140,8 @@ test("a report of a month is a card counted by code, and an artifact under the k
   expect(said.types.indexOf("data-monthReport")).toBeLessThan(said.types.indexOf("data-artifact"));
 
   writes = () => "Koszty to 9000 zł.";
-  const plain = (await ola.chat("Przygotuj raport Kwarcowej Piekarni za październik")).text.replace(/\s/g, " ");
-  for (const fact of ["Raport jest na karcie.", "Koszty: **8357,97 zł** brutto", "Do wyjaśnienia: 2.", "Zatwierdzone: 4, do sprawdzenia: 3, odrzucone: 1."]) expect(plain).toContain(fact);
+  const byProgram = plain((await ola.chat("Przygotuj raport Kwarcowej Piekarni za październik")).text).replace(/\s/g, " ");
+  for (const fact of ["Raport jest na karcie.", "Koszty: **8357,97 zł** brutto", "Do wyjaśnienia: 2.", "Zatwierdzone: 4, do sprawdzenia: 3, odrzucone: 1."]) expect(byProgram).toContain(fact);
 });
 
 test("without a month a report is of the last one, and the answer says so; without a Company the agent asks for it and remembers the rest", async () => {
@@ -226,7 +229,10 @@ async function unreadBy(who: ReturnType<typeof person>, missing: object) {
   await who.add("regaly.pdf", await pdfOf(bill));
   expect(await who.settled()).toContainEqual(expect.objectContaining({ name: "regaly.pdf", state: "done" }));
 }
-const plain = (text: string) => text.replace(/\s/g, " ");
+test("an amount in the words of the model does not break across lines", () => {
+  expect(unbroken("Sprzedaż to **16 627,80 zł** z 2 faktur, VAT 1 791,80 zł, PLN 8,357.97, 7 paź 2026")).toBe("Sprzedaż to **16\u00a0627,80\u00a0zł** z 2 faktur, VAT 1\u00a0791,80\u00a0zł, PLN\u00a08,357.97, 7 paź 2026");
+});
+
 
 test("an Invoice with an amount that was not read is in no sum, and the answer and the card say that it waits", async () => {
   const lena = person("lena");

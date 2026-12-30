@@ -23,7 +23,7 @@ import { NO_FILTERS, type Question, question, readQuestion } from "./question.ts
 import type { ChatRequest } from "./schema.ts";
 import { Sheet } from "./sheet.ts";
 import { answerLanguage } from "./textLanguage.ts";
-import { writeAnswer } from "./write.ts";
+import { unbroken, writeAnswer } from "./write.ts";
 
 /** Next.js gives up on an answer without a sign of life after 30 seconds, and a model or the queue for it may take longer. */
 const SIGN_OF_LIFE_MS = 10_000;
@@ -185,7 +185,7 @@ export class AgentService {
           const strange = strangeNumber(words, sheet) ?? strangeClaim(words, facts);
           if (words && strange === null) {
             step(say("Liczby się zgadzają", "The numbers agree"), say("Każda liczba w odpowiedzi jest w faktach.", "Each number in the answer is in the facts."), ["writeAnswer", "check", "chat"]);
-            return tell(words);
+            return tell(unbroken(words));
           }
           step(say("Odpowiedź modelu odrzucona", "The model's answer is refused"), say("Miała coś, czego nie ma w faktach. Pokazuję odpowiedź z programu.", "It had something that is not in the facts. The answer of the program is shown."), ["writeAnswer", "check", "chat"], undefined, "denied");
           tell(facts);

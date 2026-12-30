@@ -17,9 +17,9 @@ test("the whole story: an order, its Invoice, Findings, a question, a Month Repo
   await expect(office.getByRole("status")).toHaveText("Dane przykładowe są znowu takie jak na początku.");
 
   await page.goto("/");
-  await send(page, "Zamawiam 20 ryz papieru A4 80 g, dostawa na adres firmy. Wilk Consulting, marek.wilk@wilk-consulting.example.com");
+  await send(page, "Zamawiam 20 ryz papieru z recyklingu A4 80 g, dostawa na adres firmy. Wilk Consulting, marek.wilk@wilk-consulting.example.com");
   await expect(page.getByRole("region", { name: "Czy wysłać to zamówienie?" })).toContainText("Wilk Consulting, Warszawa");
-  await expect(page.getByRole("region", { name: "Czy wysłać to zamówienie?" })).toContainText("464,94");
+  await expect(page.getByRole("region", { name: "Czy wysłać to zamówienie?" })).toContainText("501,84");
   await shoot(page, "1-order");
   await page.getByRole("button", { name: "Potwierdzam" }).click();
   const request = page.getByRole("region", { name: /Prośba o zamówienie OR-/ });
@@ -44,8 +44,8 @@ test("the whole story: an order, its Invoice, Findings, a question, a Month Repo
   await shoot(office, "3-import");
   await arrived.click();
   const invoice = office.getByRole("region", { name: "Faktura", exact: true });
-  await expect(invoice.getByRole("row", { name: /Papier ksero A4 80 g, biały/ })).toContainText("20 ryza (500 ark.) × 18,90 zł");
-  await expect(invoice.getByTestId("total")).toHaveText("Razem378,00 zł86,94 zł464,94 zł");
+  await expect(invoice.getByRole("row", { name: /Papier ksero z recyklingu A4 80 g/ })).toContainText("20 ryza (500 ark.) × 20,40 zł");
+  await expect(invoice.getByTestId("total")).toHaveText("Razem408,00 zł93,84 zł501,84 zł");
   await shoot(office, "4-invoice");
 
   await office.getByRole("button", { name: "Importuj" }).click();

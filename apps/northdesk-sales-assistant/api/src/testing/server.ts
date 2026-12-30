@@ -39,8 +39,8 @@ const chat = new MockLanguageModelV4({
   doStream: async ({ prompt }) => {
     const used = new Set(prompt.flatMap(({ role, content }) => (role === "tool" ? content.flatMap((part) => (part.type === "tool-result" ? [part.toolName] : [])) : [])));
     const chunks = used.has("requestOrder") ? says("Prośba o zamówienie jest wysłana. Northdesk potwierdzi ją i termin.")
-      : used.has("identifyCustomer") ? callsTool("requestOrder", { customerId: "CUS-0000", proof: EMAIL, delivery: { accountAddress: true }, lines: [{ sku: "PAP-A4-080", quantity: 20 }] } satisfies Asked)
-      : callsTools([["identifyCustomer", { email: EMAIL }], ["checkAvailability", { product: "papier A4 80 g, biały", quantity: 20 }]]);
+      : used.has("identifyCustomer") ? callsTool("requestOrder", { customerId: "CUS-0000", proof: EMAIL, delivery: { accountAddress: true }, lines: [{ sku: "PAP-A4-R80", quantity: 20 }] } satisfies Asked)
+      : callsTools([["identifyCustomer", { email: EMAIL }], ["checkAvailability", { product: "papier z recyklingu A4 80 g", quantity: 20 }]]);
     return { stream: simulateReadableStream({ chunks }) };
   },
 });
