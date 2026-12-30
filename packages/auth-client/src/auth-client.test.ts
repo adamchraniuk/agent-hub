@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { AccessRefused, AuthUnavailable, createAuth } from "./index";
+import { AccessRefused, AuthUnavailable, createAuth, fromThisApp } from "./index";
 import { startTestAuth, type TestAuth } from "./testing";
 
 let service: TestAuth;
@@ -72,4 +72,11 @@ test("a refusal is known also when it comes from another copy of this code", asy
   expect(refused instanceof AuthUnavailable).toBe(false);
   expect(new other.AuthUnavailable() instanceof AuthUnavailable).toBe(true);
   expect(new Error("x") instanceof AccessRefused).toBe(false);
+});
+
+test("an app hears only itself and the pages that it names", () => {
+  const from = (origin: string, origins?: string[], site = "same-origin") => fromThisApp(new Headers({ host: "127.0.0.1:3070", origin, "sec-fetch-site": site }), origins);
+  const screen = "http://127.0.0.1:3060";
+  expect([from("http://127.0.0.1:3070"), from(screen), from(screen, [screen])]).toEqual([true, false, true]);
+  expect([from(screen, [screen], "same-site"), from("http://127.0.0.1:3030", [screen])]).toEqual([false, false]);
 });

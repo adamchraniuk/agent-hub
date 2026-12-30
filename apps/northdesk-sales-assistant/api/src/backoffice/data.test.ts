@@ -34,6 +34,14 @@ test("ids are unique and follow the agreed formats", () => {
   for (const order of ORDERS) expect(order.id).toMatch(/^ORD-\d{5}$/);
 });
 
+test("a customer's tax number has the right check digit and cannot belong to a real company", () => {
+  for (const { id, taxId } of CUSTOMERS) {
+    expect([id, taxId]).toEqual([id, expect.stringMatching(/^00\d{8}$/)]);
+    const sum = [6, 5, 7, 2, 3, 4, 5, 6, 7].reduce((all, weight, at) => all + weight * Number(taxId[at]), 0);
+    expect([id, sum % 11]).toEqual([id, Number(taxId[9])]);
+  }
+});
+
 test("every product has a stock record and a sensible price", () => {
   expect(PRODUCTS.length).toBeGreaterThanOrEqual(55);
   expect(STOCK.map((record) => record.sku).sort()).toEqual(PRODUCTS.map((product) => product.sku).sort());

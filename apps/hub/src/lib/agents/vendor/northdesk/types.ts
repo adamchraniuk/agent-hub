@@ -275,6 +275,25 @@ export type OrderRequest = {
   click?: string;
 };
 
+export type InvoiceParty = { name: string; taxId: string; address: string };
+
+/** The sales Invoice of an accepted order request. All amounts are in PLN. */
+export type SalesInvoice = {
+  requestId: string;
+  number: string;
+  /** The day of the decision in Poland, YYYY-MM-DD. */
+  issuedOn: string;
+  dueOn: string;
+  seller: InvoiceParty;
+  buyer: InvoiceParty;
+  /** `unitPrice` is net; `vatRate` is, for example, 0.23. */
+  lines: { name: string; unit: string; quantity: number; unitPrice: number; vatRate: number; net: number; vat: number; gross: number }[];
+  /** VAT is counted once, on the total, so it may differ by a few grosze from the sum of the lines. */
+  net: number;
+  vat: number;
+  gross: number;
+};
+
 /**
  * A request as the chat gives it back. Its sender and the account's owner may both manage it, and neither sees what
  * the other one wrote: `contact` is left out then, and of the delivery only the city stays.

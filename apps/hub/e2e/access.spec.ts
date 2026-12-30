@@ -2,8 +2,8 @@ import { expect, type Page, test } from "@playwright/test";
 import { PASSWORD, USER } from "./login";
 
 const say = async (page: Page, text: string) => {
-  await page.getByLabel("Wiadomość").fill(text);
-  await page.getByLabel("Wiadomość").press("Enter");
+  await page.getByRole("textbox", { name: "Wiadomość", exact: true }).fill(text);
+  await page.getByRole("textbox", { name: "Wiadomość", exact: true }).press("Enter");
 };
 const signIn = async (page: Page) => {
   await page.getByRole("link", { name: "Zaloguj" }).click();
@@ -15,10 +15,10 @@ const pages = (page: Page) => page.getByRole("navigation", { name: "Główna" })
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
-test("a guest has the chat only, and their conversation goes with them to the account", async ({ page, browser }) => {
+test("a guest has the chat and artifacts only, and their conversation and artifacts go with them to the account", async ({ page, browser }) => {
   await page.goto("/");
   await expect(page.getByText("Rozmawiasz jako gość.")).toBeVisible();
-  await expect(pages(page)).toHaveText(["Czat"]);
+  await expect(pages(page)).toHaveText(["Czat", "Artefakty"]);
   await say(page, "Potrzebuję 30 ryz papieru A4");
   await expect(page.getByRole("region", { name: "Dostępność" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Przebieg", exact: true })).toHaveCount(0);
@@ -28,11 +28,19 @@ test("a guest has the chat only, and their conversation goes with them to the ac
   await expect(stranger.getByRole("complementary", { name: "Rozmowy" }).getByRole("listitem")).toHaveCount(0);
   await expect(stranger.getByRole("article")).toHaveCount(0);
 
+  await say(page, "Popraw błędy: Wczoraj poszłem do sklepu");
+  await page.getByRole("link", { name: /^Poprawiony tekst: / }).click();
+  await expect(page.getByRole("button", { name: "Kontynuuj od v1" })).toBeVisible();
+
   await signIn(page);
   await expect(page.getByText("Ola", { exact: true })).toBeVisible();
-  await expect(pages(page)).toHaveText(["Czat", "Skille"]);
+  await page.getByRole("link", { name: "Artefakty", exact: true }).click();
+  await page.getByRole("list", { name: "Lista artefaktów" }).getByRole("link", { name: /^Poprawiony tekst: / }).first().click();
+  await page.getByRole("button", { name: "Kontynuuj od v1" }).click();
+  await expect(page.getByRole("article")).toHaveCount(4);
+  await expect(pages(page)).toHaveText(["Czat", "Artefakty", "Skille"]);
   await page.getByRole("complementary", { name: "Rozmowy" }).getByRole("button", { name: /^Potrzebuję 30 ryz/ }).click();
-  await expect(page.getByRole("article")).toHaveCount(2);
+  await expect(page.getByRole("article")).toHaveCount(4);
 
   await page.getByRole("link", { name: "Konto i wylogowanie" }).click();
   await page.getByRole("button", { name: "Wyloguj" }).click();

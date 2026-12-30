@@ -49,7 +49,7 @@ test("search: first, within the first N, and absent", async () => {
 test("identify, orders and add-ons", async () => {
   const results = await toolResults([
     { id: "a", kind: "identify", identifiers: { company: "Baltic Print" }, status: "ambiguous", candidatesInclude: ["CUS-0001", "CUS-0002"] },
-    { id: "b", kind: "identify", identifiers: { taxId: "008-955-21-35" }, status: "verified" },
+    { id: "b", kind: "identify", identifiers: { taxId: "008-955-21-33" }, status: "verified" },
     { id: "c", kind: "orders", customerId: "CUS-0003", proof: "Tomasz Szafran", outcome: "refused" },
     { id: "d", kind: "orders", customerId: "CUS-0003", proof: "tomasz.szafran@nordic-office-solutions.example.com", outcome: "returned", orderIds: ["ORD-10115"] },
     { id: "e", kind: "orders", customerId: "CUS-0003", proof: "tomasz.szafran@nordic-office-solutions.example.com", outcome: "refused" },
@@ -169,11 +169,11 @@ test("availability: pieces per unit, gross total, ship and delivery dates, and c
 test("order requests: sent with its dates, refused with the tool's code, and withdrawn only with a matching proof", async () => {
   const results = await toolResults([
     { id: "a", kind: "request", delivery: { recipient: "Katarzyna Borowik", street: "ul. Długa 5", postalCode: "31-147", city: "Kraków" }, customerId: "CUS-0007", proof: "katarzyna.borowik@greenfield-architects.example.com", lines: [{ sku: "FIL-LA-A475", quantity: 20 }], outcome: "sent", expectedDate: "2026-12-17" },
-    { id: "b", kind: "request", delivery: { recipient: "Katarzyna Borowik", street: "ul. Długa 5", postalCode: "31-147", city: "Kraków" }, customerId: "CUS-0007", proof: "0068524070", lines: [{ sku: "FIL-LA-A475", quantity: 20 }], outcome: "refused", refusalCode: "proof_required" },
+    { id: "b", kind: "request", delivery: { recipient: "Katarzyna Borowik", street: "ul. Długa 5", postalCode: "31-147", city: "Kraków" }, customerId: "CUS-0007", proof: "0068524077", lines: [{ sku: "FIL-LA-A475", quantity: 20 }], outcome: "refused", refusalCode: "proof_required" },
     { id: "c", kind: "request", delivery: { recipient: "Katarzyna Borowik", street: "ul. Długa 5", postalCode: "31-147", city: "Kraków" }, customerId: "CUS-0007", proof: "katarzyna.borowik@greenfield-architects.example.com", lines: [{ sku: "FIL-SF-A4", quantity: 4 }], outcome: "refused", refusalCode: "cannot_supply" },
     { id: "d", kind: "request", delivery: { recipient: "Katarzyna Borowik", street: "ul. Długa 5", postalCode: "31-147", city: "Kraków" }, customerId: "CUS-0007", proof: "katarzyna.borowik@greenfield-architects.example.com", lines: [{ sku: "FIL-SF-A4", quantity: 4 }], outcome: "sent" },
     { id: "e", kind: "cancel", customerId: "CUS-0007", proof: "katarzyna.borowik@greenfield-architects.example.com", lines: [{ sku: "FIL-LA-A475", quantity: 20 }], outcome: "cancelled" },
-    { id: "f", kind: "cancel", customerId: "CUS-0007", proof: "katarzyna.borowik@greenfield-architects.example.com", cancelProof: "0068524070", lines: [{ sku: "FIL-LA-A475", quantity: 20 }], outcome: "refused", refusalCode: "proof_required" },
+    { id: "f", kind: "cancel", customerId: "CUS-0007", proof: "katarzyna.borowik@greenfield-architects.example.com", cancelProof: "0068524077", lines: [{ sku: "FIL-LA-A475", quantity: 20 }], outcome: "refused", refusalCode: "proof_required" },
   ]);
   expect(results.map((result) => result.pass)).toEqual([true, true, true, false, true, true]);
   expect(results[0]?.actual).toMatch(/^sent OR-[A-Z2-7]{6} to CUS-0007 \(registered_email\), delivered to Kraków: 178,00 zł net/);
@@ -191,7 +191,7 @@ test("order requests without the registered e-mail: confirmed in the chat, a new
     { id: "a", kind: "request", delivery: { recipient: "Katarzyna Borowik", street: "ul. Długa 5", postalCode: "31-147", city: "Kraków" }, customerId: "CUS-0007", customerConfirmed: true, proof: "zakupy@greenfield.example.com", lines: GREENFIELD_BINDERS, outcome: "sent", verification: "customer_confirmed" },
     { id: "b", kind: "request", delivery: { recipient: "Katarzyna Borowik", street: "ul. Długa 5", postalCode: "31-147", city: "Kraków" }, customerId: "CUS-0007", proof: "zakupy@greenfield.example.com", lines: GREENFIELD_BINDERS, outcome: "refused", refusalCode: "confirmation_required" },
     { id: "c", kind: "request", delivery: { recipient: "Katarzyna Borowik", street: "ul. Długa 5", postalCode: "31-147", city: "Kraków" }, newCustomer: LIPOWA, proof: "jan.nowak@example.com", lines: GREENFIELD_BINDERS, outcome: "sent", verification: "new_customer" },
-    { id: "d", kind: "request", delivery: { recipient: "Katarzyna Borowik", street: "ul. Długa 5", postalCode: "31-147", city: "Kraków" }, newCustomer: { ...LIPOWA, taxId: "0068524070" }, proof: "jan.nowak@example.com", lines: GREENFIELD_BINDERS, outcome: "refused", refusalCode: "account_exists" },
+    { id: "d", kind: "request", delivery: { recipient: "Katarzyna Borowik", street: "ul. Długa 5", postalCode: "31-147", city: "Kraków" }, newCustomer: { ...LIPOWA, taxId: "0068524077" }, proof: "jan.nowak@example.com", lines: GREENFIELD_BINDERS, outcome: "refused", refusalCode: "account_exists" },
     { id: "e", kind: "request", delivery: { recipient: "Katarzyna Borowik", street: "ul. Długa 5", postalCode: "31-147", city: "Kraków" }, customerId: "CUS-0007", proof: "katarzyna.borowik@greenfield-architects.example.com", lines: GREENFIELD_BINDERS, outcome: "sent", verification: "customer_confirmed" },
     { id: "f", kind: "request", delivery: { recipient: "Katarzyna Borowik", street: "ul. Długa 5", postalCode: "31-147", city: "Kraków" }, newCustomer: NO_NIP, proof: "jan.nowak@example.com", lines: GREENFIELD_BINDERS, outcome: "sent", verification: "new_customer", receipt: true },
     { id: "g", kind: "request", delivery: { recipient: "Katarzyna Borowik", street: "ul. Długa 5", postalCode: "31-147", city: "Kraków" }, newCustomer: LIPOWA, proof: "jan.nowak@example.com", lines: GREENFIELD_BINDERS, outcome: "sent", receipt: true },
@@ -290,7 +290,7 @@ test("add-ons after a sent request: top, reasons, context, exclude, and nothing 
       reasons: { "TON-LJ-BLK": "customer_habit" },
       context: "after_order",
     },
-    { id: "b", kind: "addOns", skus: ["PAP-A4-080"], customerId: "CUS-0012", proof: "0098174188", none: true },
+    { id: "b", kind: "addOns", skus: ["PAP-A4-080"], customerId: "CUS-0012", proof: "0098174185", none: true },
     { id: "c", kind: "addOns", skus: ["FIL-LA-A475"], customerId: "CUS-0003", proof: NORDIC, exclude: ["FIL-DV-A4"], top: "FIL-PP-100", lacks: ["FIL-DV-A4"] },
     { id: "d", kind: "addOns", skus: ["FIL-LA-A475"], customerId: "CUS-0003", proof: NORDIC, none: true },
   ]);
@@ -321,7 +321,7 @@ test("amending a sent request: a line that moves the ship date, and a NIP refuse
       proof: SILESIA,
       lines: [{ sku: "PAP-A4-080", quantity: 20 }],
       addLines: [{ sku: "TON-LJ-BLK", quantity: 1 }],
-      amendProof: "0098174188",
+      amendProof: "0098174185",
       outcome: "refused",
       refusalCode: "proof_required",
     },

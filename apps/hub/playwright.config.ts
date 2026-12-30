@@ -5,7 +5,7 @@ import { ADMIN_STATE, AUTH_ENV } from "./e2e/login";
 const port = 3041;
 const agents = 3042;
 const redis = 3043;
-const urls = { NORTHDESK_URL: `http://127.0.0.1:${agents}/northdesk`, PC_BUILDER_URL: `http://127.0.0.1:${agents}/pc`, PARCEL_URL: `http://127.0.0.1:${agents}/parcel`, WRITING_URL: `http://127.0.0.1:${agents}/writing` };
+const urls = { NORTHDESK_URL: `http://127.0.0.1:${agents}/northdesk`, PC_BUILDER_URL: `http://127.0.0.1:${agents}/pc`, PARCEL_URL: `http://127.0.0.1:${agents}/parcel`, WRITING_URL: `http://127.0.0.1:${agents}/writing`, INVOICES_URL: `http://127.0.0.1:${agents}/invoices` };
 export default defineConfig({
   testDir: "e2e",
   globalSetup: "./e2e/setup.ts",

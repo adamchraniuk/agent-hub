@@ -288,6 +288,7 @@ export function createMemoryOrderRequests(randomBytes: RandomBytes = cryptoBytes
     open: (customerId) =>
       structuredClone(requests.filter((request) => request.status === "open" && (customerId === undefined || key(request.customer.id) === key(customerId)))),
     decidedPage: (query) => structuredClone(newestFirst(requests.filter((request) => request.status !== "open"), byDecision, query)),
+    invoicedPage: (query) => structuredClone(newestFirst(requests.filter(({ status, receipt }) => status === "accepted" && !receipt), byDecision, query)),
     pageOfCustomer: (customerId, query) =>
       structuredClone(newestFirst(requests.filter((request) => key(request.customer.id) === key(customerId)), byCreation, query)),
     get(id) {

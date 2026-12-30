@@ -403,6 +403,15 @@ describe("what a review found", () => {
     expect(await told(asked.layout)).toContain("Mniej niż wcześniej: Róża okrywowa (22 → 4).");
   });
 
+  test("a design too large to be saved goes back, and the simpler one is saved", async () => {
+    const many = ["rose", "sage", "catmint", "lavender", "coneflower", "sedum", "rudbeckia", "hosta", "peony", "aster"].map((species) => ({ species, count: 300 }));
+    const large = [1, 2, 3, 4, 5].map((n) => bed(many, { id: `bed-${n}`, x: 24 + n, y: 24, width: 1, depth: 1 }));
+    answers(answer(large), answer([bed([ROSES])]));
+    const { layout } = await design();
+    expect(back()[0]).toMatch(/\[too large\].*15000 plants, at most 12000/);
+    expect(plants(layout.elements)!.map((p) => p.count)).toEqual([22]);
+  });
+
   test("the words about poison follow a change by hand and a later change without that wish", async () => {
     await wishes("Mam kota");
     answers(answer([bed([ROSES])], { safeFor: ["pets"] }));

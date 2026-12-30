@@ -1,0 +1,24 @@
+{
+  "name": "invoices",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "bun run --filter invoices-api --filter invoices-web dev",
+    "start": "bun run --filter invoices-api --filter invoices-web start",
+    "build": "bun run --filter invoices-web build",
+    "test": "bun --no-env-file test --timeout 30000 api",
+    "typecheck": "tsc --noEmit && bun run --filter invoices-api --filter invoices-web typecheck",
+    "e2e": "playwright test",
+    "eval": "bun --env-file=.env api/src/evals/run.ts",
+    "eval:files": "bun --no-env-file api/src/evals/write.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/bun": "^1.5.0",
+    "@types/node": "^26.6.12",
+    "auth-client": "workspace:*",
+    "database": "workspace:*",
+    "typescript": "~5.9.0"
+  }
+}

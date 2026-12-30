@@ -101,7 +101,7 @@ export default function MonitoringPage() {
         </section>
         <section className="panel" aria-label={say("Tokeny", "Tokens")}>
           <h2>{say("Tokeny", "Tokens")}</h2>
-          <p className="note">{say("Liczby są niepełne. Na razie zużycie zgłaszają tylko hub i agent działek, a usunięcie rozmowy usuwa też jej liczby. Wejście zawiera tokeny z pamięci podręcznej modelu, więc nie nadaje się do liczenia kosztu.", "The numbers are not complete. For now only the hub and the plot agent report what they use, and deleting a conversation deletes its numbers too. The input includes tokens from the model's cache, so it cannot be used to count the cost.")}</p>
+          <p className="note">{say("Liczby są niepełne. Na razie zużycie zgłaszają tylko hub, agent działek i agent faktur, a usunięcie rozmowy usuwa też jej liczby. Wejście zawiera tokeny z pamięci podręcznej modelu, więc nie nadaje się do liczenia kosztu.", "The numbers are not complete. For now only the hub, the plot agent and the invoices agent report what they use, and deleting a conversation deletes its numbers too. The input includes tokens from the model's cache, so it cannot be used to count the cost.")}</p>
           {past.usage.length === 0 ? <p className="quiet">{say("Nikt nie zgłosił zużycia w tym okresie.", "Nobody reported any use in this period.")}</p> : <>
             {tokens("Model", sumBy(past.usage, (u) => u.model))}
             {tokens(say("Agent, z wyborem agenta przez hub", "Agent, with the hub's choice of the agent"), sumBy(past.usage, (u) => names[u.agentId]))}

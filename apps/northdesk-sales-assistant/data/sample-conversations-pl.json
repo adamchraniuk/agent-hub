@@ -86,14 +86,14 @@
         {
           "type": "message",
           "speaker": "customer",
-          "text": "super, to biorę. Greenfield Architects z Krakowa, NIP 006-852-40-70"
+          "text": "super, to biorę. Greenfield Architects z Krakowa, NIP 006-852-40-77"
         },
         {
           "type": "tool",
           "tool": "identifyCustomer",
           "input": {
             "company": "Greenfield Architects",
-            "taxId": "006-852-40-70"
+            "taxId": "006-852-40-77"
           },
           "output": {
             "status": "identified",
@@ -119,7 +119,7 @@
           "tool": "identifyCustomer",
           "input": {
             "company": "Greenfield Architects",
-            "taxId": "006-852-40-70",
+            "taxId": "006-852-40-77",
             "email": "katarzyna.borowik@greenfield-architects.example.com"
           },
           "output": {
@@ -2557,14 +2557,14 @@
         {
           "type": "message",
           "speaker": "customer",
-          "text": "Dzień dobry, Silesia Freight, NIP 009-817-41-88. Chcę powtórzyć ostatnie zamówienie, co tam było?"
+          "text": "Dzień dobry, Silesia Freight, NIP 009-817-41-85. Chcę powtórzyć ostatnie zamówienie, co tam było?"
         },
         {
           "type": "tool",
           "tool": "identifyCustomer",
           "input": {
             "company": "Silesia Freight",
-            "taxId": "009-817-41-88"
+            "taxId": "009-817-41-85"
           },
           "output": {
             "status": "identified",
@@ -2590,7 +2590,7 @@
           "tool": "getRecentOrders",
           "input": {
             "customerId": "CUS-0012",
-            "proof": "009-817-41-88",
+            "proof": "009-817-41-85",
             "limit": 1
           },
           "error": "ToolRefusal: {\"code\":\"proof_required\",\"message\":\"Nie udało się potwierdzić konta. Proszę podać adres e-mail zarejestrowany na koncie w Northdesk; sam NIP nie wystarcza.\"}"
@@ -8658,14 +8658,14 @@
         {
           "type": "message",
           "speaker": "customer",
-          "text": "dobra. to zamawiam tak jak napisałem, plus 5 opakowań spinaczy. NIP 006-188-56-84"
+          "text": "dobra. to zamawiam tak jak napisałem, plus 5 opakowań spinaczy. NIP 006-188-56-88"
         },
         {
           "type": "tool",
           "tool": "identifyCustomer",
           "input": {
             "company": "Tatra Ridge Engineering",
-            "taxId": "006-188-56-84"
+            "taxId": "006-188-56-88"
           },
           "output": {
             "status": "identified",
@@ -8721,7 +8721,7 @@
           "tool": "identifyCustomer",
           "input": {
             "company": "Tatra Ridge Engineering",
-            "taxId": "006-188-56-84",
+            "taxId": "006-188-56-88",
             "email": "piotr.sokolik@tatra-ridge-engineering.example.com"
           },
           "output": {
@@ -10210,14 +10210,14 @@
         {
           "type": "message",
           "speaker": "customer",
-          "text": "ok, zamawiam. Hazelwood Notary Office, NIP 008-118-19-76"
+          "text": "ok, zamawiam. Hazelwood Notary Office, NIP 008-118-19-73"
         },
         {
           "type": "tool",
           "tool": "identifyCustomer",
           "input": {
             "company": "Hazelwood Notary Office",
-            "taxId": "008-118-19-76"
+            "taxId": "008-118-19-73"
           },
           "output": {
             "status": "identified",
@@ -10243,7 +10243,7 @@
           "tool": "identifyCustomer",
           "input": {
             "company": "Hazelwood Notary Office",
-            "taxId": "008-118-19-76",
+            "taxId": "008-118-19-73",
             "email": "adam.lipiec@hazelwood-notary-office.example.com"
           },
           "output": {
@@ -12947,14 +12947,14 @@
         {
           "type": "message",
           "speaker": "customer",
-          "text": "Dzień dobry, Quillstone Publishing, NIP 002-335-34-53. Potrzebujemy laminatora, 1 szt. Co się do niego zwykle dobiera?"
+          "text": "Dzień dobry, Quillstone Publishing, NIP 002-335-34-52. Potrzebujemy laminatora, 1 szt. Co się do niego zwykle dobiera?"
         },
         {
           "type": "tool",
           "tool": "identifyCustomer",
           "input": {
             "company": "Quillstone Publishing",
-            "taxId": "002-335-34-53"
+            "taxId": "002-335-34-52"
           },
           "output": {
             "status": "identified",
@@ -13212,14 +13212,14 @@
         {
           "type": "message",
           "speaker": "customer",
-          "text": "Dzień dobry, Cedar Court Hotel z Zakopanego, NIP 005-935-14-35. Chcemy 2 laminatory i 4 opakowania folii do nich. Co jeszcze warto do tego dobrać?"
+          "text": "Dzień dobry, Cedar Court Hotel z Zakopanego, NIP 005-935-14-30. Chcemy 2 laminatory i 4 opakowania folii do nich. Co jeszcze warto do tego dobrać?"
         },
         {
           "type": "tool",
           "tool": "identifyCustomer",
           "input": {
             "company": "Cedar Court Hotel",
-            "taxId": "005-935-14-35"
+            "taxId": "005-935-14-30"
           },
           "output": {
             "status": "identified",
@@ -15153,14 +15153,14 @@
         {
           "type": "message",
           "speaker": "customer",
-          "text": "NIP 006-852-40-70, Greenfield Architects. a produktów nie wiem, dlatego pytam"
+          "text": "NIP 006-852-40-77, Greenfield Architects. a produktów nie wiem, dlatego pytam"
         },
         {
           "type": "tool",
           "tool": "identifyCustomer",
           "input": {
             "company": "Greenfield Architects",
-            "taxId": "006-852-40-70"
+            "taxId": "006-852-40-77"
           },
           "output": {
             "status": "identified",

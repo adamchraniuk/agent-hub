@@ -525,13 +525,24 @@ function slug(company: string): string {
     .replace(/[^a-z0-9]+/g, "-");
 }
 
+const TAX_ID_WEIGHTS = [6, 5, 7, 2, 3, 4, 5, 6, 7];
+
+/** The same number with the right last digit. A few numbers have none, and then the next one is taken. */
+function withCheckDigit(taxId: string): string {
+  for (let number = Number(taxId.slice(0, 9)); ; number += 1) {
+    const digits = String(number).padStart(9, "0");
+    const check = TAX_ID_WEIGHTS.reduce((sum, weight, at) => sum + weight * Number(digits[at]), 0) % 11;
+    if (check < 10) return `${digits}${check}`;
+  }
+}
+
 function buildCustomers(): Customer[] {
   const taxIds = new Set<string>();
   return CUSTOMER_ROWS.map(([company, city, street, postalCode], index) => {
     // A leading zero can never be a valid Polish NIP, so no generated id belongs to a real company.
     let taxId = "";
     do {
-      taxId = `00${String(int(0, 99_999_999)).padStart(8, "0")}`;
+      taxId = withCheckDigit(`00${String(int(0, 99_999_999)).padStart(8, "0")}`);
     } while (taxIds.has(taxId));
     taxIds.add(taxId);
 

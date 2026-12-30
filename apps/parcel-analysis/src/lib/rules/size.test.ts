@@ -42,7 +42,7 @@ test("a layout that would take long to check is refused", () => {
     elements: beds(71, () => ({})),
     corners: beds(11, () => ({ outline: star(400, 1) })),
     crossings: beds(60, (i) => ({ rotation: i * 1.4 })),
-    plants: beds(3, () => ({ plants: plants(10, 300) })),
+    plants: beds(5, () => ({ plants: plants(10, 300) })),
     place: layoutOf(far),
     outline: beds(1, () => ({ outline: [[0, 0], [50, 0], [0, 50]] })),
   };
@@ -53,15 +53,16 @@ test("a layout that would take long to check is refused", () => {
 test("the largest accepted layouts are checked in about a second", async () => {
   const rules = (await loadSkills()).find((s) => s.id === "garden")!.rules;
   const layouts = [
-    beds(2, (i) => ({ x: 20 + i * 12, width: 10, depth: 10, plants: plants(10, 300) })),
+    beds(4, (i) => ({ x: 20 + i * 12, width: 10, depth: 10, plants: plants(10, 300) })),
     beds(10, (i) => ({ x: (i % 4) * 9, y: Math.floor(i / 4) * 9, width: 9, depth: 9, outline: star(400, 5), plants: plants(10, 60) })),
     beds(33, (i) => ({ rotation: i * 2.7 })),
   ];
   for (const layout of layouts) {
     expect(accepted(layout)).toBe(true);
-    const started = performance.now();
+    const before = process.cpuUsage();
     checkLayout(card, zoning(), rules, { access: null }, layout, { buildingType: "", minArea: null, wishes: "" });
-    // About 0.5 s on a laptop. The room is for a slow CI machine.
-    expect(performance.now() - started).toBeLessThan(3000);
+    const { user, system } = process.cpuUsage(before);
+    // About a second on a laptop. The room is for a slow CI machine, which needs about three times as long. Time of the processor, because the tests of the other apps run at the same time and a clock counts the waiting too.
+    expect((user + system) / 1000).toBeLessThan(6000);
   }
-});
+}, 30_000);
