@@ -12,6 +12,11 @@ const harmless = (name: string) => name.replace(/[<>[\]\s\p{C}]+/gu, " ").trim()
 export const saidIn = (message: HubMessage | undefined): string =>
   [textOf(message), filesOf(message).length && `[files: ${filesOf(message).map(({ name }) => harmless(name)).join(", ")}]`].filter(Boolean).join("\n");
 
+/** Not `harmless`: a message may be code or a text to correct, so its lines and signs must stay. Only a "<" that could begin a tag of the prompt changes, to a sign that reads the same. */
+export const withoutTags = (text: string) => text.replace(/<(?=[\s\p{C}/!?]*\p{L})/gu, "＜");
+/** What a model copied from such a text, for the person and the agents. */
+export const withTags = (text: string) => text.replaceAll("＜", "<");
+
 export const activeAgent = (messages: HubMessage[]): AgentId | null => {
   const id = messages.findLast((m) => m.role === "assistant" && m.metadata && m.metadata.agentId !== "hub")?.metadata?.agentId;
   return id && id !== "hub" ? id : null;
