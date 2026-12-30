@@ -1,8 +1,9 @@
-import { Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Database, Queries } from "database";
 import { say } from "language";
-import type { Direction, Finding, Invoice, InvoiceList, InvoiceSummary, Line, Sums } from "../../../shared/types.ts";
-import { DATABASE } from "../core/tokens.ts";
+import { type Decided, type Direction, type Finding, type Invoice, type InvoiceList, type InvoiceState, type InvoiceSummary, type Line, STOPS_APPROVAL, type Sums } from "../../../shared/types.ts";
+import { polishDay } from "../core/polishDay.ts";
+import { type Clock, CLOCK, DATABASE } from "../core/tokens.ts";
 import { FindingsService } from "../findings/findings.service.ts";
 import { OfficeService } from "../office/office.service.ts";
 import type { ListQuery } from "./schema.ts";
@@ -21,11 +22,13 @@ function sumsOf(invoices: InvoiceSummary[], direction: Direction): Sums {
   return sums;
 }
 
+const unknown = () => new NotFoundException(say("Nie ma takiej faktury.", "There is no such invoice."));
+
 const attentionOf = (id: string, findings: Finding[]) => findings.filter(({ invoices, closed }) => !closed && invoices.includes(id)).map(({ kind }) => kind);
 
 @Injectable()
 export class InvoicesService {
-  constructor(@Inject(DATABASE) private readonly db: Database, private readonly offices: OfficeService, private readonly findings: FindingsService) {}
+  constructor(@Inject(DATABASE) private readonly db: Database, @Inject(CLOCK) private readonly clock: Clock, private readonly offices: OfficeService, private readonly findings: FindingsService) {}
 
   async list(owner: string, query: ListQuery): Promise<InvoiceList> {
     await this.offices.ensure(owner);
@@ -55,7 +58,7 @@ export class InvoicesService {
         `SELECT ${SUMMARY}, sold_on::text AS "soldOn", seller, buyer, (SELECT name FROM imports WHERE imports.id = import_id) AS original FROM invoices WHERE owner = $1 AND id::text = $2`,
         [owner, id],
       );
-      if (!invoice) throw new NotFoundException(say("Nie ma takiej faktury.", "There is no such invoice."));
+      if (!invoice) throw unknown();
       const lines = await on.all<Line>(
         `SELECT name, quantity::float8 AS quantity, unit, unit_price::float8 AS "unitPrice", vat_rate AS "vatRate", net, vat, gross
          FROM invoice_lines WHERE invoice_id = $1 ORDER BY position`,
@@ -64,6 +67,33 @@ export class InvoicesService {
       const findings = await this.findings.all(on, owner);
       return { ...invoice, lines, attention: attentionOf(invoice.id, findings), findings: findings.filter(({ invoices }) => invoices.includes(invoice.id)) };
     }, { readOnly: true });
+  }
+
+  /** Under the lock of the Office, so no import adds a copy of an Invoice in the middle. */
+  decide(owner: string, asked: string[], state: Exclude<InvoiceState, "to_check">): Promise<Decided> {
+    const ids = [...new Set(asked)];
+    return this.db.together(async (on) => {
+      const found = await on.all<Pick<Invoice, "id" | "number" | "state">>("SELECT id, number, state FROM invoices WHERE owner = $1 AND id = ANY ($2::uuid[]) ORDER BY array_position($2::uuid[], id)", [owner, ids]);
+      if (found.length < ids.length) throw unknown();
+      const findings = await this.findings.all(on, owner);
+      const stopped = (id: string) => state === "approved" && attentionOf(id, findings).some((kind) => STOPS_APPROVAL.includes(kind));
+      const skipped = found.flatMap(({ id, number, state: now }): Decided["skipped"] => (now !== "to_check" ? [{ id, number, why: "decided" }] : stopped(id) ? [{ id, number, why: "findings" }] : []));
+      const changed = found.map(({ id }) => id).filter((id) => !skipped.some((one) => one.id === id));
+      await on.run("UPDATE invoices SET state = $3 WHERE owner = $1 AND id = ANY ($2::uuid[])", [owner, changed, state]);
+      return { changed, skipped };
+    }, { lock: owner });
+  }
+
+  async pay(owner: string, id: string, paid: boolean): Promise<Invoice> {
+    const { direction, state } = await this.one(owner, id);
+    const changed = await this.db.run(
+      "UPDATE invoices SET paid_on = CASE WHEN $3 THEN COALESCE(paid_on, $4::date) END WHERE owner = $1 AND id::text = $2 AND direction = 'cost' AND state <> 'rejected'",
+      [owner, id, paid, polishDay(this.clock())],
+    );
+    if (!changed) {
+      throw new ConflictException(direction === "cost" && state === "rejected" ? say("Ta faktura jest odrzucona.", "This invoice is rejected.") : say("Zapłatę zaznacza się tylko przy kosztach.", "Only costs are marked as paid."));
+    }
+    return this.one(owner, id);
   }
 
   async original(owner: string, id: string): Promise<{ name: string; type: string; content: Buffer }> {

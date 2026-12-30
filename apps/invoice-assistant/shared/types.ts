@@ -62,6 +62,12 @@ export interface InvoiceList {
   sums: Record<Direction, Sums>;
 }
 
+/** What became of a decision about many Invoices. */
+export interface Decided {
+  changed: string[];
+  skipped: { id: string; number: string; why: "decided" | "findings" }[];
+}
+
 export interface Line extends Sums {
   name: string;
   quantity: number;

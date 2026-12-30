@@ -69,3 +69,31 @@ test("a monthly Invoice is missing only after the usual day of its supplier, wit
   expect(await missing("2026-12-10")).toEqual(["Biurowiec Pod Klonem Sp. z o.o."]);
   expect(await missing("2026-12-11")).toEqual(["Biurowiec Pod Klonem Sp. z o.o.", "Telekom Świerszcz Sp. z o.o."]);
 });
+
+test("closing a Finding as fine needs a reason, and it stays closed with it", async () => {
+  const zenon = person("zenon");
+  const [late] = (await findings(zenon)).filter(({ kind }) => kind === "unpaid");
+  for (const body of [{}, { reason: "" }, { reason: "   " }, { reason: "x".repeat(501) }, null]) expect((await zenon.send(`findings/${late!.id}/close`, body))[0]).toBe(400);
+  expect(await findings(zenon)).toContainEqual(late!);
+
+  const [status, closed] = await zenon.send<Finding>(`findings/${late!.id}/close`, { reason: "  Zapłacone gotówką. " });
+  expect([status, closed]).toEqual([201, { ...late!, closed: { reason: "Zapłacone gotówką.", at: "2026-11-20T12:00:00.000Z" } }]);
+  expect(await findings(zenon)).toContainEqual(closed);
+  const at = await zenon.ask<Invoice>(`invoices/${late!.invoices[0]}`);
+  expect([at.attention, at.findings]).toEqual([[], [closed]]);
+  setToday("2026-11-22");
+  expect(await findings(zenon)).toContainEqual(closed);
+  setToday("2026-11-20");
+
+  expect(await zenon.ask<Finding>(`findings/${late!.id}/reopen`, "POST")).toEqual(late!);
+  expect(await findings(zenon)).toContainEqual(late!);
+});
+
+test("only the owner closes a Finding, and restoring the data opens it again", async () => {
+  const [zenon, igor] = [person("zenon"), person("igor")];
+  const [missing] = (await findings(zenon)).filter(({ kind }) => kind === "missing");
+  expect(await igor.send(`findings/${missing!.id}/close`, { reason: "umowa" })).toEqual([404, { error: "Tej uwagi już nie ma. Dane mogły się zmienić." }]);
+  expect((await zenon.send(`findings/${missing!.id}/close`, { reason: "umowa zakończona" }))[0]).toBe(201);
+  await zenon.ask("office/restore", "POST");
+  expect(await findings(zenon)).toContainEqual(missing!);
+});

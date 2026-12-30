@@ -11,3 +11,9 @@ export const listQuery = z.object({
   source: optional(z.enum(SOURCES)),
 });
 export type ListQuery = z.infer<typeof listQuery>;
+
+export const deciding = z.object({ ids: z.array(z.uuid()).min(1).max(500), state: z.enum(["approved", "rejected"]) });
+export type Deciding = z.infer<typeof deciding>;
+
+export const paying = z.object({ paid: z.boolean() });
+export type Paying = z.infer<typeof paying>;

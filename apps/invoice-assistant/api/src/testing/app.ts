@@ -49,6 +49,11 @@ export async function openInvoices({ today = "2026-11-20", database, sources, ti
       if (!response.ok) throw new Error(`${method} ${path}: ${response.status} ${await response.text()}`);
       return (await response.json()) as Body;
     }
+    /** The status and the body, also of a refusal. */
+    async function send<Body>(path: string, body: unknown, method = "POST"): Promise<[status: number, body: Body & { error?: string }]> {
+      const response = await request(path, { ...session, "content-type": "application/json" }, method, JSON.stringify(body));
+      return [response.status, (await response.json()) as Body & { error?: string }];
+    }
     const imports = async () => (await ask<{ imports: Import[] }>("imports")).imports;
     /** The imports after every job has ended. */
     async function settled(): Promise<Import[]> {
@@ -65,6 +70,7 @@ export async function openInvoices({ today = "2026-11-20", database, sources, ti
       add: (name: string, content: string | Uint8Array<ArrayBuffer>) => ask<Imported>(`imports/file?name=${encodeURIComponent(name)}`, "POST", content),
       session,
       ask,
+      send,
       status: async (path: string, method = "GET") => (await request(path, session, method)).status,
       office: () => ask<Office>("office"),
       list: (filter: Record<string, string> = {}) => ask<InvoiceList>(`invoices?${new URLSearchParams(filter)}`),

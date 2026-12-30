@@ -1,5 +1,6 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Database, Queries } from "database";
+import { say } from "language";
 import type { Finding, FindingList } from "../../../shared/types.ts";
 import { polishDay } from "../core/polishDay.ts";
 import { type Clock, CLOCK, DATABASE } from "../core/tokens.ts";
@@ -17,6 +18,28 @@ export class FindingsService {
     await this.offices.ensure(owner);
     const all = await this.db.together((on) => this.all(on, owner), { readOnly: true });
     return { findings: all.filter((one) => (!company || one.companyId === company) && (!month || one.month === month)) };
+  }
+
+  close(owner: string, id: string, reason: string): Promise<Finding> {
+    return this.change(owner, id, (on) =>
+      on.run(
+        "INSERT INTO closed_findings (owner, finding, reason, closed_at) VALUES ($1, $2, $3, $4) ON CONFLICT (owner, finding) DO UPDATE SET reason = excluded.reason, closed_at = excluded.closed_at",
+        [owner, id, reason, this.clock().toISOString()],
+      ));
+  }
+
+  reopen(owner: string, id: string): Promise<Finding> {
+    return this.change(owner, id, (on) => on.run("DELETE FROM closed_findings WHERE owner = $1 AND finding = $2", [owner, id]));
+  }
+
+  /** Under the lock of the Office, so the values of the Finding are still those that the person saw. */
+  private change(owner: string, id: string, work: (on: Queries) => Promise<unknown>): Promise<Finding> {
+    return this.db.together(async (on) => {
+      const find = async () => (await this.all(on, owner)).find((one) => one.id === id);
+      if (!(await find())) throw new NotFoundException(say("Tej uwagi już nie ma. Dane mogły się zmienić.", "This finding is not there any more. The data may have changed."));
+      await work(on);
+      return (await find())!;
+    }, { lock: owner });
   }
 
   /** All of an Office, open and closed, as the caller's transaction sees it. */
