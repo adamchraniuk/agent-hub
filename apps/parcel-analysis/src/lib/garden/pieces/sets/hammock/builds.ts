@@ -7,12 +7,12 @@ const SIDES = [-1, 1] as const;
 const TURN = Math.PI * 2;
 type Flat = readonly [number, number];
 
-type Bed = "cloth" | "fringe" | "string" | "bar" | "net" | "quilt" | "slats";
+type Bed = "cloth" | "fringe" | "string" | "bar" | "net" | "cords" | "quilt" | "slats";
 type Look = { bed: Bed; cloth: string; stripe: string; pillow?: string };
 
 /** A hammock along x between two hooks at `±reach`, `top` high. Its middle hangs at `low`. */
 function sling(k: Kit, { bed, cloth, stripe, pillow }: Look, [reach, top]: Flat, wide: number, low: number) {
-  const flat = bed === "bar" || bed === "net" || bed === "quilt" || bed === "slats";
+  const flat = bed === "bar" || bed === "net" || bed === "cords" || bed === "quilt" || bed === "slats";
   const long = reach * (flat ? 0.68 : 0.76);
   const line = (x: number) => low + (top - low) * (x / reach) ** 2;
   const half = (x: number) => (wide / 2) * (flat ? 0.92 + 0.08 * (x / long) ** 2 : 0.1 + 0.9 * (1 - Math.abs(x / long) ** 2.8));
@@ -27,6 +27,19 @@ function sling(k: Kit, { bed, cloth, stripe, pillow }: Look, [reach, top]: Flat,
     const wood = [paint.wood(cloth), paint.wood(stripe)];
     for (let i = 0; i < n; i++) { const x = ((i + 0.5) / n - 0.5) * 2 * long; k.box([x, line(x), 0], [0.085, 0.022, 2 * half(x)], wood[i % 2]!, { turn: [0, 0, slope(x)] }); }
     for (const q of [-0.8, 0.8]) for (const y of [-0.006, 0.026]) k.tube(Array.from({ length: 11 }, (_, i): At => { const x = (i / 5 - 1) * long; return [x, line(x) + y, q * half(x)]; }), 0.009, cord, { sides: 4 });
+  } else if (bed === "cords") {
+    const thick = paint.ropes(cloth);
+    face(8, 10, paint.net(cloth));
+    const [step, run] = [0.24, wide * 0.9];
+    const n = Math.ceil((2 * long + run) / step);
+    for (const way of SIDES) for (let i = 1; i < n; i++) {
+      const from = -long - run + i * step;
+      const [a, b] = [Math.max(0, (-long - from) / run), Math.min(1, (long - from) / run)];
+      if (b - a < 0.12) continue;
+      const parts = Math.max(1, Math.round((b - a) * 3));
+      k.tube(Array.from({ length: parts + 1 }, (_, j) => { const t = a + ((b - a) * j) / parts; return at(from + t * run, way * (2 * t - 1)); }), 0.011, thick, { sides: 4 });
+    }
+    edges(0.02, thick);
   } else if (bed === "net" || bed === "string") { face(10, 14, paint.net(cloth)); if (bed === "string") for (const q of [-0.72, -0.36, 0, 0.36, 0.72]) k.tube(Array.from({ length: 13 }, (_, i) => at((i / 6 - 1) * long, q)), 0.013, paint.ropes(q === 0 || Math.abs(q) > 0.5 ? stripe : cloth), { sides: 4 }); edges(0.014, paint.ropes(bed === "string" ? stripe : "#efe6d2")); }
   else if (bed === "quilt") { face(8, 14, paint.fabric(cloth), paint.fabric(stripe), 0.035); }
   else { face(bed === "bar" ? 11 : 14, 14, paint.fabric(cloth), paint.fabric(stripe)); edges(0.01, paint.ropes(stripe)); }
