@@ -90,7 +90,7 @@ function findingLine(sheet: Sheet, one: Finding, books: Books): string {
 const findings: Answering = (question, books) => {
   const scope = scopeOf(question, books);
   const inScope = isIn(scope);
-  const open = openOf(books.invoices, books.findings).filter((one) => (hasMonth(books.invoices, one) || (one.kind !== "missing" && !scope.month)) && inScope(one, one.month) && (!question.partner || one.partner === question.partner));
+  const open = openOf(books.invoices, books.findings).filter((one) => (!scope.month || hasMonth(books.invoices, one)) && inScope(one, one.month) && (!question.partner || one.partner === question.partner));
   const waiting = waitingIn(scope, question, books).filter(({ id }) => !open.slice(0, MAX_ROWS).some((one) => aboutOf(books.invoices, one).id === id)).length;
   return {
     tell: (sheet) => {

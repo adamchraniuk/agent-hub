@@ -309,7 +309,7 @@ test("the agent does not say that an Invoice is missing when the months before i
   }
   setToday("2027-01-05");
   const { findings } = await iza.ask<{ findings: { kind: string; partner: string; month: string }[] }>("findings");
-  expect(findings).toContainEqual(expect.objectContaining({ kind: "missing", partner: "Stolarnia Bury Kos", month: "2026-12" }));
+  expect(findings.filter(({ kind, partner }) => kind === "missing" && partner === "Stolarnia Bury Kos")).toEqual([]);
   writes = ({ facts }) => facts;
   for (const month of ["2026-12", null]) {
     understands = { wants: "findings", company: "Kwarcowa Piekarnia", month };

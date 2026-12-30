@@ -92,9 +92,18 @@ function missingFrom(month: string, usualDay: number): string {
   return new Date(Date.UTC(year, number - 1, Math.min(usualDay, last) + DAYS_TO_SPARE + 1)).toISOString().slice(0, 10);
 }
 
+const isDated = ({ unsure }: Checked) => !unsure.includes("issuedOn");
+/** Also when the side was not read, or only its name or its number was. */
+function mayBeSame(supplier: Party, { seller, unsure }: Checked): boolean {
+  const [noName, noNumber] = [unsure.includes("seller"), unsure.includes("sellerTaxId")];
+  if (noName && noNumber) return true;
+  return (!noNumber && !!seller.taxId && seller.taxId === supplier.taxId) || (!noName && seller.name.trim().toLowerCase() === supplier.name.trim().toLowerCase());
+}
+
+/** An Invoice whose date was not read proves no month, and it may be the missing one. */
 function missing(invoices: Checked[], today: string): Finding[] {
   const sent = invoices.filter(({ direction, outOfScope }) => direction === "cost" && !outOfScope.includes("correction"));
-  return grouped(sent, (one) => JSON.stringify([one.companyId, who(one.seller)])).flatMap((group) => {
+  return grouped(sent.filter(isDated), (one) => JSON.stringify([one.companyId, who(one.seller)])).flatMap((group) => {
     const first = new Map<string, Checked>();
     for (const one of group.toSorted((a, b) => (a.issuedOn + a.id < b.issuedOn + b.id ? -1 : 1))) if (!first.has(monthOf(one.issuedOn))) first.set(monthOf(one.issuedOn), one);
     return [...first.keys()].flatMap((last) => {
@@ -102,6 +111,7 @@ function missing(invoices: Checked[], today: string): Finding[] {
       const before = Array.from({ length: IN_A_ROW }, (_, ago) => first.get(shifted(last, -ago)));
       if (first.has(month) || !before.every((one) => one !== undefined)) return [];
       if (today < missingFrom(month, Math.max(...before.map(({ issuedOn }) => Number(issuedOn.slice(8)))))) return [];
+      if (sent.some((one) => one.companyId === before[0]!.companyId && (!isDated(one) || monthOf(one.issuedOn) === month) && mayBeSame(before[0]!.seller, one))) return [];
       const earlier: MissingFinding["earlier"] = before.map(({ id, number, issuedOn, gross, currency }) => ({ invoiceId: id, number, issuedOn, gross, currency }));
       return finding(before[0]!, month, { kind: "missing", earlier, invoices: [] }, [who(before[0]!.seller), month]);
     });

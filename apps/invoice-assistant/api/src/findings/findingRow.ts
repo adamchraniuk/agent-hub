@@ -8,8 +8,8 @@ const invoiceOf = (invoices: InvoiceSummary[], id: string) => invoices.find((one
 const idsOf = (one: Finding) => (one.kind === "missing" ? one.earlier.map(({ invoiceId }) => invoiceId) : one.invoices);
 /** An import may end between the reading of the Invoices and that of the Findings. */
 export const openOf = (invoices: InvoiceSummary[], findings: Finding[]) => findings.filter((one) => !one.closed && idsOf(one).every((id) => invoices.some((invoice) => invoice.id === id)));
-/** A month counted from the day of import proves neither where a Finding belongs nor that an Invoice is missing. */
-export const hasMonth = (invoices: InvoiceSummary[], one: Finding) => idsOf(one).every((id) => !isUnread(invoiceOf(invoices, id), "issuedOn"));
+/** A month counted from the day of import does not say where a Finding belongs. */
+export const hasMonth = (invoices: InvoiceSummary[], one: Finding) => one.invoices.every((id) => !isUnread(invoiceOf(invoices, id), "issuedOn"));
 /** The Invoice that a Finding is about, or the last one before the missing one. */
 export const aboutOf = (invoices: InvoiceSummary[], one: Finding) => invoiceOf(invoices, one.kind === "missing" ? one.earlier[0]!.invoiceId : one.invoices[0]!);
 export const readCopy = (invoices: InvoiceSummary[], { copies }: Extract<Finding, { kind: "duplicate" }>) => copies.find(({ invoiceId }) => !isAmountUnread(invoiceOf(invoices, invoiceId), "gross"));
