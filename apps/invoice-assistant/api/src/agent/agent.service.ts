@@ -25,7 +25,7 @@ import { MessagesService } from "../messages/messages.service.ts";
 import { OfficeMoved, OfficeService } from "../office/office.service.ts";
 import { ReportsService } from "../reports/reports.service.ts";
 import { ANSWERS, type Books, unknownCompany } from "./answers.ts";
-import { cardOf, claimOfAbsence, type Found, type Quoted, sourcesOf, strangeAnswer, tellPassages, writeFromPassages } from "./contents.ts";
+import { cardOf, claimOfAbsence, type Found, leakedWord, type Quoted, sourcesOf, strangeAnswer, tellPassages, writeFromPassages } from "./contents.ts";
 import { type AboutFiles, aboutFiles, fileId, importsOf, isAtWork, narrowed } from "./files.ts";
 import { liveGraph } from "./graph.ts";
 import { strangeClaim, strangeNumber } from "./guard.ts";
@@ -261,7 +261,8 @@ export class AgentService {
     const strange = inLanguage(language, () => strangeAnswer(said, given, companyOf, new Sheet(language)));
     const absent = claimOfAbsence(words);
     const foreign = strangeSentence(words, language, given.flatMap(({ invoice }) => [invoice.partner, companyOf(invoice)]));
-    const reason = !words ? "empty" : strange !== null ? `not in the passages: ${strange}` : absent !== null ? `claim of absence: ${absent}` : foreign !== null ? `another language: ${foreign}` : null;
+    const leaked = leakedWord(words, language);
+    const reason = !words ? "empty" : strange !== null ? `not in the passages: ${strange}` : absent !== null ? `claim of absence: ${absent}` : foreign !== null ? `another language: ${foreign}` : leaked !== null ? `a word of the program: ${leaked}` : null;
     if (reason !== null) {
       step(say("Odpowiedź modelu odrzucona", "The model's answer is refused"), say("Miała coś, czego nie ma w podanych fragmentach. Pokazuję same fragmenty.", "It had something that is not in the passages that it names. The passages themselves are shown."), ["writeAnswer", "check", "chat"], undefined, { tone: "denied", reason });
       return showPassages();

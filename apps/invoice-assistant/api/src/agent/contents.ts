@@ -120,6 +120,9 @@ const ABSENT = /(?<!\p{L})(?:dokument\p{L}*|faktur\p{L}*|sprzedawc\p{L}*|dostawc
 /** Only passages were given, so nobody knows what the rest of the document says. What a passage itself says so is quoted. */
 export const claimOfAbsence = (words: string): string | null => ABSENT.exec(words.replace(/\*\*/g, "").replace(QUOTE, " "))?.[0] ?? null;
 
+/** The English name of a passage, which means nothing to somebody who reads Polish. */
+export const leakedWord = (words: string, language: Language): string | null => (language === "pl" ? /(?<!\p{L})passag\p{L}*/iu.exec(words.replace(QUOTE, " "))?.[0] ?? null : null);
+
 /** Why the words of the model must not be shown, or null: a passage that it did not get, or something that does not stand in those that it names. */
 export function strangeAnswer({ answer: words, used }: Quoted, given: Given[], companyOf: (invoice: InvoiceSummary) => string, sheet: Sheet): string | null {
   const unknown = used.find((id) => !given.some((one) => one.id === id));
@@ -154,7 +157,7 @@ export function strangeAnswer({ answer: words, used }: Quoted, given: Given[], c
   rest = rest.replace(PERCENT, (whole: string, number: string) => (percents.has(number.replace(",", ".")) ? " ; " : whole))
     .replace(/\p{L}+/gu, (word) => (isNumberWord(word) && said.has(word.toLowerCase()) ? ";" : word));
   // An outcome that a document claims may only be quoted: the document may be made to deceive.
-  return /(?<!\p{L})passag\p{L}*/iu.exec(spoken() === "pl" ? rest : "")?.[0] ?? strangeAddress(words) ?? strangeNumber(rest, sheet) ?? strangeClaim(rest, "");
+  return strangeAddress(words) ?? strangeNumber(rest, sheet) ?? strangeClaim(rest, "");
 }
 
 const excerpt = (text: string) => {

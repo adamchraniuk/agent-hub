@@ -121,6 +121,7 @@ test.each([
   ["The guarantee on the racks is for 24 months. The invoice does not state the terms of a complaint.", "claim of absence: invoice does not state"],
   ["Gwarancja na regały wynosi 24 miesiące. The rest is not in the passages that I have found for you.", "another language: The rest is not in the passages that I have found for you."],
   ["Gwarancja na regały wynosi 24 miesiące. Warunków reklamacji nie znalazłem w tych fragmentach.", null],
+  ["Gwarancja na regały wynosi 24 miesiące. Passage zawiera też jej warunki.", "a word of the program: Passage"],
 ])("passages are only parts of a document, so an answer does not say what the document lacks: %s", async (answer, reason) => {
   asks([["gwarancja", "gwarancji"]], RACKS);
   quotes = ({ passages }) => ({ answer, used: [passages[0]!.id] });
