@@ -3,7 +3,7 @@ import type { LayoutElement } from "../types";
 import { shapeOf } from "./check";
 
 /** Together they keep one check of a layout under about a second. The agent returns at most 70 elements, and its gardens have a few hundred corners. */
-export const LARGEST = { elements: 70, corners: 4000, crossings: 6000, plants: 6000 };
+export const LARGEST = { elements: 70, corners: 4000, crossings: 6000, plants: 12_000 };
 
 export const cornersOf = (elements: LayoutElement[]) => elements.reduce((sum, e) => sum + (e.outline?.length ?? (e.round ? 32 : 4)), 0);
 export const plantsIn = (elements: LayoutElement[]) => elements.reduce((sum, e) => sum + (e.plants ?? []).reduce((n, p) => n + p.count, 0), 0);

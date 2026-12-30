@@ -134,7 +134,7 @@ A model reads what a message asks for (`COMMAND_MODEL`). Words sent by buttons a
 - The building register can lag behind reality. New houses may be on the photo and not in the data.
 - Drawings of plans are read when they are packed with LZW or Deflate, or not packed, with 8 bits for a color. Those packed as JPEG are not: 2 of about 30 in a sample from different towns.
 - Resolutions and drawings of plans are read only from public `https` addresses, also after a redirect. A resolution may have 80 MB.
-- A saved layout holds at most 70 elements, 4000 corners, 6000 crossings of their sides and 6000 plants, so that a check takes about a second at most. The agent's layouts are far below this.
+- A saved layout holds at most 70 elements, 4000 corners, 6000 crossings of their sides and 12,000 plants, so that a check takes about a second at most. When the agent makes a larger one, code sends it back to be made simpler.
 - One person can have six tasks for the agent at once, and twenty people can have tasks at the same time; the next task is refused until one ends. One person has at most four questions to the model at a time and all people together eight; more of them wait, and the chat says so. Short questions, such as reading a message, have four places of their own. `.env.example` lists the settings.
 - One person can have projects of 100 plots (`MAX_PROJECTS`). A plot that you only look at does not count.
 - One person can load new plots or refresh them 20 times in 10 minutes.
