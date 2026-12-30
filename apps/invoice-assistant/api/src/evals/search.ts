@@ -1,47 +1,29 @@
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import type { Identity } from "auth-client";
-import { stopTestDatabases, testDatabase } from "database/testing";
+import { stopTestDatabases } from "database/testing";
 import { type Batch, type Check, marksOf } from "evals";
 import { EVAL_OPTIONS, type EvalCase, type Evaluation, runEvaluation } from "evals/server";
 import { ContentsService } from "../contents/contents.service.ts";
 import { wordsToFind } from "../contents/words.ts";
-import { openInvoicesDatabase } from "../core/database.ts";
-import { invoiceOf } from "../imports/bringIn.ts";
-import { ksef } from "../imports/ksef.ts";
-import { saveInvoices } from "../invoices/save.ts";
-import { sidesOf } from "../invoices/sides.ts";
-import { OfficeService } from "../office/office.service.ts";
+import { openOffice, OWNER, TODAY } from "./office.ts";
 import { type EvalQuestion, QUESTIONS } from "./questions.ts";
 
 const FIRST = 5;
-const TODAY = "2026-11-20";
-const owner = "eval";
 const WAYS = { model: "words with their forms, as a model gives them", message: "only the words of the message" } as const;
 type Way = keyof typeof WAYS;
 
-/** Always the same ones, because Passages that fit equally well come in the order of the ids. */
-const uuid = (at: number) => `00000000-0000-4000-8000-${String(at).padStart(12, "0")}`;
-
 type QuestionCase = EvalCase & { question: EvalQuestion };
 
-/** The Office with its demo data and all of the simulated KSeF, on the fixed day. */
 async function openSearch() {
-  const db = openInvoicesDatabase(await testDatabase());
-  const { companies } = await new OfficeService(db, () => new Date(`${TODAY}T12:00:00Z`)).show(owner);
-  let saved = 0;
-  for (const original of await ksef.collect({ openedOn: TODAY, files: [], headers: new Headers(), person: { id: owner } as Identity })) {
-    const read = await ksef.read(original, new AbortController().signal);
-    await saveInvoices(db, sidesOf(companies, read).map(({ direction, companyId }) => invoiceOf(read, { direction, companyId, id: uuid(++saved), owner, source: "ksef", importId: null })));
-  }
-  const invoices = await db.all<{ id: string; number: string; companyId: string }>(`SELECT id, number, company_id AS "companyId" FROM invoices WHERE owner = $1`, [owner]);
+  const { db, companies } = await openOffice();
+  const invoices = await db.all<{ id: string; number: string; companyId: string }>(`SELECT id, number, company_id AS "companyId" FROM invoices WHERE owner = $1`, [OWNER]);
   const contents = new ContentsService(db);
 
   return {
     /** The numbers of the Invoices of the Passages that were found, from the best. */
     async find({ company }: EvalQuestion, things: string[][]): Promise<string[]> {
       const where = invoices.filter(({ companyId }) => !company || companyId === companies.find(({ name }) => name === company)!.id);
-      const found = await contents.search(owner, where.map(({ id }) => id), things);
+      const found = await contents.search(OWNER, where.map(({ id }) => id), things);
       return found.map(({ invoiceId }) => invoices.find(({ id }) => id === invoiceId)!.number);
     },
     close: () => db.close(),
