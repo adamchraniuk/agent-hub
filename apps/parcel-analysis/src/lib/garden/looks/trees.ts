@@ -1,5 +1,5 @@
 import { bright, type Colour, dir, GOLDEN, mix, tone, TURN, UP, v, type V, WHITE } from "./mesh";
-import { type Drawn, outward, some, stems, TWIG, twigs, upAlong } from "./parts";
+import { type Drawn, some, stems, TWIG, twigs, upAlong } from "./parts";
 import type { Picture } from "./pictures";
 import type { SettingsOf } from "./settings";
 
@@ -11,13 +11,18 @@ function onMass({ from, to, reach, widest, square, taper = 0 }: Mass, turn: numb
   const flat = Math.sqrt(1 - y * y);
   const far = (flat ** square + Math.abs(y) ** square) ** (-1 / square);
   const up = widest + y * far * (y < 0 ? widest : 1 - widest);
-  const wide = flat * far * (1 - taper * up ** 1.6);
+  const wide = flat * far * (1 - taper * up ** 2.4);
   return {
     at: v(Math.cos(turn) * wide * reach, from + up * (to - from), Math.sin(turn) * wide * reach),
     out: dir(turn, 0).multiplyScalar(flat ** (square - 1)).add(v(0, Math.sign(y) * Math.abs(y) ** (square - 1) + taper * 0.35, 0)).normalize(),
   };
 }
 const evenly = (i: number, n: number, lowest = -1) => 1 - ((1 - lowest) * (i + 0.5)) / n;
+/** On a tall mass each part of the height gets its share, also when the widest place is low. */
+function byHeight(i: number, n: number, { widest }: Mass) {
+  const t = (i + 0.5) / n;
+  return t < 1 - widest ? 1 - (t / (1 - widest)) ** 1.25 : (-0.95 * (t - 1 + widest)) / widest;
+}
 const middleOf = ({ from, to, widest }: Mass) => v(0, from + widest * (to - from), 0);
 
 /** A closed body with a picture of dense leaves, so that one does not see through the plant and few loose leaves are enough. */
@@ -171,13 +176,13 @@ export const TREE_BUILDERS = {
     }
     if (d.bloom || !fruits) return;
     mesh.foliage = 0;
-    const size = d.autumn ? 0.062 : 0.05;
+    const size = d.autumn ? 0.055 : 0.045;
     const ripe = d.autumn ? tone(fruit) : mix(tone(fruit), tone("#b9cc52"), 0.8);
     const crop = some(d, fruits);
     for (let i = 0; i < crop; i++) {
       const clump = clumps[(i * 5) % clumps.length]!;
       const out = clump.clone().sub(middle).setY(0).normalize().applyAxisAngle(UP, (random() - 0.5) * 1.6);
-      mesh.lump(clump.clone().addScaledVector(out, round * 1.12).add(v(0, (random() - 0.6) * round, 0)), size, 0, bright(ripe, 0.85), bright(ripe, 1.2), i);
+      mesh.lump(clump.clone().addScaledVector(out, round * 1.12).add(v(0, (random() - 0.6) * round, 0)), size, 0, bright(ripe, 0.8), bright(ripe, 1.2), i);
     }
   },
 
@@ -199,7 +204,7 @@ export const TREE_BUILDERS = {
     body({ ...d, leaf: green }, mass, 0.9 - loose * 0.08, 7, 7, 0.75);
     const n = some(d, sprays);
     for (let i = 0; i < n; i++) {
-      const p = onMass(mass, i * GOLDEN + random() * 0.3, evenly(i, n, -0.95));
+      const p = onMass(mass, i * GOLDEN + random() * 0.3, byHeight(i, n, mass));
       const size = spraySize * (0.8 + random() * 0.4) * (1 - 0.5 * taper * (p.at.y / height) ** 2);
       const at = p.at.multiplyScalar(1 - loose * 0.22 * random());
       const colour = bright(green, 0.85 + random() * 0.55);
@@ -220,30 +225,20 @@ export const TREE_BUILDERS = {
 
   "mountain-pine"(d: Drawn, { shoots, shootSize, cones }: SettingsOf<"mountain-pine">) {
     const { mesh, random, radius, height } = d;
-    const bark = tone("#6f6257");
-    body({ ...d }, { from: 0, to: height * 0.76, reach: radius * 0.74, widest: 0.35, square: 2.2 }, 0.95, 7, 3, 0.55);
-    mesh.foliage = 0.5;
-    const wood = 7;
-    for (let i = 0; i < wood; i++) {
-      const k = outward(i, wood);
-      const out = dir(i * GOLDEN + d.seed, 0);
-      const high = height * (0.66 - 0.32 * k * k);
-      mesh.tube([out.clone().multiplyScalar(radius * 0.08), out.clone().multiplyScalar(radius * 0.6 * k).setY(high * 0.3), out.clone().multiplyScalar(radius * 0.8 * k).setY(high)], [0.035, 0.026, 0.012], 3, () => bark);
-    }
-    mesh.foliage = 1;
-    const mass: Mass = { from: 0, to: height * 0.86, reach: radius * 0.86, widest: 0.32, square: 2.3 };
+    const mass: Mass = { from: 0, to: height * 0.88, reach: radius * 0.9, widest: 0.34, square: 2.4 };
+    body(d, mass, 0.88, 8, 4, 0.62);
     const n = some(d, shoots);
     for (let i = 0; i < n; i++) {
-      const p = onMass(mass, i * GOLDEN + random() * 0.4, evenly(i, n, -0.75));
+      const p = onMass(mass, i * GOLDEN + random() * 0.4, evenly(i, n, -0.8));
       const size = shootSize * (0.75 + random() * 0.45);
       const way = p.out.clone().multiplyScalar(0.75).add(v(0, 0.85, 0)).normalize();
-      const foot = p.at.multiplyScalar(0.82 + random() * 0.18).addScaledVector(way, -size * 0.35);
+      const foot = p.at.multiplyScalar(0.93 + random() * 0.07).addScaledVector(way, -size * 0.45);
       const colour = bright(d.leaf, 0.85 + random() * 0.55);
       const side = upAlong(way).applyAxisAngle(way, random() * TURN);
       for (const a of [0, Math.PI / 2]) mesh.card(foot, side.clone().applyAxisAngle(way, a), way, size, size, "needles", colour);
       if (i % 5 || i / 5 >= cones) continue;
       mesh.foliage = 0;
-      mesh.bead(foot.clone().addScaledVector(way, size * 0.35).addScaledVector(side, 0.05), 0.035, tone("#5a3d28"));
+      mesh.bead(foot.clone().addScaledVector(way, size * 0.6).addScaledVector(p.out, 0.05), 0.04, tone("#5a3d28"));
       mesh.foliage = 1;
     }
   },

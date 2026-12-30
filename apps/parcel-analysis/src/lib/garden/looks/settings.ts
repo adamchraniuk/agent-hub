@@ -88,7 +88,7 @@ export const SHAPES = {
       blossom: amount("Część pęków pokryta kwiatami", "Part of the bunches covered with flowers", 0, 1, 0.05, 0.6),
       starry: yesNo("Kwiaty z wąskimi płatkami", "Flowers with narrow petals", false),
       bronze: yesNo("Młode liście brązowe", "Bronze young leaves", false),
-      fruits: count("Liczba owoców", "Number of fruits", 0, 30, 0),
+      fruits: count("Liczba owoców", "Number of fruits", 0, 44, 0),
       fruit: colour("Kolor dojrzałych owoców", "Colour of ripe fruits", "#c23a2a"),
     },
   },
@@ -115,8 +115,8 @@ export const SHAPES = {
   "mountain-pine": {
     name: { pl: "Niska sosna z wzniesionymi pędami", en: "Low pine with upturned shoots" },
     settings: {
-      shoots: count("Liczba pędów z igłami", "Number of shoots with needles", 40, 150, 145),
-      shootSize: amount("Długość pędu z igłami (m)", "Length of a shoot with needles (m)", 0.1, 0.6, 0.01, 0.42),
+      shoots: count("Liczba pędów z igłami", "Number of shoots with needles", 40, 150, 150),
+      shootSize: amount("Długość pędu z igłami (m)", "Length of a shoot with needles (m)", 0.1, 0.6, 0.01, 0.34),
       cones: count("Liczba szyszek", "Number of cones", 0, 8, 7),
     },
   },
