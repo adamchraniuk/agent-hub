@@ -1,6 +1,6 @@
 import { say } from "language";
 import { z } from "zod";
-import type { Proposal, Shortage } from "../agent/build";
+import { MAX_REASON, MAX_SUMMARY, type Proposal, type Shortage } from "../agent/build";
 import { buildName } from "../buildNames";
 import { cost, isOwned, partOf } from "../catalog";
 import { checkBuild, zl } from "../rules";
@@ -18,11 +18,13 @@ export interface BuildCard {
   checks: { title: string; detail: string }[];
 }
 
-const proposal = z.object({ name: z.string().max(80), build: buildSchema, reasons: z.record(z.string(), z.string()), summary: z.string(), corrections: z.number() });
+const proposal = z.object({ name: z.string().max(80), build: buildSchema, reasons: z.partialRecord(z.enum(KINDS), z.string().max(MAX_REASON)), summary: z.string().max(MAX_SUMMARY), corrections: z.number() });
+/** A question of the model, and the names of the parts that were left out. */
+const MAX_QUESTION = 4000;
 /** What the chat keeps and sends back with the next message. This app saves nothing. */
 export const chatState = z.object({
   text: z.string().max(4000), needs: needsSchema, fixed: fixedSchema, proposals: z.array(proposal).max(4).optional(),
-  shortage: z.object({ build: buildSchema, price: z.number(), missing: z.number() }).optional(), lost: z.array(z.string()).max(4), question: z.string().nullable(),
+  shortage: z.object({ build: buildSchema, price: z.number(), missing: z.number() }).optional(), lost: z.array(z.string().max(80)).max(4), question: z.string().max(MAX_QUESTION).nullable(),
   /** The build that the person picked in words. */
   chosen: z.string().max(80).optional(),
 });

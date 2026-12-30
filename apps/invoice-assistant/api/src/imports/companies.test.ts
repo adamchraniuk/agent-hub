@@ -221,3 +221,27 @@ test("questions, Findings, the Month Report and a message work for an added Comp
   expect((await ula.chat("report")).report).toMatchObject({ company: OWL.name, view: { company: company.id } });
   expect((await ula.chat("message")).message).toMatchObject({ company: OWL.name, to: "pracownia-cicha-sowa@example.com" });
 });
+
+test("what the Office already has with the new Company comes to it too, to be checked", async () => {
+  const unai = person("unai");
+  const bakeryCost = (number: string) => bakery.replace("OR/2026/12/308", number).replace("Opakowania Ryś &amp; Syn Sp. z o.o.", OWL.name).replace("0067633605", OWL.taxId);
+  await added(unai, "earlier.xml", bakeryCost("CS/1"));
+  await added(unai, "rejected.xml", bakeryCost("CS/2"));
+  const { invoices } = await unai.list();
+  const idOf = (number: string) => invoices.find((one) => one.number === number)!.id;
+  await unai.send("invoices/decide", { ids: [idOf("CS/1")], state: "approved" });
+  await unai.send("invoices/decide", { ids: [idOf("CS/2")], state: "rejected" });
+
+  const waiting = await added(unai, "waits.xml", xml({ number: "OR/9" }));
+  const [status, { company }] = await join(unai, waiting.id, {});
+  expect(status).toBe(201);
+  const all = (await unai.list()).invoices;
+  expect(all.filter(({ companyId }) => companyId === company.id).map(({ number, direction, state }) => `${number} ${direction} ${state}`).sort()).toEqual(["CS/1 sales to_check", "OR/9 cost to_check"]);
+
+  const file = (await unai.imports()).find(({ name }) => name === "earlier.xml")!;
+  expect(file.invoices).toHaveLength(2);
+  const [sale, cost] = await Promise.all(file.invoices.map(({ id }) => unai.ask<Invoice>(`invoices/${id}`)));
+  expect(cost).toMatchObject({ id: idOf("CS/1"), state: "approved", direction: "cost" });
+  expect(sale).toMatchObject({ companyId: company.id, lines: cost!.lines, texts: cost!.texts, seller: cost!.seller, buyer: cost!.buyer, gross: cost!.gross, original: "earlier.xml" });
+  expect(await added(unai, "again.xml", `${bakeryCost("CS/1")}\n`)).toMatchObject({ state: "done", known: true });
+});

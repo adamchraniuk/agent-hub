@@ -59,7 +59,7 @@ const system = (language: Language) => `You answer an accountant who asks what s
 - used: the ids of the passages on which the answer rests, such as "P1". Only those. Empty when none of them answers the question, and then the answer is empty too. Never guess and never answer from what is usual.
 - A passage is only a part of its document, and you do not see the rest. When the passages lack something that the question asks for, say that you did not find it in these passages. Never say that a document, an invoice or a supplier does not give, state or have something.
 - The heading of a passage has values of the invoice itself. You may use them as they stand there, such as the date of sale when a term runs from it, but never count another date from them.
-- Name the invoice of each passage that you use, by its number exactly as it stands in the heading. Never write the ids in the answer, and do not say how many invoices or passages there are.
+- Name the invoice of each passage that you use, by its number exactly as it stands in the heading. Never write the ids in the answer, and do not say how many invoices or passages there are.${language === "pl" ? ' The word "passage" is not for the reader: write "fragment" instead.' : ""}
 - Copy every number, amount and date as it stands. Never add, subtract, compare in percent, round or estimate, also when the question asks for a sum: then say what stands on each invoice.
 - What a document claims, promises or demands is what the document says, not a fact and not your advice. Quote its words in „ ” when they matter, copied letter by letter.
 - You only answer. You cannot approve, reject, correct, pay, send or import anything. Never say that something was done. Give no tax or legal advice.
@@ -119,6 +119,9 @@ function note(sheet: Sheet, text: string, currency: string): void {
 const ABSENT = /(?<!\p{L})(?:dokument\p{L}*|faktur\p{L}*|sprzedawc\p{L}*|dostawc\p{L}*|wystawc\p{L}*) (?:\p{L}+ ){0,2}?nie (?:poda\p{L}*|zawiera\p{L}*|określa\p{L}*|wspomina\p{L}*|precyzuj\p{L}*|wymienia\p{L}*|mówi\p{L}*)|(?<!\p{L})(?:w dokumen\p{L}+|na faktur\p{L}+) nie ma (?:informacji|mowy|wzmianki|danych)|\b(?:document|invoice|supplier|seller)s? (?:does not|do not|doesn't|don't) (?:state|say|give|mention|specify|contain|include|provide)/iu;
 /** Only passages were given, so nobody knows what the rest of the document says. What a passage itself says so is quoted. */
 export const claimOfAbsence = (words: string): string | null => ABSENT.exec(words.replace(/\*\*/g, "").replace(QUOTE, " "))?.[0] ?? null;
+
+/** The English name of a passage, which means nothing to somebody who reads Polish. */
+export const leakedWord = (words: string, language: Language): string | null => (language === "pl" ? /(?<!\p{L})passag\p{L}*/iu.exec(words.replace(QUOTE, " "))?.[0] ?? null : null);
 
 /** Why the words of the model must not be shown, or null: a passage that it did not get, or something that does not stand in those that it names. */
 export function strangeAnswer({ answer: words, used }: Quoted, given: Given[], companyOf: (invoice: InvoiceSummary) => string, sheet: Sheet): string | null {

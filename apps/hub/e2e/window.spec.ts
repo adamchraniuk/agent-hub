@@ -179,6 +179,25 @@ test("a window beside the chat stays with the conversation it was opened in", as
   await expect(open(page)).toBeVisible();
 });
 
+test("after a change of conversation Back and Close only close the window", async ({ page }) => {
+  await open(page).click();
+  await go(page, "Z prawej");
+  await page.getByRole("button", { name: "Nowa rozmowa" }).click();
+  await expect(page.locator("iframe")).toHaveCount(0);
+  await say(page, "Pokaż działkę 326201_1.4119.16/9");
+  await expect(open(page)).toBeVisible();
+  const second = page.url();
+  await open(page).click();
+  await expect(shown(page)).toBeVisible();
+  await page.goBack();
+  await expect(shown(page)).toBeHidden();
+  await open(page).click();
+  await expect(shown(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(shown(page)).toBeHidden();
+  await expect(page).toHaveURL(second);
+});
+
 test("each mode comes from the cookie with the first drawing, and the system decides before a choice", async ({ page, context }) => {
   const paper = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   await page.emulateMedia({ colorScheme: "dark" });

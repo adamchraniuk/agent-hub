@@ -249,3 +249,22 @@ test("an Invoice between two Companies is corrected on both sides at once, but a
   await nina.send(`invoices/${invoices[1]!.id}/correct`, { ...correction, seller: both.seller, vat: 46001, gross: 246001 });
   expect(await values()).toEqual([["sales", 46000, 246000], ["cost", 46001, 246001]]);
 });
+
+test("an amount that may be ten zlotys or ten thousand waits for a person", async () => {
+  const maja = person("maja");
+  answers(() => ({ ...answerOf(paper), number: "K/1", gross: "2.460" }));
+  const { invoices: [first] } = await added(maja, "dot.pdf", await pdfOf({ ...paper, note: "dot" }));
+  expect(await one(maja, first!.id)).toMatchObject({ unsure: ["gross"], net: 200000 });
+  answers(() => ({ ...answerOf(paper), number: "K/2", paidOn: "2026-12-10", leftToPay: "1,000" }));
+  const { invoices: [second] } = await added(maja, "left.pdf", await pdfOf({ ...paper, note: "left" }));
+  expect(await one(maja, second!.id)).toMatchObject({ unsure: [], paidOn: null });
+});
+
+test("Invoices of which neither the number nor the seller was read are no duplicates", async () => {
+  const olga = person("olga");
+  answers(() => ({ ...answerOf(paper), number: null }));
+  await added(olga, "a.pdf", await pdfOf({ ...paper, note: "a" }));
+  await added(olga, "b.pdf", await pdfOf({ ...paper, note: "b" }));
+  const unread = (await olga.list()).invoices.filter(({ unsure }) => unsure.includes("number"));
+  expect(unread.map(({ attention }) => attention.includes("duplicate"))).toEqual([false, false]);
+});

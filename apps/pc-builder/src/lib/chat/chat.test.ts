@@ -57,8 +57,6 @@ test("a change gives back the key of the build, a new computer has none, and an 
   expect(await next("Biorę Cichy i z zapasem")).toMatchObject([{ key: "k1" }]);
   expect(await next("Która karta jest w środku?")).toEqual([]);
   expect(await next("Nowy komputer do biura do 9000 zł")).toEqual([{ kind: "pcBuilds", name: expect.stringMatching(/9000 zł/) }]);
-  const short = await say("Budżet 2000 zł", built.data, undefined, "k1");
-  expect([short.artifacts, (await say("dobrze, 20000 zł", short.data, undefined, "k1")).artifacts]).toMatchObject([[{ key: "k1" }], [{ key: "k1" }]]);
 });
 
 test("a budget that is too small shows the cheapest build, and a higher amount completes the description", async () => {
@@ -107,4 +105,28 @@ test("the description of the agent draws a whole graph", async () => {
   expect(graph.edges.every((e) => ids.has(e.from) && ids.has(e.to))).toBe(true);
   expect(example.steps.length).toBeGreaterThan(5);
   expect(model.ready).toBe(true);
+});
+
+test("a change to a budget that is too small leaves the builds and the choice as they are", async () => {
+  const { data } = await say("Komputer do gier w 1440p do 20000 zł");
+  const picked = await say("Biorę Cichy i z zapasem", data);
+  const short = await say("Budżet 2000 zł", picked.data, undefined, "k1");
+  expect([short.data, short.artifacts]).toEqual([undefined as never, []]);
+  expect(short.text).toContain("Twoje zestawy zostają bez zmian");
+  const higher = await say("dobrze, 15000 zł", picked.data, undefined, "k1");
+  expect(higher.data.chosen).toBe("Cichy i z zapasem");
+  expect(higher.data.proposals![0]).toEqual(data.proposals![0]!);
+});
+
+test("the beginning of a long description counts too", async () => {
+  const long = await say(`Komputer do biura do 9000 zł. ${"Ma stać pod biurkiem. ".repeat(150)}`);
+  expect(long.data.needs).toMatchObject({ use: "office", budget: 9000 });
+  const first = await say(`Komputer do biura. ${"Ma stać pod biurkiem. ".repeat(175)}`);
+  expect((await say("do 9000 zł", first.data)).data.needs).toMatchObject({ use: "office", budget: 9000 });
+});
+
+test("a card with longer texts than the app writes is refused", async () => {
+  const { data } = await say("Komputer do gier do 20000 zł");
+  const [one, ...rest] = data.proposals!;
+  expect((await say("Ciszej", { ...data, proposals: [{ ...one!, reasons: { cpu: "a".repeat(10_000) } }, ...rest] })).status).toBe(400);
 });

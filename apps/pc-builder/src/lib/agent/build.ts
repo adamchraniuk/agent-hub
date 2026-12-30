@@ -82,6 +82,9 @@ const CLAIM = /(?:mie[sś]ci|mieszcz)(?!\S* si[eę] w bud[zż]e)|kompatybiln|zgo
 const ENGLISH_CLAIM = /\bfit(?:s|ted|ting)?\b(?! for\b| (?:(?:with)?in(?:to)? )?(?:the |your |a )?(?:budget|needs|purpose))|compatib|\bworks? with\b(?! (?:the |your |a )?(?:budget|needs|purpose))|\bmatch(?:es)? the\b(?! (?:budget|needs|purpose))|\bplugs?\b|\bconnectors?\b|\benough (?:watts|clearance)\b|\d\s*(?:zl|pln|zlotys?)\b|\bpln\s*\d/i;
 export const withoutClaims = (text: string) => text.split(/(?<=[.!?])\s+/).filter((s) => !CLAIM.test(s) && !ENGLISH_CLAIM.test(s)).join(" ");
 
+export const MAX_REASON = 300;
+export const MAX_SUMMARY = 800;
+
 const describeNeeds = (n: Needs) => `<needs>
 Purpose: ${n.use}${n.resolution ? `, monitor ${n.resolution}` : ""}
 Budget: ${n.budget === null ? "not given, so choose sensible value for money" : `${n.budget} zł`}
@@ -104,6 +107,8 @@ export interface BuildInput {
   note?: Note;
 }
 
+const nothingFits = () => new NothingFits(say("W katalogu nie ma części, które razem spełniają te wymagania. Zmień wymagania, np. rozmiar, ilość pamięci albo wielkość dysku.", "The catalogue has no parts that meet these requirements together. Change the requirements, for example the size, the memory or the disk."));
+
 /** Null when some build fits the budget, or when the fixed parts clash and the budget cannot be judged. */
 export function shortage(catalog: Part[], fixed: Fixed, needs: Needs, skill: Skill): Shortage | null {
   // Without the price of a part that the user chose, no budget can be judged.
@@ -111,7 +116,7 @@ export function shortage(catalog: Part[], fixed: Fixed, needs: Needs, skill: Ski
   const cheapest = cheapestBuild(catalog, fixed, needs, skill.minimums);
   if (!cheapest) {
     const clash = broken(checkBuild(catalog, fixedBuild(fixed), needs, skill.minimums)).some((r) => !LATER.has(r.id));
-    if (!clash && !Object.values(fixed).includes(null)) throw new NothingFits(say("W katalogu nie ma części, które razem spełniają te wymagania. Zmień wymagania, np. rozmiar, ilość pamięci albo wielkość dysku.", "The catalogue has no parts that meet these requirements together. Change the requirements, for example the size, the memory or the disk."));
+    if (!clash && !Object.values(fixed).includes(null)) throw nothingFits();
     return null;
   }
   return needs.budget !== null && cheapest.price > needs.budget ? { ...cheapest, missing: Math.round((cheapest.price - needs.budget) * 100) / 100 } : null;
@@ -123,6 +128,8 @@ export async function proposeBuild(call: ModelCall, input: BuildInput): Promise<
   const free = KINDS.filter((k) => !(k in fixed));
   const start = fixedBuild(fixed);
   const parts = candidates(catalog, fixed, needs, skill);
+  // A cooler or a card may be left out, and any other kind without a candidate leaves the build incomplete whatever the model says.
+  if (free.some((k) => k !== "gpu" && k !== "cooler" && !parts.some((p) => p.kind === k))) throw nothingFits();
   const schema = answerSchema(parts, free);
   note({ title: say("Kod wybiera kandydatów", "Code picks the candidates"), detail: say(`Model dostaje ${parts.length} z ${catalog.length} części. Reszta odpada, bo sama łamie regułę, nie ma ceny albo jej rodzaj jest już ustalony.`, `The model gets ${parts.length} of ${catalog.length} parts. The rest drop out because they break a rule by themselves, have no price, or their kind is already decided.`), path: ["propose", "candidates", "catalog", "candidates", "propose"], ms: null });
   const spent = cost(catalog, start) ?? 0;
@@ -167,8 +174,8 @@ Variant: ${inLanguage(language, () => buildName(variant.name))}. ${variant.prior
     const wrong = broken(results).filter((r) => r.id === "budget" || r.id === "complete" || !r.kinds.length || r.kinds.some((k) => !(k in fixed)));
     const count = (status: Result["status"]) => results.filter((r) => r.status === status).length;
     note({ title: say("Kod sprawdza zestaw", "Code checks the build"), detail: `${say(`Spełnione: ${count("pass")}, do sprawdzenia: ${count("verify")}, złamane: ${count("fail")}.`, `Met: ${count("pass")}, to check: ${count("verify")}, broken: ${count("fail")}.`)}${wrong.length ? ` ${say("Do modelu wraca", "Goes back to the model")}: ${wrong.map((r) => r.title.toLowerCase()).join(", ")}.` : ""}`, path: ["propose", "rules", "propose"], ms: null });
-    const reasons = Object.fromEntries(free.flatMap((k) => (build[k] && withoutClaims(String(answer.reasons[k] ?? "")) ? [[k, withoutClaims(String(answer.reasons[k])).slice(0, 300)]] : [])));
-    const proposal: Proposal = { name: variant.name, build, reasons, summary: withoutClaims(answer.summary).slice(0, 800), corrections: attempt };
+    const reasons = Object.fromEntries(free.flatMap((k) => (build[k] && withoutClaims(String(answer.reasons[k] ?? "")) ? [[k, withoutClaims(String(answer.reasons[k])).slice(0, MAX_REASON)]] : [])));
+    const proposal: Proposal = { name: variant.name, build, reasons, summary: withoutClaims(answer.summary).slice(0, MAX_SUMMARY), corrections: attempt };
     const cut = [answer.summary, ...Object.values(answer.reasons).map(String)].filter((t) => withoutClaims(t) !== t).length;
     note({ title: say("Kod czyści uzasadnienia", "Code cleans the reasons"), detail: cut ? say(`Usunięto zdania o cenach lub dopasowaniu, bo o tym decyduje kod. Liczba tekstów: ${cut}.`, `Sentences about prices or fit were removed, because code decides about those. Number of texts: ${cut}.`) : say("Nie było zdań do usunięcia.", "There were no sentences to remove."), path: ["propose", "claims", "propose"], ms: null });
     if (!best || wrong.length < best.score) best = { proposal, score: wrong.length };

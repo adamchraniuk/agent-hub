@@ -39,8 +39,8 @@ const who = ({ taxId, name }: Party) => taxId || name;
 
 function duplicates(invoices: Checked[]): Finding[] {
   const same = (one: Checked) => JSON.stringify([one.companyId, one.direction, who(one.seller), one.number.replace(/\s/g, "").toUpperCase()]);
-  return grouped(invoices, same).flatMap((group) => {
-    if (new Set(group.map(({ source }) => source)).size < 2) return [];
+  return grouped(invoices.filter(({ seller, number }) => number && who(seller)), same).flatMap((group) => {
+    if (group.length < 2) return [];
     const copies = group
       .map(({ id, source, issuedOn, gross, currency, state }) => ({ invoiceId: id, source, issuedOn, gross, currency, state }))
       .sort((a, b) => (a.source + a.invoiceId < b.source + b.invoiceId ? -1 : 1));
