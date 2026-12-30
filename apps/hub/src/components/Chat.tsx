@@ -14,6 +14,7 @@ import { AddFiles, pasteFiles, PickedFiles } from "./FilesField";
 import { mayLeave } from "./leaving";
 import { InvoicesFrame, type MadeInWindow } from "./InvoicesFrame";
 import { PcCard } from "./PcCard";
+import { PcCompare } from "./PcCompare";
 import { PlotFrame } from "./PlotFrame";
 import { PlotLine } from "./PlotLine";
 import { Text } from "./Text";
@@ -24,7 +25,7 @@ import { useWho } from "./Who";
 import { useTalk } from "./useTalk";
 import { isUnsaved } from "ui/browser";
 import type { SalesMessage, SalesPart } from "@/lib/agents/vendor/northdesk/salesChat";
-import { AGENT_IDS, orderSent, agentNames, type AgentId, type ArtifactSaved, linkTo, type HubMessage, type InvoicesView, type MapData, type RunRecord, type TaskView } from "@/lib/contract";
+import { AGENT_IDS, orderSent, agentNames, type AgentId, type ArtifactSaved, linkTo, type HubMessage, type InvoicesView, type MapData, type PcBuildsData, type RunRecord, type TaskView } from "@/lib/contract";
 import { limitsOf } from "@/lib/files";
 import { filesOf, textOf, threadOf } from "@/lib/stream/thread";
 
@@ -40,7 +41,7 @@ const waits = (message: HubMessage) => message.parts.some((p) => "state" in p &&
 const latest = (messages: HubMessage[]) => new Set(messages.slice(messages.findLastIndex((m) => m.role === "user") + 1).map((m) => m.id));
 
 /** What the window shows. `key` makes it anew for a plot, and for Invoices shows the view again. */
-type Shown = { key: string } & ({ plot: { id: string | null; map?: MapData } } | { view: InvoicesView; title: string });
+type Shown = { key: string } & ({ plot: { id: string | null; map?: MapData } } | { view: InvoicesView; title: string } | { builds: PcBuildsData });
 
 interface Props {
   id: string;
@@ -88,17 +89,22 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
     const key = `${m.id}${i}`;
     if (p.type === "data-parcel") return [{ key: p.data.parcelId, plot: { id: p.data.parcelId } }];
     if (p.type === "data-map") return [{ key, plot: { id: null, map: p.data } }];
+    if (p.type === "data-pcBuilds") return p.data.cards?.length ? [{ key, builds: p.data }] : [];
     return isInvoicesPart(p) ? [{ key, view: p.data.view, title: invoicesCardOf(p).titleOf(p.data) }] : [];
   }));
-  const cards = forWindow.length;
-  const newest = forWindow.at(-1);
+  /** Builds are asked about only in their own window, so in another one they do not take its place. */
+  const followable = forWindow.filter((one) => "builds" in one === (!!shown && "builds" in shown));
+  const cards = followable.length;
+  const newest = followable.at(-1);
+  const lastBuilds = forWindow.findLast((one) => "builds" in one);
   const lastPlot = forWindow.findLast((one) => "plot" in one);
   const plot = shown && "plot" in shown ? shown : null;
   const invoices = shown && "view" in shown ? shown : null;
+  const builds = shown && "builds" in shown ? shown : null;
   /** The agent changes the last plot of the conversation, and the window may show an earlier one. */
   const plotIsCurrent = plot?.key === lastPlot?.key;
   /** Another plot or another agent has a frame of its own, and the one that is there goes away. */
-  const takesFrame = (next: Shown) => !!shown && ("plot" in shown !== "plot" in next || ("plot" in next && next.key !== shown.key));
+  const takesFrame = (next: Shown) => !!shown && !("builds" in shown) && ("builds" in next || "plot" in shown !== "plot" in next || ("plot" in next && next.key !== shown.key));
   const show = (next: Shown) => {
     if (takesFrame(next) && !mayLeave(say)) return;
     followed.current = null;
@@ -143,6 +149,8 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
   useEffect(() => { if (messages.length) onChanged(); }, [running, messages.length]);
   useEffect(() => { if (!running) setStopping(new Set()); }, [running]);
 
+  const pcWork = work("pc-builder");
+  const choose = (name: string) => setVariants((v) => ({ ...v, pc: { card: pcCard!, name } }));
   const invoicesWork = work("invoices");
   const files = useFiles(place !== "full" || !!invoices);
   const act = async (work: () => Promise<unknown>) => {
@@ -225,7 +233,7 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
     const repeatable = open && !orderSent(message);
     if (p.type === "text") return p.text.trim() ? <div key={i} className="bubble"><Text text={p.text} /></div> : null;
     if (p.type === "data-problem") return <p key={i} className="problem">{p.data.text}{repeatable && message.metadata && <> <button type="button" className="txt" onClick={() => void again(message.metadata!.runId)}>{say("Spróbuj ponownie", "Try again")}</button></>}</p>;
-    if (p.type === "data-pcBuilds") return <PcCard key={i} data={p.data} chosen={pcVariant} active={message.id === pcMessage?.id} onChoose={(name) => setVariants((v) => ({ ...v, pc: { card: pcCard!, name } }))} />;
+    if (p.type === "data-pcBuilds") return <PcCard key={i} data={p.data} chosen={pcVariant} onChoose={message.id === pcMessage?.id ? choose : undefined} onOpen={() => show({ key: `${message.id}${i}`, builds: p.data })} />;
     if (isInvoicesPart(p)) {
       const key = `${message.id}${i}`;
       const { Card, titleOf } = invoicesCardOf(p);
@@ -314,6 +322,13 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
           field={say("Co zmienić", "What to change")} example={say("Napisz, co zmienić, np. więcej kwiatów przy tarasie", "Write what to change, e.g. more flowers by the terrace")} note={parcelWork.note} onAsk={(text) => ask(text, "parcel", undefined, true)}
           instead={!plotIsCurrent && lastPlot && <p>{say("Rozmowa dotyczy już innej działki.", "The conversation is about another plot now.")} <button type="button" onClick={() => show(lastPlot)}>{say("Pokaż ją", "Show it")}</button></p>}>
           <PlotFrame key={plot.key} agent={parcelAgent} id={plot.plot.id} map={plot.plot.map} version={parcelWork.version} busy={parcelBusy} onVariant={(at) => setVariants((v) => (v.parcel?.key === plot.key && v.parcel.at === at ? v : { ...v, parcel: { key: plot.key, at } }))} onPick={setPicked} onEscape={close} />
+        </ArtifactWindow>
+      )}
+      {builds && (
+        <ArtifactWindow key="window" {...inWindow} name={say("Okno zestawów", "Builds window")} title={say(`Komputer: ${builds.builds.summary ?? ""}`, `Computer: ${builds.builds.summary ?? ""}`)}
+          field={say("Co zmienić", "What to change")} example={say("Napisz, co zmienić, np. mniejsza obudowa albo tańsza karta", "Write what to change, e.g. a smaller case or a cheaper card")} note={pcWork.note} onAsk={(text) => ask(text, "pc-builder", undefined, true)}
+          instead={lastBuilds && builds.key !== lastBuilds.key && <p>{say("W rozmowie są już nowsze zestawy.", "The conversation has newer builds now.")} <button type="button" onClick={() => show(lastBuilds)}>{say("Pokaż je", "Show them")}</button></p>}>
+          <div className="pane"><PcCompare data={builds.builds} chosen={pcVariant} onChoose={pcMessage && builds.key.startsWith(pcMessage.id) ? choose : undefined} /></div>
         </ArtifactWindow>
       )}
       {invoices && (

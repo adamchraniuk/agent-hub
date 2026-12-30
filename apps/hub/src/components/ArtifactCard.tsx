@@ -2,11 +2,12 @@ import type { ArtifactKind, HubData } from "@/lib/contract";
 import { CompanyMessageCard } from "./CompanyMessageCard";
 import { MonthReportCard } from "./MonthReportCard";
 import { PcCard } from "./PcCard";
+import { PcCompare } from "./PcCompare";
 import { PlotLine } from "./PlotLine";
 import { TextCard } from "./TextCard";
 
 const CARDS: { [K in ArtifactKind]: (content: HubData[K], onOpen: () => void) => React.ReactNode } = {
-  pcBuilds: (content) => <PcCard data={content} active={false} onChoose={() => {}} />,
+  pcBuilds: (content) => (content.cards?.length ? <PcCompare data={content} /> : <PcCard data={content} />),
   text: (content) => <TextCard data={content} />,
   monthReport: (content) => <MonthReportCard data={content} />,
   companyMessage: (content) => <CompanyMessageCard data={content} />,
