@@ -141,7 +141,7 @@ The check on a real model makes 50 files from made-up data: 20 PDFs with text in
 | photo in a shadow | 2 | 38 of 38 |
 | photo, faint | 2 | 38 of 38 |
 
-The two wrong ones were in one file: "5 l" from the name of a line got into its quantity. The columns are marked in the text since then, and the files with text were not measured again. Twelve files say little about rare mistakes, so `bun run eval --model …` without `--files` reads all 50 and shows each field by kind.
+The two wrong ones were in one file: "5 l" from the name of a line got into its quantity. Since then the columns are marked in the text, and the instructions of the model, which are the same for every kind of file, say what the mark means. **Nothing was measured again after this change.** Twelve files say little about rare mistakes, so `bun run eval --model …` without `--files` reads all 50 and shows each field by kind.
 
 ### What is read from FA(3)
 
