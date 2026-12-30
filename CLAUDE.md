@@ -9,11 +9,11 @@
 
 ### Issue tracker
 
-Specs and tickets are GitHub issues of this repo, which is public: nothing private goes there, also no real plot of the owner. See `docs/agents/issue-tracker.md`.
+Specs and tickets are private files in `../specs/`, outside this public repo. Never put them in the repo or in GitHub issues. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
-The five default labels. See `docs/agents/triage-labels.md`.
+The five default names, written in the `Status:` line. See `docs/agents/triage-labels.md`.
 
 ### Domain docs
 
