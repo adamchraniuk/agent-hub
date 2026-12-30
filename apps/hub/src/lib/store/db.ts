@@ -3,6 +3,7 @@ import { type Database, json, openDatabase, type Queries } from "database";
 import { say } from "language";
 import { orderSent, ACTIVE, type HubMessage, type Review, type RunRecord, type RunStatus } from "../contract";
 import { Conflict, NotFound } from "../respond";
+import { MonitoringStore } from "./monitoring";
 import { SkillStore } from "./skills";
 
 export interface ConversationRow {
@@ -66,9 +67,11 @@ const on = (db: Queries) => ({
 
 export class HubStore {
   readonly skills: SkillStore;
+  readonly monitoring: MonitoringStore;
 
   constructor(private readonly db: Database) {
     this.skills = new SkillStore(db);
+    this.monitoring = new MonitoringStore(db);
   }
 
   /** Changes of one conversation go one after another, also from the pages and the worker at once. Other conversations do not wait. */
@@ -242,7 +245,7 @@ export class HubStore {
   finish(run: RunRecord, message: HubMessage | null): Promise<void> {
     return this.changing(run.conversationId, async (_, does) => {
       if (message) await does.saveMessage(run.conversationId, message);
-      await does.saveRun(run);
+      await does.saveRun({ ...run, endedAt: new Date().toISOString() });
     });
   }
 

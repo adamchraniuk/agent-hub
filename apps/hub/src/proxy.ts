@@ -6,7 +6,7 @@ import { config as hub } from "@/lib/config";
 
 export { fromThisApp as allowed };
 
-const PAGES: [string, Role][] = [["/skills", "user"], ["/runs", "admin"], ["/evals", "admin"], ["/graphs", "admin"], ["/agents", "admin"]];
+const PAGES: [string, Role][] = [["/skills", "user"], ["/runs", "admin"], ["/monitoring", "admin"], ["/evals", "admin"], ["/graphs", "admin"], ["/agents", "admin"]];
 
 /** Leads a visitor to a session, or away from a page that is not for them. The data behind the pages is guarded by each route of the API. */
 async function gate({ nextUrl, headers }: NextRequest): Promise<NextResponse | null> {
