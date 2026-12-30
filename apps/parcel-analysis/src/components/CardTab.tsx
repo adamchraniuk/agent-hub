@@ -22,7 +22,7 @@ export function CardTab({ card, tasks, onRefresh, busy, onTask, onNext }: { card
     <StepView next={<button type="button" className="main" onClick={onNext}>{say("Dalej: plan", "Next: plan")}</button>}>
       <section>
         <h2 className="big" data-testid="area">{num(m.area, 1)} m²</h2>
-        <p>{say("Działka", "Plot")} {card.id}, {say("obręb", "precinct")} {card.region}, {card.commune}</p>
+        <p>{say("Działka", "Plot")} {card.id}, {say("obręb", "precinct")} {[card.region, card.commune].filter(Boolean).join(", ")}</p>
         <dl className="kv">
           {card.registeredArea && <div><dt>{say("Powierzchnia ewidencyjna", "Registered area")}</dt><dd>{num(card.registeredArea, 0)} m²</dd></div>}
           <div><dt>{say("Obwód", "Perimeter")}</dt><dd>{num(m.perimeter)} m</dd></div>

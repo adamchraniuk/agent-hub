@@ -159,4 +159,4 @@ A model reads what a message asks for (`COMMAND_MODEL`). Words sent by buttons a
 
 ## License
 
-Code: [MIT](../../LICENSE). The files in `fixtures/` come from public registers (GUGiK, the planning register and the city of Białystok) and keep the terms of their sources.
+Code: [MIT](../../LICENSE). The files in `fixtures/` come from public registers (GUGiK, the planning register, the gazette of the West Pomeranian province and the plan drawings of the city of Szczecin) and keep the terms of their sources.

@@ -4,7 +4,7 @@ import { panel } from "./garden";
 import { ownState } from "./setup";
 
 /** No other test designs a garden here for this person. */
-const PLOT = "206101_1.0002.506/19";
+const PLOT = "326201_1.4119.16/9";
 const PHOTO = { author: "Jan Testowy", license: "CC BY-SA 4.0", page: "https://commons.wikimedia.org/wiki/File:X.jpg", ofVariety: true };
 
 async function garden(page: Page, change: (elements: Record<string, unknown>[]) => void = () => {}) {
@@ -46,7 +46,7 @@ test.describe(() => {
       if (palette && foundLater) answersWithIt++;
       await route.fulfill({ json: { found, pending: names.filter((n) => /Funkia/.test(n) && !found[n]) } });
     });
-    await page.route("**/api/plant-pictures?name=*", async (route) => (/Je%C5%BC%C3%B3wka/i.test(route.request().url()) ? route.fulfill({ status: 404 }) : route.fulfill({ contentType: "image/jpeg", body: await readFile("fixtures/parcels/206101_1.0002.506-19.jpg") })));
+    await page.route("**/api/plant-pictures?name=*", async (route) => (/Je%C5%BC%C3%B3wka/i.test(route.request().url()) ? route.fulfill({ status: 404 }) : route.fulfill({ contentType: "image/jpeg", body: await readFile("fixtures/parcels/326201_1.4119.16-9.jpg") })));
     await garden(page);
     await plants(page);
     await tile(page, /Funkia/).scrollIntoViewIfNeeded();

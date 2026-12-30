@@ -3,7 +3,7 @@ import { openDatabase } from "database";
 import { designGarden, download, panel } from "./garden";
 import { DATABASE_URL, ownState } from "./setup";
 
-const PLOT = "206101_1.0013.366/46";
+const PLOT = "326201_1.2010.9/36";
 
 async function garden(page: Page) {
   await page.goto(`/?parcel=${encodeURIComponent(PLOT)}`);

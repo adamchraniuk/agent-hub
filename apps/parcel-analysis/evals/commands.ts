@@ -8,7 +8,7 @@ import cases from "./commands.json";
 const spec = process.env.COMMAND_MODEL?.trim() || "claude-code:haiku";
 evalUsage();
 const call = resolveCall(spec, process.env, "command");
-const PLOT = "Plot 206101_1.0002.506/19: 1 226 m², perimeter 155,15 m, narrowest width 22,76 m\nBuildings on the plot: 0\nZone: 1.8MN (local plan)\n";
+const PLOT = "Plot 326201_1.4119.16/9: 1 039 m², perimeter 141,78 m, narrowest width 20,90 m\nBuildings on the plot: 0\nZone: 3MNW (local plan)\n";
 const PLAN = "Plan parameters, NOT confirmed yet:\n- powierzchnia zabudowy, najwyżej %: 30\n- wysokość, najwyżej m: 9\n- powierzchnia biologicznie czynna, co najmniej %: 50\n";
 const LAYOUTS = `Layouts:
 1. Duży ogród (open on the screen). Dom stoi blisko drogi, a ogród zostaje jedną częścią.

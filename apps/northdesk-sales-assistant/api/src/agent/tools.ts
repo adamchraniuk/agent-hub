@@ -100,7 +100,7 @@ const delivery = z
   .object({
     recipient: text.describe("Who receives the parcel: a person or a company"),
     street: text.describe("Street and house number, e.g. ul. Lipowa 12/3"),
-    postalCode: z.string().trim().min(1).max(10).describe("Polish postal code, e.g. 15-001"),
+    postalCode: z.string().trim().min(1).max(10).describe("Polish postal code, e.g. 70-001"),
     city: text,
     phone: z.string().trim().min(1).max(40).optional().describe("A phone number for the courier"),
   })

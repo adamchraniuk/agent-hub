@@ -4,8 +4,8 @@ import { download, panel, workOn } from "./garden";
 import { ENGLISH_STATE, framing, HOST, ownState } from "./setup";
 
 test.use({ locale: "en-US", storageState: ENGLISH_STATE });
-const RECT = "206101_1.0013.366/46";
-const NARROW = "206101_1.0002.506/19";
+const RECT = "326201_1.2010.9/36";
+const NARROW = "326201_1.4119.16/9";
 const tab = (page: Page, name: string) => page.getByRole("tab", { name: new RegExp(`^(Done: |Gotowe: )?${name}$`) }).click();
 
 /** Lines with Polish words. What comes from Polish offices is marked as Polish in the page, and names of places are not translated. */
@@ -23,13 +23,13 @@ async function leftover(where: Locator): Promise<string[]> {
     walk(root);
     return out;
   });
-  const names = /Białystok|Białymstoku|Białostoczek Płn\.|Słoboda|Starosielce|Wysoki Stoczek|Bacieczki|Rejestr Urbanistyczny|Język \/ Language/g;
+  const names = /Szczecin|Dąbie \d+|Pogodno \d+|Rejestr Urbanistyczny|Język \/ Language/g;
   return lines.filter((t) => /[ąćęłńóśźż]|\b(?:nie|jest|oraz|brak|dla|taras|dom|miejsc|plan nr|geometria|ewidencja|obwód|maksimum)\b/i.test(t.replace(names, "")));
 }
 
 test("the whole path of a plot is in English, and the choice of the person goes before the browser", async ({ page }) => {
   await page.goto(`/?parcel=${encodeURIComponent(NARROW)}`);
-  await expect(page.getByTestId("area")).toHaveText("1,225.6 m²");
+  await expect(page.getByTestId("area")).toHaveText("1,039.0 m²");
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   const clean = async () => expect(await leftover(page.locator("body"))).toEqual([]);
   await clean();
@@ -38,7 +38,7 @@ test("the whole path of a plot is in English, and the choice of the person goes 
   await clean();
   await tab(page, "Plan");
   await page.getByRole("button", { name: "Read the resolution" }).click();
-  await expect(page.getByLabel("Building coverage, max.")).toHaveValue("40");
+  await expect(page.getByLabel("Building coverage, max.")).toHaveValue("15");
   await clean();
   await page.getByRole("button", { name: "Confirm the parameters" }).click();
   await expect(page.getByRole("tab", { name: "Brief" })).toHaveAttribute("aria-selected", "true");
@@ -75,7 +75,7 @@ test("the whole path of a plot is in English, and the choice of the person goes 
   await page.locator(".top summary").click();
   await page.getByRole("button", { name: "Polski" }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "pl");
-  await expect(page.getByTestId("area")).toHaveText("1225,6 m²");
+  await expect(page.getByTestId("area")).toHaveText("1039,0 m²");
   await expect(page.getByTestId("findings")).toContainText("Anna, projektantka");
   await tab(page, "Projekt");
   await expect(page.getByRole("button", { name: "Więcej zieleni" })).toBeVisible();

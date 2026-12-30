@@ -2,7 +2,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { designGarden, panel } from "./garden";
 import { framing, HOST, ownState } from "./setup";
 
-const PLOT = "206101_1.0013.366/46";
+const PLOT = "326201_1.2010.9/36";
 const failed = (page: Page) => page.getByTestId("rules-state");
 const field = (page: Page, name: string) => page.getByTestId("inspector").getByLabel(name);
 const number = async (input: Locator) => Number(await input.inputValue());

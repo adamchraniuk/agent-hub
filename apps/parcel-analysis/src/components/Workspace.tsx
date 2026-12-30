@@ -108,7 +108,7 @@ export function Workspace({ hub }: { hub: string }) {
   return (
     <main className={frame}>
       {host.busy && <p className="working" role="status">{say("Agent pracuje nad tą działką w czacie. Edycja wróci, gdy skończy.", "The agent is working on this plot in the chat. You can edit again when it finishes.")}</p>}
-      {!host.framed && <TopBar app={app} title={`${say("Działka", "Plot")} ${card.id}`}>{card.region}, {card.commune}, {num(card.measurements.area, 0)} m²</TopBar>}
+      {!host.framed && <TopBar app={app} title={`${say("Działka", "Plot")} ${card.id}`}>{[card.region, card.commune, `${num(card.measurements.area, 0)} m²`].filter(Boolean).join(", ")}</TopBar>}
       <Steps step={step} onStep={go} onOther={host.framed ? undefined : () => setMap(true)}
         done={{ card: true, plan: Boolean(project.zoning?.confirmed), brief: project.variants.length > 0, design: project.variants.length > 0, decision: project.decision !== null }} />
       {problem}

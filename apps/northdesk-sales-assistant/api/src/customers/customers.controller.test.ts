@@ -18,11 +18,11 @@ test("the list names every company in Polish order, without contact details", as
 test("the search reads company and city together, without case or Polish letters", async () => {
   const deps = createDeps();
   const { id: _, ...draft } = ACCOUNT;
-  const added = await deps.customers.add({ ...draft, company: "Żółta Łódka", city: "Białystok" });
+  const added = await deps.customers.add({ ...draft, company: "Żółta Łódka", city: "Świnoujście" });
   const { send } = await openApp(new Map([[BACKOFFICE, deps]]));
   const ids = async (q: string) => (await send<CustomerRef[]>("GET", `customers?q=${encodeURIComponent(q)}`)).body.map((item) => item.id);
   expect(await ids("zolta")).toEqual([added.id]);
-  expect(await ids("BIALYSTOK łódka")).toEqual([added.id]);
+  expect(await ids("SWINOUJSCIE łódka")).toEqual([added.id]);
   expect(await ids("łódka Gdynia")).toEqual([]);
   expect(await ids(ACCOUNT.contact.email)).toEqual([]);
   expect(await ids("  ")).toHaveLength((await deps.customers.list()).length);
@@ -37,7 +37,7 @@ test("one account comes with its own orders and chat requests, newest first", as
         customer: { id: customer.id, company: customer.company, city: customer.city },
         contact: { name: "Anna Zielny", email: "anna@example.com" },
         verification: "registered_email",
-        delivery: { recipient: "Anna Zielny", street: "ul. Lipowa 1", postalCode: "15-001", city: "Białystok" },
+        delivery: { recipient: "Anna Zielny", street: "ul. Lipowa 1", postalCode: "70-001", city: "Szczecin" },
         lines: [],
         total: 0,
         totalGross: 0,

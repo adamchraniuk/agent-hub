@@ -10,7 +10,7 @@ import { loadProject } from "./service";
 import { emptyStore } from "@/testing/store";
 import { openParcelDatabase, type ProjectStore, projectStore } from "./store";
 
-const RECT = "206101_1.0013.366/46";
+const RECT = "326201_1.2010.9/36";
 const holder = globalThis as Record<string, unknown>;
 const people: Record<string, Record<string, string>> = { nobody: {} };
 let login: TestAuth;
@@ -111,7 +111,7 @@ test("only the hub may show the app in a frame, at the address set when the app 
   }
 });
 
-const OTHER = "206101_1.0002.506/19";
+const OTHER = "326201_1.4119.16/9";
 const saying = (reason: string) => () => ({ ...emptyProject(RECT, null), skillReason: reason });
 const reasonOf = async (store: ProjectStore, owner: string, id = RECT) => (await store.get(owner, id))?.skillReason;
 const OLA = { id: "ola", role: "user" as const, guests: ["g"] };

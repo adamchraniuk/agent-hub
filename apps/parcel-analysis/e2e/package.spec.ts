@@ -4,12 +4,12 @@ import { strFromU8, unzipSync } from "fflate";
 import { designGarden, showAsPhoto, workOn } from "./garden";
 import { framing, GUEST_STATE, HOST, ownState } from "./setup";
 
-const PLOT = "206101_1.0013.366/46";
+const PLOT = "326201_1.2010.9/36";
 const OUT = "test-results/package";
 
 /** Every second plant has a photo, and the first of them shows another variety. */
 async function photos(page: Page) {
-  const image = await readFile("fixtures/parcels/206101_1.0002.506-19.jpg");
+  const image = await readFile("fixtures/parcels/326201_1.4119.16-9.jpg");
   await page.route("**/api/plant-pictures", (route) => {
     const { names } = route.request().postDataJSON() as { names: string[] };
     const found = Object.fromEntries(names.filter((_, i) => i % 2 === 0).map((name, i) => [name, { author: `Jan Testowy ${i + 1}`, license: "CC BY-SA 4.0", page: "https://commons.wikimedia.org/wiki/File:X.jpg", ofVariety: i > 0 }]));
@@ -59,7 +59,7 @@ test.describe("a guest in the frame of the hub, in English", () => {
     const text = strFromU8(files["prompt.txt"]!);
     expect(text).toContain("Tile 1: photo by Jan Testowy 1, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:X.jpg, shows the species and not the variety");
     expect(text).toContain("Tile 2: drawing");
-    for (const secret of [PLOT, "366", "Białystok", "Guest"]) expect(text).not.toContain(secret);
+    for (const secret of [PLOT, "9/36", "Szczecin", "Pogodno", "Guest"]) expect(text).not.toContain(secret);
     await mkdir(OUT, { recursive: true });
     for (const [file, bytes] of Object.entries(files)) await writeFile(`${OUT}/en-${file}`, bytes);
     await page.screenshot({ path: "test-results/package-en-frame.png" });

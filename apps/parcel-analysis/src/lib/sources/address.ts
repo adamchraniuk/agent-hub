@@ -20,7 +20,7 @@ interface Row {
   accuracy?: string; city_accuracy?: string; street_accuracy?: string;
 }
 
-/** Asks the national register of addresses. Polish letters matter: "Bialystok" is not found. */
+/** Asks the national register of addresses. Polish letters matter: a name typed without them is not found. */
 export async function findAddress(address: string): Promise<AddressMatch[]> {
   const data = JSON.parse(await fetchText(withQuery(UUG, { request: "GetAddress", address }))) as { type?: string; results?: Record<string, Row> | null };
   const kind = data.type === "address" || data.type === "street" ? data.type : "city";
