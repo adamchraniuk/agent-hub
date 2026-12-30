@@ -28,6 +28,7 @@ export const findingName = (say: Say): Record<FindingKind, string> => ({
   missing: say("Brak faktury", "Missing invoice"),
   unpaid: say("Po terminie", "Overdue"),
 });
+export const numberName = (say: Say, { number }: { number: string }) => number || say("bez numeru", "no number");
 export const unsureName = (say: Say): Record<Unsure, string> => ({
   number: say("numer", "number"),
   issuedOn: say("data wystawienia", "date of issue"),

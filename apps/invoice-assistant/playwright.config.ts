@@ -23,7 +23,7 @@ export default defineConfig({
     gracefulShutdown: { signal: "SIGTERM", timeout: 8000 },
     reuseExistingServer: false,
   }, {
-    command: "bun --no-env-file src/main.ts",
+    command: "bun --no-env-file src/testing/server.ts",
     cwd: "api",
     port: 3071,
     env,

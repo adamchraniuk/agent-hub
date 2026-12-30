@@ -2,10 +2,10 @@ import { useLanguage, useSay } from "language/react";
 import { type ReactNode, useState } from "react";
 import { type Company, type Direction, type InvoiceList, type InvoiceSummary, STOPS_APPROVAL } from "../../../shared/types";
 import { DecideButtons } from "./DecideButtons";
-import { directionName, findingName, formats, outOfScopeName, sourceName, stateName } from "./words";
+import { directionName, findingName, formats, numberName, outOfScopeName, sourceName, stateName } from "./words";
 
 const DIRECTIONS: Direction[] = ["sales", "cost"];
-const isClean = ({ state, attention, outOfScope }: InvoiceSummary) => state === "to_check" && !outOfScope.length && !attention.some((kind) => STOPS_APPROVAL.includes(kind));
+const isClean = ({ state, attention, outOfScope, unsure }: InvoiceSummary) => state === "to_check" && !unsure.length && !outOfScope.length && !attention.some((kind) => STOPS_APPROVAL.includes(kind));
 
 interface Props extends InvoiceList {
   companies: Company[];
@@ -55,13 +55,15 @@ export function List({ invoices, sums, companies, waiting, opened, csv, onOpen, 
       {invoices.length === 0 && <p className="empty">{say("Żadna faktura nie pasuje do tych filtrów.", "No invoice fits these filters.")}</p>}
       <ul className="rows" aria-label={say("Faktury", "Invoices")}>
         {invoices.map((one) => (
-          <li key={one.id} className={one.attention.length ? "marked" : undefined}>
-            {one.state === "to_check" ? <input type="checkbox" aria-label={`${say("Zaznacz", "Mark")} ${one.number}, ${sourceName(say)[one.source]}`} checked={marked.has(one.id)} onChange={({ target }) => mark(one.id, target.checked)} /> : <span className="no-box" />}
+          <li key={one.id} className={one.attention.length || one.unsure.length ? "marked" : undefined}>
+            {one.state === "to_check" ? <input type="checkbox" aria-label={`${say("Zaznacz", "Mark")} ${numberName(say, one)}, ${sourceName(say)[one.source]}`} checked={marked.has(one.id)} onChange={({ target }) => mark(one.id, target.checked)} /> : <span className="no-box" />}
             <button type="button" id={`invoice-${one.id}`} className={`row ${one.direction}`} aria-current={one.id === opened || undefined} onClick={() => onOpen(one.id)}>
               <span className="who">
-                <b lang="pl">{one.partner}</b><small>{one.number}</small>
-                {(one.attention.length > 0 || one.outOfScope.length > 0) && (
+                <b lang="pl">{one.partner}</b><small>{numberName(say, one)}</small>
+                {(one.byModel || one.attention.length > 0 || one.outOfScope.length > 0) && (
                   <span className="flags">
+                    {one.byModel && <span className="flag model">{one.corrected ? say("Model, poprawiona", "Model, corrected") : say("Odczytał model", "Read by a model")}</span>}
+                    {one.unsure.length > 0 && <span className="flag attention">{say("Do uzupełnienia", "To fill in")}</span>}
                     {one.attention.map((kind) => <span key={kind} className="flag attention">{findingName(say)[kind]}</span>)}
                     {one.outOfScope.length > 0 && <span className="flag outside">{say("Poza zakresem", "Out of scope")}: {one.outOfScope.map((why) => outOfScopeName(say)[why]).join(", ")}</span>}
                   </span>
@@ -71,7 +73,7 @@ export function List({ invoices, sums, companies, waiting, opened, csv, onOpen, 
               <span className="when">{format.day(one.issuedOn)}</span>
               <span className="source">{sourceName(say)[one.source]}</span>
               <span className="state"><span className={`flag ${one.state}`}>{stateName(say)[one.state]}</span></span>
-              <span className="amount"><b>{format.money(one.gross, one.currency)}</b><small>{directionName(say)[one.direction]}</small></span>
+              <span className="amount"><b>{one.unsure.includes("gross") ? "?" : format.money(one.gross, one.currency)}</b><small>{directionName(say)[one.direction]}</small></span>
             </button>
           </li>
         ))}

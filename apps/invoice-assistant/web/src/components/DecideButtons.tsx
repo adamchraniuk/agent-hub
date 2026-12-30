@@ -3,6 +3,7 @@ import { useId, useRef, useState } from "react";
 import type { Decided } from "../../../shared/types";
 import { send } from "./api";
 import { useAction } from "./useAction";
+import { numberName } from "./words";
 
 type State = "approved" | "rejected";
 
@@ -17,10 +18,11 @@ export function DecideButtons({ ids, stopped = false, onDecided }: { ids: string
   const decide = (state: State) => run(async () => {
     const { changed, skipped } = await send<Decided>("invoices/decide", { ids, state });
     dialog.current?.close();
-    const numbers = (why: Decided["skipped"][number]["why"]) => skipped.filter((one) => one.why === why).map(({ number }) => number).join(", ");
+    const numbers = (why: Decided["skipped"][number]["why"]) => skipped.filter((one) => one.why === why).map((one) => numberName(say, one)).join(", ");
     onDecided([
       `${state === "approved" ? say("Zatwierdzone faktury", "Invoices approved") : say("Odrzucone faktury", "Invoices rejected")}: ${changed.length}.`,
       numbers("findings") && `${say("Pominięte, bo mają otwarte uwagi", "Left out, because they have open findings")}: ${numbers("findings")}.`,
+      numbers("unsure") && `${say("Pominięte, bo model nie odczytał wszystkiego", "Left out, because the model did not read everything")}: ${numbers("unsure")}.`,
       numbers("decided") && `${say("Pominięte, bo decyzja już zapadła", "Left out, because they were decided before")}: ${numbers("decided")}.`,
     ].filter(Boolean).join(" "));
   });

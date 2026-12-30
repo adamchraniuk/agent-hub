@@ -1,0 +1,101 @@
+import { readFileSync } from "node:fs";
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import { framing, READING, READING_GUEST } from "./setup.ts";
+
+const errors: string[] = [];
+test.beforeEach(({ page }) => {
+  errors.length = 0;
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => message.type() === "error" && !/Failed to load resource/.test(message.text()) && errors.push(message.text()));
+});
+test.afterEach(() => expect(errors).toEqual([]));
+
+type Where = Pick<Page, "getByRole" | "getByTestId">;
+const SAMPLES = ["cost-bakery.pdf", "cost-bakery.jpg"].map((name) => new URL(`../samples/${name}`, import.meta.url).pathname);
+const viewOf = (where: Where) => where.getByRole("region", { name: "Faktura", exact: true });
+const history = (where: Where) => where.getByRole("list", { name: "Historia importów" }).getByRole("listitem");
+const formOf = (where: Where) => viewOf(where).getByRole("form", { name: "Poprawianie wartości" });
+const shoot = (page: Page, name: string) => page.screenshot({ path: `test-results/${name}.png` });
+const pageIsShown = (view: Locator) => expect.poll(() => view.getByRole("img", { name: "Strona 1" }).evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(1000);
+
+test.describe(() => {
+  test.use({ storageState: READING });
+  test("a person adds a PDF and a picture, compares them with the original, corrects them and approves", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Importuj" }).click();
+    await page.getByTestId("files").setInputFiles(SAMPLES);
+    await expect(history(page).getByText("Dodana", { exact: true })).toHaveCount(2);
+    await shoot(page, "import-pictures");
+
+    await history(page).getByRole("button", { name: "SK/12/2026/7" }).click();
+    const view = viewOf(page);
+    await expect(view.getByText("Odczytał model", { exact: true })).toBeVisible();
+    await expect(view.getByText("Kwoty się nie zgadzają")).toBeVisible();
+    await expect(view.getByRole("button", { name: "Zatwierdź" })).toBeDisabled();
+    await pageIsShown(view);
+    await shoot(page, "model-read");
+    const download = page.waitForEvent("download");
+    await view.getByRole("link", { name: "cost-bakery.pdf" }).click();
+    expect(readFileSync((await (await download).path())!).equals(readFileSync(SAMPLES[0]!))).toBe(true);
+
+    await view.getByRole("button", { name: "Popraw wartości" }).click();
+    const total = formOf(page).getByRole("group", { name: "Razem" });
+    await expect(total.getByLabel("VAT")).toHaveValue("480,00");
+    await total.getByLabel("VAT").fill("460 zł");
+    await formOf(page).getByRole("button", { name: "Zapisz wartości" }).click();
+    await expect(formOf(page)).toBeVisible();
+    await total.getByLabel("VAT").fill("460");
+    await shoot(page, "model-correct");
+    await formOf(page).getByRole("button", { name: "Zapisz wartości" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Wartości zapisane" })).toBeVisible();
+    await expect(view.getByText("Odczytał model, poprawił człowiek")).toBeVisible();
+    await expect(view.getByTestId("total")).toHaveText("Razem2000,00 zł460,00 zł2460,00 zł");
+    await expect(view.getByText("Kwoty się nie zgadzają")).toHaveCount(0);
+    await view.getByRole("button", { name: "Zatwierdź" }).click();
+    await expect(view.getByText("Zatwierdzona", { exact: true })).toBeVisible();
+    await expect(view.getByRole("button", { name: "Popraw wartości" })).toHaveCount(0);
+    await shoot(page, "model-approved");
+  });
+});
+
+test.describe(() => {
+  test.use({ storageState: READING_GUEST });
+  test("in a narrow frame of the hub a guest fills in what the model did not read, and a file without a model waits", async ({ page, baseURL }) => {
+    await page.goto(framing(`${baseURL}/?embed=1`, 380));
+    const screen = page.frameLocator("iframe");
+    await screen.getByRole("button", { name: "Importuj" }).click();
+    const waiting = Buffer.from(readFileSync(new URL("limit.pdf", import.meta.url)));
+    await screen.getByTestId("files").setInputFiles([{ name: "czeka.pdf", mimeType: "application/pdf", buffer: waiting }]);
+    const held = history(screen).filter({ hasText: "czeka.pdf" });
+    await expect(held).toContainText("Czeka na model");
+    await expect(held).toContainText("Model teraz nie odpowiada");
+    await held.getByRole("button", { name: "Spróbuj ponownie" }).click();
+    await expect(held).toContainText("Czeka na model");
+    await expect(held).toContainText("Model teraz nie odpowiada");
+    await shoot(page, "frame-380-held");
+
+    await screen.getByTestId("files").setInputFiles(SAMPLES[1]!);
+    await history(screen).getByRole("button", { name: "bez numeru" }).click();
+    const view = viewOf(screen);
+    await expect(view.getByText(/Do uzupełnienia lub sprawdzenia: .*numer.*brutto/)).toBeVisible();
+    await expect(view.getByRole("button", { name: "Zatwierdź" })).toBeDisabled();
+    await pageIsShown(view);
+    await shoot(page, "frame-380-read");
+
+    await view.getByRole("button", { name: "Popraw wartości" }).click();
+    const form = formOf(screen);
+    await expect(form.getByLabel("Numer nie odczytano")).toBeFocused();
+    const [field, original] = await Promise.all([form.getByLabel("Numer nie odczytano").boundingBox(), view.getByRole("region", { name: "Oryginał" }).boundingBox()]);
+    expect(field!.y).toBeGreaterThanOrEqual(original!.y + original!.height);
+    await shoot(page, "frame-380-correct");
+    await form.getByLabel("Numer nie odczytano").fill("SK/12/2026/8");
+    await form.getByRole("group", { name: "Razem" }).getByLabel("Brutto").fill("2 460,00");
+    await form.getByRole("group", { name: "Pozycja 1" }).getByLabel("Ilość").fill("40");
+    await shoot(page, "frame-380-lines");
+    await form.getByRole("button", { name: "Zapisz wartości" }).click();
+    await expect(view.getByRole("heading", { name: "SK/12/2026/8" })).toBeFocused();
+    await expect(view.getByRole("button", { name: "Zatwierdź" })).toBeEnabled();
+    expect(await screen.locator("body").evaluate((body) => body.ownerDocument.documentElement.scrollWidth > body.ownerDocument.documentElement.clientWidth)).toBe(false);
+    await shoot(page, "frame-380-corrected");
+  });
+});

@@ -1,7 +1,8 @@
 import { createRequire } from "node:module";
 import { GlobalFonts } from "@napi-rs/canvas";
 import sharp from "sharp";
-import { extractText, getDocumentProxy, inspectPages, renderPageAsImage } from "unpdf";
+import { extractTextItems, getDocumentProxy, inspectPages, renderPageAsImage } from "unpdf";
+import { textOf } from "./columns.ts";
 import type { Answer, Page } from "./pages.ts";
 
 /** The longest side of a page as a picture. Models make a larger one smaller anyway. */
@@ -33,9 +34,9 @@ async function work(content: Uint8Array, type: string, maxPages: number, only: n
   };
   if (only !== null) return { pages: only <= pdf.numPages ? [await picture(only)] : [] };
   const { pages } = await inspectPages(pdf);
-  const { text } = await extractText(pdf, { mergePages: false });
+  const { items } = await extractTextItems(pdf);
   const read: Page[] = [];
-  for (const [at, { textLength, invisibleTextLength }] of pages.entries()) read.push(textLength - invisibleTextLength >= TEXT ? { text: (text as string[])[at]! } : await picture(at + 1));
+  for (const [at, { textLength, invisibleTextLength }] of pages.entries()) read.push(textLength - invisibleTextLength >= TEXT ? { text: textOf(items[at]!) } : await picture(at + 1));
   return { pages: read };
 }
 

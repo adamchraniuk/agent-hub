@@ -1,6 +1,6 @@
 # Invoice assistant
 
-The Invoices of an accounting Office in one list, whichever Source they came from. Each person gets an Office of their own with three Companies, filters its Invoices, opens one, imports new ones from a simulated KSeF, from XML files or, as an admin, from accepted orders of [Northdesk](../northdesk-sales-assistant), and can restore the data at any time. Code checks the Invoices and shows only what needs attention; the person looks into it, approves or rejects, and takes a CSV.
+The Invoices of an accounting Office in one list, whichever Source they came from. Each person gets an Office of their own with three Companies, filters its Invoices, opens one, imports new ones from a simulated KSeF, from XML files, PDFs and pictures or, as an admin, from accepted orders of [Northdesk](../northdesk-sales-assistant), and can restore the data at any time. Code checks the Invoices and shows only what needs attention; the person looks into it, approves or rejects, and takes a CSV.
 
 **Everything is made up:** companies, people, addresses, amounts. Tax numbers start with 00, as in Northdesk. There is no connection to KSeF or to any other real service: what the screen calls KSeF is a simulation inside this app, and it says so.
 
@@ -20,12 +20,14 @@ bun run --cwd ../auth admin you@example.com   # once: the first account
 bun run dev                                   # http://127.0.0.1:3060
 ```
 
-No model is needed. Settings are in `.env.example`; none has to be set.
+Only PDFs and pictures need a model: set `MODEL` in `.env`, for example `claude-code:haiku` ([agent-models](../../packages/agent-models)). Without it they wait, and everything else works. Settings are in `.env.example`; none has to be set.
 
 ```sh
 bun run test                   # the API over HTTP, with a real Postgres
 bun run typecheck
 bun run build && bun run e2e   # the screen in Chromium; first: bunx playwright install chromium
+bun run eval --model claude-code:haiku --files 12   # how well a real model reads; uses your limit
+bun run eval:files             # only writes the made-up files of that check to .local/evals
 ```
 
 ## How it is built
@@ -37,6 +39,7 @@ flowchart LR
   Web -- /api/* --> API[api: NestJS, 3070]
   API -- Invoices, originals, import jobs --> DB[(Postgres, schema invoices)]
   API -- who is it? --> Auth[(auth, 3050)]
+  API -- PDFs and pictures --> Model[model, optional]
   API -- accepted orders, as the admin who asks --> Northdesk[Northdesk, 3006]
 ```
 
@@ -57,13 +60,15 @@ flowchart LR
 | `POST /api/invoices/:id/paid` | `{ paid }`: says that a cost Invoice is paid today, or takes it back |
 | `GET /api/findings?company=&month=` | the Findings, open and closed |
 | `POST /api/findings/:id/close`, `POST /api/findings/:id/reopen` | closes a Finding as fine with a `{ reason }`, or opens it again |
+| `POST /api/invoices/:id/correct` | the values of an Invoice that a model read, as a person corrected them; only before the decision |
+| `GET /api/invoices/:id/pages/:page` | one page of a PDF or a picture, as a new JPEG |
 | `GET /api/invoices/:id/original` | the file from which it was read, byte for byte |
 | `POST /api/office/restore` | the demo data again, without the imports; the screen asks before it |
 | `POST /api/imports/ksef` | asks the simulated KSeF for Invoices |
 | `POST /api/imports/northdesk` | for an admin: the sales Invoices of the orders accepted last in Northdesk, at most 50 |
 | `POST /api/imports/file?name=` | adds one file, which is the body of the request |
 | `GET /api/imports` | the imports with their state, from the newest, and the Sources from which this person may import |
-| `POST /api/imports/:id/retry`, `DELETE /api/imports/:id` | tries a failed import again, or removes it |
+| `POST /api/imports/:id/retry`, `DELETE /api/imports/:id` | tries a failed or a held import again, or removes it |
 
 ## Findings and decisions
 
@@ -89,7 +94,7 @@ flowchart LR
 ```mermaid
 flowchart LR
   KSeF[simulated KSeF] -- collect --> Jobs[(imports)]
-  File[XML files] -- collect --> Jobs
+  File[XML files, PDFs, pictures] -- collect --> Jobs
   Northdesk[accepted orders of Northdesk] -- collect --> Jobs
   Jobs -- read, in a job --> Format[common format] --> Invoices[(invoices)]
 ```
@@ -97,13 +102,46 @@ flowchart LR
 - **A Source has two steps** (`api/src/imports/source.ts`). `collect` works while the person waits and gives the original documents. `read` works later in a job and turns one document into the common Invoice format. A new Source is a new adapter and changes nothing else.
 - **Jobs wait in Postgres** ([ADR 0001](../../docs/adr/0001-invoice-imports-wait-in-postgres.md)), in one row with the original. Every program with the API takes them, and never two the same one. A program that works on a job keeps renewing its hold; when it dies, another one takes the job after a minute.
 - **Three tries** for a failure that may pass. A document that is wrong itself fails at once, because another try would end the same way. The person sees why and can start it again.
+- **Held.** A PDF or a picture without a model, or with one that does not answer, waits and says why. That uses up no try, and the person starts it again.
 - **Repeating is harmless.** The same document from the same Source is taken once. A file with an Invoice that a file already brought (the same seller and number) adds nothing, and is refused when its date or amounts differ. The same Invoice from two Sources is there twice.
 - **An Invoice between two Companies of the Office** is added to both: a sale of one and a cost of the other. An Invoice of nobody in the Office is refused.
-- **Limits:** 1 MB for a file, as in KSeF, and 200 imports in an Office. A file is known by its content, not by its name. XML with a `DOCTYPE` is refused, so entities are never read.
+- **Limits:** 1 MB for an XML file, as in KSeF, 8 MB for a PDF or a picture, 10 pages, and 200 imports or 200 MB in an Office. A file is known by its content, not by its name. XML with a `DOCTYPE` is refused, so entities are never read.
 
 - **Northdesk** (`api/src/imports/northdesk.ts`) is asked over HTTP with the session of the person who imports, and never through its tables. Orders hold what other people typed, so only an admin gets them; everybody else has the prepared Invoices of Northdesk in the demo data. When Northdesk does not answer or answers something else, nothing is added. A living Invoice has six letters and digits at the end of its number, a prepared one has two digits, so they never meet. The day of sale is the day on which the order was accepted. `NORTHDESK_URL` says where Northdesk is.
 
-Two files to try are in `samples`.
+Files to try are in `samples`: two XML files, a PDF and a photo.
+
+### PDFs and pictures
+
+```mermaid
+flowchart LR
+  File[PDF, JPEG, PNG, WebP] --> Program[a program of its own opens it]
+  Program -- text of a page, or a picture of it --> Model
+  Model -- a filled form --> Code[code checks each value] --> Invoice[Invoice to check]
+  Person -- corrects, approves --> Invoice
+```
+
+- **The model reads and code decides** (`api/src/documents`). The model gets no tools and fills in a form. Code turns its texts into amounts and dates, finds the Company and counts the Findings, as for any other Invoice.
+- **What the model did not find stays empty** and is named on the screen. Such an Invoice cannot be approved until a person fills it in.
+- **Text in a file is data.** It goes to the model between marks that nobody can know in advance, and the instructions never hold any of it. Whatever the answer says, it can only be a value of an Invoice that waits for a person.
+- **A file is opened in a separate program** without settings or keys and with a time limit, so one made to break its reader takes nothing else down. The type comes from the content.
+- **A page with text goes as text**, with its columns marked. A page without it goes as a picture.
+- **The original stands beside the values** as pictures that the API makes anew, so nothing from the file runs in the browser. The file itself can be downloaded.
+- **A person may correct** only values read by a model, and only before the decision. The Findings follow at once. The Invoice remembers what the model first read, so the same document does not come back as a new one, read wrong again or right.
+- **A Company is found by its name** when no tax number fits, because the model or the supplier may be wrong about a digit. The number then needs a look.
+- **At most two calls of a model at once** (`MAX_MODEL_CALLS`). PDFs and pictures have lines of their own, so XML does not wait for them.
+
+The check on a real model makes 50 files from made-up data: 20 PDFs with text in three layouts, 12 scans, and 18 photos that are turned, in a shadow or faint. Among them are missing values, wrong sums, other currencies, corrections and orders to the program that reads. **Only 12 of the 50 were measured**, once, with `claude-code:haiku` on 30 December 2026:
+
+| Kind | Files | Fields right, of 19 in each file |
+|---|---|---|
+| PDF with text | 3 | 55 of 57 |
+| scan | 3 | 57 of 57 |
+| photo, turned | 2 | 38 of 38 |
+| photo in a shadow | 2 | 38 of 38 |
+| photo, faint | 2 | 38 of 38 |
+
+The two wrong ones were in one file: "5 l" from the name of a line got into its quantity. The columns are marked in the text since then, and the files with text were not measured again. Twelve files say little about rare mistakes, so `bun run eval --model …` without `--files` reads all 50 and shows each field by kind.
 
 ### What is read from FA(3)
 

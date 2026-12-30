@@ -43,6 +43,12 @@ test("a PDF with text goes to the model as text, and its Invoice waits for a per
   });
 });
 
+test("the columns of a table stay apart in the text", async () => {
+  answers(() => answerOf(paper));
+  await added(person("ola2"), "woda.pdf", await pdfOf({ ...paper, lines: [{ ...paper.lines[0]!, name: "Woda źródlana 5 l", quantity: 30 }] }));
+  expect(asked[0]!.prompt).toContain("1 | Woda źródlana 5 l | 30 szt. | 50,00 | 23% | 2 000,00 | 460,00 | 2 460,00");
+});
+
 test("a scanned PDF and a picture go to the model as images", async () => {
   const jan = person("jan");
   for (const [name, content] of [["skan.pdf", await scanOf("pdf")], ["zdjecie.jpg", await scanOf("jpeg")], ["zrzut.png", await scanOf("png")], ["zdjecie.webp", await scanOf("webp")]] as const) {
@@ -170,6 +176,7 @@ test("a file that is no Invoice, is damaged, locked or too long says why", async
     ["list.pdf", new Uint8Array(good), "Model nie znalazł w tym pliku faktury."],
     ["uszkodzony.pdf", new Uint8Array(good.subarray(0, 40)), "Tego pliku nie da się otworzyć. Może być uszkodzony."],
     ["uszkodzony.jpg", new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]), "Tego pliku nie da się otworzyć. Może być uszkodzony."],
+    ["haslo.pdf", await pdfOf(paper, "tajne"), "Ten PDF jest zabezpieczony hasłem. Zapisz go bez hasła."],
     ["dlugi.pdf", long, "Ten PDF ma więcej niż 10 stron. Zostaw w nim samą fakturę."],
   ] as const) expect([name, await added(ula, name, content)]).toEqual([name, expect.objectContaining({ state: "failed", error, invoices: [] })]);
   expect(asked).toHaveLength(1);
@@ -183,4 +190,21 @@ test("the person sees the pages of the original as pictures made anew, and nobod
   expect([...new Uint8Array(await response.arrayBuffer()).subarray(0, 3)]).toEqual([0xff, 0xd8, 0xff]);
   expect(await Promise.all(["0", "2", "x", "1e0"].map((page) => ola.status(`invoices/${id}/pages/${page}`)))).toEqual([404, 404, 404, 404]);
   expect([await igor.status(`invoices/${id}/pages/1`), (await request(`invoices/${id}/pages/1`)).status]).toEqual([404, 401]);
+});
+
+test("an Invoice between two Companies is corrected on both sides at once, but a decided side stays", async () => {
+  const nina = person("nina");
+  const { companies: [northdesk] } = await nina.office();
+  const { name, taxId, address } = northdesk!;
+  const both = { ...paper, seller: { name, taxId, address } };
+  answers(() => ({ ...answerOf(both), vat: "480.00" }));
+  const { invoices } = await added(nina, "obie.pdf", await pdfOf(both));
+  expect(invoices).toHaveLength(2);
+  const values = async () => (await Promise.all(invoices.map(({ id }) => one(nina, id)))).map(({ direction, vat, gross }) => [direction, vat, gross]);
+  await nina.send(`invoices/${invoices[0]!.id}/correct`, { ...correction, seller: both.seller });
+  expect(await values()).toEqual([["sales", 46000, 246000], ["cost", 46000, 246000]]);
+
+  await nina.send("invoices/decide", { ids: [invoices[0]!.id], state: "approved" });
+  await nina.send(`invoices/${invoices[1]!.id}/correct`, { ...correction, seller: both.seller, vat: 46001, gross: 246001 });
+  expect(await values()).toEqual([["sales", 46000, 246000], ["cost", 46001, 246001]]);
 });

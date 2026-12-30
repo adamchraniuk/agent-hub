@@ -1,11 +1,13 @@
 import { useSay } from "language/react";
 import { type DragEvent, useRef, useState } from "react";
-import { type Company, type Import, type Imported, MAX_FILE_BYTES } from "../../../shared/types";
+import { type Company, type Import, type Imported, type ImportState, MAX_FILE_BYTES } from "../../../shared/types";
 import { ask } from "./api";
 import type { useImports } from "./useImports";
-import { importStateName, sourceName } from "./words";
+import { importStateName, numberName, sourceName } from "./words";
 
 type Fetched = "ksef" | "northdesk";
+
+const stopped = (state: ImportState) => state === "failed" || state === "held";
 
 /** Sent at the same time. */
 const AT_ONCE = 4;
@@ -56,7 +58,7 @@ export function ImportDialog({ imports, sources, working, error, again, companie
     await Promise.all(Array.from({ length: AT_ONCE }, async () => {
       for (let file = waiting.shift(); file; file = waiting.shift()) {
         try {
-          if (file.size > MAX_FILE_BYTES) throw new Error(say("Plik jest za duży. Limit to 1 MB.", "The file is too large. The limit is 1 MB."));
+          if (file.size > MAX_FILE_BYTES) throw new Error(say("Plik jest za duży. Limit to 8 MB.", "The file is too large. The limit is 8 MB."));
           const { fresh } = await ask<Imported>(`imports/file?name=${encodeURIComponent(file.name)}`, { method: "POST", body: file, headers: { "Content-Type": "application/octet-stream" } });
           if (!fresh) known++;
         } catch (failure) {
@@ -106,10 +108,10 @@ export function ImportDialog({ imports, sources, working, error, again, companie
             <button type="button" className="primary" disabled={!!asking} onClick={() => fetchFrom("ksef")}>{asking === "ksef" ? say("Pobieram…", "Fetching…") : say("Pobierz z symulacji KSeF", "Fetch from the simulated KSeF")}</button>
           </section>
           <section aria-labelledby="import-files" className={over ? "drop over" : "drop"} onDragOver={(event) => { event.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={drop}>
-            <h3 id="import-files">{say("Pliki XML", "XML files")}</h3>
-            <p>{say("E-faktury FA(3), do 1 MB każda. Wybierz jeden lub wiele plików albo upuść je tutaj.", "FA(3) e-invoices, up to 1 MB each. Choose one or many files, or drop them here.")}</p>
+            <h3 id="import-files">{say("Pliki: XML, PDF, zdjęcia", "Files: XML, PDF, pictures")}</h3>
+            <p>{say("E-faktury FA(3) do 1 MB oraz PDF, JPEG, PNG i WebP do 8 MB. PDF i zdjęcia czyta model, a Ty sprawdzasz wartości przed zatwierdzeniem. Wybierz jeden lub wiele plików albo upuść je tutaj.", "FA(3) e-invoices up to 1 MB, and PDF, JPEG, PNG and WebP up to 8 MB. A model reads PDFs and pictures, and you check the values before approval. Choose one or many files, or drop them here.")}</p>
             <button type="button" disabled={sending > 0} onClick={() => chooser.current?.click()}>{sending > 0 ? `${say("Wysyłam", "Sending")}: ${sending}` : say("Wybierz pliki", "Choose files")}</button>
-            <input ref={chooser} type="file" hidden multiple accept=".xml,application/xml,text/xml" data-testid="files" onChange={({ target }) => { void addFiles([...(target.files ?? [])]); target.value = ""; }} />
+            <input ref={chooser} type="file" hidden multiple accept=".xml,application/xml,text/xml,.pdf,application/pdf,image/jpeg,image/png,image/webp" data-testid="files" onChange={({ target }) => { void addFiles([...(target.files ?? [])]); target.value = ""; }} />
           </section>
         </div>
         <p role="status" className="said">{said}</p>
@@ -120,16 +122,16 @@ export function ImportDialog({ imports, sources, working, error, again, companie
             <li key={id}>
               <span className="what"><b>{name}</b><small>{sourceName(say)[source]}</small></span>
               <span className={`flag ${state}`}>{state === "done" && known ? say("Już w biurze", "Already here") : importStateName(say)[state]}</span>
-              {reason && <p>{reason}</p>}
-              {(invoices.length > 0 || state === "failed") && (
+              {reason && <p className={state}>{reason}</p>}
+              {(invoices.length > 0 || stopped(state)) && (
                 <span className="actions">
                   {invoices.map((one) => (
                     <button key={one.id} type="button" onClick={() => { dialog.current?.close(); onOpen(one.id); }}>
-                      {one.number}{invoices.length > 1 && <> · <span lang="pl">{nameOf.get(one.companyId)}</span></>}
+                      {numberName(say, one)}{invoices.length > 1 && <> · <span lang="pl">{nameOf.get(one.companyId)}</span></>}
                     </button>
                   ))}
-                  {state === "failed" && <button type="button" aria-label={`${say("Spróbuj ponownie", "Try again")}: ${name}`} onClick={() => change(`imports/${id}/retry`, "POST")}>{say("Spróbuj ponownie", "Try again")}</button>}
-                  {state === "failed" && <button type="button" aria-label={`${say("Usuń", "Remove")}: ${name}`} onClick={() => change(`imports/${id}`, "DELETE")}>{say("Usuń", "Remove")}</button>}
+                  {stopped(state) && <button type="button" aria-label={`${say("Spróbuj ponownie", "Try again")}: ${name}`} onClick={() => change(`imports/${id}/retry`, "POST")}>{say("Spróbuj ponownie", "Try again")}</button>}
+                  {stopped(state) && <button type="button" aria-label={`${say("Usuń", "Remove")}: ${name}`} onClick={() => change(`imports/${id}`, "DELETE")}>{say("Usuń", "Remove")}</button>}
                 </span>
               )}
             </li>

@@ -40,10 +40,10 @@ function dayOf(iso: string, layout: Paper["layout"]): string {
   return { classic: iso, modern: `${day}.${month}.${year} r.`, dense: `${day}/${month}/${year}` }[layout];
 }
 
-export function pdfOf(paper: Paper): Promise<Uint8Array<ArrayBuffer>> {
+export function pdfOf(paper: Paper, userPassword?: string): Promise<Uint8Array<ArrayBuffer>> {
   const { layout } = paper;
   // The date of making would change the bytes each time.
-  const pdf = new PDFDocument({ size: "A4", margin: 45, info: { CreationDate: new Date(0) } });
+  const pdf = new PDFDocument({ size: "A4", margin: 45, userPassword, info: { CreationDate: new Date(0) } });
   const parts: Buffer[] = [];
   const done = new Promise<Uint8Array<ArrayBuffer>>((resolve, fail) => pdf.on("data", (part: Buffer) => parts.push(part)).on("end", () => resolve(new Uint8Array(Buffer.concat(parts)))).on("error", fail));
   const [left, right] = [45, 550];

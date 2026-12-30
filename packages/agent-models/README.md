@@ -57,7 +57,7 @@ await places.forPerson(user.id, () => places.run(() => call(request), { signal }
 - Whoever aborts gives the place back, also while waiting. Start a timeout inside `run`, or the wait counts too.
 - `limitsFrom` reads `MAX_MODEL_CALLS`, `MAX_PEOPLE` and `MAX_PER_PERSON`. The state belongs to one process: two processes have two queues.
 
-PC builder, the writing assistant and Northdesk use it. The plot agent has a queue of its own, which also limits the calls of one person.
+PC builder, the writing assistant, the invoice assistant and Northdesk use it. The plot agent has a queue of its own, which also limits the calls of one person.
 
 ## What it takes care of
 

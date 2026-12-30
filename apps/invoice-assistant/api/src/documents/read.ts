@@ -18,6 +18,7 @@ Rules:
 - Dates: YYYY-MM-DD. Polish documents write the day first.
 - Tax numbers: the digits only, with the letters of the country when the document has them. Copy each digit, also the zeros at the start.
 - seller is who issued the invoice (Sprzedawca, Wystawca). buyer is who got it (Nabywca, Wystawiono dla). They may stand in any order.
+- In a text, " | " marks a gap between columns.
 - net, vat and gross are the totals that the document states for the whole invoice.`;
 
 const text = (what: string) => z.string().nullable().describe(what);
