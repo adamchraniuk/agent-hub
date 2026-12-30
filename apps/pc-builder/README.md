@@ -73,7 +73,7 @@ Screens, errors, checks and steps are in Polish or English, as the person chose 
 [Agent Hub](../../README.md) talks to this agent through two addresses. This app works without it. A guest, who has no account, uses the agent only through the hub, which sends a signed token of the person.
 
 - `GET /api/agent`: name, model state, the graph of the architecture page and a recorded run.
-- `POST /api/agent/chat` with `{ text, last, selected, skills }`: one answer as an AI SDK UI message stream. `data-step` parts come while the work goes on, `data-pcBuilds` holds ready cards, and `last` is that same data sent back with the next message, because this app saves nothing.
+- `POST /api/agent/chat` with `{ text, last, selected, artifact, skills }`: one answer as an AI SDK UI message stream. `data-step` parts come while the work goes on, `data-pcBuilds` holds ready cards, and `last` is that same data sent back with the next message, because this app saves nothing. Each card with a build is an Artifact in the hub (`data-artifact`): a change gives back the key from `artifact`, and a new computer has none.
 
 A model reads what the next message means: a change, a new computer or a question. An answer with a number that is not on the cards is not shown. From "1000 zł more" the model takes only the difference, and code adds it to the budget. A budget outside 500 to 100,000 zł is refused in words, never changed quietly.
 

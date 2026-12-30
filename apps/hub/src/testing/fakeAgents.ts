@@ -57,10 +57,10 @@ export function startFakeAgents(port = 0) {
     const { title, result } = data as { title: string; result: string };
     return [{ type: "data-artifact", data: { kind: "text", ...(/^a teraz/i.test(text) && { key: artifact }), name: `${title}: ${result}` } }];
   };
-  /** The common protocol. "wolno" never ends, "usterka" reports an error. Both kinds of answer end with the tokens used. */
+  /** The common protocol. "wolno" never ends, "usterka" reports an error, "usterka na końcu" after the whole answer. Both kinds of answer end with the tokens used. */
   const local = (body: { text: string; artifact?: string }, chunks: unknown, signal: AbortSignal) => {
     const all = (chunks as Chunk[]).flatMap((c) => [c, ...artifactOf(body, c)]);
-    const failed = /usterka/i.test(body.text) ? [...all.slice(0, 2), { type: "error", errorText: "Model nie odpowiedział." }] : all;
+    const failed = /usterka na końcu/i.test(body.text) ? [...all, { type: "error", errorText: "Model nie odpowiedział." }] : /usterka/i.test(body.text) ? [...all.slice(0, 2), { type: "error", errorText: "Model nie odpowiedział." }] : all;
     const spent = [{ model: "small", input: 100, output: 10 }, { model: "large", input: 2000, output: 300 }].map((data) => ({ type: "data-usage", data, transient: true }));
     const stream = new ReadableStream({
       start(controller) {

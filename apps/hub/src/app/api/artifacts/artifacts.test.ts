@@ -86,6 +86,13 @@ test("a text is an artifact, and work on the previous result is its next version
   expect(await ola.artifacts()).toHaveLength(2);
 });
 
+test("a card that came before an error is saved, because the person sees it", async () => {
+  const ola = somebody();
+  const answer = await ola.say("Komputer do gier do 9000 zł, usterka na końcu");
+  expect(answer.parts.some((p) => p.type === "data-problem")).toBe(true);
+  expect(await ola.artifacts()).toMatchObject([{ version: 1 }]);
+});
+
 test("a saved version never changes, and it shows its date and its conversation", async () => {
   const ola = somebody();
   const first = await ola.say("Komputer do gier do 9000 zł");

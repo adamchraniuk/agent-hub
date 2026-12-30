@@ -1,0 +1,40 @@
+"use client";
+
+import { useSay } from "language/react";
+import Link from "next/link";
+import { useState } from "react";
+import { dated, useApi } from "@/components/api";
+import { AGENT_IDS, agentNames, type ArtifactRow } from "@/lib/contract";
+
+/** Amounts in names hold spaces that do not break, and nobody types those. */
+const plain = (text: string) => text.toLowerCase().replace(/\s+/g, " ").trim();
+
+export default function ArtifactsPage() {
+  const say = useSay();
+  const names = agentNames(say);
+  const { data, error } = useApi<ArtifactRow[]>("/api/artifacts");
+  const [words, setWords] = useState("");
+  const [agent, setAgent] = useState("");
+  const found = data?.filter((a) => (!agent || a.agentId === agent) && plain(a.name).includes(plain(words)));
+  return (
+    <main className="stack">
+      <header className="split"><h1>{say("Artefakty", "Artifacts")}</h1></header>
+      <p className="quiet">{say("Wyniki pracy agentów, do których możesz wrócić. Każda zmiana to nowa wersja, a stare zostają. Widzisz je tylko Ty.", "Results of the agents that you can come back to. Each change is a new version, and the old ones stay. Only you see them.")}</p>
+      {error && <p className="problem">{error}</p>}
+      {!data && !error && <p className="quiet">{say("Wczytuję artefakty…", "Loading the artifacts…")}</p>}
+      {data?.length === 0 && <p className="quiet">{say("Nie masz jeszcze artefaktów. Poproś w czacie o złożenie komputera, tłumaczenie albo korektę, a wynik pojawi się tutaj.", "You have no artifacts yet. Ask in the chat for a computer, a translation or a correction, and the result will appear here.")}</p>}
+      {!!data?.length && (
+        <>
+          <div className="tools find">
+            <input type="search" aria-label={say("Szukaj po nazwie", "Search by name")} placeholder={say("Szukaj po nazwie…", "Search by name…")} value={words} onChange={(e) => setWords(e.target.value)} />
+            <label>Agent <select value={agent} onChange={(e) => setAgent(e.target.value)}><option value="">{say("wszyscy", "all")}</option>{AGENT_IDS.filter((id) => data.some((a) => a.agentId === id)).map((id) => <option key={id} value={id}>{names[id]}</option>)}</select></label>
+          </div>
+          {!found!.length && <p className="quiet">{say("Nic nie pasuje do wyszukiwania.", "Nothing matches the search.")}</p>}
+          {!!found!.length && <ul className="artifacts" aria-label={say("Lista artefaktów", "List of artifacts")}>{found!.map((a) => (
+            <li key={a.id} className="panel"><Link href={`/artifacts/${a.id}`}>{a.name}</Link><span className="flag">v{a.version}</span><small>{names[a.agentId]} · {dated(a.updatedAt)}</small></li>
+          ))}</ul>}
+        </>
+      )}
+    </main>
+  );
+}
