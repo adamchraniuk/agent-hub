@@ -113,10 +113,10 @@ On this computer the data is in `.local/postgres`, outside git. Deleting a conve
 bun run test        # every app and package; no model, but a real Postgres, Redis and worker
 bun run typecheck
 bun run build
-bun run test:e2e    # after the build: every app in a real browser, with a fake model; the hub also with the real plot editor
+bun run test:e2e    # after the build: every app in a real browser, with a fake model; the hub also with the real plot editor, invoices and Northdesk
 ```
 
-The browser tests need Chromium once: `bunx playwright install chromium` in `apps/hub`. Northdesk has none. Those of writing-assistant use its fixed port 3010, so stop that agent first. `bun run e2e` in the folder of an app runs only its own.
+The browser tests need Chromium once: `bunx playwright install chromium` in `apps/hub`. Northdesk has none of its own: its panel is tested in the story that goes through the whole hub, from an order to a message to a company (`apps/hub/e2e-real/story.spec.ts`). Those of writing-assistant use its fixed port 3010, so stop that agent first. `bun run e2e` in the folder of an app runs only its own, and `bun run e2e:real` in `apps/hub` only the ones with real agents. Those start the plot editor on port 3021, as the tests of parcel-analysis do; `PLOTS_TEST_PORT` gives them another one.
 
 GitHub Actions runs all of this on every push, the browser tests of each app in a job of its own. When one fails, its screenshots and Playwright traces (writing-assistant has only screenshots) are kept with the run for 7 days; `bunx playwright show-trace trace.zip` opens a trace.
 

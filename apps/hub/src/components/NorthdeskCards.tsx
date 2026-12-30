@@ -89,7 +89,7 @@ const Summary = ({ data }: { data: OrderSummaryData }) => <><OrderLines lines={d
 function Delivery({ to, fromAccount, receipt, title = say("Dostawa", "Delivery") }: { to: DeliveryAddress; fromAccount?: boolean; receipt?: boolean; title?: string }) {
   return (
     <section className="box" aria-label={title}><h4>{title}</h4><dl className="facts">
-      <dt>{say("Odbiorca", "Recipient")}</dt><dd>{to.recipient}</dd>
+      {to.recipient && <><dt>{say("Odbiorca", "Recipient")}</dt><dd>{to.recipient}</dd></>}
       <dt>{say("Adres", "Address")}</dt><dd>{to.street ? `${to.street}, ${to.postalCode} ${to.city}` : `${say("Adres firmy z konta", "Company address from the account")}${to.city ? `, ${to.city}` : ""}`}{to.street && fromAccount ? say(" (z konta)", " (from the account)") : ""}</dd>
       {to.phone && <><dt>{say("Telefon", "Phone")}</dt><dd>{to.phone}</dd></>}
       {receipt !== undefined && <><dt>{say("Dokument", "Document")}</dt><dd>{receipt ? say("paragon", "receipt") : say("faktura VAT", "VAT invoice")}</dd></>}

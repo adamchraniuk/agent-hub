@@ -57,9 +57,9 @@ jobs:
       - run: bunx playwright install --with-deps ${{ matrix.browser }} chromium
         working-directory: apps/${{ matrix.app }}
       - run: bun run --cwd apps/${{ matrix.app }} build
-      # The hub is also tested with the real plot editor.
+      # The hub is also tested with the real plot editor, invoices and Northdesk.
       - if: matrix.app == 'hub'
-        run: bun run --cwd apps/parcel-analysis build
+        run: for app in parcel-analysis invoice-assistant northdesk-sales-assistant; do bun run --cwd apps/$app build || exit 1; done
       - run: bun run --cwd apps/${{ matrix.app }} e2e
         env:
           E2E_SCREENSHOTS: test-results

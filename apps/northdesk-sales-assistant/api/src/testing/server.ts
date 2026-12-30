@@ -2,17 +2,23 @@ import "reflect-metadata";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Test } from "@nestjs/testing";
 import type { AgentTools, OrderRequest } from "../../../shared/types.ts";
+import { type LanguageModel, simulateReadableStream } from "ai";
+import { MockLanguageModelV4 } from "ai/test";
 import { type AgentDeps, createTools } from "../agent/tools.ts";
 import { AppModule } from "../app.module.ts";
 import { BACKOFFICE } from "../backoffice/tokens.ts";
 import { APP_OPTIONS, configureApp, listen } from "../core/configureApp.ts";
-import { CLOCK, ENV, type Env } from "../core/tokens.ts";
+import { CHAT_MODEL, CLOCK, ENV, type Env } from "../core/tokens.ts";
+import type { ResolvedModel } from "../llm.ts";
+import { callsTool, callsTools, says } from "../scenarios/scriptedModel.ts";
 
 type Asked = AgentTools["requestOrder"]["input"];
 
 /** Northdesk over HTTP with its own data, for the tests of an app that asks it. An order goes the way of the chat, but without a model. */
-export async function startNorthdesk({ env, port = 0, now = () => new Date() }: { env: Env; port?: number; now?: () => Date }) {
-  const testing = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(ENV).useValue(env).overrideProvider(CLOCK).useValue(now).compile();
+export async function startNorthdesk({ env, port = 0, now = () => new Date(), chat }: { env: Env; port?: number; now?: () => Date; chat?: LanguageModel }) {
+  const building = Test.createTestingModule({ imports: [AppModule] }).overrideProvider(ENV).useValue(env).overrideProvider(CLOCK).useValue(now);
+  if (chat) building.overrideProvider(CHAT_MODEL).useValue({ ok: true, model: chat, spec: "test:model" } satisfies ResolvedModel);
+  const testing = await building.compile();
   const app = testing.createNestApplication<NestExpressApplication>({ ...APP_OPTIONS, logger: false });
   configureApp(app);
   await listen(app, port);
@@ -27,8 +33,20 @@ export async function startNorthdesk({ env, port = 0, now = () => new Date() }: 
   };
 }
 
+const EMAIL = "marek.wilk@wilk-consulting.example.com";
+/** Whatever a customer writes, it looks up the same account and paper, asks for the same order, and after the click says that it went. */
+const chat = new MockLanguageModelV4({
+  doStream: async ({ prompt }) => {
+    const used = new Set(prompt.flatMap(({ role, content }) => (role === "tool" ? content.flatMap((part) => (part.type === "tool-result" ? [part.toolName] : [])) : [])));
+    const chunks = used.has("requestOrder") ? says("Prośba o zamówienie jest wysłana. Northdesk potwierdzi ją i termin.")
+      : used.has("identifyCustomer") ? callsTool("requestOrder", { customerId: "CUS-0000", proof: EMAIL, delivery: { accountAddress: true }, lines: [{ sku: "PAP-A4-080", quantity: 20 }] } satisfies Asked)
+      : callsTools([["identifyCustomer", { email: EMAIL }], ["checkAvailability", { product: "papier A4 80 g, biały", quantity: 20 }]]);
+    return { stream: simulateReadableStream({ chunks }) };
+  },
+});
+
 if (import.meta.main) {
-  const { order, stop } = await startNorthdesk({ env: process.env, port: Number(process.env.PORT) });
+  const { order, stop } = await startNorthdesk({ env: process.env, port: Number(process.env.PORT), chat });
   await order({
     customerId: "CUS-0005",
     proof: "piotr.modrzew@amber-quay-logistics.example.com",
