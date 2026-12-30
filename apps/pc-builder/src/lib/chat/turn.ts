@@ -18,11 +18,11 @@ import { languageOfText } from "../textLanguage";
 import { KINDS } from "../types";
 import { type ChatCards, type ChatState, chatState, inWords, withCards } from "./cards";
 
-const MAX_TEXT = 2000;
+const MAX_TEXT = 4000;
 const MAX_REQUEST = 600;
 
 export const chatRequest = z.strictObject({
-  text: z.string().trim().min(1).max(4000),
+  text: z.string().trim().min(1).max(MAX_TEXT),
   /** The data of the last card that this agent sent in the conversation. */
   last: chatState.nullable(),
   /** The build that the user has selected on the card. */
@@ -57,8 +57,9 @@ export function chatTurn({ text, last, selected, artifact, skills: fromHub }: z.
       };
       const totals = (data: ChatCards) => data.cards.map((c) => `**${c.name}**: ${c.total}`).join(", ");
       const tooLittle = (known: ChatState, { shortage }: Extract<Proposals, { shortage: unknown }>) => {
-        show({ ...known, proposals: undefined, shortage, lost: [], question: null });
         const [price, missing] = [zl(shortage.price), zl(shortage.missing)];
+        if (known.proposals) return tell(() => say(`Budżet jest za mały. Najtańszy pasujący zestaw kosztuje ${price}, czyli brakuje ${missing}. Twoje zestawy zostają bez zmian. Podaj wyższą kwotę albo zmień wymagania.`, `The budget is too small. The cheapest build that works costs ${price}, so ${missing} is missing. Your builds stay as they are. Give a higher amount or change the requirements.`));
+        show({ ...known, shortage, lost: [], question: null });
         tell(() => say(`Budżet jest za mały. Najtańszy pasujący zestaw kosztuje ${price}, czyli brakuje ${missing}. Podaj wyższą kwotę albo zmień wymagania.`, `The budget is too small. The cheapest build that works costs ${price}, so ${missing} is missing. Give a higher amount or change the requirements.`));
       };
 
@@ -98,13 +99,13 @@ export function chatTurn({ text, last, selected, artifact, skills: fromHub }: z.
         }
         // After a missing budget or one that was too small, the new message completes the earlier description.
         if (asked.action === "change" || asked.action === "choose") {
-          words = `${last.text}\n${text}`.slice(-MAX_TEXT);
+          words = `${last.text.slice(0, Math.max(0, MAX_TEXT - text.length - 1))}\n${text}`.trim().slice(0, MAX_TEXT);
           budget ??= last.needs.budget;
         }
       }
 
       status(say("Odczytuję, czego potrzebujesz.", "Reading what you need."));
-      const read = await understand(words.slice(-MAX_TEXT), signal, live, budget);
+      const read = await understand(words, signal, live, budget);
       const { needs } = read;
       const known: ChatState = { text: words, needs, fixed: read.owned, lost: [], question: read.question };
       if (needs.budget === null) {
