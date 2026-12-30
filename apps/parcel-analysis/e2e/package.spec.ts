@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { expect, type FrameLocator, type Page, test } from "@playwright/test";
 import { strFromU8, unzipSync } from "fflate";
+import { designGarden, showAsPhoto, workOn } from "./garden";
 import { framing, GUEST_STATE, HOST, ownState } from "./setup";
 
 const PLOT = "206101_1.0013.366/46";
@@ -46,7 +47,8 @@ test.describe("a guest in the frame of the hub, in English", () => {
     await editor.getByRole("tab", { name: "Brief" }).click();
     await editor.getByRole("radio", { name: /Garden/ }).check();
     await editor.getByRole("button", { name: "Design two garden variants" }).click();
-    await editor.getByRole("button", { name: "Show as a photo" }).first().click();
+    await workOn(editor);
+    await showAsPhoto(editor, ["More", "Show as a photo"]);
     await expect(editor.getByTestId("walk")).toHaveAttribute("data-ready", "true");
     const panel = editor.getByTestId("photo-panel");
     await expect(panel).not.toContainText("Make a picture of this view");
@@ -72,9 +74,8 @@ test.describe("a person in Polish", () => {
   test("gets a board of drawings when there are no photos, and the text stays English", async ({ page }) => {
     await page.goto(`/?parcel=${encodeURIComponent(PLOT)}`);
     await page.getByRole("tab", { name: "Zamierzenie" }).click();
-    await page.getByRole("radio", { name: /Ogród/ }).check();
-    await page.getByRole("button", { name: "Zaprojektuj dwa warianty ogrodu" }).click();
-    await page.getByRole("button", { name: "Pokaż jak na zdjęciu" }).first().click();
+    await designGarden(page);
+    await showAsPhoto(page);
     await expect(page.getByTestId("walk")).toHaveAttribute("data-ready", "true");
     const { name, files } = await take(page, page, "Pobierz paczkę do ChatGPT");
     expect(name).toBe("ogrod-do-chatgpt.zip");

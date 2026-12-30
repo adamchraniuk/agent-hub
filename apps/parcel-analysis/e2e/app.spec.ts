@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, type Page, test } from "@playwright/test";
-import { designGarden } from "./garden";
+import { designGarden, download, panel, workOn } from "./garden";
 import { framing, HOST, host } from "./setup";
 
 const RECT = "206101_1.0013.366/46";
@@ -26,8 +26,10 @@ async function generate(page: Page) {
   await tab(page, "Plan");
   await page.getByRole("button", { name: /Odczytaj uchwałę|Odczytaj ponownie/ }).click();
   await page.getByRole("button", { name: "Zatwierdź parametry" }).click();
-  await tab(page, "Zamierzenie");
+  await expect(page.getByRole("tab", { name: "Zamierzenie" })).toHaveAttribute("aria-selected", "true");
   await page.getByRole("button", { name: "Ułóż dwa warianty" }).click();
+  await workOn(page);
+  await panel(page, "Reguły");
   await expect(page.getByRole("heading", { name: "Spełnia sprawdzone reguły" })).toBeVisible();
 }
 
@@ -54,10 +56,14 @@ test.describe.serial("on the first demo parcel", () => {
     await expect(page.getByRole("radio", { name: /Zabudowa bliźniacza/ })).toBeChecked();
     await page.screenshot({ path: "test-results/3-intent.png" });
     await page.getByRole("button", { name: "Ułóż dwa warianty" }).click();
+    await workOn(page);
+    await panel(page, "Reguły");
     await expect(page.getByRole("heading", { name: "Spełnia sprawdzone reguły" })).toBeVisible();
     await page.screenshot({ path: "test-results/4-layout.png" });
     await page.getByRole("button", { name: "Więcej zieleni" }).click();
+    await panel(page, "Elementy");
     await expect(page.getByText("Poprawki agenta: 1.")).toBeVisible();
+    await page.getByRole("button", { name: "Zamknij panel" }).click();
 
     const house = page.getByTestId("element-house");
     const box = (await house.boundingBox())!;
@@ -66,25 +72,28 @@ test.describe.serial("on the first demo parcel", () => {
     await page.mouse.down();
     await page.mouse.move(grab.x + 60, grab.y, { steps: 6 });
     await page.mouse.up();
+    await panel(page, "Reguły");
     await expect(page.getByTestId("failed").getByTestId("rule-boundary-wall")).toBeVisible();
     await expect(house).toHaveClass(/fail/);
     await page.screenshot({ path: "test-results/5-broken.png" });
 
     await page.waitForTimeout(400);
     await page.reload();
-    await tab(page, "Układ");
+    await tab(page, "Projekt");
     await page.getByRole("button", { name: "Więcej zieleni" }).click();
-    await expect(page.getByTestId("failed").getByTestId("rule-boundary-wall")).toBeVisible();
+    await panel(page, "Elementy");
     await expect(page.getByText("Zmieniony ręcznie.")).toBeVisible();
+    await panel(page, "Reguły");
+    await expect(page.getByTestId("failed").getByTestId("rule-boundary-wall")).toBeVisible();
 
     await page.getByLabel("Opisz zmianę słowami").fill("mniejszy taras");
-    await page.getByRole("button", { name: "Zmień układ" }).click();
+    await page.getByRole("button", { name: "Zmień projekt" }).click();
     await expect(page.getByRole("heading", { name: "Spełnia sprawdzone reguły" })).toBeVisible();
 
-    for (const kind of ["DXF", "PDF"]) {
-      const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: `Pobierz ${kind}` }).click()]);
+    for (const kind of ["DXF", "PDF"] as const) {
+      const file = await download(page, kind);
       const path = `test-results/export.${kind.toLowerCase()}`;
-      await download.saveAs(path);
+      await file.saveAs(path);
       expect((await readFile(path)).length).toBeGreaterThan(5000);
     }
 
@@ -98,7 +107,7 @@ test.describe.serial("on the first demo parcel", () => {
     await page.getByRole("button", { name: "Zapisz decyzję" }).click();
     await expect(page.getByText("Zapisano: Analizujemy dalej")).toBeVisible();
     await page.screenshot({ path: "test-results/6-decision.png" });
-    await tab(page, "Karta");
+    await tab(page, "Działka");
     await expect(page.getByTestId("findings")).toContainText("Altana przy podjeździe");
   });
 
@@ -114,13 +123,14 @@ test.describe.serial("on the first demo parcel", () => {
     await open(page, SERVICE, "3574,5 m²");
     await tab(page, "Zamierzenie");
     await designGarden(page);
+    await panel(page, "Elementy");
     const rows = page.locator(".plants tbody tr");
     await expect(rows.nth(1).getByRole("button")).toBeVisible({ timeout: 15_000 });
     await expect(rows.nth(2).getByRole("img", { name: "Brak zdjęcia" })).toBeVisible();
     await rows.nth(0).getByRole("button").click();
     await expect(page.getByRole("dialog")).toContainText("Fot. Jan Testowy, CC BY-SA 4.0");
     await expect(page.getByRole("dialog")).not.toContainText("nie tej odmiany");
-    await page.getByRole("button", { name: "Zamknij" }).click();
+    await page.getByRole("button", { name: "Zamknij", exact: true }).click();
     await rows.nth(1).getByRole("button").click();
     await expect(page.getByRole("dialog")).toContainText("nie tej odmiany");
   });
@@ -129,6 +139,7 @@ test.describe.serial("on the first demo parcel", () => {
     await open(page, RECT, "1911,8 m²");
     await tab(page, "Zamierzenie");
     await designGarden(page);
+    await panel(page, "Elementy");
     const list = page.getByTestId("garden-list");
     await expect(list).toContainText("Rośliny do kupienia");
     await expect(list.locator("tbody tr").first()).toContainText("m");
@@ -159,6 +170,7 @@ test.describe.serial("on the first demo parcel", () => {
 
     const parts = list.locator(".parts li");
     const count = await parts.count();
+    await page.getByRole("button", { name: "Zamknij panel" }).click();
     const trampoline = page.locator(".garden", { has: page.locator("title", { hasText: "Trampolina" }) });
     const spot = (await trampoline.boundingBox())!;
     await page.mouse.move(spot.x + spot.width / 2, spot.y + spot.height / 2);
@@ -166,8 +178,10 @@ test.describe.serial("on the first demo parcel", () => {
     await page.mouse.move(spot.x + spot.width / 2 + 60, spot.y + spot.height / 2 + 30, { steps: 5 });
     await page.mouse.up();
     const edits = page.getByTestId("edits");
+    await panel(page, "Zmiany");
     await expect(edits).toContainText(/Trampolina przesunięcie o/);
 
+    await panel(page, "Elementy");
     await page.getByLabel("Opisz zmianę słowami").fill("abc");
     await page.keyboard.press("Backspace");
     await expect(parts).toHaveCount(count);
@@ -175,20 +189,24 @@ test.describe.serial("on the first demo parcel", () => {
     await parts.getByRole("button", { name: /Palenisko/ }).click();
     await page.keyboard.press("Backspace");
     await expect(parts).toHaveCount(count - 1);
+    await panel(page, "Zmiany");
     await page.getByRole("button", { name: "Cofnij: Palenisko" }).click();
+    await panel(page, "Elementy");
     await expect(parts).toHaveCount(count);
     await parts.getByRole("button", { name: /Palenisko/ }).click();
     await page.keyboard.press("Delete");
+    await panel(page, "Zmiany");
     await page.screenshot({ path: "test-results/10-edits.png" });
     await page.getByRole("button", { name: "Dopasuj projekt do moich zmian" }).click();
     await expect(edits).toHaveCount(0);
+    await panel(page, "Elementy");
     await expect(parts).toHaveCount(count - 1);
     await expect(page.getByText("Ogród dopasowany do zmian z rysunku.")).toBeVisible();
 
-    for (const kind of ["DXF", "PDF"]) {
-      const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: `Pobierz ${kind}` }).click()]);
+    for (const kind of ["DXF", "PDF"] as const) {
+      const file = await download(page, kind);
       const path = `test-results/garden.${kind.toLowerCase()}`;
-      await download.saveAs(path);
+      await file.saveAs(path);
       expect((await readFile(path)).length).toBeGreaterThan(5000);
     }
   });
@@ -197,20 +215,23 @@ test.describe.serial("on the first demo parcel", () => {
 test("narrow parcel: precise inputs, rotation handle and keyboard-friendly inspector", async ({ page }) => {
   await open(page, NARROW, "1225,6 m²");
   await generate(page);
-  await page.getByLabel("Element", { exact: true }).selectOption("house");
+  await panel(page, "Elementy");
+  await page.locator(".parts").getByRole("button", { name: "Dom" }).click();
   const x = page.getByTestId("inspector").getByLabel("Położenie X");
   const placed = await x.inputValue();
   const turned = await page.getByTestId("inspector").getByLabel("Obrót").inputValue();
   await x.fill(String(Number(placed) - 4));
-  await expect(page.getByTestId("failed").getByTestId("rule-boundary-wall")).toBeVisible();
+  await expect(page.getByTestId("rules-state")).toHaveText(/Naruszone: \d/);
+  await expect(page.getByTestId("mark-house")).toHaveAccessibleName(/^Naruszona reguła: .*Ściana min\. 3 m od granicy/);
   await x.fill(placed);
-  await expect(page.getByRole("heading", { name: "Spełnia sprawdzone reguły" })).toBeVisible();
+  await expect(page.getByTestId("rules-state")).not.toHaveText(/Naruszone/);
   const handle = (await page.getByTestId("turn-handle").boundingBox())!;
   await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
   await page.mouse.down();
   await page.mouse.move(handle.x + 160, handle.y + 60, { steps: 5 });
   await page.mouse.up();
   await expect(page.getByTestId("inspector").getByLabel("Obrót")).not.toHaveValue(turned);
+  await panel(page, "Reguły");
   await expect(page.getByRole("heading", { name: /Naruszone reguły/ })).toBeVisible();
   await page.screenshot({ path: "test-results/7-narrow.png" });
 });
@@ -238,6 +259,8 @@ test("service parcel: skills that the zone excludes are off, and the access poin
   await tab(page, "Plan");
   await expect(page.getByTestId("rate-review")).toContainText("biuro");
   await page.getByRole("button", { name: "Zatwierdź parametry" }).click();
+  await tab(page, "Plan");
+  await expect(page.getByRole("button", { name: "Dalej: zamierzenie" })).toBeVisible();
   await expect(page.getByTestId("rate-review")).toBeHidden();
 });
 
@@ -251,6 +274,8 @@ test("no local plan: general plan values are assumptions, a missing one stays vi
   await page.getByRole("button", { name: "Zatwierdź parametry" }).click();
   await tab(page, "Zamierzenie");
   await page.getByRole("button", { name: "Ułóż dwa warianty" }).click();
+  await workOn(page);
+  await panel(page, "Reguły");
   await expect(page.getByRole("heading", { name: "Spełnia sprawdzone reguły" })).toBeVisible();
   await page.screenshot({ path: "test-results/9-no-plan.png" });
 });
@@ -259,11 +284,11 @@ test("a place that is not found is explained and the open parcel stays", async (
   await noTiles(page);
   await page.route("**/api/find**", (route) => route.fulfill({ json: { places: [], area: null, problem: "Rejestr nie ma działki 146501_1.0001.1." } }));
   await open(page, NARROW, "1225,6 m²");
-  await page.getByRole("button", { name: "Zmień działkę" }).click();
+  await page.getByRole("button", { name: "Inna działka" }).click();
   await page.getByLabel("Adres, współrzędne albo numer działki").fill("146501_1.0001.1");
   await page.getByRole("button", { name: "Znajdź" }).click();
   await expect(page.getByText("Rejestr nie ma działki")).toBeVisible();
-  await page.getByRole("button", { name: "Zamknij" }).click();
+  await page.getByRole("button", { name: "Zamknij", exact: true }).click();
   await expect(page.getByTestId("area")).toHaveText("1225,6 m²");
   await tab(page, "Zamierzenie");
   const saved = page.waitForRequest((r) => r.method() === "PUT");
@@ -319,7 +344,7 @@ test("another plot is chosen in the same map", async ({ page }) => {
   await noTiles(page);
   await page.route("**/api/parcel-at**", (route) => route.fulfill({ json: FOUND }));
   await open(page, RECT, "1911,8 m²");
-  await page.getByRole("button", { name: "Zmień działkę" }).click();
+  await page.getByRole("button", { name: "Inna działka" }).click();
   await expect(page.locator(".leaflet-interactive")).toBeVisible();
   await page.getByTestId("map").click({ position: { x: 300, y: 200 } });
   await page.getByRole("button", { name: "Analizuj tę działkę" }).click();
@@ -348,14 +373,14 @@ test("a phone screen has no sideways scroll", async ({ page }) => {
 test("in the hub's frame the editor tells which layout is open and waits while the agent works", async ({ page, baseURL }) => {
   await page.goto(HOST + framing(`${baseURL}/?embed=1&parcel=${encodeURIComponent(NARROW)}`));
   const editor = page.frameLocator("iframe");
-  await expect(editor.getByRole("tab", { name: "Karta" })).toBeVisible();
-  await expect(editor.getByRole("heading", { name: "Karta działki" })).toHaveCount(0);
+  await expect(editor.getByRole("tab", { name: "Działka" })).toBeVisible();
+  await expect(editor.getByRole("heading", { name: /^Działka 2/ })).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => (window as unknown as { heard: unknown[] }).heard.at(-1))).toEqual({ type: "open", parcel: NARROW, variant: 0 });
   await page.evaluate(() => (window as unknown as { tell: (busy: boolean, version: string) => void }).tell(true, "1"));
   await expect(editor.getByRole("status")).toContainText("Agent pracuje");
   await page.evaluate(() => (window as unknown as { tell: (busy: boolean, version: string) => void }).tell(false, "2"));
   await expect(editor.getByRole("status")).toHaveCount(0);
-  await expect(editor.getByRole("tab", { name: "Karta" })).toBeVisible();
+  await expect(editor.getByRole("tab", { name: "Działka" })).toBeVisible();
 });
 
 test("a page at another local address cannot show the editor", async ({ page, baseURL }) => {

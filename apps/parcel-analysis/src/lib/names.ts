@@ -58,6 +58,8 @@ const ENGLISH = new Map(Object.entries({
 
   "Wszystko mieści się na działce": "Everything fits on the plot",
   "Elementy na siebie nie nachodzą": "Elements do not overlap",
+  "Rośliny a słońce": "Plants and sun",
+  "dane o gatunkach": "data about species",
   "Kolizja z istniejącym budynkiem": "Clash with an existing building",
   "Dojazd łączy drogę z parkingiem": "The drive links the road with the parking",
   "Ściana min. 3 m od granicy": "Wall at least 3 m from the boundary",

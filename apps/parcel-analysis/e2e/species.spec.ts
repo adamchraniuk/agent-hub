@@ -24,7 +24,8 @@ async function garden(page: Page) {
   await page.goto(`/?parcel=${encodeURIComponent(PLOT)}`);
   await page.getByRole("tab", { name: "Zamierzenie" }).click();
   await designGarden(page);
-  await expect(page.getByTestId("garden-list")).toBeVisible();
+  await page.locator(".tools").getByRole("button", { name: "Rośliny" }).click();
+  await expect(page.getByTestId("palette")).toBeVisible();
 }
 
 test("a user who opens the screen of species is led to the plots", async ({ browser }) => {

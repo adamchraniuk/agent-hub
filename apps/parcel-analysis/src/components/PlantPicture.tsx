@@ -52,7 +52,7 @@ export function PlantPicture({ plant, picture, loading }: { plant: PlantTotal; p
         <div>
           <h3>{plant.name}</h3>
           <p>{plant.count} {say("szt., szerokość", "pcs, width")} {num(plant.spread, 1)} m, {say("wysokość", "height")} {num(plant.height, 1)} m<br />{plant.places.join(", ")}</p>
-          {!picture.ofVariety && <p className="warn">{say("To zdjęcie tej rośliny, ale nie tej odmiany.", "This picture shows the plant, but not this variety.")}</p>}
+          {!picture.ofVariety && <p className="note">{say("To zdjęcie tej rośliny, ale nie tej odmiany.", "This picture shows the plant, but not this variety.")}</p>}
           <p><small>{say("Fot.", "Photo:")} {named(picture.author)}, {picture.license}, <a href={picture.page} target="_blank" rel="noreferrer">Wikimedia Commons</a></small></p>
           <button type="button" autoFocus onClick={() => box.current?.close()}>{say("Zamknij", "Close")}</button>
         </div>
