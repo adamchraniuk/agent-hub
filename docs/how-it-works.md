@@ -108,7 +108,7 @@ On this computer the data is in `.local/postgres`, outside git. Deleting a conve
 bun run test        # every app and package; no model, but a real Postgres, Redis and worker
 bun run typecheck
 bun run build
-bun run test:e2e    # after the build: every app in a real browser, with a fake model
+bun run test:e2e    # after the build: every app in a real browser, with a fake model; the hub also with the real plot editor
 ```
 
 The browser tests need Chromium once: `bunx playwright install chromium` in `apps/hub`. Northdesk has none. Those of writing-assistant use its fixed port 3010, so stop that agent first. `bun run e2e` in the folder of an app runs only its own.
