@@ -188,3 +188,31 @@ test("a message to a company: the draft in the chat, an edit and the sending in 
   await page.getByRole("button", { name: "Kontynuuj od v2" }).click();
   await expect(page.getByText(/^Zaczynasz od tekstu tej wersji/)).toBeVisible();
 });
+
+test("the open page shows that an agent is at work, and a new artifact without a reload", async ({ page, context }) => {
+  await page.request.get(`${AGENTS}/reset`);
+  await page.goto("/");
+  await say(page, "papier wolno");
+  await expect(page.getByRole("button", { name: /^Zatrzymaj/ })).toBeVisible();
+  const artifacts = await context.newPage();
+  await artifacts.goto("/artifacts");
+  const status = artifacts.getByRole("status");
+  await expect(status).toContainText("Agent jeszcze pracuje");
+  await expect(status.getByRole("link", { name: "papier wolno" })).toHaveAttribute("href", /^\/\?c=/);
+  await artifacts.setViewportSize({ width: 390, height: 800 });
+  expect(await fits(artifacts)).toBe(true);
+  await artifacts.screenshot({ path: "test-results/phone-artifacts-working.png" });
+  await artifacts.setViewportSize({ width: 1440, height: 900 });
+  await artifacts.screenshot({ path: "test-results/artifacts-working.png" });
+
+  const names = artifacts.getByRole("list", { name: "Lista artefaktów" }).getByRole("listitem");
+  const fresh = names.filter({ hasText: "206101_1.0002.506/19" }).filter({ hasText: /zmiany: \d/ });
+  const before = (await fresh.count()) ? await fresh.first().innerText() : "";
+  await say(page, "Odczytaj plan działki 206101_1.0002.506/19");
+  await expect(page.getByText("Artefakt: Działka 206101_1.0002.506/19", { exact: true })).toBeVisible();
+  await expect(fresh).toHaveCount(1);
+  await expect.poll(() => fresh.first().innerText()).not.toBe(before);
+
+  await page.getByRole("button", { name: /^Zatrzymaj/ }).first().click();
+  await expect(status).toBeEmpty();
+});
