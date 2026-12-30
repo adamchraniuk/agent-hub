@@ -5,7 +5,7 @@ import { agents, statusOf } from "./agents/registry";
 import { config } from "./config";
 import { type Acting, AGENT_IDS, agentNames, type AgentId, type HubMessage, type HubWriter, isActive, type ModelUsage, type RunRecord, type RunStep, type Skill } from "./contract";
 import { type ModelCall, resolveCall } from "./model/resolve";
-import { skillsPrompt } from "./skillsPrompt";
+import { skillsPrompt } from "agent-models/skills";
 import type { HubStore } from "./store/db";
 import { textOf } from "./stream/thread";
 import { writeStatus, writeText } from "./stream/write";

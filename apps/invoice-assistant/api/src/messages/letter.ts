@@ -4,8 +4,9 @@ import { type Language, say } from "language";
 import { z } from "zod";
 import { type Finding, type InvoiceSummary, MAX_BODY, MAX_SUBJECT, type Sums } from "../../../shared/types.ts";
 import { strangeLetter } from "../agent/guard.ts";
-import { type HubSkills, skillsPrompt } from "../agent/hubSkills.ts";
+import { type HubSkills, skillsPrompt } from "agent-models/skills";
 import { cleanName, type Sheet } from "../agent/sheet.ts";
+import { SKILL_RULES } from "../agent/write.ts";
 import { isAmountUnread, isUnread } from "../agent/unread.ts";
 import { aboutOf } from "../findings/findingRow.ts";
 
@@ -96,7 +97,7 @@ function shownEarlier({ subject, body }: Letter): string {
 
 /** Called in the language of the letter. */
 export const writeLetter = (call: ModelCall, { message, matters, earlier }: { message: string; matters: string; earlier: Letter | null }, language: Language, skills: HubSkills, signal?: AbortSignal) =>
-  call({ system: system(language) + skillsPrompt(skills), prompt: `<matters>\n${matters}\n</matters>\n\n${earlier ? shownEarlier(earlier) : ""}<message>\n${message}\n</message>`, schema: letter, signal });
+  call({ system: system(language) + skillsPrompt(skills, SKILL_RULES), prompt: `<matters>\n${matters}\n</matters>\n\n${earlier ? shownEarlier(earlier) : ""}<message>\n${message}\n</message>`, schema: letter, signal });
 
 const flat = (text: string) => text.replace(/\s+/g, " ").toLowerCase();
 

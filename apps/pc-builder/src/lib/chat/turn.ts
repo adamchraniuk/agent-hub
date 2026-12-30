@@ -4,7 +4,7 @@ import { say, spoken } from "language";
 import { inLanguage } from "language/server";
 import { z } from "zod";
 import { unsure } from "../agent/command";
-import { hubSkills, withHubSkills } from "../agent/hubSkills";
+import { hubSkills, withHubSkills } from "agent-models/skills";
 import { ModelFailure } from "../agent/model";
 import { budgetProblem } from "../budget";
 import { buildKey, buildName } from "../buildNames";

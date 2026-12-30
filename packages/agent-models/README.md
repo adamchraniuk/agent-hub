@@ -60,6 +60,12 @@ await places.forPerson(user.id, () => places.run(() => call(request), { signal }
 
 PC builder, the writing assistant, the invoice assistant and Northdesk use it. The plot agent has a queue of its own, which also limits the calls of one person.
 
+## Skills of the user
+
+A person keeps instructions for all agents in the hub, which sends them with each message. `agent-models/skills` has their schema (`hubSkills`) and the part of the system prompt that they make: `skillsPrompt(skills, rules)`, where `rules` say how far they reach in the agent. `withHubSkills(skills, work)` keeps them for one message, and `skilled(call)` adds them to each model call made in it.
+
+The hub, PC builder, the plot agent and the invoice assistant use it. Northdesk and the writing assistant build this part of the prompt in their own way.
+
 ## What it takes care of
 
 - **Your key is never used by accident.** The `claude` program gets only a short list of variables. With `ANTHROPIC_API_KEY` in the environment it would bill the API instead of the subscription.

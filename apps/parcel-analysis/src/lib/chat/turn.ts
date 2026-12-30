@@ -4,7 +4,7 @@ import { inLanguage } from "language/server";
 import { createUIMessageStream, generateId, type InferUIMessageChunk, type UIMessage } from "ai";
 import { z } from "zod";
 import { BUTTONS, type Command, fromButton, showWords, wantsReplaced, withoutAgain } from "../agent/command";
-import { hubSkills, withHubSkills } from "../agent/hubSkills";
+import { hubSkills, withHubSkills } from "agent-models/skills";
 import type { Note, Step } from "../flow/trace";
 import type { Point } from "../geo/polygon";
 import { designText, poisonText } from "../garden/designText";

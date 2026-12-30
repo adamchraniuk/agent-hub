@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { MADE_KINDS } from "../../../shared/types.ts";
-import { hubSkills } from "./hubSkills.ts";
+import { hubSkills } from "agent-models/skills";
 
 export const chatRequest = z.strictObject({
   text: z.string().trim().min(1).max(4000),

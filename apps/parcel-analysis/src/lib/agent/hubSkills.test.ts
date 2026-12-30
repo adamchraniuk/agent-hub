@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { POST } from "@/app/api/agent/chat/route";
-import { hubSkills, skilled, withHubSkills } from "./hubSkills";
+import { hubSkills, skilled, withHubSkills } from "agent-models/skills";
 import type { ModelCall } from "./model";
 import { OLA, signedInAs, signedOut } from "@/testing/people";
 
