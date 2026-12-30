@@ -188,6 +188,8 @@ export interface Layout {
   name: string;
   priority: string;
   rationale: string;
+  /** Only in a garden: what code adds to the words of the model. */
+  about?: { language: "pl" | "en"; safeFor: ("children" | "pets")[]; notes: string };
   elements: LayoutElement[];
 }
 

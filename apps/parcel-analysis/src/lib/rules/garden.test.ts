@@ -121,7 +121,7 @@ test("a design survives the way to the model and back", () => {
   const variant = { name: "A", priority: "B" };
   const elements = [el({ ...frame([[5, 28], [12, 28], [8, 33]]), plants: shrubs(4) }), el({ id: "t", kind: "tree", round: true, x: 30, y: 33, width: 3, depth: 3, height: 5, plants: shrubs(1, 3) })];
   const book = new PlantBook(elements);
-  const { layout: back } = toGarden(gardenAnswer.parse({ rationale: "", language: "pl", ground: null, safeFor: [], missing: [], elements: JSON.parse(gardenText(elements, book)) }), card(), variant, book);
+  const { layout: back } = toGarden(gardenAnswer.parse({ rationale: "", language: "pl", ground: null, safeFor: [], wanted: [], takenOut: null, missing: [], elements: JSON.parse(gardenText(elements, book)) }), card(), variant, book);
   expect(back.elements).toHaveLength(2);
   expect(back.elements.map((e) => e.plants)).toEqual(elements.map((e) => e.plants));
   back.elements.forEach((e, i) => expect(area([shapeOf(e)])).toBeCloseTo(area([shapeOf(elements[i]!)]), 1));

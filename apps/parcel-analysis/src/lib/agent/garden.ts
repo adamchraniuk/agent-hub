@@ -7,7 +7,7 @@ import { frame, smooth, trimBeds } from "../rules/garden";
 import type { Skill } from "../skills";
 import { ORTHOPHOTO_MARGIN } from "../geo/photo";
 import { type Assumptions, type Brief, FURNITURE, type Layout, type LayoutElement, type ParcelCard, type Zoning } from "../types";
-import { PlantBook, plantAnswer, speciesList, withNotes, wordsAnswer } from "./plants";
+import { PlantBook, plantAnswer, speciesList, wordsAnswer } from "./plants";
 
 const KINDS = ["terrace", "path", "drive", "parking", "carport", "gazebo", "shed", "bed", "hedge", "tree", "water", "furniture"] as const;
 
@@ -54,6 +54,8 @@ Plants:
 - Choose for the light of the place, which the task gives, and for the ground that the owner described. Plants of one bed need common light and no opposite needs: not acid with alkaline, not dry with wet, not sun with shade.
 - "ground": only what the owner's own words say about the soil, with "words" copied exactly from them. Null when they say nothing. Never guess it from the place, the photo or the plants.
 - "safeFor": "children" or "pets" when the owner's words mention them, otherwise empty. Then plant nothing new that is marked YES for them when another species can take its place. A species of the list that the owner asks for by name is planted all the same, in a place that suits it. "SOURCES DISAGREE" and "NOT KNOWN" are not safe either, but you may plant them, because code names them for the owner. Keep the garden as varied as without this wish.
+- "wanted": every species of the list that the owner asks to have, with "words" copied exactly from theirs, in which the plant is named. Never one that they reject or only mention. Otherwise empty.
+- "takenOut": the owner's words, copied exactly, that ask to take plants out or that need the place where they grow. Null in a new garden and when every plant stays.
 - "missing": every plant that the owner asks for and the list does not have, with the id of the closest species from the list, which you plant instead. Otherwise empty.
 - Code writes sentences for the owner about missing plants, the ground and poisonous plants. Do not write about these in the rationale, and never call a plant safe.
 
@@ -148,7 +150,7 @@ ${screenLanguage()}`;
 }
 
 /** `wrong` is what only this answer can tell. The rules of the layout are checked apart. `words` are the person's own. */
-export function toGarden(answer: Answer, card: ParcelCard, variant: Skill["variants"][number], book = new PlantBook(), words = ""): { layout: Layout; wrong: string[] } {
+export function toGarden(answer: Answer, card: ParcelCard, variant: Skill["variants"][number], book = new PlantBook(), words = "", earlier: Layout["about"] = undefined): { layout: Layout; wrong: string[]; lost: string[] } {
   const seen = new Set<string>();
   const { read, wrong, left } = book.reader(answer.language);
   const elements = answer.elements.flatMap((e, i): LayoutElement[] => {
@@ -178,8 +180,9 @@ export function toGarden(answer: Answer, card: ParcelCard, variant: Skill["varia
     }];
   });
   const trimmed = trimBeds(card, elements);
-  const judged = book.judge(card, trimmed, answer, words, left);
-  return { layout: { name: variant.name, priority: variant.priority, rationale: withNotes(answer.rationale, judged.notes), elements: trimmed }, wrong: [...wrong, ...judged.wrong] };
+  const safeFor = [...new Set([...(earlier?.safeFor ?? []), ...answer.safeFor])];
+  const judged = book.judge(card, trimmed, { ...answer, safeFor }, words, left);
+  return { layout: { name: variant.name, priority: variant.priority, rationale: answer.rationale, about: { language: answer.language, safeFor, notes: judged.notes }, elements: trimmed }, wrong: [...wrong, ...judged.wrong], lost: judged.lost };
 }
 
 /** The design in the words of the answer, so the model can return the parts it keeps. */

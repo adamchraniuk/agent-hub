@@ -1,5 +1,5 @@
 import { inLanguage } from "language/server";
-import { knownSpecies, type Species, speciesIn, speciesOf } from "../garden/catalogue";
+import { isCertain, knownSpecies, type Species, speciesIn, speciesOf } from "../garden/catalogue";
 import { speciesLine } from "../garden/needs";
 import { plantList } from "../garden/plants";
 import type { Project } from "../project";
@@ -24,7 +24,7 @@ export function plantFacts(project: Project, selected: number, text: string): st
   const here = [...new Set(planted.flatMap((p) => speciesOf(p) ?? []))];
   const language = replyLanguage(text);
   return inLanguage(language, () => [
-    planted.length && `Plants in the open layout:\n${planted.map((p) => { const s = speciesOf(p); return `- ${p.count} x ${p.name} (${s ? s.id : "no data about this plant"}) in: ${p.places.join(", ")}`; }).join("\n")}`,
+    planted.length && `Plants in the open layout:\n${planted.map((p) => { const s = speciesOf(p); return `- ${p.count} x ${p.name} (${!s ? "no data about this plant" : isCertain(p) ? s.id : `perhaps ${s.id}, but known only by this name, so never call it safe or harmless`}) in: ${p.places.join(", ")}`; }).join("\n")}`,
     `Species that the planner knows. Only these can be planted, except those no longer offered:\n${knownSpecies().filter((s) => !s.hidden || here.includes(s) || named.includes(s)).map(line).join("\n")}`,
     `Care:\n${(named.length ? named : here).slice(0, MOST_IN_DETAIL).flatMap((s) => details(s, language)).join("\n") || "- nothing more is known"}`,
   ].filter(Boolean).join("\n"));

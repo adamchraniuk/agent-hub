@@ -263,6 +263,8 @@ export function garden3D(canvas: HTMLCanvasElement, card: ParcelCard, first: Lay
   let sharp = 1;
   let [drew, moved] = [false, 0];
   let frame = 0;
+  const restored = () => { renderer.shadowMap.needsUpdate = true; dirty = true; };
+  canvas.addEventListener("webglcontextrestored", restored);
   const size = () => {
     const [w, h] = [canvas.clientWidth, canvas.clientHeight];
     const ratio = Math.min(2, window.devicePixelRatio) * sharp;
@@ -353,6 +355,7 @@ export function garden3D(canvas: HTMLCanvasElement, card: ParcelCard, first: Lay
     },
     dispose() {
       cancelAnimationFrame(frame);
+      canvas.removeEventListener("webglcontextrestored", restored);
       if (content) clear(content);
       plants.dispose(scene);
       clear(ground);

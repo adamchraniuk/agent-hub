@@ -157,13 +157,13 @@ export async function runLayout(
   const ownWords = [brief.buildingType, brief.wishes, change?.request].filter(Boolean).join("\n");
   const task = garden ? describeGarden(card, zoning, skill, brief, assumptions, variant, photo !== undefined, book) : describeTask(card, zoning, skill, brief, assumptions, variant);
   const written = (layout: Layout) => (garden ? gardenText(layout.elements, book) : JSON.stringify(layout.elements));
-  const ask = async (text: string): Promise<{ layout: Layout; wrong: string[]; usage: Usage }> => {
+  const ask = async (text: string): Promise<{ layout: Layout; wrong: string[]; lost: string[]; usage: Usage }> => {
     if (garden) {
       const { value, usage } = await call({ system: GARDEN_SYSTEM, prompt: text, schema: gardenAnswer, images: photo && [{ data: photo, mediaType: "image/jpeg" }], signal });
-      return { ...toGarden(value, card, variant, book, ownWords), usage };
+      return { ...toGarden(value, card, variant, book, ownWords, change?.layout.about), usage };
     }
     const { value, usage } = await call({ system: SYSTEM, prompt: text, schema: layoutAnswer, signal });
-    return { layout: clean(value, variant), wrong: [], usage };
+    return { layout: clean(value, variant), wrong: [], lost: [], usage };
   };
   const edits = change?.edits ?? [];
   const byHand = edits.length
@@ -190,9 +190,10 @@ export async function runLayout(
     const answered = (tone: Step["tone"]) => note?.({ title: attempt ? say(`Model poprawia układ (${attempt})`, `The model corrects the layout (${attempt})`) : change ? say("Model zmienia układ", "The model changes the layout") : say("Model proponuje układ", "The model proposes a layout"), detail: say(`Wariant „${variant.name}”.`, `Variant “${shownName}”.`), path: ["runLayout", ...(attempt ? [] : ["skills", "runLayout"]), "model", "runLayout"], ms: Math.round(performance.now() - started), tone });
     let layout: Layout;
     let found: string[];
+    let gone: string[];
     try {
       const result = await ask(prompt);
-      ({ layout, wrong: found } = result);
+      ({ layout, wrong: found, lost: gone } = result);
       usage = addUsage(usage, result.usage);
       answered("ok");
     } catch (error) {
@@ -208,9 +209,9 @@ export async function runLayout(
     }
     const check = checkLayout(card, zoning, skill.rules, assumptions, layout, brief);
     const lost = words ? [] : lostEdits(edits, layout.elements);
-    const wrong = [...problems(removed.size ? checkLayout(card, zoning, asked, assumptions, layout, brief) : check), ...omitted(layout), ...found, ...lost];
-    // What the user placed or removed by hand comes before the rules.
-    const score = wrong.length + lost.length * 100;
+    const wrong = [...problems(removed.size ? checkLayout(card, zoning, asked, assumptions, layout, brief) : check), ...omitted(layout), ...found, ...gone, ...lost];
+    // What the user has already, and what they placed or removed by hand, comes before the rules.
+    const score = wrong.length + (lost.length + gone.length) * 100;
     if (score < fewest) [best, fewest] = [{ layout, check }, score];
     note?.({ title: say("Kod sprawdza układ", "Code checks the layout"), detail: say(`Wariant „${variant.name}”. ${wrong.length ? `Do modelu wraca uwag: ${wrong.length}.` : "Bez uwag."}`, `Variant “${shownName}”. ${wrong.length ? `Points sent back to the model: ${wrong.length}.` : "Nothing to correct."}`), path: ["runLayout", "check", "runLayout"], ms: null, tone: "ok" });
     if (!wrong.length) break;

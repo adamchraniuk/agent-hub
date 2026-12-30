@@ -30,7 +30,7 @@ The saved resolutions leave out the annexes, because those name private persons 
 | Resolution text | PDFs at `https://dokumenty.um.bialystok.pl/urbapp/` |
 | Terrain height | `https://services.gugik.gov.pl/nmt/` |
 | Orthophoto | Geoportal map tiles, `https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMTS/HighResolution`, turned into the system of the plot. Then the WMS `HighResolution` and `StandardResolution`, which are slower |
-| Plant pictures | Wikimedia Commons (by variety), then Polish and English Wikipedia (by species). Kept in `.local/cache/plants` with author and license |
+| Plant pictures | The photo chosen for the species, by an admin or by us, with its page on Wikimedia Commons. Without one: Wikimedia Commons (by variety), then Polish and English Wikipedia (by species). Kept in `.local/cache/plants` with author and license |
 
 Traps found while checking:
 

@@ -282,6 +282,7 @@ function Group({ field, label, problems, required, hint, children }: Framed & { 
 
 function PhotoField({ saved, page, latin, problems, onChoose }: { saved: ManagedSpecies | null; page: string | null; latin: string; problems: Record<string, string>; onChoose: (page: string | null) => void }) {
   const say = useSay();
+  const language = useLanguage();
   const [offered, setOffered] = useState<Picture[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -304,9 +305,9 @@ function PhotoField({ saved, page, latin, problems, onChoose }: { saved: Managed
   };
   return (
     <Group field="photo" label={say("Zdjęcie", "Photo")} problems={problems}>
-      {now ? <figure className="species-photo"><img src={now.src} alt={saved?.species.name.pl ?? ""} referrerPolicy="no-referrer" /><figcaption><small>{say("Fot.", "Photo:")} {named(now.author)}, {now.license}{safeLink(now.page) && <>, <a href={now.page} target="_blank" rel="noreferrer">Wikimedia Commons</a></>}</small></figcaption></figure>
+      {now ? <figure className="species-photo"><img src={now.src} alt={saved?.species.name[language] ?? ""} referrerPolicy="no-referrer" /><figcaption><small>{say("Fot.", "Photo:")} {named(now.author)}, {now.license}{safeLink(now.page) && <>, <a href={now.page} target="_blank" rel="noreferrer">Wikimedia Commons</a></>}</small></figcaption></figure>
         : <p><small>{pending.length ? say("Szukam zdjęcia…", "Looking for a picture…") : page ? say("Tego zdjęcia nie ma teraz na dysku. Aplikacja pobierze je ponownie.", "This photo is not on the disk now. The app will fetch it again.") : say("Aplikacja sama poszuka wolnego zdjęcia.", "The app looks for a free photo by itself.")}</small></p>}
-      <p><small>{page ? say("Wybrane przez administratora.", "Chosen by an admin.") : say("Dobierane automatycznie.", "Found automatically.")}</small></p>
+      <p><small>{page ? say("Wybrane ręcznie.", "Chosen by hand.") : say("Dobierane automatycznie.", "Found automatically.")}</small></p>
       <span className="species-actions">
         <button type="button" disabled={busy || !latin.trim()} onClick={() => void search()}>{busy ? say("Szukam w Wikimedia…", "Searching Wikimedia…") : say("Wybierz inne zdjęcie", "Choose another photo")}</button>
         {page && <button type="button" onClick={() => onChoose(null)}>{say("Wróć do automatycznego", "Back to the automatic one")}</button>}

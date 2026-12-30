@@ -27,7 +27,7 @@ export const GRAPH: AgentGraph = define({
     { id: "sources", label: "Geoportal and city", sub: "public registers", kind: "outside", x: X[4], y: 74, what: "Borders, buildings, plans and heights. The agent asks them only when the plot is not saved yet.", code: ["src/lib/sources/fetchParcel.ts"] },
     { id: "cache", label: "Saved plots", sub: "fixtures, .local/cache", kind: "storage", x: X[4], y: 144, what: "Demo plots and data fetched earlier." },
     { id: "plan", label: "Local plan", sub: "resolution and drawing", kind: "state", x: X[4], y: 270, what: "The text of the resolution and the part of the official drawing around the plot. After the first download they stay on disk.", code: ["src/lib/sources/resolution.ts", "src/lib/sources/planDrawing.ts"] },
-    { id: "store", label: "Postgres", sub: "schema parcel", kind: "storage", x: X[4], y: 440, what: "Wishes, parameters of the plan and variants of each plot, separate for each person. The database is shared by the whole system.", code: ["src/lib/server/store.ts"] },
+    { id: "store", label: "Postgres", sub: "schema parcel", kind: "storage", x: X[4], y: 440, what: "Wishes, parameters of the plan and variants of each plot, separate for each person. Also the plant species with their looks and care data, the same for everybody. The database is shared by the whole system.", code: ["src/lib/server/store.ts", "src/lib/server/species.ts"] },
     { id: "skills", label: "Skills", sub: "rules and priorities", kind: "state", x: X[4], y: 560, what: "Files with the rules for a house, a semi-detached house, services and a garden.", code: ["skills/garden/SKILL.md"] },
   ],
   edges: [

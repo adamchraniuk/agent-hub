@@ -1,9 +1,10 @@
 import { type Language, sayIn } from "language";
 import { z } from "zod";
-import { knownSpecies, type Poisonous, type Species, speciesById, speciesIn, speciesOf } from "../garden/catalogue";
+import { isCertain, knownSpecies, namesWholly, poisonOf, type Species, speciesById, speciesIn, speciesOf } from "../garden/catalogue";
 import { wrongLight } from "../garden/light";
 import { clashesIn, type Ground, speciesLine, suits } from "../garden/needs";
-import { MAX_RATIONALE } from "../project";
+import { MOISTURES, REACTIONS, SOILS } from "../garden/speciesDraft";
+import { MAX_NOTES } from "../project";
 import type { LayoutElement, ParcelCard, Plant } from "../types";
 
 export const plantAnswer = z.object({
@@ -17,9 +18,11 @@ export const wordsAnswer = {
   language: z.enum(["pl", "en"]),
   ground: z.object({
     words: z.string().max(300),
-    soil: z.array(z.enum(["sand", "loam", "clay", "chalk", "humus"])).max(5), ph: z.array(z.enum(["acid", "neutral", "alkaline"])).max(3), moisture: z.array(z.enum(["dry", "medium", "wet"])).max(3),
+    soil: z.array(z.enum(SOILS)).max(5), ph: z.array(z.enum(REACTIONS)).max(3), moisture: z.array(z.enum(MOISTURES)).max(3),
   }).nullable(),
   safeFor: z.array(z.enum(["children", "pets"])).max(2),
+  wanted: z.array(z.object({ species: z.string().max(80), words: z.string().max(200) })).max(20),
+  takenOut: z.string().max(300).nullable(),
   missing: z.array(z.object({ asked: z.string().min(1).max(60), instead: z.string().max(80).nullable() })).max(5),
 };
 export type WordsAnswer = z.infer<z.ZodObject<typeof wordsAnswer>>;
@@ -61,7 +64,7 @@ export class PlantBook {
       const id = species && key(species.id, varietyOf(p.name));
       const same = id && this.own.get(id);
       if (same && samePlant(same, p)) continue;
-      if (species && id && !same && !species.hidden && p.spread === species.spread && p.height === species.height) this.own.set(id, p);
+      if (species && id && !same && !species.hidden && isCertain(p) && p.spread === species.spread && p.height === species.height) this.own.set(id, p);
       else this.kept.push({ code: `kept:${this.kept.length + 1}`, plant: p, count: p.count });
     }
   }
@@ -131,62 +134,54 @@ export class PlantBook {
   private had(p: Plant) { return this.saved.some((e) => e.plants?.some((q) => q.name === p.name)); }
 
   /** Broken needs of what is new here, and the sentences for the person that follow from their words. */
-  judge(card: ParcelCard, elements: LayoutElement[], answer: WordsAnswer, words: string, left: string[]): { wrong: string[]; notes: string } {
+  judge(card: ParcelCard, elements: LayoutElement[], answer: WordsAnswer, words: string, left: string[]): { wrong: string[]; lost: string[]; notes: string } {
     const planted = elements.flatMap((e) => (e.plants ?? []).map((p) => ({ e, p, species: speciesOf(p) })));
     const fresh = planted.filter(({ e, p }) => !e.existing && !this.had(p));
     const newHere = (id: string, name: string) => !this.saved.find((e) => e.id === id)?.plants?.some((p) => p.name === name);
-    const wanted = new Set(speciesIn(words).map((s) => s.id));
+    const wanted = new Set(answer.wanted.filter((w) => isQuoted(w.words, words) && speciesIn(w.words).some((s) => s.id === w.species)).map((w) => w.species));
+    const asked = 'When the owner asked for it by name, name it in "wanted" with their words';
     const ground = quoted(answer.ground, words);
     const unsuited = ground ? fresh.filter(({ species }) => species && !suits(species, ground)) : [];
-    const answers = (s: Species | null, whom: Whom): Poisonous => s?.care?.poisonous[whom === "pets" ? "pets" : "people"] ?? "unknown";
     const wrong = [
       ...clashesIn(elements).filter(({ id }) => elements.find((e) => e.id === id)!.plants!.some((p) => newHere(id, p.name))).map(({ text }) => `- [opposite needs in one bed] ${text}. Put them into different beds or replace one`),
       ...wrongLight(card, elements).filter(({ id, name }) => newHere(id, name)).map((w) => `- [light] ${w.id}: ${w.name} gets about ${Math.round(w.hours)} hours of sun in June here, which is "${w.has}". Take a species for this light or another place`),
-      ...unsuited.filter(({ species }) => !wanted.has(species!.id)).map(({ e, species }) => `- [ground] ${e.id}: ${species!.id} does not suit the ground that the owner described`),
-      ...answer.safeFor.flatMap((whom) => fresh.filter(({ species }) => species && !wanted.has(species.id) && answers(species, whom) === "yes").map(({ e, species }) => `- [poisonous] ${e.id}: ${species!.id} is poisonous to ${whom}. Replace it with one that is not`)),
+      ...unsuited.filter(({ species }) => !wanted.has(species!.id)).map(({ e, species }) => `- [ground] ${e.id}: ${species!.id} does not suit the ground that the owner described. ${asked}`),
+      ...answer.safeFor.flatMap((whom) => fresh.filter(({ p, species }) => species && !wanted.has(species.id) && poisonOf(p, whom) === "yes").map(({ e, species }) => `- [poisonous] ${e.id}: ${species!.id} is poisonous to ${whom}. Replace it with one that is not. ${asked}`)),
     ];
 
     const tell = sayIn(answer.language);
     const list = (names: string[]) => [...new Set(names)].join(", ");
-    const missing = answer.missing.flatMap(({ asked, instead }) => {
-      const has = speciesOf(asked);
-      if (has && !has.hidden) return [];
+    const missing = answer.missing.flatMap(({ asked: plant, instead }) => {
+      const has = speciesOf(plant);
+      if (has && !has.hidden && namesWholly(plant, has)) return [];
       const ids: string[] = instead?.toLowerCase().match(/[\p{L}\d-]+/gu) ?? [];
       const closest = plantable().find((s) => ids.includes(s.id))?.name[answer.language];
-      return [tell(`Nie mamy na liście rośliny „${tidy(asked)}”.${closest ? ` Najbliższy gatunek z listy: ${closest}.` : ""}`, `The plant “${tidy(asked)}” is not on our list.${closest ? ` The closest species we have: ${closest}.` : ""}`)];
+      return [tell(`Nie mamy na liście rośliny „${tidy(plant)}”.${closest ? ` Najbliższy gatunek z listy: ${closest}.` : ""}`, `The plant “${tidy(plant)}” is not on our list.${closest ? ` The closest species we have: ${closest}.` : ""}`)];
     });
-    const poison = answer.safeFor.map((whom) => {
-      const of = (is: Poisonous) => list(planted.filter(({ species }) => answers(species, whom) === is).map(({ p, species }) => species?.name[answer.language] ?? p.name));
-      const to = whom === "pets" ? tell("dla zwierząt", "to pets") : tell("dla dzieci", "to children");
-      return [[of("yes"), tell(`Trujące ${to}`, `Poisonous ${to}`)], [of("disputed"), tell(`Źródła się różnią, czy trujące ${to} są`, `Sources disagree whether these are poisonous ${to}`)], [of("unknown"), tell(`Nie wiadomo, czy trujące ${to} są`, `Not known whether these are poisonous ${to}`)]]
-        .flatMap(([names, title]) => (names ? [`${title}: ${names}.`] : [])).join(" ") || tell(`Według naszych danych żadna z tych roślin nie jest trująca ${to}.`, `By our data none of these plants is poisonous ${to}.`);
-    });
-    const gone = list(this.saved.flatMap((e) => e.plants ?? []).filter((p) => !planted.some(({ p: q }) => q.name === p.name)).map((p) => p.name));
-    // The warnings stand first, because a text that is too long loses its end.
+    const strangers = list(planted.filter(({ e, p, species }) => e.existing && !species && !this.had(p)).map(({ p }) => p.name));
+    const amounts = (all: Plant[]) => all.reduce((sum, p) => sum.set(p.name, (sum.get(p.name) ?? 0) + p.count), new Map<string, number>());
+    const now = amounts(planted.map(({ p }) => p));
+    const before = [...amounts(this.saved.flatMap((e) => e.plants ?? []))].map(([name, had]) => ({ name, had, has: now.get(name) ?? 0 }));
+    const gone = list(before.filter((p) => !p.has).map((p) => p.name));
+    const fewer = list(before.filter((p) => p.has && p.has < p.had).map((p) => `${p.name} (${p.had} → ${p.has})`));
+    const lost = isQuoted(answer.takenOut ?? "", words) ? [] : before.filter((p) => p.has < p.had).map((p) => `- [lost plants] the garden had ${p.had} x ${p.name}, and your layout has ${p.has}. Bring them back. Only when the owner's words ask to take them out, or need their place, copy those words into "takenOut"`);
     const notes = [
-      ...poison,
       ...missing,
       ...(gone ? [tell(`Nie ma już w ogrodzie: ${gone}.`, `No longer in the garden: ${gone}.`)] : []),
+      ...(fewer ? [tell(`Mniej niż wcześniej: ${fewer}.`, `Fewer than before: ${fewer}.`)] : []),
+      ...(strangers ? [tell(`Narysowane jako rośliny, które już tu rosną, ale nie ma ich na naszej liście: ${strangers}.`, `Drawn as plants that already grow here, but they are not on our list: ${strangers}.`)] : []),
       ...(left.length ? [tell(`Pominięto rośliny, których nie można było posadzić: ${list(left)}.`, `Left out, because they could not be planted: ${list(left)}.`)] : []),
       ...(unsuited.length ? [tell(`Do opisanej gleby nie pasują: ${list(unsuited.map(({ p }) => p.name))}.`, `Not suited to the ground you described: ${list(unsuited.map(({ p }) => p.name))}.`)] : []),
       ...(!ground && fresh.length ? [tell("Nie wiem, jaka jest tu gleba, więc przed zakupem roślin sprawdź jej rodzaj, odczyn i wilgotność.", "I do not know the soil here, so check its type, pH and moisture before you buy plants.")] : []),
-    ].join(" ");
-    return { wrong, notes };
+    ].join(" ").slice(0, MAX_NOTES);
+    return { wrong, lost, notes };
   }
 }
 
-type Whom = WordsAnswer["safeFor"][number];
 const plain = (text: string) => text.toLowerCase().replace(/\s+/g, " ").trim();
-/** The model may only copy the ground out of the person's words. What it cannot quote is a guess. */
+/** The model may only copy the person's words. What it cannot quote is a guess. */
+const isQuoted = (quote: string, words: string) => plain(quote).length >= 3 && plain(words).includes(plain(quote));
 function quoted(ground: WordsAnswer["ground"], words: string): Ground | null {
-  if (!ground || plain(ground.words).length < 3 || !plain(words).includes(plain(ground.words))) return null;
+  if (!ground || !isQuoted(ground.words, words)) return null;
   return ground.soil.length || ground.ph.length || ground.moisture.length ? ground : null;
-}
-
-export function withNotes(rationale: string, notes: string): string {
-  if (!notes) return rationale;
-  const short = notes.slice(0, MAX_RATIONALE);
-  const room = MAX_RATIONALE - short.length - 1;
-  const kept = rationale.length <= room ? rationale : rationale.slice(0, Math.max(0, room)).replace(/[^.!?]*$/, "");
-  return [kept.trim(), short].filter(Boolean).join(" ");
 }

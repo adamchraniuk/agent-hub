@@ -94,6 +94,33 @@ export function recognises(beginnings: string[][], name: string): boolean {
 export const speciesOf = (plant: Named): Species | null =>
   (typeof plant === "string" || !plant.species ? null : speciesById(plant.species)) ?? knownSpecies().find((s) => recognises(s.words, typeof plant === "string" ? plant : plant.name)) ?? null;
 
+const wordsIn = (text: string) => text.toLowerCase().match(/[\p{L}-]+/gu) ?? [];
+/** One word in two inflected forms, such as "róża" and "róże". */
+function sameWord(a: string, b: string): boolean {
+  let n = 0;
+  while (n < a.length && a[n] === b[n]) n++;
+  return n >= Math.min(3, a.length) && Math.max(a.length, b.length) - n <= ENDING;
+}
+/** Whether every word of the text is a word of the name of this Species. */
+export function namesWholly(text: string, species: Species): boolean {
+  const own = [...wordsIn(species.name.pl), ...wordsIn(species.name.en)];
+  return wordsIn(text).every((w) => own.some((o) => sameWord(w, o)));
+}
+
+/** A plant without an id was only named. "Christmas rose" has a word of our rose, but it is another plant, and poisonous. */
+export function isCertain(plant: Pick<Plant, "name" | "species">): boolean {
+  if (plant.species && speciesById(plant.species)) return true;
+  const words = wordsIn(plant.name.replace(/\s['‘„"].*$/u, ""));
+  const species = speciesOf(plant);
+  return !!species && [species.name.pl, species.name.en].map(wordsIn).some((own) => own.length === words.length && own.every((o, i) => sameWord(words[i]!, o)));
+}
+
+/** A warning holds also for a plant that is only like the Species. That a plant is harmless does not. */
+export function poisonOf(plant: Pick<Plant, "name" | "species">, whom: "children" | "pets"): Poisonous {
+  const answer = speciesOf(plant)?.care?.poisonous[whom === "pets" ? "pets" : "people"] ?? "unknown";
+  return answer === "no" && !isCertain(plant) ? "unknown" : answer;
+}
+
 export const speciesById = (id: string): Species | null => knownSpecies().find((s) => s.id === id) ?? null;
 
 /** Words that many names share, so alone they name no Species. */

@@ -74,7 +74,7 @@ export const tidied = (d: SpeciesDraft): SpeciesDraft => ({
 
 const LONGEST = { name: 80, text: 1000, address: 500 };
 const [SPREAD, HEIGHT, COLD] = [[0.05, 30], [0.02, 50], [-60, 15]] as const;
-const isHttps = (address: string) => { const url = URL.parse(address); return url?.protocol === "https:" && !url.username && !url.password; };
+const isHttps = (address: string) => { try { const url = new URL(address); return url.protocol === "https:" && !url.username && !url.password; } catch { return false; } };
 
 /** What keeps a tidied draft from being saved, by field. */
 export function problemsOf(d: SpeciesDraft): Record<string, string> {

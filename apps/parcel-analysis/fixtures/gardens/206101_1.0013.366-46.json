@@ -3,7 +3,7 @@
  "language": "pl",
  "ground": null,
  "safeFor": [],
- "missing": [],
+ "wanted": [], "takenOut": null, "missing": [],
  "elements": [
   {
    "id": "drive",

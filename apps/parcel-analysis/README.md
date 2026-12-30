@@ -55,7 +55,8 @@ Every starter species also has care data with links to their sources: soil, pH, 
 
 - it gets the hours of sun on the plot and beside each wall of the house, and code sends back plants with clearly too much or too little of it, and beds with opposite needs (sun with shade, acid with alkaline, dry with wet). In the panel such a bed is "to verify";
 - the soil counts only when the model can quote it from your words. Otherwise the design tells you to check it;
-- when you mention children or pets, it replaces plants poisonous to them, unless you named the plant yourself, and names those that are poisonous, disputed or not known;
+- when you mention children or pets, it replaces plants poisonous to them, unless you asked for the plant yourself, and names those that are poisonous, disputed or not known. The names come from what stands in the garden now, so they stay true after a change by hand. A plant from an old garden that is known only by a similar name is never called harmless;
+- a change does not take out saved plants unless your words ask for it or need their place, and the note says what is gone or fewer;
 - when you ask for a plant that is not on the list, the design says so and names the closest one;
 - a change says which plants are no longer in the garden;
 - questions in the chat, such as "When do I prune lavender?", are answered from these data.

@@ -42,7 +42,8 @@ export function Walk({ card, elements, variant, moment, pictures, photo, onMomen
   const [made, setMade] = useState<string | null>(null);
   const [packing, setPacking] = useState(false);
   const first = useRef(elements);
-  const names = useMemo(() => (panel ? plantsInView(elements).plants.map((p) => p.name) : []), [panel, elements]);
+  const inView = useMemo(() => (panel ? plantsInView(elements) : null), [panel, elements]);
+  const names = useMemo(() => inView?.plants.map((p) => p.name) ?? [], [inView]);
   const { found, pending } = usePictures(names);
 
   useEffect(() => { if (!box.current?.open) box.current?.showModal(); }, []);
@@ -169,7 +170,7 @@ export function Walk({ card, elements, variant, moment, pictures, photo, onMomen
             <h3>{say("W ChatGPT", "In ChatGPT")}</h3>
             <p>{say("Pobierz paczkę: widok ogrodu, planszę ze zdjęciami roślin i opis. Rozpakuj ją, przeciągnij wszystkie pliki do rozmowy i napisz: „Zrób obraz według prompt.txt”.", "Download the package: the view of the garden, a board with photos of the plants and the text. Unpack it, drag all the files into a conversation and write: “Make the picture that prompt.txt describes”.")}</p>
             <button type="button" className={pictures.ready && pictures.allowed ? undefined : "primary"} disabled={!ready || packing} onClick={() => void pack()}>{packing ? say("Przygotowuję paczkę…", "Making the package…") : say("Pobierz paczkę do ChatGPT", "Download the package for ChatGPT")}</button>
-            <p><small>{pending.length > 0 && <>{say(`Szukam jeszcze zdjęć roślin (${pending.length}). Do tego czasu zastępują je rysunki.`, `Still looking for photos of plants (${pending.length}). Until then drawings take their place.`)} </>}{say("W paczce nie ma adresu, numeru działki ani Twojego nazwiska.", "The package does not contain the address, the number of the plot or your name.")}</small></p>
+            <p><small>{pending.length > 0 && <>{say(`Szukam jeszcze zdjęć roślin (${pending.length}). Do tego czasu zastępują je rysunki.`, `Still looking for photos of plants (${pending.length}). Until then drawings take their place.`)} </>}{inView && inView.more > 0 && <>{say(`Plansza mieści ${inView.plants.length} najwyższych rodzajów roślin, a ${inView.more} pozostałych widać tylko w ogrodzie.`, `The board holds the ${inView.plants.length} tallest kinds of plants, and the other ${inView.more} are only in the view.`)} </>}{say("W paczce nie ma adresu, numeru działki ani Twojego nazwiska.", "The package does not contain the address, the number of the plot or your name.")}</small></p>
             <p>{say("Do czatu, który przyjmuje jeden obraz, wystarczą widok i opis.", "For a chat that takes one picture, the view and the text are enough.")}</p>
             <div className="row"><button type="button" disabled={!ready} onClick={() => { const shot = garden.current?.picture(); if (shot) save(shot.url, "widok-ogrodu.jpg"); }}>{say("Pobierz widok", "Download the view")}</button><button type="button" onClick={() => void copy()}>{say("Kopiuj opis", "Copy the text")}</button></div>
             {note && <p role="status"><small>{note}</small></p>}

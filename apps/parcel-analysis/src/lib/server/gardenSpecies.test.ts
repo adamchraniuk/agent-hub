@@ -8,8 +8,10 @@ import { POST as revise } from "@/app/api/revise/route";
 import * as fake from "@/testing/fakeModel";
 import { OLA, signedInAs, signedOut } from "@/testing/people";
 import type { Project } from "../project";
-import type { LayoutElement, Plant } from "../types";
-import { openParcelDatabase, projectStore } from "./store";
+import { poisonOf } from "../garden/catalogue";
+import { designText } from "../garden/designText";
+import type { Layout, LayoutElement, Plant } from "../types";
+import { openParcelDatabase, projectStore, withSpecies } from "./store";
 
 const holder = globalThis as { parcelStore?: unknown };
 const before = process.env.MODEL;
@@ -52,7 +54,7 @@ const basis = [
   thing({ id: "terrace", kind: "terrace", label: "Taras", x: 24, y: 17, width: 4, depth: 4 }),
   thing({ id: "table", kind: "furniture", label: "Stół", item: "dining", x: 24, y: 17, width: 3, depth: 2.6, height: 0.75 }),
 ];
-const answer = (elements: object[], over: object = {}) => ({ rationale: "Prosty ogród.", language: "pl", ground: null, safeFor: [], missing: [], elements: [...basis, ...elements], ...over });
+const answer = (elements: object[], over: object = {}) => ({ rationale: "Prosty ogród.", language: "pl", ground: null, safeFor: [], wanted: [], takenOut: null, missing: [], elements: [...basis, ...elements], ...over });
 
 /** The model gives these answers one after another in each variant, and the last one again and again. */
 function answers(...all: object[]) {
@@ -67,6 +69,7 @@ function answers(...all: object[]) {
 }
 const design = async (language?: string) => { await save({ skillId: "garden" }); return (await post(layouts, { id: PLOT }, language)).variants[0]!; };
 const revised = async (request: string) => (await post(revise, { id: PLOT, variant: 0, request })).variants[0]!;
+const told = (layout: Layout) => withSpecies(async () => designText(layout));
 const plants = (elements: LayoutElement[], id = "bed") => elements.find((e) => e.id === id)?.plants;
 /** Saves a garden as an older version of the app did. */
 const saved = (own: Plant[], over: Partial<LayoutElement> = {}, more: LayoutElement[] = []) => save({
@@ -116,7 +119,7 @@ describe("new plants", () => {
     expect(corrections).toBe(3);
     expect(layout.elements.map((e) => e.id)).toEqual(["terrace", "table", "bed"]);
     expect(plants(layout.elements)).toHaveLength(1);
-    expect(layout.rationale).toMatch(/Pominięto.*magnolia.*Dąb szypułkowy/);
+    expect(await told(layout)).toMatch(/Pominięto.*magnolia.*Dąb szypułkowy/);
   });
 
   test("stand as trees also when the answer leaves the size of the crown to code, and an element without a place goes back", async () => {
@@ -210,7 +213,7 @@ describe("plants that are already there", () => {
   test("that a change takes out are named", async () => {
     await saved([...OLD, { name: "Hosta", count: 2, spread: 0.8, height: 0.6 }]);
     answers(answer([bed([ROSES])]));
-    expect((await revised("Same róże")).layout.rationale).toContain("Nie ma już w ogrodzie: Magnolia gwiaździsta, Róże okrywowe 'The Fairy', Szałwia omszona 'Caradonna', Hosta.");
+    expect(await told((await revised("Same róże")).layout)).toContain("Nie ma już w ogrodzie: Magnolia gwiaździsta, Róże okrywowe 'The Fairy', Szałwia omszona 'Caradonna', Hosta.");
   });
 
   test("keep the species that the palette gave them", async () => {
@@ -254,19 +257,19 @@ describe("light, ground and the needs of neighbours", () => {
     const known = await design();
     expect(known.corrections).toBe(1);
     expect(back()[0]).toContain("[ground] bed: blue-fescue");
-    expect(known.layout.rationale).toBe("Prosty ogród.");
+    expect(await told(known.layout)).toBe("Prosty ogród.");
 
     prompts = [];
     await wishes("Chcę ogród");
     const guessed = await design();
     expect(guessed.corrections).toBe(0);
-    expect(guessed.layout.rationale).toContain("Nie wiem, jaka jest tu gleba, więc przed zakupem roślin sprawdź");
+    expect(await told(guessed.layout)).toContain("Nie wiem, jaka jest tu gleba, więc przed zakupem roślin sprawdź");
   });
 
   test("a change that plants nothing new does not speak about the ground again", async () => {
     await saved([{ species: "rose", name: "Róża okrywowa", count: 22, spread: 0.8, height: 0.8 }]);
     answers(answer([bed([ROSES])]));
-    expect((await revised("Większy taras")).layout.rationale).toBe("Prosty ogród.");
+    expect(await told((await revised("Większy taras")).layout)).toBe("Prosty ogród.");
   });
 
   test("a species without care data is accepted", async () => {
@@ -290,16 +293,16 @@ describe("what the person asked for", () => {
     await saved([{ species: "rose", name: "Róża okrywowa", count: 22, spread: 0.8, height: 0.8 }]);
     const missing = [{ asked: "magnolia", instead: "cherry (Wiśnia piłkowana)" }];
     answers(answer([bed([ROSES]), tree({ species: "cherry", count: 1 })], { missing }));
-    expect((await revised("Posadź magnolię")).layout.rationale).toContain("Nie mamy na liście rośliny „magnolia”. Najbliższy gatunek z listy: Wiśnia piłkowana.");
+    expect(await told((await revised("Posadź magnolię")).layout)).toContain("Nie mamy na liście rośliny „magnolia”. Najbliższy gatunek z listy: Wiśnia piłkowana.");
     answers(answer([bed([ROSES])], { missing: [{ asked: "magnolia", instead: "dogwood-from-nowhere" }, { asked: "Rose", instead: null }], language: "en" }));
-    const { rationale } = (await revised("Plant a magnolia")).layout;
+    const rationale = await told((await revised("Plant a magnolia")).layout);
     expect(rationale).toContain("The plant “magnolia” is not on our list.");
     expect(rationale).not.toMatch(/closest|“Rose”/);
   });
 
   test("the chat says it too, also when it makes new variants", async () => {
     await save({ skillId: "garden" });
-    answers(answer([bed([ROSES])], { missing: [{ asked: "magnolia", instead: "cherry" }] }));
+    answers(answer([bed([ROSES, { species: "lavender", count: 2 }])], { safeFor: ["pets"], missing: [{ asked: "magnolia", instead: "cherry" }] }));
     const scripted = agent.getMockImplementation()!;
     agent.mockImplementation((async (request: Parameters<typeof fake.fakeCall>[0]) =>
       request.prompt.startsWith("<garden>") ? scripted(request) : { value: request.schema.parse({ action: "layout", skill: "garden", variant: null, answer: null }), usage: { input: 1, output: 1 } }) as typeof fake.fakeCall);
@@ -307,6 +310,8 @@ describe("what the person asked for", () => {
     const text = (await response.text()).split("\n\n").filter((l) => l.startsWith("data: {")).map((l) => JSON.parse(l.slice(6)) as { type: string; delta?: string }).map((c) => c.delta ?? "").join("");
     expect(text).toContain("Gotowe warianty");
     expect(text).toContain("Nie mamy na liście rośliny „magnolia”");
+    expect(text.split("Nie mamy na liście").length - 1).toBe(1);
+    expect(text.split("Trujące dla zwierząt: Lawenda wąskolistna.").length - 1).toBe((await post(change, { id: PLOT, patch: {} })).variants.length);
   });
 
   test("poisonous plants go back when there are pets, and what is disputed or not known is named", async () => {
@@ -317,16 +322,16 @@ describe("what the person asked for", () => {
     const { layout, corrections } = await design();
     expect(corrections).toBe(1);
     expect(back()[0]).toContain("[poisonous] bed: lavender");
-    expect(layout.rationale).toContain("Źródła się różnią, czy trujące dla zwierząt są: Kocimiętka Faassena. Nie wiadomo, czy trujące dla zwierząt są: Miskant chiński.");
-    expect(layout.rationale).not.toMatch(/bezpieczn/);
+    expect(await told(layout)).toContain("Źródła się różnią, czy trujące dla zwierząt są: Kocimiętka Faassena. Nie wiadomo, czy trujące dla zwierząt są: Miskant chiński.");
+    expect(await told(layout)).not.toMatch(/bezpieczn/);
   });
 
   test("a poisonous plant that the person names stays, with a warning", async () => {
     await wishes("Mam kota i chcę lawendę");
-    answers(answer([bed([{ species: "rose", count: 12 }, { species: "lavender", count: 20 }])], { safeFor: ["pets"] }));
+    answers(answer([bed([{ species: "rose", count: 12 }, { species: "lavender", count: 20 }])], { safeFor: ["pets"], wanted: [{ species: "lavender", words: "chcę lawendę" }] }));
     const { layout, corrections } = await design();
     expect(corrections).toBe(0);
-    expect(layout.rationale).toContain("Trujące dla zwierząt: Lawenda wąskolistna.");
+    expect(await told(layout)).toContain("Trujące dla zwierząt: Lawenda wąskolistna.");
   });
 
   test("a warning about poisonous plants is never cut off, however much else there is to say", async () => {
@@ -334,10 +339,81 @@ describe("what the person asked for", () => {
     const beds = [1, 2, 3, 4, 5].map((n): LayoutElement => ({ id: `old-${n}`, kind: "bed", label: `Stara ${n}`, x: 24 + n, y: 24, width: 1, depth: 1, rotation: 0, plants: gone(n) }));
     await saved([{ species: "rose", name: "Róża okrywowa", count: 22, spread: 0.8, height: 0.8 }], {}, beds);
     answers(answer([bed([{ species: "rose", count: 12 }, { species: "lavender", count: 20 }])], { safeFor: ["pets"], rationale: "Długi opis ogrodu. ".repeat(75) }));
-    const { rationale } = (await revised("Usuń stare rabaty i posadź lawendę, mam kota")).layout;
+    const { layout } = await revised("Usuń stare rabaty i posadź lawendę, mam kota");
+    const rationale = await told(layout);
     expect(rationale).toContain("Nie ma już w ogrodzie: Dawna roślina 1-0");
     expect(rationale).toContain("Trujące dla zwierząt: Lawenda wąskolistna.");
-    expect(rationale.length).toBeLessThanOrEqual(4000);
+    expect(layout.about!.notes.length).toBeLessThanOrEqual(4000);
+  });
+});
+
+describe("what a review found", () => {
+  const YEW = [{ species: "yew", count: 6 }];
+
+  test.each(["Mam psa. Bez cisa, bo jest trujący", "I have a dog, no yew please", "Mam psa i zależy mi na ciszy"])("a poisonous plant goes back when the person did not ask for it: %s", async (words) => {
+    await wishes(words);
+    answers(answer([bed(YEW)], { safeFor: ["pets"] }), answer([bed([ROSES])], { safeFor: ["pets"] }));
+    const { layout } = await design();
+    expect(back()[0]).toContain("[poisonous] bed: yew");
+    expect(plants(layout.elements)!.map((p) => p.species)).toEqual(["rose"]);
+  });
+
+  test("a wish that the person's words do not hold does not count", async () => {
+    await wishes("Mam psa");
+    answers(answer([bed(YEW)], { safeFor: ["pets"], wanted: [{ species: "yew", words: "chcę cisa" }] }));
+    expect((await design()).corrections).toBe(3);
+  });
+
+  test("a plant that only shares a word with ours is named as missing", async () => {
+    await wishes("Posadź różę pnącą i hortensje bukietowe");
+    answers(answer([bed([ROSES])], { missing: [{ asked: "róża pnąca", instead: "rose" }, { asked: "róże okrywowe", instead: null }] }));
+    const text = await told((await design()).layout);
+    expect(text).toContain("Nie mamy na liście rośliny „róża pnąca”. Najbliższy gatunek z listy: Róża okrywowa.");
+    expect(text).not.toContain("„róże okrywowe”");
+  });
+
+  test("a plant drawn as already growing is named when nobody knows it", async () => {
+    answers(answer([bed([ROSES]), tree({ species: "Magnolia", count: 1, spread: 4, height: 5 }, { existing: true, width: 4, depth: 4 })]));
+    expect(await told((await design()).layout)).toContain("Narysowane jako rośliny, które już tu rosną, ale nie ma ich na naszej liście: Magnolia.");
+  });
+
+  test("an old plant with only a similar name is never called harmless", async () => {
+    await saved([{ name: "Christmas rose", count: 5, spread: 0.8, height: 0.8 }]);
+    answers(answer([bed([{ species: "kept:1", count: 5 }])], { safeFor: ["pets", "children"] }));
+    const text = await told((await revised("Mam kota i małe dziecko")).layout);
+    expect(text).toContain("Nie wiadomo, czy trujące dla zwierząt są: Christmas rose.");
+    expect(text).toContain("Nie wiadomo, czy trujące dla dzieci są: Christmas rose.");
+    await withSpecies(async () => {
+      expect(["Lenten rose", "Róża okrywowa 'The Fairy'", "Róże okrywowe", "Cis japoński"].map((name) => poisonOf({ name }, "pets"))).toEqual(["unknown", "no", "no", "yes"]);
+    });
+  });
+
+  test("plants that a change loses without a wish go back, and the attempt that kept them wins", async () => {
+    const rose = { species: "rose", name: "Róża okrywowa", count: 22, spread: 0.8, height: 0.8 };
+    await saved([rose]);
+    const broken = answer([bed([ROSES]), tree({ species: "magnolia", count: 1 }), tree({ species: "nothing", count: 1 }, { id: "second" })]);
+    answers(broken, answer([bed([{ species: "rose", count: 4 }])]));
+    const { layout } = await revised("Dodaj ławkę");
+    expect(back()[1]).toContain("[lost plants] the garden had 22 x Róża okrywowa, and your layout has 4");
+    expect(plants(layout.elements)).toEqual([rose]);
+    answers(answer([bed([{ species: "rose", count: 4 }])], { takenOut: "Mniej róż" }));
+    prompts = [];
+    const asked = await revised("Mniej róż");
+    expect(prompts.join()).not.toContain("[lost plants]");
+    expect(await told(asked.layout)).toContain("Mniej niż wcześniej: Róża okrywowa (22 → 4).");
+  });
+
+  test("the words about poison follow a change by hand and a later change without that wish", async () => {
+    await wishes("Mam kota");
+    answers(answer([bed([ROSES])], { safeFor: ["pets"] }));
+    const { layout } = await design();
+    expect(await told(layout)).toContain("żadna z tych roślin nie jest trująca dla zwierząt");
+    const yew = { species: "yew", name: "Cis pospolity", count: 1, spread: 1, height: 1 };
+    const byHand = { ...layout, elements: layout.elements.map((e) => (e.id === "bed" ? { ...e, plants: [...e.plants!, yew] } : e)) };
+    expect(await told(byHand)).toContain("Trujące dla zwierząt: Cis pospolity.");
+    expect(await told(byHand)).not.toContain("żadna z tych roślin");
+    answers(answer([bed([ROSES])]));
+    expect((await revised("Większy taras")).layout.about!.safeFor).toEqual(["pets"]);
   });
 });
 

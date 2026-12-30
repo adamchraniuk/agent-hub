@@ -55,7 +55,7 @@ export const fakeCall: ModelCall = async ({ prompt, schema }) => {
   const sayTo = sayIn(replyLanguage(/<request>([\s\S]*?)<\/request>/.exec(prompt)?.[1] ?? ""));
   if (prompt.startsWith("<garden>")) {
     const current = /The current layout:\n(\[.*\])$/m.exec(prompt)?.[1];
-    const heard = { language: spoken(), ground: null, safeFor: [], missing: /magnoli/i.test(prompt) ? [{ asked: "magnolia", instead: "cherry" }] : [] };
+    const heard = { language: spoken(), ground: null, safeFor: [], wanted: [], takenOut: null, missing: /magnoli/i.test(prompt) ? [{ asked: "magnolia", instead: "cherry" }] : [] };
     if (prompt.includes("<edits>") && current) return answer({ ...heard, rationale: sayTo("Ogród dopasowany do zmian z rysunku.", "The garden is fitted to the changes on the drawing."), elements: JSON.parse(current) });
     const saved = read("gardens/206101_1.0013.366-46.json") as { rationale: string; elements: { label: string; item: string | null }[] };
     const garden = { ...heard, rationale: sayTo(saved.rationale, "The entrance, the path, the terrace and the gazebo lie in one line along the side boundary, so the rest of the plot is one simple lawn. Check the boundaries, the access and the slope on site."), elements: worded(saved.elements) };

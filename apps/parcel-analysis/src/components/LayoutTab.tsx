@@ -3,6 +3,7 @@ import { useLanguage, useSay } from "language/react";
 import { checkedByUser } from "@/lib/agent/zoning";
 import { type FormEvent, useDeferredValue, useMemo, useState } from "react";
 import { editsSince, editText } from "@/lib/edits";
+import { designText } from "@/lib/garden/designText";
 import { dimensionText } from "@/lib/garden/dimensions";
 import { approximatePlants, isApproximate } from "@/lib/garden/looks/approximatePlants";
 import { plantList } from "@/lib/garden/plants";
@@ -108,7 +109,7 @@ export function LayoutTab({ garden, card, moment, armed, onArm, onPlant, onCount
           <thead><tr><td />{project.variants.map((v, i) => <th key={i}><button type="button" className={i === active ? "tab on" : "tab"} aria-pressed={i === active} onClick={() => onActive(i)}>{variantName(v.layout.name, skills)}</button></th>)}</tr></thead>
           <tbody>{ROWS.map(([name, value]) => <tr key={name}><th>{name}</th>{checks.map((c, i) => <td key={i} className={i === active ? "on" : ""}>{value(c)}</td>)}</tr>)}</tbody>
         </table>
-        <p>{variant.layout.rationale}</p>
+        <p>{designText(variant.layout)}</p>
         <p><small>{variant.edited ? say("Zmieniony ręcznie. ", "Changed by hand. ") : ""}{say("Poprawki agenta:", "Corrections by the agent:")} {variant.corrections}.</small></p>
         <div className="row">
           <button type="button" onClick={() => onDownload("dxf")}>{say("Pobierz DXF", "Download DXF")}</button>

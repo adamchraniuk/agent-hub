@@ -43,5 +43,5 @@ A cultivar named after its **Species**, such as 'Limelight'. It changes only the
 _Avoid_: Subspecies, version
 
 **Approximate Look**:
-The general shape of a **Form**, drawn for a **Plant** whose **Species** is not known.
+The general shape of a **Form**, drawn for a **Plant** whose **Species** is not known or has no **Look** of its own.
 _Avoid_: Placeholder, fallback

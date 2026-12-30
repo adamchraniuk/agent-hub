@@ -276,8 +276,8 @@ export async function command(id: string, text: string, selected: number, signal
   const project = await loadProject(id);
   const started = performance.now();
   const skills = await loadSkills();
-  const plants = await withSpecies(async () => plantFacts(project, selected, text));
-  const read = await readCommand(skilled(commandModel()), { shown: [factsOf(card, project, selected, skills), plants].filter(Boolean).join("\n"), variants: project.variants.map((v) => v.layout.name), skills, found }, text, signal);
+  const shown = await withSpecies(async () => [factsOf(card, project, selected, skills), plantFacts(project, selected, text)].filter(Boolean).join("\n"));
+  const read = await readCommand(skilled(commandModel()), { shown, variants: project.variants.map((v) => v.layout.name), skills, found }, text, signal);
   live?.({ title: say("Model rozumie polecenie", "The model understands the request"), detail: inSpoken(MEANING[read.action]), path: ["chat", "readCommand", "model", "readCommand", "chat"], ms: Math.round(performance.now() - started) });
   return read;
 }
