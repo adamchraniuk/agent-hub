@@ -59,9 +59,10 @@ test("the largest accepted layouts are checked in about a second", async () => {
   ];
   for (const layout of layouts) {
     expect(accepted(layout)).toBe(true);
-    const started = performance.now();
+    const before = process.cpuUsage();
     checkLayout(card, zoning(), rules, { access: null }, layout, { buildingType: "", minArea: null, wishes: "" });
-    // About a second on a laptop. The room is for a slow CI machine.
-    expect(performance.now() - started).toBeLessThan(3000);
+    const { user, system } = process.cpuUsage(before);
+    // About a second on a laptop. The room is for a slow CI machine. Time of the processor, because the tests of the other apps run at the same time and a clock counts the waiting too.
+    expect((user + system) / 1000).toBeLessThan(3000);
   }
-});
+}, 30_000);
