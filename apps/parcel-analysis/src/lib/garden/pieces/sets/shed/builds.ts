@@ -56,6 +56,18 @@ export function profileRoof(k: Kit, profile: Profile, { across, size: [w, d], at
   };
 }
 
+/** A roof with four slopes, with round caps on its edges and a board under the eaves. */
+export function hipRoof(k: Kit, [w, d]: [number, number], eave: number, crest: number, cover: Paint, trim: Paint): Under {
+  k.roof("hip", { at: [0, eave - 0.04, 0], size: [w, d], rise: crest - eave, paint: cover, trim });
+  const least = Math.min(w, d) / 2;
+  const run = Math.max(0, Math.max(w, d) / 2 - least);
+  const tip = (e: number): At => (w >= d ? [e * run, crest - 0.004, 0] : [0, crest - 0.004, e * run]);
+  if (run > 0.02) k.pole(tip(-1), tip(1), 0.028, cover, { sides: 6 });
+  for (const x of [-1, 1]) for (const z of [-1, 1]) k.pole([(x * w * 0.985) / 2, eave, (z * d * 0.985) / 2], tip(w >= d ? x : z), 0.024, cover, { sides: 5 });
+  for (const e of [-1, 1]) { k.box([0, eave - 0.095, e * (d / 2 - 0.012)], [w - 0.02, 0.06, 0.02], trim); k.box([e * (w / 2 - 0.012), eave - 0.095, 0], [0.02, 0.06, d - 0.04], trim); }
+  return (x, z) => eave + ((crest - eave) * Math.min(w / 2 - Math.abs(x), d / 2 - Math.abs(z))) / least - 0.055;
+}
+
 export type Clad = "stand" | "lie" | "lap" | "batten" | "panel" | "slats" | "pickets" | "log";
 export interface Skin { clad: Clad; paint: Paint; base?: number; board?: number; /** What is seen in the gaps. */ behind?: Paint; out?: Spot }
 
@@ -224,10 +236,10 @@ export function greenRoof(k: Kit, [x, z]: Spot, [w, d]: [number, number], y: (x:
   }
 }
 
-const FINISH = { oiled: paint.wood, rough: paint.roughWood, painted: paint.paintedWood };
-type Finish = keyof typeof FINISH;
-const COVER = { shingles: paint.shingles, felt: paint.felt, tiles: paint.tiles, corrugated: paint.corrugated, shakes: paint.shakes, metal: paint.metal, thatch: paint.thatch };
-type Cover = keyof typeof COVER;
+export const FINISH = { oiled: paint.wood, rough: paint.roughWood, painted: paint.paintedWood };
+export type Finish = keyof typeof FINISH;
+export const COVER = { shingles: paint.shingles, felt: paint.felt, tiles: paint.tiles, corrugated: paint.corrugated, shakes: paint.shakes, metal: paint.metal, thatch: paint.thatch };
+export type Cover = keyof typeof COVER;
 const about = (w: number, d: number, side = 0.14, front = 0.16): Body => ({ x0: -w / 2 + side, x1: w / 2 - side, z0: -d / 2 + side, z1: d / 2 - front });
 
 export const BUILDS = {
@@ -328,17 +340,10 @@ export const BUILDS = {
     const crest = h - (s.finial ? 0.2 : 0.02);
     const eave = crest * (1 - s.pitch);
     const cover = COVER[s.cover](s.roof);
-    k.roof("hip", { at: [0, eave - 0.04, 0], size: [w, d], rise: crest - eave, paint: cover, trim });
-    const least = Math.min(w, d) / 2;
-    const run = Math.max(0, Math.max(w, d) / 2 - least);
-    const tip = (e: number): At => (w >= d ? [e * run, crest - 0.004, 0] : [0, crest - 0.004, e * run]);
-    if (run > 0.02) k.pole(tip(-1), tip(1), 0.028, cover, { sides: 6 });
-    for (const x of [-1, 1]) for (const z of [-1, 1]) k.pole([x * w / 2 * 0.985, eave, z * d / 2 * 0.985], tip(w >= d ? x : z), 0.024, cover, { sides: 5 });
-    if (s.finial) for (const e of run > 0.02 ? [-1, 1] : [0]) k.lathe([tip(e)[0], crest - 0.02, tip(e)[2]], [[0.03, 0], [0.045, 0.03], [0.02, 0.06], [0.05, 0.12], [0.02, 0.17], [0, 0.22]], trim, { sides: 8 });
-    const under: Under = (x, z) => eave + ((crest - eave) * Math.min(w / 2 - Math.abs(x), d / 2 - Math.abs(z))) / least - 0.055;
+    const under = hipRoof(k, [w, d], eave, crest, cover, trim);
+    if (s.finial) k.lathe([0, crest - 0.02, 0], [[0.03, 0], [0.045, 0.03], [0.02, 0.06], [0.05, 0.12], [0.02, 0.17], [0, 0.22]], trim, { sides: 8 });
     const body = about(w, d, 0.2, 0.2);
     shell(k, body, under, { clad: s.clad, paint: wall }, { corner: trim, foot: paint.concrete() });
-    for (const e of [-1, 1]) { k.box([0, eave - 0.095, e * (d / 2 - 0.012)], [w - 0.02, 0.06, 0.02], trim); k.box([e * (w / 2 - 0.012), eave - 0.095, 0], [0.02, 0.06, d - 0.04], trim); }
     const wide = body.x1 - body.x0;
     on(k, body, "front", 0, 0.07, () => door(k, Math.min(s.leaves > 1 ? 1.4 : 0.85, wide * 0.5), Math.min(1.95, eave - 0.22), { kind: s.leaves > 1 ? "glazed" : "panel", paint: FINISH[s.finish](s.leaf), trim, leaves: s.leaves }));
     if (s.windows > 1) for (const e of [-1, 1]) on(k, body, "front", e * wide * 0.36, 1.05, () => windowIn(k, wide * 0.15, 0.7, trim, { panes: [1, 3] }));
