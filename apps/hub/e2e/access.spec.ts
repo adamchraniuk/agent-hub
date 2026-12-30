@@ -15,10 +15,10 @@ const pages = (page: Page) => page.getByRole("navigation", { name: "Główna" })
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
-test("a guest has the chat only, and their conversation goes with them to the account", async ({ page, browser }) => {
+test("a guest has the chat and artifacts only, and their conversation goes with them to the account", async ({ page, browser }) => {
   await page.goto("/");
   await expect(page.getByText("Rozmawiasz jako gość.")).toBeVisible();
-  await expect(pages(page)).toHaveText(["Czat"]);
+  await expect(pages(page)).toHaveText(["Czat", "Artefakty"]);
   await say(page, "Potrzebuję 30 ryz papieru A4");
   await expect(page.getByRole("region", { name: "Dostępność" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Przebieg", exact: true })).toHaveCount(0);
@@ -30,7 +30,7 @@ test("a guest has the chat only, and their conversation goes with them to the ac
 
   await signIn(page);
   await expect(page.getByText("Ola", { exact: true })).toBeVisible();
-  await expect(pages(page)).toHaveText(["Czat", "Skille"]);
+  await expect(pages(page)).toHaveText(["Czat", "Artefakty", "Skille"]);
   await page.getByRole("complementary", { name: "Rozmowy" }).getByRole("button", { name: /^Potrzebuję 30 ryz/ }).click();
   await expect(page.getByRole("article")).toHaveCount(2);
 

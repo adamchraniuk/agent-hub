@@ -14,10 +14,11 @@ Every request carries `Authorization: Bearer <token>` with the person for whom t
 
 ## `POST /api/agent/chat`
 
-The body is `{ text, last, selected, skills }`, the response is one answer.
+The body is `{ text, last, selected, artifact, skills }`, the response is one answer.
 
 - `last`: the data of the agent's last card in this conversation. The agent itself remembers no conversation.
 - `selected`: the build or layout chosen on the screen.
+- `artifact`: the key of the Artifact that `last` is. The field is missing when `last` is none, so an agent that never sends `data-artifact` never gets it.
 - `skills`: a list of `{ id, version, name, description, content }`. The field is missing when the agent has no skill.
 
 Parts of the stream:
@@ -28,16 +29,30 @@ Parts of the stream:
 | `data-step` | a finished step and its way through the graph |
 | `data-pcBuilds`, `data-parcel`, `data-text` | a card |
 | `data-map` | asks the hub to show the map of plots |
+| `data-artifact` | `{ kind, key?, name }`: a card of this answer is an Artifact, see below |
 | `data-choices` | buttons |
 | `data-usage` | `{ model, input, output }`: the tokens that one model used for this answer. One part for each model, at the end, also after an error. The hub saves it with the run |
 | text | the answer |
 
-A hub from before 30 December 2026 refuses `data-usage` and marks the answer as failed, so update the hub first or together with the agents.
+A hub from before 30 December 2026 refuses `data-usage` and `data-artifact` and marks the answer as failed, so update the hub first or together with the agents.
+
+## Artifacts
+
+An Artifact is a lasting result that a person comes back to, on the hub's page "Artifacts". An agent says so with `data-artifact`, sent after the card:
+
+- `kind`: the name of the card without `data-`, now `pcBuilds` or `text`. The content of the version is the data of the last card of this kind in the same answer. A new kind needs an entry in `ARTIFACT_KINDS` (`src/lib/contract.ts`) and a drawing in `src/components/ArtifactCard.tsx`.
+- `key`: which Artifact it is, up to 200 characters. An agent that changed the earlier result gives back the `artifact` that came with the message. Without a key it is a new Artifact, and the hub makes the key. An agent whose results have a lasting name of their own can give that as the key, also the first time.
+- `name`: up to 200 characters, in the language of the screen. It is the name on the page until the person gives another.
+
+A key counts only within one person, agent and kind. The hub saves the version together with the answer, also when the answer ends with an error after the card. A content equal to the last version adds nothing. A card without `data-artifact`, such as a question about the budget, is not kept, and neither are cards from before this part of the protocol.
+
+"Continue" puts the chosen version at the end of its conversation, so the agent gets it as `last` with its key, like any other last card.
 
 The description of an agent for the router stays in the hub (`src/lib/agents/registry.ts`), because the router must also know an agent that is down.
 
 ## Decisions behind the hub
 
+- Artifacts and their versions are apart from the conversations, and only their owner sees them, not even an admin ([ADR 0002](../../../docs/adr/0002-artifacts-outlive-conversations.md)).
 - Everything belongs to a person: a conversation, its tasks and its skills. Somebody else's looks like something that does not exist. An admin sees everything of the work: all runs with their requests and results, skills, and the replay of a run with its messages. The list of conversations shows only one's own.
 - A skill works only in its writer's conversations. An admin can share it with everyone, and from then on only admins change it, because it speaks to everyone's agents.
 - At most two tasks run at once, and never two for the same agent in one conversation. Choosing an agent and the hub's own answers have a queue of their own.

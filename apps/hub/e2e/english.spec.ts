@@ -12,7 +12,7 @@ test("the browser's language counts first, then the choice of the person, on eve
   await expect(answer.getByRole("region", { name: "Availability" })).toContainText("Total net");
   await answer.getByRole("link", { name: "Run", exact: true }).click();
   await expect(page.getByText("The conversation goes to the agent")).toBeVisible();
-  for (const path of ["/runs", "/agents", "/skills", "/skills/new", "/graphs", "/evals"]) {
+  for (const path of ["/artifacts", "/runs", "/agents", "/skills", "/skills/new", "/graphs", "/evals"]) {
     await page.goto(path);
     await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
     await expect(page.getByText(/…$/)).toHaveCount(0);
