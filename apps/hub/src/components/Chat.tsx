@@ -9,18 +9,21 @@ import { api, messageOf, seconds, useApi } from "./api";
 import { BadForm } from "./BadForm";
 import { Fields, NorthdeskPart } from "./NorthdeskCards";
 import { invoicesCardOf, isInvoicesPart } from "./invoicesCards";
+import { AddFiles, pasteFiles, PickedFiles } from "./FilesField";
 import { InvoicesFrame, type MadeInPanel } from "./InvoicesFrame";
 import { PcCard } from "./PcCard";
 import { PlotFrame } from "./PlotFrame";
 import { SidePanel } from "./SidePanel";
 import { Text } from "./Text";
 import { TextCard } from "./TextCard";
+import { type Files, useFiles } from "./useFiles";
 import { useNarrow } from "./useNarrow";
 import { useWho } from "./Who";
 import { useTalk } from "./useTalk";
 import type { SalesMessage, SalesPart } from "@/lib/agents/vendor/northdesk/salesChat";
 import { AGENT_IDS, orderSent, agentNames, type AgentId, type ArtifactSaved, linkTo, type HubMessage, type InvoicesView, type RunRecord, type TaskView } from "@/lib/contract";
-import { threadOf } from "@/lib/stream/thread";
+import { limitsOf } from "@/lib/files";
+import { filesOf, textOf, threadOf } from "@/lib/stream/thread";
 
 const examplesIn = (say: Say) => [
   say("Potrzebuję 30 ryz papieru A4", "I need 30 reams of A4 paper"), say("Komputer do gier w 1440p do 9000 zł", "A gaming PC for 1440p, up to 9000 zł"), say("Znajdź działkę: Szczecin, Jagiellońska 1", "Find the plot: Szczecin, Jagiellońska 1"),
@@ -126,6 +129,7 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
   useEffect(() => { if (!running) setStopping(new Set()); }, [running]);
 
   const invoicesWork = work("invoices");
+  const files = useFiles(!wide || !!invoices);
   const act = async (work: () => Promise<unknown>) => {
     try {
       await work();
@@ -137,14 +141,20 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
       return false;
     }
   };
-  const ask = async (text: string, chosen?: AgentId) => {
-    if (!text.trim() || sending) return false;
+  const ask = async (text: string, chosen?: AgentId, added?: Files) => {
+    if ((!text.trim() && !added?.ready) || sending) return false;
     pinned.current = true;
     setSending(true);
     const own = text === draft;
+    const refs = added?.ready ? await added.pass() : [];
+    if (added?.ready && !refs.length) {
+      setSending(false);
+      return false;
+    }
     const agentId = chosen ?? (agent || undefined);
-    const sent = await act(() => api("/api/chat", { method: "POST", body: { id, text: text.trim(), context: { agentId, pcVariant, parcelVariant: variants.parcel, parcelOpen: !!plot } } }));
+    const sent = await act(() => api("/api/chat", { method: "POST", body: { id, text: text.trim(), files: refs, context: { agentId, pcVariant, parcelVariant: variants.parcel, parcelOpen: !!plot } } }));
     if (sent && own) setDraft("");
+    if (sent) added?.sent(refs);
     setSending(false);
     return sent;
   };
@@ -162,7 +172,7 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
     setStopping((all) => new Set(all).add(task.id));
     if (!(await act(() => api(`/api/runs/${encodeURIComponent(task.id)}/stop`, { method: "POST" })))) setStopping(new Set());
   };
-  const submit = (e: FormEvent) => { e.preventDefault(); void ask(draft); };
+  const submit = (e: FormEvent) => { e.preventDefault(); void ask(draft, undefined, files); };
   const markOf = (runId: string) => (runId in marks ? marks[runId] : history.data?.find((r) => r.id === runId)?.mark);
   const mark = (runId: string, value: Mark) => {
     const before = markOf(runId) ?? null;
@@ -223,14 +233,14 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
   };
 
   const show = (message: HubMessage) => {
-    if (message.role === "user") return <article key={message.id} className="message user"><div className="bubble"><Text text={message.parts.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("\n")} /></div></article>;
+    if (message.role === "user") return <article key={message.id} className="message user">{textOf(message) && <div className="bubble"><Text text={textOf(message)} /></div>}{filesOf(message).length > 0 && <ul className="sent-files" aria-label={say("Wysłane pliki", "Sent files")}>{filesOf(message).map(({ id, name }) => <li key={id}>{name}</li>)}</ul>}</article>;
     const meta = message.metadata;
     const agentId = meta?.agentId ?? "hub";
     const decision = message.parts.find((p) => p.type === "data-route")?.data;
     const task = taskOf(message);
     /** The hub needs the user to point to an agent. */
     const asks = agentId === "hub" && decision?.decision !== "self" && decision?.decision !== "none";
-    const others = recent.has(message.id) && !waits(message) && !orderSent(message) && <div className="row">{AGENT_IDS.filter((a) => a !== agentId).map((a) => <button type="button" key={a} className="round" onClick={() => void again(meta!.runId, a)}>{names[a]}</button>)}</div>;
+    const others = recent.has(message.id) && !filesOf(messages.findLast((m) => m.role === "user")).length && !waits(message) && !orderSent(message) && <div className="row">{AGENT_IDS.filter((a) => a !== agentId).map((a) => <button type="button" key={a} className="round" onClick={() => void again(meta!.runId, a)}>{names[a]}</button>)}</div>;
     return (
       <article key={message.id} className={`message agent-${agentId}`} aria-label={names[agentId]}>
         <span className="avatar" aria-hidden="true">{agentId === "hub" ? "A" : names[agentId][0]}</span>
@@ -263,7 +273,7 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
 
   const shell = { problem, wide, onWide: setWide, onClose: () => { setWide(false); setClosed(panel); setOpened(null); } };
   return (
-    <div className={panel ? "talk with-panel" : "talk"}>
+    <div className={`talk ${panel ? "with-panel" : ""} ${files.over ? "dropping" : ""}`}>
       <section className="chat" aria-label={say("Czat", "Chat")}>
         <div className="messages" ref={list} onScroll={(e) => follow(e.currentTarget)}><div>
           {!messages.length && !exists && (
@@ -275,11 +285,12 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
           {problem && <p className="problem">{problem}</p>}
         </div></div>
         <form className="composer" onSubmit={submit}>
-          <div className="composer-box"><textarea ref={input} aria-label={say("Wiadomość", "Message")} rows={1} maxLength={4000} value={draft} placeholder={say("Napisz wiadomość…", "Write a message…")} onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void ask(draft); } }} />
-            <button type="submit" className="primary" disabled={!draft.trim() || sending}>{say("Wyślij", "Send")}</button>
+          <PickedFiles files={files} />
+          <div className="composer-box"><AddFiles files={files} /><textarea ref={input} aria-label={say("Wiadomość", "Message")} rows={1} maxLength={4000} value={draft} placeholder={say("Napisz wiadomość…", "Write a message…")} onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void ask(draft, undefined, files); } }} onPaste={pasteFiles(files)} />
+            <button type="submit" className="primary" disabled={(!draft.trim() && !files.ready) || sending}>{say("Wyślij", "Send")}</button>
           </div>
-          <div className="under"><span>{say("Enter wysyła · Shift+Enter to nowa linia", "Enter sends · Shift+Enter makes a new line")}</span>
+          <div className="under"><span>{say("Enter wysyła · Shift+Enter to nowa linia", "Enter sends · Shift+Enter makes a new line")}{!files.picked.length && files.offers.map((one) => <span key={one.agentId} className="limits"> · {say("Pliki", "Files")}: {limitsOf(say, one)}</span>)}</span>
             <label>Agent: <select value={agent} onChange={(e) => setAgent(e.target.value as AgentId | "")}><option value="">{say("wybierz automatycznie", "choose automatically")}</option>{AGENT_IDS.map((a) => <option key={a} value={a}>{names[a]}</option>)}</select></label>
           </div>
         </form>
@@ -293,7 +304,7 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
       )}
       {panel && invoices && (
         <SidePanel key="invoices" {...shell} name={say("Panel faktur", "Invoices panel")} wideName={say("Faktury na całym ekranie", "Invoices on the whole screen")} title={say(`Odpowiedź o: ${invoicesTitle}`, `The answer is about: ${invoicesTitle}`)}
-          field={say("Zapytaj o faktury", "Ask about the invoices")} example={say("Zapytaj, np. jakie są koszty według kategorii?", "Ask, e.g. what are the costs by category?")} said={saidOfKept} note={invoicesWork.note} onAsk={(text) => ask(text, "invoices")}>
+          field={say("Zapytaj o faktury", "Ask about the invoices")} example={say("Zapytaj, np. jakie są koszty według kategorii?", "Ask, e.g. what are the costs by category?")} said={saidOfKept} note={invoicesWork.note} files={files.offers.some(({ agentId }) => agentId === "invoices") || files.picked.length ? files : undefined} onAsk={(text) => ask(text, "invoices", files)}>
           <InvoicesFrame agent={invoicesAgent} showing={invoices} version={invoicesWork.version} busy={invoicesWork.busy} onKeep={keep} />
         </SidePanel>
       )}
