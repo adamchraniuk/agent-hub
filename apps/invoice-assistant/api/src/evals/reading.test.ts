@@ -8,19 +8,19 @@ import { type EvalOptions, runEvaluation } from "evals/server";
 import type { Form } from "../documents/read.ts";
 import { answerOf } from "../testing/papers.ts";
 import { FILES } from "./files.ts";
-import { readingEval } from "./reading.ts";
+import { idOf, readingEval } from "./reading.ts";
 
 let root: string;
 beforeAll(async () => { root = await mkdtemp(join(tmpdir(), "reading-")); });
 afterAll(() => rm(root, { recursive: true }));
 
-/** A model that reads everything right, but for what the test changes. It knows a file by the seller's tax number. */
+/** A model that reads everything right, but for what the test changes. It knows a file by the seller's tax number, and a picture by the case that the test chose. */
 async function measure(options: EvalOptions, change: (said: Form) => void = () => {}) {
   const lines: string[] = [];
   let calls = 0;
   const model: ModelCall = async ({ prompt, schema }) => {
     calls++;
-    const file = FILES.find(({ kind, paper }) => kind === "text" && prompt.replaceAll("-", "").includes(paper.seller.taxId))!;
+    const file = FILES.find(({ kind, paper }) => (kind === "text" || kind === "hard") && prompt.replaceAll("-", "").includes(paper.seller.taxId)) ?? FILES.find((one) => idOf(one) === options.case)!;
     const said = structuredClone(answerOf(file.paper)) as Form;
     if (file.outOfScope.includes("correction")) said.kind = "correction";
     change(said);
@@ -38,7 +38,7 @@ test("a model that reads all right gets all right, also for a wrong sum, a corre
   const { code, calls, said, scenarios, marks } = await measure({ group: "text" });
   expect(code).toBe(0);
   expect(calls).toBe(20);
-  expect(said).toStartWith("Reading of documents: 20 of 50 cases, repeat 1. At most 20 calls of a model.");
+  expect(said).toStartWith("Reading of documents: 20 of 67 cases, repeat 1. At most 20 calls of a model.");
   expect(Object.keys(scenarios).flatMap((id) => Object.keys(marks(id)))).toEqual([]);
   expect(said).toContain("| **all** | 380/380 | 380/380 |");
   expect(said).toContain("**Silently wrong values: 0**");
@@ -86,4 +86,23 @@ test("without an answer of the model a file is not measured; a refused one is em
     expect(scenarios[ONE]).toMatchObject({ runs: 1, passed: 1, notRun: 0 });
     expect(new Set(Object.values(marks(ONE)))).toEqual(new Set(["empty"]));
   }
+});
+
+test("a value that cannot be read is right when the program says so, and neither a guess nor silence is", async () => {
+  const cases: [id: string, field: string, lost: (read: Form) => void, guess: (read: Form) => void][] = [
+    ["64-covered-number", "number", (read) => { read.number = null; }, (read) => { read.number = "FV/2026/11/7352"; }],
+    ["65-covered-due-date", "dueOn", (read) => { read.dueOn = "unreadable"; }, (read) => { read.dueOn = null; }],
+    ["66-covered-line", "linePrices", ({ lines: [line] }) => { Object.assign(line!, { quantity: null, unitPrice: null }); }, () => {}],
+    ["67-covered-tax-number", "sellerTaxId", (read) => { read.seller.taxId = null; }, () => {}],
+  ];
+  for (const [id, field, lost, guess] of cases) {
+    expect([id, (await measure({ case: id }, lost)).marks(id)]).toEqual([id, {}]);
+    expect([id, (await measure({ case: id }, guess)).marks(id)]).toEqual([id, { [field]: "silently wrong" }]);
+  }
+  const part = "67-covered-tax-number";
+  expect((await measure({ case: part }, (read) => { read.seller.taxId = "006470"; })).marks(part)).toEqual({ sellerTaxId: "wrong but shown" });
+});
+
+test("the harder files with text are read right by a model that reads all right", async () => {
+  for (const id of ["51-two-pages", "53-rates", "54-discount", "55-net-and-gross-prices", "57-other-numbers"]) expect([id, (await measure({ case: id })).marks(id)]).toEqual([id, {}]);
 });

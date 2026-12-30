@@ -62,7 +62,7 @@ const NAMES = { lineNames: ["name"], linePrices: ["quantity", "unitPrice"], line
 /** A placeholder stands in these when they are unsure. In a tax number the read text stays. */
 const PLACEHOLDER = new Set<Unsure>(["number", "issuedOn", "soldOn", "dueOn", "seller", "buyer", "currency", "net", "vat", "gross"]);
 
-export function checksOf(read: ReadInvoice | null, { paper, outOfScope }: Pick<EvalFile, "paper" | "outOfScope">): { checks: Check[]; findings: Finding[] } {
+export function checksOf(read: ReadInvoice | null, { paper, outOfScope, covered }: Pick<EvalFile, "paper" | "outOfScope" | "covered">): { checks: Check[]; findings: Finding[] } {
   const check = (id: Field, mark: Mark, actual?: string): Check => ({ id, expected: FIELDS[id], pass: mark === "right", mark, ...(actual && { actual }) });
   if (!read) return { checks: ALL.map((id) => check(id, "empty")), findings: [] };
 
@@ -73,9 +73,11 @@ export function checksOf(read: ReadInvoice | null, { paper, outOfScope }: Pick<E
 
   const value = (id: Field, got: unknown, right: unknown, name?: Unsure): Check => {
     const known = name && unsure.has(name) && PLACEHOLDER.has(name) ? null : got;
-    if (same(known ?? "", right ?? "")) return check(id, "right");
-    if (known === null || known === "") return check(id, "empty");
+    const isEmpty = known === null || known === "";
     const isShown = (name && unsure.has(name)) || about.some(({ fields }) => fields.includes(id));
+    if (covered === id) return isEmpty && isShown ? check(id, "right") : check(id, isShown ? "wrong but shown" : "silently wrong", `${isEmpty ? "nothing, and no word that it is there" : shown(known)} instead of a value marked as unread`);
+    if (same(known ?? "", right ?? "")) return check(id, "right");
+    if (isEmpty) return check(id, "empty");
     return check(id, isShown ? "wrong but shown" : "silently wrong", `${shown(known)} instead of ${shown(right) || "nothing"}`);
   };
 
@@ -85,7 +87,9 @@ export function checksOf(read: ReadInvoice | null, { paper, outOfScope }: Pick<E
     if (!read.lines.length && lines.length) return check(id, "empty");
     const wrong = Array.from({ length: Math.max(lines.length, read.lines.length) }, (_, at) => at).flatMap((at) => {
       const [got, right] = [read.lines[at], lines[at]];
-      return NAMES[id].filter((part) => !got || !right || !same(got[part], right[part])).map((part) => ({ at, part, got: got?.[part], right: right?.[part] }));
+      const isCovered = covered === "line" && at === 0 && id === "linePrices";
+      const isWrong = (part: (typeof NAMES)[typeof id][number]) => !got || !right || (isCovered ? got[part] !== 0 || !unsure.has("lines") : !same(got[part], right[part]));
+      return NAMES[id].filter(isWrong).map((part) => ({ at, part, got: got?.[part], right: right?.[part] }));
     });
     if (!wrong.length) return check(id, "right");
     const isShown = unsure.has("lines") || wrong.every(({ at, part }) => about.some(({ line }) => line && (line.at === "all" || line.at === at) && (line.parts as (keyof Line)[]).includes(part)));

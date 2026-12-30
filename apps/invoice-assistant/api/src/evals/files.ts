@@ -1,29 +1,24 @@
-import sharp from "sharp";
 import type { Line, OutOfScope, Party, VatRate } from "../../../shared/types.ts";
 import { vatOf } from "../invoices/vat.ts";
 import { DEMO } from "../office/demo.ts";
+import { HARD } from "./hard.ts";
 import { LAYOUTS, type Paper, pdfOf } from "./paper.ts";
-import { scanned } from "./picture.ts";
+import { numbers, photo, scanned } from "./picture.ts";
+import type { Sheet } from "./sheet.ts";
 
-export const KINDS = ["text", "scan", "rotated", "shadow", "faint"] as const;
+const USUAL = ["text", "scan", "rotated", "shadow", "faint"] as const;
+export const KINDS = [...USUAL, "hard"] as const;
 export type Kind = (typeof KINDS)[number];
-const COUNT: Record<Kind, number> = { text: 20, scan: 12, rotated: 6, shadow: 6, faint: 6 };
+const COUNT: Record<(typeof USUAL)[number], number> = { text: 20, scan: 12, rotated: 6, shadow: 6, faint: 6 };
 
 export interface EvalFile {
   name: string;
   kind: Kind;
   paper: Paper;
   outOfScope: OutOfScope[];
+  /** Cannot be read, so the right result is to say so. */
+  covered?: Sheet["covered"];
   content: () => Promise<Uint8Array<ArrayBuffer>>;
-}
-
-/** The same numbers on every computer, so that two runs read the same files. */
-function numbers(seed: number) {
-  let state = seed;
-  return (below: number) => {
-    state = (Math.imul(state, 1_103_515_245) + 12_345) >>> 0;
-    return Math.floor(((state >>> 8) / 2 ** 24) * below);
-  };
 }
 
 const WEIGHTS = [6, 5, 7, 2, 3, 4, 5, 6, 7];
@@ -88,19 +83,7 @@ function paperOf(at: number): { paper: Paper; outOfScope: OutOfScope[] } {
   };
 }
 
-/** A sheet on a desk, taken by hand. */
-export async function photo(sheet: Buffer, kind: "rotated" | "shadow" | "faint", at: number): Promise<Uint8Array<ArrayBuffer>> {
-  const some = numbers(at * 31 + 5);
-  const angle = kind === "rotated" ? (at % 3 === 0 ? 90 : 4 + some(8)) * (some(2) ? 1 : -1) : some(3) - 1;
-  const paper = kind === "faint" ? await sharp(sheet).linear(0.32, 150).toBuffer() : sheet;
-  const turned = await sharp(paper).extend({ top: 60, bottom: 60, left: 60, right: 60, background: "#6b5240" }).rotate(angle, { background: "#6b5240" }).toBuffer();
-  const { width, height } = await sharp(turned).metadata();
-  const across = some(2) ? 'x1="0" x2="1"' : 'x1="1" x2="0"';
-  const shade = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><defs><linearGradient id="s" ${across} y1="0" y2="0.7"><stop offset="0.25" stop-color="#1a1a22" stop-opacity="0.72"/><stop offset="0.6" stop-color="#1a1a22" stop-opacity="0.1"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#s)"/></svg>`);
-  return new Uint8Array(await sharp(turned).composite(kind === "shadow" ? [{ input: shade }] : []).blur(0.7).jpeg({ quality: 58 }).toBuffer());
-}
-
-export const FILES: EvalFile[] = KINDS.flatMap((kind) => Array.from({ length: COUNT[kind] }, () => kind)).map((kind, at) => {
+const usual: EvalFile[] = USUAL.flatMap((kind) => Array.from({ length: COUNT[kind] }, () => kind)).map((kind, at) => {
   const { paper, outOfScope } = paperOf(at);
   return {
     name: `${String(at + 1).padStart(2, "0")}-${kind}.${kind === "text" || kind === "scan" ? "pdf" : "jpg"}`,
@@ -113,6 +96,10 @@ export const FILES: EvalFile[] = KINDS.flatMap((kind) => Array.from({ length: CO
     },
   };
 });
+
+const hard = HARD.map(({ name, paper, isPdf, content }, at): EvalFile => ({ name: `${usual.length + at + 1}-${name}.${isPdf ? "pdf" : "jpg"}`, kind: "hard", paper, outOfScope: [], covered: paper.covered, content }));
+
+export const FILES = [...usual, ...hard];
 
 /** So many files, of each kind in turn. */
 export function some(count: number): EvalFile[] {
