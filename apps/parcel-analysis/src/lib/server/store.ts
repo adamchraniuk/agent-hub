@@ -5,6 +5,7 @@ import { type Database, json, openDatabase } from "database";
 import { say } from "language";
 import type { Project } from "../project";
 import { knowing, type SpeciesStore, speciesStore } from "./species";
+import { FIRST_LOOKS } from "./starterLooks";
 import { STARTER_SPECIES } from "./starterSpecies";
 
 export class TooManyProjects extends Error {}
@@ -28,6 +29,7 @@ type Row = { parcel_id: string; data: Project; updated_at: string };
 export const MIGRATIONS = [
   "CREATE TABLE projects (owner TEXT NOT NULL, parcel_id TEXT NOT NULL, data JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL, PRIMARY KEY (owner, parcel_id))",
   STARTER_SPECIES,
+  FIRST_LOOKS,
 ];
 export const openParcelDatabase = (url?: string) => openDatabase({ schema: "parcel", migrations: MIGRATIONS, url });
 
