@@ -200,7 +200,7 @@ li:hover > .remove, .remove:focus-visible { opacity: 1; }
 .ask-here input:focus-visible { outline: none; }
 .composer-box:has(input:focus-visible) { border-color: var(--accent); outline: 2px solid color-mix(in srgb, var(--accent) 35%, transparent); }
 .parcel-panel header { flex-wrap: wrap; row-gap: .35rem; }
-.parcel-panel .heading { flex: 1 1 12rem; margin: 0; overflow-wrap: anywhere; }
+.parcel-panel .heading { flex: 1 0 auto; max-width: 100%; margin: 0; overflow-wrap: anywhere; }
 .parcel-panel iframe { flex: 1; min-height: 0; width: 100%; border: 0; border-radius: 8px; background: var(--bg); }
 
 .neighbour { fill: none; stroke: color-mix(in srgb, var(--muted) 45%, transparent); }
