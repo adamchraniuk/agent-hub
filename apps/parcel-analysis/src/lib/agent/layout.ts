@@ -6,7 +6,9 @@ import { largestRectangle } from "../geo/measure";
 import { area, bounds, type Polygon } from "../geo/polygon";
 import { plotArea } from "../card";
 import { named, skillTitle, variantName } from "../names";
+import { savable } from "../project";
 import { buildableArea, type CheckResult, checkLayout, zoneAllows } from "../rules/check";
+import { LARGEST, layoutSize } from "../rules/size";
 import type { Skill } from "../skills";
 import type { Assumptions, Brief, Layout, ParcelCard, Zoning } from "../types";
 import { describeGarden, GARDEN_SYSTEM, gardenAnswer, gardenText, LABELS_LANGUAGE, screenLanguage, toGarden } from "./garden";
@@ -210,8 +212,13 @@ export async function runLayout(
     const check = checkLayout(card, zoning, skill.rules, assumptions, layout, brief);
     const lost = words ? [] : lostEdits(edits, layout.elements);
     const wrong = [...problems(removed.size ? checkLayout(card, zoning, asked, assumptions, layout, brief) : check), ...omitted(layout), ...found, ...gone, ...lost];
-    // What the user has already, and what they placed or removed by hand, comes before the rules.
-    const score = wrong.length + (lost.length + gone.length) * 100;
+    const tooLarge = !savable(layout);
+    if (tooLarge) {
+      const has = layoutSize(layout.elements);
+      wrong.push(`- [too large] the layout cannot be saved: ${(Object.keys(LARGEST) as (keyof typeof LARGEST)[]).map((k) => `${has[k]} ${k}, at most ${LARGEST[k]}`).join("; ")}. Join small elements, or cover large beds with fewer and wider plants`);
+    }
+    // What cannot be saved is of no use. What the user has already, and what they placed or removed by hand, comes before the rules.
+    const score = wrong.length + (lost.length + gone.length) * 100 + (tooLarge ? 100_000 : 0);
     if (score < fewest) [best, fewest] = [{ layout, check }, score];
     note?.({ title: say("Kod sprawdza układ", "Code checks the layout"), detail: say(`Wariant „${variant.name}”. ${wrong.length ? `Do modelu wraca uwag: ${wrong.length}.` : "Bez uwag."}`, `Variant “${shownName}”. ${wrong.length ? `Points sent back to the model: ${wrong.length}.` : "Nothing to correct."}`), path: ["runLayout", "check", "runLayout"], ms: null, tone: "ok" });
     if (!wrong.length) break;
