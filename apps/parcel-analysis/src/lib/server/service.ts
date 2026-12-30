@@ -284,7 +284,7 @@ export async function command(id: string, text: string, selected: number, signal
 export async function readZoning(id: string, signal?: AbortSignal, live?: Note, again = false): Promise<Project & { notice: string }> {
   let { card } = await loadCard(id);
   let unread = "";
-  if (card.localPlan?.drawing && (!card.localPlan.zone || (again && card.localPlan.zoneRead))) {
+  if (card.localPlan?.drawing && (!card.localPlan.zone || (again && card.localPlan.zoneRead && !(await loadProject(id)).zoneSymbol?.trim()))) {
     try {
       await readPlanDrawing(id, card.localPlan.plan, card.localPlan.documentUrl, signal, live);
       ({ card } = await loadCard(id));
@@ -306,7 +306,10 @@ export async function readZoning(id: string, signal?: AbortSignal, live?: Note, 
     });
     return { ...saved, notice: [notice, card.localPlan?.zone ? unread : ""].filter(Boolean).join(" ") };
   };
+  /** A failed reading must not replace limits that somebody typed or confirmed. */
+  const kept = async (problem: string) => { done([]); return { ...(await loadProject(id)), notice: problem }; };
   if (!card.localPlan?.zone || !card.localPlan.documentUrl) {
+    if (unread && project.zoning) return kept(unread);
     const saved = await save({ ...zoningFromGeneralPlan(card.generalPlan), ...(unread && { unread }) });
     done([]);
     return saved;
@@ -319,8 +322,9 @@ export async function readZoning(id: string, signal?: AbortSignal, live?: Note, 
     if (!pages.some((p) => p.trim().length > 200)) throw new Error(say("dokument to skan bez tekstu", "the document is a scan without text"));
   } catch (error) {
     if (inBialystok(id)) throw error;
-    const zoning: Zoning = { ...zoningFromGeneralPlan(card.generalPlan), unread: say(`Nie udało się odczytać uchwały: ${error instanceof Error ? error.message : String(error)}`, `The resolution could not be read: ${error instanceof Error ? error.message : String(error)}`).slice(0, 300) };
-    const saved = await save(zoning);
+    const problem = say(`Nie udało się odczytać uchwały: ${error instanceof Error ? error.message : String(error)}`, `The resolution could not be read: ${error instanceof Error ? error.message : String(error)}`).slice(0, 300);
+    if (project.zoning) return kept([unread, problem].filter(Boolean).join(" "));
+    const saved = await save({ ...zoningFromGeneralPlan(card.generalPlan), unread: problem });
     done(["plan", "extractZoning"]);
     return saved;
   }

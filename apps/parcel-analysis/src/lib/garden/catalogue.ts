@@ -33,10 +33,10 @@ export const CATALOGUE: Species[] = [
   plant("maple", "tree", "Klon polny", "Field maple", "Acer campestre", 6, 9, "sh", "#5f8f3f", "klon poln|field maple", { autumn: "#e0b02e" }),
   plant("japanese-maple", "tree", "Klon palmowy", "Japanese maple", "Acer palmatum", 3, 3.5, "h", "#8a4a3c", "klon palmow|japanese maple", { autumn: "#c4321f" }),
   plant("birch", "tree", "Brzoza brodawkowata", "Silver birch", "Betula pendula", 6, 15, "s", "#86ab55", "brzoz|birch", { autumn: "#e6c23a" }),
-  plant("apple", "tree", "Jabłoń domowa", "Apple tree", "Malus domestica", 4, 4, "s", "#6d9645", "jabłoń|apple", { bloom: [4, 5, "#f8dfe4"], autumn: "#c9a63a" }),
+  plant("apple", "tree", "Jabłoń domowa", "Apple tree", "Malus domestica", 4, 4, "s", "#6d9645", "jabłoń|jabłon|apple tree|crab apple", { bloom: [4, 5, "#f8dfe4"], autumn: "#c9a63a" }),
   plant("cherry", "tree", "Wiśnia piłkowana", "Japanese cherry", "Prunus serrulata", 4, 5, "s", "#6b8f47", "wiśni|japanese cherry", { bloom: [4, 5, "#f4b6c8"], autumn: "#d9772f" }),
   plant("hornbeam", "tree", "Grab pospolity", "Hornbeam", "Carpinus betulus", 5, 10, "sh", "#5e8c42", "grab|hornbeam", { autumn: "#d8b040" }),
-  plant("pine", "tree", "Sosna górska", "Mountain pine", "Pinus mugo", 2, 1.8, "s", "#3f6b43", "sosn|pine|kosodrzewin", { evergreen: true }),
+  plant("pine", "tree", "Sosna górska", "Mountain pine", "Pinus mugo", 2, 1.8, "s", "#3f6b43", "sosn górsk|mountain pine|mugo pine|dwarf pine|kosodrzewin", { evergreen: true }),
   plant("panicle-hydrangea", "shrub", "Hortensja bukietowa", "Panicle hydrangea", "Hydrangea paniculata", 1.4, 1.8, "sh", "#6f9a50", "hortensj bukietow|panicle hydrangea", { bloom: [7, 9, "#eef0d8"], autumn: "#c8a24c" }),
   plant("hydrangea", "shrub", "Hortensja ogrodowa", "Bigleaf hydrangea", "Hydrangea macrophylla", 1.2, 1.2, "h", "#5c8c4a", "hortensj ogrodow|bigleaf hydrangea|mophead hydrangea", { bloom: [6, 9, "#8fa6dd"], autumn: "#b59a4a" }),
   plant("lilac", "shrub", "Lilak pospolity", "Common lilac", "Syringa vulgaris", 2.5, 3.5, "s", "#5f8f4a", "lilak|lilac", { bloom: [5, 5, "#a98ad0"], autumn: "#a9a04a" }),
@@ -76,10 +76,13 @@ export const CATALOGUE: Species[] = [
   plant("periwinkle", "perennial", "Barwinek pospolity", "Lesser periwinkle", "Vinca minor", 0.4, 0.15, "hc", "#3f7340", "barwinek|periwinkle", { evergreen: true, bloom: [4, 5, "#7f86da"] }),
 ];
 
+/** Letters after the beginning of a word that still make the same word: "róża" and "róże", but not "rose" and "rosemary". */
+const ENDING = 3;
+
 /** Names from the model carry varieties, such as "Hortensja bukietowa 'Limelight'". The first entry that fits wins, so narrower names stand first. */
 export function speciesOf(name: string): Species | null {
   const words = name.toLowerCase().replace(/\s['‘„"].*$/u, "").split(/\s+/);
-  return CATALOGUE.find((s) => s.words.some((all) => all.every((start) => words.some((w) => w.startsWith(start))))) ?? null;
+  return CATALOGUE.find((s) => s.words.some((all) => all.every((start) => words.some((w) => w.startsWith(start) && w.length - start.length <= ENDING)))) ?? null;
 }
 
 export const speciesById = (id: string): Species | null => CATALOGUE.find((s) => s.id === id) ?? null;
