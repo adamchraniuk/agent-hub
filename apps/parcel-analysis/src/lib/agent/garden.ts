@@ -56,7 +56,7 @@ Plants:
 - "safeFor": "children" or "pets" when the owner's words mention them, otherwise empty. Then plant nothing new that is marked YES for them when another species can take its place. A species of the list that the owner asks for by name is planted all the same, in a place that suits it. "SOURCES DISAGREE" and "NOT KNOWN" are not safe either, but you may plant them, because code names them for the owner. Keep the garden as varied as without this wish.
 - "wanted": every species of the list that the owner asks to have, with "words" copied exactly from theirs, in which the plant is named. Never one that they reject or only mention. Otherwise empty.
 - "takenOut": the owner's words, copied exactly, that ask to take plants out or that need the place where they grow. Null in a new garden and when every plant stays.
-- "missing": every plant that the owner asks for and the list does not have, with the id of the closest species from the list, which you plant instead. Otherwise empty.
+- "missing": every plant that the owner asks for and the list does not have, "asked" in its dictionary form ("róża pnąca", not "różę pnącą"), with the id of the closest species from the list, which you plant instead. Otherwise empty.
 - Code writes sentences for the owner about missing plants, the ground and poisonous plants. Do not write about these in the rationale, and never call a plant safe.
 
 Everything that you do not cover is lawn. Do not return the lawn or the house.
