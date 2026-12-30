@@ -16,3 +16,12 @@ export function chooseMode(mode: Mode): void {
   document.cookie = `${MODE_COOKIE}=${mode}; path=/; max-age=${YEAR_S}; samesite=lax`;
   applyMode(mode);
 }
+
+/** Says each change of the shown mode, also one that the system makes. Returns the way to stop. */
+export function watchMode(changed: () => void): () => void {
+  const system = matchMedia("(prefers-color-scheme: dark)");
+  const page = new MutationObserver(changed);
+  page.observe(document.documentElement, { attributeFilter: ["data-mode"] });
+  system.addEventListener("change", changed);
+  return () => { page.disconnect(); system.removeEventListener("change", changed); };
+}
