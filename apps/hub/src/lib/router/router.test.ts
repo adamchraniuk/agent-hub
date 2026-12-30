@@ -9,7 +9,7 @@ const talk = (c: { text: string; active: string | null; open?: boolean }) => [..
 const never = new AbortController().signal;
 const matter = (target: string, text = "") => ({ target, text, reason: "x" });
 
-for (const c of cases.filter((c) => !["two", "hub-model", "place"].includes(c.kind))) {
+for (const c of cases.filter((c) => !["two", "hub-model", "invoices-model", "place"].includes(c.kind))) {
   test(`keywords: ${c.kind}: ${c.text}`, async () => {
     const [{ route: decision }, ...others] = (await route(talk(c), { parcelOpen: "open" in c }, never, null)) as [Matter, ...Matter[]];
     expect(others).toEqual([]);

@@ -128,5 +128,15 @@
   {"kind": "two", "text": "Przetłumacz tę wiadomość na angielski i zamów 10 ryz papieru A4", "active": "invoices", "expected": "writing+northdesk"},
   {"kind": "writing", "text": "Correct the mistakes in this message to the company: We needs the invoice from October", "active": "invoices", "expected": "writing"},
   {"kind": "orders", "text": "Napisz do hurtowni, że zamawiam 10 ryz papieru A4", "active": "invoices", "expected": "northdesk"},
-  {"kind": "none", "text": "Napisz maila do szefa z życzeniami", "active": null, "expected": "none"}
+  {"kind": "none", "text": "Napisz maila do szefa z życzeniami", "active": null, "expected": "none"},
+  {"kind": "invoices-model", "text": "Ile mamy czasu na reklamację rachunku za prąd?", "active": null, "expected": "invoices"},
+  {"kind": "invoices-model", "text": "Dopisz Pracownię Cicha Sowa do firm w naszym biurze", "active": null, "expected": "invoices"},
+  {"kind": "invoices", "text": "Do kiedy trzeba za to zapłacić i ile?", "active": "invoices", "expected": "invoices"},
+  {"kind": "invoices-model", "text": "Kto nam wystawił fakturę za druk katalogu?", "active": "northdesk", "expected": "invoices"},
+  {"kind": "orders", "text": "Macie na stanie segregatory A4?", "active": "invoices", "expected": "northdesk"},
+  {"kind": "invoices", "text": "za długie, krócej proszę", "active": "invoices", "expected": "invoices"},
+  {"kind": "invoices", "text": "a northdesk?", "active": "invoices", "expected": "invoices"},
+  {"kind": "invoices-model", "text": "Ile Northdesk wydał na prąd we wrześniu?", "active": null, "expected": "invoices"},
+  {"kind": "invoices", "text": "Czy możemy odliczyć VAT z tej faktury?", "active": "invoices", "expected": "invoices"},
+  {"kind": "orders", "text": "Czy Northdesk ma papier A4 od ręki?", "active": null, "expected": "northdesk"}
 ]
