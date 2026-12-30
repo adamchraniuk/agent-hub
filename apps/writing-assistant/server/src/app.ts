@@ -2,6 +2,7 @@ import { createPlaces, limitsFrom, PlaceRefused, type Places } from "agent-model
 import { AccessRefused, type Auth, type Identity, type Needed } from "auth-client";
 import { inSpoken, LANGUAGE_COOKIE, languageOf, say } from "language";
 import { inLanguage } from "language/server";
+import { asUsage, fromRequest } from "model-usage";
 import { z } from "zod";
 import { MAX_SEGMENTS, MAX_TEXT_LENGTH, type CorrectResult, type ErrorBody, type HealthBody, type TranslateResult } from "../../shared/types.ts";
 import { hostOf } from "../../shared/page.ts";
@@ -119,7 +120,8 @@ export function createApp(deps: AppDeps): (request: Request) => Promise<Response
       const who = await admit(headers, "agent");
       if (who instanceof Response) return who;
       if (!deps.model.ok) return error(inSpoken(deps.model.reason), 503);
-      return (await chatResponse(request, deps.model.model, deps.rules, (work) => places.forPerson(who.id, () => places.run(work, { signal: request.signal })), deps.timeoutMs)) ?? error(say("Nieprawidłowe dane.", "Invalid data."), 400);
+      const { model } = deps.model;
+      return (await asUsage(fromRequest(who, request.headers), () => chatResponse(request, model, deps.rules, (work) => places.forPerson(who.id, () => places.run(work, { signal: request.signal })), deps.timeoutMs))) ?? error(say("Nieprawidłowe dane.", "Invalid data."), 400);
     }
 
     const action = ACTIONS[pathname];
@@ -145,7 +147,7 @@ export function createApp(deps: AppDeps): (request: Request) => Promise<Response
       try {
         const { model } = deps.model;
         const work = () => action.run({ model, rules: deps.rules, request: parsed.data, timeoutMs: deps.timeoutMs, signal: request.signal });
-        result = await places.forPerson(who.id, () => places.run(work, { signal: request.signal, waitMs: deps.waitMs ?? WAIT_MS }));
+        result = await asUsage({ person: who.id, source: "extension" }, () => places.forPerson(who.id, () => places.run(work, { signal: request.signal, waitMs: deps.waitMs ?? WAIT_MS })));
       } catch (cause) {
         // Error names only: provider errors carry the request, and with it the page text.
         log(`${action.name} failed ${cause instanceof Error ? cause.name : "unknown"} ${elapsed()}`);

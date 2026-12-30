@@ -1,6 +1,10 @@
 import { expect, test } from "bun:test";
 import { type AgentGraph, hops, linked, problems } from "agent-graph";
 import type { ModelCall } from "agent-models";
+import { generateText } from "ai";
+import { MockLanguageModelV4 } from "ai/test";
+import { testDatabase } from "database/testing";
+import { openUsageDatabase, tracked, useUsageDatabase } from "model-usage";
 import type { Invoice, Made, MonthReport } from "../../../shared/types.ts";
 import { type Paper, pdfOf } from "../evals/paper.ts";
 import { openInvoices } from "../testing/app.ts";
@@ -15,7 +19,14 @@ let writes: (asked: Extract<Asked, { kind: "write" }>) => string = ({ facts }) =
 const model = modelThat({ reads: () => understands, writes: (asked) => writes(asked) });
 let reading: object = {};
 const readsToo: ModelCall = async (request) => request.prompt.includes("<message>") ? model.call(request) : { value: request.schema.parse(reading), usage: { input: 0, output: 0 } };
-const { person, request, setToday } = await openInvoices({ today: "2026-11-20", model: readsToo });
+/** The answers come from the test, and each call is tracked like that of a real model. */
+const seen: ModelCall = async (request) => {
+  const { value, usage } = await readsToo(request);
+  const mock = new MockLanguageModelV4({ doGenerate: async () => { await Bun.sleep(2); return { content: [{ type: "text", text: "{}" }], finishReason: { unified: "stop", raw: "stop" }, usage: { inputTokens: { total: usage.input, noCache: usage.input, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: usage.output, text: usage.output, reasoning: undefined } }, warnings: [] }; } });
+  await generateText({ model: tracked(mock, { app: "invoices", model: "test:model" }), prompt: "x" });
+  return { value, usage };
+};
+const { person, request, setToday } = await openInvoices({ today: "2026-11-20", model: seen });
 const ola = person("ola");
 
 test("a question about what is missing gets an answer in words, and a card with the Findings of the Company and the month", async () => {
@@ -399,8 +410,27 @@ test("the agent says how it works, and every step runs along its graph", async (
   writes = () => "Koszty to 1 zł.";
   const said = await ola.chat("Ile wydała piekarnia w październiku?");
   for (const { path } of said.steps) expect(hops(path).filter((hop) => !linked(about.graph, hop))).toEqual([]);
-  expect(said.usage).toEqual([{ model: "test:model", input: 300, output: 30 }]);
-  expect(said.types.at(-1)).toBe("data-usage");
+});
+
+test("each question to the model is saved with its purpose, the person and the hub's task", async () => {
+  const db = openUsageDatabase(await testDatabase());
+  useUsageDatabase(db);
+  try {
+    understands = october;
+    writes = ({ facts }) => facts;
+    await ola.chat("Ile wydała piekarnia w październiku?", { run: "r1" });
+    await ola.chat("Ile wydała piekarnia w październiku?", { run: "r1", viaHub: false });
+    const rows = () => db.all<object>("SELECT app, purpose, person, run_id, source FROM calls ORDER BY at");
+    for (let i = 0; i < 100 && (await rows()).length < 4; i++) await Bun.sleep(10);
+    const row = { app: "invoices", person: "ola" };
+    expect(await rows()).toEqual([
+      { ...row, purpose: "question", run_id: "r1", source: "web" }, { ...row, purpose: "answer", run_id: "r1", source: "web" },
+      { ...row, purpose: "question", run_id: null, source: "page" }, { ...row, purpose: "answer", run_id: null, source: "page" },
+    ]);
+  } finally {
+    useUsageDatabase(undefined);
+    await db.close();
+  }
 });
 
 test("a guest asks through the hub, and not at the agent's own address", async () => {

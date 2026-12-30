@@ -9,13 +9,13 @@ import { type Command, MEANING, readCommand } from "../agent/command";
 import { readDrawing } from "../agent/drawing";
 import { skilled } from "agent-models/skills";
 import { LayoutRefused, runLayout, suggestSkill } from "../agent/layout";
-import { DEFAULT_MODEL, type ModelCall, ModelUnavailable, resolveCall } from "../agent/model";
+import { DEFAULT_MODEL, type ModelCall, ModelUnavailable, type Purpose, resolveCall } from "../agent/model";
 import { readPlace } from "../agent/place";
 import { extractZoning, gardenZoning, zoningFromGeneralPlan } from "../agent/zoning";
-import { withUser } from "../card";
+import { mainPlan, withUser } from "../card";
 import { factsOf } from "../chat/facts";
 import { plantFacts } from "../chat/plantFacts";
-import { DEMO_PARCELS, fixtureName } from "../demo";
+import { DEMO_PARCELS, fixtureName, resolutionName } from "../demo";
 import { editsSince } from "../edits";
 import type { Note } from "../flow/trace";
 import { bounds } from "../geo/polygon";
@@ -26,7 +26,7 @@ import { loadSkills } from "../skills";
 import { inBialystok, PARCEL_ID } from "../parcelId";
 import { fetchParcel } from "../sources/fetchParcel";
 import { fetchOrthophoto, isBlank, isJpeg } from "../sources/orthophoto";
-import { cutDrawing, type DrawingCut } from "../sources/planDrawing";
+import { cutDrawing, type DrawingCut, VIEWS } from "../sources/planDrawing";
 import { readResolution } from "../sources/resolution";
 import { ParcelNotFound } from "../sources/uldk";
 import type { ParcelCard, ParcelSources, PlanReading, Zoning } from "../types";
@@ -36,7 +36,6 @@ import { asTask, inTurn, shared, type Size } from "./gate";
 import { countFetch } from "./limits";
 import { owner } from "./owner";
 import { store, withSpecies } from "./store";
-import { counted } from "./usage";
 
 const LOCAL = join(process.cwd(), ".local");
 const CACHE = join(LOCAL, "cache");
@@ -62,7 +61,7 @@ export async function listParcels(admin: boolean): Promise<{ id: string; title: 
 }
 
 export function requireParcelId(id: string): void {
-  if (!PARCEL_ID.test(id)) throw new ParcelNotFound(say("Podaj pełny identyfikator działki, np. 206101_1.0002.506/19.", "Give the full id of the plot, such as 206101_1.0002.506/19."));
+  if (!PARCEL_ID.test(id)) throw new ParcelNotFound(say("Podaj pełny identyfikator działki, np. 326201_1.4119.16/9.", "Give the full id of the plot, such as 326201_1.4119.16/9."));
 }
 
 export async function loadCard(id: string, refresh = false): Promise<{ card: ParcelCard; stale: string | null }> {
@@ -103,12 +102,10 @@ const savedSources = async (id: string) => {
   return (await json<ParcelSources>(cached)) ?? json<ParcelSources>(fixed);
 };
 
-const VIEWS = { layer: { margin: 25, outlined: false }, near: { margin: 25, outlined: true }, wide: { margin: 120, outlined: true } };
 type Cuts = Record<keyof typeof VIEWS, DrawingCut>;
 type Placed = Omit<DrawingCut, "image">;
 
-interface SavedCuts { plan: string; drawing: string; places: Record<keyof Cuts, Placed> }
-const mainPlan = (sources: ParcelSources) => sources.localPlans.filter((p) => p.inForce).toSorted((a, b) => b.share - a.share)[0];
+export interface SavedCuts { plan: string; drawing: string; places: Record<keyof Cuts, Placed> }
 
 /** Each cut is made once and kept for the same drawing of the same plan: the servers of municipalities refuse a computer that asks for much at a time. */
 const planCuts = (id: string) =>
@@ -153,7 +150,7 @@ export async function loadDrawing(id: string): Promise<{ image: string; box: Dra
 /** Lines on a drawing need a better eye than the smallest model has. */
 const drawingModel = (): ModelCall => {
   const spec = process.env.DRAWING_MODEL?.trim() || (modelName() === "claude-code:haiku" ? "claude-code:sonnet" : modelName());
-  return inTurn(counted(spec, spec === "fake:demo" ? fakeCall : resolveCall(spec, process.env)));
+  return inTurn(spec === "fake:demo" ? fakeCall : resolveCall(spec, process.env, "drawing"));
 };
 
 /** Finds the zone and the building lines on the official drawing, where the municipality gives them in no other form. */
@@ -217,20 +214,20 @@ export const isFakeModel = () => modelName() === "fake:demo";
 
 export function modelStatus(): { ready: boolean; fake: boolean; name: string; message: string } {
   try {
-    model();
+    model("layout");
     return { ready: true, fake: isFakeModel(), name: modelName(), message: "" };
   } catch (error) {
     return { ready: false, fake: false, name: modelName(), message: error instanceof Error ? error.message : String(error) };
   }
 }
 
-const model = (size?: Size): ModelCall => inTurn(counted(modelName(), isFakeModel() ? fakeCall : resolveCall(modelName(), process.env)), size);
+const model = (purpose: Purpose, size?: Size): ModelCall => inTurn(isFakeModel() ? fakeCall : resolveCall(modelName(), process.env, purpose), size);
 
-/** The files are named by the last part of the address, which other towns use too, so only the addresses of the demo plots may lead to them. */
+/** Two towns can give the same end of an address, so only the addresses of the demo plots may lead to them. */
 async function demoResolution(url: string): Promise<string[] | null> {
   const plots = await Promise.all(DEMO_PARCELS.map(({ id }) => json<ParcelSources>(join(FIXTURES, "parcels", `${fixtureName(id)}.json`))));
   if (!plots.some((plot) => plot?.localPlans.some((plan) => plan.documentUrl === url))) return null;
-  return json(join(FIXTURES, "resolutions", `${url.split("/").at(-1)!.replace(/\.pdf$/i, "").replace(/[^\w-]/g, "")}.json`));
+  return json(join(FIXTURES, "resolutions", `${resolutionName(url)}.json`));
 }
 
 async function resolutionPages(url: string): Promise<string[]> {
@@ -243,9 +240,9 @@ async function resolutionPages(url: string): Promise<string[]> {
 }
 
 /** Reading a message is a small task, so on the Claude login a small model does it. */
-export const commandModel = (): ModelCall => {
+export const commandModel = (purpose: Purpose): ModelCall => {
   const spec = process.env.COMMAND_MODEL?.trim() || (modelName().startsWith("claude-code:") ? "claude-code:haiku" : modelName());
-  return inTurn(counted(spec, spec === "fake:demo" ? fakeCall : resolveCall(spec, process.env)), "small");
+  return inTurn(spec === "fake:demo" ? fakeCall : resolveCall(spec, process.env, purpose), "small");
 };
 
 /** Finds the plot that a message is about. `onlyPlace` is true when it asks for nothing more. */
@@ -257,7 +254,7 @@ export async function locate(text: string, { signal, live }: { signal?: AbortSig
     noted(exact, []);
     return { ...exact, onlyPlace: text.trim().split(/\s+/).length <= 6 };
   }
-  const query = await readPlace(commandModel(), text, signal);
+  const query = await readPlace(commandModel("place"), text, signal);
   const found = await findQuery(query);
   noted(found, ["model", "locate"]);
   return { ...found, onlyPlace: query.onlyPlace };
@@ -267,7 +264,7 @@ export async function locate(text: string, { signal, live }: { signal?: AbortSig
 export async function search(text: string, signal?: AbortSignal): Promise<Located> {
   const found = (await locateExact(text)) ?? (await locateTyped(text));
   if (found.places.length || found.area || !modelStatus().ready || isFakeModel()) return found;
-  const read = await asTask(() => readPlace(commandModel(), text, signal)).then(locateQuery, () => null);
+  const read = await asTask(() => readPlace(commandModel("place"), text, signal)).then(locateQuery, () => null);
   return read && (read.places.length || read.area) ? read : { ...found, problem: read?.problem || found.problem };
 }
 
@@ -277,7 +274,7 @@ export async function command(id: string, text: string, selected: number, signal
   const started = performance.now();
   const skills = await loadSkills();
   const shown = await withSpecies(async () => [factsOf(card, project, selected, skills), plantFacts(project, selected, text)].filter(Boolean).join("\n"));
-  const read = await readCommand(skilled(commandModel()), { shown, variants: project.variants.map((v) => v.layout.name), skills, found }, text, signal);
+  const read = await readCommand(skilled(commandModel("command")), { shown, variants: project.variants.map((v) => v.layout.name), skills, found }, text, signal);
   live?.({ title: say("Model rozumie polecenie", "The model understands the request"), detail: inSpoken(MEANING[read.action]), path: ["chat", "readCommand", "model", "readCommand", "chat"], ms: Math.round(performance.now() - started) });
   return read;
 }
@@ -316,7 +313,7 @@ export async function readZoning(id: string, signal?: AbortSignal, live?: Note, 
     done([]);
     return saved;
   }
-  const call = model();
+  const call = model("zoning");
   const use = project.brief.buildingType.trim();
   let pages: string[];
   try {
@@ -340,7 +337,7 @@ export async function suggest(id: string, signal?: AbortSignal, live?: Note): Pr
   const started = performance.now();
   const { card } = await loadCard(id);
   const project = await loadProject(id);
-  const ask = modelStatus().ready ? model("small") : null;
+  const ask = modelStatus().ready ? model("skill", "small") : null;
   const call: ModelCall | null = ask && ((request) => ask({ ...request, signal }));
   const { skill, reason } = await suggestSkill(call, await loadSkills(), card, project.brief);
   const saved = await patchProject(id, (now) => ({ skillId: skill, skillReason: reason, ...(now.skillId === skill ? {} : { variants: [] }) }));
@@ -374,7 +371,7 @@ export const generateLayouts = (id: string, signal?: AbortSignal, live?: Note) =
 
 async function generate(id: string, signal?: AbortSignal, live?: Note): Promise<Project & { notice: string }> {
   const { project: before, skill, base } = await layoutInput(id);
-  const call = skilled(model());
+  const call = skilled(model("layout"));
   const runs = await Promise.allSettled(skill.variants.map((variant) => runLayout(call, { ...base, variant, signal, note: live }).then(savableRun)));
   const done = runs.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
   const lost = runs.flatMap((r, i) => (r.status === "rejected" ? [{ name: skill.variants[i]!.name, reason: r.reason as unknown }] : []));
@@ -396,7 +393,7 @@ async function revise(id: string, index: number, request: string, signal?: Abort
   if (!variant) throw new LayoutRefused(say("Nie ma takiego wariantu.", "There is no such variant."));
   const edits = editsSince(variant.base, variant.layout.elements);
   if (request.length < 3 && !edits.length) throw new LayoutRefused(say("Opisz zmianę albo zmień coś na rysunku.", "Describe a change or change something on the drawing."));
-  const run = await runLayout(skilled(model()), { ...base, variant: { name: variant.layout.name, priority: variant.layout.priority }, change: { layout: variant.layout, request, edits }, signal, note: live }).then(savableRun);
+  const run = await runLayout(skilled(model("revise")), { ...base, variant: { name: variant.layout.name, priority: variant.layout.priority }, change: { layout: variant.layout, request, edits }, signal, note: live }).then(savableRun);
   const saved = await patchProject(id, (latest) => {
     if (latest.skillId !== project.skillId || !isDeepStrictEqual(latest.variants[index], variant))
       throw new LayoutRefused(say("Układ zmienił się w trakcie pracy agenta. Twoja zmiana została, a odpowiedź agenta pominięto. Wyślij polecenie ponownie.", "The layout changed while the agent was working. Your change stays, and the agent's answer was left out. Send the request again."));

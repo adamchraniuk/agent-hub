@@ -1,4 +1,5 @@
 import { generateText, Output, type LanguageModel } from "ai";
+import { asUsage } from "model-usage";
 import { z } from "zod";
 import type { Language } from "../../../shared/types.ts";
 
@@ -36,13 +37,13 @@ export function textWithout(message: string, instruction: string): string {
 }
 
 export async function readCommand(model: LanguageModel, message: string, previous: string | undefined, abortSignal: AbortSignal): Promise<Command> {
-  const { output } = await generateText({
+  const { output } = await asUsage({ purpose: "command" }, () => generateText({
     model,
     system: SYSTEM,
     prompt: `There is ${previous ? "a" : "no"} previous result.\n\n<message>\n${message}\n</message>`,
     output: Output.object({ schema: outputSchema }),
     abortSignal,
-  });
+  }));
   const own = textWithout(message, output.instruction);
   const again = output.previous && !!previous;
   return { action: output.action, ...(output.target && { target: output.target }), text: again ? previous : own, language: output.language, previous: again };

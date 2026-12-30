@@ -1,10 +1,12 @@
+import { endUsage, evalUsage } from "model-usage";
 import { resolveCall } from "../src/lib/agent/model";
 import { readPlace } from "../src/lib/agent/place";
 import cases from "./places.json";
 
 /** Asks the real model which place a message names, each twice. Uses the limit of the Claude login or the API key. */
 const spec = process.env.COMMAND_MODEL?.trim() || "claude-code:haiku";
-const call = resolveCall(spec, process.env);
+evalUsage();
+const call = resolveCall(spec, process.env, "place");
 const KEYS = ["city", "street", "number", "precinct", "plot", "onlyPlace"] as const;
 const jobs = [...cases, ...cases] as (Partial<Record<(typeof KEYS)[number], string | boolean>> & { text: string })[];
 const total = jobs.length;
@@ -18,3 +20,4 @@ await Promise.all(Array.from({ length: 4 }, async () => {
   }
 }));
 console.log(`${spec}: ${right}/${total}`);
+await endUsage();

@@ -2,7 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { openDatabase } from "database";
 import { DATABASE_URL, ownState } from "./setup";
 
-const PLOT = "206101_1.0013.366/46";
+const PLOT = "326201_1.2010.9/36";
 
 async function garden(page: Page) {
   await page.goto(`/?parcel=${encodeURIComponent(PLOT)}`);
@@ -224,5 +224,43 @@ test.describe(() => {
       await db.run("UPDATE species SET name_pl = starter->>'name_pl', spread = (starter->>'spread')::float, hidden = false WHERE id IN ('periwinkle', 'bergenia')");
       await db.close();
     }
+  });
+});
+
+test.describe(() => {
+  test.use({ storageState: ownState(11) });
+  test("a page left open during an update asks to be reloaded for the 3D garden", async ({ page }) => {
+    await garden(page);
+    await page.waitForLoadState("networkidle");
+    await page.route("**/_next/static/chunks/**", (route) => route.fulfill({ status: 404, body: "" }));
+    await page.getByRole("button", { name: "Spacer 3D" }).click();
+    await expect(page.locator("dialog.walk")).toContainText("odśwież stronę");
+  });
+});
+
+test.describe(() => {
+  test.use({ storageState: ownState(12) });
+  test("variants that exist are replaced only after a yes", async ({ page }) => {
+    await garden(page);
+    let designs = 0;
+    page.on("request", (r) => { if (r.method() === "POST" && r.url().includes("/api/layouts")) designs++; });
+    await page.getByRole("tab", { name: "Zamierzenie" }).click();
+    const design = page.getByRole("button", { name: "Zaprojektuj dwa warianty ogrodu" });
+    const ask = page.getByRole("dialog", { name: "Zastąpić obecne warianty?" });
+    await design.click();
+    await page.screenshot({ path: "test-results/replace.png" });
+    await ask.getByRole("button", { name: "Zostaw obecne" }).click();
+    await expect(ask).toHaveCount(0);
+
+    const house = page.getByRole("radio", { name: /Dom wolnostojący/ });
+    await house.click();
+    await ask.getByRole("button", { name: "Zostaw obecne" }).click();
+    await expect(page.getByRole("radio", { name: /Ogród/ })).toBeChecked();
+    expect(designs).toBe(0);
+
+    await design.click();
+    await ask.getByRole("button", { name: "Zastąp" }).click();
+    await expect(page.getByTestId("garden-list")).toBeVisible();
+    expect(designs).toBe(1);
   });
 });

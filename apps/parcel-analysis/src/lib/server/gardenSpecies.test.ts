@@ -15,7 +15,7 @@ import { openParcelDatabase, projectStore, withSpecies } from "./store";
 
 const holder = globalThis as { parcelStore?: unknown };
 const before = process.env.MODEL;
-const PLOT = "206101_1.0013.366/46";
+const PLOT = "326201_1.2010.9/36";
 const agent = spyOn(fake, "fakeCall");
 let db: Database;
 let prompts: string[] = [];

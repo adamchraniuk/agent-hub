@@ -35,6 +35,8 @@ export const showWords = (id: string): Both => ({ pl: `Pokaż działkę ${id}`, 
 /** The button that lays out again, alone or with the wish after a colon. */
 const AGAIN = new RegExp(`^(?:${BUTTONS.again.pl}|${BUTTONS.again.en})(?:[.!]*$|:)`, "iu");
 export const withoutAgain = (text: string) => text.replace(new RegExp(`^(?:${BUTTONS.again.pl}|${BUTTONS.again.en}):?`, "iu"), "").trim();
+/** The wish that a button carries after its colon. */
+export const buttonWish = (text: string) => (AGAIN.test(text.trim()) && text.includes(":") ? withoutAgain(text) : "");
 const plain = (text: string) => text.trim().replace(/[.!]+$/, "").toLowerCase();
 export function fromButton(text: string, id: string): Action | null {
   const words = plain(text);

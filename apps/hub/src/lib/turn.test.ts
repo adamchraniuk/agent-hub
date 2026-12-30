@@ -15,7 +15,7 @@ import { runGraph } from "./graphs";
 import { hubGraph, hubSteps } from "./graphs/hub";
 import { route } from "./router";
 import type { HubStore } from "./store/db";
-import { emptyStore } from "../testing/store";
+import { emptyStore, usageRows } from "../testing/store";
 import { threadOf, untilQuestion } from "./stream/thread";
 import { chatRequest, turnStream } from "./turn";
 
@@ -110,20 +110,13 @@ test("Stop reaches the agent", async () => {
   expect((await store.messages("c1"))!.at(-1)!.metadata).toMatchObject({ agentId: "northdesk", stopped: true });
 });
 
-const SPENT = [{ model: "small", input: 100, output: 10 }, { model: "large", input: 2000, output: 300 }];
-test("the tokens of each model are saved with the run, also after an error, and stay out of the answer", async () => {
+test("an agent hears which task it works for, and the tokens it reports itself are left out", async () => {
   const messages = await send("Komputer do gier do 9000 zł");
-  await send("Komputer do gier, usterka");
-  const runs = await store.runs();
-  expect(runs.map((r) => [r.status, r.usage])).toEqual([["error", SPENT], ["ok", SPENT]]);
-  expect(JSON.stringify(messages)).not.toContain("data-usage");
-});
-
-test("the agent's tokens add to those of the choice of the agent", async () => {
-  const run = create({ agentId: "pc-builder", usage: [{ model: "small", input: 5, output: 1 }], route: { decision: "handoff", agentId: "pc-builder", by: "model", reason: "", ms: 0 } });
-  await store.ask(run, { id: "u", role: "user", parts: [{ type: "text", text: "Komputer do gier do 9000 zł" }] }, "Test", OLA.id);
-  await perform(run);
-  expect((await store.runs())[0]!.usage).toEqual([{ model: "small", input: 105, output: 11 }, SPENT[1]!]);
+  const [run] = await store.runs();
+  expect(run!.status).toBe("ok");
+  expect(agents.stats().runs.at(-1)).toBe(run!.id);
+  expect(JSON.stringify([messages, run])).not.toContain("usage");
+  expect(await usageRows()).toEqual([]);
 });
 
 test.each([[false, "trwała dłużej"], [true, "mogła już do niego dotrzeć"]])("work over the limit is broken off at the agent and says so (a decision: %p)", async (decides, words) => {
@@ -165,15 +158,15 @@ test("pc-builder: the agent gets back its last card and the chosen build, and it
 test("parcel: a plot is named once, and the open layout goes with each message", async () => {
   let messages = await send("Ułóż na działce dom");
   expect(find(messages, "data-map").data).toEqual({ label: "", at: null, zoom: 6 });
-  messages = await send("Pokaż działkę 206101_1.0002.506/19");
+  messages = await send("Pokaż działkę 326201_1.4119.16/9");
   expect(messages.at(-1)!.parts.filter((p) => p.type === "data-parcel")).toHaveLength(1);
   await send("Przesuń taras bliżej domu", { parcelVariant: 1 });
-  expect(sent().body).toMatchObject({ selected: 1, last: { parcelId: "206101_1.0002.506/19" } });
-  expect((await store.runs())[0]!.ref).toBe("206101_1.0002.506/19");
+  expect(sent().body).toMatchObject({ selected: 1, last: { parcelId: "326201_1.4119.16/9" } });
+  expect((await store.runs())[0]!.ref).toBe("326201_1.4119.16/9");
 });
 
 test("writing: the text goes to the agent letter for letter, and the next message can be about its result", async () => {
-  const said = "Przetłumacz na angielski: Zamów 10 ryz papieru,\nproszę — na działkę 206101_1.0002.506/19!";
+  const said = "Przetłumacz na angielski: Zamów 10 ryz papieru,\nproszę — na działkę 326201_1.4119.16/9!";
   const messages = await send(said);
   expect(sent()).toEqual({ path: "/writing/api/agent/chat", body: { text: said, last: null } });
   const card = find(messages, "data-text").data;
@@ -233,7 +226,7 @@ test("a replay loses no link: every step walks along the graph that the agent se
   await send("Jaka jest jutro pogoda?");
   await send("Komputer do gier do 9000 zł");
   await send("Popraw błędy: Wczoraj poszłem");
-  await send("Ułóż na działce 206101_1.0002.506/19 dom wolnostojący");
+  await send("Ułóż na działce 326201_1.4119.16/9 dom wolnostojący");
   agents.stats().plan = "confirmed";
   await send("Ułóż na działce warianty");
   await send("Przesuń taras bliżej domu");
@@ -287,7 +280,7 @@ test("an agent gets its skills, the run keeps their versions, and an agent from 
   await store.skills.publish(id, 1, { ...skill, content: "Pisz jednym zdaniem." }, BOSS);
   await send("Popraw błędy: Wczoraj poszłem do sklepu", { agentId: "writing" });
   expect(agents.stats().bodies.at(-1)!.body.skills).toMatchObject([{ version: 2, content: "Pisz jednym zdaniem." }]);
-  await send("Pokaż działkę 206101_1.0002.506/19", { agentId: "parcel" });
+  await send("Pokaż działkę 326201_1.4119.16/9", { agentId: "parcel" });
   expect(agents.stats().bodies.at(-1)!.body).not.toHaveProperty("skills");
   const [parcel, writing, northdesk] = await Promise.all(["parcel", "writing", "northdesk"].map(async (agentId) => (await store.runs({ agentId }))[0]!));
   expect([northdesk!.skills, writing!.skills, parcel!.skills]).toEqual([[{ id, version: 1, name: "Zwięźle" }], [{ id, version: 2, name: "Zwięźle" }], undefined]);

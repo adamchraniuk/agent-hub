@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { deflateSync, inflateSync } from "node:zlib";
 import { type BaseDecoder, getDecoder } from "geotiff";
 import type { Polygon } from "../geo/polygon";
-import { cutDrawing } from "./planDrawing";
+import { cutDrawing, PublicClient } from "./planDrawing";
 import type { getPublic } from "./publicHttp";
 import { checkTiles, unpackLzw } from "./tiffLimits";
 
@@ -142,6 +142,27 @@ test("a file cut off by the server without a word is refused, and one that does 
   const answer: Server["answer"] = (from, to) => { const body = file.slice(from, to + 1); return { status: 206, body, range: `bytes ${from}-${from + body.length - 1}/*` }; };
   const got = await cut(file, 25, { answer });
   expect(got![0]!.image).toEqual(right!.image);
+});
+
+test("after a short answer without the length nothing past the end is asked for", async () => {
+  const file = new Uint8Array(600).fill(7);
+  const asked: string[] = [];
+  const client = new PublicClient("https://plany.example.pl/a.tif", async (_, { headers }) => {
+    const range = new Headers(headers).get("range")!;
+    asked.push(range);
+    const [from, to] = /(\d+)-(\d+)/.exec(range)!.slice(1).map(Number) as [number, number];
+    const body = file.slice(from, to + 1);
+    return { status: 206, body, headers: { "content-range": `bytes ${from}-${from + body.length - 1}/*` } };
+  }, new AbortController().signal);
+  const read = async (from: number, to: number) => {
+    const part = await client.request({ headers: { range: `bytes=${from}-${to}` } });
+    return [part.status, (await part.getData()).byteLength];
+  };
+  expect(await read(0, 99)).toEqual([206, 100]);
+  expect(await read(100, 999)).toEqual([206, 500]);
+  expect(await read(500, 999)).toEqual([206, 100]);
+  expect(await read(700, 999)).toEqual([416, 0]);
+  expect(asked).toEqual(["bytes=0-99", "bytes=100-999", "bytes=500-599"]);
 });
 
 /** The pixels of a PNG that encodePng made. */

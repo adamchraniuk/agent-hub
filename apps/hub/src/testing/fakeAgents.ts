@@ -17,7 +17,7 @@ export function startFakeAgents(port = 0) {
   const REJECTED = 63_827;
   const { key: reportKey, name: reportName } = invoices.report.find((c) => c.type === "data-artifact")!.data as { key: string; name: string };
   const { key: messageKey, name: messageName } = invoices.message.find((c) => c.type === "data-artifact")!.data as { key: string; name: string };
-  const fresh = () => ({ rejected: false, message: {} as { body?: string; edited?: true; sentAt?: string }, orders: 0, aborted: 0, bodies: [] as { path: string; body: any }[], plan: "none" as "none" | "read" | "confirmed", layouts: false });
+  const fresh = () => ({ rejected: false, message: {} as { body?: string; edited?: true; sentAt?: string }, orders: 0, aborted: 0, bodies: [] as { path: string; body: any }[], runs: [] as (string | null)[], plan: "none" as "none" | "read" | "confirmed", layouts: false });
   let stats = fresh();
 
   const chat = (body: { messages: { role: string; parts: Part[] }[] }, signal: AbortSignal) => {
@@ -68,7 +68,7 @@ export function startFakeAgents(port = 0) {
     const { parcelId } = chunks.find((c) => c.type === "data-parcel")!.data as { parcelId: string };
     return [{ type: "data-artifact", data: { kind: "parcel", key: parcelId, name: `Działka ${parcelId}` } }];
   };
-  /** The common protocol. "wolno" never ends, "usterka" reports an error, "usterka na końcu" after the whole answer. Both kinds of answer end with the tokens used. */
+  /** The common protocol. "wolno" never ends, "usterka" reports an error, "usterka na końcu" after the whole answer. Both kinds of answer end with the tokens used, as older agents still send them. */
   const local = (body: { text: string; artifact?: string }, chunks: unknown, signal: AbortSignal) => {
     const all = [...(chunks as Chunk[]).flatMap((c) => [c, ...artifactOf(body, c)]), ...(CHANGES.includes(chunks) ? plotOf(chunks as Chunk[]) : [])];
     const failed = /usterka na końcu/i.test(body.text) ? [...all, { type: "error", errorText: "Model nie odpowiedział." }] : /usterka/i.test(body.text) ? [...all.slice(0, 2), { type: "error", errorText: "Model nie odpowiedział." }] : all;
@@ -93,7 +93,7 @@ export function startFakeAgents(port = 0) {
     return !budget ? pc.noBudget : budget < 2000 ? pc.shortage : pc.builds;
   };
   const parcelAnswer = ({ text, last }: { text: string; last: object | null }) => {
-    if (/inną działkę/i.test(text) || (!last && !/206101_1/.test(text))) return parcel.which;
+    if (/inną działkę/i.test(text) || (!last && !/326201_1/.test(text))) return parcel.which;
     if (/^Pokaż/.test(text)) return parcel.show;
     if (/odczytaj/i.test(text) || stats.plan === "none") { stats.plan = "read"; return parcel.zoning; }
     if (stats.plan === "read") return parcel.unconfirmed;
@@ -127,7 +127,10 @@ export function startFakeAgents(port = 0) {
     async fetch(request) {
       const { pathname } = new URL(request.url);
       const body = request.method === "GET" ? null : await request.json().catch(() => null);
-      if (body) stats.bodies.push({ path: pathname, body });
+      if (body) {
+        stats.bodies.push({ path: pathname, body });
+        stats.runs.push(request.headers.get("x-hub-run"));
+      }
       switch (pathname) {
         case "/stats": return Response.json(stats);
         case "/reset": stats = fresh(); return Response.json({});

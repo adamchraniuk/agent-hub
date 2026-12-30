@@ -12,12 +12,14 @@ import { asPerson } from "./owner";
 import { asOla, OLA, signedInAs, signedOut } from "@/testing/people";
 import { ProviderFailure } from "../agent/model";
 import * as geometry from "../geo/measure";
+import { bounds } from "../geo/polygon";
 import { type Project, projectPatch } from "../project";
 import * as real from "./service";
 import { emptyStore } from "@/testing/store";
 
 const service = asOla(real);
-const RECT = "206101_1.0013.366/46";
+const RECT = "326201_1.2010.9/36";
+const NO_PLAN = "326201_1.4114.111/4";
 /** Precinct 9999 does not exist, so the files of this parcel in the local cache belong to this test only. */
 const LIVE = "206101_1.9999.1";
 const cached = (kind: string) => join(process.cwd(), ".local", "cache", `${LIVE}.${kind}`);
@@ -204,10 +206,16 @@ test("a register that does not list the sheets of a plan once is not taken for a
   expect((await service.loadCard(LIVE)).card.localPlan).toMatchObject({ drawing: false });
 });
 
-test("the layer of a demo plot without a drawing asks no service and keeps the demo data", async () => {
-  await expect(service.loadDrawing(RECT)).rejects.toThrow(/nie podaje rysunku|gives no drawing/);
+test("the layer of a demo plot comes from the saved data, and one without a plan asks no service either", async () => {
+  const { image, box } = await service.loadDrawing(RECT);
+  expect(image).toStartWith("data:image/png;base64,");
+  const { card } = await service.loadCard(RECT);
+  expect(card).toMatchObject({ fromFixture: true, localPlan: { drawing: true, zone: "1MN", zoneRead: "1MN" } });
+  const plot = bounds(card.polygon[0]!);
+  expect([box.minX < plot.minX, box.minY < plot.minY, box.maxX > plot.maxX, box.maxY > plot.maxY]).toEqual([true, true, true, true]);
+  await expect(service.loadDrawing(NO_PLAN)).rejects.toThrow(/nie podaje rysunku|gives no drawing/);
+  expect((await service.loadCard(NO_PLAN)).card).toMatchObject({ fromFixture: true, localPlan: null });
   expect(answers.requests).toBe(0);
-  expect((await service.loadCard(RECT)).card).toMatchObject({ fromFixture: true, localPlan: { drawing: false } });
 });
 
 test("an answer that is not a photo is not kept", async () => {
@@ -370,7 +378,7 @@ test("a suggestion for somebody who left does not ask the model and is not saved
 });
 
 test("what one person typed about a plot is not in the card of another", async () => {
-  const saved = JSON.parse(await Bun.file("fixtures/parcels/206101_1.0002.506-19.json").text());
+  const saved = JSON.parse(await Bun.file("fixtures/parcels/326201_1.4119.16-9.json").text());
   await Bun.write(cached("json"), JSON.stringify({ ...saved, id: LIVE, landUse: [], zones: [], buildingLines: [], unavailable: ["zones", "buildingLines", "landUse"] }));
   const cardOf = (person: string) => asPerson(person, async () => (await real.loadCard(LIVE)).card);
   const typed = (person: string, zoneSymbol: string, side: number) => asPerson(person, async () => {

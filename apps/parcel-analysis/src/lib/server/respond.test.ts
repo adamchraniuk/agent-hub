@@ -1,5 +1,9 @@
 import { expect, test } from "bun:test";
+import { createUIMessageStream, generateText } from "ai";
+import { MockLanguageModelV4 } from "ai/test";
 import { openDatabase } from "database";
+import { testDatabase } from "database/testing";
+import { openUsageDatabase, tracked, useUsageDatabase } from "model-usage";
 import { z } from "zod";
 import { PUT } from "@/app/api/project/route";
 import { OLA, signedInAs, signedOut } from "@/testing/people";
@@ -29,7 +33,7 @@ test("a project has more room, but not without end", async () => {
   signedInAs(OLA);
   holder.parcelStore = await emptyStore();
   try {
-    const put = async (patch: object, padding: number) => (await PUT(new Request("http://localhost/x", { method: "PUT", headers: JSON_TYPE, body: JSON.stringify({ id: "206101_1.0013.366/46", patch }) + " ".repeat(padding) }))).status;
+    const put = async (patch: object, padding: number) => (await PUT(new Request("http://localhost/x", { method: "PUT", headers: JSON_TYPE, body: JSON.stringify({ id: "326201_1.2010.9/36", patch }) + " ".repeat(padding) }))).status;
     expect([await put({ skillReason: "x" }, 1_000_000), await put({ skillReason: "x" }, 4_000_000)]).toEqual([200, 400]);
   } finally {
     delete holder.parcelStore;
@@ -43,4 +47,26 @@ test("a full line for drawings asks to try again and is not a failure of a servi
     const answer = await respond(new Request("http://localhost/x"), "guest", () => { throw new LineFull("za dużo osób"); });
     expect([answer.status, await answer.json()]).toEqual([429, { error: "za dużo osób" }]);
   } finally { signedOut(); }
+});
+
+test("a model call belongs to the person, and to a task only when the hub asks", async () => {
+  const db = openUsageDatabase(await testDatabase());
+  useUsageDatabase(db);
+  const model = tracked(new MockLanguageModelV4({ doGenerate: async () => ({ content: [], finishReason: { unified: "stop", raw: "stop" }, usage: { inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 1, text: 1, reasoning: undefined } }, warnings: [] }) }), { app: "parcel", model: "anthropic:x" });
+  try {
+    for (const who of [OLA, { ...OLA, viaHub: true }]) {
+      signedInAs(who);
+      const answer = await respond(new Request("http://localhost/x", { headers: { "x-hub-run": "r1" } }), "guest", async () => new Response(createUIMessageStream({
+        execute: async () => { await Bun.sleep(5); await generateText({ model, prompt: "x" }); },
+      }).pipeThrough(new TransformStream({ transform: (chunk, to) => to.enqueue(new TextEncoder().encode(JSON.stringify(chunk))) }))));
+      await answer.text();
+    }
+    const rows = () => db.all<object>("SELECT person, run_id, source FROM calls ORDER BY at");
+    for (let i = 0; i < 100 && (await rows()).length < 2; i++) await Bun.sleep(10);
+    expect(await rows()).toEqual([{ person: "ola", run_id: null, source: "page" }, { person: "ola", run_id: "r1", source: "web" }]);
+  } finally {
+    signedOut();
+    useUsageDatabase(undefined);
+    await db.close();
+  }
 });

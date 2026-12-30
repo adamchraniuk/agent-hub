@@ -2,6 +2,7 @@ import { AccessRefused, type Identity, type Needed } from "auth-client";
 import { isDatabaseFailure } from "database";
 import { languageOf, say } from "language";
 import { inLanguage } from "language/server";
+import { asUsage, fromRequest } from "model-usage";
 import { z } from "zod";
 import { LayoutRefused } from "../agent/layout";
 import { ModelFailure, ModelUnavailable } from "../agent/model";
@@ -58,7 +59,7 @@ async function answer(request: Pick<Request, "headers">, needed: Needed, work: W
   try {
     const who = await auth().require(request.headers, needed);
     await store().adopt(who);
-    const result = await asPerson(who.id, () => work(who));
+    const result = await asUsage(fromRequest(who, request.headers), () => asPerson(who.id, () => work(who)));
     return result instanceof Response ? result : Response.json(result);
   } catch (error) {
     if (error instanceof AccessRefused) return Response.json({ error: error.message }, { status: error.status });

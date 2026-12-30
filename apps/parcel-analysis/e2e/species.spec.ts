@@ -1,8 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
 import { openDatabase } from "database";
+import { designGarden } from "./garden";
 import { ADMIN_STATES, DATABASE_URL, ownState } from "./setup";
 
-const PLOT = "206101_1.0013.366/46";
+const PLOT = "326201_1.2010.9/36";
 test.use({ storageState: ADMIN_STATES[0] });
 
 /** Tests of other files use the same list at the same time, so each test here has Species of its own and puts them back. */
@@ -22,8 +23,7 @@ const preview = (page: Page) => page.getByRole("complementary", { name: "Podglą
 async function garden(page: Page) {
   await page.goto(`/?parcel=${encodeURIComponent(PLOT)}`);
   await page.getByRole("tab", { name: "Zamierzenie" }).click();
-  await page.getByRole("radio", { name: /Ogród/ }).check();
-  await page.getByRole("button", { name: "Zaprojektuj dwa warianty ogrodu" }).click();
+  await designGarden(page);
   await expect(page.getByTestId("garden-list")).toBeVisible();
 }
 

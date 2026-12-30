@@ -1,4 +1,5 @@
 import { generateText, Output, type LanguageModel } from "ai";
+import { asUsage } from "model-usage";
 import { spoken } from "language";
 import { z } from "zod";
 import type { CheckWarning, Language, TranslateRequest, TranslateResult } from "../../../shared/types.ts";
@@ -42,13 +43,15 @@ export async function translate({ model, rules, request, notesIn = spoken(), tim
   const abortSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
   const prompt = translatePrompt(request, notesIn);
 
+  const ask = <T>(work: () => T): T => asUsage({ purpose: "translate" }, work);
+
   const attempt = async (attemptPrompt: string): Promise<TranslateResult> => {
     const call = { model, system: rules.translateSystem, prompt: attemptPrompt, abortSignal };
     if (!request.segments) {
-      const { output } = await generateText({ ...call, output: Output.object({ schema: plainSchema }) });
+      const { output } = await ask(() => generateText({ ...call, output: Output.object({ schema: plainSchema }) }));
       return toResult(output.sourceLanguage, output.translation, undefined, output.notes, []);
     }
-    const { output } = await generateText({ ...call, output: Output.object({ schema: segmentedSchema }) });
+    const { output } = await ask(() => generateText({ ...call, output: Output.object({ schema: segmentedSchema }) }));
     const source = request.segments;
     if (!sameShape(source, output.segments)) {
       return toResult(output.sourceLanguage, output.segments.join(" "), undefined, output.notes, [

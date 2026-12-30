@@ -4,7 +4,7 @@ import { PUT as project } from "@/app/api/project/route";
 import { OLA, signedInAs, signedOut } from "@/testing/people";
 import { emptyStore } from "@/testing/store";
 
-const RECT = "206101_1.0013.366/46";
+const RECT = "326201_1.2010.9/36";
 const JPEG = [0xff, 0xd8, 0xff, 0xe0];
 const url = (mark: number) => `data:image/jpeg;base64,${Buffer.from([...JPEG, mark, 0xff, 0xd9]).toString("base64")}`;
 const holder = globalThis as { parcelStore?: unknown; gardenPictures?: unknown };

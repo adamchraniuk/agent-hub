@@ -3,7 +3,7 @@
   { "text": "lodz ogrodowa 5", "city": "Łódź", "street": "Ogrodowa", "number": "5", "onlyPlace": true },
   { "text": "Zaprojektuj ogród na Krupówkach 20 w Zakopanem", "city": "Zakopane", "street": "Krupówki", "number": "20", "onlyPlace": false },
   { "text": "mam działkę nr 12 w obrębie Pogodno 5, co tam można zbudować?", "precinct": "Pogodno 5", "plot": "12", "onlyPlace": false },
-  { "text": "działka 506/19, obręb 2, Białystok", "city": "Białystok", "precinct": "2", "plot": "506/19", "onlyPlace": true },
+  { "text": "działka 16/9, obręb 4119, Szczecin", "city": "Szczecin", "precinct": "4119", "plot": "16/9", "onlyPlace": true },
   { "text": "Znajdź działkę 134 w Krzewicy", "city": "Krzewica", "plot": "134", "onlyPlace": true },
   { "text": "Krzewica 12", "city": "Krzewica", "number": "12", "onlyPlace": true },
   { "text": "Chcę wybrać inną działkę", "onlyPlace": true },

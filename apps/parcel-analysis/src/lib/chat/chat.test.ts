@@ -23,7 +23,7 @@ afterAll(() => {
   else process.env.MODEL = before;
 });
 
-const ID = "206101_1.0002.506/19";
+const ID = "326201_1.4119.16/9";
 const linked = new Set(GRAPH.edges.flatMap((e) => [`${e.from}|${e.to}`, `${e.to}|${e.from}`]));
 async function say(text: string, selected?: number, last: object | null = { parcelId: ID }, artifact?: string) {
   const response = await POST(new Request("http://localhost/x", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, last, selected, artifact }) }));
@@ -103,6 +103,16 @@ test("layouts changed by hand are replaced only on the user's clear words, other
   }
   const again = await say("Ułóż od nowa: Zaprojektuj dom z garażem");
   expect(again.text).toStartWith("Gotowe warianty");
+  expect((await loadProject(ID)).brief.wishes.split("\n").at(-1)).toBe("Zaprojektuj dom z garażem");
+});
+
+test("the button that starts again keeps the wish and the kind of project after its colon", async () => {
+  await say("Chcę dom wolnostojący z tarasem");
+  await say("Ułóż od nowa: Ogród leśny, bez trawnika");
+  const { skillId, brief, variants } = await loadProject(ID);
+  expect([skillId, brief.wishes, variants.length]).toEqual(["garden", "Chcę dom wolnostojący z tarasem\nOgród leśny, bez trawnika", 2]);
+  await say("Ułóż od nowa.");
+  expect((await loadProject(ID)).brief.wishes).toBe(brief.wishes);
 });
 
 test("what the person does by hand while the agent works is kept", async () => {
@@ -116,13 +126,13 @@ test("what the person does by hand while the agent works is kept", async () => {
     }) as typeof fakeCall);
   };
   try {
-    const taller = async () => { await patchProject(ID, ({ zoning }) => ({ zoning: { ...zoning!, values: { ...zoning!.values, maxHeight: 7.5 } } })); };
+    const taller = async () => { await patchProject(ID, ({ zoning }) => ({ zoning: { ...zoning!, values: { ...zoning!.values, maxHeight: 6.5 } } })); };
     await say("Odczytaj plan");
     const change = service.patchProject;
     // The person types a limit after the agent has read the project and before it saves its own acceptance.
     const save = spyOn(service, "patchProject").mockImplementationOnce(async (...args) => { save.mockRestore(); await taller(); return change(...args); });
     expect((await say("Ułóż warianty")).text).toContain("zostawiam Twoje");
-    expect((await loadProject(ID)).zoning).toMatchObject({ confirmed: false, values: { maxHeight: 7.5 } });
+    expect((await loadProject(ID)).zoning).toMatchObject({ confirmed: false, values: { maxHeight: 6.5 } });
     await say("Ułóż warianty");
 
     const byHand = (await loadProject(ID)).variants.map((v) => ({ ...v, edited: true }));
@@ -139,19 +149,19 @@ test("a place in words opens its plot, also in the middle of a talk about anothe
   const real = globalThis.fetch;
   globalThis.fetch = (async (url: string) => {
     const words = decodeURIComponent(String(url).replaceAll("+", " "));
-    if (words.includes("GetParcelByXY")) return new Response(`0\n${ID}|Wysoki Stoczek|Białystok (miasto)|SRID=4326;POLYGON((23 53,23.1 53,23.1 53.1,23 53))`);
-    const row = { city: "Białystok", street: "Lipowa", teryt: "206101", x: "777602", y: "593409" };
+    if (words.includes("GetParcelByXY")) return new Response(`0\n${ID}|Dąbie 119|Szczecin (miasto)|SRID=4326;POLYGON((14.5 53.4,14.6 53.4,14.6 53.5,14.5 53.4))`);
+    const row = { city: "Szczecin", street: "Lipowa", teryt: "326201", x: "204509", y: "627553" };
     return new Response(JSON.stringify(words.includes("Lipowa 5") ? { type: "address", results: { 1: { ...row, number: "5" } } } : words.includes("Lipowa 9") ? { type: "address", results: null } : { type: "street", results: { 1: row } }));
   }) as never;
   try {
-    const shown = await say("Pokaż działkę w Białystok, Lipowa 5", 0, null);
+    const shown = await say("Pokaż działkę w Szczecin, Lipowa 5", 0, null);
     expect(shown.card.parcelId).toBe(ID);
     expect(shown.steps).toEqual(["Szukanie działki", "Karta działki"]);
-    expect(shown.text).toContain(`Białystok, Lipowa 5: to działka ${ID}`);
-    expect((await say("Dom wolnostojący w Białystok, Lipowa 5", 0, null)).card).toMatchObject({ parcelId: ID, variants: 2 });
-    const other = await say("Teraz inna działka w Białystok, Lipowa 9", 0, { parcelId: "206101_1.0014.1670/15" });
+    expect(shown.text).toContain(`Szczecin, Lipowa 5: to działka ${ID}`);
+    expect((await say("Dom wolnostojący w Szczecin, Lipowa 5", 0, null)).card).toMatchObject({ parcelId: ID, variants: 2 });
+    const other = await say("Teraz inna działka w Szczecin, Lipowa 9", 0, { parcelId: "326201_1.4114.111/4" });
     expect(other.card).toBeUndefined();
-    expect(other.map).toMatchObject({ label: "Białystok, Lipowa", zoom: 17 });
+    expect(other.map).toMatchObject({ label: "Szczecin, Lipowa", zoom: 17 });
   } finally { globalThis.fetch = real; }
 });
 
@@ -168,7 +178,7 @@ test("an answer with a figure that is not known is not shown, and a change witho
 });
 
 test("an unknown plot is an error in the stream, and other data is refused", async () => {
-  expect((await say("Pokaż działkę 206101_1.0002.506/19", 0, { parcelId: 5 as never })).status).toBe(400);
+  expect((await say("Pokaż działkę 326201_1.4119.16/9", 0, { parcelId: 5 as never })).status).toBe(400);
   expect((await say("ile?", 0, { parcelId: "../x" })).errors[0]).toContain("Nie znaleziono działki");
 });
 

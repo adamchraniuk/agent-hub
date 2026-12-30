@@ -5,6 +5,7 @@ import { Access, Who } from "auth-client/nest";
 import { pipeUIMessageStreamToResponse } from "ai";
 import type { Response } from "express";
 import { say } from "language";
+import { asUsage } from "model-usage";
 import { places } from "../core/places.ts";
 import { ChatService } from "./chat.service.ts";
 import { type ChatBody, chatBody } from "./schema.ts";
@@ -26,8 +27,10 @@ export class ChatController {
     response.on("close", end);
     // Whoever left while the session was checked closes nothing any more.
     if (response.destroyed) return end();
-    const stream = await this.chat.answer({ ...body, skills: who.viaHub ? body.skills : [] }, who, gone.signal);
-    pipeUIMessageStreamToResponse({ response, stream });
+    await asUsage({ purpose: "answer" }, async () => {
+      const stream = await this.chat.answer({ ...body, skills: who.viaHub ? body.skills : [] }, who, gone.signal);
+      pipeUIMessageStreamToResponse({ response, stream });
+    });
   }
 }
 

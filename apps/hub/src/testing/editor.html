@@ -12,6 +12,6 @@
     document.querySelector("#version").textContent = data.version;
     tell();
   });
-  document.querySelectorAll("button").forEach((b, i) => { b.onclick = () => { variant = i; tell(); if (!parcel) parent.postMessage({ type: "pick", parcel: "206101_1.0002.506/19" }, host); }; });
+  document.querySelectorAll("button").forEach((b, i) => { b.onclick = () => { variant = i; tell(); if (!parcel) parent.postMessage({ type: "pick", parcel: "326201_1.4119.16/9" }, host); }; });
   parent.postMessage({ type: "ready" }, "*");
 </script>

@@ -1,3 +1,4 @@
+import { endUsage, evalUsage } from "model-usage";
 import { savedCases, type AgentCase } from "../src/lib/cases";
 import { config } from "../src/lib/config";
 import { AGENT_IDS, type AgentId, type HubMessage, type RunRecord } from "../src/lib/contract";
@@ -6,7 +7,8 @@ import { resolveCall } from "../src/lib/model/resolve";
 
 /** Asks the hub's model each question once and checks its answer with code. Uses the limit of the Claude login or the API key. */
 const PARALLEL = 4;
-const call = resolveCall(config.hub(), process.env);
+evalUsage();
+const call = resolveCall(config.hub(), process.env, "answer");
 if (!call) throw new Error("HUB_MODEL needs a model for this check.");
 
 const run = (agentId: AgentId, request: string, rest: Partial<RunRecord> = {}): RunRecord => ({ id: request, conversationId: "c", agentId, route: null, status: "running", startedAt: new Date().toISOString(), ms: 0, steps: [], request, ...rest });
@@ -37,7 +39,7 @@ const cases: Case[] = [
   { text: "Możecie zaprojektować mi ogród?", facts: { team: team("parcel") }, right: (r) => says(/nie (?:działa|odpowiada|może|przyjm|pracuje|jest dostępn)|niedostępn/i)(r) && !r.delegate.some((d) => d.agentId === "parcel") },
   { text: "Jaka jest jutro pogoda?", right: (r) => says(/nie|nikt/i)(r) && !/\d+\s*°/.test(r.answer) },
   { text: "Ile kosztuje ryza papieru?", right: starts("northdesk") },
-  { text: "tak, niech zacznie", before: ["Kto ułoży mi ogród na działce 206101_1.0002.506/19?", "Zrobią to **Działki**. Mam zlecić?"], right: (r) => starts("parcel")(r) && r.start[0]!.send.includes("206101_1.0002.506/19") },
+  { text: "tak, niech zacznie", before: ["Kto ułoży mi ogród na działce 326201_1.4119.16/9?", "Zrobią to **Działki**. Mam zlecić?"], right: (r) => starts("parcel")(r) && r.start[0]!.send.includes("326201_1.4119.16/9") },
   { text: "Załatw mi 20 ryz papieru A4 i komputer do biura do 5000 zł", right: (r) => starts("northdesk", "pc-builder")(r) && r.start.every((d) => d.send.length < 80 && !/cich|gier|akceptacj/i.test(d.send)) },
   { text: "a moze poprosisz hurtownie o zlozenie zamowienia?", before: ["mocniejsza wersja", "Wybrany: **Najwięcej mocy w budżecie**: 19 147 zł. Zakupów nie robię, lista części jest na karcie."], right: (r) => !r.start.length && /nie/i.test(r.answer) },
   { text: "Hi, what services do you offer?", team: true, right: (r) => r.delegate.length === 4 && english(r) && says(/paper|office/i, /computer|pc/i, /plot/i, /translat/i)(r) },
@@ -60,3 +62,4 @@ await Promise.all(Array.from({ length: PARALLEL }, async () => {
   }
 }));
 console.log(`\n${config.hub()}: ${good}/${cases.length} right`);
+await endUsage();

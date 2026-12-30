@@ -58,6 +58,8 @@ right-click ─► service worker ─► injects content script into the frame w
 
 **Many texts at once.** At most four texts are worked on at a time and the others wait, the extension for up to 9 s. One person can have three in work, so starting the next field before the last one is done is fine. At most 20 people are served or wait. Above these numbers the bubble or the chat says why. Whoever leaves gives the place back and stops the model. `MAX_MODEL_CALLS`, `MAX_PER_PERSON` and `MAX_PEOPLE` in `.env` change the numbers; the code is in [agent-models](../../packages/agent-models).
 
+Each question to the model is saved with its tokens and cost, never its words, through [model-usage](../../packages/model-usage). The answer does not wait for that, and without the database everything works.
+
 ## Use from Agent Hub
 
 [Agent Hub](../../README.md) uses this agent in its chat. The extension works without it.

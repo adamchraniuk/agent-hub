@@ -45,6 +45,7 @@ export function Workspace({ hub }: { hub: string }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   const [map, setMap] = useState(false);
+  const [replacing, setReplacing] = useState<(() => void) | null>(null);
   const [moment, setMoment] = useState<Moment | null>(null);
   const [armed, setArmed] = useState<Species | null>(null);
   const [walk, setWalk] = useState<{ photo: boolean } | null>(null);
@@ -277,6 +278,7 @@ export function Workspace({ hub }: { hub: string }) {
       setTab("layout");
     }
   };
+  const askToReplace = (go: () => void) => (project.variants.length ? setReplacing(() => go) : go());
   const allowed = app.skills.filter((s) => zoneAllows(card, s.rules.zones));
   const confirmed = Boolean(project.zoning?.confirmed);
 
@@ -285,7 +287,7 @@ export function Workspace({ hub }: { hub: string }) {
       {host.busy && <p className="working" role="status">{say("Agent pracuje nad tą działką w czacie. Edycja wróci, gdy skończy.", "The agent is working on this plot in the chat. You can edit again when it finishes.")}</p>}
       {!host.framed && <header className="top">
         <h1>{say("Karta działki", "Plot card")}</h1>
-        <p><strong>{card.id}</strong> <small>{card.region}, {card.commune}</small></p>
+        <p><strong>{card.id}</strong> <small>{[card.region, card.commune].filter(Boolean).join(", ")}</small></p>
         <button type="button" onClick={() => setMap(true)}>{say("Zmień działkę", "Change the plot")}</button>
         <span className={app.model.ready && !app.model.fake ? "model" : "model off"}>{app.model.fake ? say("Model testowy: zapisane odpowiedzi", "Test model: saved answers") : app.model.ready ? app.model.name : say("Model niedostępny", "Model not available")}</span>
         <LanguageSwitch className="language" />
@@ -338,7 +340,7 @@ export function Workspace({ hub }: { hub: string }) {
                       <div className="row"><button type="button" disabled={busy !== null} onClick={() => void work("suggest", api.suggest)}>{busy === "suggest" ? say("Wybieram…", "Choosing…") : say("Zaproponuj na podstawie opisu", "Suggest from the description")}</button></div>
                       {app.skills.map((s) => {
                         const fits = allowed.includes(s);
-                        return <label key={s.id} className={`skill ${fits ? "" : "off"}`}><input type="radio" name="skill" checked={project.skillId === s.id} disabled={!fits || busy !== null} onChange={() => save({ skillId: s.id, skillReason: say("Wybór użytkownika.", "Chosen by the user."), variants: [] })} /><span><strong>{skillTitle(s)}</strong><small>{fits ? skillDescription(s) : say("Strefa nie dopuszcza tej zabudowy.", "The zone does not allow this building.")}</small></span></label>;
+                        return <label key={s.id} className={`skill ${fits ? "" : "off"}`}><input type="radio" name="skill" checked={project.skillId === s.id} disabled={!fits || busy !== null} onChange={() => askToReplace(() => save({ skillId: s.id, skillReason: say("Wybór użytkownika.", "Chosen by the user."), variants: [] }))} /><span><strong>{skillTitle(s)}</strong><small>{fits ? skillDescription(s) : say("Strefa nie dopuszcza tej zabudowy.", "The zone does not allow this building.")}</small></span></label>;
                       })}
                       {project.skillReason && <p><small>{project.skillReason}</small></p>}
                       {skill && <details><summary>{say("Treść skilla:", "Text of the skill (in Polish):")} {skillTitle(skill)}</summary><pre lang="pl">{skill.guidance}</pre><pre>{JSON.stringify(skill.rules.rules, null, 1)}</pre></details>}
@@ -348,7 +350,7 @@ export function Workspace({ hub }: { hub: string }) {
                 <section>
                   {!confirmed && !garden && <p className="warn">{say("Najpierw zatwierdź parametry w zakładce „Plan”.", "First confirm the parameters in the “Plan” tab.")}</p>}
                   {!app.model.ready && <p className="warn">{app.model.message}</p>}
-                  <button type="button" className="primary" disabled={busy !== null || (!confirmed && !garden) || !skill || !allowed.includes(skill) || !app.model.ready} onClick={() => void generate()}>{garden ? (busy === "layouts" ? say("Projektuję dwa ogrody…", "Designing two gardens…") : say("Zaprojektuj dwa warianty ogrodu", "Design two garden variants")) : busy === "layouts" ? say("Układam dwa warianty…", "Laying out two variants…") : say("Ułóż dwa warianty", "Lay out two variants")}</button>
+                  <button type="button" className="primary" disabled={busy !== null || (!confirmed && !garden) || !skill || !allowed.includes(skill) || !app.model.ready} onClick={() => askToReplace(() => void generate())}>{garden ? (busy === "layouts" ? say("Projektuję dwa ogrody…", "Designing two gardens…") : say("Zaprojektuj dwa warianty ogrodu", "Design two garden variants")) : busy === "layouts" ? say("Układam dwa warianty…", "Laying out two variants…") : say("Ułóż dwa warianty", "Lay out two variants")}</button>
                   {garden && <p><small>{say("Projekt powstaje na podstawie zdjęcia lotniczego i zajmuje zwykle 2–4 minuty. Zdjęcie działki trafia do modelu.", "The design is made from the aerial photo and usually takes 2–4 minutes. The photo of the plot goes to the model.")}</small></p>}
                 </section>
               </>
@@ -367,7 +369,25 @@ export function Workspace({ hub }: { hub: string }) {
           <MapPicker start={{ at: null, zoom: 6 }} card={card} busy={busy !== null} parcels={app.parcels} onPick={choose} />
         </Dialog>
       )}
+      {replacing && <Replace edited={project.variants.some((v) => v.edited)} onReplace={replacing} onClose={() => setReplacing(null)} />}
     </main>
+  );
+}
+
+function Replace({ edited, onReplace, onClose }: { edited: boolean; onReplace: () => void; onClose: () => void }) {
+  const say = useSay();
+  const box = useRef<HTMLDialogElement>(null);
+  useEffect(() => { if (!box.current?.open) box.current?.showModal(); }, []);
+  const title = say("Zastąpić obecne warianty?", "Replace the present variants?");
+  return (
+    <dialog ref={box} className="ask-dialog" aria-label={title} onClose={onClose}>
+      <p><strong>{title}</strong></p>
+      <p>{edited ? say("Są w nich Twoje ręczne zmiany. Znikną razem z wariantami i nie da się tego cofnąć.", "They hold changes that you made by hand. These go with the variants, and this cannot be undone.") : say("Obecne warianty znikną i nie da się tego cofnąć.", "The present variants will be gone, and this cannot be undone.")} {say("Jeśli chcesz je zachować, najpierw je wyeksportuj.", "To keep them, export them first.")}</p>
+      <div className="row">
+        <button type="button" autoFocus onClick={() => box.current?.close()}>{say("Zostaw obecne", "Keep the present ones")}</button>
+        <button type="button" className="primary" onClick={() => { box.current?.close(); onReplace(); }}>{say("Zastąp", "Replace")}</button>
+      </div>
+    </dialog>
   );
 }
 

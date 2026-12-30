@@ -1,16 +1,17 @@
 # database
 
-The one Postgres of the whole system. Each app has a schema of its own in it, and nobody reads the tables of another app.
+The one Postgres of the whole system. Each app has a schema of its own in it, and nobody reads the tables of another app. Only `usage` is shared: every app writes there through [model-usage](../model-usage), and the hub reads it.
 
 | Schema | App | What is in it |
 |---|---|---|
 | `auth` | apps/auth | accounts, sessions, guests, limits |
 | `hub` | apps/hub | conversations, messages, tasks with their history and marks, artifacts with their versions, skills |
 | `parcel` | apps/parcel-analysis | the plot projects of each person, the plant species of the garden planner |
+| `usage` | packages/model-usage | one row for each model call: tokens, cost, time, for whom; never what was written |
 | `northdesk` | apps/northdesk-sales-assistant | customer accounts, orders, recounts, quality, scenarios |
 | `invoices` | apps/invoice-assistant | the Office of each person: its Companies, Invoices, messages to the Companies, and imports with the original files |
 
-pc-builder and writing-assistant keep nothing. Tasks that wait are in Redis; a finished one stays in `hub.runs`.
+pc-builder and writing-assistant keep nothing of their own and write only to `usage`. Tasks that wait are in Redis; a finished one stays in `hub.runs`.
 
 ## Where it runs
 

@@ -1,11 +1,11 @@
 import { createUIMessageStream, type UIMessageChunk } from "ai";
 import { say } from "language";
+import { asUsage } from "model-usage";
 import { z } from "zod";
 import { agentById, statusOf } from "./agents/registry";
-import { type Acting, AGENT_IDS, agentNames, type HubMessage, type ModelUsage, type RunRecord, type RunStatus, type RunStep, type Skill, type SkillOwner } from "./contract";
+import { type Acting, AGENT_IDS, agentNames, type HubMessage, type RunRecord, type RunStatus, type RunStep, type Skill, type SkillOwner } from "./contract";
 import { AgentProblem } from "./http";
 import { type HubTurn, hubTurn } from "./hub";
-import { addUsage } from "./model/usage";
 import { interruptedText, SHUTDOWN, timeUpText } from "./queue/words";
 import type { HubStore } from "./store/db";
 import { MAX_ACTIVE } from "./store/skills";
@@ -56,8 +56,6 @@ export function turnStream({ run, messages, person, refusal, hub, limitMs = LIMI
   const meta = { ...saved.metadata, agentId, runId: run.id };
   const started = performance.now();
   const steps: RunStep[] = [];
-  let usage: ModelUsage[] = run.usage ?? [];
-  const used = (spent: ModelUsage) => { usage = addUsage(usage, spent); };
   let skills: Skill[] = [];
   let end: { status: RunStatus; error?: string } = { status: "ok" };
   const usable = async (agent: SkillOwner, who: Acting) => {
@@ -97,7 +95,7 @@ export function turnStream({ run, messages, person, refusal, hub, limitMs = LIMI
           const question = untilQuestion(messages, saved.id);
           const mine = asked ? [...question.slice(0, -1), { ...question.at(-1)!, parts: [{ type: "text" as const, text: asked }] }] : question;
           skills = await usable("hub", who);
-          await hubTurn({ run, who, skills, messages: mine, store, writer, signal, step: (step) => void steps.push(step), used, stop: async () => false, start: async () => {}, ...hub });
+          await asUsage({ run: run.id, person: who.id, source: "web" }, () => hubTurn({ run, who, skills, messages: mine, store, writer, signal, step: (step) => void steps.push(step), stop: async () => false, start: async () => {}, ...hub }));
         } else {
           writeStatus(writer, `${agentNames(say)[agentId]}: ${say("agent pracuje.", "the agent is working.")}`);
           const agent = agentById(agentId);
@@ -108,7 +106,7 @@ export function turnStream({ run, messages, person, refusal, hub, limitMs = LIMI
             if (!accepts) skills = [];
           }
           const thread = threadOf(messages, agentId, saved.id);
-          await agent.run({ conversationId, thread, text: textOf(thread.findLast((m) => m.role === "user")), context, skills, who, writer, signal, used, step: (step) => void steps.push(step) });
+          await agent.run({ runId: run.id, conversationId, thread, text: textOf(thread.findLast((m) => m.role === "user")), context, skills, who, writer, signal, step: (step) => void steps.push(step) });
         }
         finish("ok");
       } catch (error) {
@@ -126,7 +124,7 @@ export function turnStream({ run, messages, person, refusal, hub, limitMs = LIMI
     },
     async onEnd({ responseMessage }) {
       await store.finish({
-        ...run, ...end, status: end.status === "ok" && waits(responseMessage) ? "waiting" : end.status, steps, ...(usage.length && { usage }), ...(skills.length && { skills: skills.map(({ id, version, name }) => ({ id, version, name })) }), ms: Math.round(performance.now() - started) + decision.ms,
+        ...run, ...end, status: end.status === "ok" && waits(responseMessage) ? "waiting" : end.status, steps, ...(skills.length && { skills: skills.map(({ id, version, name }) => ({ id, version, name })) }), ms: Math.round(performance.now() - started) + decision.ms,
         result: textOf(responseMessage).slice(0, MAX_RESULT) || undefined, ref: agentRef(responseMessage),
       }, responseMessage);
     },

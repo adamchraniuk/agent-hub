@@ -6,6 +6,8 @@ import { ADMIN, ADMIN_STATE, AUTH, AUTH_ENV, PASSWORD, USER } from "./login";
 export default async function setup() {
   const made = spawnSync("bun", ["src/admin.ts", ADMIN], { cwd: "../auth", input: `${PASSWORD}\n`, env: { ...process.env, ...AUTH_ENV }, encoding: "utf8" });
   if (made.status !== 0) throw new Error(made.stderr);
+  const calls = spawnSync("bun", ["--no-env-file", "e2e/usage.ts"], { env: { ...process.env, ...AUTH_ENV }, encoding: "utf8" });
+  if (calls.status !== 0 || calls.stderr) throw new Error(calls.stderr);
   const page = await request.newContext({ baseURL: AUTH, extraHTTPHeaders: { origin: AUTH } });
   const signedIn = await page.post("/api/auth/sign-in/email", { data: { email: ADMIN, password: PASSWORD } });
   if (!signedIn.ok()) throw new Error(`Sign-in: ${signedIn.status()}`);

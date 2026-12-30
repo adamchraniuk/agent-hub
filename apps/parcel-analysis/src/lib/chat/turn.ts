@@ -3,7 +3,7 @@ import { inSpoken, say, spoken } from "language";
 import { inLanguage } from "language/server";
 import { createUIMessageStream, generateId, type InferUIMessageChunk, type UIMessage } from "ai";
 import { z } from "zod";
-import { BUTTONS, type Command, fromButton, showWords, wantsReplaced, withoutAgain } from "../agent/command";
+import { BUTTONS, buttonWish, type Command, fromButton, showWords, wantsReplaced, withoutAgain } from "../agent/command";
 import { hubSkills, withHubSkills } from "agent-models/skills";
 import type { Note, Step } from "../flow/trace";
 import type { Point } from "../geo/polygon";
@@ -14,7 +14,6 @@ import { PARCEL_IN_TEXT } from "../parcelId";
 import type { Project, ProjectPatch } from "../project";
 import { asTask } from "../server/gate";
 import { shownError } from "../server/respond";
-import { type ModelUsage, withUsage } from "../server/usage";
 import { command, generateLayouts, LayoutRefused, loadCard, locate, loadProject, patchProject, readZoning, reviseLayout, suggest } from "../server/service";
 import { withSpecies } from "../server/store";
 import { loadSkills } from "../skills";
@@ -49,7 +48,7 @@ export interface MapData {
   at: Point | null;
   zoom: number;
 }
-export type ChatMessage = UIMessage<never, { status: { text: string }; usage: ModelUsage; step: Step; parcel: ParcelCardData; map: MapData; artifact: { kind: "parcel"; key: string; name: string }; choices: { label: string; send: string }[] }>;
+export type ChatMessage = UIMessage<never, { status: { text: string }; step: Step; parcel: ParcelCardData; map: MapData; artifact: { kind: "parcel"; key: string; name: string }; choices: { label: string; send: string }[] }>;
 type Chunk = InferUIMessageChunk<ChatMessage>;
 
 /** The reason was saved in the language of the screen at that time, so another language gets only the fact. */
@@ -78,7 +77,7 @@ export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<
   let noteChange = async () => {};
   return createUIMessageStream<ChatMessage>({
     onError: shownError,
-    execute: ({ writer }) => withUsage(() => withHubSkills(fromHub, () => asTask(async () => {
+    execute: ({ writer }) => withHubSkills(fromHub, () => asTask(async () => {
       const status = (words: string) => {
         doing = words;
         writer.write({ type: "data-status", data: { text: words }, transient: true });
@@ -145,7 +144,12 @@ export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<
         writer.write({ type: "data-artifact", data: { kind: "parcel", key: plot, name: say(`Działka ${plot}`, `Plot ${plot}`) } });
       };
 
-      if (button) read = { action: button, skill: null, variant: null, answer: "" };
+      const carried = button ? buttonWish(text) : "";
+      if (button) {
+        if (carried) status(say("Sprawdzam, czego dotyczy wiadomość.", "Checking what the message is about."));
+        const skill = carried ? (await command(plot, carried, selected, signal, live, true)).skill : null;
+        read = { action: button, skill, variant: null, answer: "" };
+      }
       else if (!read) {
         status(say("Sprawdzam, czego dotyczy wiadomość.", "Checking what the message is about."));
         read = await command(plot, text, selected, signal, live, named);
@@ -179,7 +183,7 @@ export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<
 
       if (read.action === "layout") {
         const replaced = wantsReplaced(text);
-        const wish = withoutAgain(text.replace(PARCEL_IN_TEXT, ""));
+        const wish = button ? carried : withoutAgain(text.replace(PARCEL_IN_TEXT, ""));
         const wouldLose = () => !replaced && project.variants.some((v) => v.edited);
         const askFirst = () => {
           choose([{ label: say("Ułóż od nowa i zastąp obecne", "Lay out from scratch and replace the present ones"), send: button ? inSpoken(BUTTONS.again) : `${inSpoken(BUTTONS.again)}: ${wish}` }]);
@@ -188,7 +192,7 @@ export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<
         if (wouldLose()) return askFirst();
         const wanted = read.skill;
         const changes = (now: Project): ProjectPatch => {
-          const wishes = !button && wish && !now.brief.wishes.includes(wish) ? [now.brief.wishes, wish].filter(Boolean).join("\n").slice(-MAX_WISHES) : now.brief.wishes;
+          const wishes = wish && !now.brief.wishes.includes(wish) ? [now.brief.wishes, wish].filter(Boolean).join("\n").slice(-MAX_WISHES) : now.brief.wishes;
           return { ...(wishes !== now.brief.wishes && { brief: { ...now.brief, wishes } }), ...(wanted && wanted !== now.skillId && { skillId: wanted, skillReason: say("Wybrane w czacie.", "Chosen in the chat."), variants: [] }) };
         };
         if (Object.keys(changes(project)).length) {
@@ -256,6 +260,6 @@ export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<
       const { layout } = project.variants[index]!;
       const design = await withSpecies(async () => designText(layout));
       reply(() => `${isDeepStrictEqual(layout.elements, old.elements) ? say(`Rysunek wariantu „${shownName(layout.name)}” zostaje bez zmian.`, `The drawing of the variant “${shownName(layout.name)}” stays as it was.`) : say(`Zmieniłem wariant „${shownName(layout.name)}”.`, `I have changed the variant “${shownName(layout.name)}”.`)} ${design}`);
-    }, (waits) => writer.write({ type: "data-status", data: { text: waits ? say("Czekam na wolny model.", "Waiting for a free model.") : doing }, transient: true })).finally(() => noteChange().catch((error: unknown) => console.error("The change of the plot was not noted:", error)))), (data) => writer.write({ type: "data-usage", data, transient: true })),
+    }, (waits) => writer.write({ type: "data-status", data: { text: waits ? say("Czekam na wolny model.", "Waiting for a free model.") : doing }, transient: true })).finally(() => noteChange().catch((error: unknown) => console.error("The change of the plot was not noted:", error)))),
   });
 }

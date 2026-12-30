@@ -1,4 +1,5 @@
 import { generateText, Output, type LanguageModel } from "ai";
+import { asUsage } from "model-usage";
 import { z } from "zod";
 import type { Conversation, GoldenRule } from "../../../shared/types.ts";
 import { places } from "../core/places.ts";
@@ -83,13 +84,13 @@ export type SuggestOptions = {
 
 export async function suggestRules(options: SuggestOptions): Promise<NewRule[]> {
   const { conversations, rules } = options;
-  const result = await places.run(() => generateText({
+  const result = await asUsage({ purpose: "rules" }, () => places.run(() => generateText({
     model: options.model,
     system: SYSTEM,
     prompt: suggestionPrompt(conversations, rules),
     output: Output.object({ schema: outputSchema }),
     abortSignal: AbortSignal.timeout(options.timeoutMs ?? 60_000),
-  }));
+  })));
 
   const knownIds = new Set(conversations.map((conversation) => conversation.id));
   const seen = new Set(rules.flatMap((rule) => [normalized(rule.title), normalized(rule.statement)]));

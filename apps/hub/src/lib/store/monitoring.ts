@@ -30,8 +30,6 @@ export class MonitoringStore {
         choices: await db.all<HubHistory["choices"][number]>(`SELECT record -> 'route' ->> 'by' AS by, COUNT(*) AS count FROM runs
           WHERE started_at >= $1 AND record -> 'route' ->> 'by' IS NOT NULL AND record -> 'decides' IS NULL GROUP BY 1 ORDER BY count DESC, by`, [from]),
         days: await db.all<HubHistory["days"][number]>(`SELECT ${DAY} AS day, COUNT(*) AS tasks, COUNT(*) FILTER (WHERE status IN ('error', 'interrupted')) AS failed FROM runs WHERE started_at >= $1 GROUP BY 1 ORDER BY 1 DESC`, [from, zone]),
-        usage: await db.all<HubHistory["usage"][number]>(`SELECT ${DAY} AS day, agent_id AS "agentId", used ->> 'model' AS model, SUM((used ->> 'input')::float8) AS input, SUM((used ->> 'output')::float8) AS output
-          FROM runs CROSS JOIN LATERAL jsonb_array_elements(record -> 'usage') AS used WHERE started_at >= $1 GROUP BY 1, 2, 3 ORDER BY 1 DESC, 2, 3`, [from, zone]),
       };
     }, { readOnly: true });
   }

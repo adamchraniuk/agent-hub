@@ -68,7 +68,7 @@ async function find(all: string[]): Promise<void> {
   }
   if (!names.length) return;
   // Without the Latin names a variety is not found, so those pictures would be kept as worse than they can be.
-  const latin = await withSpecies(() => latinNames(commandModel(), names)).catch(() => null);
+  const latin = await withSpecies(() => latinNames(commandModel("plants"), names)).catch(() => null);
   await findPictures(latin ? names : names.filter((n) => !/['‘„"]/u.test(n)), latin ?? new Map<string, LatinName>(), async (name, picture) => {
     if (!picture) return;
     const image = await download(picture.url).catch(() => null);

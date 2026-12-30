@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
+import { claudeCodeMeasured, claudeCodeMeter } from "agent-models";
 import { APICallError, type LanguageModel } from "ai";
 import { z } from "zod";
 import { claimsOutage, toolFailed } from "./falseOutage.ts";
@@ -40,6 +41,7 @@ const answerSchema = z.object({
     cache_creation_input_tokens: z.number().default(0),
     cache_read_input_tokens: z.number().default(0),
   }),
+  ...claudeCodeMeter,
 });
 
 const turnSchema = z.object({
@@ -47,8 +49,8 @@ const turnSchema = z.object({
   toolCalls: z.array(z.object({ toolName: z.string(), input: z.record(z.string(), z.unknown()) })),
 });
 
-function failure(message: string, statusCode?: number, cause?: unknown) {
-  return new APICallError({ message: `Claude Code: ${message}`, url: "claude-code", requestBodyValues: {}, statusCode, cause, isRetryable: false });
+function failure(message: string, statusCode?: number, cause?: unknown, problem: "failed" | "timeout" | "limit" = statusCode === 429 ? "limit" : "failed") {
+  return new APICallError({ message: `Claude Code: ${message}`, url: "claude-code", requestBodyValues: {}, statusCode, cause, isRetryable: false, data: { problem } });
 }
 
 const withoutDialect = ({ $schema: _, ...schema }: Record<string, unknown>) => schema;
@@ -123,8 +125,8 @@ const STILL_WORKING =
   "[Automatic note, not from the customer: you were about to write that something is unavailable or could not be checked or sent. That is not true: no tool failed, you did not ask for it. Ask now for the tool that does it. Do not mention this note.]";
 
 /** A model that answers through the Claude Code login on this computer, for local work only. The answer comes in one piece. */
-export function claudeCodeModel(modelId: string, run: RunClaude = runClaude): Model {
-  const ask = async (options: CallOptions): Promise<Generated> => {
+export function claudeCodeModel(modelId: string, { run = runClaude, track = (model) => model }: { run?: RunClaude; track?: (model: Model) => Model } = {}): Model {
+  const answer = async (options: CallOptions): Promise<Generated> => {
     const { system, input, schema, turn } = toRequest(options);
     const args = ["-p", "--model", modelId, "--safe-mode", "--tools", "", "--strict-mcp-config", "--no-session-persistence",
       "--system-prompt", system, "--output-format", "json", ...(schema ? ["--json-schema", JSON.stringify(schema)] : [])];
@@ -135,7 +137,7 @@ export function claudeCodeModel(modelId: string, run: RunClaude = runClaude): Mo
     } catch (error) {
       if (options.abortSignal?.aborted) throw options.abortSignal.reason ?? error;
       if ((error as NodeJS.ErrnoException).code === "ENOENT") throw failure("the claude program was not found. Install Claude Code and log in.", undefined, error);
-      throw failure(timeout.aborted ? `no answer in ${TIMEOUT_MS / 1000} s` : String(error), undefined, error);
+      throw failure(timeout.aborted ? `no answer in ${TIMEOUT_MS / 1000} s` : String(error), undefined, error, timeout.aborted ? "timeout" : "failed");
     }
 
     let reply: z.infer<typeof answerSchema>;
@@ -175,8 +177,14 @@ export function claudeCodeModel(modelId: string, run: RunClaude = runClaude): Mo
         outputTokens: { total: usage.output_tokens, text: undefined, reasoning: undefined },
       },
       warnings: [],
+      ...claudeCodeMeasured(reply),
     };
   };
+
+  const identity = { specificationVersion: "v4" as const, provider: "claude-code", modelId, supportedUrls: {} };
+  // Tracked here and not outside, because a made-up outage takes two calls for one answer.
+  const once = track({ ...identity, doGenerate: answer, doStream: () => Promise.reject(new Error("claude-code does not stream")) });
+  const ask = async (options: CallOptions) => once.doGenerate(options);
 
   // Haiku told a customer who had given every detail that sending orders was "chwilowo niedostępna", without having
   // asked for the tool. The prompt already forbids it, so the answer is not shown and a tool request is required.
@@ -192,10 +200,7 @@ export function claudeCodeModel(modelId: string, run: RunClaude = runClaude): Mo
   };
 
   return {
-    specificationVersion: "v4",
-    provider: "claude-code",
-    modelId,
-    supportedUrls: {},
+    ...identity,
     doGenerate: generate,
     doStream: async (options) => {
       const { content, finishReason, usage, warnings } = await generate(options);

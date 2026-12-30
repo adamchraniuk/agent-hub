@@ -11,6 +11,7 @@ import { ErrorFilter } from "./error.filter.ts";
 import { MeController } from "./me.controller.ts";
 import { panelOrigins } from "./networkGuard.ts";
 import { AUTH, CHAT_MODEL, CLOCK, DATABASE, ENV, type Env } from "./tokens.ts";
+import { UsageInterceptor } from "./usage.interceptor.ts";
 import { validationPipe } from "./validation.ts";
 
 /** What every module needs: the environment, the clock, the database, the chat model, the login, and one way to validate and to report errors. */
@@ -25,6 +26,7 @@ import { validationPipe } from "./validation.ts";
     { provide: AUTH, useFactory: (env: Env) => createAuth({ url: env.AUTH_URL, origins: panelOrigins(env) }), inject: [ENV] },
     { provide: APP_GUARD, useFactory: (auth: Auth) => new AccessGuard(auth), inject: [AUTH] },
     { provide: APP_INTERCEPTOR, useClass: BodyInterceptor },
+    { provide: APP_INTERCEPTOR, useClass: UsageInterceptor },
     { provide: APP_PIPE, useValue: validationPipe },
     { provide: APP_FILTER, useClass: ErrorFilter },
   ],

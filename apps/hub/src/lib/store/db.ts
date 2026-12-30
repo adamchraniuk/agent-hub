@@ -57,9 +57,10 @@ const recordOf = ({ record, mark, status, review }: Row): RunRecord => ({ ...rec
 const on = (db: Queries) => ({
   ownerOf: async (conversationId: string) => (await db.one<{ owner: string | null }>("SELECT owner FROM conversations WHERE id = $1", [conversationId]))?.owner ?? null,
   message: async (conversationId: string, id: string) => (await db.one<{ content: HubMessage }>("SELECT content FROM messages WHERE conversation_id = $1 AND id = $2", [conversationId, id]))?.content ?? null,
-  async messages(id: string): Promise<HubMessage[] | null> {
-    if (!(await db.one("SELECT 1 FROM conversations WHERE id = $1", [id]))) return null;
-    return (await db.all<{ content: HubMessage }>("SELECT content FROM messages WHERE conversation_id = $1 ORDER BY turn, slot", [id])).map((row) => row.content);
+  async conversation(id: string): Promise<{ owner: string | null; messages: HubMessage[] } | null> {
+    const found = await db.one<{ owner: string | null }>("SELECT owner FROM conversations WHERE id = $1", [id]);
+    if (!found) return null;
+    return { ...found, messages: (await db.all<{ content: HubMessage }>("SELECT content FROM messages WHERE conversation_id = $1 ORDER BY turn, slot", [id])).map((row) => row.content) };
   },
   active: async (conversationId?: string) => (await db.all<Row>(`${RUN} WHERE ${IS_ACTIVE} AND ($1::text IS NULL OR conversation_id = $1) ORDER BY place, seq`, [conversationId ?? null])).map(recordOf),
   saveMessage: (conversationId: string, message: HubMessage) => db.run("UPDATE messages SET content = $1 WHERE conversation_id = $2 AND id = $3", [json(message), conversationId, message.id]),
@@ -160,7 +161,7 @@ export class HubStore {
     const message = { id: generateId(), role: "assistant", metadata: { agentId, runId: runId ?? "", continued: true }, parts: [{ type: `data-${kind}`, data: content }, { type: "data-artifact", data }] } as HubMessage;
     const goesOn = conversationId && await this.changing(conversationId, async (_db, does) => {
       if ((await does.ownerOf(conversationId)) !== owner) return false;
-      const messages = ((await does.messages(conversationId)) ?? []).filter((m) => m.metadata?.agentId === agentId);
+      const messages = ((await does.conversation(conversationId))?.messages ?? []).filter((m) => m.metadata?.agentId === agentId);
       const last = lastCard(messages, agentId)?.artifact;
       if (linkTo[kind] ? openPlot(messages) === key : last?.id === artifactId && last.version === version) return true;
       await does.insertMessage(conversationId, message, await does.nextTurn(conversationId), 0);
@@ -283,8 +284,12 @@ export class HubStore {
     return new Map((await this.db.all<{ id: string; title: string }>("SELECT id, title FROM conversations WHERE id = ANY($1)", [ids])).map(({ id, title }) => [id, title]));
   }
 
-  messages(id: string): Promise<HubMessage[] | null> {
-    return on(this.db).messages(id);
+  conversation(id: string): Promise<{ owner: string | null; messages: HubMessage[] } | null> {
+    return on(this.db).conversation(id);
+  }
+
+  async messages(id: string): Promise<HubMessage[] | null> {
+    return (await this.conversation(id))?.messages ?? null;
   }
 
   deleteConversation(id: string): Promise<void> {
@@ -322,8 +327,8 @@ export class HubStore {
   talk(conversationId: string): Promise<{ messages: HubMessage[]; runs: RunRecord[] } | null> {
     return this.db.together(async (db) => {
       const does = on(db);
-      const messages = await does.messages(conversationId);
-      return messages && { messages, runs: await does.active(conversationId) };
+      const found = await does.conversation(conversationId);
+      return found && { messages: found.messages, runs: await does.active(conversationId) };
     }, { readOnly: true });
   }
 

@@ -1,0 +1,126 @@
+[
+ [
+  {
+   "id": "house",
+   "kind": "building",
+   "label": "Dom",
+   "storeys": 1,
+   "height": 5.5,
+   "dwellings": 1,
+   "openings": [
+    "front",
+    "right",
+    "back",
+    "left"
+   ],
+   "x": 20.432,
+   "y": 24.49,
+   "width": 14,
+   "depth": 12,
+   "rotation": -43.897
+  },
+  {
+   "id": "parking",
+   "kind": "parking",
+   "label": "Parking",
+   "spaces": 2,
+   "x": 19.068,
+   "y": 10.814,
+   "width": 5,
+   "depth": 4.999999999999999,
+   "rotation": -43.897
+  },
+  {
+   "id": "drive",
+   "kind": "drive",
+   "label": "Podjazd",
+   "x": 15.428,
+   "y": 7.031,
+   "width": 4,
+   "depth": 5.5,
+   "rotation": -43.897
+  },
+  {
+   "id": "path",
+   "kind": "path",
+   "label": "Dojście",
+   "x": 12.638,
+   "y": 16.03,
+   "width": 1.5,
+   "depth": 11,
+   "rotation": -43.897
+  },
+  {
+   "id": "terrace",
+   "kind": "terrace",
+   "label": "Taras",
+   "x": 26.165,
+   "y": 29.728,
+   "width": 7,
+   "depth": 3.5,
+   "rotation": -43.897
+  }
+ ],
+ [
+  {
+   "id": "house",
+   "kind": "building",
+   "label": "Dom",
+   "storeys": 2,
+   "height": 8,
+   "dwellings": 1,
+   "openings": [
+    "front",
+    "right",
+    "back",
+    "left"
+   ],
+   "x": 20.112,
+   "y": 22.716,
+   "width": 10,
+   "depth": 9,
+   "rotation": -43.897
+  },
+  {
+   "id": "parking",
+   "kind": "parking",
+   "label": "Parking",
+   "spaces": 2,
+   "x": 19.068,
+   "y": 10.814,
+   "width": 5,
+   "depth": 4.999999999999999,
+   "rotation": -43.897
+  },
+  {
+   "id": "drive",
+   "kind": "drive",
+   "label": "Podjazd",
+   "x": 15.428,
+   "y": 7.031,
+   "width": 4,
+   "depth": 5.5,
+   "rotation": -43.897
+  },
+  {
+   "id": "path",
+   "kind": "path",
+   "label": "Dojście",
+   "x": 12.638,
+   "y": 16.03,
+   "width": 1.5,
+   "depth": 11,
+   "rotation": -43.897
+  },
+  {
+   "id": "terrace",
+   "kind": "terrace",
+   "label": "Taras",
+   "x": 24.085,
+   "y": 27.566,
+   "width": 7,
+   "depth": 3.5,
+   "rotation": -43.897
+  }
+ ]
+]

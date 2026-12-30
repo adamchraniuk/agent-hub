@@ -20,7 +20,7 @@ export interface ParcelSources {
   id: string;
   fetchedAt: string;
   region: string;
-  /** Missing in plots saved before the app covered the whole country. They are in Białystok, in EPSG:2179. */
+  /** Missing in plots saved before the app covered the whole country. Their system is EPSG:2179. */
   commune?: string;
   crs?: SurveyCrs;
   /** Square metres, where the county publishes it. */

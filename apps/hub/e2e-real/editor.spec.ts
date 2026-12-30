@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
-const PLOT = "206101_1.0013.366/46";
+const PLOT = "326201_1.2010.9/36";
 const send = async (page: Page, text: string) => {
   await page.getByPlaceholder(/Napisz wiadomość/).fill(text);
   await page.getByRole("button", { name: "Wyślij" }).click();
@@ -23,9 +23,14 @@ for (const [width, height] of [[1440, 860], [1100, 700]] as const)
     const drawing = editor.getByTestId("drawing");
     await expect(drawing).toBeVisible();
     await editor.getByRole("tab", { name: "Zamierzenie" }).click();
-    await editor.getByRole("radio", { name: /Ogród/ }).check();
+    // Both sizes use one plot, so the second finds the garden of the first and is asked about it.
+    const ask = editor.getByRole("dialog", { name: "Zastąpić obecne warianty?" });
+    await page.addLocatorHandler(ask, () => ask.getByRole("button", { name: "Zastąp" }).click());
+    await editor.getByRole("radio", { name: /Ogród/ }).click();
+    await expect(editor.getByRole("radio", { name: /Ogród/ })).toBeChecked();
     const designed = page.waitForResponse((r) => r.url().includes("/api/layouts") && r.request().method() === "POST");
     await editor.getByRole("button", { name: "Zaprojektuj dwa warianty ogrodu" }).click();
+    await expect(ask).toHaveCount(0);
     expect((await designed).ok()).toBe(true);
     const parts = editor.getByTestId("garden-list").locator(".parts li");
     await expect(parts.first()).toBeVisible();

@@ -21,7 +21,7 @@ export function CardTab({ card, tasks, onRefresh, busy, onTask }: { card: Parcel
     <>
       <section>
         <h2>{say("Wymiary", "Dimensions")}</h2>
-        <p><small>{say("Działka", "Plot")} {card.id}, {say("obręb", "precinct")} {card.region}, {card.commune}</small></p>
+        <p><small>{say("Działka", "Plot")} {card.id}, {say("obręb", "precinct")} {[card.region, card.commune].filter(Boolean).join(", ")}</small></p>
         <p className="big" data-testid="area">{num(m.area, 1)} m²</p>
         <dl>
           {card.registeredArea && <div><dt>{say("Powierzchnia ewidencyjna", "Registered area")}</dt><dd>{num(card.registeredArea, 0)} m²</dd></div>}

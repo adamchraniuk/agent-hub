@@ -1,3 +1,4 @@
+import { endUsage, evalUsage } from "model-usage";
 import { readCommand } from "../server/src/harness/command.ts";
 import { resolveModel } from "../server/src/llm.ts";
 
@@ -21,6 +22,7 @@ const CASES: Case[] = [
   ["now in English", "translate", "Jutro wolne.", "en", "Jutro wolne."],
   ["Write an email to my boss about a holiday", "other"],
 ];
+evalUsage();
 const resolved = resolveModel(process.env.TRANSLATE_MODEL?.trim() || "claude-code:haiku", "TRANSLATE_MODEL", process.env);
 if (!resolved.ok) throw new Error(resolved.reason.en);
 const { model, spec } = resolved;
@@ -37,3 +39,4 @@ await Promise.all(Array.from({ length: 4 }, async () => {
   }
 }));
 console.log(`${spec}: ${right}/${total}`);
+await endUsage();

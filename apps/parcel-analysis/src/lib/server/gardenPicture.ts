@@ -1,6 +1,7 @@
 import { generateImage } from "ai";
 import { ModelFailure, ModelUnavailable, resolveImageModel, takesSeveralPictures } from "agent-models";
 import { say, spoken } from "language";
+import { trackedImage } from "model-usage";
 import { allowance } from "../garden/allowance";
 import { pictureText } from "../garden/picture";
 import type { Moment } from "../garden/growth";
@@ -18,7 +19,7 @@ const limit = () => Number(process.env.IMAGE_DAILY_LIMIT) || 10;
 
 const holder = globalThis as { gardenPictures?: ReturnType<typeof allowance> };
 const pictures = () => (holder.gardenPictures ??= allowance(limit));
-const model = () => resolveImageModel(spec(), { env: process.env, language: spoken() });
+const model = () => trackedImage(resolveImageModel(spec(), { env: process.env, language: spoken() }), { app: "parcel", model: spec(), purpose: "picture" });
 
 export class PictureLimit extends ModelFailure {}
 

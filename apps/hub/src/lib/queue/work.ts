@@ -2,10 +2,10 @@ import { generateId, type UIMessageChunk } from "ai";
 import { DelayedError, UnrecoverableError, Worker } from "bullmq";
 import { say } from "language";
 import { inLanguage } from "language/server";
+import { asUsage } from "model-usage";
 import { actingFor } from "../access";
-import type { Matter, ModelUsage, RunRecord } from "../contract";
+import type { Matter, RunRecord } from "../contract";
 import type { ModelCall } from "../model/resolve";
-import { addUsage } from "../model/usage";
 import { route } from "../router";
 import type { HubStore } from "../store/db";
 import { untilQuestion } from "../stream/thread";
@@ -50,10 +50,10 @@ export async function startWorker(store: HubStore, { concurrency = 2, desk = 2, 
   /** Finds out whose the message is. Other matters of the same message become tasks of their own. */
   async function assign(run: RunRecord, signal: AbortSignal): Promise<RunRecord> {
     await log.append(run.id, status(say("Wybieram agenta.", "Choosing an agent.")));
-    let usage: ModelUsage[] = [];
-    const [first, ...others] = await choose(untilQuestion((await store.messages(run.conversationId)) ?? [], run.messageId!), run.context ?? {}, signal, undefined, (spent) => { usage = addUsage(usage, spent); });
+    const talk = await store.conversation(run.conversationId);
+    const [first, ...others] = await asUsage({ run: run.id, person: talk?.owner ?? undefined, source: "web" }, () => choose(untilQuestion(talk?.messages ?? [], run.messageId!), run.context ?? {}, signal));
     signal.throwIfAborted();
-    const mine: RunRecord = { ...run, status: "running", ...taken(first!), ...(usage.length && { usage }) };
+    const mine: RunRecord = { ...run, status: "running", ...taken(first!) };
     await store.saveRun(mine);
     const saved = await store.message(run.conversationId, run.messageId!);
     if (saved) await store.saveMessage(run.conversationId, { ...saved, metadata: { agentId: mine.agentId, runId: run.id, ...(first!.text && { asked: first!.text }) } });

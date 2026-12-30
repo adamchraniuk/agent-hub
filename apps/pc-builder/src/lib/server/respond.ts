@@ -1,6 +1,7 @@
 import { AccessRefused, type Identity, type Needed } from "auth-client";
 import { languageOf, say } from "language";
 import { inLanguage } from "language/server";
+import { asUsage, fromRequest } from "model-usage";
 import { z } from "zod";
 import { NothingFits } from "../agent/build";
 import { ModelFailure, ModelUnavailable, ProviderFailure } from "../agent/model";
@@ -54,7 +55,8 @@ const KNOWN: [new (...args: never[]) => Error, number][] = [[BadRequest, 400], [
 /** Answers in the language that the person chose. Only messages written in this app reach the browser. The log gets the kind of error, never what the user wrote. */
 export const respond = (request: Pick<Request, "headers">, needed: Needed, work: (who: Identity) => Promise<object>): Promise<Response> => inLanguage(languageOf(request.headers), async () => {
   try {
-    return Response.json(await work(await auth().require(request.headers, needed)), { headers: { "Cache-Control": "no-store" } });
+    const who = await auth().require(request.headers, needed);
+    return Response.json(await asUsage(fromRequest(who, request.headers), () => work(who)), { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     if (error instanceof AccessRefused) return Response.json({ error: error.message }, { status: error.status, headers: { "Cache-Control": "no-store" } });
     const known = KNOWN.find(([type]) => error instanceof type);

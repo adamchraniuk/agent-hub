@@ -4,6 +4,7 @@ import { PlaceRefused } from "agent-models/places";
 import { createUIMessageStream, generateId, type InferUIMessageChunk, type UIMessage } from "ai";
 import { type Language, localeOf, say } from "language";
 import { inLanguage } from "language/server";
+import { asUsage } from "model-usage";
 import { formatsIn } from "../../../shared/formats.ts";
 import type { CompanyMessage, InvoicesCard, Made, MadeKind, MonthReport } from "../../../shared/types.ts";
 import { places } from "../core/places.ts";
@@ -36,16 +37,15 @@ interface Step {
   ms: number | null;
   tone?: "error" | "denied";
 }
-interface Usage { model: string; input: number; output: number }
-export type ChatMessage = UIMessage<never, { status: { text: string }; step: Step; invoices: InvoicesCard; monthReport: MonthReport; companyMessage: CompanyMessage; artifact: Omit<Made, "content">; usage: Usage }>;
+export type ChatMessage = UIMessage<never, { status: { text: string }; step: Step; invoices: InvoicesCard; monthReport: MonthReport; companyMessage: CompanyMessage; artifact: Omit<Made, "content"> }>;
 
-/** How an answer reaches the person, and how the tokens of a model are counted. */
+/** How an answer reaches the person, and how a model is asked. */
 interface Telling {
   status: (words: string) => void;
   step: (title: string, detail: string, path: string[], started?: number, tone?: Step["tone"]) => void;
   keep: (made: Made) => void;
   tell: (words: string) => void;
-  asking: <T>(work: Promise<{ value: T; usage: Pick<Usage, "input" | "output"> }>) => Promise<T>;
+  asking: <T>(purpose: string, ask: () => Promise<{ value: T }>) => Promise<T>;
 }
 
 const EVERYTHING: Question = { ...NO_FILTERS, wants: "findings" };
@@ -107,21 +107,7 @@ export class AgentService {
           writer.write({ type: "text-delta", id, delta: words });
           writer.write({ type: "text-end", id });
         };
-        const used = { input: 0, output: 0 };
-        const spend = (usage: typeof used) => {
-          used.input += usage.input;
-          used.output += usage.output;
-        };
-        const asking = async <T>(work: Promise<{ value: T; usage: typeof used }>): Promise<T> => {
-          try {
-            const { value, usage } = await work;
-            spend(usage);
-            return value;
-          } catch (error) {
-            if (error instanceof ModelFailure) spend(error.usage);
-            throw error;
-          }
-        };
+        const asking = async <T>(purpose: string, ask: () => Promise<{ value: T }>): Promise<T> => (await asUsage({ purpose }, ask)).value;
 
         status(say("Czytam faktury Twojego biura.", "Reading the invoices of your office."));
         const alive = setInterval(() => status(doing), SIGN_OF_LIFE_MS);
@@ -129,7 +115,8 @@ export class AgentService {
           let started = performance.now();
           const books = await this.books(owner);
           step(say("Dane biura", "Data of the office"), `${say("Faktury", "Invoices")}: ${books.invoices.length}, ${say("uwagi", "findings")}: ${books.findings.length}.`, ["hub", "guard", "chat", "books", "store"], started);
-          if (!this.model) {
+          const { model } = this;
+          if (!model) {
             show((await ANSWERS.findings(EVERYTHING, books)).card!(), EVERYTHING);
             throw new NoModel(noModel());
           }
@@ -137,7 +124,7 @@ export class AgentService {
           status(say("Sprawdzam, o co pytasz.", "Checking what you ask about."));
           started = performance.now();
           const { data: previous = null } = question.nullable().safeParse(last?.asked ? { ...NO_FILTERS, ...last.asked } : null);
-          const asked = this.known(await asking(readQuestion(this.model, text, { today: polishDay(this.clock()), companies: books.office.companies, months: books.office.months, invoices: books.invoices, previous }, signal)), books);
+          const asked = this.known(await asking("question", () => readQuestion(model, text, { today: polishDay(this.clock()), companies: books.office.companies, months: books.office.months, invoices: books.invoices, previous }, signal)), books);
           step(say("Model rozumie pytanie", "The model understands the question"), `${asked.wants}${[asked.company, asked.month, asked.by].filter(Boolean).map((one) => ` · ${one}`).join("")}`, ["chat", "readQuestion", "model"], started);
 
           started = performance.now();
@@ -156,7 +143,7 @@ export class AgentService {
           started = performance.now();
           let words: string;
           try {
-            words = (await asking(writeAnswer(this.model, text, facts, language, skills, signal))).answer.trim();
+            words = (await asking("answer", () => writeAnswer(model, text, facts, language, skills, signal))).answer.trim();
           } catch (error) {
             if (signal.aborted || !(error instanceof ModelFailure || error instanceof ProviderFailure)) throw error;
             step(say("Model nie ułożył odpowiedzi", "The model wrote no answer"), say("Pokazuję odpowiedź z programu.", "The answer of the program is shown."), ["chat", "writeAnswer", "model"], started, "error");
@@ -172,7 +159,6 @@ export class AgentService {
           tell(facts);
         } finally {
           clearInterval(alive);
-          if (used.input || used.output) writer.write({ type: "data-usage", data: { model: this.settings.model ?? "", ...used }, transient: true });
         }
       }),
     });
@@ -186,7 +172,7 @@ export class AgentService {
     const started = performance.now();
     let letter: Letter = plain;
     try {
-      const raw = await asking(inLanguage(language, () => writeLetter(this.model!, { message: text, matters: given, earlier }, language, skills, signal)));
+      const raw = await asking("letter", () => inLanguage(language, () => writeLetter(this.model!, { message: text, matters: given, earlier }, language, skills, signal)));
       const written = inLanguage(language, () => tidy(raw));
       step(say("Model pisze szkic", "The model writes the draft"), earlier ? say("Dostał sprawy, które znalazł program, i tekst wcześniejszej wersji.", "It got the matters that the program found and the words of the earlier version.") : say("Dostał tylko sprawy, które znalazł program.", "It got only the matters that the program found."), ["chat", "writeAnswer", "model"], started);
       if (inLanguage(language, () => refusalOf(written, own, matters, earlier)) === null) {

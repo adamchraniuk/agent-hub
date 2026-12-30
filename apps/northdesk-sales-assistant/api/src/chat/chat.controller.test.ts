@@ -2,8 +2,10 @@ import { describe, expect, spyOn, test } from "bun:test";
 import { convertArrayToReadableStream, MockLanguageModelV4 } from "ai/test";
 import type { Conversation } from "../../../shared/types.ts";
 import type { Identity } from "auth-client";
+import { tracked } from "model-usage";
 import { createDeps } from "../agent/fixtures.ts";
-import { scriptedModel, says } from "../scenarios/scriptedModel.ts";
+import { savedCalls } from "../testing/savedCalls.ts";
+import { callsTool, scriptedModel, says } from "../scenarios/scriptedModel.ts";
 import { AUTH, CHAT_MODEL } from "../core/tokens.ts";
 import { stored } from "../core/stored.ts";
 import { openQualityStore } from "../quality/databaseStore.ts";
@@ -113,7 +115,7 @@ test("the answer ends only once the chat is recorded, and a recording that fails
 test("the log of a tool call keeps what was looked up and nothing that says who asked or where they are", () => {
   const log = spyOn(console, "log").mockImplementation(() => {});
   const { onToolCall } = logAndSave(stored(createMemoryQualityStore()));
-  const secret = { recipient: "Anna Zielny", street: "ul. Lipowa 12/3", postalCode: "15-001", city: "Białystok", phone: "600100200" };
+  const secret = { recipient: "Anna Zielny", street: "ul. Lipowa 12/3", postalCode: "70-001", city: "Szczecin", phone: "600100200" };
   const input = {
     customerId: "CUS-0001",
     newCustomer: { company: "Lipowa Studio", taxId: "5261040828", city: "Kraków", contactName: "Jan Nowak" },
@@ -175,4 +177,19 @@ describe.each([
     expect(saved.filter(Boolean)).toHaveLength(1);
     expect(await store.getConversation("CH-1")).toEqual(saved.find(Boolean)!);
   });
+});
+
+test("each step of an answer is saved for the person, and for a task only when the hub asks", async () => {
+  await using saved = await savedCalls();
+  const lookup = () => callsTool("noLookup", { reason: "already_looked_up" });
+  const model = tracked(scriptedModel([lookup(), says("Dzień dobry."), lookup(), says("Dzień dobry.")]), { app: "northdesk", model: "anthropic:x" });
+  for (const viaHub of [true, false]) {
+    const who: Identity = { id: "ola", role: "user", name: "Ola", guests: [], viaHub };
+    const { request } = await openApp(new Map<symbol, unknown>([[CHAT_MODEL, scripted(model)], [AUTH, { origin: "", identify: async () => who }]]));
+    await (await request("POST", "chat", question(), null, { "x-hub-run": "r1" })).text();
+  }
+  const row = { app: "northdesk", purpose: "answer", person: "ola", outcome: "ok" };
+  const web = { ...row, run_id: "r1", source: "web" };
+  const page = { ...row, run_id: null, source: "page" };
+  expect(await saved("app, purpose, person, outcome, run_id, source", 4)).toEqual([web, web, page, page]);
 });

@@ -1,12 +1,16 @@
+import { modelCall } from "agent-models";
+import { MockLanguageModelV4 } from "ai/test";
 import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
 import { Queue } from "bullmq";
 import type { Database } from "database";
 import { Redis } from "ioredis";
+import { openUsageDatabase, tracked, usageOfRun, useUsageDatabase } from "model-usage";
 import { testDatabase } from "database/testing";
 import { startTestAuth, type TestAuth } from "auth-client/testing";
 import { startFakeAgents } from "../../testing/fakeAgents";
 import { startRedis } from "../../testing/redis";
 import type { HubMessage, TaskView } from "../contract";
+import { valueOf } from "../model/resolve";
 import { route } from "../router";
 import { HubStore, openHubDatabase } from "../store/db";
 import { ALIVE, connect, QUEUE } from "./redis";
@@ -16,6 +20,7 @@ import { startWorker } from "./work";
 const agents = startFakeAgents();
 let DATABASE_URL: string;
 let db: Database;
+let usage: Database;
 let login: TestAuth;
 let redis: Awaited<ReturnType<typeof startRedis>>;
 let store: HubStore;
@@ -31,6 +36,8 @@ beforeAll(async () => {
   Object.assign(process.env, agents.urls, { AUTH_URL: login.url, AUTH_SERVICE_KEY: "test-key", ROUTER_MODEL: "rules", REDIS_URL: redis.url });
   DATABASE_URL = await testDatabase();
   db = openHubDatabase(DATABASE_URL);
+  usage = openUsageDatabase(DATABASE_URL);
+  useUsageDatabase(usage);
   store = new HubStore(db);
   tasks = new Tasks(store);
 });
@@ -48,6 +55,7 @@ afterAll(async () => {
   await login.stop();
   await redis.stop();
   await db.close();
+  await usage.close();
 });
 
 const work = async (...args: Parameters<typeof startWorker> extends [unknown, ...infer R] ? R : never) => { const w = await startWorker(store, ...args); open.push(w); return w; };
@@ -446,13 +454,37 @@ test("a worker that cannot reach the database gives its place back at once", asy
   await work();
 });
 
-test("the tokens of the choice of an agent are saved, and a task over its limit frees the place in the queue", async () => {
-  await work({ concurrency: 1, limitMs: 400, choose: (messages, context, signal, _, used) => { used?.({ model: "chooser", input: 40, output: 4 }); return route(messages, context, signal, null); } });
+test("a task over its limit frees the place in the queue", async () => {
+  await work({ concurrency: 1, limitMs: 400 });
   const [slow, next] = [fresh(), fresh()];
   const first = await ask(slow, "Potrzebuję papieru, wolno");
   await until(() => agents.stats().bodies.length);
   const second = await ask(next, "Potrzebuję papieru");
   await ends(first, "error");
   await ends(second, "ok");
-  expect((await store.run(first))!.usage).toEqual([{ model: "chooser", input: 40, output: 4 }]);
+});
+
+const answering = (purpose: string, answer: object | null) => valueOf(modelCall(tracked(new MockLanguageModelV4({
+  modelId: "claude-haiku-5-5",
+  doGenerate: ({ abortSignal }) => answer
+    ? Promise.resolve({ content: [{ type: "text", text: JSON.stringify(answer) }], finishReason: { unified: "stop", raw: "stop" }, usage: { inputTokens: { total: 40, noCache: 40, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 4, text: 4, reasoning: undefined } }, warnings: [] })
+    : new Promise((_, refuse) => abortSignal!.addEventListener("abort", () => refuse(abortSignal!.reason))),
+}), { app: "hub", model: "anthropic:claude-haiku-5-5", purpose })));
+const calls = (run: string) => usage.all<object>("SELECT purpose, outcome, output, person, source FROM calls WHERE run_id = $1 ORDER BY at", [run]);
+
+test("the model calls of a task are saved with it, also after Stop, and stay when the conversation is deleted", async () => {
+  const toHub = answering("router", { matters: [{ target: "hub", reason: "x", text: "Opowiedz coś ciekawego" }], question: null });
+  await work({ choose: (messages, context, signal) => route(messages, context, signal, toHub), hubCall: answering("answer", null) });
+  const id = fresh();
+  const run = await ask(id, "Opowiedz coś ciekawego");
+  await until(async () => (await calls(run)).length === 1 && (await store.run(run))?.agentId === "hub");
+  await until(async () => (await store.run(run))?.status === "running");
+  await Bun.sleep(100);
+  await tasks.stop(run);
+  await ends(run, "aborted");
+  await until(async () => (await calls(run)).length === 2);
+  await store.deleteConversation(id);
+  expect(await store.run(run)).toBeNull();
+  expect(await calls(run)).toEqual([{ purpose: "router", outcome: "ok", output: 4, person: "ola", source: "web" }, { purpose: "answer", outcome: "aborted", output: 0, person: "ola", source: "web" }]);
+  expect(await usageOfRun(run)).toMatchObject([{ app: "hub", calls: 2, cutOff: 1, output: 4 }]);
 });
