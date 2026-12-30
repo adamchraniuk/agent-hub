@@ -13,8 +13,8 @@ export function pictureText(elements: LayoutElement[], { month, hour, years }: M
   const things = [...new Set(elements.flatMap((e) => (e.kind === "furniture" ? [e.item && e.item !== "other" ? e.item.replace("-", " ") : "garden furniture"] : THINGS[e.kind] ? [THINGS[e.kind]!] : [])))];
   const trees = new Set(elements.filter((e) => e.kind === "tree").flatMap((e) => (e.plants ?? []).map((p) => p.name)));
   const plants = plantList(elements).slice(0, 25).map((p) => {
-    const species = speciesOf(p.name);
-    const look = lookOf(p.name, month, formOf(p, trees.has(p.name)));
+    const species = speciesOf(p);
+    const look = lookOf(p, month, formOf(p, trees.has(p.name)));
     const state = look.gone ? "died back for the winter" : look.blooming ? "in flower" : look.bare ? "without leaves" : "in leaf";
     return `- ${species ? `${species.latin} (${species.name.en})` : p.name.replace(/[\r\n<>]/g, " ")}, grown height ${p.height} m, ${species ? state : "as usual for the month"}`;
   });

@@ -76,14 +76,14 @@ export function solidsOf(card: ParcelCard, elements: LayoutElement[], { month, y
     else if (e.kind === "shed") solids.push({ id: e.id, ring: shapeOf(e), from: 0, to: roofHeight(e), thin: false });
     else if (e.kind === "tree") {
       const to = plantedHeight(e, years) || e.width;
-      solids.push({ id: e.id, ring: shapeOf(treeAt(e, years)), from: to * 0.3, to, thin: lookOf(e.plants?.[0]?.name ?? "", month, "tree").bare });
-    } else if (e.kind === "hedge" && plantedHeight(e, years) > LOW) solids.push({ id: e.id, ring: shapeOf(e), from: 0, to: plantedHeight(e, years), thin: lookOf(e.plants?.[0]?.name ?? "", month, "shrub").bare });
+      solids.push({ id: e.id, ring: shapeOf(treeAt(e, years)), from: to * 0.3, to, thin: lookOf(e.plants?.[0] ?? "", month, "tree").bare });
+    } else if (e.kind === "hedge" && plantedHeight(e, years) > LOW) solids.push({ id: e.id, ring: shapeOf(e), from: 0, to: plantedHeight(e, years), thin: lookOf(e.plants?.[0] ?? "", month, "shrub").bare });
     else if (e.kind === "bed")
       for (const p of plantsOf(e)) {
         const plant = e.plants![p.plant]!;
         const form = formOf(plant);
         const part = e.existing ? 1 : grownPart(form, years);
-        const look = lookOf(plant.name, month, form);
+        const look = lookOf(plant, month, form);
         if (plant.height * part > LOW && !look.gone) solids.push({ id: e.id, ring: circle(p.at, p.radius * part), from: 0, to: plant.height * part, thin: look.bare });
       }
   }

@@ -26,7 +26,7 @@ export function wrongLight(card: ParcelCard, elements: LayoutElement[], years = 
     const others = solids.filter((s) => s.id !== e.id);
     const placed = plantsOf(e);
     return (e.plants ?? []).flatMap((p, i): WrongLight[] => {
-      const species = speciesOf(p.name);
+      const species = speciesOf(p);
       const own = placed.filter((q) => q.plant === i).map((q): Point => q.at);
       if (!species || !own.length) return [];
       const some = own.filter((_, k) => k % Math.ceil(own.length / SAMPLES) === 0);

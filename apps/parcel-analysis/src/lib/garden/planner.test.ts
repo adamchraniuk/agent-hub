@@ -12,16 +12,20 @@ import type { LayoutElement, ParcelCard, ParcelSources } from "../types";
 import { knownSpecies, showSpecies, speciesById, speciesOf } from "./catalogue";
 import { formOf, GROWN, grownPart, lookOf } from "./growth";
 import { wrongLight } from "./light";
+import { isApproximate } from "./looks/approximatePlants";
 import { pictureText } from "./picture";
 import { changeCount, insideOf, plantAt } from "./planting";
 import { plantsOf } from "./plants";
 import { lightFor, shadowOf, type Solid, solidsOf, sunAt, sunHours, sunOn } from "./sun";
 
-beforeAll(async () => showSpecies(await (await emptyStore()).species.all()));
+beforeAll(async () => {
+  showSpecies(await (await emptyStore()).species.all());
+  garden = toGarden(gardenAnswer.parse(gardenFile), card, { name: "A", priority: "" } as never).layout.elements;
+});
 afterAll(() => showSpecies(null));
 
 const card = buildCard(parcelFile as unknown as ParcelSources, true);
-const garden = toGarden(gardenAnswer.parse(gardenFile), card, { name: "A", priority: "" } as never).elements;
+let garden: LayoutElement[];
 const total = (e: LayoutElement) => (e.plants ?? []).reduce((n, p) => n + p.count, 0);
 const square = (x: number, y: number, r: number): Point[] => [[x - r, y - r], [x + r, y - r], [x + r, y + r], [x - r, y + r]];
 
@@ -69,6 +73,9 @@ describe("plants", () => {
     expect(speciesOf("Hortensja bukietowa 'Limelight'")?.id).toBe("panicle-hydrangea");
     expect(speciesOf("Pineapple sage")?.id).toBe("sage");
     expect(speciesOf("Róże okrywowe")?.id).toBe("rose");
+    expect(speciesOf({ species: "sage", name: "Nazwa zmieniona przez administratora" })?.id).toBe("sage");
+    expect([isApproximate({ species: "rose", name: "Nazwa zmieniona" }), isApproximate("Nazwa zmieniona")]).toEqual([false, true]);
+    expect(speciesOf({ species: "gone", name: "Róża okrywowa" })?.id).toBe("rose");
   });
 
   test("they grow to their full size and never shrink", () => {
@@ -106,8 +113,12 @@ describe("plants", () => {
 });
 
 describe("planting", () => {
-  const bed = garden.find((e) => e.kind === "bed")!;
-  const empty = { ...bed, plants: [{ name: "Funkia Siebolda", count: 1, spread: 0.8, height: 0.6 }] };
+  let bed: LayoutElement;
+  let empty: LayoutElement;
+  beforeAll(() => {
+    bed = garden.find((e) => e.kind === "bed")!;
+    empty = { ...bed, plants: [{ name: "Funkia Siebolda", count: 1, spread: 0.8, height: 0.6 }] };
+  });
   const lawn = (elements: LayoutElement[]): Point => {
     for (let x = -30; x < 30; x++) for (let y = -30; y < 30; y++) {
       const r = plantAt(card, elements, speciesById("sage")!, [x, y]);
@@ -148,6 +159,7 @@ describe("planting", () => {
       const r = plantAt(card, garden, s, at);
       if ("problem" in r) throw new Error(r.problem);
       const added = r.elements.at(-1)!;
+      expect(added.plants).toMatchObject([{ species: s.id, spread: s.spread, height: s.height }]);
       expect(garden.some((e) => e.id === added.id)).toBe(false);
       expect(elementsSchema.safeParse(r.elements).success).toBe(true);
       if (s.form !== "tree") expect(plantsOf(added)).toHaveLength(r.count);
