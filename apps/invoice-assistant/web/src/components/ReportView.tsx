@@ -35,15 +35,16 @@ export function ReportView({ path, version, quiet, host, children }: Props) {
   const sideName = (direction: Direction) => (direction === "sales" ? say("Sprzedaż", "Sales") : say("Koszty", "Costs"));
   const report = body?.content;
   const kept = host?.kept && host.kept.kind === body?.kind && host.kept.key === body?.key ? host.kept : null;
+  const isKept = !!kept?.version;
 
   const saving = host && body && (
     kept?.same ? <p className="note calm" role="status">{say(`Zapisany w Artefaktach, wersja ${kept.version}. Dane się od tego czasu nie zmieniły.`, `Saved in Artifacts, version ${kept.version}. The data has not changed since then.`)}</p>
     : (
-      <div className={kept ? "issue" : "note calm"} role="status">
-        <p>{kept
-          ? <><b>{say(`Dane są już inne niż w zapisanym raporcie (wersja ${kept.version}).`, `The data is different now than in the saved report (version ${kept.version}).`)}</b> {say("Zapisana wersja się nie zmieni. Możesz dodać nową.", "The saved version will not change. You can add a new one.")}</>
-          : say("Ten raport nie jest zapisany. Zapisany zostaje w Artefaktach taki, jaki jest teraz.", "This report is not saved. Once saved, it stays in Artifacts as it is now.")}</p>
-        <div className="row"><button type="button" className="main" disabled={waiting} onClick={() => host.keep(body)}>{kept ? say("Zapisz nową wersję", "Save a new version") : say("Zapisz w Artefaktach", "Save in Artifacts")}</button></div>
+      <div className={isKept ? "issue" : "note calm"} role="status">
+        <p>{isKept
+          ? <><b>{say(`Dane są już inne niż w zapisanym raporcie (wersja ${kept!.version}).`, `The data is different now than in the saved report (version ${kept!.version}).`)}</b> {say("Zapisana wersja się nie zmieni. Możesz dodać nową.", "The saved version will not change. You can add a new one.")}</>
+          : <>{kept && <b>{say("Ten raport nie jest zapisany.", "This report is not saved.")} </b>}{say("Zapisany zostaje w Artefaktach taki, jaki jest teraz.", "Once saved, it stays in Artifacts as it is now.")}</>}</p>
+        <div className="row"><button type="button" className="main" disabled={waiting} onClick={() => host.keep(body)}>{isKept ? say("Zapisz nową wersję", "Save a new version") : say("Zapisz w Artefaktach", "Save in Artifacts")}</button></div>
       </div>
     )
   );

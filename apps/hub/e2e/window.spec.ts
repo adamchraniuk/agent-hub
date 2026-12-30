@@ -213,3 +213,88 @@ test("each mode comes from the cookie with the first drawing, and the system dec
     expect(await paper()).toBe("rgb(19, 26, 23)");
   }
 });
+
+/** Answers the next question of the page, and says what it was. */
+const answer = (page: Page, yes: boolean) => new Promise<string>((done) => page.once("dialog", (dialog) => { done(`${dialog.type()} ${dialog.message()}`); void (yes ? dialog.accept() : dialog.dismiss()); }));
+
+test("text that is not saved in the window: the hub asks before each way that would lose it, and closing the window loses nothing", async ({ page }) => {
+  const asked: string[] = [];
+  page.on("dialog", (dialog) => asked.push(dialog.message()));
+  const first = page.url();
+  await page.getByRole("button", { name: "Nowa rozmowa" }).click();
+  await say(page, "Pokaż działkę 326201_1.4119.16/9");
+  await expect(open(page)).toBeVisible();
+  const own = page.url();
+  await page.goto(first);
+  await page.goto(own);
+  await open(page).click();
+  const note = editor(page).getByLabel("Notatka");
+  await note.fill("niezapisane");
+  await page.keyboard.press("Escape");
+  await expect(shown(page)).toBeHidden();
+  expect(asked).toEqual([]);
+
+  const ways = [
+    () => page.getByRole("button", { name: "Nowa rozmowa" }).click(),
+    () => page.getByRole("complementary", { name: "Rozmowy" }).getByRole("listitem").nth(1).getByRole("button").first().click(),
+    () => page.getByRole("complementary", { name: "Rozmowy" }).getByRole("button", { name: /^Usuń rozmowę/ }).first().click(),
+    () => page.getByRole("link", { name: "Artefakty" }).click(),
+  ];
+  for (const way of ways) {
+    const said = answer(page, false);
+    await way();
+    expect(await said).toBe("confirm W oknie jest niezapisany tekst. Porzucić go?");
+    await expect(page).toHaveURL(own);
+  }
+  await open(page).click();
+  await expect(note).toHaveValue("niezapisane");
+  await page.keyboard.press("Escape");
+  await expect(shown(page)).toBeHidden();
+
+  const closing = answer(page, false);
+  await page.evaluate(() => { setTimeout(() => location.reload()); });
+  expect(await closing).toMatch(/^beforeunload/);
+  await expect(page).toHaveURL(own);
+
+  const count = asked.length;
+  await open(page).click();
+  await note.fill("");
+  await page.keyboard.press("Escape");
+  await page.getByRole("link", { name: "Artefakty" }).click();
+  await expect(page).toHaveURL("/artifacts");
+  expect(asked).toHaveLength(count);
+});
+
+test("a person who drops the text goes on, also to another artifact, and Back asks too", async ({ page }) => {
+  await page.getByRole("link", { name: "Artefakty" }).click();
+  await expect(page).toHaveURL("/artifacts");
+  await page.getByRole("link", { name: "Czat" }).click();
+  await say(page, "Czego brakuje w fakturach Kwarcowej Piekarni w zeszłym miesiącu?");
+  await page.getByRole("button", { name: "Otwórz faktury" }).click();
+  const screen = page.frameLocator("iframe");
+  await screen.getByLabel("Notatka").fill("powód");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Okno faktur" })).toBeHidden();
+  await say(page, "Pokaż działkę 326201_1.4119.16/9");
+  await expect(open(page)).toBeVisible();
+  const kept = answer(page, false);
+  await open(page).click();
+  expect(await kept).toContain("niezapisany tekst");
+  await expect(shown(page)).toHaveCount(0);
+  await page.getByRole("button", { name: "Otwórz faktury" }).click();
+  await expect(screen.getByLabel("Notatka")).toHaveValue("powód");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Okno faktur" })).toBeHidden();
+
+  const here = page.url();
+  const back = answer(page, false);
+  await page.evaluate(() => history.go(-1));
+  expect(await back).toContain("niezapisany tekst");
+  await expect(page).toHaveURL(here);
+
+  const dropped = answer(page, true);
+  await open(page).click();
+  await dropped;
+  await expect(shown(page)).toBeVisible();
+  await expect(editor(page).getByRole("heading")).toHaveText("Edytor 326201_1.4119.16/9");
+});

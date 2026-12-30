@@ -2,7 +2,7 @@ import { generateId } from "ai";
 import { type Database, json, type Queries } from "database";
 import { say } from "language";
 import { z } from "zod";
-import { type AgentId, type ArtifactKind, type ArtifactRow, type ArtifactSaved, type ArtifactVersion, type ArtifactView, linkTo } from "../contract";
+import { type AgentId, type ArtifactCompared, type ArtifactKind, type ArtifactRow, type ArtifactSaved, type ArtifactVersion, type ArtifactView, linkTo } from "../contract";
 import { NotFound } from "../respond";
 
 const MAX_NAME = 200;
@@ -71,6 +71,13 @@ export class ArtifactStore {
 
   async remove(id: string, owner: string): Promise<void> {
     if (!(await this.db.run("DELETE FROM artifacts WHERE id = $1 AND owner = $2", [id, owner]))) throw noArtifact();
+  }
+
+  /** By the content, in the same way as `save` finds that nothing has changed. */
+  async compare({ owner, agentId, kind, key, content }: Made): Promise<ArtifactCompared> {
+    const found = await this.db.one<ArtifactCompared>(`SELECT a.version, COALESCE(v.content::jsonb = $5::jsonb, false) AS same FROM artifacts a JOIN artifact_versions v ON v.artifact_id = a.id AND v.version = a.version
+      WHERE a.owner = $1 AND a.agent_id = $2 AND a.kind = $3 AND a.key = $4`, [owner, agentId, kind, key, json(content)]);
+    return found ?? { version: null, same: false };
   }
 
   /** Adds a version when the content is not the same as in the last one. `within` is the transaction of the caller. */

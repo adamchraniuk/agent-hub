@@ -15,6 +15,7 @@ const ROUTES: Record<string, "guest" | "user" | "admin" | "owner" | "owner or ad
   "POST chat": "guest",
   "GET artifacts": "guest",
   "POST artifacts": "guest",
+  "POST artifacts/compare": "guest",
   "GET artifacts/[id]": "owner",
   "PATCH artifacts/[id]": "owner",
   "DELETE artifacts/[id]": "owner",

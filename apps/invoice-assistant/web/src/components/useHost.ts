@@ -4,9 +4,9 @@ import { applyMode, isUnsaved, watchUnsaved } from "ui/browser";
 import type { Made, View } from "../../../shared/types";
 
 type Result = Pick<Made, "kind" | "key">;
-/** The last version of a result in the hub. `same`: the result of now would add no new one. */
+/** The last version of a result in the hub, null when it keeps none. `same`: the result of now would add no new one. */
 export interface Kept extends Result {
-  version: number;
+  version: number | null;
   same: boolean;
 }
 export interface Host {
@@ -16,8 +16,8 @@ export interface Host {
   compare: (made: Result) => void;
   /** Sends a question to the agent, as the person would write it. */
   ask: (text: string) => void;
-  /** Undefined until the hub answers, and null when it keeps no such result. */
-  kept: Kept | null | undefined;
+  /** The last answer, which may be about another result. */
+  kept: Kept | undefined;
 }
 interface Asks {
   /** The agent has answered, so the data may be new. */

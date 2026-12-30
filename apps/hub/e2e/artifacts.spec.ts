@@ -129,9 +129,14 @@ test("a month report: in the chat, saved in the panel without and with a change,
   const keep = page.frameLocator("iframe").getByRole("button", { name: "Zapisz w Artefaktach" });
   await keep.click();
   await expect(panel.getByText(/^Nic się nie zmieniło, więc nie ma nowej wersji:/)).toContainText("v1");
+  const compared = page.frameLocator("iframe").locator("#kept");
+  await expect(compared).toHaveText(/ 1 bez zmian$/);
   await page.request.post(`${AGENTS}/invoices/reject`);
+  await page.frameLocator("iframe").getByRole("button", { name: "Porównaj" }).click();
+  await expect(compared).toHaveText(/ 1 inne dane$/);
   await keep.click();
   await expect(panel.getByText(/^Zapisane w Artefaktach:/)).toContainText("v2");
+  await expect(compared).toHaveText(/ 2 bez zmian$/);
   await panel.getByRole("link", { name: /raport za/ }).click();
 
   await expect(page.getByRole("region", { name: "Wersja 2" })).toContainText("7719,70");
@@ -148,6 +153,18 @@ test("a month report: in the chat, saved in the panel without and with a change,
   await expect(page.getByRole("region", { name: /^Kwarcowa Piekarnia/ })).toBeVisible();
   const { bodies } = await (await page.request.get(`${AGENTS}/stats`)).json();
   expect(bodies.at(-1).body).toMatchObject({ last: { company: "Kwarcowa Piekarnia", month: "2026-11" }, artifact: expect.stringMatching(/2026-11$/) });
+});
+
+test("a question from a button on the screen of invoices goes to its agent, and the window follows the answer", async ({ page }) => {
+  await page.request.get(`${AGENTS}/reset`);
+  await page.goto("/");
+  await say(page, "Przygotuj raport miesiąca Kwarcowej Piekarni");
+  await page.getByRole("button", { name: OPEN }).click();
+  await page.frameLocator("iframe").getByRole("button", { name: "Napisz do firmy" }).click();
+  await expect(page.getByRole("article")).toHaveCount(4);
+  await expect(page.getByRole("dialog", { name: "Okno faktur" })).toBeVisible();
+  const { bodies } = await (await page.request.get(`${AGENTS}/stats`)).json();
+  expect(bodies.at(-1).body).toMatchObject({ text: "A koszty według kategorii?" });
 });
 
 test("a message to a company: the draft in the chat, an edit and the sending in the panel, one after another, are versions of one artifact", async ({ page }) => {

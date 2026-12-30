@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { isMode } from "ui";
-import { applyMode } from "ui/browser";
+import { applyMode, isUnsaved, watchUnsaved } from "ui/browser";
 
 interface HostState {
   /** The agent works on this plot in the chat, so changes by hand would clash with its answer. */
@@ -32,10 +32,11 @@ export function useHost(hub: string, open: { parcel: string; variant: number } |
       if (e.key !== "Escape" || document.querySelector("dialog[open]")) return;
       setTimeout(() => { if (!e.defaultPrevented) window.parent.postMessage({ type: "escape" }, hub); });
     };
+    const unsaved = watchUnsaved(() => window.parent.postMessage({ type: "unsaved", unsaved: isUnsaved() }, hub));
     window.addEventListener("message", listen);
     window.addEventListener("keydown", escape);
     window.parent.postMessage({ type: "ready" }, hub);
-    return () => { window.removeEventListener("message", listen); window.removeEventListener("keydown", escape); };
+    return () => { unsaved(); window.removeEventListener("message", listen); window.removeEventListener("keydown", escape); };
   }, [hub]);
 
   const { parcel, variant } = open ?? {};

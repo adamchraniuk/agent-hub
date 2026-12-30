@@ -2,6 +2,7 @@ import type { Both } from "language";
 import { localeOf } from "language";
 import { useLanguage, useSay } from "language/react";
 import { type FormEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useUnsaved } from "ui/react";
 import type { Form, Light, Poisonous, Shaped } from "@/lib/garden/catalogue";
 import { checkedLook, isColour, type Setting, SHAPES, type ShapeId } from "@/lib/garden/looks/settings";
 import { draftOf, drawnFrom, FORMS, LIGHTS, MOISTURES, POISONOUS, problemsOf, REACTIONS, SOILS, type SpeciesDraft, tidied, usualSettings } from "@/lib/garden/speciesDraft";
@@ -55,12 +56,7 @@ export function SpeciesForm({ managed, studio, time, onTime, changeOf, onSaved, 
 
   useEffect(() => title.current?.focus(), []);
   useEffect(() => { if (Object.keys(problems).length) box.current?.querySelector<HTMLElement>("[data-bad] :is(input, select, textarea, button)")?.focus(); }, [problems]);
-  useEffect(() => {
-    if (!dirty) return;
-    const ask = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", ask);
-    return () => window.removeEventListener("beforeunload", ask);
-  }, [dirty]);
+  useUnsaved(dirty);
 
   const change = (next: Partial<SpeciesDraft>) => { setDraft((d) => ({ ...d, ...next })); setNote(""); };
   const care = (next: Partial<SpeciesDraft["care"]>) => { setDraft((d) => ({ ...d, care: { ...d.care, ...next } })); setNote(""); };

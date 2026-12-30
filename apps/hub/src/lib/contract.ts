@@ -158,6 +158,13 @@ export interface MapData {
   zoom: number;
 }
 
+/** A result as it is now beside its last saved version. */
+export interface ArtifactCompared {
+  /** Null when it was never saved. */
+  version: number | null;
+  same: boolean;
+}
+
 /** The cards whose data is a lasting result. The page of an Artifact draws them as the chat does. */
 export const ARTIFACT_KINDS = ["pcBuilds", "text", "parcel", "monthReport", "companyMessage"] as const satisfies (keyof HubData)[];
 export type ArtifactKind = (typeof ARTIFACT_KINDS)[number];
