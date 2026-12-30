@@ -2,6 +2,7 @@
 
 import { useSay } from "language/react";
 import { useApi } from "@/components/api";
+import { useWho } from "@/components/Who";
 import type { Say } from "language";
 import type { AgentStatus } from "@/lib/contract";
 
@@ -16,6 +17,7 @@ const stateOf = (a: Row, say: Say) => (!a.up ? ["bad", say("nie działa", "not r
 
 export default function AgentsPage() {
   const say = useSay();
+  const { may } = useWho();
   const { data, error, reload } = useApi<{ router: string; agents: Row[] }>("/api/agents");
   return (
     <main className="stack">
@@ -30,6 +32,7 @@ export default function AgentsPage() {
             {a.message && <p className="quiet">{a.message}</p>}
             <dl className="facts"><dt>{say("Projekt", "Project")}</dt><dd><code>{a.id}</code></dd><dt>{say("Adres", "Address")}</dt><dd><code>{a.url}</code></dd>{a.model && <><dt>Model</dt><dd><code>{a.model}</code></dd></>}</dl>
             {a.examples.length > 0 && <><h3>{say("Przykłady", "Examples")}</h3><ul className="plain">{a.examples.map((e) => <li key={e}>{say("„", "“")}{e}”</li>)}</ul></>}
+            {a.id === "parcel" && may("admin") && <p><a href={`${a.url.replace(/\/$/, "")}/species`}>{say("Gatunki roślin: lista, wygląd i podgląd 3D", "Plant species: list, looks and 3D preview")}</a></p>}
           </section>
         );
       })}</div>

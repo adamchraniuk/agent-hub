@@ -25,7 +25,7 @@ beforeAll(async () => {
   holder.parcelStore = projectStore(db);
 });
 beforeEach(async () => { prompts = []; await db.run("TRUNCATE projects"); });
-afterEach(async () => { await db.run("UPDATE species SET hidden = false, spread = (starter->>'spread')::float, name_pl = starter->>'name_pl'"); });
+afterEach(async () => { await db.run("UPDATE species SET hidden = false, care = starter->'care', spread = (starter->>'spread')::float, name_pl = starter->>'name_pl'"); });
 afterAll(async () => {
   agent.mockRestore();
   delete holder.parcelStore;
@@ -273,13 +273,9 @@ describe("light, ground and the needs of neighbours", () => {
     await db.run("UPDATE species SET care = NULL WHERE id = 'rose'");
     await wishes("Mam glinę");
     answers(answer([bed([{ species: "rose", count: 12 }, { species: "sage", count: 20 }])], { ground: { words: "glinę", soil: ["clay"], ph: [], moisture: [] } }), answer([bed([ROSES])], { ground: { words: "glinę", soil: ["clay"], ph: [], moisture: [] } }));
-    try {
-      await design();
-      expect(back()[0]).toContain("[ground] bed: sage");
-      expect(back()[0]).not.toContain("rose");
-    } finally {
-      await db.run("UPDATE species SET care = starter->'care' WHERE id = 'rose'");
-    }
+    await design();
+    expect(back()[0]).toContain("[ground] bed: sage");
+    expect(back()[0]).not.toContain("rose");
   });
 
   test("a garden with opposite needs that the person planted is exported", async () => {
@@ -315,6 +311,7 @@ describe("what the person asked for", () => {
 
   test("poisonous plants go back when there are pets, and what is disputed or not known is named", async () => {
     await wishes("Mam kota");
+    await db.run("UPDATE species SET care = jsonb_set(care, '{poisonous,pets}', '\"disputed\"') WHERE id = 'catmint'");
     const mixed = [{ species: "rose", count: 8 }, { species: "catmint", count: 10 }, { species: "miscanthus", count: 3 }];
     answers(answer([bed([...mixed, { species: "lavender", count: 10 }])], { safeFor: ["pets"] }), answer([bed(mixed)], { safeFor: ["pets"] }));
     const { layout, corrections } = await design();
@@ -365,4 +362,11 @@ describe("questions about care", () => {
   test("a message about a house carries no list of plants", async () => {
     expect(await ask("Jak szeroka jest działka?")).not.toContain("- lavender:");
   });
+});
+
+test("the saved demo answer of the test model needs no correction", async () => {
+  agent.mockRestore();
+  await save({ skillId: "garden" });
+  const { variants } = await post(layouts, { id: PLOT });
+  expect(variants.map((v) => v.corrections)).toEqual([0, 0]);
 });

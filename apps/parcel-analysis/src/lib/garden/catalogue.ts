@@ -25,7 +25,8 @@ export interface Care {
   /** The lowest temperature it survives, in °C. */
   hardiness: number | null;
   poisonous: { people: Poisonous; pets: Poisonous; note?: Both };
-  sources: { title: string; url: string }[];
+  /** Only on the server and on the admin's screen. */
+  sources?: { title: string; url: string }[];
 }
 
 export interface Photo {
@@ -82,15 +83,16 @@ const begins = (start: string) => (word: string) => word.startsWith(start) && wo
 
 /** A plant, or only its name. */
 export type Named = string | Pick<Plant, "name" | "species">;
-export const nameOf = (plant: Named) => (typeof plant === "string" ? plant : plant.name);
 
-/** Names from the model carry varieties, such as "Hortensja bukietowa 'Limelight'". The first entry that fits wins, so narrower names stand first. */
-export function speciesOf(plant: Named): Species | null {
-  const own = typeof plant === "string" || !plant.species ? null : speciesById(plant.species);
-  if (own) return own;
-  const words = nameOf(plant).toLowerCase().replace(/\s['‘„"].*$/u, "").split(/\s+/);
-  return knownSpecies().find((s) => s.words.some((all) => all.every((start) => words.some(begins(start))))) ?? null;
+/** Names from the model carry varieties, such as "Hortensja bukietowa 'Limelight'". */
+export function recognises(beginnings: string[][], name: string): boolean {
+  const words = name.toLowerCase().replace(/\s['‘„"].*$/u, "").split(/\s+/);
+  return beginnings.some((all) => all.every((start) => words.some(begins(start))));
 }
+
+/** The first entry that fits wins, so narrower names stand first. */
+export const speciesOf = (plant: Named): Species | null =>
+  (typeof plant === "string" || !plant.species ? null : speciesById(plant.species)) ?? knownSpecies().find((s) => recognises(s.words, typeof plant === "string" ? plant : plant.name)) ?? null;
 
 export const speciesById = (id: string): Species | null => knownSpecies().find((s) => s.id === id) ?? null;
 
