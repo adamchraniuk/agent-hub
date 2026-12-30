@@ -124,6 +124,12 @@ const MIGRATIONS = [
   );
   CREATE INDEX messages_of_company ON messages (owner, company_id);
   `,
+  `
+  -- A rejected Invoice does not stand in the way of a corrected one with the same number.
+  ALTER TABLE invoices DROP CONSTRAINT invoices_owner_company_id_source_source_key_key;
+  CREATE INDEX invoices_of_source ON invoices (owner, company_id, source, source_key);
+  CREATE UNIQUE INDEX invoices_once ON invoices (owner, company_id, source, source_key) WHERE state <> 'rejected';
+  `,
 ];
 
 export const openInvoicesDatabase = (url?: string): Database => openDatabase({ schema: "invoices", migrations: MIGRATIONS, url });

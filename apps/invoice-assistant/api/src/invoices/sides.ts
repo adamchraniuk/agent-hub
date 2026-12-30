@@ -7,7 +7,7 @@ export interface Side {
   byName: boolean;
 }
 
-const plain = (name: string) => name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+export const plain = (name: string) => name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 
 /** Whose Invoice it is. A name decides only when a model read it, because the model or the supplier may be wrong about a digit. */
 export function sidesOf(companies: Pick<Company, "id" | "name" | "taxId">[], invoice: Pick<Invoice, "seller" | "buyer"> & { byModel?: boolean }): Side[] {

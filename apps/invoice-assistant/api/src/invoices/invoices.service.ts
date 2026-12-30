@@ -113,7 +113,7 @@ export class InvoicesService {
         const side = sides.find(({ direction }) => direction === copy.direction) ?? (copies.length === 1 ? sides[0] : undefined);
         if (!side && copy.id !== id) continue;
         if (!side) throw new ConflictException(say("Żadna firma z tego biura nie jest stroną faktury z takimi danymi.", "No company of this office is a side of an invoice with these values."));
-        const same = await on.one(`SELECT 1 FROM invoices WHERE owner = $1 AND company_id = $2 AND source = 'file' AND id <> $3 AND (source_key = $4 OR ${KEY_NOW} = $4)`, [owner, side.companyId, copy.id, invoiceKey(values)]);
+        const same = await on.one(`SELECT 1 FROM invoices WHERE owner = $1 AND company_id = $2 AND source = 'file' AND id <> $3 AND state <> 'rejected' AND (source_key = $4 OR ${KEY_NOW} = $4)`, [owner, side.companyId, copy.id, invoiceKey(values)]);
         if (same) throw new ConflictException(say(`Faktura ${values.number} tego sprzedawcy już jest w biurze z innego pliku. Odrzuć jedną z nich.`, `The invoice ${values.number} of this seller is already in the office from another file. Reject one of them.`));
         await on.run(
           `UPDATE invoices SET corrected = true, unsure = '{}', company_id = $3, direction = $4, number = $5, issued_on = $6, sold_on = $7, due_on = $8, seller = $9, buyer = $10,

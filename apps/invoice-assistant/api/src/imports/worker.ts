@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { Inject, Injectable, type OnApplicationBootstrap, type OnModuleDestroy } from "@nestjs/common";
-import { type Database, json } from "database";
+import { type Database, json, type Queries } from "database";
 import type { Both } from "language";
 import type { Company, Source as SourceName } from "../../../shared/types.ts";
 import { DATABASE } from "../core/tokens.ts";
-import { KEY_NOW, saveInvoices } from "../invoices/save.ts";
+import { hadOf } from "../invoices/same.ts";
+import { saveInvoices } from "../invoices/save.ts";
 import { sidesOf } from "../invoices/sides.ts";
 import { Held, type Original, type ReadInvoice, Refused, refuse, SOURCES, type Sources } from "./source.ts";
 
@@ -26,7 +27,7 @@ const FOR_MODEL = "(type = 'application/pdf' OR type LIKE 'image/%')";
 const MS = "* INTERVAL '1 millisecond'";
 const GAVE_UP: Both = { pl: "Nie udało się odczytać tego dokumentu, mimo trzech prób.", en: "This document could not be read, in spite of three tries." };
 
-type Job = Original & { id: string; owner: string; source: SourceName; tries: number; turn: string };
+type Job = Original & { id: string; source: SourceName; tries: number; turn: string };
 
 /** Does the import jobs, which wait in Postgres. Every program with the API has one, and they share the work. */
 @Injectable()
@@ -87,7 +88,7 @@ export class ImportWorker implements OnApplicationBootstrap, OnModuleDestroy {
     return this.db.one<Job>(
       `UPDATE imports SET state = 'reading', tries = tries + 1, turn = $1, free_at = now() + $2 ${MS}
        WHERE id = (SELECT id FROM imports WHERE state IN ('waiting', 'reading') AND free_at <= now() AND ${FOR_MODEL} = $3 ORDER BY position LIMIT 1 FOR UPDATE SKIP LOCKED)
-       RETURNING id, owner, source, key, name, type, content, tries, turn`,
+       RETURNING id, source, key, name, type, content, tries, turn`,
       [randomUUID(), this.times.hold, forModel],
     );
   }
@@ -117,31 +118,37 @@ export class ImportWorker implements OnApplicationBootstrap, OnModuleDestroy {
     return this.db.run(`UPDATE imports SET ${changes} WHERE id = $1 AND turn = $2 AND state = 'reading'`, value === undefined ? [id, turn] : [id, turn, value]);
   }
 
-  /** Under the lock of the Office. A job of an Office that was restored in the meantime is gone, and then nothing is added. */
-  private async finish({ id, owner, source, turn }: Job, { key, pages = 0, ...invoice }: ReadInvoice) {
-    await this.db.together(async (on) => {
-      if (!(await on.one("SELECT 1 FROM imports WHERE id = $1 AND turn = $2 AND owner = $3 AND state = 'reading' FOR UPDATE", [id, turn, owner]))) return;
-      const companies = await on.all<Pick<Company, "id" | "name" | "taxId">>(`SELECT id, name, tax_id AS "taxId" FROM companies WHERE owner = $1`, [owner]);
-      const sides = sidesOf(companies, invoice);
-      if (!sides.length) refuse("Żadna firma z tego biura nie jest stroną tej faktury.", "No company of this office is a side of this invoice.");
+  /**
+   * Under the lock of the Office. A job of an Office that was restored in the meantime is gone, and then nothing is added.
+   * The Office may move to an account while its file is read, so the owner is the one of now.
+   */
+  private async finish({ id, source, turn }: Job, { key, pages = 0, ...invoice }: ReadInvoice) {
+    const ownerOf = async (on: Queries, more = "") => (await on.one<{ owner: string }>(`SELECT owner FROM imports WHERE id = $1 AND turn = $2 AND state = 'reading' ${more}`, [id, turn]))?.owner;
+    for (let owner = await ownerOf(this.db); owner; ) {
+      const locked = owner;
+      owner = await this.db.together(async (on) => {
+        const now = await ownerOf(on, "FOR UPDATE");
+        if (now !== locked) return now;
+        const companies = await on.all<Pick<Company, "id" | "name" | "taxId">>(`SELECT id, name, tax_id AS "taxId" FROM companies WHERE owner = $1`, [now]);
+        const sides = sidesOf(companies, invoice);
+        if (!sides.length) refuse("Żadna firma z tego biura nie jest stroną tej faktury.", "No company of this office is a side of this invoice.");
 
-      const ids: string[] = [];
-      let known = true;
-      for (const { byName, ...side } of sides) {
-        const had = await on.one<Pick<ReadInvoice, "issuedOn" | "net" | "vat" | "gross"> & { id: string }>(
-          `SELECT id, issued_on::text AS "issuedOn", net, vat, gross FROM invoices WHERE owner = $1 AND company_id = $2 AND source = $3 AND (source_key = $4 OR ${KEY_NOW} = $4)`,
-          [owner, side.companyId, source, key],
-        );
-        if (had && (["issuedOn", "net", "vat", "gross"] as const).some((part) => had[part] !== invoice[part])) {
-          refuse(`Faktura ${invoice.number} tego sprzedawcy już jest w biurze, z inną datą albo kwotami.`, `The invoice ${invoice.number} of this seller is already in the office, with another date or amounts.`);
+        const ids: string[] = [];
+        let known = true;
+        for (const { byName, ...side } of sides) {
+          const had = await hadOf(on, { owner: now, companyId: side.companyId, source, key }, { currency: "PLN", ...invoice });
+          if (had?.differs) {
+            refuse(`Faktura ${invoice.number} tego sprzedawcy już jest w biurze, z inną datą albo kwotami.`, `The invoice ${invoice.number} of this seller is already in the office, with another date or amounts.`);
+          }
+          const invoiceId = had?.id ?? randomUUID();
+          const unsure = [...new Set([...(invoice.unsure ?? []), ...(byName ? [side.direction === "sales" ? "sellerTaxId" as const : "buyerTaxId" as const] : [])])];
+          if (!had) await saveInvoices(on, [{ currency: "PLN", outOfScope: [], paidOn: null, byModel: false, corrected: false, ...invoice, unsure, ...side, id: invoiceId, owner: now, source, state: "to_check", sourceKey: key, importId: id }]);
+          known &&= !!had;
+          ids.push(invoiceId);
         }
-        const invoiceId = had?.id ?? randomUUID();
-        const unsure = [...new Set([...(invoice.unsure ?? []), ...(byName ? [side.direction === "sales" ? "sellerTaxId" as const : "buyerTaxId" as const] : [])])];
-        if (!had) await saveInvoices(on, [{ currency: "PLN", outOfScope: [], paidOn: null, byModel: false, corrected: false, ...invoice, unsure, ...side, id: invoiceId, owner, source, state: "to_check", sourceKey: key, importId: id }]);
-        known &&= !!had;
-        ids.push(invoiceId);
-      }
-      await on.run("UPDATE imports SET state = 'done', known = $2, invoice_ids = $3, pages = $4 WHERE id = $1", [id, known, ids, pages]);
-    }, { lock: owner });
+        await on.run("UPDATE imports SET state = 'done', known = $2, invoice_ids = $3, pages = $4 WHERE id = $1", [id, known, ids, pages]);
+        return undefined;
+      }, { lock: locked });
+    }
   }
 }
