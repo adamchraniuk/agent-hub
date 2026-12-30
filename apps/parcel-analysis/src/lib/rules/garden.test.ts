@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { gardenAnswer, gardenText, toGarden } from "../agent/garden";
+import { describeGarden, gardenAnswer, gardenText, toGarden } from "../agent/garden";
 import { area, areaOf, bounds, dist, type Point, rectangle, subtract } from "../geo/polygon";
 import { placePlants, plantList } from "../garden/plants";
 import { sizeText } from "../garden/labels";
@@ -108,6 +108,13 @@ describe("plants", () => {
     const list = plantList([el({ plants: shrubs(3) }), el({ id: "b", label: "Druga", plants: shrubs(4) }), el({ id: "c", existing: true, plants: shrubs(9) })]);
     expect(list).toMatchObject([{ name: "Tawuła", count: 7, places: ["Element", "Druga"] }]);
   });
+});
+
+test("the task says how much sun there is beside each wall of the house", () => {
+  const text = describeGarden(card({ origin: [8445081, 5891422] }), zoning(), skill, brief, { access: null }, skill.variants[0]!, false);
+  const hours = (at: string) => Number(new RegExp(`\\(${at}\\) (\\d+) h`).exec(text)?.[1]);
+  expect(hours("20, 15")).toBeGreaterThan(hours("20, 25"));
+  expect(hours("20, 25")).toBeLessThan(9);
 });
 
 test("a design survives the way to the model and back", () => {

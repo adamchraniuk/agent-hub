@@ -53,7 +53,7 @@ The drawing stays the source of truth. Growth, seasons and light needs come from
 
 Every starter species also has care data with links to their sources: soil, pH, moisture, feeding without doses, pruning, the lowest temperature it survives, and whether it is poisonous to people and to pets. That last one has four answers: yes, no, disputed (one good source warns and another says it is harmless) and unknown. Only "no" may be shown as safe. So far only the admin's screen shows these data, and the agent uses them:
 
-- it gets the hours of sun on the plot, and code sends back plants with clearly too much or too little of it, and beds with opposite needs (sun with shade, acid with alkaline, dry with wet). In the panel such a bed is "to verify";
+- it gets the hours of sun on the plot and beside each wall of the house, and code sends back plants with clearly too much or too little of it, and beds with opposite needs (sun with shade, acid with alkaline, dry with wet). In the panel such a bed is "to verify";
 - the soil counts only when the model can quote it from your words. Otherwise the design tells you to check it;
 - when you mention children or pets, it replaces plants poisonous to them, unless you named the plant yourself, and names those that are poisonous, disputed or not known;
 - when you ask for a plant that is not on the list, the design says so and names the closest one;

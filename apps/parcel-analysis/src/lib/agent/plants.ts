@@ -156,10 +156,9 @@ export class PlantBook {
     });
     const poison = answer.safeFor.map((whom) => {
       const of = (is: Poisonous) => list(planted.filter(({ species }) => answers(species, whom) === is).map(({ p, species }) => species?.name[answer.language] ?? p.name));
-      const pets = whom === "pets";
-      const parts = [[of("yes"), tell("Trujące", "Poisonous")], [of("disputed"), tell("Źródła się różnią", "Sources disagree")], [of("unknown"), tell("Nie wiadomo, czy są trujące", "Not known whether they are poisonous")]].flatMap(([names, title]) => (names ? [`${title}: ${names}.`] : []));
-      return parts.length ? [pets ? tell("Uwaga na zwierzęta.", "Mind the pets.") : tell("Uwaga na dzieci.", "Mind the children."), ...parts].join(" ")
-        : pets ? tell("Według naszych danych żadna z tych roślin nie jest trująca dla zwierząt.", "By our data none of these plants is poisonous to pets.") : tell("Według naszych danych żadna z tych roślin nie jest trująca dla dzieci.", "By our data none of these plants is poisonous to children.");
+      const to = whom === "pets" ? tell("dla zwierząt", "to pets") : tell("dla dzieci", "to children");
+      return [[of("yes"), tell(`Trujące ${to}`, `Poisonous ${to}`)], [of("disputed"), tell(`Źródła się różnią, czy trujące ${to} są`, `Sources disagree whether these are poisonous ${to}`)], [of("unknown"), tell(`Nie wiadomo, czy trujące ${to} są`, `Not known whether these are poisonous ${to}`)]]
+        .flatMap(([names, title]) => (names ? [`${title}: ${names}.`] : [])).join(" ") || tell(`Według naszych danych żadna z tych roślin nie jest trująca ${to}.`, `By our data none of these plants is poisonous ${to}.`);
     });
     const gone = list(this.saved.flatMap((e) => e.plants ?? []).filter((p) => !planted.some(({ p: q }) => q.name === p.name)).map((p) => p.name));
     const notes = [

@@ -317,7 +317,7 @@ describe("what the person asked for", () => {
     const { layout, corrections } = await design();
     expect(corrections).toBe(1);
     expect(back()[0]).toContain("[poisonous] bed: lavender");
-    expect(layout.rationale).toContain("Uwaga na zwierzęta. Źródła się różnią: Kocimiętka Faassena. Nie wiadomo, czy są trujące: Miskant chiński.");
+    expect(layout.rationale).toContain("Źródła się różnią, czy trujące dla zwierząt są: Kocimiętka Faassena. Nie wiadomo, czy trujące dla zwierząt są: Miskant chiński.");
     expect(layout.rationale).not.toMatch(/bezpieczn/);
   });
 
@@ -326,7 +326,7 @@ describe("what the person asked for", () => {
     answers(answer([bed([{ species: "rose", count: 12 }, { species: "lavender", count: 20 }])], { safeFor: ["pets"] }));
     const { layout, corrections } = await design();
     expect(corrections).toBe(0);
-    expect(layout.rationale).toContain("Uwaga na zwierzęta. Trujące: Lawenda wąskolistna.");
+    expect(layout.rationale).toContain("Trujące dla zwierząt: Lawenda wąskolistna.");
   });
 });
 

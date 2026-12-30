@@ -1,8 +1,8 @@
 import { say } from "language";
 import { z } from "zod";
 import { plotArea } from "../card";
-import { area, areaOf, bounds, intersect, type Point, type Polygon, subtract } from "../geo/polygon";
-import { solidsOf, lightFor, sunMap } from "../garden/sun";
+import { area, areaOf, bounds, intersect, type Point, type Polygon, pointInPolygon, segments, subtract } from "../geo/polygon";
+import { lightFor, solidsOf, sunHours, sunMap } from "../garden/sun";
 import { frame, smooth, trimBeds } from "../rules/garden";
 import type { Skill } from "../skills";
 import { ORTHOPHOTO_MARGIN } from "../geo/photo";
@@ -81,8 +81,18 @@ const ringText = (ring: Point[]) => ring.map(([x, y]) => `(${n2(x)}, ${n2(y)})`)
 /** Few enough places for a prompt, and enough to see the shade of a house. */
 const LIGHT_PLACES = 48;
 function lightText(card: ParcelCard): string {
-  const { cells } = sunMap(card, solidsOf(card, [], { month: 6, years: 0 }), 6, LIGHT_PLACES);
-  return (["sun", "half", "shade"] as const).map((light) => `- ${light}: ${cells.filter((c) => lightFor(c.hours) === light).map((c) => `(${Math.round(c.at[0])}, ${Math.round(c.at[1])})`).join(" ") || "nowhere"}`).join("\n");
+  const solids = solidsOf(card, [], { month: 6, years: 0 });
+  const { cells } = sunMap(card, solids, 6, LIGHT_PLACES);
+  const own = card.buildings.filter((b) => b.onParcel).map((b) => b.polygon);
+  const beside = own.flatMap((p) => segments(p[0]!)).flatMap(([[ax, ay], [bx, by]]) => {
+    const length = Math.hypot(bx - ax, by - ay);
+    if (length < 2) return [];
+    return [1, -1].map((side): Point => [(ax + bx) / 2 + (side * (by - ay)) / length, (ay + by) / 2 - (side * (bx - ax)) / length])
+      .filter((at) => pointInPolygon(at, card.polygon) && !own.some((p) => pointInPolygon(at, p)));
+  });
+  const hours = sunHours(card, solids, 6, beside, 1);
+  const walls = beside.length ? `\n- one metre from the walls of the house: ${beside.map((at, i) => `(${n1(at[0])}, ${n1(at[1])}) ${Math.round(hours[i]!)} h`).join(", ")}. Sun is from 6 hours, half from 3, less is shade. Code accepts one hour more or less` : "";
+  return (["sun", "half", "shade"] as const).map((light) => `- ${light}: ${cells.filter((c) => lightFor(c.hours) === light).map((c) => `(${Math.round(c.at[0])}, ${Math.round(c.at[1])})`).join(" ") || "nowhere"}`).join("\n") + walls;
 }
 
 export function describeGarden(card: ParcelCard, zoning: Zoning, skill: Skill, brief: Brief, assumptions: Assumptions, variant: Skill["variants"][number], photo: boolean, book = new PlantBook()): string {
