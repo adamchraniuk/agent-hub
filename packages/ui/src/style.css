@@ -68,7 +68,7 @@ details.menu>div{position:absolute;z-index:8;right:0;top:calc(100% + 5px);width:
 details.menu.lft>div{right:auto;left:0}details.menu.upw>div{top:auto;bottom:calc(100% + 5px)}
 details.menu>div button{border:0;background:none;text-align:left;min-height:var(--ctl);border-radius:var(--r1)}
 details.menu>div button:hover{background:var(--pick)}
-.tabs{display:flex;gap:2px;flex:none;overflow-x:auto;scrollbar-width:none;padding:0 12px;border-bottom:1px solid var(--line);background:var(--side)}
+.tabs{position:relative;display:flex;gap:2px;flex:none;overflow-x:auto;scrollbar-width:none;padding:0 12px;border-bottom:1px solid var(--line);background:var(--side)}
 .tabs>button{flex:none;min-height:max(42px,var(--ctl));border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--soft);padding:0 12px}
 .tabs>button:is([aria-selected=true],[aria-current]){color:var(--ink);font-weight:600;border-color:var(--act)}
 .tabs>button:focus-visible{outline-offset:-4px}

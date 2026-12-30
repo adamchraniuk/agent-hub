@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, type Page, test } from "@playwright/test";
 import { designGarden, download, panel, workOn } from "./garden";
-import { framing, HOST, host } from "./setup";
+import { framing, HOST, host, ownState } from "./setup";
 
 const RECT = "206101_1.0013.366/46";
 const NARROW = "206101_1.0002.506/19";
@@ -364,10 +364,23 @@ test("in a frame the chosen plot goes to the host, which opens it", async ({ pag
   await expect.poll(() => page.evaluate(() => (window as unknown as { heard: unknown[] }).heard.at(-1))).toEqual({ type: "pick", parcel: NARROW });
 });
 
-test("a phone screen has no sideways scroll", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await open(page, RECT, "1911,8 m²");
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+test.describe(() => {
+  test.use({ storageState: ownState(18) });
+  test("a phone screen has no sideways scroll, on a new plot and on one with a decision", async ({ page }) => {
+    const sideways = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page, RECT, "1911,8 m²");
+    expect(await sideways()).toBeLessThanOrEqual(0);
+    await generate(page);
+    expect(await sideways()).toBeLessThanOrEqual(0);
+    await tab(page, "Decyzja");
+    await page.getByLabel("Powód").fill("Pasuje do działki.");
+    await page.getByRole("button", { name: "Zapisz decyzję" }).click();
+    await tab(page, "Działka");
+    await expect(page.getByTestId("area")).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Gotowe: Decyzja" })).toBeAttached();
+    expect(await sideways()).toBeLessThanOrEqual(0);
+  });
 });
 
 test("in the hub's frame the editor tells which layout is open and waits while the agent works", async ({ page, baseURL }) => {
