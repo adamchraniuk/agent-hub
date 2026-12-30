@@ -410,9 +410,19 @@ export const BUILDS = {
     const point = (i: number, j: number): At => { const a = ((i + (j % 2) / 2) / n) * TURN; const t = levels[j]!; return [Math.sin(a) * rx * Math.cos(t), base + Math.sin(t) * (h - base - 0.02), Math.cos(a) * rz * Math.cos(t)]; };
     const tip: At = [0, h - 0.02, 0];
     const skin = s.skin === "glass" ? paint.glass() : paint.fabric(s.cloth);
-    const gate = (at: At[]) => at.every(([x, y, z]) => z > 0 && Math.abs(x) < rx * 0.42 && y < h * 0.8);
-    const tri = (a: At, b: At, c: At, clear = false) => { if (!gate([a, b, c])) k.slab([a, b, c], 0.006, clear ? paint.polycarbonate("#f2f5f5") : skin); };
-    const strut = (a: At, b: At) => { if (!gate([a, b])) k.pole(a, b, 0.018, bar, { sides: 5, open: true }); };
+    const door = s.skin === "cloth";
+    const [half, top, face] = [rx * 0.3, base + h * 0.66, rz * 0.93];
+    const trim = (shape: At[], axis: 0 | 1, at: number, keep: 1 | -1): At[] => shape.flatMap((p, i): At[] => {
+      const q = shape[(i + 1) % shape.length]!;
+      const [a, b] = [(p[axis] - at) * keep, (q[axis] - at) * keep];
+      const cut = (): At => { const t = a / (a - b); return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t]; };
+      return a >= 0 ? (b < 0 ? [p, cut()] : [p]) : b > 0 ? [cut()] : [];
+    });
+    /** What is left of a shape beside and above the doorway. */
+    const around = (shape: At[]): At[][] => !door || shape.every(([, , z]) => z <= 0) ? [shape] : [trim(shape, 0, -half, -1), trim(shape, 0, half, 1), trim(trim(trim(shape, 0, -half, 1), 0, half, -1), 1, top, 1)];
+    const gate = (at: At[]) => !door && at.every(([x, y, z]) => z > 0 && Math.abs(x) < rx * 0.42 && y < h * 0.8);
+    const tri = (a: At, b: At, c: At, clear = false) => { if (!gate([a, b, c])) for (const part of around([a, b, c])) if (part.length > 2) k.slab(part, 0.006, clear ? paint.polycarbonate("#f2f5f5") : skin); };
+    const strut = (a: At, b: At) => { if (!gate([a, b])) for (const part of around([a, b])) if (part.length > 1 && Math.hypot(part[0]![0] - part[1]![0], part[0]![1] - part[1]![1], part[0]![2] - part[1]![2]) > 0.02) k.pole(part[0]!, part[1]!, 0.018, bar, { sides: 5, open: true }); };
     for (let j = 0; j + 1 < levels.length; j++) for (let i = 0; i < n; i++) {
       const o = j % 2;
       const [a, b, c, e] = [point(i, j), point(i + 1, j), point(i + o, j + 1), point(i + 1 + o, j + 1)];
@@ -423,10 +433,23 @@ export const BUILDS = {
     const last = levels.length - 1;
     for (let i = 0; i < n; i++) { tri(point(i, last), point(i + 1, last), tip); strut(point(i, last), point(i + 1, last)); strut(point(i, last), tip); }
     k.lathe([0, 0, 0], [[rx, 0], [rx, base], [0, base]], paint.wood("#b08a62"), { sides: 20, stretch: [1, rz / rx] });
-    const gw = rx * 0.36;
-    const z = rz * 0.93;
-    for (const e of [-1, 1]) { k.box([e * gw, base, z * 0.9], [0.05, h * 0.66, 0.05], bar); k.beam([e * gw, base + h * 0.66, z * 0.9], [e * gw * 0.9, base + h * 0.66, rz * 0.62], [0.04, 0.04], bar); }
-    k.box([0, base + h * 0.66 - 0.02, z * 0.9], [2 * gw + 0.05, 0.05, 0.05], bar);
+    if (door) {
+      const shell = (x: number, y: number) => rz * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2 - ((y - base) / (h - base - 0.02)) ** 2)) - 0.1;
+      for (const e of [-1, 1]) {
+        k.sheet((u, v) => { const y = base + v * (top - base); const back = Math.min(face, shell(half, y)); return [e * half, y, back + (face - back) * u]; }, skin, { parts: [1, 6] });
+        k.box([e * half, base, face], [0.05, top - base, 0.05], bar);
+      }
+      k.sheet((u, v) => { const x = (u - 0.5) * 2 * half; const back = shell(x, top); return [x, top, face + (back - face) * v]; }, skin, { parts: [6, 1] });
+      k.box([0, top - 0.01, face], [2 * half + 0.05, 0.05, 0.05], bar);
+      k.box([0, base, face], [2 * half, 0.02, 0.05], bar);
+      k.pole([-half + 0.05, top - 0.09, face - 0.02], [half - 0.05, top - 0.09, face - 0.02], 0.07, skin, { sides: 10 });
+      for (const e of [-0.5, 0.5]) k.box([e * half, top - 0.17, face - 0.02], [0.035, 0.16, 0.155], bar);
+    } else {
+      const gw = rx * 0.36;
+      const z = rz * 0.93;
+      for (const e of [-1, 1]) { k.box([e * gw, base, z * 0.9], [0.05, h * 0.66, 0.05], bar); k.beam([e * gw, base + h * 0.66, z * 0.9], [e * gw * 0.9, base + h * 0.66, rz * 0.62], [0.04, 0.04], bar); }
+      k.box([0, base + h * 0.66 - 0.02, z * 0.9], [2 * gw + 0.05, 0.05, 0.05], bar);
+    }
     const seats = paint.fabric("#c9b99b");
     k.disc([0, base, -rz * 0.1], rx * 0.6, 0.015, paint.fabric("#d8ccb4"), { sides: 18 });
     for (const [x, turn] of [[-0.42, 1], [0.42, -1], [0, 0]] as const) k.within([x * rx, base + 0.015, x ? -rz * 0.05 : -rz * 0.48], turn, () => { k.cushion([0, 0, 0], [0.72, 0.32, 0.7], seats); k.cushion([0, 0.25, -0.28], [0.72, 0.42, 0.18], seats); });
