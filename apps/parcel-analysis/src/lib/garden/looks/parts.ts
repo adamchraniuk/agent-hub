@@ -13,6 +13,8 @@ export interface Drawn {
   /** Also when nothing blooms now. */
   flower: Colour;
   autumn: boolean;
+  /** October and later: what still blooms goes brown. */
+  late: boolean;
   bare: boolean;
   /** Dead leaves of a grass that stand through the winter. */
   dry: boolean;
@@ -73,6 +75,17 @@ export function onDome(d: Drawn, i: number, n: number, reach: number, high: numb
   const k = 0.82 + d.random() * 0.2;
   return { at: v(Math.cos(turn) * w * reach * k, y * high * k, Math.sin(turn) * w * reach * k), out: v(Math.cos(turn) * w, y + 0.12, Math.sin(turn) * w).normalize(), turn };
 }
+
+/** A place on a low mound: every part of the ground under it gets as many leaves as the others. */
+export function onMound(d: Drawn, i: number, n: number, reach: number, high: number) {
+  const k = outward(i, n);
+  const turn = i * GOLDEN + d.random() * 0.4;
+  const out = dir(turn, 1.5 - k * 1.1);
+  return { at: dir(turn, 0).multiplyScalar(reach * k).setY(high * Math.sqrt(1 - 0.96 * k * k) * (0.8 + d.random() * 0.2)), out, turn, k };
+}
+
+/** The colour of one leaf. In autumn some leaves of a low plant are still green. */
+export const turning = (d: Drawn, i: number) => (d.leaf.equals(d.summerLeaf) || i % 3 ? d.leaf : mix(d.leaf, d.summerLeaf, 0.7));
 
 /** A leaf at the top of a dome stands up a little, or from the side it is only a line. */
 export const steep = (out: V) => out.clone().setY(out.y * 0.5).normalize();

@@ -9,6 +9,7 @@ beforeAll(async () => showSpecies(await (await emptyStore()).species.all()));
 afterAll(() => showSpecies(null));
 
 const SIX = ["miscanthus", "rose", "birch", "lavender", "hydrangea", "hosta"];
+const PERENNIALS = ["reed-grass", "fountain-grass", "blue-fescue", "coneflower", "catmint", "sedum", "sage", "rudbeckia", "daylily", "peony", "aster", "cranesbill", "fern", "astilbe", "heuchera", "bergenia", "periwinkle"];
 const AGES = [0, 1, 12, 20];
 const of = (s: Species, more: Partial<Asked> = {}): Asked => ({ species: s, form: s.form, spread: s.spread, height: s.height, state: "leaves", years: 20, ...more });
 
@@ -40,8 +41,8 @@ test("a grown tree has enough triangles to look like one", () => {
   for (const s of knownSpecies().filter((x) => x.form === "tree")) expect([s.id, measured(of(s)).triangles >= 2000]).toEqual([s.id, true]);
 });
 
-test("the six species of the sample have a look of their own, the others an approximate one", () => {
-  expect(knownSpecies().filter((s) => !measured(of(s)).approximate).map((s) => s.id).toSorted()).toEqual(SIX.toSorted());
+test("the species of the sample and all perennials and grasses have a look of their own, the others an approximate one", () => {
+  expect(knownSpecies().filter((s) => !measured(of(s)).approximate).map((s) => s.id).toSorted()).toEqual([...SIX, ...PERENNIALS].toSorted());
 });
 
 test("400 plants of a mixed garden stay under 300,000 triangles", () => {
@@ -57,6 +58,35 @@ test("trees and shrubs get denser with age", () => {
     const [young, grown] = [1, 20].map((years) => measured(of(speciesById(id)!, { years })).triangles);
     expect([id, young! < grown! * 0.8]).toEqual([id, true]);
   }
+});
+
+test("a perennial or a grass shows enough to be recognised and stays light", () => {
+  for (const id of PERENNIALS) for (const state of SEASON_STATES) {
+    const s = speciesById(id)!;
+    const { triangles } = measured(of(s, { state }));
+    const least = state === "winter" ? (s.evergreen || s.form === "grass" ? 100 : 0) : 100;
+    expect([id, state, triangles >= least, triangles <= 650]).toEqual([id, state, true, true]);
+  }
+});
+
+test("an evergreen species with an autumn colour keeps a part of it through the winter", () => {
+  const s = speciesById("bergenia")!;
+  const red = (more: Partial<Asked>) => {
+    const { geometry } = buildLook(of(s, more));
+    const c = geometry.getAttribute("color");
+    let [r, g] = [0, 0];
+    for (let i = 0; i < c.count; i++) { r += c.getX(i); g += c.getY(i); }
+    return r / g;
+  };
+  const [summer, january, november] = [red({}), red({ state: "winter" }), red({ state: "winter", time: "late" })];
+  expect(january).toBeGreaterThan(summer * 1.5);
+  expect(november).toBeGreaterThan(january);
+});
+
+test("a species with red leaves is not greener in spring", () => {
+  const s = speciesById("heuchera")!;
+  const first = (time?: "early") => { const c = buildLook(of(s, { time })).geometry.getAttribute("color"); return c.getY(0) / c.getX(0); };
+  expect(first("early")).toBeCloseTo(first(), 5);
 });
 
 test("a plant keeps its own saved size, also when its species is unknown", () => {
@@ -76,7 +106,10 @@ test("a hydrangea keeps its dry heads in winter, and a setting takes them away",
 
 describe("settings", () => {
   const edges = (s: Setting) => (s.kind === "number" ? [s.min, s.max] : s.kind === "yes-no" ? [false, true] : ["#000000", "#ffffff"]);
-  const formOfShape: Record<ShapeId, string> = { tuft: "miscanthus", "leafy-bush": "rose", "round-heads": "hydrangea", spikes: "lavender", rosette: "hosta", "hanging-crown": "birch" };
+  const formOfShape: Record<ShapeId, string> = {
+    tuft: "miscanthus", "leafy-bush": "rose", "round-heads": "hydrangea", spikes: "lavender", rosette: "hosta", "hanging-crown": "birch",
+    daisy: "coneflower", "flat-heads": "sedum", "strap-leaves": "daylily", "lobed-mound": "cranesbill", fern: "fern", "ground-cover": "periwinkle",
+  };
 
   test("each one may stand at either end of its limits, alone and together with the others", () => {
     for (const [shape, { settings }] of Object.entries(SHAPES) as [ShapeId, { settings: Record<string, Setting> }][]) {

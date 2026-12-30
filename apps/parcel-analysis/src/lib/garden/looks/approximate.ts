@@ -63,6 +63,6 @@ export const APPROXIMATE: Record<Form, (d: Drawn) => void> = {
     flowers(d, 22, d.radius * 0.85, d.height * 1.05, Math.min(0.09, d.radius * 0.4));
   },
   grass(d) {
-    BUILDERS.tuft({ ...d, flower: mix(d.flower, WHITE, 0.1) }, { blades: 50, bladeWidth: Math.min(0.02, d.radius * 0.06), arch: 0.4, plumes: d.flower.equals(d.summerLeaf) ? 0 : 9, plumeLength: Math.min(0.25, d.height * 0.2) });
+    BUILDERS.tuft({ ...d, flower: mix(d.flower, WHITE, 0.1) }, { blades: 50, bladeWidth: Math.min(0.02, d.radius * 0.06), arch: 0.4, plumes: d.flower.equals(d.summerLeaf) ? 0 : 9, plumeLength: Math.min(0.25, d.height * 0.2), plumeWidth: 0.6, bristles: false, open: 0, leafy: 1 });
   },
 };

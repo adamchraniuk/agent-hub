@@ -244,6 +244,226 @@ const DRAW: Record<Picture, (g: G, r: Random) => void> = {
     g.arc(256, 256, 46, 0, TURN);
     g.fill();
   },
+  leaf(g, r) {
+    const path = () => {
+      g.beginPath();
+      g.moveTo(256, 510);
+      for (const q of BOTH) {
+        if (q > 0) g.moveTo(256, 510);
+        g.bezierCurveTo(256 + q * 190, 455, 256 + q * 330, 210, 256, 4);
+      }
+    };
+    inside(g, path, grey(205), () => {
+      for (let i = 0; i < 7; i++) for (const q of BOTH) {
+        const y = 470 - i * 62;
+        line(g, 22, `rgba(20,40,20,${0.05 + r() * 0.05})`, () => { g.moveTo(256, y + 14); g.quadraticCurveTo(256 + q * 100, y - 40, 256 + q * 190, y - 130); });
+        line(g, 4, "rgba(255,255,240,.28)", () => { g.moveTo(256, y); g.quadraticCurveTo(256 + q * 100, y - 54, 256 + q * 190, y - 144); });
+      }
+      line(g, 12, "rgba(255,255,240,.9)", () => { g.moveTo(256, 512); g.lineTo(256, 14); });
+    });
+  },
+  lobed(g) {
+    const [x, y] = [256, 300];
+    const edge = (a: number) => {
+      const lobe = Math.abs(Math.cos(a * 3.5)) ** 0.6;
+      const tooth = 0.045 * Math.abs(Math.sin(a * 17.5));
+      return 250 * (0.47 + 0.48 * lobe + tooth) * (Math.abs(a) > 2.75 ? 0.42 : 1);
+    };
+    const path = () => {
+      g.beginPath();
+      for (let i = 0; i <= 180; i++) {
+        const a = (i / 180 - 0.5) * TURN;
+        g.lineTo(x + Math.sin(a) * Math.min(246, edge(a)), y - Math.cos(a) * edge(a) * 1.02);
+      }
+      g.closePath();
+    };
+    inside(g, path, grey(200), () => {
+      for (let i = -3; i <= 3; i++) {
+        const a = (i * Math.PI) / 3.5;
+        const to = (k: number, turn = 0): Point => [x + Math.sin(a + turn) * 240 * k, y + 70 - Math.cos(a + turn) * 290 * k];
+        for (const turn of [-0.26, 0.26]) line(g, 30, "rgba(20,30,20,.16)", () => { g.moveTo(x, y + 70); g.lineTo(...to(1, turn)); });
+        line(g, 9, "rgba(255,255,235,.7)", () => { g.moveTo(x, y + 70); g.lineTo(...to(1)); });
+        for (const turn of [-0.17, 0.17]) line(g, 4, "rgba(255,255,235,.5)", () => { g.moveTo(...to(0.5)); g.lineTo(...to(0.85, turn)); });
+      }
+    });
+  },
+  frond(g, r) {
+    for (let i = 0; i < 15; i++) for (const q of BOTH) {
+      const t = i / 15;
+      const y = 478 - t * 440;
+      const long = 238 * Math.min(1, 0.5 + t * 1.8) * (1 - t) ** 0.65 + 8;
+      const light = 160 + r() * 75;
+      const a = 0.28 + t * 0.55;
+      for (let k = 0; k < 9; k++) {
+        const u = (k + 0.4) / 9;
+        const wide = 14.5 * (1 - u) ** 0.7 * (0.55 + 0.45 * (1 - t)) + 2;
+        for (const o of BOTH) {
+          g.fillStyle = grey(light + u * 25);
+          g.beginPath();
+          g.ellipse(256 + q * Math.cos(a) * long * u + o * q * Math.sin(a) * wide * 0.5, y - Math.sin(a) * long * u + o * Math.cos(a) * wide * 0.5, long * 0.05 + 1, wide * 0.72, -q * (a - 0.3), 0, TURN);
+          g.fill();
+        }
+      }
+      line(g, 3, "rgba(255,255,235,.5)", () => { g.moveTo(256, y); g.lineTo(256 + q * Math.cos(a) * long * 0.85, y - Math.sin(a) * long * 0.85); });
+    }
+    line(g, 10, "rgb(235,225,180)", () => { g.moveTo(256, 512); g.lineTo(256, 20); });
+  },
+  divided(g, r) {
+    const vein = "rgba(255,255,255,.5)";
+    const three = (x: number, y: number, a: number, size: number) => {
+      for (const [turn, k] of [[-0.62, 0.82], [0.62, 0.82], [0, 1]] as const) leaf(g, x, y, a + turn, 215 * size * k, 84 * size, grey(150 + r() * 95), vein, 0.3);
+    };
+    for (const [to, size] of [[[120, 330], 0.8], [[392, 330], 0.8], [[256, 262], 1.12]] as [Point, number][]) {
+      line(g, 9, "#a08a70", () => { g.moveTo(256, 510); g.quadraticCurveTo(256, 400, ...to); });
+      three(...to, Math.atan2(to[1] - 430, to[0] - 256), size);
+    }
+  },
+  daisy(g, r) {
+    for (let i = 0; i < 14; i++) {
+      const light = 205 + r() * 50;
+      g.save();
+      g.translate(256, 256);
+      g.rotate((i / 14) * TURN);
+      const shade = g.createLinearGradient(50, 0, 250, 0);
+      shade.addColorStop(0, grey(light * 0.68));
+      shade.addColorStop(0.5, grey(light));
+      g.fillStyle = shade;
+      g.beginPath();
+      g.moveTo(30, -12);
+      g.bezierCurveTo(110, -40, 215, -48, 250, -8);
+      g.lineTo(242, 0);
+      g.lineTo(250, 10);
+      g.bezierCurveTo(215, 48, 110, 40, 30, 12);
+      g.fill();
+      g.strokeStyle = "rgba(40,20,40,.4)";
+      g.lineWidth = 4;
+      g.stroke();
+      g.restore();
+    }
+  },
+  five(g) {
+    for (let i = 0; i < 5; i++) {
+      g.save();
+      g.translate(256, 256);
+      g.rotate((i / 5) * TURN - Math.PI / 2);
+      const shade = g.createLinearGradient(0, 0, 240, 0);
+      shade.addColorStop(0, grey(255));
+      shade.addColorStop(0.3, grey(200));
+      shade.addColorStop(1, grey(240));
+      g.fillStyle = shade;
+      g.beginPath();
+      g.moveTo(10, 0);
+      g.bezierCurveTo(70, -80, 190, -150, 238, -60);
+      g.quadraticCurveTo(252, 0, 238, 60);
+      g.bezierCurveTo(190, 150, 70, 80, 10, 0);
+      g.fill();
+      g.strokeStyle = "rgba(50,30,60,.4)";
+      g.lineWidth = 5;
+      g.stroke();
+      g.restore();
+    }
+    g.fillStyle = "rgb(255,250,200)";
+    g.beginPath();
+    g.arc(256, 256, 30, 0, TURN);
+    g.fill();
+  },
+  brush(g, r) {
+    g.lineCap = "round";
+    for (let i = 0; i < 420; i++) {
+      const t = i / 420;
+      const y = 505 - t * 440;
+      const wide = 235 * Math.sin(Math.PI * (0.12 + t * 0.8)) ** 0.6 * (0.7 + r() * 0.3);
+      const q = r() * 2 - 1;
+      line(g, 6, grey(140 + r() * 115), () => { g.moveTo(256 + q * 30, y); g.lineTo(256 + q * wide, Math.max(4, y - 40 - (1 - Math.abs(q)) * 45)); });
+    }
+  },
+  umbel(g, r) {
+    g.fillStyle = grey(105);
+    g.beginPath();
+    for (let i = 0; i < 48; i++) { const a = (i / 48) * TURN; const k = 226 + (i % 2) * 18; g.lineTo(256 + Math.cos(a) * k, 256 + Math.sin(a) * k); }
+    g.fill();
+    for (let i = 0; i < 170; i++) {
+      const k = Math.sqrt((i + 0.5) / 170) * 232;
+      const a = i * 2.39996;
+      const [x, y, light] = [256 + Math.cos(a) * k, 256 + Math.sin(a) * k, 175 + r() * 80];
+      g.fillStyle = grey(light);
+      for (let q = 0; q < 5; q++) {
+        const b = (q / 5) * TURN + i;
+        g.beginPath();
+        g.ellipse(x + Math.cos(b) * 9, y + Math.sin(b) * 9, 9, 5, b, 0, TURN);
+        g.fill();
+      }
+    }
+  },
+  feather(g, r) {
+    for (let i = 0; i < 13; i++) for (const q of BOTH) {
+      const t = i / 13;
+      const y = 478 - t * 420;
+      const long = 235 * (1 - t) ** 0.9 * (0.75 + r() * 0.25) + 12;
+      for (let u = 0; u < 1; u += 10 / long) {
+        g.fillStyle = grey(165 + r() * 90);
+        g.beginPath();
+        g.arc(256 + q * long * u, y - long * (0.35 * u + 0.3 * u * u) + (r() - 0.5) * 9, 11 - u * 6 + r() * 2, 0, TURN);
+        g.fill();
+      }
+    }
+    line(g, 9, grey(175), () => { g.moveTo(256, 512); g.lineTo(256, 40); });
+  },
+  spray(g, r) {
+    line(g, 13, "rgb(150,95,95)", () => { g.moveTo(256, 512); g.lineTo(256, 30); });
+    for (let i = 0; i < 8; i++) {
+      const q = i % 2 ? 1 : -1;
+      const t = i / 8;
+      const y = 285 - t * 240;
+      const long = (110 + r() * 100) * (1 - t * 0.6);
+      const [x1, y1] = [256 + q * long, y - long * 0.3];
+      line(g, 8, "rgb(160,105,105)", () => { g.moveTo(256, y); g.lineTo(x1, y1); });
+      for (const k of [0.55, 1]) {
+        g.fillStyle = grey(215 + r() * 40);
+        g.beginPath();
+        g.ellipse(256 + (x1 - 256) * k, y + (y1 - y) * k + 14, 19, 25, 0, 0, TURN);
+        g.fill();
+      }
+    }
+    g.fillStyle = grey(240);
+    g.beginPath();
+    g.ellipse(256, 32, 18, 24, 0, 0, TURN);
+    g.fill();
+  },
+  paddle(g) {
+    const path = () => {
+      g.beginPath();
+      for (const q of BOTH) {
+        g.moveTo(256, 500);
+        g.bezierCurveTo(256 + q * 90, 512, 256 + q * 250, 440, 256 + q * 246, 240);
+        g.bezierCurveTo(256 + q * 240, 70, 256 + q * 120, 8, 256, 8);
+      }
+    };
+    inside(g, path, grey(196), () => {
+      const shine = g.createRadialGradient(190, 190, 10, 190, 190, 260);
+      shine.addColorStop(0, "rgba(255,255,255,.5)");
+      shine.addColorStop(1, "rgba(255,255,255,0)");
+      g.fillStyle = shine;
+      g.fillRect(0, 0, SIZE, SIZE);
+      for (let i = 0; i < 4; i++) for (const q of BOTH) line(g, 6, "rgba(255,255,235,.32)", () => { g.moveTo(256, 450 - i * 90); g.quadraticCurveTo(256 + q * 110, 420 - i * 95, 256 + q * 215, 300 - i * 95); });
+      line(g, 15, "rgba(255,245,235,.85)", () => { g.moveTo(256, 512); g.lineTo(256, 60); });
+    });
+  },
+  "ring-spike"(g, r) {
+    line(g, 26, "rgb(150,140,160)", () => { g.moveTo(256, 512); g.lineTo(256, 20); });
+    for (let i = 0; i < 11; i++) {
+      const t = i / 11;
+      const y = 470 - t * 445;
+      const wide = 215 * (1 - t * 0.75);
+      for (let k = 0; k < 9; k++) {
+        const u = (k / 8 - 0.5) * 2;
+        g.fillStyle = grey(145 + r() * 110);
+        g.beginPath();
+        g.ellipse(256 + u * wide * 0.85, y - Math.abs(u) * 16 + (r() - 0.5) * 8, 14 + wide * 0.09, 17 - t * 6, -u * 0.6, 0, TURN);
+        g.fill();
+      }
+    }
+  },
 };
 
 /** One texture for all plants. It is drawn here, so nothing is downloaded. */

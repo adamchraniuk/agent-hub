@@ -1,11 +1,12 @@
 import { bright, dir, GOLDEN, mix, tone, TURN, UP, v, WHITE } from "./mesh";
-import { type Drawn, filling, onDome, outward, some, spread, steep, stems, treeFrame, TWIG, twigs, upAlong } from "./parts";
+import { type Drawn, filling, onDome, onMound, outward, some, spread, steep, stems, treeFrame, turning, TWIG, twigs, upAlong } from "./parts";
+import { bunch, PERENNIALS, RED_STALK } from "./perennials";
 import type { SettingsOf, ShapeId } from "./settings";
 
-type Builders = { [I in ShapeId]: (d: Drawn, settings: SettingsOf<I>) => void };
+export type Builders = { [I in ShapeId]: (d: Drawn, settings: SettingsOf<I>) => void };
 
 export const BUILDERS: Builders = {
-  tuft(d, { blades, bladeWidth, arch, plumes, plumeLength }) {
+  tuft(d, { blades, bladeWidth, arch, plumes, plumeLength, plumeWidth, bristles, open, leafy }) {
     const { mesh, random, radius, height } = d;
     const [low, high] = [d.dry ? 0.75 : 0.6, 1.15];
     const place = (k: number, turn: number, long: number, lean: number, droop: number, segments: number) => {
@@ -23,13 +24,13 @@ export const BUILDERS: Builders = {
     for (let i = 0; i < 24; i++) {
       const k = outward(i, 24);
       const t = 0.9 + random() * 0.35;
-      const [foot, way, bend] = place(k, i * GOLDEN + random() * 0.4, height * (0.84 + random() * 0.12) * (1 - k * 0.25), 0.05 + arch * 0.5, arch * (0.3 + k * 0.9), 3);
-      mesh.sheet(foot, way, { ...bend, width: radius * 0.7, picture: "fountain", low: bright(d.leaf, low * t), high: bright(d.leaf, high * t) });
+      const [foot, way, bend] = place(k, i * GOLDEN + random() * 0.4, height * leafy * (0.84 + random() * 0.12) * (1 - k * 0.25), 0.05 + arch * 0.5 + open * 0.9, arch * (0.3 + k * 0.9), 3);
+      mesh.sheet(foot, way, { ...bend, width: radius * (0.7 - 0.3 * open), picture: "fountain", low: bright(d.leaf, low * t), high: bright(d.leaf, high * t) });
     }
     for (let i = 0; i < blades; i++) {
       const k = outward(i, blades) ** 0.8;
       const t = 0.95 + random() * 0.35;
-      const [foot, way, bend] = place(k, i * GOLDEN + random(), height * (0.8 + random() * 0.4), 0.05 + arch * 0.6, arch * (1.1 + random() * 2.2), 4);
+      const [foot, way, bend] = place(k, i * GOLDEN + random(), height * leafy * (0.8 + random() * 0.4), 0.05 + arch * 0.6 + open * 0.9, arch * (1.1 + random() * 2.2), 4);
       mesh.sheet(foot, way, { ...bend, width: bladeWidth, picture: "blade", low: bright(d.leaf, low * t), high: bright(d.leaf, (high + 0.15) * t), pointed: true });
     }
     if (!d.bloom && !d.autumn && !d.dry) return;
@@ -39,17 +40,17 @@ export const BUILDERS: Builders = {
       const k = outward(i, plumes, 0.3);
       const turn = i * GOLDEN + 0.7;
       const long = Math.max(height * 0.2, height * (0.86 + random() * 0.16) - plumeLength * 0.6);
-      const lean = Math.min(0.08 + arch * 0.24, Math.max(0, radius * 0.7 - plumeLength * 0.25) / long);
+      const lean = Math.min(0.08 + arch * 0.24 + open * 0.6, Math.max(0, radius * 0.7 - plumeLength * 0.25) / long);
       const stalk = mesh.blade(dir(turn, 0).multiplyScalar(radius * 0.25 * k), dir(turn, 1.56 - k * lean), long, 0.012, 0.3 * arch, 2, d.leaf, tone("#c9b184"));
       const foot = stalk.end.clone().addScaledVector(stalk.way, -0.15 * plumeLength);
       mesh.ball = stalk.end.clone().addScaledVector(stalk.way, -0.25 * plumeLength);
       const turned = random();
-      for (const a of [0, Math.PI / 2]) mesh.card(foot, dir(turn + a + turned, 0), stalk.way, plumeLength * 0.6, plumeLength, "plume", bright(silk, 0.95), { bend: 0.25 });
+      for (const a of [0, Math.PI / 2]) mesh.card(foot, dir(turn + a + turned, 0), stalk.way, plumeLength * plumeWidth, plumeLength, bristles ? "brush" : "plume", bright(silk, 0.95), { bend: 0.25 });
       mesh.ball = null;
     }
   },
 
-  "leafy-bush"(d, { leaves, leafSize, flowers, flowerSize, hips }) {
+  "leafy-bush"(d, { leaves, leafSize, flowers, flowerSize, hips, divided }) {
     const { mesh, random, radius, height } = d;
     const wood = stems(d, some(d, d.bare ? 14 : 9), radius * (d.bare ? 0.92 : 0.7), height * (d.bare ? 0.88 : 0.68), 0.008, tone(d.bare ? "#7d6a48" : "#5d6b38"), 0.12);
     if (d.bare) {
@@ -62,13 +63,13 @@ export const BUILDERS: Builders = {
     for (let i = 0; i < n; i++) {
       const p = onDome(d, i, n, radius * 0.92, height * 0.86, 0.02);
       if (i % 4 === 0) p.at.multiplyScalar(0.65);
-      mesh.card(p.at.addScaledVector(p.out, -0.35 * leafSize), steep(p.out).applyAxisAngle(UP, (random() - 0.5) * 1.4), UP, leafSize, leafSize, "rose-leaf", bright(d.leaf, 0.95 + random() * 0.5), { bend: 0.15 });
+      mesh.card(p.at.addScaledVector(p.out, -0.35 * leafSize), steep(p.out).applyAxisAngle(UP, (random() - 0.5) * 1.4), UP, leafSize, leafSize, divided ? "divided" : "rose-leaf", bright(d.leaf, 0.95 + random() * 0.5), { bend: 0.15 });
     }
     if (!d.bloom) return;
     mesh.foliage = 0;
     const open = some(d, flowers);
     for (let i = 0; i < open; i++) {
-      const p = onDome(d, i + 0.4, open, radius * 0.9, height * 0.8, 0.12);
+      const p = onDome(d, i + 0.4, open, radius * 0.9, height * (divided ? 0.9 : 0.8), divided ? 0.5 : 0.12);
       const width = flowerSize * (0.9 + random() * 0.25);
       const up = upAlong(p.out);
       mesh.card(p.at.addScaledVector(up, -width / 2), p.out, up, width, width, "rose", bright(mix(d.bloom, WHITE, 0.22), 1.15 + random() * 0.2), { bend: 0.2, fold: 0.24 });
@@ -108,11 +109,17 @@ export const BUILDERS: Builders = {
     });
   },
 
-  spikes(d, { spikes, spikeLength, cushion, leafWidth }) {
+  spikes(d, { spikes, spikeLength, cushion, leafWidth, broadLeaves, lean, loose }) {
     const { mesh, random, radius, height } = d;
-    const leaves = d.bloom ? 180 : 330;
+    const leaves = broadLeaves ? 120 : d.bloom ? 180 : 330;
     for (let i = 0; i < leaves; i++) {
       const p = onDome(d, i, leaves, radius * 0.8, height * cushion);
+      if (broadLeaves) {
+        const t = 0.8 + random() * 0.4;
+        const q = onMound(d, i, leaves, radius * 0.72, height * cushion * 0.72);
+        mesh.sheet(q.at, dir(q.turn + (random() - 0.5) * 1.6, 1.15 - q.k * 0.85 + random() * 0.4), { length: leafWidth * (2.8 + random() * 0.8), width: leafWidth, picture: "leaf", low: bright(d.leaf, 0.85 * t), high: bright(d.leaf, 1.15 * t), roll: (random() - 0.5) * 1.2 });
+        continue;
+      }
       mesh.blade(p.at.clone().multiplyScalar(0.45 + random() * 0.2), p.out.clone().add(v(0, 0.35, 0)).normalize(), height * (0.24 + random() * 0.08), leafWidth, 0, 1, bright(d.leaf, 0.7), bright(d.leaf, 1.15));
     }
     if (!d.bloom) return;
@@ -120,14 +127,21 @@ export const BUILDERS: Builders = {
     const n = some(d, spikes);
     for (let i = 0; i < n; i++) {
       const k = outward(i, n, 0.3);
-      const out = dir(i * GOLDEN + random() * 0.3, 1.52 - k * 0.55);
+      const out = dir(i * GOLDEN + random() * 0.3, 1.52 - k * 1.1 * lean);
       const stalk = mesh.blade(v(out.x * radius * 0.4, height * 0.25, out.z * radius * 0.4), out, Math.max(0.02, height * (0.6 + random() * 0.16) - spikeLength), 0.006, 0.08, 2, d.leaf);
+      if (loose) {
+        const turned = random() * 3;
+        mesh.ball = stalk.end.clone().addScaledVector(stalk.way, -spikeLength * 0.8);
+        for (const a of [0, Math.PI / 2]) mesh.card(stalk.end, dir(turned + a, 0), stalk.way, spikeLength * 0.3, spikeLength, "ring-spike", bright(d.bloom, 1.05 + random() * 0.35));
+        mesh.ball = null;
+        continue;
+      }
       mesh.whorls(stalk.end, stalk.way, spikeLength, 0.005 + spikeLength * 0.1, 4, bright(d.bloom, 0.65), mix(d.bloom, WHITE, 0.12));
     }
   },
 
   /** Broad leaves on their own stalks. Each lies at another angle, as those of a real one. */
-  rosette(d, { leaves, leafSize, roundness, stalks }) {
+  rosette(d, { leaves, leafSize, roundness, stalks, smooth, bunches }) {
     const { mesh, random, radius, height } = d;
     for (let i = 0; i < leaves; i++) {
       const k = (i + 0.5) / leaves;
@@ -138,13 +152,14 @@ export const BUILDERS: Builders = {
       const young = i < 5;
       const length = radius * leafSize * (young ? 0.7 : 0.75 + random() * 0.45);
       mesh.sheet(stalk.end, dir(turn + (young ? Math.PI : 0) + (random() - 0.5) * 0.9, 0.75 - k * 0.7 + (random() - 0.5) * 0.6), {
-        length, width: length * roundness, picture: "heart", low: bright(d.leaf, t), high: bright(d.leaf, t * 1.12), droop: 0.55 + random() * 0.75, fold: 0.06 + random() * 0.08, roll: (random() - 0.5) * 0.9, segments: 3,
+        length, width: length * roundness, picture: smooth ? "paddle" : "heart", low: bright(smooth ? turning(d, i) : d.leaf, t), high: bright(smooth ? turning(d, i) : d.leaf, t * 1.12), droop: 0.55 + random() * 0.75, fold: 0.06 + random() * 0.08, roll: (random() - 0.5) * 0.9, segments: 3,
       });
     }
     if (!d.bloom) return;
     mesh.foliage = 0;
     for (let i = 0; i < stalks; i++) {
-      const stalk = mesh.blade(v(0, height * 0.25, 0), dir(i * GOLDEN + 0.5, 1.33), height * (0.86 + random() * 0.1), 0.012, 0.12, 2, d.leaf);
+      const stalk = mesh.blade(v(0, height * 0.25, 0), dir(i * GOLDEN + 0.5, 1.33), height * ((bunches ? 0.62 : 0.86) + random() * 0.1), bunches ? 0.018 : 0.012, 0.12, 2, bunches ? RED_STALK : d.leaf);
+      if (bunches) { bunch(d, stalk.end, stalk.way, 14, height * 0.13, height * 0.1); continue; }
       for (let j = 0; j < 10; j++) {
         const at = stalk.end.clone().addScaledVector(stalk.way, -j * 0.027);
         const a = i + j * GOLDEN;
@@ -191,4 +206,6 @@ export const BUILDERS: Builders = {
       mesh.card(e.at.clone().add(aside).add(v(0, 0.3, 0)), dir(random() * TURN, 0), v(0, -1, 0), long * 0.62, long, "birch", bright(d.leaf, 1.25 * (0.82 + random() * 0.36)), { bend: 0.12, hang: true });
     }
   },
+
+  ...PERENNIALS,
 };
