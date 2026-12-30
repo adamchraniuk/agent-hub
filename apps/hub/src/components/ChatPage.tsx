@@ -36,7 +36,7 @@ export function ChatPage({ parcelAgent }: { parcelAgent: string }) {
   }, [working, list.reload]);
 
   const remove = async (id: string) => {
-    if (!confirm(say("Usunąć tę rozmowę i jej przebiegi z huba?", "Delete this conversation and its runs from the hub?"))) return;
+    if (!confirm(say("Usunąć tę rozmowę i jej przebiegi z huba? Artefakty, które w niej powstały, zostaną razem z danymi, które w nich są. Usuniesz je na stronie „Artefakty”.", "Delete this conversation and its runs from the hub? The artifacts made in it stay, together with the data in them. You can delete them on the page “Artifacts”."))) return;
     try {
       await api(`/api/conversations/${encodeURIComponent(id)}`, { method: "DELETE" });
       if (open?.id === id) fresh();

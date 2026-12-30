@@ -15,7 +15,7 @@ import { useNarrow } from "./useNarrow";
 import { useWho } from "./Who";
 import { useTalk } from "./useTalk";
 import type { SalesMessage, SalesPart } from "@/lib/agents/vendor/northdesk/salesChat";
-import { AGENT_IDS, orderSent, agentNames, type AgentId, type HubMessage, type RunRecord, type TaskView } from "@/lib/contract";
+import { AGENT_IDS, orderSent, agentNames, type AgentId, linkTo, type HubMessage, type RunRecord, type TaskView } from "@/lib/contract";
 import { threadOf } from "@/lib/stream/thread";
 
 const examplesIn = (say: Say) => [
@@ -161,9 +161,9 @@ export function Chat({ id, exists, parcelAgent, onChanged }: Props) {
     if (p.type === "data-problem") return <p key={i} className="problem">{p.data.text}{repeatable && message.metadata && <> <button type="button" className="link" onClick={() => void again(message.metadata!.runId)}>{say("Spróbuj ponownie", "Try again")}</button></>}</p>;
     if (p.type === "data-pcBuilds") return <PcCard key={i} data={p.data} chosen={pcVariant} active={message.id === pcMessage?.id} onChoose={(name) => setVariants((v) => ({ ...v, pc: { card: pcCard!, name } }))} />;
     if (p.type === "data-text") return <TextCard key={i} data={p.data} />;
-    if (p.type === "data-artifact") return p.data.id ? <p key={i} className="quiet">{say("Artefakt:", "Artifact:")} <Link href={`/artifacts/${p.data.id}?v=${p.data.version}`}>{p.data.name}</Link> · v{p.data.version}</p> : null;
+    if (p.type === "data-artifact") return p.data.id ? <p key={i} className="quiet">{say("Artefakt:", "Artifact:")} <Link href={`/artifacts/${p.data.id}?v=${p.data.version}`}>{p.data.name}</Link>{!linkTo[p.data.kind] && ` · v${p.data.version}`}</p> : null;
     if (p.type === "data-parcel") return (
-      <div key={i} className="card plot-line"><span><strong>{say("Działka", "Plot")} {p.data.parcelId}</strong><small>{Math.round(p.data.area)} m² · {p.data.zone ?? say("bez strefy", "no zone")} · {say("warianty", "variants")}: {p.data.variants}{p.data.zoningRead && !p.data.zoningConfirmed ? say(" · parametry czekają na zatwierdzenie", " · the parameters wait for approval") : ""}</small></span>{p.data.parcelId === parcelId && !plot && <button type="button" onClick={openPanel}>{say("Otwórz panel", "Open the panel")}</button>}</div>
+      <div key={i} className="card plot-line"><span><strong>{say("Działka", "Plot")} {p.data.parcelId}</strong><small>{p.data.area === undefined ? say("obecny projekt", "the current project") : <>{Math.round(p.data.area)} m² · {p.data.zone ?? say("bez strefy", "no zone")} · {say("warianty", "variants")}: {p.data.variants}{p.data.zoningRead && !p.data.zoningConfirmed ? say(" · parametry czekają na zatwierdzenie", " · the parameters wait for approval") : ""}</>}</small></span>{p.data.parcelId === parcelId && !plot && <button type="button" onClick={openPanel}>{say("Otwórz panel", "Open the panel")}</button>}</div>
     );
     if (p.type === "data-map") return (
       <div key={i} className="card plot-line"><span><strong>{say("Mapa działek", "Map of plots")}</strong><small>{p.data.label || say("cała Polska", "the whole of Poland")}</small></span>{`${message.id}${i}` === target && !plot && <button type="button" onClick={openPanel}>{say("Otwórz mapę", "Open the map")}</button>}</div>
@@ -191,7 +191,7 @@ export function Chat({ id, exists, parcelAgent, onChanged }: Props) {
         <span className="avatar" aria-hidden="true">{agentId === "hub" ? "A" : names[agentId][0]}</span>
         <div className="parts">
           <p className="by"><strong>{names[agentId]}</strong>{decision && <span title={decision.reason}>{decision.decision === "handoff" ? `${decision.reason} · ` : ""}{decided[decision.by]}{decision.by === "rule" ? "" : ` ${seconds(decision.ms)}`}</span>}</p>
-          {meta?.continued && <p className="quiet">{say("Od tej wersji zaczynasz. Napisz, co zmienić.", "You go on from this version. Write what to change.")}</p>}
+          {meta?.continued && <p className="quiet">{agentId === "parcel" ? say("Pracujesz dalej na tej działce. Napisz, co zmienić.", "You go on with this plot. Write what to change.") : say("Od tej wersji zaczynasz. Napisz, co zmienić.", "You go on from this version. Write what to change.")}</p>}
           {meta?.asked && <p className="quiet">{say("Sprawa: „", "Matter: “")}{meta.asked}”</p>}
           {message.parts.map((p, i) => part(message, p, i))}
           {task && (

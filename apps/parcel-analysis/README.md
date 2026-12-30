@@ -80,6 +80,7 @@ skills/<id>/SKILL.md + rules.json ───────────────�
 - `src/lib/agent/`: zoning extraction, the layout loop, the eval.
 - `src/lib/garden/`: plant catalogue, spacing, growth, seasons, position of the sun and shadows. `src/components/scene3d.ts` builds the 3D garden from the same data.
 - `src/lib/export/`: DXF R12 in metres of the PL-2000 zone of the plot (EPSG:2176 to 2179), PDF to scale on A3. Both name the assumptions, broken rules and rules to verify; in the DXF they are on the layer NOTES.
+- `src/lib/chat/`: the answers in the hub. One that changed the project says so with `data-artifact`, so the hub keeps the plot among the artifacts and the time of the change.
 - `src/lib/server/store.ts`: storage behind a small interface, Postgres, one project for each person and plot.
 
 The model proposes positions and sizes. It never computes a dimension or ratio that the app shows. If three corrections do not fix a layout, or the provider stops answering after a first attempt, you get the best attempt with the broken rules listed.

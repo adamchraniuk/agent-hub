@@ -4,7 +4,7 @@ import { useSay } from "language/react";
 import Link from "next/link";
 import { useState } from "react";
 import { dated, useApi } from "@/components/api";
-import { AGENT_IDS, agentNames, type ArtifactRow } from "@/lib/contract";
+import { AGENT_IDS, agentNames, type ArtifactRow, linkTo } from "@/lib/contract";
 
 /** Amounts in names hold spaces that do not break, and nobody types those. */
 const plain = (text: string) => text.toLowerCase().replace(/\s+/g, " ").trim();
@@ -19,10 +19,10 @@ export default function ArtifactsPage() {
   return (
     <main className="stack">
       <header className="split"><h1>{say("Artefakty", "Artifacts")}</h1></header>
-      <p className="quiet">{say("Wyniki pracy agentów, do których możesz wrócić. Każda zmiana to nowa wersja, a stare zostają. Widzisz je tylko Ty.", "Results of the agents that you can come back to. Each change is a new version, and the old ones stay. Only you see them.")}</p>
+      <p className="quiet">{say("Wyniki pracy agentów, do których możesz wrócić. Każda zmiana to nowa wersja, a stare zostają. Działka otwiera się zawsze z obecnym projektem. Artefakty widzisz tylko Ty.", "Results of the agents that you can come back to. Each change is a new version, and the old ones stay. A plot always opens with its current project. Only you see your artifacts.")}</p>
       {error && <p className="problem">{error}</p>}
       {!data && !error && <p className="quiet">{say("Wczytuję artefakty…", "Loading the artifacts…")}</p>}
-      {data?.length === 0 && <p className="quiet">{say("Nie masz jeszcze artefaktów. Poproś w czacie o złożenie komputera, tłumaczenie albo korektę, a wynik pojawi się tutaj.", "You have no artifacts yet. Ask in the chat for a computer, a translation or a correction, and the result will appear here.")}</p>}
+      {data?.length === 0 && <p className="quiet">{say("Nie masz jeszcze artefaktów. Poproś w czacie o złożenie komputera, projekt działki, tłumaczenie albo korektę, a wynik pojawi się tutaj.", "You have no artifacts yet. Ask in the chat for a computer, a design of a plot, a translation or a correction, and the result will appear here.")}</p>}
       {!!data?.length && (
         <>
           <div className="tools find">
@@ -31,7 +31,7 @@ export default function ArtifactsPage() {
           </div>
           {!found!.length && <p className="quiet">{say("Nic nie pasuje do wyszukiwania.", "Nothing matches the search.")}</p>}
           {!!found!.length && <ul className="artifacts" aria-label={say("Lista artefaktów", "List of artifacts")}>{found!.map((a) => (
-            <li key={a.id} className="panel"><Link href={`/artifacts/${a.id}`}>{a.name}</Link><span className="flag">v{a.version}</span><small>{names[a.agentId]} · {dated(a.updatedAt)}</small></li>
+            <li key={a.id} className="panel"><Link href={`/artifacts/${a.id}`}>{a.name}</Link><span className="flag">{linkTo[a.kind] ? say(`zmiany: ${a.version}`, `changes: ${a.version}`) : `v${a.version}`}</span><small>{names[a.agentId]} · {dated(a.updatedAt)}</small></li>
           ))}</ul>}
         </>
       )}

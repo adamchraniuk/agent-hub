@@ -50,3 +50,15 @@ for (const [width, height] of [[1440, 860], [1100, 700]] as const)
     await page.getByRole("button", { name: "Zmniejsz" }).click();
     await expect.poll(async () => (await box(frame)).height).toBeGreaterThan(height * 0.7);
   });
+
+test("the artifact of a plot opens the project with the changes of the agent", async ({ page }) => {
+  await page.goto("/");
+  await send(page, `Zaprojektuj ogród z tarasem na działce ${PLOT}`);
+  await page.getByText(`Artefakt: Działka ${PLOT}`, { exact: true }).getByRole("link").click();
+  const drawing = page.frameLocator("iframe").getByTestId("drawing");
+  await expect(drawing).toBeVisible();
+  await expect(page.frameLocator("iframe").getByTestId("garden-list").locator(".parts li").first()).toBeVisible();
+  expect((await box(drawing)).height).toBeGreaterThan(300);
+  await expect(page.getByRole("region", { name: "Historia zmian" }).getByRole("listitem")).toHaveCount(1);
+  await page.screenshot({ path: "test-results/real-artifact.png" });
+});

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { startTestAuth, type TestAuth } from "auth-client/testing";
+import { startTestAuth, type TestAuth, type TestPerson } from "auth-client/testing";
 import { testDatabase } from "database/testing";
 import { startFakeAgents } from "../../../testing/fakeAgents";
 import { startRedis } from "../../../testing/redis";
@@ -34,9 +34,9 @@ afterAll(async () => {
 });
 
 /** A person who has nothing yet, with the hub as their browser reaches it. */
-function somebody() {
-  const id = `person-${++people}`;
-  const cookie = login.signIn({ role: "guest", id });
+function somebody(who: Partial<TestPerson> = {}) {
+  const id = who.id ?? `person-${++people}`;
+  const cookie = login.signIn({ role: "guest", id, ...who });
   const call = async (method: string, path: string, body?: unknown) => {
     const [root, one, ...rest] = path.split("/") as [string, ...string[]];
     const route = [root, ...(one ? ["[id]"] : []), ...(rest[0] ? [rest[0]] : []), ...(rest[1] ? ["[version]"] : [])].join("/");
@@ -58,6 +58,7 @@ function somebody() {
     version: async (artifact: string, version: number) => (await call("GET", `artifacts/${artifact}/versions/${version}`)).body as ArtifactVersion,
   };
 }
+const PLOT = "206101_1.0002.506/19";
 const card = (message: HubMessage, type: "data-pcBuilds" | "data-text") => (message.parts.find((p) => p.type === type) as { data: unknown }).data;
 const sent = () => agents.stats().bodies.at(-1)!.body;
 
@@ -192,4 +193,130 @@ test("the same key at two people, and two results saved at once, do not mix", as
   await store().artifacts.save({ ...made, owner: "janina", content: { n: 1 } });
   const [[zofia], [janina]] = await Promise.all([store().artifacts.list("zofia"), store().artifacts.list("janina")]);
   expect([zofia!.version, janina!.version]).toEqual([4, 1]);
+});
+
+test("a plot has one artifact with the times of its changes, and an answer that changes nothing adds none", async () => {
+  agents.reset();
+  const ola = somebody();
+  await ola.say(`Pokaż działkę ${PLOT}`);
+  expect(await ola.artifacts()).toEqual([]);
+  await ola.say("Odczytaj plan działki");
+  await ola.say(`Pokaż działkę ${PLOT}`);
+  await ola.say(`Odczytaj plan działki ${PLOT}`, `${ola.id}-other`);
+  const plots = await ola.artifacts();
+  expect(plots).toMatchObject([{ agentId: "parcel", kind: "parcel", name: `Działka ${PLOT}`, version: 2 }]);
+  const { versions } = await ola.artifact(plots[0]!.id);
+  expect(versions.map((v) => v.conversation)).toMatchObject([{ id: `${ola.id}-other` }, { id: `${ola.id}-talk` }]);
+  for (const { version } of versions) expect((await ola.version(plots[0]!.id, version)).content).toEqual({ parcelId: PLOT });
+});
+
+/** Deletes a conversation as the person does on the page. */
+const forgetTalk = async (who: ReturnType<typeof somebody>, conversation = `${who.id}-talk`) => expect((await who.call("DELETE", `conversations/${conversation}`)).status).toBe(200);
+
+test("an artifact stays after its conversation is deleted, and going on from it opens a new conversation", async () => {
+  const ola = somebody();
+  const first = card(await ola.say("Komputer do gier do 9000 zł"), "data-pcBuilds");
+  await ola.say("Zrób to ciszej");
+  await forgetTalk(ola);
+  const [build] = await ola.artifacts();
+  expect((await ola.artifact(build!.id)).versions).toMatchObject([{ version: 2, conversation: "deleted" }, { version: 1, conversation: "deleted" }]);
+  expect((await ola.version(build!.id, 1)).content).toEqual(first);
+
+  const { status, body } = await ola.call("POST", `artifacts/${build!.id}/continue`, { version: 1 });
+  expect(status).toBe(200);
+  expect((await ola.call("GET", "conversations")).body).toMatchObject([{ id: body.conversationId, title: build!.name }]);
+  const [shown, ...rest] = await ola.messages(body.conversationId);
+  expect([shown!.metadata, rest]).toMatchObject([{ agentId: "pc-builder", continued: true }, []]);
+  expect(card(shown!, "data-pcBuilds")).toEqual(first);
+
+  await ola.say("Podsumuj to?", body.conversationId);
+  expect(sent()).toMatchObject({ last: first, artifact: expect.any(String) });
+});
+
+test("a version made without a conversation can be continued in a new one", async () => {
+  const ola = somebody();
+  const content = { title: "Tekst", result: "Dzień dobry", changes: [], notes: "", warnings: [] };
+  const { id } = await store().artifacts.save({ owner: ola.id, agentId: "writing", kind: "text", key: "panel", name: "Powitanie", content });
+  expect((await ola.artifact(id)).versions).toMatchObject([{ version: 1, conversation: null }]);
+  const { status, body } = await ola.call("POST", `artifacts/${id}/continue`, { version: 1 });
+  expect(status).toBe(200);
+  await ola.say("A teraz przetłumacz to na angielski", body.conversationId);
+  expect(sent()).toMatchObject({ last: content, artifact: "panel" });
+  expect((await ola.artifact(id)).versions).toMatchObject([{ version: 2, conversation: { id: body.conversationId, title: "Powitanie" } }, { version: 1 }]);
+});
+
+test("going on from a plot gives the agent the plot, in its conversation or in a new one, and does not repeat a plot that is already open", async () => {
+  agents.reset();
+  const ola = somebody();
+  const talk = `${ola.id}-talk`;
+  await ola.say(`Odczytaj plan działki ${PLOT}`);
+  const { id } = (await ola.artifacts())[0]!;
+  const goOn = async () => (await ola.call("POST", `artifacts/${id}/continue`, { version: 1 })).body.conversationId as string;
+  await ola.say("Ile ma ta działka?");
+  const { length } = await ola.messages(talk);
+  expect([await goOn(), (await ola.messages(talk)).length]).toEqual([talk, length]);
+  await ola.say("Chcę wybrać inną działkę");
+  expect([await goOn(), (await ola.messages(talk)).length]).toEqual([talk, length + 3]);
+
+  await forgetTalk(ola);
+  const fresh = await goOn();
+  expect(await ola.messages(fresh)).toMatchObject([{ metadata: { agentId: "parcel", continued: true }, parts: [{ type: "data-parcel", data: { parcelId: PLOT } }, { type: "data-artifact" }] }]);
+  await ola.say("Ułóż na działce dom", fresh);
+  expect(sent()).toMatchObject({ last: { parcelId: PLOT }, artifact: PLOT });
+});
+
+/** The link to an Artifact in the last answer of a conversation. */
+const linkIn = (message: HubMessage) => (message.parts.find((p) => p.type === "data-artifact") as { data: { id: string; version: number } }).data;
+
+test("after signing in, a guest's artifacts belong to the account, with their names, versions and conversations", async () => {
+  const guest = somebody();
+  await guest.say("Komputer do gier do 9000 zł");
+  await guest.say("Zrób to ciszej");
+  const { id } = (await guest.artifacts())[0]!;
+  await guest.call("PATCH", `artifacts/${id}`, { name: "Prezent" });
+  const account = somebody({ role: "user", guests: [guest.id] });
+  expect(await account.artifacts()).toMatchObject([{ id, name: "Prezent", version: 2 }]);
+  expect((await account.artifact(id)).versions).toMatchObject([2, 1].map((version) => ({ version, conversation: { id: `${guest.id}-talk` } })));
+  expect(await guest.artifacts()).toEqual([]);
+  expect((await account.call("POST", `artifacts/${id}/continue`, { version: 1 })).body).toEqual({ conversationId: `${guest.id}-talk` });
+});
+
+test("a plot of a guest and the same plot of the account become one artifact with both histories in the order of time", async () => {
+  agents.reset();
+  const [guest, other] = [somebody(), somebody()];
+  let account = somebody({ role: "user" });
+  const read = `Odczytaj plan działki ${PLOT}`;
+  await account.say(read, "account-first");
+  await guest.say(read, "guest-first");
+  await other.say(read, "other-guest");
+  await account.say(read, "account-second");
+  await guest.say(read, "guest-second");
+  const [mine] = await account.artifacts();
+  await account.call("PATCH", `artifacts/${mine!.id}`, { name: "Dom rodziców" });
+  account = somebody({ role: "user", id: account.id, guests: [guest.id, other.id] });
+
+  // Every request of a page that opens after signing in asks for it at once.
+  const lists = await Promise.all([1, 2, 3, 4].map(() => account.artifacts()));
+  for (const list of lists) expect(list).toMatchObject([{ kind: "parcel", name: "Dom rodziców", version: 5 }]);
+  const { id } = lists[0]![0]!;
+  const order = ["guest-second", "account-second", "other-guest", "guest-first", "account-first"];
+  expect((await account.artifact(id)).versions.map((v) => [v.version, (v.conversation as { id: string }).id])).toEqual(order.map((talk, i) => [5 - i, talk]));
+  for (const [i, talk] of order.entries()) expect(linkIn((await account.messages(talk)).at(-1)!)).toMatchObject({ id, version: 5 - i });
+  expect([await guest.artifacts(), await other.artifacts()]).toEqual([[], []]);
+});
+
+test("two histories with contents keep every content, and the newest one is the current version", async () => {
+  const [guest, ola] = [somebody(), somebody({ role: "user" })];
+  const save = async (owner: string, n: number) => { await store().artifacts.save({ owner, agentId: "writing", kind: "text", key: "same", name: `Tekst ${n}`, content: { n } }); await Bun.sleep(3); };
+  await save(ola.id, 1);
+  await save(guest.id, 2);
+  await save(guest.id, 3);
+  await save(ola.id, 3);
+  await store().adopt({ id: ola.id, role: "user", guests: [guest.id, ola.id] });
+  const [text] = await ola.artifacts();
+  expect(text).toMatchObject({ name: "Tekst 3", version: 4 });
+  expect(await Promise.all([1, 2, 3, 4].map(async (v) => (await ola.version(text!.id, v)).content))).toEqual([{ n: 1 }, { n: 2 }, { n: 3 }, { n: 3 }]);
+  await save(ola.id, 3);
+  await save(ola.id, 5);
+  expect(await ola.artifacts()).toMatchObject([{ id: text!.id, version: 5 }]);
 });

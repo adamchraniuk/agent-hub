@@ -40,13 +40,17 @@ A hub from before 30 December 2026 refuses `data-usage` and `data-artifact` and 
 
 An Artifact is a lasting result that a person comes back to, on the hub's page "Artifacts". An agent says so with `data-artifact`, sent after the card:
 
-- `kind`: the name of the card without `data-`, now `pcBuilds` or `text`. The content of the version is the data of the last card of this kind in the same answer. A new kind needs an entry in `ARTIFACT_KINDS` (`src/lib/contract.ts`) and a drawing in `src/components/ArtifactCard.tsx`.
+- `kind`: the name of the card without `data-`, now `pcBuilds`, `text` or `parcel`. The content of the version is the data of the last card of this kind in the same answer. A new kind needs an entry in `ARTIFACT_KINDS` (`src/lib/contract.ts`) and a drawing in `src/components/ArtifactCard.tsx`.
 - `key`: which Artifact it is, up to 200 characters. An agent that changed the earlier result gives back the `artifact` that came with the message. Without a key it is a new Artifact, and the hub makes the key. An agent whose results have a lasting name of their own can give that as the key, also the first time.
 - `name`: up to 200 characters, in the language of the screen. It is the name on the page until the person gives another.
 
+A plot stays with its agent, which has only the current project. The key is the number of the plot, and a version is only the time of a change, without content, so every `data-artifact` adds one. The agent therefore sends it only after an answer that changed the project, also one that ended with an error. A kind like this needs an entry in `linkTo` (`src/lib/contract.ts`), which makes the card from the key.
+
 A key counts only within one person, agent and kind. The hub saves the version together with the answer, also when the answer ends with an error after the card. A content equal to the last version adds nothing. A card without `data-artifact`, such as a question about the budget, is not kept, and neither are cards from before this part of the protocol.
 
-"Continue" puts the chosen version at the end of its conversation, so the agent gets it as `last` with its key, like any other last card.
+"Continue" puts the chosen version at the end of its conversation, so the agent gets it as `last` with its key, like any other last card. When the conversation was deleted, or there was none, it opens a new one. For a plot `last` is then only `{ parcelId }`.
+
+After signing in, the Artifacts of a guest go to the account. When both have one under the same key, all their versions become one history in the order of time, with new numbers, and the links in the answers follow.
 
 The description of an agent for the router stays in the hub (`src/lib/agents/registry.ts`), because the router must also know an agent that is down.
 

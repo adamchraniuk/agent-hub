@@ -2,10 +2,10 @@ import type { Identity } from "auth-client";
 import { generateId } from "ai";
 import { type Database, json, openDatabase, type Queries } from "database";
 import { say } from "language";
-import { orderSent, ACTIVE, type HubMessage, type Review, type RunRecord, type RunStatus } from "../contract";
+import { orderSent, ACTIVE, linkTo, type HubMessage, type Review, type RunRecord, type RunStatus } from "../contract";
 import { Conflict, NotFound } from "../respond";
-import { lastCard } from "../stream/thread";
-import { ArtifactStore } from "./artifacts";
+import { lastCard, openPlot } from "../stream/thread";
+import { ArtifactStore, type Joined } from "./artifacts";
 import { SkillStore } from "./skills";
 
 export interface ConversationRow {
@@ -112,12 +112,28 @@ export class HubStore {
 
   /** Gives an account what its owner made as a guest. What was here before there were accounts goes to the first admin. */
   async adopt({ id, role, guests }: Pick<Identity, "id" | "role" | "guests">): Promise<void> {
+    guests = guests.filter((guest) => guest !== id);
     if (!guests.length && role !== "admin") return;
     const from = `(owner = ANY($1) OR ($2 AND owner IS NULL))`;
     const values = [guests, role === "admin"];
     // Asked at every request, so it only looks when nothing is left to hand over.
-    const found = await this.db.one<{ conversations: boolean; skills: boolean }>(`SELECT EXISTS (SELECT 1 FROM conversations WHERE ${from}) AS conversations, EXISTS (SELECT 1 FROM skills WHERE ${from}) AS skills`, values);
+    const found = await this.db.one<{ conversations: boolean; skills: boolean; artifacts: boolean }>(`SELECT EXISTS (SELECT 1 FROM conversations WHERE ${from}) AS conversations, EXISTS (SELECT 1 FROM skills WHERE ${from}) AS skills, EXISTS (SELECT 1 FROM artifacts WHERE owner = ANY($1)) AS artifacts`, values);
     for (const table of ["conversations", "skills"] as const) if (found![table]) await this.db.run(`UPDATE ${table} SET owner = $3 WHERE ${from}`, [...values, id]);
+    if (found!.artifacts) await this.db.together(async (db) => {
+      const joined = await this.artifacts.adopt(id, guests, db);
+      if (joined.length) await this.pointTo(db, id, joined);
+    }, { lock: `artifacts:${id}` });
+  }
+
+  /** The answers of an account that show a version of an Artifact get its present address. */
+  private async pointTo(db: Queries, owner: string, joined: Joined[]): Promise<void> {
+    const now = (at: Joined[number]["from"]) => joined.reduce((place, versions) => versions.find(({ from }) => from.id === place.id && from.version === place.version)?.to ?? place, at);
+    const rows = await db.all<{ conversationId: string; content: HubMessage }>(`SELECT conversation_id AS "conversationId", content FROM messages WHERE conversation_id IN (SELECT id FROM conversations WHERE owner = $1)
+      AND EXISTS (SELECT 1 FROM json_array_elements(content -> 'parts') AS part WHERE part ->> 'type' = 'data-artifact' AND part -> 'data' ->> 'id' = ANY($2)) ORDER BY conversation_id, id FOR UPDATE`, [owner, [...new Set(joined.flat().map(({ from }) => from.id))]]);
+    for (const { conversationId, content } of rows) {
+      const parts = content.parts.map((part) => (part.type === "data-artifact" && part.data.id && part.data.version ? { ...part, data: { ...part.data, ...now({ id: part.data.id, version: part.data.version }) } } : part));
+      await on(db).saveMessage(conversationId, { ...content, parts });
+    }
   }
 
   /** Writes down the message and its task before any work starts. */
@@ -134,20 +150,27 @@ export class HubStore {
     });
   }
 
-  /** Puts a version of an Artifact at the end of its conversation, so that its agent gets it as the last card. Gives the id of the conversation. */
+  /** Puts a version of an Artifact at the end of its conversation, or of a new one when that is gone, so that its agent gets it as the last card. Gives the id of the conversation. */
   async goOnFrom(artifactId: string, version: number, owner: string): Promise<string> {
     const { agentId, kind, key, name, content, conversationId, runId } = await this.artifacts.whole(artifactId, version, owner);
-    if (!conversationId) throw new NotFound(noConversation());
-    await this.mustOwn(conversationId, owner);
-    await this.changing(conversationId, async (db, does) => {
-      const last = lastCard(((await does.messages(conversationId)) ?? []).filter((m) => m.metadata?.agentId === agentId), kind)?.artifact;
-      if (last?.id === artifactId && last.version === version) return;
-      const data = { kind, key, name, id: artifactId, version };
-      const message = { id: generateId(), role: "assistant", metadata: { agentId, runId: runId ?? "", continued: true }, parts: [{ type: `data-${kind}`, data: content }, { type: "data-artifact", data }] } as HubMessage;
+    const data = { kind, key, name, id: artifactId, version };
+    const message = { id: generateId(), role: "assistant", metadata: { agentId, runId: runId ?? "", continued: true }, parts: [{ type: `data-${kind}`, data: content }, { type: "data-artifact", data }] } as HubMessage;
+    const goesOn = conversationId && await this.changing(conversationId, async (_db, does) => {
+      if ((await does.ownerOf(conversationId)) !== owner) return false;
+      const messages = ((await does.messages(conversationId)) ?? []).filter((m) => m.metadata?.agentId === agentId);
+      const last = lastCard(messages, kind)?.artifact;
+      if (linkTo[kind] ? openPlot(messages) === key : last?.id === artifactId && last.version === version) return true;
       await does.insertMessage(conversationId, message, await does.nextTurn(conversationId), 0);
       await does.touch(conversationId);
+      return true;
     });
-    return conversationId;
+    if (goesOn) return conversationId;
+    const fresh = generateId();
+    await this.changing(fresh, async (db, does) => {
+      await db.run("INSERT INTO conversations (id, title, updated_at, owner) VALUES ($1, $2, $3, $4)", [fresh, name, new Date().toISOString(), owner]);
+      await does.insertMessage(fresh, message, 0, 0);
+    });
+    return fresh;
   }
 
   /** Adds the tasks for the other matters of the same message, right after its first answer. */

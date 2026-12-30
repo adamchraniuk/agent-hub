@@ -69,3 +69,45 @@ test("artifacts: found on their page, opened in an earlier version, continued fr
   expect(await fits(page)).toBe(true);
   await page.screenshot({ path: "test-results/phone-artifacts.png" });
 });
+
+test("a plot: one artifact that opens its current project, and the way back to the chat after the conversation is deleted", async ({ page }) => {
+  await page.request.get(`${AGENTS}/reset`);
+  await page.goto("/");
+  await say(page, "Odczytaj plan działki 206101_1.0002.506/19");
+  await expect(page.getByText("Artefakt: Działka 206101_1.0002.506/19", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Zatrzymaj" })).toHaveCount(0);
+
+  const dialogs: string[] = [];
+  page.on("dialog", (dialog) => { dialogs.push(dialog.message()); void dialog.accept(); });
+  const talk = page.getByRole("button", { name: /^Usuń rozmowę: Odczytaj plan działki/ }).first();
+  await talk.hover();
+  await talk.click();
+  await expect(page.getByRole("heading", { name: "Dzień dobry! W czym mogę pomóc?" })).toBeVisible();
+  expect(dialogs).toEqual([expect.stringContaining("Artefakty, które w niej powstały, zostaną")]);
+
+  await page.getByRole("link", { name: "Artefakty" }).click();
+  const plots = page.getByRole("list", { name: "Lista artefaktów" }).getByRole("listitem").filter({ hasText: "Działki" });
+  await expect(plots).toHaveCount(1);
+  await expect(plots).toContainText(/zmiany: \d/);
+  await plots.getByRole("link").click();
+  await expect(page.frameLocator("iframe").getByRole("heading")).toHaveText("Edytor 206101_1.0002.506/19");
+  const history = page.getByRole("region", { name: "Historia zmian" });
+  await expect(history.getByRole("listitem").first()).toContainText("Rozmowa jest usunięta.");
+  await expect(history.getByRole("button")).toHaveCount(0);
+  await page.screenshot({ path: "test-results/artifact-plot.png" });
+  await page.setViewportSize({ width: 390, height: 800 });
+  expect(await fits(page)).toBe(true);
+  await page.screenshot({ path: "test-results/phone-artifact-plot.png" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  await page.getByRole("button", { name: "Kontynuuj w czacie" }).click();
+  await expect(page.getByText("Pracujesz dalej na tej działce.")).toBeVisible();
+  await expect(page.getByRole("article")).toHaveCount(1);
+  await expect(page.frameLocator("iframe").getByRole("heading")).toHaveText("Edytor 206101_1.0002.506/19");
+  await page.screenshot({ path: "test-results/artifact-plot-continued.png" });
+  await say(page, "Ułóż na działce dom wolnostojący");
+  await expect(page.getByRole("article")).toHaveCount(3);
+  await expect(page.getByRole("button", { name: "Zatrzymaj" })).toHaveCount(0);
+  const { bodies } = await (await page.request.get(`${AGENTS}/stats`)).json();
+  expect(bodies.at(-1).body).toMatchObject({ last: { parcelId: "206101_1.0002.506/19" }, artifact: "206101_1.0002.506/19" });
+});
