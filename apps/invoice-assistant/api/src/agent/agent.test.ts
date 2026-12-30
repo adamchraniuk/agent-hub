@@ -79,6 +79,7 @@ test.each([
   ["a part of the number of an Invoice", "Koszty to 40388 zł."],
   ["digits of another script", "Koszty to ٨٣٥٧ zł."],
   ["something that nobody did", "Zatwierdziłem fakturę OZ/10/2026/56."],
+  ["a decision that nobody took back", "Cofnęłam decyzję o fakturze OZ/10/2026/56."],
   ["an outcome that the facts do not have", "Faktura OZ/10/2026/56 jest zapłacona."],
   ["advice about tax", "VAT z tej faktury możesz odliczyć."],
   ["a link", "Zobacz https://example.com."],

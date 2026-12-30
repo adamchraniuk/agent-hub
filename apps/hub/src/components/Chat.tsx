@@ -11,15 +11,18 @@ import { BadForm } from "./BadForm";
 import { Fields, NorthdeskPart } from "./NorthdeskCards";
 import { invoicesCardOf, isInvoicesPart } from "./invoicesCards";
 import { AddFiles, pasteFiles, PickedFiles } from "./FilesField";
+import { mayLeave } from "./leaving";
 import { InvoicesFrame, type MadeInWindow } from "./InvoicesFrame";
 import { PcCard } from "./PcCard";
 import { PlotFrame } from "./PlotFrame";
+import { PlotLine } from "./PlotLine";
 import { Text } from "./Text";
 import { TextCard } from "./TextCard";
 import { type Files, useFiles } from "./useFiles";
 import { useWindow } from "./useWindow";
 import { useWho } from "./Who";
 import { useTalk } from "./useTalk";
+import { isUnsaved } from "ui/browser";
 import type { SalesMessage, SalesPart } from "@/lib/agents/vendor/northdesk/salesChat";
 import { AGENT_IDS, orderSent, agentNames, type AgentId, type ArtifactSaved, linkTo, type HubMessage, type InvoicesView, type MapData, type RunRecord, type TaskView } from "@/lib/contract";
 import { limitsOf } from "@/lib/files";
@@ -94,22 +97,31 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
   const invoices = shown && "view" in shown ? shown : null;
   /** The agent changes the last plot of the conversation, and the window may show an earlier one. */
   const plotIsCurrent = plot?.key === lastPlot?.key;
-  const show = (next: Shown) => { followed.current = null; setShown(next); openWindow(); };
+  /** Another plot or another agent has a frame of its own, and the one that is there goes away. */
+  const takesFrame = (next: Shown) => !!shown && ("plot" in shown !== "plot" in next || ("plot" in next && next.key !== shown.key));
+  const show = (next: Shown) => {
+    if (takesFrame(next) && !mayLeave(say)) return;
+    followed.current = null;
+    setShown(next);
+    openWindow();
+  };
   /** Each click is a new key, so that the window shows the Invoice also when the user has gone elsewhere in it. */
   const showInvoices = (card: string, view: InvoicesView, title: string) => show({ key: `${card} ${generateId()}`, view, title });
   useEffect(() => {
     if (!place) followed.current = null;
     if (followed.current === null || !newest || followed.current === cards) return;
     followed.current = null;
-    setShown(newest);
+    if (!takesFrame(newest) || !isUnsaved()) setShown(newest);
   }, [cards, place]);
   const shownInvoices = invoices?.key;
   useEffect(() => setKept(null), [shownInvoices]);
   /** One after another, because a message may be edited and sent while the hub still saves the edit. */
-  const keeping = useRef<Promise<void>>(Promise.resolve());
+  const keeping = useRef<Promise<unknown>>(Promise.resolve());
   const keep = (made: MadeInWindow) => {
     setKept("saving");
-    keeping.current = keeping.current.then(async () => setKept(await api<ArtifactSaved>("/api/artifacts", { method: "POST", body: { agentId: "invoices", ...made } }).catch((e: unknown) => ({ problem: messageOf(e) }))));
+    const saving = keeping.current.then(() => api<ArtifactSaved>("/api/artifacts", { method: "POST", body: { agentId: "invoices", ...made } })).then((saved) => { setKept(saved); return saved; }, (e: unknown) => { setKept({ problem: messageOf(e) }); return null; });
+    keeping.current = saving;
+    return saving;
   };
   const saidOfKept = kept === "saving" ? <p className="quiet">{say("Zapisuję w Artefaktach…", "Saving in Artifacts…")}</p>
     : !kept ? null
@@ -221,9 +233,7 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
     }
     if (p.type === "data-text") return <TextCard key={i} data={p.data} />;
     if (p.type === "data-artifact") return p.data.id ? <p key={i} className="quiet">{say("Artefakt:", "Artifact:")} <Link href={`/artifacts/${p.data.id}?v=${p.data.version}`}>{p.data.name}</Link>{!linkTo[p.data.kind] && ` · v${p.data.version}`}</p> : null;
-    if (p.type === "data-parcel") return (
-      <div key={i} className="card plot-line"><span><strong>{say("Działka", "Plot")} {p.data.parcelId}</strong><small>{p.data.area === undefined ? say("obecny projekt", "the current project") : <>{Math.round(p.data.area)} m² · {p.data.zone ?? say("bez strefy", "no zone")} · {say("warianty", "variants")}: {p.data.variants}{p.data.zoningRead && !p.data.zoningConfirmed ? say(" · parametry czekają na zatwierdzenie", " · the parameters wait for approval") : ""}</>}</small></span>{p.data.parcelId === lastPlot?.key && <button type="button" className="main" onClick={() => show(lastPlot)}>{say("Otwórz działkę", "Open the plot")}</button>}</div>
-    );
+    if (p.type === "data-parcel") return <PlotLine key={i} data={p.data} onOpen={p.data.parcelId === lastPlot?.key ? () => show(lastPlot) : undefined} />;
     if (p.type === "data-map") return (
       <div key={i} className="card plot-line"><span><strong>{say("Mapa działek", "Map of plots")}</strong><small>{p.data.label || say("cała Polska", "the whole of Poland")}</small></span>{`${message.id}${i}` === lastPlot?.key && <button type="button" className="main" onClick={() => show(lastPlot)}>{say("Otwórz mapę", "Open the map")}</button>}</div>
     );
@@ -309,7 +319,7 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
       {invoices && (
         <ArtifactWindow key="window" {...inWindow} name={say("Okno faktur", "Invoices window")} title={say(`Odpowiedź o: ${invoices.title}`, `The answer is about: ${invoices.title}`)}
           field={say("Zapytaj o faktury", "Ask about the invoices")} example={say("Zapytaj, np. jakie są koszty według kategorii?", "Ask, e.g. what are the costs by category?")} said={saidOfKept} note={invoicesWork.note} files={files.offers.some(({ agentId }) => agentId === "invoices") || files.picked.length ? files : undefined} onAsk={(text) => ask(text, "invoices", files, true)}>
-          <InvoicesFrame key="invoices" agent={invoicesAgent} showing={{ key: invoices.key, view: invoices.view }} version={invoicesWork.version} busy={invoicesWork.busy} onKeep={keep} onEscape={close} />
+          <InvoicesFrame key="invoices" agent={invoicesAgent} showing={{ key: invoices.key, view: invoices.view }} version={invoicesWork.version} busy={invoicesWork.busy} onKeep={keep} onAsk={(text) => void ask(text, "invoices", undefined, true)} onEscape={close} />
         </ArtifactWindow>
       )}
     </div>

@@ -11,6 +11,7 @@ The look of every app: colours for the light and the dark mode, type, spacing an
 | Hearing a change of the mode, e.g. to tell a page in a frame | `watchMode()` from `ui/browser` |
 | The buttons of the mode | `ModeSwitch` from `ui/react` |
 | A menu that a click outside, Escape or a choice closes | `Menu` from `ui/react` |
+| Text that is not saved: the browser asks before the page closes | `useUnsaved(typed)` from `ui/react`, or `holdUnsaved()`, `isUnsaved()` and `watchUnsaved()` from `ui/browser` |
 | Icons | `Icon` from `ui/react`, drawn in the colour of the text |
 | Tabs, segments, menus, tags, notes | classes in `style.css`: `tabs`, `seg`, `menu`, `tag`, `issue` |
 

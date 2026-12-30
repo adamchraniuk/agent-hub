@@ -42,6 +42,8 @@ interface Props {
   narrow: boolean;
   onPlace: (place: Place) => void;
   onClose: () => void;
+  /** Where a phone goes back to when the window closes. The chat when it is not said. */
+  backTo?: string;
   /** Buttons of this artifact beside the common ones. */
   tools?: ReactNode;
   /** The screen of the agent in a frame. */
@@ -64,7 +66,7 @@ interface Props {
 }
 
 /** One window for the artifact in hand. Its place is only CSS: a frame moved in the document loads again and loses unsaved work. */
-export function ArtifactWindow({ name, title, place, narrow, onPlace, onClose, tools, children, said, field, example, onAsk, instead, files, dropping, note, problem }: Props) {
+export function ArtifactWindow({ name, title, place, narrow, onPlace, onClose, backTo, tools, children, said, field, example, onAsk, instead, files, dropping, note, problem }: Props) {
   const say = useSay();
   const names: Record<Place, string> = { full: say("Pełny ekran", "Full screen"), float: say("Okno", "Window"), left: say("Z lewej", "On the left"), right: say("Z prawej", "On the right") };
   const heading = useRef<HTMLHeadingElement>(null);
@@ -154,7 +156,7 @@ export function ArtifactWindow({ name, title, place, narrow, onPlace, onClose, t
           {!narrow && <span className="seg where" role="group" aria-label={say("Położenie okna", "Place of the window")}>{PLACES.map((one) => (
             <button type="button" key={one} aria-pressed={place === one} aria-label={names[one]} title={names[one]} onClick={() => onPlace(one)}><svg className="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" />{SHAPES[one]}</svg></button>
           ))}</span>}
-          <button type="button" className="shut" onClick={onClose} aria-label={say("Zamknij okno", "Close the window")}>{narrow ? say("Do czatu", "To the chat") : <><Icon name="close" /><span>{say("Zamknij", "Close")}</span></>}</button>
+          <button type="button" className="shut" onClick={onClose} aria-label={say("Zamknij okno", "Close the window")}>{narrow ? backTo ?? say("Do czatu", "To the chat") : <><Icon name="close" /><span>{say("Zamknij", "Close")}</span></>}</button>
         </header>
         <div className="said" role="status">{said}</div>
         <div className="inside">{children}</div>

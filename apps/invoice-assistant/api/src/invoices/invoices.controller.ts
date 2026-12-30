@@ -6,7 +6,7 @@ import { say } from "language";
 import type { Correction } from "../../../shared/types.ts";
 import { csvOf } from "./csv.ts";
 import { InvoicesService } from "./invoices.service.ts";
-import { correcting, type CsvQuery, csvQuery, type Deciding, deciding, type ListQuery, listQuery, type Paying, paying } from "./schema.ts";
+import { correcting, type CsvQuery, csvQuery, type Deciding, deciding, type ListQuery, listQuery, type Paying, paying, type Undoing, undoing } from "./schema.ts";
 
 const OWN_FILE = { "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store" };
 
@@ -32,8 +32,13 @@ export class InvoicesController {
   }
 
   @Post("decide")
-  decide(@Who() { id: owner }: Identity, @Body({ schema: deciding }) { ids, state }: Deciding) {
-    return this.invoices.decide(owner, ids, state);
+  decide(@Who() who: Identity, @Body({ schema: deciding }) { ids, state }: Deciding) {
+    return this.invoices.decide(who, ids, state);
+  }
+
+  @Post("undo")
+  undo(@Who() who: Identity, @Body({ schema: undoing }) { ids }: Undoing) {
+    return this.invoices.undo(who, ids);
   }
 
   @Post(":id/correct")

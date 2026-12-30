@@ -27,7 +27,7 @@ interface Deal {
 }
 
 export type DemoCompany = Omit<Company, "id"> & { key: string; deals: Deal[] };
-export type DemoInvoice = Omit<Invoice, "id" | "companyId" | "partner" | "original" | "pages" | "category" | "attention" | "findings"> & { key: string; knowsDiscounts: boolean };
+export type DemoInvoice = Omit<Invoice, "id" | "companyId" | "partner" | "original" | "pages" | "category" | "attention" | "findings" | "decisions"> & { key: string; knowsDiscounts: boolean };
 
 const party = (name: string, taxId: string, address: string): Party => ({ name, taxId, address });
 

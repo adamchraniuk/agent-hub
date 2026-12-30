@@ -77,12 +77,13 @@ test.describe(() => {
     await page.goto("/");
     await send(page, `Zaprojektuj ogród z tarasem na działce ${PLOT}`);
     await page.getByText(`Artefakt: Działka ${PLOT}`, { exact: true }).getByRole("link").click();
+    await expect(page.getByRole("region", { name: "Historia zmian" }).getByRole("listitem")).toHaveCount(1);
+    await page.getByRole("button", { name: "Otwórz działkę" }).click();
     const drawing = page.frameLocator("iframe").getByTestId("drawing");
     await expect(drawing).toBeVisible();
     await page.frameLocator("iframe").getByRole("button", { name: "Elementy" }).click();
     await expect(page.frameLocator("iframe").getByTestId("garden-list").locator(".parts li").first()).toBeVisible();
     expect((await box(drawing)).height).toBeGreaterThan(300);
-    await expect(page.getByRole("region", { name: "Historia zmian" }).getByRole("listitem")).toHaveCount(1);
     await page.screenshot({ path: "test-results/real-artifact.png" });
   });
 });

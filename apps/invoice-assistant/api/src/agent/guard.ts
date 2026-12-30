@@ -95,8 +95,8 @@ export function strangeNumber(text: string, sheet: Sheet): string | null {
 }
 
 const DONE = [
-  /(?<!\p{L})(?:zatwierdzi|odrzuci|wysła|usun[ąę]|skasowa|poprawi|skorygowa|zaksięgowa|opłaci|zapłaci|zamkn[ąę]|zaimportowa|oznaczy)ł[ae]m/iu,
-  /\bI(?:'ve| have)? (?:have )?(?:approved|rejected|sent|deleted|removed|corrected|booked|paid|closed|imported|marked)\b/i,
+  /(?<!\p{L})(?:zatwierdzi|odrzuci|cofn[ąę]|wysła|usun[ąę]|skasowa|poprawi|skorygowa|zaksięgowa|opłaci|zapłaci|zamkn[ąę]|zaimportowa|oznaczy)ł[ae]m/iu,
+  /\bI(?:'ve| have)? (?:have )?(?:approved|rejected|undone|taken back|took back|sent|deleted|removed|corrected|booked|paid|closed|imported|marked)\b/i,
 ];
 /** What became of an Invoice may be said only when the facts say it. */
 const OUTCOMES = [/zatwierdzon|\bapproved\b/i, /odrzucon|\brejected\b/i, /(?<!\p{L})(?:zapłacon|opłacon)|\bpaid\b/iu, /(?<!\p{L})poprawion|skorygowan|\bcorrected\b/iu, /(?<!\p{L})(?:wysłan|usunięt|skasowan|zaksięgowan)|\b(?:was|were|been|is|are) (?:sent|deleted|booked)\b/iu];
@@ -106,8 +106,8 @@ const ADDRESS = /https?:|www\.|\S@\S/i;
 export const strangeAddress = (text: string): string | null => ADDRESS.exec(text)?.[0] ?? null;
 
 const LETTER_CLAIMS = [
-  /(?<!\p{L})(?:zatwierdzi|odrzuci|wysła|usun[ąę]|skasowa|poprawi|skorygowa|zaksięgowa|opłaci|zapłaci|zamkn[ąę]|zaimportowa|oznaczy)(?:liśmy|łyśmy)/iu,
-  /\bwe(?:'ve| have)? (?:have )?(?:already )?(?:approved|rejected|sent|deleted|removed|corrected|booked|paid|closed|imported|marked)\b/i,
+  /(?<!\p{L})(?:zatwierdzi|odrzuci|cofn[ąę]|wysła|usun[ąę]|skasowa|poprawi|skorygowa|zaksięgowa|opłaci|zapłaci|zamkn[ąę]|zaimportowa|oznaczy)(?:liśmy|łyśmy)/iu,
+  /\bwe(?:'ve| have)? (?:have )?(?:already )?(?:approved|rejected|undone|taken back|took back|sent|deleted|removed|corrected|booked|paid|closed|imported|marked)\b/i,
   /(?<!\p{L})(?:załącz(?:am|amy|niku|eniu|ona|one|ony)|dołącz(?:am|amy|ona|one|ony))(?!\p{L})|\b(?:is|are|have|we|I|find|please find) attach(?:ed|ing)?\b/iu,
   /(?<!\p{L})(?:odset\p{L}+|kar(?:a|y|ę|ą|ami)|sankcj\p{L}+|urz(?:ąd|ęd)\p{L}* skarbow\p{L}+)(?!\p{L})|\b(?:penalt(?:y|ies)|interest|fines?|tax office)\b/iu,
   /(?<!\p{L})(?:w ciągu|najpóźniej|do (?:jutra|końca|poniedziałku|wtorku|środy|czwartku|piątku|soboty|niedzieli|\p{L}+ tygodnia))(?!\p{L})|\b(?:within|by (?:tomorrow|the end|next|monday|tuesday|wednesday|thursday|friday))\b/iu,

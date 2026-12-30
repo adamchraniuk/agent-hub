@@ -67,7 +67,7 @@ test("one answer tells of each file: a good one, a broken one, one of nobody in 
   expect(text).toContain("SK/12/2026/7");
   expect(text).toContain(`**zepsuta.xml**: nie udało się wczytać. ${plain(failed!.error!)}`);
   expect(text).toMatch(/\*\*obca\.xml\*\*: .*Opakowania Ryś & Syn Sp\. z o\.o\..*Pracownia Cicha Sowa/);
-  expect(text).toContain("dodaj ją w panelu");
+  expect(text).toContain("w zakładce „Dodaj faktury”");
   expect(said.card).toMatchObject({ label: "Wczytane pliki: 2 z 4", attention: true });
   expect(said.card!.rows).toMatchObject([{ invoice: expect.any(String) }, { title: "zepsuta.xml", tag: "Nie udało się" }, { title: "obca.xml", tag: "Czeka na firmę", import: waits!.id }, { invoice: expect.any(String) }]);
   expect(said.card!.view.import).toBeUndefined();

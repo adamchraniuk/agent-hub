@@ -4,13 +4,16 @@ import { useState } from "react";
 export function useAction() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  async function run(work: () => Promise<unknown>) {
+  /** False when it failed. */
+  async function run(work: () => Promise<unknown>): Promise<boolean> {
     setBusy(true);
     setError("");
     try {
       await work();
+      return true;
     } catch (failure) {
       setError((failure as Error).message);
+      return false;
     } finally {
       setBusy(false);
     }

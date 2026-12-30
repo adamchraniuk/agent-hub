@@ -40,7 +40,7 @@ function somebody(who: Partial<TestPerson> = {}) {
   const cookie = login.signIn({ role: "guest", id, ...who });
   const call = async (method: string, path: string, body?: unknown) => {
     const [root, one, ...rest] = path.split("/") as [string, ...string[]];
-    const route = [root, ...(one ? ["[id]"] : []), ...(rest[0] ? [rest[0]] : []), ...(rest[1] ? ["[version]"] : [])].join("/");
+    const route = path === "artifacts/compare" ? path : [root, ...(one ? ["[id]"] : []), ...(rest[0] ? [rest[0]] : []), ...(rest[1] ? ["[version]"] : [])].join("/");
     const { [method]: answer } = (await import(`../${route}/route.ts`)) as Record<string, (request: Request, context: object) => Promise<Response>>;
     const response = await answer!(new Request(`http://127.0.0.1:3040/api/${path}`, { method, headers: { ...cookie, "Content-Type": "application/json" }, ...(body !== undefined && { body: JSON.stringify(body) }) }), { params: Promise.resolve({ id: one, version: rest[1] }) });
     return { status: response.status, body: await response.json() };
@@ -337,6 +337,23 @@ test("a report from the chat is an artifact, and the same report made in the pan
   expect((await ola.call("POST", "artifacts", REPORT)).body).toMatchObject({ id: report!.id, version: 2, added: true });
   expect([costs((await ola.version(report!.id, 1)).content), costs((await ola.version(report!.id, 2)).content)]).toEqual([835797, 835797 - 63827]);
   expect((await ola.artifact(report!.id)).versions).toMatchObject([{ version: 2, conversation: null }, { version: 1, conversation: { id: `${ola.id}-talk` } }]);
+});
+
+test("a report of now is compared with its last saved version by content, and a comparison saves nothing", async () => {
+  agents.reset();
+  const ola = somebody();
+  const compare = async (who = ola) => (await who.call("POST", "artifacts/compare", REPORT)).body;
+  expect(await compare()).toEqual({ version: null, same: false });
+  expect(await ola.artifacts()).toEqual([]);
+  await ola.call("POST", "artifacts", REPORT);
+  expect(await compare()).toEqual({ version: 1, same: true });
+  await reject();
+  expect(await compare()).toEqual({ version: 1, same: false });
+  expect(await compare(somebody())).toEqual({ version: null, same: false });
+  expect(await ola.artifacts()).toMatchObject([{ version: 1 }]);
+  await ola.call("POST", "artifacts", REPORT);
+  expect(await compare()).toEqual({ version: 2, same: true });
+  expect((await ola.call("POST", "artifacts/compare", { ...REPORT, kind: "invoices" })).status).toBe(400);
 });
 
 test("the hub takes the content of a panel's result from the agent, never from the browser", async () => {

@@ -1,12 +1,12 @@
 # Invoice assistant
 
-The Invoices of an accounting Office in one list, whichever Source they came from. Each person gets an Office of their own with three Companies, adds more of them from Invoices, filters the Invoices, opens one, imports new ones from a simulated KSeF, from XML files, PDFs and pictures or, as an admin, from accepted orders of [Northdesk](../northdesk-sales-assistant), and can restore the data at any time. Code checks the Invoices and shows only what needs attention; the person looks into it, approves or rejects, and takes a CSV.
+The Invoices of an accounting Office in one list, whichever Source they came from. Each person gets an Office of their own with three Companies, adds more of them from Invoices, filters the Invoices, opens one, imports new ones from a simulated KSeF, from XML files, PDFs and pictures or, as an admin, from accepted orders of [Northdesk](../northdesk-sales-assistant), and can restore the data at any time. Code checks the Invoices and shows only what needs attention; the person looks into it, approves or rejects, can take a decision back at any time, and takes a CSV.
 
 **Everything is made up:** companies, people, addresses, amounts. Tax numbers start with 00, as in Northdesk. There is no connection to KSeF or to any other real service: what the screen calls KSeF is a simulation inside this app, and it says so.
 
 Files can also come with a message in the hub's chat, and the answer says what became of each.
 
-A person can also ask about the Invoices: in the hub's chat, with this screen beside it, or in the field at the bottom of the screen. It also finds what stands in the documents. The agent only answers, prepares the Month Report and drafts a Company Message. A person edits the message and sends it with a click, and the sending is simulated: nothing leaves the computer. The agent cannot approve, reject, correct, send or delete anything.
+A person can also ask about the Invoices: in the hub's chat, with this screen beside it, or in the field at the bottom of the screen. It also finds what stands in the documents. The agent only answers, prepares the Month Report and drafts a Company Message. A person edits the message and sends it with a click, and the sending is simulated: nothing leaves the computer. The agent cannot approve, reject, take a decision back, correct, send or delete anything.
 
 ![What needs attention, and an Invoice open at the place where its VAT is wrong](docs/screen.png)
 
@@ -53,7 +53,7 @@ flowchart LR
 
 - **`api`** owns the data and all rules. **`web`** only shows them and passes `/api/*` on under its own address. `shared` has the types of both.
 - **Both listen only on 127.0.0.1**, and the API takes a browser's request only from the screen.
-- **After signing in** the Office of a guest moves to the account, with its imports and decisions. An account that has an Office keeps its own.
+- **After signing in** the Office of a guest moves to the account, with its imports, decisions and their history. An account that has an Office keeps its own.
 - **An answer goes on with the Office with which it began,** also when that moves to an account while it is written. It never opens another one: a message for a guest whose Office has already moved is refused, and the person is asked to send it again.
 - **Login:** a page of its own needs an account. In the hub's frame (`?embed=1`) a guest is enough. Only the hub may show the frame.
 - **Every row belongs to a person.** Data of somebody else looks like something that does not exist.
@@ -65,26 +65,31 @@ flowchart LR
   - **An edit or a sending names the `revision` that the person saw.** When the message has changed since then, it is refused with 409, so nobody sends words that they have not seen.
   - **What a person types is not compared with the facts.** It is only text, never HTML, with a limit of length.
   - **It remembers what the Findings said then,** so an old version does not change with the Invoices. Restoring the data removes the messages of the Office, and the Artifacts stay in the hub.
-- **The address of the page** holds the filters, the open Invoice, the open message and the open report (`?company=…&month=2026-12&state=to_check&source=ksef&invoice=…&message=…&report=1`), so a link shows the same view. `import=…` opens the import dialog at one import that waits for a Company.
+- **The address of the page** holds the filters, the open Invoice, the open message and the tab (`?company=…&month=2026-12&state=to_check&source=ksef&invoice=…&message=…&report=1`), so a link shows the same view. `state` can also be `attention`, for those with open Findings, and `unsure`, for those with a value that was not read. `tab` is `queue`, `messages` or `add`, `finding=…` opens one Finding, and `import=…` opens the choice of a Company for one import that waits for it.
+- **The look** comes from [ui](../../packages/ui), in a light and a dark mode. On its own page the screen has buttons for the mode, and in the hub's frame the hub gives it.
+- **One by one** (the tab "Po kolei") shows one matter at a time: first the open Findings, also one about an Invoice that is missing, then the Invoices to check. "Leave for later" is kept only while the page is open.
+- **The screen compares the Month Report with its last saved version** by asking the hub, which compares the content. When they differ, it says so and offers a new version. It saves nothing by itself.
+- **Unsaved text** is never saved or dropped without a word. The screen asks before its own moves, the hub before the frame goes away, and the browser before the tab closes ([protocol](../hub/docs/protocol.md#a-screen-beside-the-chat)).
 
 | Address | What it does |
 |---|---|
 | `GET /api/agent`, `POST /api/agent/chat` | the agent, in the [protocol of the hub](../hub/docs/protocol.md). Its own screen uses the same one. Each question to the model, also for a letter or a document, is saved with [model-usage](../../packages/model-usage) |
-| `POST /api/agent/files?name=` | for the hub only: a file of a message, which is the body of the request. It becomes an import like one from the dialog |
-| `GET /api/agent/artifact?kind=&key=` | for the hub only: a `monthReport` or a `companyMessage` by its key, when a person saves it in the panel |
+| `POST /api/agent/files?name=` | for the hub only: a file of a message, which is the body of the request. It becomes an import like one from the screen |
+| `GET /api/agent/artifact?kind=&key=` | for the hub only: a `monthReport` or a `companyMessage` by its key, when a person saves it in the window, or the screen asks whether it is saved as it is now |
 | `GET /api/reports?company=&month=` | the Month Report with the numbers of now: Invoices, sums by category and by VAT rate, open Findings. 404 when the month has nothing |
 | `GET /api/messages?company=&month=`, `GET /api/messages/:id` | the Company Messages, and one with its text |
 | `POST /api/messages/:id/edit` | `{ subject, body, revision }`: the words of a person instead of the draft; 409 after the sending |
 | `POST /api/messages/:id/send` | `{ revision }`: the simulated sending, made once |
 | `GET /api/office` | the Companies, and the months that have Invoices; the first visit makes the Office |
 | `GET /api/invoices?company=&month=&state=&source=` | the list from the newest, with sums of sales and of costs, and the number of Invoices that wait for a person to fill in what was not read. Each says which kinds of Findings it has open |
-| `GET /api/invoices/:id` | one Invoice with its sides, lines and Findings. A line has a `discount` only when the document states one that its unit price does not have yet |
+| `GET /api/invoices/:id` | one Invoice with its sides, lines, Findings and the history of its decisions. A line has a `discount` only when the document states one that its unit price does not have yet |
 | `GET /api/invoices/csv?company=&month=&source=` | the approved Invoices as a file for a spreadsheet |
 | `POST /api/invoices/decide` | `{ ids, state }`: approves or rejects up to 500 Invoices, and says which it left out and why |
+| `POST /api/invoices/undo` | `{ ids }`: takes the decisions back, so up to 500 Invoices wait for one again, and says which it left out and why |
 | `POST /api/invoices/:id/paid` | `{ paid }`: says that a cost Invoice is paid today, or takes it back |
 | `GET /api/findings?company=&month=` | the Findings, open and closed |
 | `POST /api/findings/:id/close`, `POST /api/findings/:id/reopen` | closes a Finding as fine with a `{ reason }`, or opens it again |
-| `POST /api/invoices/:id/correct` | the values of an Invoice that a model read, as a person corrected them; only before the decision |
+| `POST /api/invoices/:id/correct` | the values of an Invoice that a model read, as a person corrected them; only while the Invoice is to check |
 | `GET /api/invoices/:id/pages/:page` | one page of a PDF or a picture, as a new JPEG |
 | `GET /api/invoices/:id/original` | the file from which it was read, byte for byte |
 | `POST /api/office/restore` | the demo data again, without the imports and the added Companies; the screen asks before it |
@@ -120,12 +125,12 @@ flowchart LR
 - **"Make it shorter" works on the saved draft** (`earlier.ts`, `compose.ts`), with what the person edited in it. It is found by the key that the hub sends, only in the person's own Office and for the same Company; without it the text of the last card is used. It goes to the model as data, between marks that nobody can know in advance and with a limit of length. The Findings of now stay the only truth: a letter that brings back a supplier, a buyer or an Invoice without an open Finding is refused.
   - **The model gets a target** of about 60% of the words, and code takes at most 70%, without the greeting and the signature. A longer or a refused letter goes back once with the reason. Every matter stays with its number and its amounts. When it is shorter by less, the person reads from how many words to how many. When it is not shorter at all, the letter stays as it was, and the answer says so.
   - **Sentences that the person wrote or changed stay letter by letter.** The table `messages` also keeps the text as the agent wrote it, and the difference is theirs. The program does not compare those sentences with the facts, says so when they have numbers, and allows such a number nowhere else. One about a matter that no longer waits is left out, and the answer says so. The edited draft itself is never overwritten.
-- **It reads, and writes only its own drafts.** `answers.ts` gets the data and no way to change it. A request to approve, correct, send or delete ends with a fixed answer and the Invoices in the panel, and so does a question for tax advice, without the Invoices.
+- **It reads, and writes only its own drafts.** `answers.ts` gets the data and no way to change it. A request to approve, correct, send or delete ends with a fixed answer and a card that opens the Invoices, and so does a question for tax advice, without the Invoices.
 - **A value that was not read is never a fact** (`api/src/invoices/unread.ts`). The answer about the Invoice says that it was not read. An Invoice with any such value is in no sum: the list, the agent and the Month Report follow one rule (`api/src/invoices/sums.ts`), and each says how many wait for a person. An Invoice whose date was not read may be of any month, so it is among those that wait in every month, and on the list its row is only among all months.
 - **Text in an Invoice, a skill or a message is data.** A skill changes only how the answer is written.
-- **The card names the Invoices** behind the answer, and each opens in the panel. It also has `view`, from which the screen sets its filters.
+- **The card names the Invoices** behind the answer, and each opens in the window. It also has `view`, from which the screen sets its filters.
 - **The next question goes on from the last one**, because the card comes back with it.
-- **Files of a message** (`api/src/agent/files.ts`) become the same imports as those from the dialog. The answer waits until they are read, at most three minutes, and names those that are still being read; the reading goes on without it, also after Stop.
+- **Files of a message** (`api/src/agent/files.ts`) become the same imports as those from the screen. The answer waits until they are read, at most three minutes, and names those that are still being read; the reading goes on without it, also after Stop.
   - **Code writes what became of each file**, from the saved Invoice and without a model: its values and Findings, a file that was here before, one that failed and why, and one that waits for a Company, with the way to add it. One bad file does not stop the others. Two files with the same content are both named and count once.
   - **A question that came with them** is answered after that. When it is about the files, code gives the model only the Invoices from them. A month report and a message to a Company cannot be narrowed to files, and the answer says so.
   - **The agent approves nothing and makes no Company**, whatever the message or a file says.
@@ -212,7 +217,9 @@ Each cost Invoice has one category, on the list and in the answers: rent, energy
 - **A discount is taken off when it is known.** An e-invoice states it in `P_10`, and without that field there is none. The orders of Northdesk and the demo data have none. For a PDF whose every page has text, code looks for the words rabat, upust, opust, bonifikata, zniżka and discount: without them there is none. With one of them, for a picture and for an Invoice saved before this check, nobody knows (`knows_discounts` of the Invoice is false). Then a net amount lower than quantity times price is no Finding, and a higher one is. A person's correction does not change what is known.
 - **What this check does not see:** a mistake that rounding or a possible discount could explain, and lines that count in another way. A price for 100 pieces, a price with VAT read as one without it, energy priced by power and months, a discount shown only as a percentage without any of the words, and a discount left out of `P_10` give a Finding on a line that may be right. A person closes it with a reason.
 - **What a model read may be misread.** Until a person corrects such an Invoice, the agent says to compare the values with the document first, and a letter asks the Company for the same before it asks for a corrected invoice.
-- **States:** from *to check* to *approved* or *rejected*, only by a person, and not back. An Invoice with an open duplicate, sums or tax number cannot be approved: a person closes the Finding with a reason or rejects the Invoice. A late payment does not stop approval.
+- **States:** from *to check* to *approved* or *rejected* and back, only by a person. An Invoice with an open duplicate, sums or tax number cannot be approved: a person closes the Finding with a reason or rejects the Invoice. A late payment does not stop approval.
+- **A decision can be taken back at any time.** The Invoice is *to check* again, its Findings return and the sums are counted anew. A payment stays, and so do saved versions of a Month Report. A rejected Invoice stays rejected when the Office has another one with the same seller and number by then, also after a correction: the answer names the other one, and the person rejects that one first.
+- **The history of decisions** is the table `decisions`: the state before and after, who and when, written in the same transaction as the state. A guest has no name in it. It goes with the Office to an account, and a restore of the demo data removes it. An Invoice decided in the demo data, or before there was a history, has no entry, and the screen says that instead of a date.
 - **Rejected Invoices** give no Findings and do not count as sent, so rejecting one of two copies ends their Finding. One does not stand in the way of a corrected Invoice with the same number: when the date or the amounts differ, the new one comes in beside it. The same content fetched again ends as known and points to the rejected one, so an import never brings it back.
 - **Out of scope** are other currencies, corrections, advances and their settlements, simplified invoices, other VAT rates, special procedures and lines with gross prices only. They are on the list and marked, are not in the sums, and are looked at only as a duplicate or a monthly Invoice. A person can still approve or reject them.
 - **The CSV** has semicolons, decimal commas and a mark of UTF-8, as a Polish spreadsheet expects. A text that starts as a formula gets an apostrophe. A tax number has dashes, because a spreadsheet drops zeros at the start of a number.
@@ -228,7 +235,7 @@ flowchart LR
   Jobs -- read, in a job --> Format[common format] --> Invoices[(invoices)]
 ```
 
-- **A Source has two steps** (`api/src/imports/source.ts`). `collect` works while the person waits and gives the original documents. `read` works later in a job and turns one document into the common Invoice format. A new Source is an adapter, its name in `shared/types.ts` and `shared/words.ts`, an entry in `imports.module.ts`, an address in `imports.controller.ts` and a way to start it in the import dialog. The jobs, the checks and the list stay as they are.
+- **A Source has two steps** (`api/src/imports/source.ts`). `collect` works while the person waits and gives the original documents. `read` works later in a job and turns one document into the common Invoice format. A new Source is an adapter, its name in `shared/types.ts` and `shared/words.ts`, an entry in `imports.module.ts`, an address in `imports.controller.ts` and a way to start it on the tab "Add invoices". The jobs, the checks and the list stay as they are.
 - **Jobs wait in Postgres** ([ADR 0001](../../docs/adr/0001-invoice-imports-wait-in-postgres.md)), in one row with the original. Every program with the API takes them, and never two the same one. A program that works on a job keeps renewing its hold; when it dies, another one takes the job after a minute. A guest may sign in while a file is read: the result goes to the account that has the job by then.
 - **A model reads at most 100 documents a day for one person**, also after they remove imports or restore the data. The rest are held until they try again the next day. Whoever has the fewest files being read goes first.
 - **Three tries** for a failure that may pass. A document that is wrong itself fails at once, because another try would end the same way. The person sees why and can start it again.

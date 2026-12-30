@@ -9,11 +9,11 @@ export function OriginalPages({ invoice: { id, pages, original } }: { invoice: I
   const [broken, setBroken] = useState(false);
   return (
     <section className={large ? "original large" : "original"} aria-label={say("Oryginał", "Original")}>
-      <p className="top-line">
+      <p className="row">
         <a href={`/api/invoices/${id}/original`} download={original ?? undefined}>{original}</a>
-        <button type="button" className="small" aria-pressed={large} onClick={() => setLarge(!large)}>{large ? say("Dopasuj", "Fit") : say("Powiększ", "Enlarge")}</button>
+        <button type="button" className="s push" aria-pressed={large} onClick={() => setLarge(!large)}>{large ? say("Dopasuj", "Fit") : say("Powiększ", "Enlarge")}</button>
       </p>
-      {broken && <p role="alert" className="problem">{say("Nie udało się pokazać oryginału. Możesz pobrać plik.", "The original could not be shown. You can download the file.")}</p>}
+      {broken && <p role="alert" className="error">{say("Nie udało się pokazać oryginału. Możesz pobrać plik.", "The original could not be shown. You can download the file.")}</p>}
       <div className="sheets" tabIndex={0} role="group" aria-label={say("Strony oryginału", "Pages of the original")}>
         {Array.from({ length: pages }, (_, at) => (
           <img key={at} src={`/api/invoices/${id}/pages/${at + 1}`} alt={`${say("Strona", "Page")} ${at + 1}`} onError={() => setBroken(true)} />

@@ -92,6 +92,21 @@ export interface Decided {
   changed: string[];
   skipped: { id: string; number: string; why: "decided" | "findings" | "unsure" }[];
 }
+/** What became of taking back the decisions about many Invoices. */
+export interface Undone {
+  changed: string[];
+  /** "taken": the Office has a second one with the same seller and number, `other`, that is not rejected. */
+  skipped: { id: string; number: string; why: "undecided" | "taken"; other?: string }[];
+}
+
+/** One click of a person. After taking a decision back the Invoice is `to_check` again. */
+export interface Decision {
+  before: InvoiceState;
+  after: InvoiceState;
+  /** The name of the account at that time. Null for a guest. */
+  by: string | null;
+  at: string;
+}
 
 export interface Line extends Sums {
   name: string;
@@ -113,6 +128,8 @@ export interface Invoice extends InvoiceSummary {
   lines: Line[];
   /** Also those closed as fine. */
   findings: Finding[];
+  /** From the first. A decision of the demo data, or from before this history, is not here. */
+  decisions: Decision[];
   /** The name of the file from which it was read. */
   original: string | null;
   /** How many pages of the original can be shown as pictures. */

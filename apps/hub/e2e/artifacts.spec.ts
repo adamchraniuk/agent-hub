@@ -91,7 +91,8 @@ test("a plot: one artifact that opens its current project, and the way back to t
   await expect(plots).toHaveCount(1);
   await expect(plots).toContainText(/zmiany: \d/);
   await plots.getByRole("link").click();
-  await expect(page.frameLocator("iframe").getByRole("heading")).toHaveText("Edytor 326201_1.4119.16/9");
+  await expect(page.getByRole("button", { name: "Otwórz działkę" })).toBeVisible();
+  await expect(page.locator("iframe")).toHaveCount(0);
   const history = page.getByRole("region", { name: "Historia zmian" });
   await expect(history.getByRole("listitem").first()).toContainText("Rozmowa jest usunięta.");
   await expect(history.getByRole("button")).toHaveCount(0);
@@ -115,6 +116,53 @@ test("a plot: one artifact that opens its current project, and the way back to t
   expect(bodies.at(-1).body).toMatchObject({ last: { parcelId: "326201_1.4119.16/9" }, artifact: "326201_1.4119.16/9" });
 });
 
+test("a plot opens from its page in the same window as in the chat, and a message there goes to the conversation about it", async ({ page }) => {
+  await page.request.get(`${AGENTS}/reset`);
+  await page.goto("/");
+  await say(page, "Odczytaj plan działki 326201_1.4119.16/9");
+  await expect(page.getByRole("button", { name: "Zatrzymaj" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Działka 326201_1.4119.16/9" }).click();
+  await expect(page).toHaveURL(/\/artifacts\//);
+  const address = page.url();
+  const card = page.getByRole("button", { name: "Otwórz działkę" });
+  const shown = page.getByRole("dialog", { name: "Okno działki" });
+  const note = page.frameLocator("iframe").getByLabel("Notatka");
+  await card.click();
+  await expect(page.frameLocator("iframe").getByRole("heading")).toHaveText("Edytor 326201_1.4119.16/9");
+  await page.screenshot({ path: "test-results/artifact-plot-window.png" });
+  await page.getByRole("button", { name: "Z prawej" }).click();
+  expect(await fits(page)).toBe(true);
+  await page.screenshot({ path: "test-results/artifact-plot-beside.png" });
+  for (const close of [() => page.goBack(), () => page.keyboard.press("Escape"), () => note.press("Escape")]) {
+    if (await shown.isHidden()) await card.click();
+    await expect(shown).toBeVisible();
+    await close();
+    await expect(shown).toBeHidden();
+    await expect(card).toBeFocused();
+    expect(page.url()).toBe(address);
+  }
+
+  await page.setViewportSize({ width: 390, height: 800 });
+  await card.click();
+  await expect(shown.getByRole("button", { name: "Zamknij okno" })).toHaveText("Do artefaktu");
+  expect(await fits(page)).toBe(true);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await note.fill("niezapisane");
+  await page.getByLabel("Co zmienić").fill("Ułóż na działce dom wolnostojący");
+  page.once("dialog", (dialog) => void dialog.dismiss());
+  await shown.getByRole("button", { name: "Wyślij" }).click();
+  await expect(page.getByLabel("Co zmienić")).toHaveValue("Ułóż na działce dom wolnostojący");
+  await expect(note).toHaveValue("niezapisane");
+  await note.fill("");
+  await page.frameLocator("iframe").getByRole("button", { name: "Wariant 2" }).click();
+  await shown.getByRole("button", { name: "Wyślij" }).click();
+  await expect(page).toHaveURL(/\/\?c=/);
+  await expect(page.getByText("Ułóż na działce dom wolnostojący").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Zatrzymaj" })).toHaveCount(0);
+  const { bodies } = await (await page.request.get(`${AGENTS}/stats`)).json();
+  expect(bodies.at(-1).body).toMatchObject({ text: "Ułóż na działce dom wolnostojący", last: { parcelId: "326201_1.4119.16/9" } });
+});
+
 test("a month report: in the chat, saved in the panel without and with a change, both versions drawn from their own content, and continued", async ({ page }) => {
   await page.request.get(`${AGENTS}/reset`);
   await page.goto("/");
@@ -129,9 +177,14 @@ test("a month report: in the chat, saved in the panel without and with a change,
   const keep = page.frameLocator("iframe").getByRole("button", { name: "Zapisz w Artefaktach" });
   await keep.click();
   await expect(panel.getByText(/^Nic się nie zmieniło, więc nie ma nowej wersji:/)).toContainText("v1");
+  const compared = page.frameLocator("iframe").locator("#kept");
+  await expect(compared).toHaveText(/ 1 bez zmian$/);
   await page.request.post(`${AGENTS}/invoices/reject`);
+  await page.frameLocator("iframe").getByRole("button", { name: "Porównaj" }).click();
+  await expect(compared).toHaveText(/ 1 inne dane$/);
   await keep.click();
   await expect(panel.getByText(/^Zapisane w Artefaktach:/)).toContainText("v2");
+  await expect(compared).toHaveText(/ 2 bez zmian$/);
   await panel.getByRole("link", { name: /raport za/ }).click();
 
   await expect(page.getByRole("region", { name: "Wersja 2" })).toContainText("7719,70");
@@ -148,6 +201,17 @@ test("a month report: in the chat, saved in the panel without and with a change,
   await expect(page.getByRole("region", { name: /^Kwarcowa Piekarnia/ })).toBeVisible();
   const { bodies } = await (await page.request.get(`${AGENTS}/stats`)).json();
   expect(bodies.at(-1).body).toMatchObject({ last: { company: "Kwarcowa Piekarnia", month: "2026-11" }, artifact: expect.stringMatching(/2026-11$/) });
+});
+
+test("a question from a button on the screen of invoices goes to its agent, and the window follows the answer", async ({ page }) => {
+  await page.request.get(`${AGENTS}/reset`);
+  await page.goto("/");
+  await say(page, "Przygotuj raport miesiąca Kwarcowej Piekarni");
+  await page.getByRole("button", { name: OPEN }).click();
+  await page.frameLocator("iframe").getByRole("button", { name: "Napisz do firmy" }).click();
+  await expect(page.getByRole("article")).toHaveCount(4);
+  await expect(page.getByRole("dialog", { name: "Okno faktur" })).toBeVisible();
+  await expect.poll(async () => (await (await page.request.get(`${AGENTS}/stats`)).json()).bodies.at(-1).body.text).toBe("A koszty według kategorii?");
 });
 
 test("a message to a company: the draft in the chat, an edit and the sending in the panel, one after another, are versions of one artifact", async ({ page }) => {

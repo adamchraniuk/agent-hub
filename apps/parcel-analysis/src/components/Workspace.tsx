@@ -2,6 +2,7 @@
 
 import { useSay } from "language/react";
 import { useRef, useState } from "react";
+import { useUnsaved } from "ui/react";
 import { EMPTY_VALUES } from "@/lib/agent/zoning";
 import { alike } from "@/lib/alike";
 import { variantName } from "@/lib/names";
@@ -53,6 +54,7 @@ export function Workspace({ hub }: { hub: string }) {
   forget.current = variants.forget;
   const { skill, garden, checks } = useChecks(app, card, project);
 
+  useUnsaved(!!unsaved);
   const notSaved = unsaved && <p className="error" role="alert">{say("Ostatnie zmiany nie są zapisane.", "The last changes are not saved.")} {unsaved} <button type="button" className="s" onClick={() => void plot.flush()}>{say("Zapisz teraz", "Save now")}</button></p>;
   const problem = error && <p className="error" role="alert">{error} <button type="button" className="s" onClick={() => setError("")}>{say("Ukryj", "Hide")}</button></p>;
   const choose = (id: string) => { if (card || !host.pick(id)) void plot.open(id); };

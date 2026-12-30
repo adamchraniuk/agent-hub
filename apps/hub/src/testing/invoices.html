@@ -1,5 +1,5 @@
 <!doctype html><meta charset="utf-8"><title>Faktury</title>
-<h1></h1><p role="status"></p><p id="version"></p><button>Zapisz w Artefaktach</button>
+<h1></h1><p role="status"></p><p id="version"></p><p id="kept"></p><button>Zapisz w Artefaktach</button><button id="compare">Porównaj</button><button id="ask">Napisz do firmy</button><label>Notatka <input></label>
 <script>
   // Takes messages from the hub like the real screen of invoice-assistant.
   let loads = 0;
@@ -10,7 +10,14 @@
     document.querySelector("[role=status]").textContent = data.busy ? "Agent pracuje" : "";
     document.querySelector("#version").textContent = data.version;
     show(data.showing.view);
+    document.querySelector("#kept").textContent = data.kept ? `${data.kept.key} ${data.kept.version ?? "brak"} ${data.kept.same ? "bez zmian" : "inne dane"}` : "";
   });
-  document.querySelector("button").onclick = () => parent.postMessage(now.message ? { type: "artifact", kind: "companyMessage", key: now.message } : { type: "artifact", kind: "monthReport", key: new URLSearchParams(location.search).get("company") + "/" + new URLSearchParams(location.search).get("month") }, "*");
+  const shown = () => now.message ? { kind: "companyMessage", key: now.message } : { kind: "monthReport", key: new URLSearchParams(location.search).get("company") + "/" + new URLSearchParams(location.search).get("month") };
+  const send = (message) => parent.postMessage(message, "*");
+  document.querySelector("button").onclick = () => send({ type: "artifact", ...shown() });
+  document.querySelector("#compare").onclick = () => send({ type: "compare", ...shown() });
+  document.querySelector("#ask").onclick = () => send({ type: "ask", text: "A koszty według kategorii?" });
+  document.querySelector("input").oninput = ({ target }) => send({ type: "unsaved", unsaved: !!target.value });
+  addEventListener("keydown", ({ key }) => { if (key === "Escape") send({ type: "escape" }); });
   parent.postMessage({ type: "ready" }, "*");
 </script>

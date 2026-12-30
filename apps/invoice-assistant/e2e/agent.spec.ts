@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { companyOf, monthOf, viewOf } from "./screen.ts";
 import { ASKING, framing, GUEST, SEARCHING } from "./setup.ts";
 
 let errors: string[] = [];
@@ -18,20 +19,20 @@ test.describe("the agent alone", () => {
     await field.fill("Czego brakuje w Kwarcowej Piekarni w zeszłym miesiącu?");
     await field.press("Enter");
     await expect(agent.getByText("Brakujące faktury: 1.")).toBeVisible();
-    await expect(page.getByLabel("Firma").locator("option:checked")).toHaveText("Kwarcowa Piekarnia");
-    const month = await page.getByLabel("Miesiąc").inputValue();
+    await expect(companyOf(page).locator("option:checked")).toHaveText("Kwarcowa Piekarnia");
+    const month = await monthOf(page).inputValue();
     expect(month).toMatch(/^\d{4}-\d{2}$/);
     await page.screenshot({ path: "test-results/alone.png" });
     await agent.getByRole("button", { name: /Brak faktury/ }).click();
-    await expect(page.getByRole("region", { name: "Faktura", exact: true }).getByRole("heading", { name: /^TS\// })).toBeVisible();
+    await expect(viewOf(page).getByRole("heading", { name: /TS\// })).toBeVisible();
     await page.screenshot({ path: "test-results/alone-invoice.png" });
 
     await field.fill("a jakie koszty według kategorii?");
     await field.press("Enter");
-    await expect(agent.getByText("Towary i materiały")).toBeVisible();
+    await expect(agent.getByText("Towary i materiały").first()).toBeVisible();
     await expect(field).toBeFocused();
-    await expect(page.getByRole("region", { name: "Faktura", exact: true })).toHaveCount(0);
-    expect(await page.getByLabel("Miesiąc").inputValue()).toBe(month);
+    await expect(viewOf(page)).toHaveCount(0);
+    expect(await monthOf(page).inputValue()).toBe(month);
     await expect(agent.getByText("8357,97 zł")).toBeVisible();
     await expect(page.getByTestId("sum-cost")).toContainText("8357,97 zł");
     await page.screenshot({ path: "test-results/alone-sums.png" });
@@ -67,7 +68,7 @@ test.describe("the contents of the documents", () => {
     await expect(agent.getByText(/Reklamacje uszkodzonych pudełek przyjmujemy w ciągu 7 dni/)).toBeVisible();
     await page.screenshot({ path: "test-results/contents.png" });
     await agent.getByRole("button", { name: /^OZ\// }).click();
-    const invoice = page.getByRole("region", { name: "Faktura", exact: true });
+    const invoice = viewOf(page);
     await expect(invoice.getByRole("region", { name: "Treść dokumentu" })).toContainText("Reklamacje uszkodzonych pudełek");
     await invoice.getByRole("region", { name: "Treść dokumentu" }).scrollIntoViewIfNeeded();
     await page.screenshot({ path: "test-results/contents-invoice.png" });

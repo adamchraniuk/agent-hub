@@ -58,7 +58,6 @@ h1.heading { margin: .35rem 0; font-size: var(--t5); }
 .facts .total { font-size: 1.1rem; font-weight: 700; }
 .find input { flex: 1 1 14rem; min-width: 0; max-width: 32rem; }
 .artifact .split { margin-bottom: 0; }
-.artifact iframe { display: block; width: 100%; height: max(28rem, 72dvh); border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
 .artifact.current { grid-template-columns: minmax(0, 1fr); }
 .bad-form { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; align-items: end; gap: .5rem; padding: .7rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
 .bad-form input { width: 100%; font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: .4rem .65rem; }

@@ -178,8 +178,8 @@ export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<
         if (kept) return askToConfirm();
         choose([{ label: say("Ułóż warianty", "Lay out variants"), send: inSpoken(BUTTONS.layout) }]);
         const { origin, unread } = project.zoning!;
-        return reply(() => intro() + (origin === "local-plan" ? say("Odczytałem parametry planu. Są w panelu obok, każdy z cytatem.", "I have read the parameters of the plan. They are in the panel beside the chat, each with a quote.")
-          : `${unread ? `${saidUnread(unread)}.` : card.localPlan ? say("Nie odczytałem planu miejscowego, bo rejestr nie podaje tu symbolu strefy i nie udało się go odczytać z rysunku. Odczytaj go sam z rysunku planu i wpisz w zakładce „Plan”.", "I have not read the local plan, because the register does not give the zone symbol here and it could not be read from the drawing. Read it yourself from the drawing of the plan and type it in the “Plan” tab.") : say("Nie znam tu planu miejscowego.", "I know of no local plan here.")} ${card.generalPlan ? say("W panelu są wartości z planu ogólnego.", "The panel shows the values of the general plan.") : say("Limity możesz wpisać sam w zakładce „Plan”.", "You can type the limits yourself in the “Plan” tab.")}`));
+        return reply(() => intro() + (origin === "local-plan" ? say("Odczytałem parametry planu. Są w oknie działki, każdy z cytatem.", "I have read the parameters of the plan. They are in the plot window, each with a quote.")
+          : `${unread ? `${saidUnread(unread)}.` : card.localPlan ? say("Nie odczytałem planu miejscowego, bo rejestr nie podaje tu symbolu strefy i nie udało się go odczytać z rysunku. Odczytaj go sam z rysunku planu i wpisz w zakładce „Plan”.", "I have not read the local plan, because the register does not give the zone symbol here and it could not be read from the drawing. Read it yourself from the drawing of the plan and type it in the “Plan” tab.") : say("Nie znam tu planu miejscowego.", "I know of no local plan here.")} ${card.generalPlan ? say("W oknie działki są wartości z planu ogólnego.", "The panel shows the values of the general plan.") : say("Limity możesz wpisać sam w zakładce „Plan”.", "You can type the limits yourself in the “Plan” tab.")}`));
       }
 
       if (read.action === "layout") {
@@ -226,7 +226,7 @@ export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<
           }
           await noteChange();
           const zoning = project.zoning;
-          if (zoning?.acceptedBy === "agent") live({ title: say("Agent przyjmuje parametry planu", "The agent accepts the parameters of the plan"), detail: say("Bez pytania. Możesz je sprawdzić i poprawić w panelu.", "Without asking. You can check and correct them in the panel."), path: ["chat", "patchProject", "store", "patchProject", "chat"], ms: null });
+          if (zoning?.acceptedBy === "agent") live({ title: say("Agent przyjmuje parametry planu", "The agent accepts the parameters of the plan"), detail: say("Bez pytania. Możesz je sprawdzić i poprawić w oknie działki.", "Without asking. You can check and correct them in the plot window."), path: ["chat", "patchProject", "store", "patchProject", "chat"], ms: null });
           show();
           if (zoning?.acceptedBy === "agent") accepted = () => {
             const missing = (Object.keys(PARAMETERS) as ZoningKey[]).filter((key) => zoning.values[key] === null && key !== (use === "service" ? "parkingPerDwelling" : "parkingPer1000")).map((key) => inSpoken(PARAMETERS[key]).split(",")[0]);
@@ -250,7 +250,7 @@ export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<
         // Only in a garden, where the reasons say which plants were not on the list and what to check.
         const about = garden ? project.variants.map((v) => ({ name: shownName(v.layout.name), layout: v.layout })).filter((v) => replyLanguage(v.layout.rationale) === language) : [];
         const why = await withSpecies(async () => reasons(about));
-        return reply(() => `${intro()}${say(`Gotowe warianty: ${names()}. Obejrzysz je w panelu.`, `Variants ready: ${names()}. You can see them in the panel.`)}${accepted()}${notice ? ` ${missed()}` : ""}${why && `\n\n${why}`}`);
+        return reply(() => `${intro()}${say(`Gotowe warianty: ${names()}. Obejrzysz je w oknie działki.`, `Variants ready: ${names()}. You can see them in the plot window.`)}${accepted()}${notice ? ` ${missed()}` : ""}${why && `\n\n${why}`}`);
       }
 
       const index = read.variant ?? Math.min(selected, project.variants.length - 1);

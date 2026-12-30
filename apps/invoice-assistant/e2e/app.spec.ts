@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { chip, companyOf, history, invoices, monthOf, more, overflows, rows, said, shoot, tab } from "./screen.ts";
 import { ADMIN, AUTH_PORT, ENGLISH, framing, GUEST, IMPORTING, IMPORTING_GUEST, NORTHDESK, RESTORING } from "./setup.ts";
 
 const LOGIN = `http://127.0.0.1:${AUTH_PORT}/login`;
@@ -11,24 +12,22 @@ test.beforeEach(({ page }) => {
 });
 test.afterEach(() => expect(errors).toEqual([]));
 
-const rows = (where: Pick<Page, "getByRole">) => where.getByRole("list", { name: "Faktury", exact: true }).getByRole("listitem");
-const shoot = (page: Page, name: string) => page.screenshot({ path: `test-results/${name}.png` });
-const overflows = (where: Locator) => where.evaluate((root) => root.ownerDocument.documentElement.scrollWidth > root.ownerDocument.documentElement.clientWidth);
-
 test("a person finds an Invoice with the filters and sees its lines, sums and Source", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByLabel("Firma").getByRole("option")).toHaveText(["Wszystkie", "Northdesk", "Kwarcowa Piekarnia", "Studio Trzmiel"]);
+  await expect(companyOf(page).getByRole("option")).toHaveText(["Wszystkie firmy", "Northdesk", "Kwarcowa Piekarnia", "Studio Trzmiel"]);
   await expect(rows(page).first()).toBeVisible();
   const all = await rows(page).count();
   await shoot(page, "list");
 
-  await page.getByLabel("Firma").selectOption("Northdesk");
-  await page.getByLabel("Miesiąc").selectOption({ index: 2 });
-  await page.getByLabel("Źródło").selectOption("Northdesk");
+  await companyOf(page).selectOption("Northdesk");
+  await monthOf(page).selectOption({ index: 2 });
+  await expect.poll(() => rows(page).count()).toBeLessThan(20);
+  const month = await rows(page).count();
+  await more(page, "Tylko źródło: Northdesk");
   await expect(rows(page)).toHaveCount(3);
   expect(all).toBeGreaterThan(3);
   await expect(page.getByTestId("sum-cost")).toContainText("0,00 zł");
-  await page.getByLabel("Stan").selectOption("Do sprawdzenia");
+  await chip(page, "Do sprawdzenia").click();
   await expect(rows(page)).toHaveCount(1);
 
   await rows(page).getByRole("button", { name: /Harbourlight Dental Clinic/ }).click();
@@ -44,7 +43,15 @@ test("a person finds an Invoice with the filters and sees its lines, sums and So
   await page.goBack();
   await expect(view).toHaveCount(0);
   await expect(rows(page)).toHaveCount(1);
+  await page.getByLabel("Szukaj faktury").fill("nikt taki");
+  await expect(page.getByText("Żadna faktura nie pasuje do tych filtrów.")).toBeVisible();
   await page.getByRole("button", { name: "Wyczyść filtry" }).click();
+  await expect(rows(page)).toHaveCount(month);
+  await page.getByLabel("Szukaj faktury").fill("3564,54");
+  await expect(rows(page)).toHaveCount(1);
+  await page.getByLabel("Szukaj faktury").fill("");
+  await companyOf(page).selectOption("Wszystkie firmy");
+  await monthOf(page).selectOption("Wszystkie miesiące");
   await expect(rows(page)).toHaveCount(all);
 });
 
@@ -52,7 +59,7 @@ test("a click right after \"back\" counts while Next.js still loads the page of 
   await page.goto("/");
   await expect(rows(page).first()).toBeVisible();
   const all = await rows(page).count();
-  await page.getByLabel("Źródło").selectOption("Northdesk");
+  await more(page, "Tylko źródło: Northdesk");
   await rows(page).first().getByRole("button").click();
   await expect(page.getByTestId("total")).toBeVisible();
   await page.reload();
@@ -68,13 +75,13 @@ test("a click right after \"back\" counts while Next.js still loads the page of 
   await page.goBack();
   await expect(page.getByTestId("total")).toHaveCount(0);
   await expect.poll(() => asked).toBe(2);
-  await page.getByRole("button", { name: "Wyczyść filtry" }).click();
+  await page.getByRole("button", { name: "Pokaż każde", exact: true }).click();
   await expect(rows(page)).toHaveCount(all);
   letGo();
   await page.waitForLoadState("networkidle");
   await expect(page).toHaveURL("/");
   await expect(rows(page)).toHaveCount(all);
-  await page.getByLabel("Firma").selectOption("Northdesk");
+  await companyOf(page).selectOption("Northdesk");
   await expect(page).toHaveURL(/\?company=[^&]+$/);
   await expect(page.getByTestId("count")).not.toHaveText(String(all));
 });
@@ -87,37 +94,35 @@ test.describe(() => {
     await page.goto("/");
     await expect(rows(page).first()).toBeVisible();
     const before = await rows(page).allTextContents();
-    await page.getByLabel("Firma").selectOption("Studio Trzmiel");
+    await companyOf(page).selectOption("Studio Trzmiel");
 
     const question = page.getByRole("dialog", { name: "Przywrócić dane przykładowe?" });
-    await page.getByRole("button", { name: "Przywróć dane" }).click();
+    await more(page, "Przywróć dane przykładowe…");
     await shoot(page, "restore");
     await question.getByRole("button", { name: "Anuluj" }).click();
     await expect(question).toBeHidden();
     expect(restored).toBe(0);
 
-    await page.getByRole("button", { name: "Przywróć dane" }).click();
+    await more(page, "Przywróć dane przykładowe…");
     await question.getByRole("button", { name: "Przywróć", exact: true }).click();
-    await expect(page.getByRole("status")).toHaveText("Dane przykładowe są znowu takie jak na początku.");
+    await expect(said(page, "Dane przykładowe są znowu takie jak na początku.")).toBeVisible();
     await expect(question).toBeHidden();
     await expect(rows(page)).toHaveCount(before.length);
-    expect(await rows(page).allTextContents()).toEqual(before);
+    await expect(rows(page)).toHaveText(before);
     expect(restored).toBe(1);
   });
 });
 
-test("an unknown Invoice and a broken filter say so, and the person can go on", async ({ page }) => {
+test("an unknown Invoice says so, a month that is none is left out, and the person can go on", async ({ page }) => {
   // Next.js keeps an empty alert of its own on every page.
-  const said = (text: string) => page.getByRole("alert").filter({ hasText: text });
+  const refused = (text: string) => page.getByRole("alert").filter({ hasText: text });
   await page.goto("/?invoice=nothing");
-  await expect(said("Nie ma takiej faktury.")).toBeVisible();
-  await page.getByRole("button", { name: "Wróć do listy" }).click();
+  await expect(refused("Nie ma takiej faktury.")).toBeVisible();
   await expect(rows(page).first()).toBeVisible();
   await page.goto("/?month=never");
-  await expect(said("Nieprawidłowe dane.")).toBeVisible();
-  await page.getByRole("button", { name: "Wyczyść filtry" }).click();
   await expect(rows(page).first()).toBeVisible();
-  await expect(said("Nieprawidłowe dane.")).toHaveCount(0);
+  await expect(monthOf(page).locator("option:checked")).toHaveText("Wszystkie miesiące");
+  await expect(refused("Nie")).toHaveCount(0);
 });
 
 test.describe(() => {
@@ -144,19 +149,21 @@ test.describe(() => {
       await expect(screen.getByRole("button", { name: "English" })).toHaveCount(0);
       expect(await overflows(screen.locator("body"))).toBe(false);
       await shoot(page, `frame-${width}`);
-      await rows(screen).first().getByRole("button").click();
+      await invoices(screen).first().getByRole("button").click();
       await expect(screen.getByTestId("total")).toBeVisible();
       expect(await overflows(screen.locator("body"))).toBe(false);
       await shoot(page, `frame-${width}-invoice`);
+      if (width === 1000) {
+        await expect(invoices(screen).first()).toBeVisible();
+        continue;
+      }
       await screen.getByRole("button", { name: "Wróć do listy" }).click();
-      await expect(rows(screen).first().getByRole("button")).toBeFocused();
+      await expect(invoices(screen).first().getByRole("button")).toBeFocused();
     }
   });
 });
 
 const SAMPLE = "samples/cost-bakery.xml";
-const importing = (where: Pick<Page, "getByRole">) => where.getByRole("dialog", { name: "Import faktur" });
-const history = (where: Pick<Page, "getByRole">) => importing(where).getByRole("list", { name: "Historia importów" }).getByRole("listitem");
 
 test.describe(() => {
   test.use({ storageState: IMPORTING });
@@ -164,32 +171,38 @@ test.describe(() => {
     await page.goto("/");
     await expect(rows(page).first()).toBeVisible();
     const before = await rows(page).count();
-    await page.getByRole("button", { name: "Importuj" }).click();
-    const dialog = importing(page);
-    await expect(dialog.getByText("Aplikacja nie łączy się z prawdziwym KSeF.")).toBeVisible();
-    await expect(dialog.getByRole("button", { name: "Pobierz z Northdesk" })).toHaveCount(0);
+    await tab(page, "Dodaj faktury").click();
+    const adding = page.getByRole("region", { name: "Dodaj faktury" });
+    await expect(adding.getByText("Aplikacja nie łączy się z prawdziwym KSeF.")).toBeVisible();
+    await expect(adding.getByRole("button", { name: "Z Northdesk" })).toHaveCount(0);
     await shoot(page, "import-empty");
-    await dialog.getByRole("button", { name: "Pobierz z symulacji KSeF" }).click();
-    await expect(dialog.getByRole("status")).toHaveText("Nowe faktury z KSeF (symulacja): 8.");
+    await adding.getByRole("button", { name: "Z symulacji KSeF" }).click();
+    await expect(adding.getByRole("status")).toHaveText("Nowe faktury z KSeF (symulacja): 8.");
     await expect(history(page).getByText("Dodana", { exact: true })).toHaveCount(8);
-    await expect(rows(page)).toHaveCount(before + 9);
+    const counted = async (more: number) => {
+      await tab(page, "Miesiąc").click();
+      await expect(rows(page)).toHaveCount(before + more);
+      await tab(page, "Dodaj faktury").click();
+    };
+    await counted(9);
 
     const xml = readFileSync(SAMPLE, "utf8");
     const file = (name: string, content: string) => ({ name, mimeType: "text/xml", buffer: Buffer.from(content) });
-    await dialog.getByTestId("files").setInputFiles([
+    await adding.getByTestId("files").setInputFiles([
       file("opakowania.xml", xml),
       file("stawka.xml", xml.replace("<P_12>8<", "<P_12>99<")),
       file("zdjecie.xml", "PK"),
       file("ogromny.xml", `<a>${" ".repeat(1_000_001)}</a>`),
     ]);
-    await expect(dialog.getByRole("alert").getByRole("listitem")).toHaveCount(2);
-    await expect(dialog.getByRole("alert")).toContainText("zdjecie.xml: To nie jest plik XML, PDF ani zdjęcie");
-    await expect(dialog.getByRole("alert")).toContainText("ogromny.xml: Plik XML jest za duży. Limit to 1 MB.");
+    await expect(adding.getByRole("alert").getByRole("listitem")).toHaveCount(2);
+    await expect(adding.getByRole("alert")).toContainText("zdjecie.xml: To nie jest plik XML, PDF ani zdjęcie");
+    await expect(adding.getByRole("alert")).toContainText("ogromny.xml: Plik XML jest za duży. Limit to 1 MB.");
     const failed = history(page).filter({ hasText: "stawka.xml" });
     await expect(failed).toContainText("Nie udało się");
     await expect(failed).toContainText("Nieprawidłowa wartość pola P_12.");
-    await expect(rows(page)).toHaveCount(before + 10);
     await shoot(page, "import");
+    await counted(10);
+    await expect(adding.getByRole("alert").getByRole("listitem")).toHaveCount(2);
     const refused = page.waitForResponse(async (r) => /\/imports(\?|$)/.test(r.url()) && r.request().method() === "GET" && (await r.json()).imports.some((one: { name: string; state: string }) => one.name === "stawka.xml" && one.state === "failed"));
     await failed.getByRole("button", { name: "Spróbuj ponownie" }).click();
     await refused;
@@ -197,12 +210,11 @@ test.describe(() => {
     await failed.getByRole("button", { name: "Usuń" }).click();
     await expect(failed).toHaveCount(0);
 
-    await dialog.getByRole("button", { name: "Pobierz z symulacji KSeF" }).click();
-    await expect(dialog.getByRole("status")).toHaveText("W KSeF (symulacja) nie ma nic nowego.");
-    await expect(rows(page)).toHaveCount(before + 10);
+    await adding.getByRole("button", { name: "Z symulacji KSeF" }).click();
+    await expect(adding.getByRole("status")).toHaveText("W KSeF (symulacja) nie ma nic nowego.");
+    await counted(10);
 
     await history(page).getByRole("button", { name: "OR/2026/12/308" }).click();
-    await expect(dialog).toBeHidden();
     const view = page.getByRole("region", { name: "Faktura", exact: true });
     await expect(view.getByTestId("total")).toHaveText("Razem277,55 zł50,34 zł327,89 zł");
     await expect(view.getByRole("row", { name: /Torba papierowa/ })).toContainText("1500 szt. × 0,1217 zł");
@@ -217,16 +229,16 @@ test.describe(() => {
   test.use({ storageState: ADMIN });
   test("an admin accepts an order in Northdesk and imports its Invoice", async ({ page, request }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "Importuj" }).click();
-    const dialog = importing(page);
-    const fetchOrders = dialog.getByRole("button", { name: "Pobierz z Northdesk" });
+    await tab(page, "Dodaj faktury").click();
+    const adding = page.getByRole("region", { name: "Dodaj faktury" });
+    const fetchOrders = adding.getByRole("button", { name: "Z Northdesk" });
     await fetchOrders.click();
-    await expect(dialog.getByRole("status")).toHaveText("W Northdesk nie ma nowych przyjętych zamówień.");
+    await expect(adding.getByRole("status")).toHaveText("W Northdesk nie ma nowych przyjętych zamówień.");
 
     const [order] = (await (await request.get(`${NORTHDESK}/api/order-requests`)).json()) as { id: string }[];
     expect((await request.post(`${NORTHDESK}/api/order-requests/${order!.id}/decide`, { data: { decision: "accepted", version: 0 } })).ok()).toBe(true);
     await fetchOrders.click();
-    await expect(dialog.getByRole("status")).toHaveText("Nowe faktury z Northdesk: 1.");
+    await expect(adding.getByRole("status")).toHaveText("Nowe faktury z Northdesk: 1.");
     await expect(history(page).getByText("Dodana", { exact: true })).toHaveCount(1);
     await shoot(page, "import-northdesk");
 
@@ -239,9 +251,9 @@ test.describe(() => {
 
     await page.goto(framing("http://127.0.0.1:3061/?embed=1", 380));
     const screen = page.frameLocator("iframe");
-    await screen.getByRole("button", { name: "Importuj" }).click();
-    await expect(importing(screen).getByRole("button", { name: "Pobierz z Northdesk" })).toBeVisible();
-    expect(await importing(screen).evaluate((one) => one.scrollWidth > one.clientWidth)).toBe(false);
+    await tab(screen, "Dodaj faktury").click();
+    await expect(screen.getByRole("button", { name: "Z Northdesk" })).toBeVisible();
+    expect(await overflows(screen.locator("body"))).toBe(false);
     await shoot(page, "frame-380-northdesk");
   });
 });
@@ -252,13 +264,12 @@ test.describe(() => {
     await page.goto(framing(`${baseURL}/?embed=1`, 380));
     const screen = page.frameLocator("iframe");
     await expect(rows(screen).first()).toBeVisible();
-    await screen.getByRole("button", { name: "Importuj" }).click();
-    await importing(screen).getByRole("button", { name: "Pobierz z symulacji KSeF" }).click();
+    await tab(screen, "Dodaj faktury").click();
+    await screen.getByRole("button", { name: "Z symulacji KSeF" }).click();
     await expect(history(screen).getByText("Dodana", { exact: true })).toHaveCount(8);
-    await importing(screen).getByTestId("files").setInputFiles({ name: "bardzo-dluga-nazwa-pliku-bez-zadnych-odstepow-2026-12-30.xml", mimeType: "text/xml", buffer: Buffer.from("<a/>") });
+    await screen.getByTestId("files").setInputFiles({ name: "bardzo-dluga-nazwa-pliku-bez-zadnych-odstepow-2026-12-30.xml", mimeType: "text/xml", buffer: Buffer.from("<a/>") });
     await expect(history(screen).first()).toContainText("To nie jest e-faktura w strukturze FA(3).");
     expect(await overflows(screen.locator("body"))).toBe(false);
-    expect(await importing(screen).evaluate((dialog) => dialog.scrollWidth > dialog.clientWidth)).toBe(false);
     await shoot(page, "frame-380-import");
   });
 });
@@ -285,18 +296,22 @@ test.describe(() => {
       return texts.filter((text) => /[ąćęłńóśźż]|\b(?:nie|jest|oraz|faktur\w*|dane|brak)\b/i.test(text.replace("Język / Language", "")));
     });
     await page.goto("/");
-    await page.getByRole("list", { name: "Invoices", exact: true }).getByRole("listitem").first().getByRole("button").click();
+    await page.getByRole("list", { name: "Invoices", exact: true }).getByRole("listitem").filter({ has: page.locator("[id^=invoice-]") }).first().getByRole("button").click();
     await expect(page.getByTestId("total")).toContainText("PLN");
     expect(await leftover()).toEqual([]);
     await shoot(page, "english");
-    await page.getByRole("listitem", { name: "Sums disagree" }).getByRole("button", { name: "Show in the invoice" }).click();
-    await expect(page.getByTestId("total")).toContainText("should be PLN");
+    await page.getByRole("group", { name: "State" }).getByRole("button", { name: /^Findings/ }).click();
+    await page.getByRole("list", { name: "Invoices", exact: true }).getByRole("button", { name: /Sums disagree/ }).click();
+    await expect(page.getByTestId("total")).toContainText("comes to PLN");
     expect(await leftover()).toEqual([]);
-    await page.getByRole("button", { name: "Import", exact: true }).click();
+    await tab(page, "One by one").click();
+    await expect(page.getByRole("button", { name: "Leave for later" })).toBeVisible();
+    expect(await leftover()).toEqual([]);
+    await tab(page, "Add invoices").click();
     await page.getByTestId("files").setInputFiles({ name: "a.xml", mimeType: "text/xml", buffer: Buffer.from("<a/>") });
-    await expect(page.getByRole("dialog").getByText("This is not an e-invoice in the FA(3) structure.")).toBeVisible();
+    await expect(page.getByText("This is not an e-invoice in the FA(3) structure.")).toBeVisible();
     expect(await leftover()).toEqual([]);
-    await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+    await page.locator("summary").filter({ hasText: "Settings" }).click();
     await page.getByRole("button", { name: "Polski" }).click();
     await expect(page.getByRole("heading", { name: "Asystent faktur" })).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("lang", "pl");

@@ -80,14 +80,14 @@ export interface ParcelData {
   zoningConfirmed: boolean;
 }
 
-/** What an answer about Invoices is about. The panel shows the same. */
+/** What an answer about Invoices is about. The window shows the same. */
 export interface InvoicesView {
   company?: string;
   month?: string;
   state?: string;
   invoice?: string;
   message?: string;
-  /** An import that waits for a company, which the person picks in the panel. */
+  /** An import that waits for a company, which the person picks in the window. */
   import?: string;
 }
 
@@ -95,7 +95,7 @@ export interface InvoicesData {
   title: string;
   label: string;
   attention: boolean;
-  /** One with the id of an Invoice, or of an import, opens it in the panel. */
+  /** One with the id of an Invoice, or of an import, opens it in the window. */
   rows: { title: string; detail: string; amount: string; tag?: string; invoice?: string; import?: string }[];
   /** The Invoices from which the sums were counted. */
   basis: { invoice: string; number: string; partner: string; amount: string }[];
@@ -158,6 +158,13 @@ export interface MapData {
   zoom: number;
 }
 
+/** A result as it is now beside its last saved version. */
+export interface ArtifactCompared {
+  /** Null when it was never saved. */
+  version: number | null;
+  same: boolean;
+}
+
 /** The cards whose data is a lasting result. The page of an Artifact draws them as the chat does. */
 export const ARTIFACT_KINDS = ["pcBuilds", "text", "parcel", "monthReport", "companyMessage"] as const satisfies (keyof HubData)[];
 export type ArtifactKind = (typeof ARTIFACT_KINDS)[number];
@@ -178,7 +185,7 @@ export interface ArtifactData {
   id?: string;
   version?: number;
 }
-/** What the page gets after it saved a result made in the panel. */
+/** What the page gets after it saved a result made in the window. */
 export interface ArtifactSaved {
   id: string;
   name: string;

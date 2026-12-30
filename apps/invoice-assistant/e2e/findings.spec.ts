@@ -1,122 +1,134 @@
 import { readFileSync } from "node:fs";
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { chip, finding, history, more, overflows, rows, said, shoot, tab, viewOf, watch } from "./screen.ts";
 import { COMPARING, DECIDING, DECIDING_GUEST, framing } from "./setup.ts";
 
-const errors: string[] = [];
-test.beforeEach(({ page }) => {
-  errors.length = 0;
-  page.on("pageerror", (error) => errors.push(error.message));
-  page.on("console", (message) => message.type() === "error" && !/Failed to load resource/.test(message.text()) && errors.push(message.text()));
-});
+let errors: string[] = [];
+test.beforeEach(({ page }) => { errors = watch(page); });
 test.afterEach(() => expect(errors).toEqual([]));
-
-type Where = Pick<Page, "getByRole">;
-const attention = (where: Where) => where.getByRole("region", { name: "Do wyjaśnienia" });
-const card = (where: Where, name: string) => attention(where).getByRole("listitem", { name });
-const view = (where: Where) => where.getByRole("region", { name: "Faktura", exact: true });
-const rows = (where: Where) => where.getByRole("list", { name: "Faktury", exact: true }).getByRole("listitem");
-const shoot = (page: Page, name: string) => page.screenshot({ path: `test-results/${name}.png` });
-const overflows = (where: Locator) => where.evaluate((root) => root.ownerDocument.documentElement.scrollWidth > root.ownerDocument.documentElement.clientWidth);
 
 test.describe(() => {
   test.use({ storageState: DECIDING });
   test("a person looks into each Finding, decides about the Invoices and takes the CSV", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByTestId("open-findings")).toHaveText("5");
-    await expect(card(page, "Kwoty się nie zgadzają")).toContainText("VAT na fakturze121,60 złVAT z pozycji211,60 zł");
+    const [view, open] = [viewOf(page), (left: number) => expect(chip(page, `Uwagi: ${left}`)).toBeVisible()];
+    await open(5);
+    await chip(page, "Uwagi: 5").click();
+    await expect(rows(page)).toHaveCount(6);
     await shoot(page, "findings");
 
-    await card(page, "Kwoty się nie zgadzają").getByRole("button", { name: "Pokaż na fakturze" }).click();
-    const wrong = view(page).getByTestId("total").locator("mark");
+    await rows(page).filter({ hasText: "Kwoty się nie zgadzają" }).getByRole("button").click();
+    const wrong = view.getByTestId("total").locator("mark");
+    await expect(finding(view, "Kwoty się nie zgadzają")).toContainText("VAT na fakturze121,60 złVAT z pozycji211,60 zł");
+    await finding(view, "Kwoty się nie zgadzają").getByRole("button", { name: "Pokaż miejsce" }).click();
     await expect(wrong).toContainText("121,60 zł");
     await expect(wrong).toBeFocused();
     await expect(wrong).toBeInViewport();
-    await expect(view(page).getByRole("button", { name: "Zatwierdź" })).toBeDisabled();
+    await expect(view.getByRole("button", { name: "Zatwierdź" })).toBeDisabled();
     await shoot(page, "finding-sums");
-    await view(page).getByRole("button", { name: "To jest w porządku…" }).click();
-    await view(page).getByRole("button", { name: "Zamknij uwagę" }).click();
-    await expect(page.getByTestId("open-findings")).toHaveText("5");
-    await view(page).getByLabel("Dlaczego to jest w porządku?").fill("Dostawca przyśle korektę");
+    await view.getByRole("button", { name: "To jest w porządku…" }).click();
+    await view.getByRole("button", { name: "Zamknij uwagę" }).click();
+    await open(5);
+    await view.getByLabel("Dlaczego to jest w porządku?").fill("Dostawca przyśle korektę");
     await shoot(page, "finding-closing");
-    await view(page).getByRole("button", { name: "Zamknij uwagę" }).click();
-    await expect(page.getByTestId("open-findings")).toHaveText("4");
-    await expect(view(page)).toContainText("„Dostawca przyśle korektę”");
-    await view(page).getByRole("button", { name: "Zatwierdź" }).click();
-    await expect(page.getByText("Zatwierdzone faktury: 1.")).toBeVisible();
-    await expect(view(page).getByRole("button", { name: "Zatwierdź" })).toHaveCount(0);
+    await view.getByRole("button", { name: "Zamknij uwagę" }).click();
+    await open(4);
+    await expect(view).toContainText("„Dostawca przyśle korektę”");
+    await expect(said(page, "Uwaga jest zamknięta.")).toBeVisible();
+    await page.getByRole("button", { name: "Cofnij", exact: true }).click();
+    await open(5);
+    await view.getByRole("button", { name: "To jest w porządku…" }).click();
+    await view.getByLabel("Dlaczego to jest w porządku?").fill("Dostawca przyśle korektę");
+    await view.getByRole("button", { name: "Zamknij uwagę" }).click();
+    await open(4);
+    await view.getByRole("button", { name: "Zatwierdź" }).click();
+    await expect(said(page, "Zatwierdzone faktury: 1.")).toBeVisible();
+    await expect(view.getByRole("button", { name: "Zatwierdź" })).toHaveCount(0);
 
-    await card(page, "Błędny NIP").getByRole("button", { name: "Pokaż na fakturze" }).click();
-    await expect(view(page).locator("mark")).toHaveText("NIP 0081452777");
+    await rows(page).filter({ hasText: "Błędny NIP" }).getByRole("button").click();
+    await expect(view.locator("mark")).toHaveText("NIP 0081452777");
     await shoot(page, "finding-tax-id");
 
-    await card(page, "Duplikat").getByRole("button", { name: "Pokaż: Plik" }).click();
-    await expect(view(page).getByTestId("source").locator("mark")).toHaveText("Plik");
+    await rows(page).filter({ hasText: "Duplikat" }).first().getByRole("button").click();
+    await finding(view, "Duplikat").getByRole("button", { name: /^Pokaż drugą/ }).click();
+    if ((await view.getByTestId("source").textContent()) !== "Plik") await finding(view, "Duplikat").getByRole("button", { name: "Pokaż drugą: Plik" }).click();
+    await expect(view.getByTestId("source").locator("mark")).toHaveText("Plik");
+    await expect(view.getByTestId("source").locator("mark")).toBeFocused();
     await shoot(page, "finding-duplicate");
-    await view(page).getByRole("button", { name: "Odrzuć" }).click();
-    await page.getByRole("dialog", { name: "Odrzucić faktury?" }).getByRole("button", { name: "Odrzuć: 1" }).click();
-    await expect(page.getByTestId("open-findings")).toHaveText("3");
-    await expect(card(page, "Duplikat")).toHaveCount(0);
+    await view.getByRole("button", { name: "Odrzuć" }).click();
+    await open(3);
+    await expect(rows(page).filter({ hasText: "Duplikat" })).toHaveCount(0);
 
-    await card(page, "Po terminie").getByRole("button", { name: "Pokaż na fakturze" }).click();
-    await expect(view(page).locator("mark")).toBeFocused();
-    await view(page).getByRole("button", { name: "Oznacz jako zapłaconą" }).click();
-    await expect(page.getByTestId("open-findings")).toHaveText("2");
-    await expect(view(page).locator("mark")).toHaveCount(0);
+    await rows(page).filter({ hasText: "Po terminie" }).getByRole("button").click();
+    await finding(view, "Po terminie").getByRole("button", { name: "Jest zapłacona" }).click();
+    await open(2);
+    await expect(view.locator("mark")).toHaveCount(0);
 
-    await card(page, "Brak faktury").getByRole("button", { name: "To jest w porządku…" }).click();
-    await card(page, "Brak faktury").getByLabel("Dlaczego to jest w porządku?").fill("Umowa zakończona");
-    await card(page, "Brak faktury").getByRole("button", { name: "Zamknij uwagę" }).click();
-    await expect(page.getByTestId("open-findings")).toHaveText("1");
-    await attention(page).getByText("Zamknięte jako w porządku: 2").click();
-    await card(page, "Brak faktury").getByRole("button", { name: "Otwórz ponownie" }).click();
-    await expect(page.getByTestId("open-findings")).toHaveText("2");
+    await rows(page).filter({ hasText: "Brak faktury" }).getByRole("button").click();
+    const missing = finding(page, "Brak faktury");
+    await missing.getByRole("button", { name: "To jest w porządku…" }).click();
+    await missing.getByLabel("Dlaczego to jest w porządku?").fill("Umowa zakończona");
+    await missing.getByRole("button", { name: "Zamknij uwagę" }).click();
+    await open(1);
+    await chip(page, "Wszystkie").click();
+    await page.getByText("Uwagi zamknięte jako w porządku: 2").click();
+    await page.getByRole("button", { name: /^Telekom Świerszcz.*nie ma faktury/ }).click();
+    await missing.getByRole("button", { name: "Otwórz ponownie" }).click();
+    await open(2);
 
-    await view(page).getByRole("button", { name: "Wróć do listy" }).click();
-    await page.getByRole("button", { name: /Zaznacz do zatwierdzenia/ }).click();
+    await more(page, /^Zaznacz do zatwierdzenia/);
     const many = Number(await page.getByTestId("marked").textContent());
     expect(many).toBeGreaterThan(5);
     await rows(page).getByRole("checkbox", { checked: true }).first().uncheck();
     await rows(page).filter({ hasText: "Błędny NIP" }).getByRole("checkbox").check();
-    await page.getByTestId("marked").scrollIntoViewIfNeeded();
     await shoot(page, "marked");
     await page.getByRole("group", { name: "Decyzje o fakturach" }).getByRole("button", { name: "Zatwierdź" }).click();
     await page.getByRole("dialog", { name: "Zatwierdzić faktury?" }).getByRole("button", { name: `Zatwierdź: ${many}` }).click();
-    await expect(page.getByText(`Zatwierdzone faktury: ${many - 1}. Pominięte, bo mają otwarte uwagi: ZD/118/`)).toBeVisible();
+    await expect(said(page, `Zatwierdzone faktury: ${many - 1}. Pominięte, bo mają otwarte uwagi: ZD/118/`)).toBeVisible();
     await shoot(page, "decided");
 
     const download = page.waitForEvent("download");
-    await page.getByRole("link", { name: "CSV zatwierdzonych" }).click();
+    await page.locator("summary").filter({ hasText: "Więcej" }).click();
+    await page.getByRole("link", { name: "Pobierz CSV zatwierdzonych" }).click();
     const file = readFileSync((await (await download).path())!, "utf8");
     expect(file).toContain("Opakowania Szary Zając");
     expect(file).not.toContain("Drukarnia Zielony Dzięcioł");
+
+    await page.getByRole("button", { name: "Cofnij", exact: true }).click();
+    await expect(said(page, `Cofnięte decyzje: ${many - 1}.`)).toBeVisible();
+    await page.locator("summary").filter({ hasText: "Więcej" }).click();
+    await expect(page.getByRole("button", { name: `Zaznacz do zatwierdzenia: ${many}` })).toBeVisible();
   });
 });
 
 test.describe(() => {
   test.use({ storageState: DECIDING_GUEST });
-  test("in a narrow frame of the hub the Findings stand first, and documents out of scope are marked", async ({ page, baseURL }) => {
+  test("in a narrow frame of the hub the Findings can be listed, and documents out of scope are marked", async ({ page, baseURL }) => {
     await page.goto(framing(`${baseURL}/?embed=1`, 380));
     const screen = page.frameLocator("iframe");
-    await expect(screen.getByTestId("open-findings")).toHaveText("5");
+    await chip(screen, "Uwagi: 5").click();
     expect(await overflows(screen.locator("body"))).toBe(false);
     await shoot(page, "frame-380-findings");
-    await card(screen, "Duplikat").getByRole("button", { name: "Pokaż: Plik" }).click();
-    await expect(view(screen).locator("mark")).toBeFocused();
+    await rows(screen).filter({ hasText: "Duplikat" }).first().getByRole("button").click();
+    await finding(viewOf(screen), "Duplikat").getByRole("button", { name: /^Pokaż drugą/ }).click();
+    await expect(viewOf(screen).locator("mark")).toBeFocused();
     expect(await overflows(screen.locator("body"))).toBe(false);
     await shoot(page, "frame-380-duplicate");
-    await view(screen).getByRole("button", { name: "Wróć do listy" }).click();
+    await viewOf(screen).getByRole("button", { name: "Wróć do listy" }).click();
+    await chip(screen, "Wszystkie").click();
 
-    await screen.getByRole("button", { name: "Importuj" }).click();
-    await screen.getByRole("button", { name: "Pobierz z symulacji KSeF" }).click();
+    await tab(screen, "Dodaj faktury").click();
+    await screen.getByRole("button", { name: "Z symulacji KSeF" }).click();
+    await expect(history(screen).getByText("Dodana", { exact: true })).toHaveCount(8);
+    await tab(screen, "Miesiąc").click();
     const euro = rows(screen).filter({ hasText: "Fonty Kolibri" });
     await expect(euro).toContainText("Poza zakresem: inna waluta");
     await expect(euro).toContainText("221,40 €");
     await expect(rows(screen).filter({ hasText: "Kartony Stary Bóbr" })).toContainText("Poza zakresem: korekta");
-    await screen.getByRole("dialog", { name: "Import faktur" }).getByRole("button", { name: "Zamknij" }).click();
     await euro.scrollIntoViewIfNeeded();
     await shoot(page, "frame-380-rows");
     await euro.getByRole("button").click();
-    await expect(view(screen)).toContainText("Asystent nie sprawdza takiej faktury i nie wlicza jej do sum.");
+    await expect(viewOf(screen)).toContainText("Asystent nie sprawdza takiej faktury i nie wlicza jej do sum.");
     await shoot(page, "frame-380-outside");
     expect(await overflows(screen.locator("body"))).toBe(false);
   });
@@ -134,23 +146,37 @@ test.describe(() => {
       return text.replace(from!, to!);
     }, readFileSync("samples/cost-bakery.xml", "utf8"));
     await page.goto("/");
-    await page.getByRole("button", { name: "Importuj" }).click();
-    const dialog = page.getByRole("dialog", { name: "Import faktur" });
-    await dialog.getByTestId("files").setInputFiles({ name: "pozycje.xml", mimeType: "text/xml", buffer: Buffer.from(xml) });
-    await dialog.getByRole("button", { name: "OR/2026/12/308" }).click();
+    await tab(page, "Dodaj faktury").click();
+    await page.getByTestId("files").setInputFiles({ name: "pozycje.xml", mimeType: "text/xml", buffer: Buffer.from(xml) });
+    await history(page).getByRole("button", { name: "OR/2026/12/308" }).click();
 
-    const row = (name: RegExp) => view(page).getByRole("row", { name });
+    const view = viewOf(page);
+    const row = (name: RegExp) => view.getByRole("row", { name });
     const [bags, tape] = [row(/Torba papierowa/).getByRole("cell"), row(/Taśma papierowa/).getByRole("cell")];
     await expect(bags.nth(1)).toHaveText("182,55 złwychodzi 121,70 zł");
     await expect(bags.nth(2)).toHaveText("14,99 złwychodzi 41,99 zł23%");
     await expect(tape.nth(1)).toHaveText("5,00 złwychodzi 4,00 zł");
     await expect(tape.nth(2)).toHaveText("1,15 zł23%");
+    await expect(bags.first().locator("mark")).toHaveText("1000 szt. × 0,1217 zł");
+    await expect(tape.first().locator("mark")).toHaveText("2 szt. × 2,50 zł, rabat 1,00 zł");
 
-    const finding = view(page).getByRole("listitem", { name: "Kwoty się nie zgadzają" });
-    await expect(finding).toContainText("Netto w pozycji 1182,55 złZ jej ilości i ceny121,70 zł");
-    await expect(finding).toContainText("VAT w pozycji 114,99 złZ jej kwoty netto i stawki41,99 zł");
-    await expect(finding).toContainText("Netto w pozycji 25,00 złZ jej ilości, ceny i rabatu4,00 zł");
+    const card = finding(view, "Kwoty się nie zgadzają");
+    await expect(card).toContainText("Netto w pozycji 1182,55 złZ jej ilości i ceny121,70 zł");
+    await expect(card).toContainText("VAT w pozycji 114,99 złZ jej kwoty netto i stawki41,99 zł");
+    await expect(card).toContainText("Netto w pozycji 25,00 złZ jej ilości, ceny i rabatu4,00 zł");
+    await expect(card).not.toContainText(/błąd|pomył|dostawc/i);
     await shoot(page, "finding-lines");
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const mark of await view.getByRole("table").locator("mark").all()) await expect(mark).toBeVisible();
+    await expect(tape.first()).toContainText("rabat 1,00 zł");
+    await card.getByRole("button", { name: "Pokaż miejsce" }).click();
+    await expect(view.getByRole("table").locator("mark").first()).toBeFocused();
+    expect(await overflows(page.locator("body"))).toBe(false);
+    expect(await view.getByRole("table").evaluate((table) => table.scrollWidth <= table.parentElement!.clientWidth)).toBe(true);
+    await shoot(page, "finding-lines-phone");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.locator("summary", { hasText: "Ustawienia" }).click();
     await page.getByRole("button", { name: "English" }).click();
     const same = page.getByRole("region", { name: "Invoice", exact: true });
     await expect(same).toContainText("From its quantity and price");

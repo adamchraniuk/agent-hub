@@ -1,5 +1,6 @@
 import { useSay } from "language/react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
+import { useUnsaved } from "ui/react";
 import { bareTaxId, isPolishTaxId } from "../../../shared/taxId";
 import { type Company, type Import, type Joined, MAX_COMPANIES, MAX_NAME } from "../../../shared/types";
 import { send } from "./api";
@@ -14,6 +15,9 @@ export function CompanyForm({ id, sides, companies, onJoined }: { id: string; si
   const [picked, setPicked] = useState<Name>();
   const [name, setName] = useState("");
   const [taxId, setTaxId] = useState("");
+  const [done, setDone] = useState<Joined>();
+  useUnsaved(!done && !!picked && (name !== sides[picked].name.slice(0, MAX_NAME) || taxId !== sides[picked].taxId));
+  useEffect(() => { if (done) onJoined(done); }, [done]);
   const names: Record<Name, string> = { seller: say("Sprzedawca", "Seller"), buyer: say("Nabywca", "Buyer") };
 
   function pick(side: Name) {
@@ -24,7 +28,7 @@ export function CompanyForm({ id, sides, companies, onJoined }: { id: string; si
   }
   function save(event: FormEvent) {
     event.preventDefault();
-    void run(async () => onJoined(await send<Joined>(`imports/${id}/company`, { side: picked, name, taxId })));
+    void run(async () => setDone(await send<Joined>(`imports/${id}/company`, { side: picked, name, taxId })));
   }
 
   const typed = bareTaxId(taxId.trim());
@@ -35,10 +39,9 @@ export function CompanyForm({ id, sides, companies, onJoined }: { id: string; si
     : known ? `${say("Ta firma jest już w biurze, więc faktura trafi do niej", "This company is already in the office, so the invoice goes to it")}: ${known.name}.` : "";
   return (
     <form className="joining" aria-label={say("Nowa firma z faktury", "A new company from the invoice")} onSubmit={save}>
-      <p>{say("Żadna ze stron nie jest firmą z Twojego biura. Wskaż tę, której księgi prowadzisz.", "Neither side is a company of your office. Choose the one whose books you keep.")}</p>
-      <div className="picking" role="radiogroup" aria-label={say("Strona faktury", "Side of the invoice")}>
+      <div className="pick2" role="radiogroup" aria-label={say("Strona faktury", "Side of the invoice")}>
         {(["seller", "buyer"] as const).map((side) => (
-          <label key={side} className={picked === side ? "picked" : undefined}>
+          <label key={side} className={sides[side].canBeAdded ? undefined : "off"}>
             <input type="radio" name={`side-${id}`} checked={picked === side} disabled={!sides[side].canBeAdded || busy} onChange={() => pick(side)} />
             <span>
               <small>{names[side]}</small>
@@ -53,13 +56,13 @@ export function CompanyForm({ id, sides, companies, onJoined }: { id: string; si
       {picked && (
         <>
           <div className="fields">
-            <label>{say("Nazwa firmy", "Name of the company")}<input value={name} required maxLength={MAX_NAME} disabled={busy} autoComplete="off" onChange={({ target }) => setName(target.value)} /></label>
-            <label>{say("NIP", "Tax no.")}<input value={taxId} required maxLength={50} disabled={busy} autoComplete="off" inputMode="numeric" aria-invalid={!right} aria-describedby={`advice-${id}`} onChange={({ target }) => setTaxId(target.value)} /></label>
+            <label className="f">{say("Nazwa firmy", "Name of the company")}<input value={name} required maxLength={MAX_NAME} disabled={busy} autoComplete="off" onChange={({ target }) => setName(target.value)} /></label>
+            <label className="f">{say("NIP", "Tax no.")}<input value={taxId} required maxLength={50} disabled={busy} autoComplete="off" inputMode="numeric" aria-invalid={!right} aria-describedby={`advice-${id}`} onChange={({ target }) => setTaxId(target.value)} /></label>
           </div>
-          <p id={`advice-${id}`} role="status" className={right ? "quiet" : "advice"}>{advice}</p>
-          {error && <p role="alert" className="problem">{error}</p>}
-          <button type="submit" className="primary" disabled={busy || !right || !name.trim()}>{busy ? say("Dodaję…", "Adding…") : known ? say("Dodaj fakturę do tej firmy", "Add the invoice to this company") : say("Dodaj firmę i fakturę", "Add the company and the invoice")}</button>
-          <p className="quiet">{say(`Inne pliki, które czekają na tę firmę, wejdą razem z nią. Biuro może mieć najwyżej ${MAX_COMPANIES} firm.`, `Other files that wait for this company come in with it. An office can have at most ${MAX_COMPANIES} companies.`)}</p>
+          <p id={`advice-${id}`} role="status" className={right ? "q" : "error"}>{advice}</p>
+          {error && <p role="alert" className="error">{error}</p>}
+          <div className="row"><button type="submit" className="main" disabled={busy || !right || !name.trim()}>{busy ? say("Dodaję…", "Adding…") : known ? say("Dodaj fakturę do tej firmy", "Add the invoice to this company") : say("Dodaj firmę i fakturę", "Add the company and the invoice")}</button></div>
+          <p className="q">{say(`Inne pliki, które czekają na tę firmę, wejdą razem z nią. Biuro może mieć najwyżej ${MAX_COMPANIES} firm.`, `Other files that wait for this company come in with it. An office can have at most ${MAX_COMPANIES} companies.`)}</p>
         </>
       )}
     </form>

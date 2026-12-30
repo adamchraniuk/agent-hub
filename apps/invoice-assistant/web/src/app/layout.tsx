@@ -3,6 +3,8 @@ import { languageOf, sayIn } from "language";
 import { LanguageProvider } from "language/react";
 import { headers } from "next/headers";
 import type { ReactNode } from "react";
+import { modeOf } from "ui";
+import "ui/style.css";
 import "./globals.css";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -11,9 +13,10 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const language = languageOf(await headers());
+  const sent = await headers();
+  const language = languageOf(sent);
   return (
-    <html lang={language}>
+    <html lang={language} data-mode={modeOf(sent)}>
       <body><LanguageProvider language={language}>{children}</LanguageProvider></body>
     </html>
   );
