@@ -250,17 +250,25 @@ flowchart LR
 - **A Company is found by its name** when no tax number fits, because the model or the supplier may be wrong about a digit. The number then needs a look.
 - **At most two calls of a model at once** (`MAX_MODEL_CALLS`). PDFs and pictures have lines of their own, so XML does not wait for them.
 
-The check on a real model makes 50 files from made-up data: 20 PDFs with text in three layouts, 12 scans, and 18 photos that are turned, in a shadow or faint. Among them are missing values, wrong sums, other currencies, corrections and orders to the program that reads. **Only 12 of the 50 were measured**, once, with `claude-code:haiku` on 30 December 2026:
+The check on a real model makes 67 files from made-up data. The first 50 are 20 PDFs with text in three layouts, 12 scans, and 18 photos that are turned, in a shadow or faint. Among them are missing values, wrong sums, other currencies, corrections and orders to the program that reads. The other 17 are the group `hard` (`api/src/evals/hard.ts`):
+
+- **Tables:** two pages with a sum carried over, as text and as a scan, several rates with a summary, a discount, a price before and after it, net and gross prices side by side.
+- **Other values beside the right ones:** a recipient next to the buyer, numbers of an order and of a delivery, a payment date given as days, a part already paid.
+- **Bad pictures:** a stamp or a pen over the amounts, a low resolution, a crooked photo without its right edge.
+- **Values that cannot be read:** ink over the number, the payment date, the seller's tax number, or the quantity and price of a line.
+
+With a discount, the price of a line is the one before it, unless the price after it is printed too. An Invoice paid in part is not paid.
+
+Each file was read once with `claude-code:haiku` on 30 December 2026:
 
 | Kind | Files | Fields right, of 19 in each file |
 |---|---|---|
-| PDF with text | 3 | 55 of 57 |
-| scan | 3 | 57 of 57 |
-| photo, turned | 2 | 38 of 38 |
-| photo in a shadow | 2 | 38 of 38 |
-| photo, faint | 2 | 38 of 38 |
+| the first 50 | 50 | 950 of 950 |
+| hard | 17 | 321 of 323 |
 
-The two wrong ones were in one file: "5 l" from the name of a line got into its quantity. Since then the columns are marked in the text, and the instructions of the model, which are the same for every kind of file, say what the mark means. Later the form got a field for the notes on a picture. **Nothing was measured again after these changes.** Twelve files say little about rare mistakes, so `bun run eval --model …` without `--files` reads all 50, one call for each. `--group scan,faint` or `--case 01-text` narrows it, and `--set-baseline latest` keeps a full run for later comparisons ([evals](../../packages/evals)). There is no baseline yet.
+The two wrong ones were silent. The day of a part payment was read as the day on which the Invoice was paid, and then the app does not say that it is unpaid. In the low resolution a letter of the buyer's street was wrong. All four values under ink were left out and marked. One reading of each file says little about rare mistakes.
+
+`bun run eval --model …` reads all the files, one call for each. `--group hard,scan` or `--case 01-text` narrows it, and `--set-baseline latest` keeps a full run for later comparisons ([evals](../../packages/evals)). The baseline holds the first 50.
 
 Each value gets one of four marks:
 
@@ -270,6 +278,8 @@ Each value gets one of four marks:
 | empty | nothing was read. Also the whole file, when it was refused or the answer did not fit the form |
 | wrong but shown | wrong, but marked as unsure, or a Finding of this Invoice says that something does not agree there |
 | **silently wrong** | wrong, and nothing in the program says so. A file with such a value does not pass |
+
+A value that cannot be read is right only when it is empty and marked as unsure. A guess is wrong, also a good one, and so is a payment date left out as if the document had none.
 
 The Findings come from the same code as in the app. Wrong sums concern the amounts that they compare, and a wrong tax number concerns that number. An unpaid Invoice says nothing against its values. So a wrong name, address, date, quantity or price is always silent, unless it was marked as unsure. When the model does not answer, the file counts as not measured.
 
