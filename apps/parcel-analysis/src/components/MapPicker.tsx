@@ -106,7 +106,7 @@ export function MapPicker({ start, card, busy, parcels, onPick }: Props) {
     void import("leaflet").then(({ default: L }) => {
       drawn.current?.clearLayers();
       if (!marked || !map.current) return;
-      const shape = L.polygon(marked.outline.map((r) => r.map(latLng)), { color: "#d62828", weight: 4, fillOpacity: 0.12 }).addTo(drawn.current!);
+      const shape = L.polygon(marked.outline.map((r) => r.map(latLng)), { color: "#0f6b4f", weight: 4, fillOpacity: 0.12 }).addTo(drawn.current!);
       const bounds = shape.getBounds();
       if (!clicked.current && (!map.current.getBounds().contains(bounds) || map.current.getZoom() < PLOTS_FROM)) map.current.fitBounds(bounds.pad(0.6), { maxZoom: 19 });
     });
@@ -132,17 +132,17 @@ export function MapPicker({ start, card, busy, parcels, onPick }: Props) {
     <section className="pick" aria-label={say("Wybór działki", "Choice of a plot")}>
       <form role="search" onSubmit={search}>
         <input aria-label={say("Adres, współrzędne albo numer działki", "Address, coordinates or plot number")} placeholder={say("Adres, współrzędne albo numer działki", "Address, coordinates or plot number")} maxLength={200} value={text} onChange={(e) => setText(e.target.value)} />
-        <button type="submit" className="primary" disabled={searching}>{searching ? say("Szukam…", "Searching…") : say("Znajdź", "Find")}</button>
+        <button type="submit" className="main" disabled={searching}>{searching ? say("Szukam…", "Searching…") : say("Znajdź", "Find")}</button>
       </form>
       <div ref={box} className="map" data-testid="map" />
       <div>
         <div className="pick-bar">
           {marked
             ? <><p role="status"><strong>{say("Działka", "Plot")} {marked.id}</strong><small>{marked.label === marked.where ? "" : `${marked.label} · `}{marked.where}</small></p>
-              <button type="button" className="primary" disabled={busy} onClick={() => onPick(marked.id)}>{busy ? say("Pobieram dane…", "Loading data…") : say("Analizuj tę działkę", "Analyse this plot")}</button></>
+              <button type="button" className="main" disabled={busy} onClick={() => onPick(marked.id)}>{busy ? say("Pobieram dane…", "Loading data…") : say("Analizuj tę działkę", "Analyse this plot")}</button></>
             : <><p role="status">{message}</p>{places.map((p) => <button type="button" key={p.id} onClick={() => setMarked(p)}>{p.label}</button>)}</>}
         </div>
-        {parcels.length > 0 && !marked && <details className="pick-saved"><summary>{say("Przykładowe działki", "Example plots")}</summary><div className="row">{parcels.map((p) => <button type="button" key={p.id} disabled={busy} onClick={() => onPick(p.id)}>{p.title} <small>{p.id}</small></button>)}</div></details>}
+        {parcels.length > 0 && !marked && <details className="more pick-saved"><summary>{say("Przykładowe działki", "Example plots")}</summary><div className="row">{parcels.map((p) => <button type="button" key={p.id} disabled={busy} onClick={() => onPick(p.id)}>{p.title} <small>{p.id}</small></button>)}</div></details>}
       </div>
     </section>
   );
