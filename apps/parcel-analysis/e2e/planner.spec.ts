@@ -226,3 +226,14 @@ test.describe(() => {
     }
   });
 });
+
+test.describe(() => {
+  test.use({ storageState: ownState(11) });
+  test("a page left open during an update asks to be reloaded for the 3D garden", async ({ page }) => {
+    await garden(page);
+    await page.waitForLoadState("networkidle");
+    await page.route("**/_next/static/chunks/**", (route) => route.fulfill({ status: 404, body: "" }));
+    await page.getByRole("button", { name: "Spacer 3D" }).click();
+    await expect(page.locator("dialog.walk")).toContainText("odśwież stronę");
+  });
+});

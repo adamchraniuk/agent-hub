@@ -49,11 +49,17 @@ export function Walk({ card, elements, variant, moment, pictures, photo, onMomen
   useEffect(() => { if (!box.current?.open) box.current?.showModal(); }, []);
   useEffect(() => {
     let open = true;
+    const failed = (words: string) => (e: unknown) => { console.error(e); if (open) setProblem(words); };
     import("./scene3d").then(({ garden3D }) => {
       if (!open || !canvas.current) return;
-      garden.current = garden3D(canvas.current, card, first.current);
-      setReady(true);
-    }).catch((e: unknown) => { console.error(e); if (open) setProblem(say("Ta przeglądarka nie pokaże widoku 3D.", "This browser cannot show the 3D view.")); });
+      try {
+        garden.current = garden3D(canvas.current, card, first.current);
+        setReady(true);
+      } catch (e) {
+        failed(say("Ta przeglądarka nie pokaże widoku 3D.", "This browser cannot show the 3D view."))(e);
+      }
+      // A page that was open during an update asks for files that are gone.
+    }, failed(say("Nie udało się wczytać widoku 3D. Aplikacja mogła się zaktualizować, więc odśwież stronę.", "The 3D view could not be loaded. The app may have been updated, so reload the page.")));
     return () => { open = false; garden.current?.dispose(); garden.current = null; setReady(false); };
   }, [card, say]);
   useEffect(() => { if (ready) garden.current?.show(elements, moment); }, [ready, elements, moment]);
