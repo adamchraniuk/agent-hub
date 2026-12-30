@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, type Page, test } from "@playwright/test";
+import { designGarden } from "./garden";
 import { framing, HOST, host } from "./setup";
 
 const RECT = "206101_1.0013.366/46";
@@ -112,8 +113,7 @@ test.describe.serial("on the first demo parcel", () => {
     await page.route("**/api/plant-pictures?name=*", async (route) => route.fulfill({ contentType: "image/jpeg", body: await readFile("fixtures/parcels/206101_1.0002.506-19.jpg") }));
     await open(page, SERVICE, "3574,5 m²");
     await tab(page, "Zamierzenie");
-    await page.getByRole("radio", { name: /Ogród/ }).check();
-    await page.getByRole("button", { name: "Zaprojektuj dwa warianty ogrodu" }).click();
+    await designGarden(page);
     const rows = page.locator(".plants tbody tr");
     await expect(rows.nth(1).getByRole("button")).toBeVisible({ timeout: 15_000 });
     await expect(rows.nth(2).getByRole("img", { name: "Brak zdjęcia" })).toBeVisible();
@@ -128,8 +128,7 @@ test.describe.serial("on the first demo parcel", () => {
   test("a garden is designed without the plan, shows sizes and plants, and the drawing zooms and moves", async ({ page }) => {
     await open(page, RECT, "1911,8 m²");
     await tab(page, "Zamierzenie");
-    await page.getByRole("radio", { name: /Ogród/ }).check();
-    await page.getByRole("button", { name: "Zaprojektuj dwa warianty ogrodu" }).click();
+    await designGarden(page);
     const list = page.getByTestId("garden-list");
     await expect(list).toContainText("Rośliny do kupienia");
     await expect(list.locator("tbody tr").first()).toContainText("m");

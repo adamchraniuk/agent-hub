@@ -3,7 +3,7 @@ import { inSpoken, say, spoken } from "language";
 import { inLanguage } from "language/server";
 import { createUIMessageStream, generateId, type InferUIMessageChunk, type UIMessage } from "ai";
 import { z } from "zod";
-import { BUTTONS, type Command, fromButton, showWords, wantsReplaced, withoutAgain } from "../agent/command";
+import { BUTTONS, buttonWish, type Command, fromButton, showWords, wantsReplaced, withoutAgain } from "../agent/command";
 import { hubSkills, withHubSkills } from "agent-models/skills";
 import type { Note, Step } from "../flow/trace";
 import type { Point } from "../geo/polygon";
@@ -144,7 +144,12 @@ export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<
         writer.write({ type: "data-artifact", data: { kind: "parcel", key: plot, name: say(`Działka ${plot}`, `Plot ${plot}`) } });
       };
 
-      if (button) read = { action: button, skill: null, variant: null, answer: "" };
+      const carried = button ? buttonWish(text) : "";
+      if (button) {
+        if (carried) status(say("Sprawdzam, czego dotyczy wiadomość.", "Checking what the message is about."));
+        const skill = carried ? (await command(plot, carried, selected, signal, live, true)).skill : null;
+        read = { action: button, skill, variant: null, answer: "" };
+      }
       else if (!read) {
         status(say("Sprawdzam, czego dotyczy wiadomość.", "Checking what the message is about."));
         read = await command(plot, text, selected, signal, live, named);
@@ -178,7 +183,7 @@ export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<
 
       if (read.action === "layout") {
         const replaced = wantsReplaced(text);
-        const wish = withoutAgain(text.replace(PARCEL_IN_TEXT, ""));
+        const wish = button ? carried : withoutAgain(text.replace(PARCEL_IN_TEXT, ""));
         const wouldLose = () => !replaced && project.variants.some((v) => v.edited);
         const askFirst = () => {
           choose([{ label: say("Ułóż od nowa i zastąp obecne", "Lay out from scratch and replace the present ones"), send: button ? inSpoken(BUTTONS.again) : `${inSpoken(BUTTONS.again)}: ${wish}` }]);
@@ -187,7 +192,7 @@ export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<
         if (wouldLose()) return askFirst();
         const wanted = read.skill;
         const changes = (now: Project): ProjectPatch => {
-          const wishes = !button && wish && !now.brief.wishes.includes(wish) ? [now.brief.wishes, wish].filter(Boolean).join("\n").slice(-MAX_WISHES) : now.brief.wishes;
+          const wishes = wish && !now.brief.wishes.includes(wish) ? [now.brief.wishes, wish].filter(Boolean).join("\n").slice(-MAX_WISHES) : now.brief.wishes;
           return { ...(wishes !== now.brief.wishes && { brief: { ...now.brief, wishes } }), ...(wanted && wanted !== now.skillId && { skillId: wanted, skillReason: say("Wybrane w czacie.", "Chosen in the chat."), variants: [] }) };
         };
         if (Object.keys(changes(project)).length) {
