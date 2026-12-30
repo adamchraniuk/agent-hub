@@ -61,8 +61,10 @@ describe("plants", () => {
   test("every plant of the saved garden is known, under both names, and no name is caught by another species", () => {
     for (const e of garden) for (const p of e.plants ?? []) expect(speciesOf(p.name)?.id ?? p.name).not.toBe(p.name);
     for (const s of CATALOGUE) expect([speciesOf(s.name.pl)?.id, speciesOf(s.name.en)?.id]).toEqual([s.id, s.id]);
-    for (const name of ["Dereń jadalny", "Trzmielina oskrzydlona", "Hortensja pnąca", "Róg jelenia"]) expect(speciesOf(name)).toBeNull();
+    for (const name of ["Dereń jadalny", "Trzmielina oskrzydlona", "Hortensja pnąca", "Róg jelenia", "Rosemary", "Apple mint", "Sosna zwyczajna", "Pineapple lily"]) expect(speciesOf(name)).toBeNull();
     expect(speciesOf("Hortensja bukietowa 'Limelight'")?.id).toBe("panicle-hydrangea");
+    expect(speciesOf("Pineapple sage")?.id).toBe("sage");
+    expect(speciesOf("Róże okrywowe")?.id).toBe("rose");
   });
 
   test("they grow to their full size and never shrink", () => {

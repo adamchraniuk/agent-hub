@@ -32,6 +32,8 @@ Parts of the stream:
 | `data-usage` | `{ model, input, output }`: the tokens that one model used for this answer. One part for each model, at the end, also after an error. The hub saves it with the run |
 | text | the answer |
 
+A hub from before 30 December 2026 refuses `data-usage` and marks the answer as failed, so update the hub first or together with the agents.
+
 The description of an agent for the router stays in the hub (`src/lib/agents/registry.ts`), because the router must also know an agent that is down.
 
 ## Decisions behind the hub
