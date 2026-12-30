@@ -72,6 +72,22 @@ export class Mesh {
     this.tri(a, c, d, low, high, high);
   }
 
+  /** Four corners with the picture of dense leaves on them, cut so that the leaves keep their form. */
+  leaves(a: V, b: V, c: V, d: V, low: Colour, high: Colour, mirrored: boolean) {
+    const long = a.distanceTo(d) / Math.max(0.001, a.distanceTo(b), c.distanceTo(d));
+    const uv = (x: number, y: number) => inPicture("dense-leaves", (mirrored ? 1 - x : x) * Math.min(1, 1 / long), y * Math.min(1, long));
+    this.tri(a, b, c, low, low, high, [uv(0, 0), uv(1, 0), uv(1, 1)]);
+    this.tri(a, c, d, low, high, high, [uv(0, 0), uv(1, 1), uv(0, 1)]);
+  }
+
+  /** The smallest round thing: eight faces. */
+  bead(p: V, radius: number, colour: Colour) {
+    for (const y of [1, -1]) for (let i = 0; i < 4; i++) {
+      const [a, b] = [i, i + 1].map((k) => p.clone().add(v(Math.cos((k * TURN) / 4) * radius, 0, Math.sin((k * TURN) / 4) * radius))) as [V, V];
+      this.tri(a, b, p.clone().add(v(0, y * radius * 1.15, 0)), y > 0 ? colour : bright(colour, 0.7));
+    }
+  }
+
   blade(p: V, d: V, length: number, width: number, droop: number, segments: number, low: Colour, high = low): { end: V; way: V } {
     const side = d.clone().cross(UP).normalize();
     if (side.lengthSq() < 0.5) side.set(1, 0, 0);

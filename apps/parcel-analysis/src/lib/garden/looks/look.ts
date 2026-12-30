@@ -69,7 +69,7 @@ function draw(asked: Asked, own: CheckedLook | null): Mesh {
   const bare = state === "winter" && woody && !s?.evergreen;
   const drawn: Drawn = {
     mesh: new Mesh(), random: random(variant + 4), seed: variant + 1, radius: asked.spread / 2, height: asked.height, ...colours, flower,
-    bloom: state === "bloom" && s?.bloom ? flower : null, autumn: state === "autumn", bare, sprouting: bare && time === "early", full: woody ? 0.35 + 0.65 * grownPart(form, years) : 1,
+    bloom: state === "bloom" && s?.bloom ? flower : null, autumn: state === "autumn", bare, winter: state === "winter", tree: form === "tree", sprouting: bare && time === "early", full: woody ? 0.35 + 0.65 * grownPart(form, years) : 1,
   };
   if (own) (BUILDERS[own.shape] as (d: Drawn, settings: SettingsOf<ShapeId>) => void)(drawn, own.settings);
   else APPROXIMATE[form](drawn);

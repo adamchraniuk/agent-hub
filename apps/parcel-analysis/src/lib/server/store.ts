@@ -7,6 +7,7 @@ import type { Project } from "../project";
 import { knowing, type SpeciesStore, speciesStore } from "./species";
 import { FIRST_LOOKS } from "./starterLooks";
 import { STARTER_SPECIES } from "./starterSpecies";
+import { TREE_LOOKS } from "./treeLooks";
 
 export class TooManyProjects extends Error {}
 const mostProjects = () => Number(/^[1-9]\d{0,5}$/.exec(process.env.MAX_PROJECTS?.trim() ?? "")?.[0] ?? 100);
@@ -30,6 +31,7 @@ export const MIGRATIONS = [
   "CREATE TABLE projects (owner TEXT NOT NULL, parcel_id TEXT NOT NULL, data JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL, PRIMARY KEY (owner, parcel_id))",
   STARTER_SPECIES,
   FIRST_LOOKS,
+  TREE_LOOKS,
 ];
 export const openParcelDatabase = (url?: string) => openDatabase({ schema: "parcel", migrations: MIGRATIONS, url });
 

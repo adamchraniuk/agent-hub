@@ -8,7 +8,10 @@ import { type Setting, SHAPES, type ShapeId } from "./settings";
 beforeAll(async () => showSpecies(await (await emptyStore()).species.all()));
 afterAll(() => showSpecies(null));
 
-const SIX = ["miscanthus", "rose", "birch", "lavender", "hydrangea", "hosta"];
+const OWN_LOOK = [
+  "miscanthus", "rose", "birch", "lavender", "hydrangea", "hosta",
+  "amelanchier", "maple", "japanese-maple", "apple", "cherry", "hornbeam", "pine", "boxwood", "yew", "thuja", "euonymus",
+];
 const AGES = [0, 1, 12, 20];
 const of = (s: Species, more: Partial<Asked> = {}): Asked => ({ species: s, form: s.form, spread: s.spread, height: s.height, state: "leaves", years: 20, ...more });
 
@@ -21,7 +24,9 @@ function measured(asked: Asked) {
   for (const name of ["position", "normal", "color", "uv"]) expect([...geometry.getAttribute(name).array].every(Number.isFinite)).toBe(true);
   return { across, up, low, triangles, approximate };
 }
-const most = (s: Species) => (s.form === "tree" ? 4000 : s.look?.shape === "round-heads" ? 1300 : 800);
+/** The mountain pine is wider than high, so it keeps to the budget of a shrub. */
+const isTall = (s: Species) => s.form === "tree" && s.id !== "pine";
+const most = (s: Species) => (isTall(s) ? 4000 : s.look?.shape === "round-heads" ? 1300 : 800);
 
 test("every species has the right size in every season state and age, keeps to the budget, and only a perennial in winter is gone", () => {
   for (const s of knownSpecies()) for (const years of AGES) for (const state of SEASON_STATES) {
@@ -37,11 +42,11 @@ test("every species has the right size in every season state and age, keeps to t
 });
 
 test("a grown tree has enough triangles to look like one", () => {
-  for (const s of knownSpecies().filter((x) => x.form === "tree")) expect([s.id, measured(of(s)).triangles >= 2000]).toEqual([s.id, true]);
+  for (const s of knownSpecies().filter(isTall)) expect([s.id, measured(of(s)).triangles >= 2000]).toEqual([s.id, true]);
 });
 
-test("the six species of the sample have a look of their own, the others an approximate one", () => {
-  expect(knownSpecies().filter((s) => !measured(of(s)).approximate).map((s) => s.id).toSorted()).toEqual(SIX.toSorted());
+test("these species have a look of their own, the others an approximate one", () => {
+  expect(knownSpecies().filter((s) => !measured(of(s)).approximate).map((s) => s.id).toSorted()).toEqual(OWN_LOOK.toSorted());
 });
 
 test("400 plants of a mixed garden stay under 300,000 triangles", () => {
@@ -68,6 +73,19 @@ test("a plant keeps its own saved size, also when its species is unknown", () =>
   }
 });
 
+test("plants of a hedge are light, whatever the month, and a tree in a hedge has leaves from the ground up", () => {
+  const { spread, height } = { spread: 0.8, height: 2 };
+  for (const id of ["boxwood", "yew", "thuja", "hornbeam"]) for (const state of SEASON_STATES) {
+    const seen = measured(of(speciesById(id)!, { form: "shrub", spread, height, state }));
+    expect([id, state, seen.triangles > 0, seen.triangles <= 650]).toEqual([id, state, true, true]);
+  }
+  const lowest = (form: "shrub" | "tree") => {
+    const at = buildLook(of(speciesById("hornbeam")!, { form, spread, height })).geometry.getAttribute("position");
+    return Array.from({ length: at.count }, (_, i) => i).filter((i) => at.getY(i) < 0.1 && Math.hypot(at.getX(i), at.getZ(i)) > spread * 0.3).length;
+  };
+  expect(lowest("shrub")).toBeGreaterThan(5 * lowest("tree"));
+});
+
 test("a hydrangea keeps its dry heads in winter, and a setting takes them away", () => {
   const s = speciesById("hydrangea")!;
   const winter = (dryHeads: boolean) => measured(of({ ...s, look: { shape: "round-heads", settings: { ...s.look!.settings, dryHeads } } }, { state: "winter" })).triangles;
@@ -76,7 +94,8 @@ test("a hydrangea keeps its dry heads in winter, and a setting takes them away",
 
 describe("settings", () => {
   const edges = (s: Setting) => (s.kind === "number" ? [s.min, s.max] : s.kind === "yes-no" ? [false, true] : ["#000000", "#ffffff"]);
-  const formOfShape: Record<ShapeId, string> = { tuft: "miscanthus", "leafy-bush": "rose", "round-heads": "hydrangea", spikes: "lavender", rosette: "hosta", "hanging-crown": "birch" };
+  const formOfShape: Record<ShapeId, string> = { tuft: "miscanthus", "leafy-bush": "rose", "round-heads": "hydrangea", spikes: "lavender", rosette: "hosta", "hanging-crown": "birch",
+    "broad-crown": "apple", "clipped-evergreen": "boxwood", conifer: "yew", "mountain-pine": "pine", "trailing-evergreen": "euonymus" };
 
   test("each one may stand at either end of its limits, alone and together with the others", () => {
     for (const [shape, { settings }] of Object.entries(SHAPES) as [ShapeId, { settings: Record<string, Setting> }][]) {
