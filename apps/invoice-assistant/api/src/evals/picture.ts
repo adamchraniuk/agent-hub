@@ -19,6 +19,12 @@ export async function scannedPages(document: Uint8Array, count: number, { height
   return pdfWith(await Promise.all(pages.map((page) => scan(page!, height).jpeg({ quality }).toBuffer())));
 }
 
+/** The first page in black and white, as an office scanner saves it. A sheet of A4 is 7016 pixels high at 600 dots per inch. */
+export async function denseScan(document: Uint8Array, height: number): Promise<Uint8Array<ArrayBuffer>> {
+  const page = (await pictureOf(document, "application/pdf", 1))!;
+  return pdfWith([await sharp(page).resize({ height }).greyscale().threshold(160).png({ palette: true, colours: 2 }).toBuffer()]);
+}
+
 /** A sheet held at an angle, with its right edge outside the picture. */
 export async function cutPhoto(document: Uint8Array): Promise<Uint8Array<ArrayBuffer>> {
   const page = (await pictureOf(document, "application/pdf", 1))!;

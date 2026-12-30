@@ -4,7 +4,7 @@ import { Refused, refuse } from "../imports/source.ts";
 
 /** The text of a page, or a JPEG of it in base64 when it has none. */
 export type Page = { text: string } | { image: string };
-export type Answer = { pages: Page[] } | { refused: "broken" | "locked" | "long" };
+export type Answer = { pages: Page[] } | { refused: "broken" | "locked" | "long" | "large"; why?: string };
 
 /** Another time, on a computer with less to do, the same file may open. */
 export class TooSlow extends Refused {}
@@ -31,10 +31,12 @@ function open(content: Uint8Array, type: string, only: number | undefined, signa
     if (program.exitCode !== 0) throw new Error(`The program that opens files ended with ${program.exitCode}`);
     const answer = JSON.parse(said.slice(said.lastIndexOf("\n"))) as Answer;
     if ("pages" in answer) return answer.pages;
+    if (answer.why) console.warn(`A document was not opened, ${answer.refused}: ${answer.why.slice(0, 300)}`);
     return {
       broken: () => refuse("Tego pliku nie da się otworzyć. Może być uszkodzony.", "This file cannot be opened. It may be damaged."),
       locked: () => refuse("Ten PDF jest zabezpieczony hasłem. Zapisz go bez hasła.", "This PDF is protected by a password. Save it without one."),
       long: () => refuse(`Ten PDF ma więcej niż ${MAX_PAGES} stron. Zostaw w nim samą fakturę.`, `This PDF has more than ${MAX_PAGES} pages. Leave only the invoice in it.`),
+      large: () => refuse("Obraz w tym pliku jest zbyt duży. Zeskanuj fakturę w 300 dpi albo zapisz ją jako zdjęcie.", "The picture in this file is too large. Scan the invoice at 300 dpi or save it as a photo."),
     }[answer.refused]();
   }, { signal });
 }

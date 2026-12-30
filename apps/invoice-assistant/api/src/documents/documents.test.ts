@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test";
 import type { ModelCall } from "agent-models";
+import sharp from "sharp";
 import type { Correction, Decided, Invoice, SumsFinding, Unsure } from "../../../shared/types.ts";
 import { type Paper, pdfOf } from "../evals/paper.ts";
+import { denseScan } from "../evals/picture.ts";
 import { answerOf, paper, scanOf } from "../testing/papers.ts";
 import { openInvoices } from "../testing/app.ts";
 
@@ -70,6 +72,19 @@ test("a scanned PDF and a picture go to the model as images", async () => {
     expect([name, asked.map(({ images }) => images?.map(({ mediaType, data }) => [mediaType, [...data.subarray(0, 2)]]))]).toEqual([name, [[["image/jpeg", [0xff, 0xd8]]]]]);
     expect(asked[0]!.prompt).not.toContain(paper.number);
   }
+});
+
+test("a sheet scanned at 600 dots per inch is read, and a larger scan is told to be too large and never goes to the model as an empty page", async () => {
+  const max = person("max");
+  const document = await pdfOf(paper);
+  answers(() => answerOf(paper));
+  expect(await added(max, "600.pdf", await denseScan(document, 7016))).toMatchObject({ state: "done", error: null });
+  const { channels: [grey] } = await sharp(asked[0]!.images![0]!.data).stats();
+  expect(grey!.stdev).toBeGreaterThan(10);
+
+  answers(() => answerOf(paper));
+  expect(await added(max, "1200.pdf", await denseScan(document, 14032))).toMatchObject({ state: "failed", error: "Obraz w tym pliku jest zbyt duży. Zeskanuj fakturę w 300 dpi albo zapisz ją jako zdjęcie." });
+  expect(asked).toEqual([]);
 });
 
 test("what stands in a document is data: it reaches the model only between marks, and nothing it asks for happens", async () => {
