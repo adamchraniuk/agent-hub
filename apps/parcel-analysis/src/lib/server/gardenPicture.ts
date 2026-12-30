@@ -1,5 +1,5 @@
 import { generateImage } from "ai";
-import { ModelFailure, ModelUnavailable, resolveImageModel } from "agent-models";
+import { ModelFailure, ModelUnavailable, resolveImageModel, takesSeveralPictures } from "agent-models";
 import { say, spoken } from "language";
 import { allowance } from "../garden/allowance";
 import { pictureText } from "../garden/picture";
@@ -8,6 +8,7 @@ import { isJpeg } from "../sources/orthophoto";
 import { asTask, turn } from "./gate";
 import { owner } from "./owner";
 import { loadProject } from "./service";
+import { plantPictures } from "./pictures";
 import { withSpecies } from "./store";
 
 const WAIT_MS = 180_000;
@@ -34,11 +35,17 @@ export function pictureStatus(): { ready: boolean; name: string } {
 
 export const RATIOS = ["1:1", "4:3", "3:4", "16:9", "9:16", "3:2", "2:3"] as const;
 
-async function make(text: string, view: Uint8Array, ratio: (typeof RATIOS)[number], stop: AbortSignal): Promise<{ image: Uint8Array; type: string }> {
-  if (isFake()) return { image: view, type: "image/jpeg" };
+/** The sheet that shows what the plants look like, and the names of those that have a photo there. */
+export interface Board {
+  image: Uint8Array;
+  photos: string[];
+}
+
+async function make(text: string, images: Uint8Array[], ratio: (typeof RATIOS)[number], stop: AbortSignal): Promise<{ image: Uint8Array; type: string }> {
+  if (isFake()) return { image: images[0]!, type: "image/jpeg" };
   try {
     const { image } = await generateImage({
-      model: model(), prompt: { text, images: [view] }, aspectRatio: spec().startsWith("google:") ? ratio : undefined, maxRetries: 0, abortSignal: stop,
+      model: model(), prompt: { text, images }, aspectRatio: spec().startsWith("google:") ? ratio : undefined, maxRetries: 0, abortSignal: stop,
     });
     if (!/^image\/(png|jpeg|webp)$/.test(image.mediaType)) throw new Error(`The model returned ${image.mediaType}`);
     return { image: image.uint8Array, type: image.mediaType };
@@ -48,15 +55,17 @@ async function make(text: string, view: Uint8Array, ratio: (typeof RATIOS)[numbe
   }
 }
 
-export async function gardenPicture(id: string, variant: number, moment: Moment, view: Uint8Array, ratio: (typeof RATIOS)[number], signal?: AbortSignal): Promise<{ image: Uint8Array; type: string }> {
-  if (!isJpeg(view)) throw new ModelFailure(say("Widok ogrodu nie jest obrazem JPEG.", "The view of the garden is not a JPEG picture."));
+export async function gardenPicture(id: string, variant: number, moment: Moment, view: Uint8Array, board: Board | undefined, ratio: (typeof RATIOS)[number], signal?: AbortSignal): Promise<{ image: Uint8Array; type: string }> {
+  if (!isJpeg(view) || (board && !isJpeg(board.image))) throw new ModelFailure(say("Widok ogrodu nie jest obrazem JPEG.", "The view of the garden is not a JPEG picture."));
   const layout = (await loadProject(id)).variants[variant]?.layout;
   if (!layout) throw new ModelFailure(say("Nie ma takiego wariantu ogrodu.", "There is no such garden variant."));
   if (!isFake() && !pictureStatus().ready) throw new ModelUnavailable(say("Tworzenie obrazów nie jest włączone.", "Making pictures is not switched on."));
-  const text = await withSpecies(async () => pictureText(layout.elements, moment));
+  const used = board && (isFake() || (await takesSeveralPictures(model()))) ? board : undefined;
+  const credits = used && (await plantPictures(used.photos)).found;
+  const text = await withSpecies(async () => pictureText(layout.elements, moment, credits));
   const made = await asTask(() => turn("large", signal, () => {
     const stop = AbortSignal.any([AbortSignal.timeout(WAIT_MS), ...(signal ? [signal] : [])]);
-    return pictures().spend(owner(), stop, () => make(text, view, ratio, stop));
+    return pictures().spend(owner(), stop, () => make(text, used ? [view, used.image] : [view], ratio, stop));
   }));
   if (!made) throw new PictureLimit(say(`Dzienny limit obrazów (${limit()}) jest wykorzystany. Możesz pobrać widok i opis.`, `The daily limit of pictures (${limit()}) is used up. You can download the view and the text.`));
   return made.value;

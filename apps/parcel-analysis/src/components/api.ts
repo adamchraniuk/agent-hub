@@ -66,7 +66,7 @@ export const api = {
   speciesPhotos: (latin: string) => fetch(`/api/species/photos?latin=${encodeURIComponent(latin)}`).then((r) => read<{ photos: Picture[] }>(r)),
   suggest: (id: string) => send<Project>("POST", "suggest", { id }),
   layouts: (id: string) => send<Project & { notice: string }>("POST", "layouts", { id }),
-  picture: async (body: { id: string; variant: number; moment: Moment; ratio: string; view: string }, signal: AbortSignal): Promise<Blob> => {
+  picture: async (body: { id: string; variant: number; moment: Moment; ratio: string; view: string; board?: { image: string; photos: string[] } }, signal: AbortSignal): Promise<Blob> => {
     const response = await fetch("/api/garden-picture", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
     return response.ok ? response.blob() : read<Blob>(response);
   },

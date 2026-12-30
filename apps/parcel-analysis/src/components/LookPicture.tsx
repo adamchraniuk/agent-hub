@@ -5,6 +5,7 @@ import type { Species } from "@/lib/garden/catalogue";
 import { GROWN } from "@/lib/garden/growth";
 import { SEASON_STATES, type SeasonState } from "@/lib/garden/looks/look";
 import type { LookStudio, Shot } from "./lookStudio";
+import { borrowStudio } from "./sharedStudio";
 
 export const STATE_NAMES: Record<SeasonState, Both> = { leaves: { pl: "Liście", en: "Leaves" }, bloom: { pl: "Kwitnienie", en: "Bloom" }, autumn: { pl: "Jesień", en: "Autumn" }, winter: { pl: "Zima", en: "Winter" } };
 export interface Time { state: SeasonState; years: number }
@@ -17,9 +18,9 @@ export function useStudio(needed = true): LookStudio | null | false {
   useEffect(() => {
     if (!needed) return;
     let open = true;
-    let made: LookStudio | null = null;
-    import("./lookStudio").then((m) => { if (open) setStudio((made = new m.LookStudio())); }).catch((e: unknown) => { console.error(e); if (open) setStudio(false); });
-    return () => { open = false; made?.dispose(); };
+    const { studio: shared, giveBack } = borrowStudio();
+    shared.then((s) => { if (open) setStudio(s); }).catch((e: unknown) => { console.error(e); if (open) setStudio(false); });
+    return () => { open = false; giveBack(); setStudio(null); };
   }, [needed]);
   return studio;
 }
