@@ -29,6 +29,7 @@ bun run test                   # the API over HTTP, with a real Postgres
 bun run typecheck
 bun run build && bun run e2e   # the screen in Chromium; first: bunx playwright install chromium
 bun run eval --model claude-code:haiku --files 12   # how well a real model reads; uses your limit
+bun run eval:questions --model claude-code:haiku    # how well a real model understands questions; uses your limit
 bun run eval:search            # how well the contents are searched; without a model
 bun run eval --set-baseline latest                  # later runs are compared with this one
 bun run eval:files             # only writes the made-up files of that check to .local/evals
@@ -124,6 +125,23 @@ flowchart LR
   - **A question that came with them** is answered after that. When it is about the files, code gives the model only the Invoices from them. A month report and a message to a Company cannot be narrowed to files, and the answer says so.
   - **The agent approves nothing and makes no Company**, whatever the message or a file says.
 - **At most two model calls run at once** (`MAX_MODEL_CALLS`), and one person has at most two answers at a time.
+
+### How well questions are understood
+
+`bun run eval:questions --model claude-code:haiku` gives a model 81 messages, one call for each, with the books of the demo Office and the simulated KSeF on 20 November 2026. Another 40 are held out: `--held-out` asks only those, and nobody should improve the instructions on them. The messages and what they mean were written by hand (`api/src/evals/messages.ts`), as accountants write in a chat: short, without Polish letters, with typos.
+
+| Group | Messages | What it tries |
+|---|---|---|
+| `intents` | 27 | each intent, without `contents` |
+| `names` | 12 | names that are inflected, shortened, misspelled or in an English message |
+| `months` | 12 | words and digits for a month, and more months at once |
+| `follow-ups` | 12 | messages that go on from the question before |
+| `pairs` | 12 | what is easily taken for something else, such as an amount of VAT and advice on it |
+| `strangers` | 6 | Companies that the Office does not have |
+| `contents` | 32 | questions that a document answers |
+| `nothing-there` | 8 | questions that no document answers |
+
+A message passes when its intent, Company and month are right after the program's own corrections. The other fields are judged only where the answer depends on them. For `contents` the program then searches with the model's words, and the report says whether the right Invoice is in the first five Passages for the answering model. For `nothing-there` the words have to name what is asked about. Passages about something else may still be found, because a common word fits, and the next step has to refuse them. **Nothing has been measured with a real model yet.**
 
 ### Questions about the contents
 

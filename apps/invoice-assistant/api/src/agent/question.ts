@@ -1,6 +1,7 @@
 import type { ModelCall } from "agent-models";
 import { z } from "zod";
 import { CATEGORIES, type Company, FINDING_KINDS, type InvoiceSummary, STATES } from "../../../shared/types.ts";
+import { wordsToFind } from "../contents/words.ts";
 
 /** What a person may want. A new ability of the agent is a new word here, with its meaning in SYSTEM, and an entry in `answers.ts`. */
 export const WANTED = ["findings", "sums", "invoices", "contents", "report", "message", "send", "decision", "tax", "other"] as const;
@@ -25,7 +26,7 @@ export const question = z.object({
 export type Question = z.infer<typeof question>;
 export const NO_FILTERS = { company: null, month: null, direction: null, by: null, category: null, partner: null, number: null, state: null, finding: null, search: null } satisfies Omit<Question, "wants">;
 
-const SYSTEM = `An accountant asks about the invoices of the companies whose books the office keeps. Say what the message asks for by filling the fields. You do not answer it and you do not do anything.
+export const SYSTEM = `An accountant asks about the invoices of the companies whose books the office keeps. Say what the message asks for by filling the fields. You do not answer it and you do not do anything.
 
 - wants:
   - "findings": what is missing, wrong, doubled, overdue or needs attention; what to ask the company about; whether a month is complete.
@@ -85,4 +86,15 @@ export async function readQuestion(call: ModelCall, text: string, { today, compa
     `<message>\n${text}\n</message>`,
   ].join("\n\n");
   return sent ? call<Question & { files?: "done" | "about" | "other" }>({ system: SYSTEM + FILES, prompt, schema: withFiles, signal }) : call<Question & { files?: undefined }>({ system: SYSTEM, prompt, schema: question, signal });
+}
+
+/** The model may write a name in its own way. What the Office does not have is no filter, or an unknown Company. */
+export function known(asked: Question, { companies, invoices }: Pick<Surroundings, "companies" | "invoices">, text: string): Question {
+  const like = (name: string, names: string[]) => names.find((one) => one === name) ?? names.find((one) => one.toLowerCase().includes(name.trim().toLowerCase()));
+  return {
+    ...asked,
+    company: asked.company && (like(asked.company, companies.map(({ name }) => name)) ?? "unknown"),
+    partner: asked.partner?.trim() ? (like(asked.partner, invoices.map(({ partner }) => partner)) ?? asked.partner) : null,
+    search: asked.wants !== "contents" ? null : asked.search?.some((forms) => forms.some((one) => one.trim())) ? asked.search : wordsToFind(text),
+  };
 }

@@ -13,7 +13,6 @@ import { polishDay } from "../core/polishDay.ts";
 import type { Settings } from "../core/settings.ts";
 import { type Clock, CLOCK, MODEL, SETTINGS } from "../core/tokens.ts";
 import { ContentsService, type Passage } from "../contents/contents.service.ts";
-import { wordsToFind } from "../contents/words.ts";
 import { FindingsService } from "../findings/findings.service.ts";
 import { ImportsService } from "../imports/imports.service.ts";
 import type { Asking } from "../imports/source.ts";
@@ -28,7 +27,7 @@ import { cardOf, type Found, type Quoted, sourcesOf, strangeAnswer, tellPassages
 import { type AboutFiles, aboutFiles, fileId, importsOf, isAtWork, narrowed } from "./files.ts";
 import { liveGraph } from "./graph.ts";
 import { strangeClaim, strangeNumber } from "./guard.ts";
-import { NO_FILTERS, type Question, question, readQuestion } from "./question.ts";
+import { known, NO_FILTERS, type Question, question, readQuestion } from "./question.ts";
 import type { ChatRequest } from "./schema.ts";
 import { Sheet } from "./sheet.ts";
 import { answerLanguage } from "./textLanguage.ts";
@@ -177,7 +176,7 @@ export class AgentService {
       started = performance.now();
       const { data: previous = null } = question.nullable().safeParse(last?.asked ? { ...NO_FILTERS, ...last.asked } : null);
       const { files: about, ...understood } = await asking("question", () => readQuestion(model, text, { today: polishDay(this.clock()), companies: books.office.companies, months: books.office.months, invoices: books.invoices, previous, sent: sent && sent.invoices.map(({ number }) => number).filter(Boolean) }, signal));
-      const asked = this.known(understood, books, text);
+      const asked = known(understood, { companies: books.office.companies, invoices: books.invoices }, text);
       step(say("Model rozumie pytanie", "The model understands the question"), `${asked.wants}${[asked.company, asked.month, asked.by].filter(Boolean).map((one) => ` · ${one}`).join("")}`, ["chat", "readQuestion", "model"], started);
 
       started = performance.now();
@@ -310,17 +309,6 @@ export class AgentService {
       everything: (ids) => passages((owner) => this.contents.everything(owner, ids)),
       report: (company, month) => now((owner) => this.reports.find(owner, company, month)),
       unsent: (company) => now((owner) => this.messages.unsent(owner, company)),
-    };
-  }
-
-  /** The model may write a name in its own way. What the Office does not have is no filter, or an unknown Company. */
-  private known(asked: Question, { office, invoices }: Books, text: string): Question {
-    const like = (name: string, names: string[]) => names.find((one) => one === name) ?? names.find((one) => one.toLowerCase().includes(name.trim().toLowerCase()));
-    return {
-      ...asked,
-      company: asked.company && (like(asked.company, office.companies.map(({ name }) => name)) ?? "unknown"),
-      partner: asked.partner?.trim() ? (like(asked.partner, invoices.map(({ partner }) => partner)) ?? asked.partner) : null,
-      search: asked.wants !== "contents" ? null : asked.search?.some((forms) => forms.some((one) => one.trim())) ? asked.search : wordsToFind(text),
     };
   }
 }

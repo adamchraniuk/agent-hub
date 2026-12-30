@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit && bun run --filter invoices-api --filter invoices-web typecheck",
     "e2e": "playwright test",
     "eval": "bun --env-file=.env api/src/evals/run.ts",
+    "eval:questions": "bun --env-file=.env api/src/evals/understanding.ts",
     "eval:search": "bun --no-env-file api/src/evals/search.ts",
     "eval:files": "bun --no-env-file api/src/evals/write.ts"
   },
