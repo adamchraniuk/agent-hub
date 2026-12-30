@@ -21,7 +21,7 @@ export class OfficeService {
     await this.ensure(owner);
     const [companies, months] = await Promise.all([
       this.db.all<Company>(`SELECT id, name, tax_id AS "taxId", address FROM companies WHERE owner = $1 ORDER BY position`, [owner]),
-      this.db.all<{ month: string }>("SELECT DISTINCT to_char(issued_on, 'YYYY-MM') AS month FROM invoices WHERE owner = $1 ORDER BY month DESC", [owner]),
+      this.db.all<{ month: string }>("SELECT DISTINCT to_char(issued_on, 'YYYY-MM') AS month FROM invoices WHERE owner = $1 AND NOT 'issuedOn' = ANY (unsure) ORDER BY month DESC", [owner]),
     ]);
     return { companies, months: months.map(({ month }) => month) };
   }

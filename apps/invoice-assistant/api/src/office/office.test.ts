@@ -1,8 +1,11 @@
 import { expect, test } from "bun:test";
+import type { ModelCall } from "agent-models";
 import type { Invoice, Office } from "../../../shared/types.ts";
+import { pdfOf } from "../evals/paper.ts";
 import { openInvoices, SCREEN } from "../testing/app.ts";
+import { answerOf, paper } from "../testing/papers.ts";
 
-const { person, request, setToday } = await openInvoices({ today: "2026-11-20" });
+const { person, request, setToday } = await openInvoices({ today: "2026-11-20", model: (async ({ schema }) => ({ value: schema.parse({ ...answerOf(paper), issuedOn: null }), usage: { input: 0, output: 0 } })) as ModelCall });
 
 const everything = async (who: ReturnType<typeof person>) => {
   const { invoices } = await who.list();
@@ -114,4 +117,14 @@ test("an account that already has an Office keeps its own", async () => {
   const signedIn = person("igor", "user", ["gosc-2"]);
   expect(await everything(signedIn)).toEqual(mine);
   expect(await everything(person("gosc-2", "guest"))).toEqual(guests);
+});
+
+test("the day on which an Invoice without a read date was imported makes no month", async () => {
+  const wera = person("wera");
+  const { months } = await wera.office();
+  setToday("2027-02-03");
+  await wera.add("bez daty.pdf", await pdfOf(paper));
+  expect(await wera.settled()).toMatchObject([{ state: "done" }]);
+  expect((await wera.office()).months).toEqual(months);
+  setToday("2026-11-20");
 });

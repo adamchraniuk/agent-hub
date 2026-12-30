@@ -98,7 +98,7 @@ export function ImportDialog({ imports, sources, working, error, again, companie
           {sources.includes("northdesk") && (
             <section aria-labelledby="import-northdesk">
               <h3 id="import-northdesk">Northdesk</h3>
-              <p>{say("Faktury sprzedaży z przyjętych zamówień, najwyżej 50 ostatnich. Paragonów tu nie ma. Widzi je tylko administrator.", "Sales invoices of accepted orders, at most the last 50. Receipts are left out. Only an admin sees them.")}</p>
+              <p>{say("Faktury sprzedaży ze 150 ostatnio przyjętych zamówień. Paragonów tu nie ma. Widzi je tylko administrator.", "Sales invoices of the 150 orders accepted last. Receipts are left out. Only an admin sees them.")}</p>
               <button type="button" className="primary" disabled={!!asking} onClick={() => fetchFrom("northdesk")}>{asking === "northdesk" ? say("Pobieram…", "Fetching…") : say("Pobierz z Northdesk", "Fetch from Northdesk")}</button>
             </section>
           )}
