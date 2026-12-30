@@ -80,7 +80,7 @@ apps/invoice-assistant          invoices of an accounting office         :3060, 
 packages/                       database, login check, graphs, languages, models: shared by the apps
 ```
 
-`bun run test`, `bun run typecheck` and `bun run test:e2e` check everything, and so does GitHub Actions on every push.
+`bun run test`, `bun run typecheck` and `bun run test:e2e` check everything, and so does GitHub Actions in every pull request and after every push to `staging` and `main`. It also builds the Docker image and starts it.
 
 More: [how it works](docs/how-it-works.md) · [protocol for a new agent](apps/hub/docs/protocol.md)
 
