@@ -22,7 +22,7 @@ export default function ArtifactsPage() {
       <p className="quiet">{say("Wyniki pracy agentów, do których możesz wrócić. Każda zmiana to nowa wersja, a stare zostają. Działka otwiera się zawsze z obecnym projektem. Artefakty widzisz tylko Ty.", "Results of the agents that you can come back to. Each change is a new version, and the old ones stay. A plot always opens with its current project. Only you see your artifacts.")}</p>
       {error && <p className="problem">{error}</p>}
       {!data && !error && <p className="quiet">{say("Wczytuję artefakty…", "Loading the artifacts…")}</p>}
-      {data?.length === 0 && <p className="quiet">{say("Nie masz jeszcze artefaktów. Poproś w czacie o złożenie komputera, projekt działki, tłumaczenie albo korektę, a wynik pojawi się tutaj.", "You have no artifacts yet. Ask in the chat for a computer, a design of a plot, a translation or a correction, and the result will appear here.")}</p>}
+      {data?.length === 0 && <p className="quiet">{say("Nie masz jeszcze artefaktów. Poproś w czacie o złożenie komputera, projekt działki, tłumaczenie, korektę albo raport miesiąca, a wynik pojawi się tutaj.", "You have no artifacts yet. Ask in the chat for a computer, a design of a plot, a translation, a correction or a month report, and the result will appear here.")}</p>}
       {!!data?.length && (
         <>
           <div className="tools find">

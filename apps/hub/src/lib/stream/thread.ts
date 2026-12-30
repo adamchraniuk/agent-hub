@@ -1,4 +1,4 @@
-import type { AgentId, ArtifactData, HubData, HubMessage } from "../contract";
+import { type AgentId, type ArtifactData, type CardKind, cardsOf, type HubMessage } from "../contract";
 
 export const textOf = (message: HubMessage | undefined): string =>
   (message?.parts ?? []).flatMap((p) => (p.type === "text" ? [p.text] : [])).join("\n").trim();
@@ -37,10 +37,10 @@ export function openPlot(messages: HubMessage[]): string | undefined {
   return part?.type === "data-parcel" ? part.data.parcelId : undefined;
 }
 
-/** The last card of an agent, with the key of the Artifact that it is. Cards from before the Artifacts have no key. */
-export function lastCard<K extends "pcBuilds" | "parcel" | "text" | "invoices">(thread: HubMessage[], name: K): { data: HubData[K]; artifact?: ArtifactData } | undefined {
-  const message = thread.findLast((m) => m.parts.some((p) => p.type === `data-${name}`));
-  const part = message?.parts.findLast((p) => p.type === `data-${name}`);
-  if (!part || !("data" in part)) return undefined;
-  return { data: part.data as HubData[K], artifact: message!.parts.flatMap((p) => (p.type === "data-artifact" && p.data.kind === name ? [p.data] : [])).at(-1) };
+/** The last card that goes back to an agent, with the key of the Artifact that it is. Cards from before the Artifacts have no key. */
+export function lastCard(thread: HubMessage[], agentId: AgentId): { data: unknown; artifact?: ArtifactData } | undefined {
+  const kinds: readonly CardKind[] = cardsOf[agentId];
+  const cards = thread.flatMap(({ parts }) => parts.flatMap((p) => kinds.flatMap((kind) => (p.type === `data-${kind}` && "data" in p ? [{ kind, data: p.data as unknown, parts }] : []))));
+  const last = cards.at(-1);
+  return last && { data: last.data, artifact: last.parts.flatMap((p) => (p.type === "data-artifact" && p.data.kind === last.kind ? [p.data] : [])).at(-1) };
 }

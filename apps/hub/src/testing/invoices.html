@@ -1,5 +1,5 @@
 <!doctype html><meta charset="utf-8"><title>Faktury</title>
-<h1></h1><p role="status"></p><p id="version"></p>
+<h1></h1><p role="status"></p><p id="version"></p><button>Zapisz w Artefaktach</button>
 <script>
   // Takes messages from the hub like the real screen of invoice-assistant.
   let loads = 0;
@@ -10,5 +10,6 @@
     document.querySelector("#version").textContent = data.version;
     show(data.showing.view);
   });
+  document.querySelector("button").onclick = () => parent.postMessage({ type: "artifact", kind: "monthReport", key: new URLSearchParams(location.search).get("company") + "/" + new URLSearchParams(location.search).get("month") }, "*");
   parent.postMessage({ type: "ready" }, "*");
 </script>

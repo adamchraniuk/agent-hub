@@ -9,7 +9,8 @@ import { api, messageOf, seconds, useApi } from "./api";
 import { BadForm } from "./BadForm";
 import { Fields, NorthdeskPart } from "./NorthdeskCards";
 import { InvoicesCard } from "./InvoicesCard";
-import { InvoicesFrame } from "./InvoicesFrame";
+import { InvoicesFrame, type MadeInPanel } from "./InvoicesFrame";
+import { MonthReportCard, reportTitle } from "./MonthReportCard";
 import { PcCard } from "./PcCard";
 import { PlotFrame } from "./PlotFrame";
 import { SidePanel } from "./SidePanel";
@@ -19,7 +20,7 @@ import { useNarrow } from "./useNarrow";
 import { useWho } from "./Who";
 import { useTalk } from "./useTalk";
 import type { SalesMessage, SalesPart } from "@/lib/agents/vendor/northdesk/salesChat";
-import { AGENT_IDS, orderSent, agentNames, type AgentId, linkTo, type HubMessage, type InvoicesView, type RunRecord, type TaskView } from "@/lib/contract";
+import { AGENT_IDS, orderSent, agentNames, type AgentId, type ArtifactSaved, linkTo, type HubMessage, type InvoicesView, type RunRecord, type TaskView } from "@/lib/contract";
 import { threadOf } from "@/lib/stream/thread";
 
 const examplesIn = (say: Say) => [
@@ -57,6 +58,8 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
   const [wide, setWide] = useState(false);
   /** A plot picked on the map, maybe while the agent still finishes its answer. */
   const [picked, setPicked] = useState<string | null>(null);
+  /** The result that the person has just saved in the panel of Invoices. */
+  const [kept, setKept] = useState<ArtifactSaved | "saving" | { problem: string } | null>(null);
   const narrow = useNarrow();
   const { may } = useWho();
   const [explaining, setExplaining] = useState<string | null>(null);
@@ -76,16 +79,16 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
   const pcMessage = messages.findLast((m) => m.parts.some((p) => p.type === "data-pcBuilds"));
   const pcCard = pcMessage && `${pcMessage.id}${pcMessage.metadata?.runId}`;
   const pcVariant = variants.pc?.card === pcCard ? variants.pc?.name : undefined;
-  const forPanel = messages.flatMap((m) => m.parts.flatMap((p, i) => (p.type === "data-parcel" || p.type === "data-map" || p.type === "data-invoices" ? [{ p, key: `${m.id}${i}` }] : [])));
+  const forPanel = messages.flatMap((m) => m.parts.flatMap((p, i) => (p.type === "data-parcel" || p.type === "data-map" || p.type === "data-invoices" || p.type === "data-monthReport" ? [{ p, key: `${m.id}${i}` }] : [])));
   const newest = forPanel.at(-1);
-  const lastPlot = forPanel.findLast(({ p }) => p.type !== "data-invoices");
+  const lastPlot = forPanel.findLast(({ p }) => p.type === "data-parcel" || p.type === "data-map");
   const parcelId = lastPlot?.p.type === "data-parcel" ? lastPlot.p.data.parcelId : undefined;
   const mapData = lastPlot?.p.type === "data-map" ? lastPlot.p.data : undefined;
   /** The plot in the panel, or the map of one answer. */
   const plotKey = parcelId ?? lastPlot?.key;
   const wanted = chosen && chosen.since === newest?.key ? chosen : null;
   /** The answer about Invoices for the panel. None while a plot is there. */
-  const invoices = wanted ? (wanted.view && { key: wanted.key!, view: wanted.view }) : newest?.p.type === "data-invoices" ? { key: newest.key, view: newest.p.data.view } : undefined;
+  const invoices = wanted ? (wanted.view && { key: wanted.key!, view: wanted.view }) : newest?.p.type === "data-invoices" || newest?.p.type === "data-monthReport" ? { key: newest.key, view: newest.p.data.view } : undefined;
   const target = invoices?.key ?? plotKey;
   const panel = target && (narrow ? opened === target : closed !== target) ? target : null;
   const plot = invoices ? null : panel;
@@ -93,7 +96,18 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
   /** Each click is a new key, so that the panel shows the Invoice also when the user has gone elsewhere in it. */
   const openInvoices = (key: string, view: InvoicesView) => openPanel(`${key} ${generateId()}`, view);
   const invoicesCard = panel && invoices ? invoices.key.split(" ")[0] : null;
-  const invoicesTitle = forPanel.flatMap(({ p, key }) => (p.type === "data-invoices" && key === invoices?.key.split(" ")[0] ? [p.data.title] : []))[0] ?? "";
+  const invoicesTitle = forPanel.flatMap(({ p, key }) => (key !== invoices?.key.split(" ")[0] ? [] : p.type === "data-invoices" ? [p.data.title] : p.type === "data-monthReport" ? [reportTitle(p.data)] : []))[0] ?? "";
+  const shownInvoices = invoices?.key;
+  useEffect(() => setKept(null), [shownInvoices]);
+  const keep = async (made: MadeInPanel) => {
+    if (kept === "saving") return;
+    setKept("saving");
+    setKept(await api<ArtifactSaved>("/api/artifacts", { method: "POST", body: { agentId: "invoices", ...made } }).catch((e: unknown) => ({ problem: messageOf(e) })));
+  };
+  const saidOfKept = kept === "saving" ? <p className="quiet">{say("Zapisuję w Artefaktach…", "Saving in Artifacts…")}</p>
+    : !kept ? null
+    : "problem" in kept ? <p className="problem">{kept.problem}</p>
+    : <p className="kept">{kept.added ? say("Zapisane w Artefaktach:", "Saved in Artifacts:") : say("Nic się nie zmieniło, więc nie ma nowej wersji:", "Nothing has changed, so there is no new version:")} <Link href={`/artifacts/${kept.id}?v=${kept.version}`}>{kept.name}</Link> · v{kept.version}</p>;
   // Each new or finished answer of an agent makes the panel load its data again.
   const work = (agentId: AgentId) => {
     const task = tasks.find((t) => t.agentId === agentId);
@@ -190,6 +204,10 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
       const key = `${message.id}${i}`;
       return <InvoicesCard key={i} data={p.data} shown={invoicesCard === key} onShow={(view) => openInvoices(key, view)} />;
     }
+    if (p.type === "data-monthReport") {
+      const key = `${message.id}${i}`;
+      return <MonthReportCard key={i} data={p.data} chat={{ shown: invoicesCard === key, onShow: (view) => openInvoices(key, view) }} />;
+    }
     if (p.type === "data-text") return <TextCard key={i} data={p.data} />;
     if (p.type === "data-artifact") return p.data.id ? <p key={i} className="quiet">{say("Artefakt:", "Artifact:")} <Link href={`/artifacts/${p.data.id}?v=${p.data.version}`}>{p.data.name}</Link>{!linkTo[p.data.kind] && ` · v${p.data.version}`}</p> : null;
     if (p.type === "data-parcel") return (
@@ -221,7 +239,7 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
         <span className="avatar" aria-hidden="true">{agentId === "hub" ? "A" : names[agentId][0]}</span>
         <div className="parts">
           <p className="by"><strong>{names[agentId]}</strong>{decision && <span title={decision.reason}>{decision.decision === "handoff" ? `${decision.reason} · ` : ""}{decided[decision.by]}{decision.by === "rule" ? "" : ` ${seconds(decision.ms)}`}</span>}</p>
-          {meta?.continued && <p className="quiet">{agentId === "parcel" ? say("Pracujesz dalej na tej działce. Napisz, co zmienić.", "You go on with this plot. Write what to change.") : say("Od tej wersji zaczynasz. Napisz, co zmienić.", "You go on from this version. Write what to change.")}</p>}
+          {meta?.continued && <p className="quiet">{agentId === "parcel" ? say("Pracujesz dalej na tej działce. Napisz, co zmienić.", "You go on with this plot. Write what to change.") : agentId === "invoices" ? say("Firma i miesiąc są ustawione jak w tym raporcie. Pytania i nowy raport korzystają z obecnych faktur.", "The company and the month are set as in this report. Questions and a new report use the current invoices.") : say("Od tej wersji zaczynasz. Napisz, co zmienić.", "You go on from this version. Write what to change.")}</p>}
           {meta?.asked && <p className="quiet">{say("Sprawa: „", "Matter: “")}{meta.asked}”</p>}
           {message.parts.map((p, i) => part(message, p, i))}
           {task && (
@@ -278,8 +296,8 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
       )}
       {panel && invoices && (
         <SidePanel key="invoices" {...shell} name={say("Panel faktur", "Invoices panel")} wideName={say("Faktury na całym ekranie", "Invoices on the whole screen")} title={say(`Odpowiedź o: ${invoicesTitle}`, `The answer is about: ${invoicesTitle}`)}
-          field={say("Zapytaj o faktury", "Ask about the invoices")} example={say("Zapytaj, np. jakie są koszty według kategorii?", "Ask, e.g. what are the costs by category?")} note={invoicesWork.note} onAsk={(text) => ask(text, "invoices")}>
-          <InvoicesFrame agent={invoicesAgent} showing={invoices} version={invoicesWork.version} busy={invoicesWork.busy} />
+          field={say("Zapytaj o faktury", "Ask about the invoices")} example={say("Zapytaj, np. jakie są koszty według kategorii?", "Ask, e.g. what are the costs by category?")} said={saidOfKept} note={invoicesWork.note} onAsk={(text) => ask(text, "invoices")}>
+          <InvoicesFrame agent={invoicesAgent} showing={invoices} version={invoicesWork.version} busy={invoicesWork.busy} onKeep={(made) => void keep(made)} />
         </SidePanel>
       )}
     </div>

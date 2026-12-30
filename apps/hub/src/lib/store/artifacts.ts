@@ -2,7 +2,7 @@ import { generateId } from "ai";
 import { type Database, json, type Queries } from "database";
 import { say } from "language";
 import { z } from "zod";
-import { type AgentId, type ArtifactKind, type ArtifactRow, type ArtifactVersion, type ArtifactView, linkTo } from "../contract";
+import { type AgentId, type ArtifactKind, type ArtifactRow, type ArtifactSaved, type ArtifactVersion, type ArtifactView, linkTo } from "../contract";
 import { NotFound } from "../respond";
 
 const MAX_NAME = 200;
@@ -75,17 +75,17 @@ export class ArtifactStore {
   }
 
   /** Adds a version when the content is not the same as in the last one. `within` is the transaction of the caller. */
-  save(made: Made, within?: Queries): Promise<{ id: string; name: string; version: number }> {
+  save(made: Made, within?: Queries): Promise<ArtifactSaved> {
     const work = async (db: Queries) => {
       const now = new Date().toISOString();
       // Also holds the row, so two answers about one artifact number their versions one after another.
       const { id, name, version } = (await db.one<{ id: string; name: string; version: number }>(`INSERT INTO artifacts (id, owner, agent_id, kind, key, name, version, updated_at) VALUES ($1, $2, $3, $4, $5, $6, 0, $7)
         ON CONFLICT (owner, agent_id, kind, key) DO UPDATE SET name = CASE WHEN artifacts.renamed THEN artifacts.name ELSE EXCLUDED.name END RETURNING id, name, version`, [generateId(), made.owner, made.agentId, made.kind, made.key, made.name, now]))!;
       const content = linkTo[made.kind] ? null : json(made.content);
-      if (await db.one("SELECT 1 FROM artifact_versions WHERE artifact_id = $1 AND version = $2 AND content::jsonb = $3::jsonb", [id, version, content])) return { id, name, version };
+      if (await db.one("SELECT 1 FROM artifact_versions WHERE artifact_id = $1 AND version = $2 AND content::jsonb = $3::jsonb", [id, version, content])) return { id, name, version, added: false };
       await db.run("INSERT INTO artifact_versions (artifact_id, version, content, conversation_id, run_id, created_at) VALUES ($1, $2, $3, $4, $5, $6)", [id, version + 1, content, made.conversationId ?? null, made.runId ?? null, now]);
       await db.run("UPDATE artifacts SET version = $1, updated_at = $2 WHERE id = $3", [version + 1, now, id]);
-      return { id, name, version: version + 1 };
+      return { id, name, version: version + 1, added: true };
     };
     return within ? work(within) : this.db.together(work);
   }

@@ -2,17 +2,24 @@ import { say } from "language";
 import { generateId, parseJsonEventStream, type UIMessageChunk, uiMessageChunkSchema } from "ai";
 import { z } from "zod";
 import type { AgentGraph } from "agent-graph";
-import type { Acting, AgentAdapter, AgentId, HubData, HubWriter, ModelUsage, RunStep, TurnContext } from "../contract";
+import type { Acting, AgentAdapter, AgentId, HubWriter, ModelUsage, RunStep, TurnContext } from "../contract";
 import { agentNames, ARTIFACT_KINDS } from "../contract";
 import { AgentProblem, askAgent, problemFrom, reach } from "../http";
 import { lastCard } from "../stream/thread";
 import { writeStatus } from "../stream/write";
 
 const STATUS_MS = 3000;
+const RESULT_MS = 15_000;
 const text = z.string();
 const step = z.object({ title: text, detail: text.optional(), path: z.array(text), ms: z.number().nullish(), tone: z.enum(["ok", "error", "denied"]).optional() });
 
 const usage = z.object({ model: text.min(1).max(100), input: z.number().int().nonnegative(), output: z.number().int().nonnegative() }) satisfies z.ZodType<ModelUsage>;
+
+const both = <T extends z.ZodType>(value: T) => z.object({ pl: value, en: value });
+const direction = z.enum(["sales", "cost"]);
+const grosze = z.number().int();
+const sums = { net: grosze, vat: grosze, gross: grosze };
+const invoicesView = z.object({ company: text.optional(), month: text.optional(), state: text.optional(), invoice: text.optional() });
 
 /** What each kind of card must hold. The rest of a card's data is the agent's own and goes back to it unread. */
 const CARDS = {
@@ -27,12 +34,21 @@ const CARDS = {
     title: text, label: text, attention: z.boolean(), more: text,
     rows: z.array(z.object({ title: text, detail: text, amount: text, tag: text.optional(), invoice: text.optional() })),
     basis: z.array(z.object({ invoice: text, number: text, partner: text, amount: text })),
-    view: z.object({ company: text.optional(), month: text.optional(), state: text.optional(), invoice: text.optional() }),
+    view: invoicesView,
+  }),
+  monthReport: z.looseObject({
+    company: text, month: text.regex(/^\d{4}-(0[1-9]|1[0-2])$/), unread: z.number(), uncounted: z.number(), view: invoicesView,
+    totals: z.array(z.object({ direction, invoices: z.number(), ...sums })),
+    categories: z.array(z.object({ name: both(text), invoices: z.number(), ...sums })),
+    rates: z.array(z.object({ direction, name: both(text), ...sums })),
+    findings: z.array(z.object({ partner: text, said: both(z.object({ tag: text, detail: text, amount: text })), invoice: text.optional() })),
+    invoices: z.array(z.object({ id: text, number: text, partner: text, direction, issuedOn: z.iso.date().nullable(), gross: grosze.nullable(), currency: text.regex(/^[A-Z]{3}$/), counted: z.boolean(), about: both(text) })),
   }),
   choices: z.array(z.object({ label: text, send: text })),
 };
 type Card = keyof typeof CARDS;
-const artifact = z.object({ kind: z.enum(ARTIFACT_KINDS), key: text.min(1).max(200).optional(), name: text.trim().min(1).max(200) });
+const artifactTitle = text.trim().min(1).max(200);
+const artifact = z.object({ kind: z.enum(ARTIFACT_KINDS), key: text.min(1).max(200).optional(), name: artifactTitle });
 
 const graph = z.object({
   width: z.number(), height: z.number(),
@@ -90,24 +106,29 @@ async function passOn(body: ReadableStream<Uint8Array>, name: string, writer: Hu
   return failed;
 }
 
-interface Local extends Omit<AgentAdapter, "status" | "run"> {
+interface Local extends Omit<AgentAdapter, "status" | "run" | "result"> {
   id: Exclude<AgentId, "northdesk">;
-  /** The card whose data the agent needs with the next message, because it keeps no conversation. */
-  card: Exclude<keyof typeof CARDS, "choices" | "map"> & keyof HubData;
   selected?: (context: TurnContext) => string | number | undefined;
 }
 
-/** An agent that speaks the common protocol: `GET /api/agent` and `POST /api/agent/chat`. */
-export function localAgent({ card, selected, ...own }: Local): AgentAdapter {
+/** An agent that speaks the common protocol: `GET /api/agent`, `POST /api/agent/chat` and, for results made in its panel, `GET /api/agent/artifact`. */
+export function localAgent({ selected, ...own }: Local): AgentAdapter {
   const agent: AgentAdapter = {
     ...own,
     async status(who) {
       const { model, skills } = await aboutAgent(agent, who, AbortSignal.timeout(STATUS_MS));
       return { up: true, modelReady: model.ready, skills, model: model.name, message: model.message || undefined };
     },
+    async result(kind, key, who) {
+      const name = agentNames(say)[own.id];
+      const signal = AbortSignal.timeout(RESULT_MS);
+      return askAgent(`${own.url()}/api/agent/artifact?${new URLSearchParams({ kind, key })}`, name, z.object({ name: artifactTitle, content: CARDS[kind] }), { headers: who.headers, signal }).catch((cause: unknown) => {
+        throw signal.aborted ? new AgentProblem(say(`Agent „${name}” nie odpowiada. Spróbuj ponownie.`, `The agent “${name}” does not answer. Try again.`), { cause }) : cause;
+      });
+    },
     async run({ thread, text, context, skills, who, writer, step, used, signal }) {
       const name = agentNames(say)[own.id];
-      const last = lastCard(thread, card);
+      const last = lastCard(thread, own.id);
       const response = await reach(`${own.url()}/api/agent/chat`, name, {
         method: "POST", headers: { ...who.headers, "Content-Type": "application/json" }, body: JSON.stringify({ text, last: last?.data ?? null, selected: selected?.(context), artifact: last?.artifact?.key, ...(skills.length && { skills }) }), signal,
       });

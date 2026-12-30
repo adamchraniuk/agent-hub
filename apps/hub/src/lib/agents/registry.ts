@@ -9,7 +9,7 @@ import { localAgent } from "./protocol";
 export const agents: AgentAdapter[] = [
   northdesk,
   localAgent({
-    id: "pc-builder", url: config.pcBuilder, card: "pcBuilds", selected: (context) => context.pcVariant,
+    id: "pc-builder", url: config.pcBuilder, selected: (context) => context.pcVariant,
     offers: { pl: "dobiera części do komputera pod zastosowanie i budżet, a potem zmienia zestaw na życzenie", en: "chooses parts of a computer for a purpose and a budget, and then changes the build on request" },
     description: "Chooses parts for a desktop computer from a catalogue, for a purpose and a budget, answers questions about the chosen build and changes it: quieter, cheaper, another card, more memory.",
     examples: { pl: ["Komputer do gier w 1440p do 9000 zł", "Cichy komputer do biura, mam już obudowę", "Zamień kartę na cichszą"], en: ["A gaming PC for 1440p, up to 9000 zł", "A quiet office PC, I already have a case", "Change the card to a quieter one"] },
@@ -17,7 +17,7 @@ export const agents: AgentAdapter[] = [
     evals: pcEvals,
   }),
   localAgent({
-    id: "parcel", url: config.parcel, card: "parcel", selected: (context) => context.parcelVariant,
+    id: "parcel", url: config.parcel, selected: (context) => context.parcelVariant,
     offers: {
       pl: "znajduje dowolną działkę w Polsce po adresie, współrzędnych, numerze albo na mapie, analizuje ją i układa na niej dom, mały budynek usługowy albo ogród",
       en: "finds any plot in Poland by address, coordinates, number or on a map, analyses it and lays out a house, a small service building or a garden on it",
@@ -31,7 +31,7 @@ export const agents: AgentAdapter[] = [
     evals: async () => [await markdownEvals("parcel", say("Układy działek i odczyt planu", "Plot layouts and reading of the plan"), "parcel-analysis/evals/results.md")],
   }),
   localAgent({
-    id: "writing", url: config.writing, card: "text",
+    id: "writing", url: config.writing,
     offers: { pl: "tłumaczy między polskim a angielskim i poprawia błędy, z powodem każdej zmiany", en: "translates between Polish and English and corrects mistakes, with a reason for each change" },
     description: "Works on a text that the user gives: translates it between Polish and English, or corrects its spelling, punctuation, grammar and style. The text may be about anything, also about paper, computers or plots.",
     examples: {
@@ -45,15 +45,15 @@ export const agents: AgentAdapter[] = [
     ]),
   }),
   localAgent({
-    id: "invoices", url: config.invoices, card: "invoices",
+    id: "invoices", url: config.invoices,
     offers: {
-      pl: "odpowiada na pytania o faktury firm z biura rachunkowego: czego brakuje, co wymaga wyjaśnienia, jakie są koszty i sprzedaż",
-      en: "answers questions about the invoices of the companies of an accounting office: what is missing, what has to be looked into, what the costs and sales are",
+      pl: "odpowiada na pytania o faktury firm z biura rachunkowego: czego brakuje, co wymaga wyjaśnienia, jakie są koszty i sprzedaż; przygotowuje też raport miesiąca",
+      en: "answers questions about the invoices of the companies of an accounting office: what is missing, what has to be looked into, what the costs and sales are; it also prepares a month report",
     },
-    description: "Works for an accountant who keeps the books of several companies. Answers questions about their sales and cost invoices, also those from KSeF: which are missing, doubled, wrong or overdue, the costs and sales by category, supplier or month, and what is on one invoice. Northdesk is also one of these companies, so a question about its invoices, costs or sales is for this agent. It only answers: the user approves invoices on the screen.",
+    description: "Works for an accountant who keeps the books of several companies. Answers questions about their sales and cost invoices, also those from KSeF: which are missing, doubled, wrong or overdue, the costs and sales by category, supplier or month, and what is on one invoice. Prepares a report of a company's month. Northdesk is also one of these companies, so a question about its invoices, costs or sales is for this agent. It only answers: the user approves invoices on the screen.",
     examples: {
-      pl: ["Czego brakuje w Kwarcowej Piekarni w październiku?", "Jakie koszty miało Studio Trzmiel według kategorii?", "Które faktury Northdeska są po terminie?"],
-      en: ["What is missing for Kwarcowa Piekarnia in October?", "What were the costs of Studio Trzmiel by category?", "Which invoices of Northdesk are overdue?"],
+      pl: ["Czego brakuje w Kwarcowej Piekarni w październiku?", "Jakie koszty miało Studio Trzmiel według kategorii?", "Które faktury Northdeska są po terminie?", "Przygotuj raport Kwarcowej Piekarni za zeszły miesiąc"],
+      en: ["What is missing for Kwarcowa Piekarnia in October?", "What were the costs of Studio Trzmiel by category?", "Which invoices of Northdesk are overdue?", "Prepare a report of Kwarcowa Piekarnia for last month"],
     },
     notFor: ["ordering goods, also with an invoice for the order", "the price, stock or delivery of office supplies", "tax advice"],
     evals: async () => [],

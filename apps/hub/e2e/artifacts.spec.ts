@@ -111,3 +111,37 @@ test("a plot: one artifact that opens its current project, and the way back to t
   const { bodies } = await (await page.request.get(`${AGENTS}/stats`)).json();
   expect(bodies.at(-1).body).toMatchObject({ last: { parcelId: "206101_1.0002.506/19" }, artifact: "206101_1.0002.506/19" });
 });
+
+test("a month report: in the chat, saved in the panel without and with a change, both versions drawn from their own content, and continued", async ({ page }) => {
+  await page.request.get(`${AGENTS}/reset`);
+  await page.goto("/");
+  await say(page, "Przygotuj raport miesiąca Kwarcowej Piekarni");
+  const card = page.getByRole("region", { name: /^Raport: Kwarcowa Piekarnia/ });
+  await expect(card).toContainText("8357,97");
+  await expect(card.getByText("Do wyjaśnienia: 2")).toBeVisible();
+  await expect(page.getByText(/^Artefakt: Kwarcowa Piekarnia: raport za listopad 2026 · v1$/)).toBeVisible();
+  await page.screenshot({ path: "test-results/report-chat.png" });
+  const panel = page.getByRole("complementary", { name: "Panel faktur" });
+  const keep = page.frameLocator("iframe").getByRole("button", { name: "Zapisz w Artefaktach" });
+  await keep.click();
+  await expect(panel.getByText(/^Nic się nie zmieniło, więc nie ma nowej wersji:/)).toContainText("v1");
+  await page.request.post(`${AGENTS}/invoices/reject`);
+  await keep.click();
+  await expect(panel.getByText(/^Zapisane w Artefaktach:/)).toContainText("v2");
+  await panel.getByRole("link", { name: /raport za/ }).click();
+
+  await expect(page.getByRole("region", { name: "Wersja 2" })).toContainText("7719,70");
+  await expect(page.getByRole("region", { name: "Historia wersji" }).getByRole("listitem").first()).toContainText("Bez rozmowy.");
+  await page.screenshot({ path: "test-results/report-artifact.png", fullPage: true });
+  await page.getByRole("button", { name: "Pokaż v1" }).click();
+  await expect(page.getByRole("region", { name: "Wersja 1" })).toContainText("8357,97");
+  await page.setViewportSize({ width: 390, height: 800 });
+  expect(await fits(page)).toBe(true);
+  await page.screenshot({ path: "test-results/report-artifact-phone.png" });
+  await page.getByRole("button", { name: "Kontynuuj od v1" }).click();
+  await expect(card.first()).toBeVisible();
+  await say(page, "A koszty według kategorii?");
+  await expect(page.getByRole("region", { name: /^Kwarcowa Piekarnia/ })).toBeVisible();
+  const { bodies } = await (await page.request.get(`${AGENTS}/stats`)).json();
+  expect(bodies.at(-1).body).toMatchObject({ last: { company: "Kwarcowa Piekarnia", month: "2026-11" }, artifact: expect.stringMatching(/2026-11$/) });
+});

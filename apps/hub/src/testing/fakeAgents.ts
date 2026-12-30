@@ -13,7 +13,10 @@ const say = (text: string): Chunk[] => [{ type: "start-step" }, { type: "text-st
 
 /** The agents with recorded answers, so that tests need neither a model nor the real agents. */
 export function startFakeAgents(port = 0) {
-  const fresh = () => ({ orders: 0, aborted: 0, bodies: [] as { path: string; body: any }[], plan: "none" as "none" | "read" | "confirmed", layouts: false });
+  /** An Invoice of the report was rejected since it was recorded. */
+  const REJECTED = 63_827;
+  const { key: reportKey, name: reportName } = invoices.report.find((c) => c.type === "data-artifact")!.data as { key: string; name: string };
+  const fresh = () => ({ rejected: false, orders: 0, aborted: 0, bodies: [] as { path: string; body: any }[], plan: "none" as "none" | "read" | "confirmed", layouts: false });
   let stats = fresh();
 
   const chat = (body: { messages: { role: string; parts: Part[] }[] }, signal: AbortSignal) => {
@@ -97,6 +100,24 @@ export function startFakeAgents(port = 0) {
     return /ułóż|zaprojektuj/i.test(text) ? parcel.replace : parcel.change;
   };
 
+  const reportNow = () => {
+    const report = structuredClone(invoices.report.find((c) => c.type === "data-monthReport")!.data) as unknown as { totals: { gross: number }[] };
+    if (stats.rejected) report.totals[1]!.gross -= REJECTED;
+    return report;
+  };
+  const invoicesAnswer = ({ text, last }: { text: string; last: object | null }) => {
+    if (/raport/i.test(text)) return invoices.report.map((c) => (c.type === "data-monthReport" ? { ...c, data: reportNow() } : c));
+    return last ? invoices.sums : invoices.findings;
+  };
+  /** By its key, only for a person for whom the hub works. */
+  const resultOf = (request: Request) => {
+    const asked = new URL(request.url).searchParams;
+    if (!request.headers.get("authorization")?.startsWith("Bearer ")) return Response.json({ error: "Zaloguj się." }, { status: 401 });
+    if (asked.get("key") === "broken") return Response.json({ name: "Raport", content: { company: "Nikt" } });
+    if (asked.get("kind") !== "monthReport" || asked.get("key") !== reportKey) return Response.json({ error: "Nie ma takiej firmy w Twoim biurze." }, { status: 404 });
+    return Response.json({ name: reportName, content: reportNow() });
+  };
+
   const server = Bun.serve({
     port, hostname: "127.0.0.1", idleTimeout: 0,
     async fetch(request) {
@@ -123,7 +144,9 @@ export function startFakeAgents(port = 0) {
         case "/writing/api/agent": return Response.json({ ...writing.about, skills: true });
         case "/writing/api/agent/chat": return local(body, /popraw/i.test(body.text) ? writing.correct : writing.translate, request.signal);
         case "/invoices/api/agent": return Response.json(invoices.about);
-        case "/invoices/api/agent/chat": return local(body, body.last ? invoices.sums : invoices.findings, request.signal);
+        case "/invoices/api/agent/chat": return local(body, invoicesAnswer(body), request.signal);
+        case "/invoices/api/agent/artifact": return resultOf(request);
+        case "/invoices/reject": stats.rejected = true; return Response.json({});
         case "/invoices/": return new Response(Bun.file(new URL("./invoices.html", import.meta.url)));
         default: return pathname.startsWith("/northdesk/api/flow/conversations/CH-") ? Response.json({ conversation: { turns: [] }, steps: [{ title: "Tool", hops: [{ from: "agentLoop", to: "checkAvailability" }] }] }) : Response.json({ error: "Nie ma takiego adresu." }, { status: 404 });
       }

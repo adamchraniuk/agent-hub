@@ -158,7 +158,7 @@ export class HubStore {
     const goesOn = conversationId && await this.changing(conversationId, async (_db, does) => {
       if ((await does.ownerOf(conversationId)) !== owner) return false;
       const messages = ((await does.messages(conversationId)) ?? []).filter((m) => m.metadata?.agentId === agentId);
-      const last = lastCard(messages, kind)?.artifact;
+      const last = lastCard(messages, agentId)?.artifact;
       if (linkTo[kind] ? openPlot(messages) === key : last?.id === artifactId && last.version === version) return true;
       await does.insertMessage(conversationId, message, await does.nextTurn(conversationId), 0);
       await does.touch(conversationId);
@@ -307,7 +307,10 @@ export class HubStore {
     for (const part of message.parts) {
       const card = part.type === "data-artifact" && message.parts.findLast((p) => p.type === `data-${part.data.kind}`);
       if (part.type !== "data-artifact" || !card || !("data" in card) || agentId === "hub") parts.push(part);
-      else parts.push({ ...part, data: { ...part.data, ...(await this.artifacts.save({ owner, agentId, ...part.data, content: card.data, conversationId, runId }, db)) } });
+      else {
+        const { added: _, ...saved } = await this.artifacts.save({ owner, agentId, ...part.data, content: card.data, conversationId, runId }, db);
+        parts.push({ ...part, data: { ...part.data, ...saved } });
+      }
     }
     return { ...message, parts };
   }

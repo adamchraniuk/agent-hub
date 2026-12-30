@@ -53,3 +53,49 @@ test("on a phone the panel of invoices opens over the chat", async ({ page }) =>
   await page.screenshot({ path: "test-results/real-invoices-phone.png" });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test("a month report made in the chat and in the real panel is one artifact, and an old version keeps its numbers", async ({ page }) => {
+  await page.goto("/");
+  await send(page, "Przygotuj raport Kwarcowej Piekarni za zeszły miesiąc");
+  const card = page.getByRole("region", { name: /^Raport: Kwarcowa Piekarnia/ });
+  await expect(card).toContainText("8357,97");
+  await expect(page.getByText(/^Artefakt: Kwarcowa Piekarnia: raport za .* v1$/)).toBeVisible();
+  await card.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: "test-results/real-report-chat.png" });
+
+  const screen = page.frameLocator("iframe");
+  const panel = page.getByRole("complementary", { name: "Panel faktur" });
+  const report = screen.getByRole("region", { name: "Raport miesiąca" });
+  await screen.getByRole("button", { name: "Raport miesiąca" }).click();
+  await report.getByRole("button", { name: "Zapisz w Artefaktach" }).click();
+  await expect(panel.getByText(/^Nic się nie zmieniło/)).toContainText("v1");
+  await page.screenshot({ path: "test-results/real-report-same.png" });
+
+  await report.getByRole("button", { name: /^RL-/ }).click();
+  await screen.getByRole("button", { name: "Odrzuć", exact: true }).click();
+  await screen.getByRole("dialog").getByRole("button", { name: "Odrzuć: 1" }).click();
+  await screen.getByRole("button", { name: "Wróć do raportu" }).click();
+  await expect(report).toContainText("7719,70");
+  await report.getByRole("button", { name: "Zapisz w Artefaktach" }).click();
+  await expect(panel.getByText(/^Zapisane w Artefaktach/)).toContainText("v2");
+  await page.screenshot({ path: "test-results/real-report-saved.png" });
+
+  await panel.getByRole("link", { name: /raport za/ }).click();
+  await expect(page.getByRole("region", { name: "Wersja 2" })).toContainText("7719,70");
+  await page.screenshot({ path: "test-results/real-report-v2.png" });
+  await page.getByRole("button", { name: "Pokaż v1" }).click();
+  await expect(page.getByRole("region", { name: "Wersja 1" })).toContainText("8357,97");
+  await page.screenshot({ path: "test-results/real-report-v1.png" });
+
+  await page.getByRole("button", { name: "Kontynuuj od v1" }).click();
+  await expect(screen.getByLabel("Firma").locator("option:checked")).toHaveText("Kwarcowa Piekarnia");
+  await expect(screen.getByLabel("Miesiąc").locator("option:checked")).not.toHaveText("Wszystkie");
+  await send(page, "a teraz nowy raport");
+  await expect(page.getByRole("region", { name: /^Raport: Kwarcowa Piekarnia/ }).last()).toContainText("7719,70");
+  await page.screenshot({ path: "test-results/real-report-continued.png" });
+
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.getByRole("region", { name: /^Raport: Kwarcowa Piekarnia/ }).last().scrollIntoViewIfNeeded();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: "test-results/real-report-phone.png" });
+});

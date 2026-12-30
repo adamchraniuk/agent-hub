@@ -86,6 +86,30 @@ export interface InvoicesData {
   view: InvoicesView;
 }
 
+interface Sums {
+  /** In grosze, as every amount of a report. */
+  net: number;
+  vat: number;
+  gross: number;
+}
+type Direction = "sales" | "cost";
+/** One company in one month, as it was when the report was made. The same in both languages, so the page draws an old one in the language of the reader. */
+export interface MonthReportData {
+  company: string;
+  /** YYYY-MM */
+  month: string;
+  totals: ({ direction: Direction; invoices: number } & Sums)[];
+  categories: ({ name: Both; invoices: number } & Sums)[];
+  rates: ({ direction: Direction; name: Both } & Sums)[];
+  findings: { partner: string; said: Both<{ tag: string; detail: string; amount: string }>; invoice?: string }[];
+  /** A value that was not read is null. One that is not counted is in no sum. */
+  invoices: { id: string; number: string; partner: string; direction: Direction; issuedOn: string | null; gross: number | null; currency: string; counted: boolean; about: Both }[];
+  /** How many counted Invoices have values that were not read, so the sums may be too low. */
+  unread: number;
+  uncounted: number;
+  view: InvoicesView;
+}
+
 /** A map in which the user picks a plot; without `at` it shows the whole country. */
 export interface MapData {
   label: string;
@@ -94,8 +118,13 @@ export interface MapData {
 }
 
 /** The cards whose data is a lasting result. The page of an Artifact draws them as the chat does. */
-export const ARTIFACT_KINDS = ["pcBuilds", "text", "parcel"] as const satisfies (keyof HubData)[];
+export const ARTIFACT_KINDS = ["pcBuilds", "text", "parcel", "monthReport"] as const satisfies (keyof HubData)[];
 export type ArtifactKind = (typeof ARTIFACT_KINDS)[number];
+/** The cards of each agent that go back to it with the next message, because it keeps no conversation. The last one counts. */
+export const cardsOf = {
+  northdesk: [], "pc-builder": ["pcBuilds"], parcel: ["parcel"], writing: ["text"], invoices: ["invoices", "monthReport"],
+} as const satisfies Record<AgentId, readonly (keyof HubData)[]>;
+export type CardKind = (typeof cardsOf)[AgentId][number];
 /** Results that stay with their agent, which has only the current one. The key leads to it, and a version is only the time of a change. */
 export const linkTo: { [K in ArtifactKind]?: (key: string) => HubData[K] } = { parcel: (parcelId) => ({ parcelId }) };
 /** Says that the card of this kind in the same answer is an Artifact. */
@@ -106,6 +135,14 @@ export interface ArtifactData {
   /** Known from the moment when the whole answer is saved. */
   id?: string;
   version?: number;
+}
+/** What the page gets after it saved a result made in the panel. */
+export interface ArtifactSaved {
+  id: string;
+  name: string;
+  version: number;
+  /** False when nothing has changed since this version. */
+  added: boolean;
 }
 export interface ArtifactRow {
   id: string;
@@ -135,6 +172,7 @@ export type HubData = {
   map: MapData;
   text: TextData;
   invoices: InvoicesData;
+  monthReport: MonthReportData;
   artifact: ArtifactData;
   problem: { text: string };
   choices: { label: string; send: string; agentId?: AgentId }[];
@@ -334,6 +372,8 @@ export interface AgentAdapter {
   notFor: string[];
   status: (who: Acting) => Promise<AgentStatus>;
   run: (turn: Turn) => Promise<void>;
+  /** A result with a lasting key, as the agent has it now for this person. Missing in an agent that makes none in its panel. */
+  result?: (kind: ArtifactKind, key: string, who: Acting) => Promise<{ name: string; content: unknown }>;
   evals: (who: Acting) => Promise<EvalView[]>;
 }
 

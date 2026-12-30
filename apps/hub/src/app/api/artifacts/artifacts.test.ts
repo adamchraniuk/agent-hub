@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { startTestAuth, type TestAuth, type TestPerson } from "auth-client/testing";
 import { testDatabase } from "database/testing";
 import { startFakeAgents } from "../../../testing/fakeAgents";
+import recorded from "../../../testing/recorded/invoices.json";
 import { startRedis } from "../../../testing/redis";
 import type { ArtifactRow, ArtifactVersion, ArtifactView, HubMessage } from "../../../lib/contract";
 import { tasks } from "../../../lib/queue/shared";
@@ -319,4 +320,68 @@ test("two histories with contents keep every content, and the newest one is the 
   await save(ola.id, 3);
   await save(ola.id, 5);
   expect(await ola.artifacts()).toMatchObject([{ id: text!.id, version: 5 }]);
+});
+
+const KEY = (recorded.report.find((c) => c.type === "data-artifact")!.data as { key: string }).key;
+const REPORT = { agentId: "invoices", kind: "monthReport", key: KEY };
+const reject = () => fetch(`${agents.base}/invoices/reject`, { method: "POST" });
+const costs = (content: unknown) => (content as { totals: { gross: number }[] }).totals[1]!.gross;
+
+test("a report from the chat is an artifact, and the same report made in the panel adds a version only after a change, which keeps the old numbers", async () => {
+  agents.reset();
+  const ola = somebody();
+  await ola.say("Przygotuj raport miesiąca Kwarcowej Piekarni");
+  const [report] = await ola.artifacts();
+  expect(report).toMatchObject({ agentId: "invoices", kind: "monthReport", name: "Kwarcowa Piekarnia: raport za listopad 2026", version: 1 });
+  expect(await ola.call("POST", "artifacts", REPORT)).toEqual({ status: 200, body: { id: report!.id, name: report!.name, version: 1, added: false } });
+  await reject();
+  expect((await ola.call("POST", "artifacts", REPORT)).body).toMatchObject({ id: report!.id, version: 2, added: true });
+  expect([costs((await ola.version(report!.id, 1)).content), costs((await ola.version(report!.id, 2)).content)]).toEqual([835797, 835797 - 63827]);
+  expect((await ola.artifact(report!.id)).versions).toMatchObject([{ version: 2, conversation: null }, { version: 1, conversation: { id: `${ola.id}-talk` } }]);
+});
+
+test("the hub takes the content of a panel's result from the agent, never from the browser", async () => {
+  agents.reset();
+  const ola = somebody();
+  expect((await ola.call("POST", "artifacts", { ...REPORT, name: "Moje", content: { totals: [] } })).status).toBe(400);
+  expect(await ola.artifacts()).toEqual([]);
+  const { body } = await ola.call("POST", "artifacts", REPORT);
+  expect([body.name, costs((await ola.version(body.id, 1)).content)]).toEqual(["Kwarcowa Piekarnia: raport za listopad 2026", 835797]);
+});
+
+test("a result that the agent does not have, that is broken, or that is not made in its panel is not kept", async () => {
+  agents.reset();
+  const ola = somebody();
+  expect(await ola.call("POST", "artifacts", { ...REPORT, key: "cudzy/2026-11" })).toEqual({ status: 502, body: { error: "Nie ma takiej firmy w Twoim biurze." } });
+  expect((await ola.call("POST", "artifacts", { ...REPORT, key: "broken" })).status).toBe(502);
+  for (const wrong of [{ agentId: "writing" }, { kind: "text" }, { kind: "invoices" }, { agentId: "parcel", kind: "parcel", key: PLOT }, { agentId: "northdesk" }, { key: "" }]) expect((await ola.call("POST", "artifacts", { ...REPORT, ...wrong })).status).toBe(400);
+  expect(await ola.artifacts()).toEqual([]);
+});
+
+test("going on from a report gives the agent that version, also when another card about Invoices came after it", async () => {
+  agents.reset();
+  const ola = somebody();
+  const talk = `${ola.id}-talk`;
+  await ola.say("Przygotuj raport miesiąca Kwarcowej Piekarni");
+  const { id } = (await ola.artifacts())[0]!;
+  await ola.call("POST", `artifacts/${id}/continue`, { version: 1 });
+  expect(await ola.messages(talk)).toHaveLength(2);
+  await ola.say("A koszty według kategorii?");
+  expect(sent()).toMatchObject({ last: { company: "Kwarcowa Piekarnia", month: "2026-11", asked: { wants: "report" } }, artifact: KEY });
+  await ola.say("A faktury?");
+  expect(sent().last).toMatchObject({ title: "Kwarcowa Piekarnia · listopad 2026" });
+  expect(sent().artifact).toBeUndefined();
+  expect((await ola.call("POST", `artifacts/${id}/continue`, { version: 1 })).body).toEqual({ conversationId: talk });
+  expect((await ola.messages(talk)).at(-1)).toMatchObject({ metadata: { agentId: "invoices", continued: true } });
+  await ola.say("A faktury?");
+  expect(sent()).toMatchObject({ last: { asked: { wants: "report" } }, artifact: KEY });
+});
+
+test("a report made only in the panel can be continued in a new conversation", async () => {
+  agents.reset();
+  const ola = somebody();
+  const { body: { id } } = await ola.call("POST", "artifacts", REPORT);
+  const { body } = await ola.call("POST", `artifacts/${id}/continue`, { version: 1 });
+  await ola.say("A koszty według kategorii?", body.conversationId);
+  expect(sent()).toMatchObject({ last: { company: "Kwarcowa Piekarnia", view: { month: "2026-11" } }, artifact: KEY });
 });

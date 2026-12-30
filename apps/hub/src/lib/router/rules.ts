@@ -39,7 +39,7 @@ const WORDS: Record<AgentId, RegExp> = {
   "pc-builder": /komputer|\bpc\b|procesor|kart[aęy] graficzn|do gier|zasilacz|płyt[aęy] główn|\bram\b|\brtx\b|\bssd\b|obudow|chłodzeni|gaming|computer|processor|\b[cg]pu\b|graphics card|power supply|motherboard/giu,
   parcel: /dział(?:k|c|ek)|ogr[oó]d|zabudow|plan miejscow|plan[uy]? zagospodarowania|dom woln|bliźniak|taras|podjazd|warunki zabudowy|geodez|\bplots?\b|\bgardens?\b|zoning|detached house|\bterrace|driveway|building permit/giu,
   writing: /tłumacz|ortograf|pisowni|interpunkc|literów|korekt|popraw (?:błędy|tekst)|(?:po|na) angielsk|na polski|translat|spelling|punctuation|proofread|\btypos?\b|(?:correct|fix) (?:the |my )?(?:mistakes|errors|text)|(?:in|into) (?:english|polish)\b/giu,
-  invoices: /faktur|\bksef\b|księgow|kontrahent|dostawc|niezapłacon|nieopłacon|przeterminowan|po terminie|duplikat|wydatk|koszt(?:y|ów|ach|ami)(?! (?:dostaw|wysyłki|przesyłki|budowy))|(?<!na )sprzedaż|\binvoices?\b|supplier|unpaid|overdue|expenses|\bcosts (?:by|for|in|last|this)\b|bookkeep|accountant/giu,
+  invoices: /faktur|\bksef\b|księgow|kontrahent|dostawc|niezapłacon|nieopłacon|przeterminowan|po terminie|duplikat|wydatk|koszt(?:y|ów|ach|ami)(?! (?:dostaw|wysyłki|przesyłki|budowy))|(?<!na )sprzedaż|\binvoices?\b|supplier|unpaid|overdue|expenses|\bcosts (?:by|for|in|last|this)\b|bookkeep|accountant|raport\p{L}* miesi|raport[^.!?:]{1,60} za |month(?:ly)? report|\breport[^.!?:]{1,60} for (?:last month|january|february|march|april|may|june|july|august|september|october|november|december)/giu,
 };
 
 /** Things that stand or grow on a plot. They count when the conversation has a plot or no agent yet: a text to translate may name them too. */

@@ -19,7 +19,6 @@ export interface AgentCase {
   answer: string;
 }
 
-const CARD = { "pc-builder": "pcBuilds", parcel: "parcel", writing: "text", invoices: "invoices" } as const;
 const folder = () => config.cases();
 type CaseFile = AgentId | "hub" | "router";
 export const casesFile = (name: CaseFile) => join(/* turbopackIgnore: true */ folder(), `${name}.json`);
@@ -43,7 +42,7 @@ export function caseFrom(run: RunRecord, messages: HubMessage[]): { name: CaseFi
   const { pcVariant, parcelVariant } = run.context ?? {};
   return { name: run.agentId, value: {
     id: run.id, date: run.startedAt.slice(0, 10), text, before: before.map((m) => ({ role: m.role, text: textOf(m) })),
-    last: run.agentId === "northdesk" || run.agentId === "hub" ? null : (lastCard(before, CARD[run.agentId])?.data ?? null),
+    last: run.agentId === "hub" ? null : (lastCard(before, run.agentId)?.data ?? null),
     ...(run.agentId === "pc-builder" && { selected: pcVariant }), ...(run.agentId === "parcel" && { selected: parcelVariant }),
     wrong: reason, answer: run.result ?? run.error ?? "",
   } };
