@@ -5,8 +5,8 @@ import { startTestAuth } from "auth-client/testing";
 export const AUTH_PORT = 3064;
 /** Stands for the hub: HUB_URL of the tested app. */
 export const HOST = "http://127.0.0.1:3062";
-/** Tests run at the same time, so one that restores the data needs a person of its own. */
-export const [STATE, RESTORING, ENGLISH, GUEST] = ["ola", "roman", "eva", "guest"].map((name) => `test-results/${name}.json`) as [string, string, string, string];
+/** Tests run at the same time, so one that changes the data needs a person of its own. */
+export const [STATE, RESTORING, ENGLISH, GUEST, IMPORTING, IMPORTING_GUEST] = ["ola", "roman", "eva", "guest", "iza", "guest-2"].map((name) => `test-results/${name}.json`) as [string, string, string, string, string, string];
 
 /** The address of a page of the hub with the screen in a frame. */
 export const framing = (screen: string, width = 1000) => `${HOST}/?screen=${encodeURIComponent(screen)}&width=${width}`;
@@ -21,7 +21,7 @@ export default async function setup() {
   await new Promise<void>((done) => hub.listen(Number(new URL(HOST).port), "127.0.0.1", done));
   const login = await startTestAuth({ port: AUTH_PORT });
   mkdirSync("test-results", { recursive: true });
-  for (const [file, id, role] of [[STATE, "ola", "user"], [RESTORING, "roman", "user"], [ENGLISH, "eva", "user"], [GUEST, "guest", "guest"]] as const) {
+  for (const [file, id, role] of [[STATE, "ola", "user"], [RESTORING, "roman", "user"], [ENGLISH, "eva", "user"], [GUEST, "guest", "guest"], [IMPORTING, "iza", "user"], [IMPORTING_GUEST, "guest-2", "guest"]] as const) {
     const [name, value] = login.signIn({ role, id }).cookie.split("=") as [string, string];
     writeFileSync(file, JSON.stringify({ cookies: [{ name, value, domain: "127.0.0.1", path: "/", expires: -1, httpOnly: true, secure: false, sameSite: "Lax" }], origins: [] }));
   }

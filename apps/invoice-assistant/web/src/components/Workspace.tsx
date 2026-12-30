@@ -4,10 +4,12 @@ import { LanguageSwitch, useLanguage, useSay } from "language/react";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { type InvoiceList, type Office, SOURCES, STATES } from "../../../shared/types";
+import { ImportDialog } from "./ImportDialog";
 import { InvoiceView } from "./InvoiceView";
 import { List } from "./List";
 import { RestoreButton } from "./RestoreButton";
 import { useAnswer } from "./useAnswer";
+import { useImports } from "./useImports";
 import { formats, sourceName, stateName } from "./words";
 
 const FILTERS = ["company", "month", "state", "source"] as const;
@@ -22,6 +24,7 @@ export function Workspace({ framed }: { framed: boolean }) {
   const filter = new URLSearchParams(FILTERS.flatMap((name) => (address.get(name) ? [[name, address.get(name)!]] : [])));
   const office = useAnswer<Office>("office");
   const list = useAnswer<InvoiceList>(`invoices?${filter}`);
+  const imports = useImports(() => { office.again(); list.again(); });
   const opened = address.get("invoice");
   const companies = office.body?.companies ?? [];
 
@@ -51,7 +54,10 @@ export function Workspace({ framed }: { framed: boolean }) {
       <header className="top">
         <h1>{say("Asystent faktur", "Invoice assistant")}</h1>
         <span className="demo">{say("Dane są zmyślone", "All data is made up")}</span>
-        <RestoreButton onRestored={() => { clear(); office.again(); list.again(); setRestored(true); }} />
+        <div className="tools">
+          <ImportDialog {...imports} companies={companies} onOpen={(invoice) => go({ invoice }, "pushState")} />
+          <RestoreButton onRestored={() => { clear(); office.again(); list.again(); imports.again(); setRestored(true); }} />
+        </div>
         {!framed && <LanguageSwitch className="seg" />}
       </header>
       <form className="filters" onSubmit={(event) => event.preventDefault()}>

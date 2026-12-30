@@ -25,7 +25,7 @@ h2:focus { outline: none; }
 .workspace { height: 100dvh; display: flex; flex-direction: column; container-type: inline-size; }
 .top { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .9rem; padding: .6rem 1.25rem; background: var(--surface); border-bottom: 1px solid var(--line); }
 .demo { font-size: .82rem; color: var(--muted); }
-.restore { margin-left: auto; }
+.tools { display: flex; flex-wrap: wrap; gap: .5rem; margin-left: auto; }
 .seg { display: inline-flex; }
 .seg button { border-radius: 0; margin-right: -1px; padding: .1rem .5rem; font-size: .8rem; }
 .seg button:first-child { border-radius: 6px 0 0 6px; }
@@ -69,8 +69,8 @@ h2:focus { outline: none; }
 }
 .flag { display: inline-block; border: 1px solid var(--line); border-radius: 999px; padding: 0 .55rem; font-size: .78rem; font-weight: 600; white-space: nowrap; }
 .flag.to_check { border-color: transparent; background: var(--gap); color: var(--gap-ink); }
-.flag.approved { border-color: transparent; background: var(--good); color: var(--accent); }
-.flag.rejected { border-color: var(--danger); color: var(--danger); }
+.flag:is(.approved, .done) { border-color: transparent; background: var(--good); color: var(--accent); }
+.flag:is(.rejected, .failed) { border-color: var(--danger); color: var(--danger); }
 .flag:is(.sales, .cost) { border-color: var(--own); color: var(--own); }
 
 .view { background: var(--surface); border-left: 1px solid var(--line); }
@@ -78,7 +78,8 @@ h2:focus { outline: none; }
 .flags { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .8rem; }
 .facts div { display: flex; justify-content: space-between; gap: 1rem; padding: .28rem 0; border-bottom: 1px dotted var(--line); }
 dt { color: var(--muted); font-size: .88rem; }
-.facts dd { text-align: right; }
+.facts dd { text-align: right; min-width: 0; overflow-wrap: anywhere; }
+a { color: var(--accent); }
 .sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin: 1rem 0; }
 .sides dd { font-size: .88rem; overflow-wrap: anywhere; }
 table { width: 100%; border-collapse: collapse; font-size: .88rem; font-variant-numeric: tabular-nums; }
@@ -92,6 +93,23 @@ tfoot { font-weight: 700; } tfoot :is(th, td) { border-bottom: 0; }
 dialog { max-width: min(28rem, calc(100vw - 2rem)); padding: 1.25rem; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); }
 dialog::backdrop { background: rgb(0 0 0 / .45); }
 dialog p { margin: .6rem 0 1rem; }
+dialog.import { width: 46rem; max-width: calc(100vw - 2rem); max-height: calc(100dvh - 2rem); }
+.title { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: .8rem; }
+.import h3 { margin: 0; font-size: .95rem; }
+.ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: .75rem; }
+.ways section { display: flex; flex-direction: column; align-items: start; padding: .8rem .9rem; border: 1px solid var(--line); border-radius: 10px; }
+.ways p { flex: 1; margin: .3rem 0 .7rem; font-size: .88rem; color: var(--muted); }
+.ways .drop { border-style: dashed; }
+.ways .over { border-color: var(--accent); background: var(--soft); }
+.import .said { margin: .8rem 0; font-size: .88rem; color: var(--accent); }
+.import .said:empty { margin: .4rem 0; }
+.import .problem { margin: 0 0 .8rem; list-style: none; font-size: .88rem; overflow-wrap: anywhere; }
+.imports { list-style: none; margin-top: .4rem; }
+.imports li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .3rem .8rem; align-items: center; padding: .55rem 0; border-top: 1px solid var(--line); }
+.what { min-width: 0; overflow-wrap: anywhere; } .what b { display: block; font-size: .9rem; font-weight: 600; }
+.imports p { grid-column: 1 / -1; margin: 0; font-size: .88rem; color: var(--danger); overflow-wrap: anywhere; }
+.actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .4rem; }
+.actions button { padding: .15rem .55rem; font-size: .82rem; }
 .buttons { display: flex; justify-content: flex-end; gap: .5rem; }
 
 @container (max-width: 56rem) {

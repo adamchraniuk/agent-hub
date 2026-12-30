@@ -1,10 +1,16 @@
 import { type Language, localeOf, type Say } from "language";
-import type { Direction, InvoiceState, Source, VatRate } from "../../../shared/types";
+import type { Direction, ImportState, InvoiceState, Source, VatRate } from "../../../shared/types";
 
 export const stateName = (say: Say): Record<InvoiceState, string> => ({
   to_check: say("Do sprawdzenia", "To check"),
   approved: say("Zatwierdzona", "Approved"),
   rejected: say("Odrzucona", "Rejected"),
+});
+export const importStateName = (say: Say): Record<ImportState, string> => ({
+  waiting: say("Czeka", "Waiting"),
+  reading: say("Czytam…", "Reading…"),
+  done: say("Dodana", "Added"),
+  failed: say("Nie udało się", "Failed"),
 });
 export const sourceName = (say: Say): Record<Source, string> => ({
   northdesk: "Northdesk",

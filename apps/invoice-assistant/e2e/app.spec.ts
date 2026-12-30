@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { AUTH_PORT, ENGLISH, framing, GUEST, RESTORING } from "./setup.ts";
+import { AUTH_PORT, ENGLISH, framing, GUEST, IMPORTING, IMPORTING_GUEST, RESTORING } from "./setup.ts";
 
 const LOGIN = `http://127.0.0.1:${AUTH_PORT}/login`;
 const errors: string[] = [];
@@ -122,6 +123,79 @@ test.describe(() => {
   });
 });
 
+const SAMPLE = "samples/cost-bakery.xml";
+const importing = (where: Pick<Page, "getByRole">) => where.getByRole("dialog", { name: "Import faktur" });
+const history = (where: Pick<Page, "getByRole">) => importing(where).getByRole("list", { name: "Historia importów" }).getByRole("listitem");
+
+test.describe(() => {
+  test.use({ storageState: IMPORTING });
+  test("a person imports from the simulated KSeF and from files, and one bad file does not stop the others", async ({ page }) => {
+    await page.goto("/");
+    await expect(rows(page).first()).toBeVisible();
+    const before = await rows(page).count();
+    await page.getByRole("button", { name: "Importuj" }).click();
+    const dialog = importing(page);
+    await expect(dialog.getByText("Aplikacja nie łączy się z prawdziwym KSeF.")).toBeVisible();
+    await shoot(page, "import-empty");
+    await dialog.getByRole("button", { name: "Pobierz z symulacji KSeF" }).click();
+    await expect(dialog.getByRole("status")).toHaveText("Nowe faktury z KSeF (symulacja): 6.");
+    await expect(history(page).getByText("Dodana", { exact: true })).toHaveCount(6);
+    await expect(rows(page)).toHaveCount(before + 7);
+
+    const xml = readFileSync(SAMPLE, "utf8");
+    const file = (name: string, content: string) => ({ name, mimeType: "text/xml", buffer: Buffer.from(content) });
+    await dialog.getByTestId("files").setInputFiles([
+      file("opakowania.xml", xml),
+      file("waluta.xml", xml.replace("PLN", "EUR")),
+      file("zdjecie.xml", "PK"),
+      file("ogromny.xml", " ".repeat(1_000_001)),
+    ]);
+    await expect(dialog.getByRole("alert").getByRole("listitem")).toHaveCount(2);
+    await expect(dialog.getByRole("alert")).toContainText("zdjecie.xml: To nie jest plik XML.");
+    await expect(dialog.getByRole("alert")).toContainText("ogromny.xml: Plik jest za duży. Limit to 1 MB.");
+    const failed = history(page).filter({ hasText: "waluta.xml" });
+    await expect(failed).toContainText("Nie udało się");
+    await expect(failed).toContainText("Asystent nie obsługuje takiej faktury: waluta EUR.");
+    await expect(rows(page)).toHaveCount(before + 8);
+    await shoot(page, "import");
+    await failed.getByRole("button", { name: "Spróbuj ponownie" }).click();
+    await expect(failed).toContainText("waluta EUR");
+    await failed.getByRole("button", { name: "Usuń" }).click();
+    await expect(failed).toHaveCount(0);
+
+    await dialog.getByRole("button", { name: "Pobierz z symulacji KSeF" }).click();
+    await expect(dialog.getByRole("status")).toHaveText("W KSeF (symulacja) nie ma nic nowego.");
+    await expect(rows(page)).toHaveCount(before + 8);
+
+    await history(page).getByRole("button", { name: "OR/2026/12/308" }).click();
+    await expect(dialog).toBeHidden();
+    const view = page.getByRole("region", { name: "Faktura", exact: true });
+    await expect(view.getByTestId("total")).toHaveText("Razem277,55 zł50,34 zł327,89 zł");
+    await expect(view.getByRole("row", { name: /Torba papierowa/ })).toContainText("1500 szt. × 0,1217 zł");
+    const download = page.waitForEvent("download");
+    await view.getByRole("link", { name: "opakowania.xml" }).click();
+    expect(readFileSync((await (await download).path())!, "utf8")).toBe(xml);
+    await shoot(page, "imported");
+  });
+});
+
+test.describe(() => {
+  test.use({ storageState: IMPORTING_GUEST });
+  test("a guest imports in a narrow frame of the hub", async ({ page, baseURL }) => {
+    await page.goto(framing(`${baseURL}/?embed=1`, 380));
+    const screen = page.frameLocator("iframe");
+    await expect(rows(screen).first()).toBeVisible();
+    await screen.getByRole("button", { name: "Importuj" }).click();
+    await importing(screen).getByRole("button", { name: "Pobierz z symulacji KSeF" }).click();
+    await expect(history(screen).getByText("Dodana", { exact: true })).toHaveCount(6);
+    await importing(screen).getByTestId("files").setInputFiles({ name: "bardzo-dluga-nazwa-pliku-bez-zadnych-odstepow-2026-12-30.xml", mimeType: "text/xml", buffer: Buffer.from("<a/>") });
+    await expect(history(screen).first()).toContainText("To nie jest e-faktura w strukturze FA(3).");
+    expect(await overflows(screen.locator("body"))).toBe(false);
+    expect(await importing(screen).evaluate((dialog) => dialog.scrollWidth > dialog.clientWidth)).toBe(false);
+    await shoot(page, "frame-380-import");
+  });
+});
+
 test("only the hub may show the screen in a frame", async ({ request }) => {
   expect((await request.get("/?embed=1")).headers()["content-security-policy"]).toBe("frame-ancestors http://127.0.0.1:3062");
 });
@@ -148,6 +222,11 @@ test.describe(() => {
     await expect(page.getByTestId("total")).toContainText("PLN");
     expect(await leftover()).toEqual([]);
     await shoot(page, "english");
+    await page.getByRole("button", { name: "Import", exact: true }).click();
+    await page.getByTestId("files").setInputFiles({ name: "a.xml", mimeType: "text/xml", buffer: Buffer.from("<a/>") });
+    await expect(page.getByRole("dialog").getByText("This is not an e-invoice in the FA(3) structure.")).toBeVisible();
+    expect(await leftover()).toEqual([]);
+    await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
     await page.getByRole("button", { name: "Polski" }).click();
     await expect(page.getByRole("heading", { name: "Asystent faktur" })).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("lang", "pl");

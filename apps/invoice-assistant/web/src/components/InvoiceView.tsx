@@ -29,6 +29,7 @@ export function InvoiceView({ id, companies, onClose }: { id: string; companies:
           <dl className="facts">
             <div><dt>{say("Firma", "Company")}</dt><dd lang="pl">{companies.find((company) => company.id === invoice.companyId)?.name}</dd></div>
             <div><dt>{say("Źródło", "Source")}</dt><dd data-testid="source">{sourceName(say)[invoice.source]}</dd></div>
+            {invoice.original && <div><dt>{say("Oryginał", "Original")}</dt><dd><a href={`/api/invoices/${invoice.id}/original`} download={invoice.original}>{invoice.original}</a></dd></div>}
             <div><dt>{say("Wystawiona", "Issued")}</dt><dd>{format.day(invoice.issuedOn)}</dd></div>
             <div><dt>{say("Sprzedaż", "Sold")}</dt><dd>{format.day(invoice.soldOn)}</dd></div>
             <div><dt>{say("Termin płatności", "Payment due")}</dt><dd>{invoice.dueOn ? format.day(invoice.dueOn) : say("nie podano", "not given")}</dd></div>
