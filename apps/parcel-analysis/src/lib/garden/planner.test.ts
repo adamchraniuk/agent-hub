@@ -12,6 +12,7 @@ import type { LayoutElement, ParcelCard, ParcelSources } from "../types";
 import { knownSpecies, showSpecies, speciesById, speciesOf } from "./catalogue";
 import { formOf, GROWN, grownPart, lookOf } from "./growth";
 import { wrongLight } from "./light";
+import { isApproximate } from "./looks/approximatePlants";
 import { pictureText } from "./picture";
 import { changeCount, insideOf, plantAt } from "./planting";
 import { plantsOf } from "./plants";
@@ -73,6 +74,7 @@ describe("plants", () => {
     expect(speciesOf("Pineapple sage")?.id).toBe("sage");
     expect(speciesOf("Róże okrywowe")?.id).toBe("rose");
     expect(speciesOf({ species: "sage", name: "Nazwa zmieniona przez administratora" })?.id).toBe("sage");
+    expect([isApproximate({ species: "rose", name: "Nazwa zmieniona" }), isApproximate("Nazwa zmieniona")]).toEqual([false, true]);
     expect(speciesOf({ species: "gone", name: "Róża okrywowa" })?.id).toBe("rose");
   });
 
