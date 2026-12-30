@@ -49,7 +49,8 @@ export class InvoicesService {
     );
   }
 
-  private async listed(on: Queries, owner: string, query: ListQuery): Promise<InvoiceSummary[]> {
+  /** As the caller's transaction sees it. */
+  async listed(on: Queries, owner: string, query: ListQuery): Promise<InvoiceSummary[]> {
     const invoices = await on.all<Kept<InvoiceSummary> & { lines: Pick<Line, "name" | "net">[] }>(
       `SELECT ${SUMMARY}, (SELECT COALESCE(json_agg(json_build_object('name', name, 'net', net) ORDER BY position), '[]') FROM invoice_lines WHERE invoice_id = invoices.id) AS lines FROM invoices ${FILTERED}`,
       filters(owner, query),

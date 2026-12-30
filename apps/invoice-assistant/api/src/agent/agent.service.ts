@@ -4,7 +4,7 @@ import { PlaceRefused } from "agent-models/places";
 import { createUIMessageStream, generateId, type InferUIMessageChunk, type UIMessage } from "ai";
 import { say } from "language";
 import { inLanguage } from "language/server";
-import type { InvoicesCard } from "../../../shared/types.ts";
+import type { InvoicesCard, Made, MadeKind, MonthReport } from "../../../shared/types.ts";
 import { places } from "../core/places.ts";
 import { polishDay } from "../core/polishDay.ts";
 import type { Settings } from "../core/settings.ts";
@@ -12,10 +12,11 @@ import { type Clock, CLOCK, MODEL, SETTINGS } from "../core/tokens.ts";
 import { FindingsService } from "../findings/findings.service.ts";
 import { InvoicesService } from "../invoices/invoices.service.ts";
 import { OfficeService } from "../office/office.service.ts";
+import { ReportsService } from "../reports/reports.service.ts";
 import { ANSWERS, type Books, unknownCompany } from "./answers.ts";
 import { liveGraph } from "./graph.ts";
 import { strangeClaim, strangeNumber } from "./guard.ts";
-import { type Question, question, readQuestion } from "./question.ts";
+import { NO_FILTERS, type Question, question, readQuestion } from "./question.ts";
 import type { ChatRequest } from "./schema.ts";
 import { Sheet } from "./sheet.ts";
 import { answerLanguage } from "./textLanguage.ts";
@@ -33,12 +34,12 @@ interface Step {
   tone?: "error" | "denied";
 }
 interface Usage { model: string; input: number; output: number }
-export type ChatMessage = UIMessage<never, { status: { text: string }; step: Step; invoices: InvoicesCard; usage: Usage }>;
+export type ChatMessage = UIMessage<never, { status: { text: string }; step: Step; invoices: InvoicesCard; monthReport: MonthReport; artifact: Omit<Made, "content">; usage: Usage }>;
 
-const EVERYTHING: Question = { wants: "findings", company: null, month: null, direction: null, by: null, category: null, partner: null, number: null, state: null };
+const EVERYTHING: Question = { ...NO_FILTERS, wants: "findings" };
 const noModel = () => say(
-  "Do rozmowy potrzebny jest model językowy, a żaden nie jest ustawiony. Ustaw MODEL w pliku .env, na przykład claude-code:haiku, i uruchom aplikację ponownie. Lista faktur, import z KSeF i z XML, uwagi i CSV działają bez niego.",
-  "A chat needs a language model, and none is set. Set MODEL in the file .env, for example claude-code:haiku, and start the app again. The list of invoices, the import from KSeF and XML, the findings and the CSV work without it.",
+  "Do rozmowy potrzebny jest model językowy, a żaden nie jest ustawiony. Ustaw MODEL w pliku .env, na przykład claude-code:haiku, i uruchom aplikację ponownie. Lista faktur, import z KSeF i z XML, uwagi, raport miesiąca i CSV działają bez niego.",
+  "A chat needs a language model, and none is set. Set MODEL in the file .env, for example claude-code:haiku, and start the app again. The list of invoices, the import from KSeF and XML, the findings, the month report and the CSV work without it.",
 );
 
 @Injectable()
@@ -50,7 +51,18 @@ export class AgentService {
     private readonly offices: OfficeService,
     private readonly invoices: InvoicesService,
     private readonly findings: FindingsService,
+    private readonly reports: ReportsService,
   ) {}
+
+  private readonly results: Record<MadeKind, (owner: string, key: string) => Promise<Made>> = {
+    monthReport: (owner, key) => this.reports.byKey(owner, key),
+  };
+
+  /** A lasting result with the content of now. The hub asks for it when a person keeps one that they made on the screen. */
+  async result(owner: string, kind: MadeKind, key: string): Promise<Pick<Made, "name" | "content">> {
+    const { name, content } = await this.results[kind](owner, key);
+    return { name, content };
+  }
 
   /** What another app needs to know to talk to this agent and to draw how it works. */
   about() {
@@ -71,6 +83,10 @@ export class AgentService {
         const step = (title: string, detail: string, path: string[], started?: number, tone?: Step["tone"]) =>
           writer.write({ type: "data-step", data: { title, detail, path, ms: started === undefined ? null : Math.round(performance.now() - started), ...(tone && { tone }) }, transient: true });
         const show = (card: Omit<InvoicesCard, "asked">, asked: Question) => writer.write({ type: "data-invoices", data: { ...card, asked } });
+        const keep = ({ content, ...artifact }: Made) => {
+          writer.write({ type: `data-${artifact.kind}`, data: content as MonthReport });
+          writer.write({ type: "data-artifact", data: artifact });
+        };
         const tell = (words: string) => {
           const id = generateId();
           writer.write({ type: "text-start", id });
@@ -116,8 +132,9 @@ export class AgentService {
           const language = answerLanguage(text);
           const sheet = new Sheet(language);
           const facts = inLanguage(language, () => answer.tell(sheet));
-          step(say("Program liczy i szuka", "The program counts and searches"), card ? `${card.title}. ${card.label}.` : say("To pytanie nie sięga do danych.", "This question does not reach the data."), ["chat", "answers", ...(card ? ["books"] : [])], started);
+          step(say("Program liczy i szuka", "The program counts and searches"), card ? `${card.title}. ${card.label}.` : answer.made ? `${answer.made.name}.` : say("To pytanie nie sięga do danych.", "This question does not reach the data."), ["chat", "answers", ...(card || answer.made ? ["books"] : [])], started);
           if (card) show(card, asked);
+          if (answer.made) keep(answer.made);
           if (answer.fixed) return tell(facts);
 
           status(say("Układam odpowiedź.", "Putting the answer into words."));
@@ -149,7 +166,7 @@ export class AgentService {
   private async books(owner: string): Promise<Books> {
     const office = await this.offices.show(owner);
     const [{ invoices }, { findings }] = await Promise.all([this.invoices.list(owner, {}), this.findings.list(owner, {})]);
-    return { office, invoices, findings, open: (id) => this.invoices.one(owner, id) };
+    return { office, invoices, findings, open: (id) => this.invoices.one(owner, id), report: (company, month) => this.reports.find(owner, company, month), today: polishDay(this.clock()) };
   }
 
   /** The model may write a name in its own way. What the Office does not have is no filter, or an unknown Company. */

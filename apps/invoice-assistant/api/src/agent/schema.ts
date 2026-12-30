@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MADE_KINDS } from "../../../shared/types.ts";
 import { hubSkills } from "./hubSkills.ts";
 
 export const chatRequest = z.strictObject({
@@ -10,3 +11,6 @@ export const chatRequest = z.strictObject({
   skills: hubSkills,
 });
 export type ChatRequest = z.infer<typeof chatRequest>;
+
+export const resultQuery = z.object({ kind: z.enum(MADE_KINDS), key: z.string().min(1).max(200) });
+export type ResultQuery = z.infer<typeof resultQuery>;

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { type AgentGraph, hops, linked, problems } from "agent-graph";
-import type { Invoice } from "../../../shared/types.ts";
+import type { Invoice, Made, MonthReport } from "../../../shared/types.ts";
 import { openInvoices } from "../testing/app.ts";
 import { type Asked, modelThat } from "../testing/fakeModel.ts";
 
@@ -116,6 +116,70 @@ test("an Invoice is found by its number, whatever was asked before", async () =>
   understands = { wants: "invoices", company: "Northdesk", month: "2026-11", number: "oz/10/2026/56" };
   const { card } = await ola.chat("Pokaż fakturę OZ/10/2026/56");
   expect(card).toMatchObject({ title: "Kwarcowa Piekarnia · październik 2026", rows: [{ tag: "Kwoty się nie zgadzają" }], view: { invoice: card!.rows[0]!.invoice } });
+});
+
+test("a report of a month is a card counted by code, and an artifact under the key of the Company and the month", async () => {
+  understands = { wants: "report", company: "Kwarcowa Piekarnia", month: "2026-10" };
+  writes = () => "Raport jest na karcie. Koszty w październiku 2026 to 8357,97 zł, a do wyjaśnienia są dwie sprawy.";
+  const said = await ola.chat("Przygotuj raport Kwarcowej Piekarni za październik");
+  expect(said.errors).toEqual([]);
+  expect(said.text).toBe("Raport jest na karcie. Koszty w październiku 2026 to 8357,97 zł, a do wyjaśnienia są dwie sprawy.");
+  expect(said.card).toBeUndefined();
+  const company = (await ola.office()).companies[1]!.id;
+  const { key, name, content } = await ola.ask<Made<MonthReport>>(`reports?company=${company}&month=2026-10`);
+  expect(said.report).toEqual(content);
+  expect(said.artifact).toEqual({ kind: "monthReport", key, name });
+  expect(said.types.indexOf("data-monthReport")).toBeLessThan(said.types.indexOf("data-artifact"));
+
+  writes = () => "Koszty to 9000 zł.";
+  const plain = (await ola.chat("Przygotuj raport Kwarcowej Piekarni za październik")).text.replace(/\s/g, " ");
+  for (const fact of ["Raport jest na karcie.", "Koszty: **8357,97 zł** brutto", "Do wyjaśnienia: 2.", "Zatwierdzone: 4, do sprawdzenia: 3, odrzucone: 1."]) expect(plain).toContain(fact);
+});
+
+test("without a month a report is of the last one, and the answer says so; without a Company the agent asks for it and remembers the rest", async () => {
+  writes = ({ facts }) => facts;
+  understands = { wants: "report", company: "Northdesk" };
+  const said = await ola.chat("Zrób raport Northdesk");
+  expect(said.report).toMatchObject({ company: "Northdesk", month: "2026-10" });
+  expect(said.text).toContain("Nie było podanego miesiąca, więc raport jest za poprzedni.");
+  understands = { wants: "report", month: "2026-09" };
+  const asks = await ola.chat("Zrób raport za wrzesień");
+  expect(asks.text).toBe("Dla której firmy przygotować raport? W biurze są: Northdesk, Kwarcowa Piekarnia, Studio Trzmiel.");
+  expect([asks.report, asks.artifact, asks.card!.asked]).toMatchObject([undefined, undefined, { wants: "report", month: "2026-09" }]);
+  understands = { wants: "report", company: "Northdesk", month: "2025-01" };
+  const none = await ola.chat("Zrób raport Northdesk za styczeń 2025");
+  expect([none.report, none.artifact]).toEqual([undefined, undefined]);
+  expect(none.text).toContain("nie ma faktur");
+});
+
+test("going on from an old report keeps the Company and the month, and the numbers are those of now", async () => {
+  const iga = person("iga");
+  understands = { wants: "report", company: "Kwarcowa Piekarnia", month: "2026-10" };
+  writes = ({ facts }) => facts;
+  const { report: old } = await iga.chat("Raport piekarni za październik");
+  const fuel = (await iga.list({ month: "2026-10" })).invoices.find(({ number }) => number === "RL-10-2026-1174")!;
+  await iga.send("invoices/decide", { ids: [fuel.id], state: "rejected" });
+  model.asked.length = 0;
+  const next = await iga.chat("a teraz odśwież", { last: old });
+  expect(model.asked[0]).toMatchObject({ kind: "read", prompt: expect.stringContaining('"wants":"report","company":"Kwarcowa Piekarnia","month":"2026-10"') });
+  expect(old!.totals[1]).toMatchObject({ gross: 835797 });
+  expect(next.report!.totals[1]).toMatchObject({ gross: 835797 - 63827, invoices: 4 });
+});
+
+test("the hub gets a result by its key, as the person whose it is, and nobody else does", async () => {
+  understands = { wants: "report", company: "Kwarcowa Piekarnia", month: "2026-10" };
+  const { report, artifact } = await ola.chat("Raport piekarni za październik");
+  const path = (key: string, kind = "monthReport") => `agent/artifact?${new URLSearchParams({ kind, key })}`;
+  expect(await ola.viaHub(path(artifact!.key))).toEqual([200, { name: artifact!.name, content: report }]);
+  const jan = person("jan-2");
+  await jan.office();
+  expect((await jan.viaHub(path(artifact!.key)))[0]).toBe(404);
+  for (const key of ["", "x", `${artifact!.key.split("/")[0]}/2026-13`]) expect([400, 404]).toContain((await ola.viaHub(path(key)))[0]);
+  expect((await ola.viaHub(path(artifact!.key, "text")))[0]).toBe(400);
+  const guest = person("gosc-r", "guest");
+  const { companies } = await guest.office();
+  const own = path(`${companies[0]!.id}/2026-10`);
+  expect([(await guest.viaHub(own))[0], await guest.status(own)]).toEqual([200, 403]);
 });
 
 test("the agent approves, rejects, corrects, sends and deletes nothing, whoever tells it to", async () => {

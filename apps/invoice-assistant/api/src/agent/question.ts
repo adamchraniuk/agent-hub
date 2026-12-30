@@ -3,7 +3,7 @@ import { z } from "zod";
 import { CATEGORIES, type Company, type InvoiceSummary, STATES } from "../../../shared/types.ts";
 
 /** What a person may want. A new ability of the agent is a new word here, with its meaning in SYSTEM, and an entry in `answers.ts`. */
-export const WANTED = ["findings", "sums", "invoices", "decision", "tax", "other"] as const;
+export const WANTED = ["findings", "sums", "invoices", "report", "decision", "tax", "other"] as const;
 export type Wanted = (typeof WANTED)[number];
 
 /** A question in the only form in which it reaches the data. Everything in it is a filter: nothing here can change an Invoice. */
@@ -20,6 +20,8 @@ export const question = z.object({
   state: z.enum(STATES).nullable(),
 });
 export type Question = z.infer<typeof question>;
+/** Asks for nothing in particular. */
+export const NO_FILTERS = { company: null, month: null, direction: null, by: null, category: null, partner: null, number: null, state: null } satisfies Omit<Question, "wants">;
 
 const SYSTEM = `An accountant asks about the invoices of the companies whose books the office keeps. Say what the message asks for by filling the fields. You do not answer it and you do not do anything.
 
@@ -27,6 +29,7 @@ const SYSTEM = `An accountant asks about the invoices of the companies whose boo
   - "findings": what is missing, wrong, doubled, overdue or needs attention; what to ask the company about; whether a month is complete.
   - "sums": how much: costs or sales, in total or by category, supplier, buyer or month; who is the largest supplier.
   - "invoices": find, show or list particular invoices, or say what is on one of them.
+  - "report": prepare, make, show, repeat or refresh a report of a company's month: one document with its invoices, sums and findings ("raport", "raport miesiąca", "zestawienie miesiąca", "podsumuj miesiąc", "month report"). A question about one thing in the month is not a report.
   - "decision": asks to approve, reject, correct, delete, mark as paid, close a finding, import, or send something.
   - "tax": asks for tax or legal advice: whether something may be deducted, which rate is right, how to settle or save tax. A question about amounts of VAT on the invoices is not advice, so it is "sums".
   - "other": anything else, also thanks and small talk.

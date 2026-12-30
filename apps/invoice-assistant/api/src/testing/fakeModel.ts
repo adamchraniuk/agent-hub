@@ -34,7 +34,7 @@ export const fakeModel: ModelCall = modelThat({
     const last = /last month|(?:zeszł|poprzedni|ubiegł)\S+ miesi/.test(text);
     const months = between(prompt, "months").split(", ");
     return {
-      wants: /podat\S+ dochod|odlicz|deduct/.test(text) ? "tax" : /^(?:zatwierdź|odrzuć|usuń|wyślij|approve|reject|delete|send)/.test(text) ? "decision" : /ile|koszt|wyda|sprzeda|how much|cost|sales/.test(text) ? "sums" : /pogod|weather/.test(text) ? "other" : "findings",
+      wants: /podat\S+ dochod|odlicz|deduct/.test(text) ? "tax" : /^(?:zatwierdź|odrzuć|usuń|wyślij|approve|reject|delete|send)/.test(text) ? "decision" : /raport|report/.test(text) ? "report" : /ile|koszt|wyda|sprzeda|how much|cost|sales/.test(text) ? "sums" : /pogod|weather/.test(text) ? "other" : "findings",
       company: (/piekarn|bakery/.test(text) ? "Kwarcowa Piekarnia" : /northdesk/.test(text) ? "Northdesk" : /studi|trzmiel/.test(text) ? "Studio Trzmiel" : before.company) ?? null,
       month: (last ? months[1] : month ? months.find((one) => Number(one.slice(5)) === month) : before.month) ?? null,
       direction: /sprzeda|sales/.test(text) ? "sales" : null,

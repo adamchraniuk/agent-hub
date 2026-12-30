@@ -24,7 +24,7 @@ function finding(at: Pick<Checked, "companyId" | "partner">, month: string, foun
 }
 
 const monthOf = (day: string) => day.slice(0, 7);
-function shifted(month: string, by: number): string {
+export function shifted(month: string, by: number): string {
   const [year, number] = month.split("-").map(Number) as [number, number];
   return new Date(Date.UTC(year, number - 1 + by)).toISOString().slice(0, 7);
 }

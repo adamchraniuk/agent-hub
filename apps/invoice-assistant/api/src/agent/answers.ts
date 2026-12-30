@@ -1,7 +1,9 @@
-import { localeOf, say, spoken } from "language";
+import { inSpoken, localeOf, say, spoken } from "language";
 import { formatsIn } from "../../../shared/formats.ts";
-import { type Company, type Direction, type Finding, FINDING_KINDS, type Invoice, type InvoicesCard, type InvoiceSummary, type Office, type Sums, type View } from "../../../shared/types.ts";
+import { type Company, type Direction, type Finding, FINDING_KINDS, type Invoice, type InvoicesCard, type InvoiceSummary, type Made, type MonthReport, type Office, type Sums, type View } from "../../../shared/types.ts";
 import { categoryName, directionName, findingName, numberName, outOfScopeName, sourceName, stateName, unsureName } from "../../../shared/words.ts";
+import { shifted } from "../findings/find.ts";
+import { findingRow } from "../findings/findingRow.ts";
 import { isCounted, sumsOf } from "../invoices/sums.ts";
 import type { Question, Wanted } from "./question.ts";
 import type { Sheet } from "./sheet.ts";
@@ -12,6 +14,10 @@ export interface Books {
   invoices: InvoiceSummary[];
   findings: Finding[];
   open: (id: string) => Promise<Invoice>;
+  /** Null when the month has nothing to report. */
+  report: (companyId: string, month: string) => Promise<Made<MonthReport> | null>;
+  /** YYYY-MM-DD */
+  today: string;
 }
 
 export type Card = Omit<InvoicesCard, "asked">;
@@ -20,6 +26,8 @@ export interface Answer {
   tell: (sheet: Sheet) => string;
   /** Called in the language of the screen. */
   card?: () => Card;
+  /** A lasting result. It is the card of the answer, and an Artifact in the hub. */
+  made?: Made;
   /** The words of the code are the answer, and no model writes another one. */
   fixed?: true;
 }
@@ -41,6 +49,7 @@ const titleOf = ({ company, month }: Scope) => [company?.name ?? say("Wszystkie 
 const viewOf = ({ company, month }: Scope): View => ({ ...(company && { company: company.id }), ...(month && { month }) });
 const told = (sheet: Sheet, { company, month }: Scope) => `${company ? sheet.name(company.name) : say("Wszystkie firmy", "All companies")}, ${month ? sheet.month(month) : say("wszystkie miesiące", "all months")}`;
 const nameOf = (books: Books, id: string) => books.office.companies.find((one) => one.id === id)?.name ?? "";
+const heading = (direction: Direction) => (direction === "sales" ? say("Sprzedaż", "Sales") : say("Koszty", "Costs"));
 const others = (left: number) => (left > 0 ? say(`Pozostałe: ${left}. Wszystkie są w panelu.`, `Others: ${left}. All of them are in the panel.`) : "");
 
 function findingLine(sheet: Sheet, one: Finding): string {
@@ -61,19 +70,6 @@ function findingLine(sheet: Sheet, one: Finding): string {
     }
     case "unpaid":
       return `${from},${at}: ${say("nie jest oznaczona jako zapłacona, termin minął", "is not marked as paid, it was due on")} ${sheet.day(one.dueOn)}, ${say("do zapłaty", "to pay")} ${sheet.money(one.gross)}.`;
-  }
-}
-
-function findingRow(one: Finding): Card["rows"][number] {
-  const { day, money, month } = formats();
-  const number = "number" in one ? numberName(say, one) : "";
-  const row = { title: one.partner, tag: findingName(say)[one.kind], invoice: one.invoices[0] };
-  switch (one.kind) {
-    case "duplicate": return { ...row, detail: `${number} · ${one.copies.map(({ source }) => sourceName(say)[source]).join(", ")}`, amount: money(one.copies[0]!.gross, one.copies[0]!.currency) };
-    case "sums": return { ...row, detail: `${number} · ${say("powinno być", "should be")} ${money(one.parts[0]!.counted)}`, amount: money(one.parts[0]!.stated) };
-    case "tax_id": return { ...row, detail: `${number} · ${say("NIP", "Tax no.")} ${one.taxId}`, amount: "" };
-    case "missing": return { ...row, detail: `${month(one.month)} · ${say("ostatnia", "the last one")}: ${numberName(say, one.earlier[0]!)}`, amount: money(one.earlier[0]!.gross, one.earlier[0]!.currency), invoice: one.earlier[0]!.invoiceId };
-    case "unpaid": return { ...row, detail: `${number} · ${say("termin", "due")} ${day(one.dueOn)}`, amount: money(one.gross) };
   }
 }
 
@@ -121,7 +117,6 @@ const sums: Answering = (question, books) => {
   const shown = groups.slice(0, MAX_ROWS);
   const about = [category && categoryName(say)[category].toLowerCase(), partner].filter(Boolean).join(", ");
   const groupName = (key: string, month: (iso: string) => string, name: (text: string) => string) => (by === "category" ? categoryName(say)[key as InvoiceSummary["category"] & string] : by === "month" ? month(key) : name(key));
-  const heading = (direction: Direction) => (direction === "sales" ? say("Sprzedaż", "Sales") : say("Koszty", "Costs"));
   return {
     tell: (sheet) => {
       const of = [category && categoryName(say)[category], partner && sheet.name(partner)].filter(Boolean).join(", ");
@@ -185,6 +180,33 @@ const invoices: Answering = async (question, books) => {
   };
 };
 
+const report: Answering = async (question, books) => {
+  const company = companyOf(question, books);
+  // The card brings the question back, so that the next message may be only the name of a Company.
+  if (!company) return { fixed: true, tell: () => `${say("Dla której firmy przygotować raport? W biurze są", "For which company should I prepare the report? In the office are")}: ${books.office.companies.map(({ name }) => name).join(", ")}.`, card: (await findings(question, books)).card };
+  const scope = { company, month: question.month ?? shifted(books.today.slice(0, 7), -1) };
+  const made = await books.report(company.id, scope.month);
+  if (!made) return { fixed: true, tell: (sheet) => `${told(sheet, scope)}. ${say("Ta firma nie ma faktur z tego miesiąca, więc nie ma też raportu.", "This company has no invoices of this month, so there is no report either.")}`, card: (await findings({ ...question, month: scope.month }, books)).card };
+  const { totals, categories, unread, uncounted } = made.content;
+  const inScope = isIn(scope);
+  const open = books.findings.filter((one) => !one.closed && inScope(one, one.month));
+  const inState = (state: Invoice["state"]) => books.invoices.filter((one) => inScope(one, one.issuedOn.slice(0, 7)) && one.state === state).length;
+  return {
+    made,
+    tell: (sheet) => [
+      `${told(sheet, scope)}. ${say("Raport jest na karcie.", "The report is on the card.")}`,
+      !question.month && say("Nie było podanego miesiąca, więc raport jest za poprzedni.", "No month was given, so the report is of the last one."),
+      ...totals.map(({ direction, net, vat, gross, invoices }) => `${heading(direction)}: **${sheet.money(gross)}** ${say("brutto", "gross")}, ${sheet.money(net)} ${say("netto", "net")}, VAT ${sheet.money(vat)}. ${say("Liczba faktur", "Invoices")}: ${sheet.count(invoices)}.`),
+      categories.length > 0 && `${say("Największa kategoria kosztów", "The largest category of costs")}: ${inSpoken(categories[0]!.name)}, ${sheet.money(categories[0]!.gross)} ${say("brutto", "gross")}.`,
+      `${say("Zatwierdzone", "Approved")}: ${sheet.count(inState("approved"))}, ${say("do sprawdzenia", "to check")}: ${sheet.count(inState("to_check"))}, ${say("odrzucone", "rejected")}: ${sheet.count(inState("rejected"))}.`,
+      `${say("Do wyjaśnienia", "To look into")}: ${sheet.count(open.length)}.`,
+      ...open.slice(0, MAX_ROWS).map((one) => `- **${findingName(say)[one.kind]}**: ${findingLine(sheet, one)}`),
+      unread > 0 && `${say("Faktury z nieodczytanymi wartościami, przez które sumy mogą być za małe", "Invoices with values that were not read, so the sums may be too low")}: ${sheet.count(unread)}.`,
+      uncounted > 0 && `${say("Bez odrzuconych i poza zakresem, których jest", "Without the rejected ones and those out of scope, which are")}: ${sheet.count(uncounted)}.`,
+    ].filter(Boolean).join("\n"),
+  };
+};
+
 const decision: Answering = async (question, books) => ({
   fixed: true,
   tell: () => say(
@@ -194,11 +216,11 @@ const decision: Answering = async (question, books) => ({
   card: (await invoices({ ...question, state: question.number ? null : "to_check" }, books)).card,
 });
 
-/** An answer for each thing that a person may want. A new ability, such as a report or a message, is a new entry. */
+/** An answer for each thing that a person may want. A new ability, such as a message, is a new entry. */
 export const ANSWERS: Record<Wanted, Answering> = {
-  findings, sums, invoices, decision,
+  findings, sums, invoices, report, decision,
   tax: () => ({ fixed: true, tell: () => say("Nie doradzam w sprawach podatków. Taką decyzję podejmuje księgowy albo doradca podatkowy. Mogę za to pokazać kwoty, brakujące faktury i to, co wymaga wyjaśnienia.", "I give no tax advice. An accountant or a tax adviser decides about that. What I can show are the amounts, the missing invoices and what has to be looked into.") }),
-  other: () => ({ fixed: true, tell: () => say("Odpowiadam na pytania o faktury firm z Twojego biura: czego brakuje, co wymaga wyjaśnienia, jakie są koszty i sprzedaż według kategorii, dostawcy albo miesiąca. Napisz na przykład: „Czego brakuje w Kwarcowej Piekarni w zeszłym miesiącu?”", "I answer questions about the invoices of the companies in your office: what is missing, what has to be looked into, and the costs and sales by category, supplier or month. For example: “What is missing for Kwarcowa Piekarnia last month?”") }),
+  other: () => ({ fixed: true, tell: () => say("Odpowiadam na pytania o faktury firm z Twojego biura: czego brakuje, co wymaga wyjaśnienia, jakie są koszty i sprzedaż według kategorii, dostawcy albo miesiąca. Przygotuję też raport miesiąca. Napisz na przykład: „Czego brakuje w Kwarcowej Piekarni w zeszłym miesiącu?”", "I answer questions about the invoices of the companies in your office: what is missing, what has to be looked into, and the costs and sales by category, supplier or month. I also prepare a report of a month. For example: “What is missing for Kwarcowa Piekarnia last month?”") }),
 };
 
 export const unknownCompany = ({ office }: Books): Answer => ({

@@ -236,3 +236,52 @@ export interface InvoicesCard {
   /** The question as the agent understood it. It comes back with the next message, because the agent remembers no conversation. */
   asked: unknown;
 }
+
+/** The same as in `language`, which this folder cannot reach. */
+type Both<T = string> = Record<"pl" | "en", T>;
+
+/** One line about a Finding, with ready texts. */
+export interface FindingText {
+  tag: string;
+  detail: string;
+  amount: string;
+}
+
+/**
+ * One Company in one month. The hub keeps it, so it holds everything that is needed to draw it later. Nothing in it depends on
+ * the language of the person or on the moment, or the same month would look like a new version.
+ */
+export interface MonthReport {
+  company: string;
+  /** YYYY-MM */
+  month: string;
+  /** Sales, then costs, without the rejected Invoices and those out of scope. */
+  totals: ({ direction: Direction; invoices: number } & Sums)[];
+  /** Of costs, from the largest. */
+  categories: ({ name: Both; invoices: number } & Sums)[];
+  /** From the lines. When they do not give the sums that stand on the Invoices, one more row has the difference. */
+  rates: ({ direction: Direction; name: Both } & Sums)[];
+  /** The open ones. */
+  findings: { partner: string; said: Both<FindingText>; invoice?: string }[];
+  /** All of the month, from the newest. A value that the model did not read is null or empty. */
+  invoices: { id: string; number: string; partner: string; direction: Direction; issuedOn: string | null; gross: number | null; currency: string; counted: boolean; about: Both }[];
+  /** How many of the counted Invoices have values that were not read. */
+  unread: number;
+  /** How many Invoices are in no sum. */
+  uncounted: number;
+  view: View;
+  /** Comes back with the next message, as in InvoicesCard. */
+  asked: unknown;
+}
+
+/** The cards that the hub keeps as Artifacts. */
+export const MADE_KINDS = ["monthReport"] as const;
+export type MadeKind = (typeof MADE_KINDS)[number];
+/** A lasting result. The same key always leads to the same one, with the content of now. */
+export interface Made<Content = unknown> {
+  kind: MadeKind;
+  key: string;
+  /** In the language of the person. */
+  name: string;
+  content: Content;
+}
