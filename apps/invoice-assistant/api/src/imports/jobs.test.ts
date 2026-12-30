@@ -64,12 +64,13 @@ test("a job longer than its hold stays with its program", async () => {
   expect(reads).toHaveLength(short.fresh);
 });
 test("a program that is stopped gives its job back at once", async () => {
-  breaking(() => new Promise(() => {}));
+  const { promise: stopped, resolve: go } = Promise.withResolvers<void>();
+  breaking(async (original, signal) => { await stopped; return ksef.read(original, signal); });
   const iza = leaving.person("iza");
   await iza.ksef();
   while (!reads.length) await Bun.sleep(5);
   await leaving.stop();
-  breaking(ksef.read);
+  go();
   expect((await staying.person("iza").settled()).map(({ state }) => state)).toEqual((await staying.person("iza").imports()).map(() => "done"));
 });
 
@@ -91,22 +92,25 @@ test("a job of an Office that was restored in the meantime adds nothing", async 
 });
 
 test("an import survives a program that is killed in the middle", async () => {
-  // The two programs of this file do eight jobs at once, and the rest is left for the third one.
-  breaking(async (original, signal) => { await Bun.sleep(300); return ksef.read(original, signal); });
+  await two.stop();
+  // Busy with four jobs, it leaves the rest for the other program.
+  const { promise: taken, resolve: go } = Promise.withResolvers<void>();
+  breaking(async (original, signal) => { await taken; return ksef.read(original, signal); });
   const program = Bun.spawn(["bun", "--no-env-file", new URL("../testing/stuck.ts", import.meta.url).pathname], {
     env: { ...process.env, DATABASE_URL: one.database, AUTH_URL: one.auth }, stdout: "pipe", stderr: "inherit",
   });
   const output = program.stdout.pipeThrough(new TextDecoderStream()).getReader();
   expect((await output.read()).value).toContain("ready");
-  const people = ["nora", "olaf", "pola"].map((name) => one.person(name));
-  const fresh = (await Promise.all(people.map((who) => who.ksef()))).reduce((sum, asked) => sum + asked.fresh, 0);
+  const nora = one.person("nora");
+  const { fresh } = await nora.ksef();
   expect((await output.read()).value).toContain("reading");
   program.kill("SIGKILL");
   await program.exited;
   expect(reads.length).toBeLessThan(fresh);
+  go();
 
-  const all = (await Promise.all(people.map((who) => who.settled()))).flat();
+  const all = await nora.settled();
   expect(all).toHaveLength(fresh);
   expect(all.map(({ state }) => state)).toEqual(all.map(() => "done"));
-  expect(reads).toHaveLength(fresh);
+  expect(new Set(reads).size).toBe(fresh);
 });

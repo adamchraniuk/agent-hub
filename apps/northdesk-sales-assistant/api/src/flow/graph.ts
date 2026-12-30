@@ -238,7 +238,7 @@ const FIXED_NODES: GraphNode[] = [
     x: COLUMN[1],
     y: 780,
     what:
-      "Staff routes: list and decide order requests, list stock, request and resolve recounts. Requests and recounts are stored in Postgres.",
+      "Staff routes: list and decide order requests, give the sales Invoices of the accepted ones, list stock, request and resolve recounts. Requests and recounts are stored in Postgres.",
     code: ["api/src/backoffice/backoffice.controller.ts", "api/src/backoffice/backoffice.service.ts"],
   },
   {

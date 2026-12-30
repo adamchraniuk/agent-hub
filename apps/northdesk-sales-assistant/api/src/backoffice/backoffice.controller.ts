@@ -3,7 +3,7 @@ import { Access } from "auth-client/nest";
 import { BackofficeService } from "./backoffice.service.ts";
 import { type CountBody, countBody, type DecisionBody, decisionBody, type PageOnly, pageOnly, type StockRequestBody, stockRequestBody } from "./schema.ts";
 
-/** Staff routes: stock, recount requests and order requests. */
+/** Staff routes: stock, recount requests, order requests and the sales Invoices made of them. */
 @Access("admin")
 @Controller()
 export class BackofficeController {
@@ -39,6 +39,11 @@ export class BackofficeController {
   @Get("order-requests/decided")
   decidedOrderRequests(@Query({ schema: pageOnly }) query: PageOnly) {
     return this.backoffice.decidedOrderRequests(query);
+  }
+
+  @Get("sales-invoices")
+  salesInvoices(@Query({ schema: pageOnly }) query: PageOnly) {
+    return this.backoffice.salesInvoices(query);
   }
 
   @Post("order-requests/:id/decide")

@@ -118,6 +118,8 @@ export interface OrderRequestBook {
   open(customerId?: string): OrderRequest[];
   /** Decided and withdrawn ones, the latest decision first. */
   decidedPage(query: PageQuery): Page<OrderRequest>;
+  /** Accepted ones that need an Invoice and not a receipt, the latest decision first. */
+  invoicedPage(query: PageQuery): Page<OrderRequest>;
   /** The latest request first. */
   pageOfCustomer(customerId: string, query: PageQuery): Page<OrderRequest>;
   get(id: string): OrderRequest | undefined;

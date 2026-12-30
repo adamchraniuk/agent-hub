@@ -35,11 +35,11 @@ test("a bare quantity belongs to the product just named, in the same message or 
 
 test("suggestions come from what the tools find and are marked as suggested", async () => {
   const suggestion = await suggestExpectations([
-    { text: "Greenfield Architects, NIP 0068524070. Potrzebuję 3 niszczarki i tonera czarnego, 2 szt." },
+    { text: "Greenfield Architects, NIP 0068524077. Potrzebuję 3 niszczarki i tonera czarnego, 2 szt." },
     { text: "Macie kawę? 3 opakowania" },
   ]);
   expect(suggestion.tools).toEqual([
-    { id: "s1", kind: "identify", identifiers: { taxId: "0068524070" }, status: "identified", customerId: "CUS-0007", suggested: true, turn: 0 },
+    { id: "s1", kind: "identify", identifiers: { taxId: "0068524077" }, status: "identified", customerId: "CUS-0007", suggested: true, turn: 0 },
     {
       id: "s2",
       kind: "availability",

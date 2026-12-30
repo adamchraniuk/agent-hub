@@ -116,6 +116,7 @@ When a tool refuses, it throws a `ToolRefusal` (`api/src/backoffice/refusal.ts`)
 | `GET /api/order-requests` | the open order requests, all of them, oldest first |
 | `GET /api/order-requests/decided?after=` | the decided and withdrawn ones, the latest decision first, as a [page](#lists-in-pages) |
 | `POST /api/order-requests/:id/decide` | body `{ decision: "accepted" \| "rejected", version }`, where `version` is that of the request staff looked at (0 when it has none; every change raises it); `404 { error }` for an unknown id, `409 { error }` when already decided or when the customer changed it since. The panel then loads the request again |
+| `GET /api/sales-invoices?after=` | the sales Invoices of accepted requests, the latest decision first, as a [page](#lists-in-pages); the [invoice assistant](../../invoice-assistant) reads them for an admin. A request with a receipt and an account without a tax id give none, so a page may have fewer than 50. An Invoice is made of the request and its account each time and is not stored: the number is `ND/<year>/<month>/<the letters of the request's id>`, the day is that of the decision in Poland, and it is payable in 14 days. The tax id is the one the customer typed, right or wrong |
 | `GET /api/customers?q=` | accounts as `{ id, company, city }`, by company name, at most 100; `q` keeps those whose name or city holds every word, without Polish letters too |
 | `GET /api/customers/:id?after=` | the whole account with its orders and its chat requests, both newest first; 50 requests at once, and `nextRequests` is the `after` of the older ones; `404 { error }` for an unknown id. It holds the contact e-mail, which proves an account in the chat, so it is for staff only |
 | `GET /api/stock` | every product with its stock (staff view, with counts and reservations) |
@@ -394,7 +395,7 @@ The API is a NestJS application that runs on Bun. `api/src/main.ts` starts it, `
 | Module | Routes | What it owns |
 |---|---|---|
 | `core/` | `/api/config`, `/api/me` | environment, clock, the queue for the model, the database (`DATABASE`), chat model, the login (`AUTH`) and its guard, reading and validation of bodies, lists in pages, the `{ error }` answer |
-| `backoffice/` | `/api/stock`, `/api/stock-requests`, `/api/order-requests` | the back-office stores (`BACKOFFICE`) |
+| `backoffice/` | `/api/stock`, `/api/stock-requests`, `/api/order-requests`, `/api/sales-invoices` | the back-office stores (`BACKOFFICE`) |
 | `customers/` | `/api/customers` | nothing; it reads the back-office stores |
 | `chat/` | `/api/chat` | the streamed answer, chat limits, the log and saving to Quality (`CHAT_OBSERVER`) |
 | `quality/` | `/api/quality` | the Quality store (`QUALITY_STORE`) and the judges (`RULE_JUDGES`) |

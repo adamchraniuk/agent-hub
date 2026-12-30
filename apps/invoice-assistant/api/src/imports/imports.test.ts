@@ -195,12 +195,12 @@ test("the original of an Invoice is kept as it came, for its owner", async () =>
   expect(await piotr.status(`invoices/${fromDemo.id}/original`)).toBe(404);
 });
 
-test("imports need a session, and Northdesk cannot be imported from yet", async () => {
-  for (const [method, path] of [["GET", "imports"], ["POST", "imports/ksef"], ["POST", "imports/file?name=a"], ["POST", "imports/x/retry"], ["DELETE", "imports/x"]] as const) {
+test("imports need a session and a known Source", async () => {
+  for (const [method, path] of [["GET", "imports"], ["POST", "imports/ksef"], ["POST", "imports/northdesk"], ["POST", "imports/file?name=a"], ["POST", "imports/x/retry"], ["DELETE", "imports/x"]] as const) {
     expect([path, (await request(path, {}, method)).status]).toEqual([path, 401]);
   }
   expect(await person("gosia", "guest").status("imports/ksef", "POST")).toBe(201);
-  expect([await person("ola").status("imports/northdesk", "POST"), await person("ola").status("imports/post", "POST")]).toEqual([404, 400]);
+  expect(await person("ola").status("imports/post", "POST")).toBe(400);
 });
 
 test("an Office has a limit of imports, and restoring the data clears them", async () => {

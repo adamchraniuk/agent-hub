@@ -5,6 +5,8 @@ import { ask } from "./api";
 import type { useImports } from "./useImports";
 import { importStateName, sourceName } from "./words";
 
+type Fetched = "ksef" | "northdesk";
+
 /** Sent at the same time. */
 const AT_ONCE = 4;
 
@@ -13,11 +15,11 @@ interface Props extends ReturnType<typeof useImports> {
   onOpen: (invoice: string) => void;
 }
 
-export function ImportDialog({ imports, working, error, again, companies, onOpen }: Props) {
+export function ImportDialog({ imports, sources, working, error, again, companies, onOpen }: Props) {
   const say = useSay();
   const dialog = useRef<HTMLDialogElement>(null);
   const chooser = useRef<HTMLInputElement>(null);
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState<Fetched>();
   const [sending, setSending] = useState(0);
   const [over, setOver] = useState(false);
   const [said, setSaid] = useState("");
@@ -27,16 +29,20 @@ export function ImportDialog({ imports, working, error, again, companies, onOpen
   const start = () => { setSaid(""); setProblems([]); };
   const refused = (text: string) => setProblems((before) => [...before, text]);
 
-  async function fromKsef() {
+  async function fetchFrom(source: Fetched) {
     start();
-    setAsking(true);
+    setAsking(source);
     try {
-      const { imports, fresh } = await ask<Imported>("imports/ksef", { method: "POST" });
-      setSaid(fresh ? `${say("Nowe faktury z KSeF (symulacja)", "New invoices from KSeF (simulated)")}: ${fresh}.` : imports.some(({ state }) => state !== "done") ? say("Nieudane importy z KSeF ruszyły ponownie.", "The failed imports from KSeF started again.") : say("W KSeF (symulacja) nie ma nic nowego.", "There is nothing new in KSeF (simulated)."));
+      const { imports, fresh } = await ask<Imported>(`imports/${source}`, { method: "POST" });
+      const { added, nothing } = {
+        ksef: { added: say("Nowe faktury z KSeF (symulacja)", "New invoices from KSeF (simulated)"), nothing: say("W KSeF (symulacja) nie ma nic nowego.", "There is nothing new in KSeF (simulated).") },
+        northdesk: { added: say("Nowe faktury z Northdesk", "New invoices from Northdesk"), nothing: say("W Northdesk nie ma nowych przyjętych zamówień.", "There are no newly accepted orders in Northdesk.") },
+      }[source];
+      setSaid(fresh ? `${added}: ${fresh}.` : imports.some(({ state }) => state !== "done") ? say("Nieudane importy ruszyły ponownie.", "The failed imports started again.") : nothing);
     } catch (failure) {
       refused((failure as Error).message);
     } finally {
-      setAsking(false);
+      setAsking(undefined);
       again();
     }
   }
@@ -87,10 +93,17 @@ export function ImportDialog({ imports, working, error, again, companies, onOpen
           <button type="button" onClick={() => dialog.current?.close()}>{say("Zamknij", "Close")}</button>
         </div>
         <div className="ways">
+          {sources.includes("northdesk") && (
+            <section aria-labelledby="import-northdesk">
+              <h3 id="import-northdesk">Northdesk</h3>
+              <p>{say("Faktury sprzedaży z przyjętych zamówień, najwyżej 50 ostatnich. Paragonów tu nie ma. Widzi je tylko administrator.", "Sales invoices of accepted orders, at most the last 50. Receipts are left out. Only an admin sees them.")}</p>
+              <button type="button" className="primary" disabled={!!asking} onClick={() => fetchFrom("northdesk")}>{asking === "northdesk" ? say("Pobieram…", "Fetching…") : say("Pobierz z Northdesk", "Fetch from Northdesk")}</button>
+            </section>
+          )}
           <section aria-labelledby="import-ksef">
             <h3 id="import-ksef">{say("KSeF (symulacja)", "KSeF (simulated)")}</h3>
             <p>{say("Aplikacja nie łączy się z prawdziwym KSeF. Dostaniesz przygotowane, zmyślone e-faktury FA(3).", "The app does not connect to the real KSeF. You get prepared, made-up FA(3) e-invoices.")}</p>
-            <button type="button" className="primary" disabled={asking} onClick={fromKsef}>{asking ? say("Pobieram…", "Fetching…") : say("Pobierz z symulacji KSeF", "Fetch from the simulated KSeF")}</button>
+            <button type="button" className="primary" disabled={!!asking} onClick={() => fetchFrom("ksef")}>{asking === "ksef" ? say("Pobieram…", "Fetching…") : say("Pobierz z symulacji KSeF", "Fetch from the simulated KSeF")}</button>
           </section>
           <section aria-labelledby="import-files" className={over ? "drop over" : "drop"} onDragOver={(event) => { event.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={drop}>
             <h3 id="import-files">{say("Pliki XML", "XML files")}</h3>

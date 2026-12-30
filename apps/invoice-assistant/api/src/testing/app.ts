@@ -20,12 +20,14 @@ interface Options {
   database?: string;
   sources?: Partial<Sources>;
   times?: Partial<Times>;
+  /** Starts something that stands at Northdesk's address and uses the same login service. */
+  northdesk?: (login: string) => Promise<string>;
 }
 
 /** The whole API over HTTP, with an empty database and a login service of its own. Call it at the top of a test file, not in a test. */
-export async function openInvoices({ today = "2026-11-20", database, sources, times }: Options = {}) {
+export async function openInvoices({ today = "2026-11-20", database, sources, times, northdesk }: Options = {}) {
   const login = await startTestAuth();
-  const settings: Settings = { api: new URL("http://127.0.0.1:0"), screen: new URL(SCREEN), auth: login.url, database: database ?? (await testDatabase()) };
+  const settings: Settings = { api: new URL("http://127.0.0.1:0"), screen: new URL(SCREEN), northdesk: new URL((await northdesk?.(login.url)) ?? "http://127.0.0.1:1"), auth: login.url, database: database ?? (await testDatabase()) };
   let now = new Date(`${today}T12:00:00Z`);
   const building = Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(SETTINGS).useValue(settings)
@@ -67,6 +69,7 @@ export async function openInvoices({ today = "2026-11-20", database, sources, ti
       imports,
       settled,
       ksef: () => ask<Imported>("imports/ksef", "POST"),
+      northdesk: () => ask<Imported>("imports/northdesk", "POST"),
       add: (name: string, content: string | Uint8Array<ArrayBuffer>) => ask<Imported>(`imports/file?name=${encodeURIComponent(name)}`, "POST", content),
       session,
       ask,

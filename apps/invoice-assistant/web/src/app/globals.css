@@ -130,6 +130,7 @@ dialog.import { width: 46rem; max-width: calc(100vw - 2rem); max-height: calc(10
 .ways section { display: flex; flex-direction: column; align-items: start; padding: .8rem .9rem; border: 1px solid var(--line); border-radius: 10px; }
 .ways p { flex: 1; margin: .3rem 0 .7rem; font-size: .88rem; color: var(--muted); }
 .ways .drop { border-style: dashed; }
+.ways .drop:nth-child(3) { grid-column: 1 / -1; }
 .ways .over { border-color: var(--accent); background: var(--soft); }
 .import .said { margin: .8rem 0; font-size: .88rem; color: var(--accent); }
 .import .said:empty { margin: .4rem 0; }

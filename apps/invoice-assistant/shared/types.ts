@@ -165,6 +165,11 @@ export interface ImportList {
   imports: Import[];
 }
 
+export interface Imports extends ImportList {
+  /** Those from which this person may import. */
+  sources: Source[];
+}
+
 export interface Imported extends ImportList {
   /** How many of them were not known before. */
   fresh: number;

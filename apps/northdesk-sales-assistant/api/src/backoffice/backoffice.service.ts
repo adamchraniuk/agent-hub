@@ -1,15 +1,17 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { say } from "language";
+import type { Page, SalesInvoice } from "../../../shared/types.ts";
 import type { AgentDeps } from "../agent/tools.ts";
 import { CLOCK, type Clock } from "../core/tokens.ts";
 import { PAGE_SIZE } from "../core/page.ts";
+import { salesInvoice } from "./salesInvoices.ts";
 import type { DecisionBody, PageOnly, StockRequestBody } from "./schema.ts";
 import { BACKOFFICE } from "./tokens.ts";
 
 @Injectable()
 export class BackofficeService {
   constructor(
-    @Inject(BACKOFFICE) private readonly stores: Pick<AgentDeps, "inventory" | "orderRequests">,
+    @Inject(BACKOFFICE) private readonly stores: Pick<AgentDeps, "inventory" | "orderRequests" | "customers">,
     @Inject(CLOCK) private readonly now: Clock,
   ) {}
 
@@ -38,6 +40,17 @@ export class BackofficeService {
 
   decidedOrderRequests({ after }: PageOnly) {
     return this.stores.orderRequests.decidedPage({ limit: PAGE_SIZE, after });
+  }
+
+  async salesInvoices({ after }: PageOnly): Promise<Page<SalesInvoice>> {
+    const { items, next } = await this.stores.orderRequests.invoicedPage({ limit: PAGE_SIZE, after });
+    const invoices = await Promise.all(
+      items.map(async (request) => {
+        const customer = await this.stores.customers.get(request.customer.id);
+        return customer?.taxId.trim() ? [salesInvoice(request, customer)] : [];
+      }),
+    );
+    return { items: invoices.flat(), ...(next && { next }) };
   }
 
   async decide(id: string, { decision, version }: DecisionBody) {
