@@ -5,10 +5,10 @@ import { join } from "node:path";
 import { type ModelCall, ModelFailure, ProviderFailure } from "agent-models";
 import type { Batch } from "evals";
 import { type EvalOptions, runEvaluation } from "evals/server";
-import type { Form } from "../documents/read.ts";
+import { askAbout, type Form, invoiceFrom } from "../documents/read.ts";
 import { answerOf } from "../testing/papers.ts";
 import { FILES } from "./files.ts";
-import { idOf, readingEval } from "./reading.ts";
+import { checksOf, idOf, readingEval } from "./reading.ts";
 
 let root: string;
 beforeAll(async () => { root = await mkdtemp(join(tmpdir(), "reading-")); });
@@ -53,9 +53,9 @@ test("a value that the program doubts is not silent, and one that nothing doubts
     read.dueOn = "2026-01-01";
     read.lines[0]!.quantity = "777";
   });
-  expect(marks(ONE)).toEqual({ gross: "wrong but shown", sellerTaxId: "wrong but shown", sellerAddress: "silently wrong", issuedOn: "empty", dueOn: "silently wrong", linePrices: "silently wrong" });
+  expect(marks(ONE)).toEqual({ gross: "wrong but shown", sellerTaxId: "wrong but shown", sellerAddress: "silently wrong", issuedOn: "empty", dueOn: "silently wrong", linePrices: "wrong but shown" });
   expect(scenarios[ONE]!.passed).toBe(0);
-  expect(said).toContain("**Silently wrong values: 3**, of them in amounts, tax numbers and invoice numbers: 1.");
+  expect(said).toContain("**Silently wrong values: 2**, of them in amounts, tax numbers and invoice numbers: 0.");
   expect(said).toContain("777 instead of");
 });
 
@@ -71,6 +71,32 @@ test("an amount of a line is shown by the sums that do not agree, but not when t
   expect((await measure({ case: ONE }, ({ lines: [line] }) => { line!.vat = (Number(line!.vat) + 0.01).toFixed(2); })).marks(ONE)).toEqual({ lineAmounts: "silently wrong" });
   expect((await measure({ case: ONE }, (read) => { for (const one of [read, read.lines[0]!]) { one.net = more(one.net); } })).marks(ONE)).toEqual({ net: "wrong but shown", lineAmounts: "wrong but shown" });
 });
+
+test("a wrong quantity or price is shown by the net amount of its line, unless a discount may be the reason", async () => {
+  const change = (part: "quantity" | "unitPrice", by: number) => ({ lines: [line] }: Form) => { line![part] = String(Number(line![part]) * by); };
+  for (const part of ["quantity", "unitPrice"] as const) {
+    for (const by of [2, 0.5]) expect([part, by, (await measure({ case: ONE }, change(part, by))).marks(ONE)]).toEqual([part, by, { linePrices: "wrong but shown" }]);
+    const [scan, named] = ["21-scan", "54-discount"];
+    for (const id of [scan, named]) {
+      expect([id, part, (await measure({ case: id }, change(part, 2))).marks(id)]).toEqual([id, part, { linePrices: "silently wrong" }]);
+      expect([id, part, (await measure({ case: id }, change(part, 0.5))).marks(id)]).toEqual([id, part, { linePrices: "wrong but shown" }]);
+    }
+  }
+});
+
+test("no paper of the measurement that is read right has a Finding about quantity and price or a missed date, and a text tells exactly the dates that it has", async () => {
+  for (const file of FILES) {
+    const type = file.name.endsWith(".pdf") ? "application/pdf" : "image/jpeg";
+    const model: ModelCall = async ({ schema }) => ({ value: schema.parse(answerOf(file.paper)), usage: { input: 0, output: 0 } });
+    const { said, ...asked } = await askAbout({ content: await file.content(), type }, model, new AbortController().signal);
+    const { findings } = checksOf(invoiceFrom(said, { key: file.name, today: "2026-11-20", ...asked }), file);
+    expect([file.name, findings.flatMap((found) => (found.kind === "sums" ? found.parts.filter(({ part, line }) => line && part === "net") : []))]).toEqual([file.name, []]);
+    const dates = ["soldOn", "dueOn"] as const;
+    const missedIn = (of: Form) => dates.filter((name) => invoiceFrom(of, { key: file.name, today: "2026-11-20", ...asked }).unsure!.includes(name));
+    expect([file.name, missedIn(said)]).toEqual([file.name, []]);
+    expect([file.name, missedIn({ ...said, soldOn: null, dueOn: null })]).toEqual([file.name, asked.written.length ? dates.filter((name) => file.paper[name]) : []]);
+  }
+}, 120_000);
 
 test("a currency that was missed is silent, because the Invoice then counts in the sums", async () => {
   const euro = "08-text";

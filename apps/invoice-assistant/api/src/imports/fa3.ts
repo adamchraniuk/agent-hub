@@ -74,7 +74,8 @@ function line(row: Element): Line {
   const net = money(text(row, "P_11"), "P_11");
   const stated = maybe(row, "P_11Vat");
   const vat = stated === undefined ? vatOf(net, vatRate) : money(stated, "P_11Vat");
-  return { name: text(row, "P_7"), quantity: Number(quantity), unit: maybe(row, "P_8A") ?? "", unitPrice: price(text(row, "P_9A"), "P_9A"), vatRate, net, vat, gross: net + vat };
+  const discount = Math.abs(price(maybe(row, "P_10") ?? "0", "P_10"));
+  return { name: text(row, "P_7"), quantity: Number(quantity), unit: maybe(row, "P_8A") ?? "", unitPrice: price(text(row, "P_9A"), "P_9A"), ...(discount && { discount }), vatRate, net, vat, gross: net + vat };
 }
 
 /** KSeF allows 10,000. The list and the Findings read the lines of a whole Office each time. */
@@ -138,6 +139,7 @@ export function readFa3(content: Uint8Array): ReadInvoice {
     soldOn: date(soldOn, "P_6"),
     dueOn: dueOn === undefined ? null : date(dueOn, "Termin"),
     paidOn: payment ? paidOn(payment) : null,
+    knowsDiscounts: true,
     seller: party(root, "Podmiot1"),
     buyer: party(root, "Podmiot2"),
     currency,

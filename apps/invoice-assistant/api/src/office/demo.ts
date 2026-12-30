@@ -27,7 +27,7 @@ interface Deal {
 }
 
 export type DemoCompany = Omit<Company, "id"> & { key: string; deals: Deal[] };
-export type DemoInvoice = Omit<Invoice, "id" | "companyId" | "partner" | "original" | "pages" | "category" | "attention" | "findings" | "decisions"> & { key: string };
+export type DemoInvoice = Omit<Invoice, "id" | "companyId" | "partner" | "original" | "pages" | "category" | "attention" | "findings" | "decisions"> & { key: string; knowsDiscounts: boolean };
 
 const party = (name: string, taxId: string, address: string): Party => ({ name, taxId, address });
 
@@ -223,7 +223,7 @@ export function demoInvoices(company: DemoCompany, today: string): DemoInvoice[]
         state: state ?? usualState(ago, day),
         ...(direction === "sales" ? { seller: own, buyer: partner } : { seller: partner, buyer: own }),
         paidOn: direction === "cost" && dueOn < today && unpaid !== ago ? dueOn : null,
-        currency: "PLN", outOfScope: [], byModel: false, corrected: false, unsure: [],
+        currency: "PLN", outOfScope: [], byModel: false, corrected: false, unsure: [], knowsDiscounts: true,
         net, vat, gross: net + vat,
       };
     }),

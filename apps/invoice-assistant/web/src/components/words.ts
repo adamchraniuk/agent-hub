@@ -13,7 +13,8 @@ export const findingTitle = (say: Say, kind: FindingKind): string => findingName
 
 /** From which other values of the Invoice the counted amount comes. */
 export function countedFrom(say: Say, { part, line }: SumsFinding["parts"][number]): string {
-  if (line) return part === "net" ? say("Z jej ilości i ceny", "From its quantity and price") : say("Z jej kwoty netto i stawki", "From its net amount and rate");
+  if (line) return part !== "net" ? say("Z jej kwoty netto i stawki", "From its net amount and rate")
+    : line.discount ? say("Z jej ilości, ceny i rabatu", "From its quantity, price and discount") : say("Z jej ilości i ceny", "From its quantity and price");
   if (part === "gross") return say("Netto i VAT razem", "Net and VAT together");
   return part === "net" ? say("Netto z pozycji", "Net from the lines") : say("VAT z pozycji", "VAT from the lines");
 }

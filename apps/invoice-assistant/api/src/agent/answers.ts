@@ -3,14 +3,14 @@ import { formatsIn } from "../../../shared/formats.ts";
 import { type Company, type CompanyMessage, type Direction, type Finding, FINDING_KINDS, type Invoice, type InvoicesCard, type InvoiceSummary, type Made, type MonthReport, type Office, type Sums, type View } from "../../../shared/types.ts";
 import { categoryName, directionName, findingName, numberName, outOfScopeName, sourceName, stateName } from "../../../shared/words.ts";
 import { shifted } from "../findings/find.ts";
-import { aboutOf, type Doubled, doubledIn, findingRow, openOf, readCopy } from "../findings/findingRow.ts";
+import { aboutOf, type Doubled, doubledIn, findingRow, givenBy, openOf, readCopy } from "../findings/findingRow.ts";
 import { isCounted, isWaiting, sumsOf } from "../invoices/sums.ts";
 import { canBeNamed, type Matters } from "../messages/letter.ts";
 import { choose, type Found } from "./contents.ts";
 import type { Passage } from "../contents/contents.service.ts";
 import type { Question, Wanted } from "./question.ts";
 import type { Sheet } from "./sheet.ts";
-import { dayOf, isAmountUnread, isUnread, mayBeFrom, mayMatch, monthOf, notRead, numberOf, partnerOf, waitsFor } from "../invoices/unread.ts";
+import { dayOf, isAmountUnread, isUnread, mayBeFrom, mayBeMisread, mayMatch, monthOf, notRead, numberOf, partnerOf, waitsFor } from "../invoices/unread.ts";
 
 /** What the agent may read. It has no other way to the data, so it can change nothing. */
 export interface Books {
@@ -106,7 +106,10 @@ export function findingLine(sheet: Sheet, one: Finding, books: Books): string {
     }
     case "sums": {
       const names: Record<keyof Sums, string> = { net: say("netto", "net"), vat: "VAT", gross: say("brutto", "gross") };
-      return `${from}, ${number}: ${one.parts.map(({ part, stated, counted, line }) => `${names[part]} ${line ? `${say("w pozycji", "of the line")} „${sheet.name(line.name)}” ` : ""}${say("na fakturze", "on the invoice")} ${amount(stated)}, ${say("a powinno być", "and it should be")} ${amount(counted)}`).join("; ")}.${waits}`;
+      const [onIt, first] = mayBeMisread(about)
+        ? [say("według odczytu", "as it was read"), ` ${say("Czytał to model, więc najpierw trzeba porównać wartości z dokumentem.", "A model read it, so the values have to be compared with the document first.")}`]
+        : [say("na fakturze", "on the invoice"), ""];
+      return `${from}, ${number}: ${one.parts.map(({ part, stated, counted, line }) => `${names[part]} ${line ? `${say("w pozycji", "of the line")} „${sheet.name(line.name)}” ` : ""}${onIt} ${amount(stated)}, ${line && part === "net" ? `${say("a", "and")} ${givenBy(line)}` : say("a powinno być", "and it should be")} ${amount(counted)}`).join("; ")}.${first}${waits}`;
     }
     case "tax_id":
       return `${from}, ${number}: ${one.side === "seller" ? say("NIP sprzedawcy", "the seller's tax number") : say("NIP nabywcy", "the buyer's tax number")} ${sheet.taxId(one.taxId)} ${say("ma złą cyfrę kontrolną. Trzeba poprosić o poprawioną fakturę.", "has a wrong check digit. A corrected invoice is needed.")}${waits}`;

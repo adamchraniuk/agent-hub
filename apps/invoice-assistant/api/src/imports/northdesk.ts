@@ -63,7 +63,7 @@ export const northdesk = (address: URL): Source => ({
   async read({ content }) {
     const { number, issuedOn, dueOn, seller, buyer, lines, ...sums } = salesInvoice.parse(JSON.parse(new TextDecoder().decode(content)));
     return {
-      key: invoiceKey({ seller, number }), number, issuedOn, soldOn: issuedOn, dueOn, seller, buyer,
+      key: invoiceKey({ seller, number }), number, issuedOn, soldOn: issuedOn, dueOn, seller, buyer, knowsDiscounts: true,
       lines: lines.map(({ name, unit, quantity, unitPrice, vatRate, ...line }) => ({ name, unit, quantity, unitPrice: grosze(unitPrice), vatRate: rateOf(vatRate), ...inGrosze(line) })),
       ...inGrosze(sums),
     };

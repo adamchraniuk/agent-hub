@@ -24,7 +24,7 @@ const TRIES = 3;
 /** Of one person in one day. Removing an import or restoring the data does not give them back. */
 export const MODEL_READS = 100;
 /** Reading at the same time in one program. What a model reads takes long, so it does not stand in the way of the rest. */
-const AT_ONCE = { quick: 4, model: 3 };
+export const AT_ONCE = { quick: 4, model: 3 };
 const FOR_MODEL = "(type = 'application/pdf' OR type LIKE 'image/%')";
 const MS = "* INTERVAL '1 millisecond'";
 const GAVE_UP: Both = { pl: "Nie udało się odczytać tego dokumentu, mimo trzech prób.", en: "This document could not be read, in spite of three tries." };

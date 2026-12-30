@@ -1,7 +1,7 @@
 import { type Both, localeOf, say, spoken } from "language";
 import { inLanguage } from "language/server";
 import { formatsIn } from "../../../shared/formats.ts";
-import type { Finding, InvoicesCard, InvoiceSummary, SaidFinding } from "../../../shared/types.ts";
+import type { Finding, InvoicesCard, InvoiceSummary, SaidFinding, SumsFinding } from "../../../shared/types.ts";
 import { findingName, sourceName } from "../../../shared/words.ts";
 import { isAmountUnread, isUnread, notRead, numberOf, partnerOf } from "../invoices/unread.ts";
 
@@ -34,6 +34,9 @@ export function findingRow(one: Finding, invoices: InvoiceSummary[]): InvoicesCa
   return one.month ? row : { ...row, detail: `${row.detail} · ${notRead("issuedOn")}` };
 }
 
+type InLine = NonNullable<SumsFinding["parts"][number]["line"]>;
+export const givenBy = ({ discount }: InLine) => (discount ? say("z ilości, ceny i rabatu wychodzi", "its quantity, price and discount give") : say("z ilości i ceny wychodzi", "its quantity and price give"));
+
 function rowOf(one: Finding, invoices: InvoiceSummary[]): InvoicesCard["rows"][number] & { tag: string } {
   const { day, money, month } = formatsIn(localeOf(spoken()));
   const about = aboutOf(invoices, one);
@@ -46,8 +49,9 @@ function rowOf(one: Finding, invoices: InvoiceSummary[]): InvoicesCard["rows"][n
       return { ...row, detail: `${number} · ${one.copies.map(({ source }) => sourceName(say)[source]).join(", ")}`, amount: copy ? money(copy.gross, copy.currency) : "" };
     }
     case "sums": {
-      const { line, stated, counted } = one.parts[0]!;
-      const should = isUnread(about, "currency") ? notRead("currency") : `${line ? `${say("VAT w pozycji", "VAT of line")} ${line.at}, ` : ""}${say("powinno być", "should be")} ${money(counted)}`;
+      const { part, line, stated, counted } = one.parts[0]!;
+      const where = line && `${part === "net" ? say("netto w pozycji", "net of line") : say("VAT w pozycji", "VAT of line")} ${line.at}, `;
+      const should = isUnread(about, "currency") ? notRead("currency") : `${where ?? ""}${line && part === "net" ? givenBy(line) : say("powinno być", "should be")} ${money(counted)}`;
       return { ...row, detail: `${number} · ${should}`, amount: amount(stated) };
     }
     case "tax_id": return { ...row, detail: `${number} · ${say("NIP", "Tax no.")} ${one.taxId}`, amount: "" };

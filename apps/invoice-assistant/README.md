@@ -82,7 +82,7 @@ flowchart LR
 | `POST /api/messages/:id/send` | `{ revision }`: the simulated sending, made once |
 | `GET /api/office` | the Companies, and the months that have Invoices; the first visit makes the Office |
 | `GET /api/invoices?company=&month=&state=&source=` | the list from the newest, with sums of sales and of costs, and the number of Invoices that wait for a person to fill in what was not read. Each says which kinds of Findings it has open |
-| `GET /api/invoices/:id` | one Invoice with its sides, lines, Findings and the history of its decisions |
+| `GET /api/invoices/:id` | one Invoice with its sides, lines, Findings and the history of its decisions. A line has a `discount` only when the document states one that its unit price does not have yet |
 | `GET /api/invoices/csv?company=&month=&source=` | the approved Invoices as a file for a spreadsheet |
 | `POST /api/invoices/decide` | `{ ids, state }`: approves or rejects up to 500 Invoices, and says which it left out and why |
 | `POST /api/invoices/undo` | `{ ids }`: takes the decisions back, so up to 500 Invoices wait for one again, and says which it left out and why |
@@ -180,6 +180,14 @@ A message passes when its intent, Company and month are right after the program'
 - **A substitute answer** is one that the program shows because it refused the model's, or because the model gave none in the right form. It is neither good nor bad, and the report counts it apart with the kind of reason. The step in the answer's stream has it as `reason`; the hub drops it, and no screen shows it.
 - **When the provider does not answer,** the conversation is not run.
 - **For a person:** a run of all cases that are not held out also writes a page in Polish to `.local/evals`, with 12 texts to rate.
+- **Results** with `claude-code:haiku` on 30 December 2026, each case once:
+
+  | | Used for the fixes | Held out |
+  |---|---|---|
+  | Questions: intent, company and month all right | 79 of 81 | 39 of 40 |
+  | Conversations: every check right | 27 of 27 | 11 of 12 |
+
+  The held-out cases were played once, after the last change of the instructions. One of their two failures is a question where diesel came from, which was taken for one about sums. In the other the check was too strict: the answer said that one of two copies "has to be rejected", which is advice and not a claim. All of it is made-up data, and one run of each case says little about rare mistakes.
 - **`--saved`** plays the cases that the hub made from bad answers, from the file in `HUB_CASES`. They say what was wrong and not what is right, so code checks only what holds for every answer, and that the same answer did not come again. A page in `.local/evals` shows the old and the new answer. Their texts may be private: they stay in `.local`, and such a run cannot be a baseline.
 
 `bun run test` plays all of them with a scripted model that is right (`api/src/testing/assistant.ts`), which proves the expected values and the checks.
@@ -195,7 +203,7 @@ Each cost Invoice has one category, on the list and in the answers: rent, energy
 | Finding | When |
 |---|---|
 | Duplicate | one Company has the same seller and number more than once: from two Sources, or from two files with other spaces in the number |
-| Sums disagree | net or VAT differs from the lines by more than one grosz for each line, or net and VAT together are not the gross amount, or the VAT stated on a line differs by more than one grosz from its net amount and rate |
+| Sums disagree | net or VAT differs from the lines by more than one grosz for each line, or net and VAT together are not the gross amount, or the VAT stated on a line differs by more than one grosz from its net amount and rate, or the net amount of a line is not its quantity times its price |
 | Wrong tax number | ten digits with a wrong check digit, or another count of digits; numbers with letters and missing ones are not checked |
 | Missing invoice | a supplier sent a cost Invoice in each of three months in a row, and none in the next one; only Invoices with a read date count, and nothing is said while one without a date may be the missing one |
 | Overdue | a cost Invoice is not marked as paid, and its date has passed |
@@ -204,7 +212,11 @@ Each cost Invoice has one category, on the list and in the answers: rent, energy
 - **A Finding is known by its values.** Its id is made from them, so a Finding closed with a reason stays closed as long as they are the same, and other values make a new, open one.
 - **A Finding about an Invoice without a read date is of no month.** It is listed only among all months, and says so. It gets its month when a person fills in the date, and one that was closed stays closed.
 - **Missing** is said only after the latest day on which the supplier's Invoice came in those three months, and three days more. So nothing is reported too early in a month, and a whole month without the Invoice shows from the first days of the next one. A supplier who stops gives one Finding, not one for each later month.
-- **VAT may differ by a few grosze**, because some programs round each line and others the whole rate. Quantity times price is not compared with the amount of a line, because a discount is not read.
+- **VAT may differ by a few grosze**, because some programs round each line and others the whole rate.
+- **Quantity times price may differ as much as rounding explains:** half of the last digit of the price for each unit, and one grosz more. A price with two decimals or fewer counts as rounded to a grosz, so 300 pieces at 0,33 zł may cost 100,00 zł. One with more decimals leaves less room.
+- **A discount is taken off when it is known.** An e-invoice states it in `P_10`, and without that field there is none. The orders of Northdesk and the demo data have none. For a PDF whose every page has text, code looks for the words rabat, upust, opust, bonifikata, zniżka and discount: without them there is none. With one of them, for a picture and for an Invoice saved before this check, nobody knows (`knows_discounts` of the Invoice is false). Then a net amount lower than quantity times price is no Finding, and a higher one is. A person's correction does not change what is known.
+- **What this check does not see:** a mistake that rounding or a possible discount could explain, and lines that count in another way. A price for 100 pieces, a price with VAT read as one without it, energy priced by power and months, a discount shown only as a percentage without any of the words, and a discount left out of `P_10` give a Finding on a line that may be right. A person closes it with a reason.
+- **What a model read may be misread.** Until a person corrects such an Invoice, the agent says to compare the values with the document first, and a letter asks the Company for the same before it asks for a corrected invoice.
 - **States:** from *to check* to *approved* or *rejected* and back, only by a person. An Invoice with an open duplicate, sums or tax number cannot be approved: a person closes the Finding with a reason or rejects the Invoice. A late payment does not stop approval.
 - **A decision can be taken back at any time.** The Invoice is *to check* again, its Findings return and the sums are counted anew. A payment stays, and so do saved versions of a Month Report. A rejected Invoice stays rejected when the Office has another one with the same seller and number by then, also after a correction: the answer names the other one, and the person rejects that one first.
 - **The history of decisions** is the table `decisions`: the state before and after, who and when, written in the same transaction as the state. A guest has no name in it. It goes with the Office to an account, and a restore of the demo data removes it. An Invoice decided in the demo data, or before there was a history, has no entry, and the screen says that instead of a date.
@@ -255,8 +267,11 @@ flowchart LR
 - **The model reads and code decides** (`api/src/documents`). The model gets no tools and fills in a form. Code turns its texts into amounts and dates, finds the Company and counts the Findings, as for any other Invoice.
 - **Marking all to approve leaves out what a model read** and nobody corrected. A person marks those one by one.
 - **An amount with three decimals is not read**, because "10.000" may be ten zlotys or ten thousand.
-- **What the model did not find stays empty** and is named on the screen. Such an Invoice cannot be approved until a person fills it in. So is a date that is there but cannot be read, and a tax number with letters that are not the code of a country.
+- **What the model did not find stays empty** and is named on the screen. Such an Invoice cannot be approved until a person fills it in. So is a date that is there but was not read, and a tax number with letters that are not the code of a country.
 - **A date that the document does not give is not a date that was not read.** Without a date of sale the date of issue stands in for it, and without a payment date there is none. The Invoice, the correction form and the agent say so, the cell of the CSV is empty, and approval is not stopped. In FA(3) a missing `P_6` means by definition that the sale was on the date of issue, so nothing is said there.
+- **A date that the model missed is found by code where a page has text** (`api/src/documents/written.ts`). When the model gives no date of sale or payment due, but the text has its name with a full date right beside it in the same line, that value counts as not read. The names are the usual ones, such as "data sprzedaży", "data dostawy", "termin płatności" and "płatne do". The rule is strict, because such an Invoice stops: a name without a date, "termin: 14 dni", a date under its name or in the next line, and a payment due beside a word about skonto give nothing. A date that the model read wrong is not compared with the text.
+- **In a picture only the model can say that it did not read a date.** One that it leaves out there looks as if the document had none.
+- **A date of payment that the model missed is not marked.** The Invoice shows as not paid, and as overdue after its date, so a person sees it.
 - **Text in a file is data.** It goes to the model between marks that nobody can know in advance, and the instructions never hold any of it. Whatever the answer says, it can only be a value of an Invoice that waits for a person.
 - **A file is opened in a separate program** without settings or keys and with a time limit, so one made to break its reader takes nothing else down. The type comes from the content.
 - **A page with text goes as text**, with its columns marked. A page without it goes as a picture.
@@ -296,7 +311,7 @@ Each value gets one of four marks:
 
 A value that cannot be read is right only when it is empty and marked as unsure. A guess is wrong, also a good one, and so is a payment date left out as if the document had none.
 
-The Findings come from the same code as in the app. Wrong sums concern the amounts that they compare, and a wrong tax number concerns that number. An unpaid Invoice says nothing against its values. So a wrong name, address, date, quantity or price is always silent, unless it was marked as unsure. When the model does not answer, the file counts as not measured.
+The Findings come from the same code as in the app. Wrong sums concern the values that they compare, for the net amount of a line also its quantity and price, and a wrong tax number concerns that number. An unpaid Invoice says nothing against its values. So a wrong name, address or date is always silent, unless it was marked as unsure, and so is a wrong quantity or price that a discount or rounding could explain. The baseline was marked before quantity and price were compared. When the model does not answer, the file counts as not measured.
 
 ### What is read from FA(3)
 
@@ -307,7 +322,7 @@ The names of the fields come from the schema of the Ministry of Finance, [`schem
 | Sides | `Podmiot1`, `Podmiot2`: `NIP`, for a buyer also `NrVatUE` or `NrID`, `Nazwa`, `Adres` |
 | Number and dates | `P_2`, `P_1`, `P_6` or `OkresFa` or `P_6A`, the last `Termin` in `Platnosc`; paid: `Zaplacono` with `DataZaplaty`, or `ZnacznikZaplatyCzesciowej` 2 with the last `DataZaplatyCzesciowej` |
 | Sums, as the document states them | `P_13_1`, `P_13_2`, `P_13_3`, `P_13_6_1`, `P_13_7`, `P_14_1` to `P_14_3`, `P_15` |
-| Lines | `P_7`, `P_8A`, `P_8B`, `P_9A`, `P_11`, `P_12`, `P_11Vat`; without the last one VAT is counted from the rate |
+| Lines | `P_7`, `P_8A`, `P_8B`, `P_9A`, `P_10`, `P_11`, `P_12`, `P_11Vat`; without the last one VAT is counted from the rate. `P_10` holds the discounts that the net unit price `P_9A` does not include, so `P_11` is `P_8B` × `P_9A` − `P_10` |
 
 For questions about the contents also: `DodatkowyOpis`, `OpisPlatnosci`, `TerminOpis`, `Skonto`, `NrZamowienia`, `NrUmowy`, `NrPartiiTowaru`, `WarunkiDostawy`, `PrzyczynaKorekty` and `StopkaFaktury`, and `P_7` of an Invoice whose lines are not read. Nothing in them stops an import.
 

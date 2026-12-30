@@ -86,7 +86,7 @@ export function InvoiceBody({ invoice, companies, view, editing, onEdit, large =
         <tbody>
           {invoice.lines.map((line, at) => (
             <tr key={at}>
-              <td><span lang="pl">{line.name}</span><small>{place("sums", !!wrongIn("net", at + 1), <>{line.quantity ? format.amount(line.quantity) : read("lines", 0)} <span lang="pl">{line.unit}</span> × {format.price(line.unitPrice)}</>)}</small></td>
+              <td><span lang="pl">{line.name}</span><small>{place("sums", !!wrongIn("net", at + 1), <>{line.quantity ? format.amount(line.quantity) : read("lines", 0)} <span lang="pl">{line.unit}</span> × {format.price(line.unitPrice)}{line.discount && <>, {say("rabat", "discount")} {format.price(line.discount)}</>}</>)}</small></td>
               <td className="num">{ofLine("net", line.net, at + 1)}</td>
               <td className="num">{ofLine("vat", line.vat, at + 1)}<small>{rateName(say, line.vatRate)}</small></td>
               <td className="num">{format.money(line.gross)}</td>

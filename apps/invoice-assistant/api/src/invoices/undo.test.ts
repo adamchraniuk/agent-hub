@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import type { ModelCall } from "agent-models";
 import type { Correction, Decided, Invoice, InvoiceState, Undone } from "../../../shared/types.ts";
 import { pdfOf } from "../evals/paper.ts";
@@ -146,4 +147,24 @@ test("the history goes with the Office of a guest to the account, and a restore 
   expect((await one(account, id)).decisions).toMatchObject([{ after: "approved", by: null }, { after: "to_check", by: "user" }]);
   await account.ask("office/restore", "POST");
   expect(await one(account, id)).toMatchObject({ state: "to_check", decisions: [] });
+});
+
+test("the discount of a line, and that it is known, stay after both decisions are taken back", async () => {
+  const rena = person("rena");
+  const xml = readFileSync(new URL("../../../samples/cost-bakery.xml", import.meta.url), "utf8").replace("<P_9A>2.50</P_9A>", "<P_9A>2.50</P_9A><P_10>1.00</P_10>");
+  await rena.add("rabat.xml", xml);
+  const id = (await rena.settled())[0]!.invoices[0]!.id;
+  const before = await one(rena, id);
+  expect(before.lines[1]!.discount).toBe(100);
+  const sums = before.findings.filter(({ kind }) => kind === "sums");
+  expect(sums).toMatchObject([{ kind: "sums", parts: [{ part: "net", stated: 500, counted: 400, line: { at: 2, discount: 100 } }] }]);
+  await decide(rena, [id], "rejected");
+  await undo(rena, [id]);
+  expect(await one(rena, id)).toEqual({ ...before, decisions: expect.any(Array) });
+  await rena.send(`findings/${sums[0]!.id}/close`, { reason: "Rabat z umowy" });
+  expect((await decide(rena, [id], "approved")).changed).toEqual([id]);
+  await undo(rena, [id]);
+  const after = await one(rena, id);
+  expect([after.state, after.lines, after.attention]).toEqual(["to_check", before.lines, ["unpaid"]]);
+  expect(after.findings.find(({ kind }) => kind === "sums")!.closed?.reason).toBe("Rabat z umowy");
 });

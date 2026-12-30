@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { chip, finding, history, more, overflows, rows, said, shoot, tab, viewOf, watch } from "./screen.ts";
-import { DECIDING, DECIDING_GUEST, framing } from "./setup.ts";
+import { COMPARING, DECIDING, DECIDING_GUEST, framing } from "./setup.ts";
 
 let errors: string[] = [];
 test.beforeEach(({ page }) => { errors = watch(page); });
@@ -134,40 +134,52 @@ test.describe(() => {
   });
 });
 
-test.describe("differences in one line", () => {
-  test.use({ storageState: DECIDING_GUEST });
-  test("the net amount and the VAT of a line are both shown and marked, also on a phone, without saying whose mistake it is", async ({ page, baseURL }) => {
-    const parts = [
-      { part: "net", stated: 92000, counted: 82000, line: { at: 1, name: "Pudełko na ciasto" } },
-      { part: "vat", stated: 21160, counted: 18860, line: { at: 1, name: "Pudełko na ciasto" } },
-      { part: "vat", stated: 12160, counted: 21160 },
-    ];
-    // Code does not find a difference in the net amount of a line yet.
-    await page.route(/\/api\/(findings|invoices\/[\w-]{36})(\?|$)/, async (route) => {
-      const response = await route.fetch();
-      const body = await response.json();
-      for (const one of body.findings ?? []) if (one.kind === "sums") one.parts = parts;
-      await route.fulfill({ response, json: body });
-    });
-    for (const width of [1000, 380]) {
-      await page.goto(framing(`${baseURL}/?embed=1&state=attention`, width));
-      const screen = page.frameLocator("iframe");
-      const view = viewOf(screen);
-      await rows(screen).filter({ hasText: "Kwoty się nie zgadzają" }).getByRole("button").click();
-      const card = finding(view, "Kwoty się nie zgadzają");
-      await expect(card).toContainText("Netto w pozycji 1920,00 złZ jej ilości i ceny820,00 zł");
-      await expect(card).toContainText("VAT w pozycji 1211,60 złZ jej kwoty netto i stawki188,60 zł");
-      await expect(card).toContainText("VAT na fakturze121,60 złVAT z pozycji211,60 zł");
-      await expect(card).not.toContainText(/błąd|pomył|dostawc/i);
-      const marks = view.getByRole("table").locator("tbody mark");
-      await expect(marks).toHaveText(["800 szt. × 1,15 zł", "920,00 złwychodzi 820,00 zł", "211,60 złwychodzi 188,60 zł"]);
-      for (const mark of await marks.all()) await expect(mark).toBeVisible();
-      await card.getByRole("button", { name: "Pokaż miejsce" }).click();
-      await expect(marks.first()).toBeFocused();
-      expect(await overflows(screen.locator("body"))).toBe(false);
-      expect(await view.getByRole("table").evaluate((table) => { const wide = table.parentElement!; return table.scrollWidth <= wide.clientWidth; })).toBe(true);
-      await view.getByRole("table").scrollIntoViewIfNeeded();
-      await shoot(page, `line-differences-${width}`);
-    }
+test.describe(() => {
+  test.use({ storageState: COMPARING });
+  test("a difference in the net amount and one in the VAT of a line stand each in its own cell, and say what they come from", async ({ page }) => {
+    const xml = [
+      ["<P_8B>1500</P_8B>", "<P_8B>1000</P_8B>"],
+      ["<P_11>182.55</P_11>", "<P_11>182.55</P_11><P_11Vat>14.99</P_11Vat>"],
+      ["<P_9A>2.50</P_9A>", "<P_9A>2.50</P_9A><P_10>1.00</P_10>"],
+    ].reduce((text, [from, to]) => {
+      expect(text).toContain(from!);
+      return text.replace(from!, to!);
+    }, readFileSync("samples/cost-bakery.xml", "utf8"));
+    await page.goto("/");
+    await tab(page, "Dodaj faktury").click();
+    await page.getByTestId("files").setInputFiles({ name: "pozycje.xml", mimeType: "text/xml", buffer: Buffer.from(xml) });
+    await history(page).getByRole("button", { name: "OR/2026/12/308" }).click();
+
+    const view = viewOf(page);
+    const row = (name: RegExp) => view.getByRole("row", { name });
+    const [bags, tape] = [row(/Torba papierowa/).getByRole("cell"), row(/Taśma papierowa/).getByRole("cell")];
+    await expect(bags.nth(1)).toHaveText("182,55 złwychodzi 121,70 zł");
+    await expect(bags.nth(2)).toHaveText("14,99 złwychodzi 41,99 zł23%");
+    await expect(tape.nth(1)).toHaveText("5,00 złwychodzi 4,00 zł");
+    await expect(tape.nth(2)).toHaveText("1,15 zł23%");
+    await expect(bags.first().locator("mark")).toHaveText("1000 szt. × 0,1217 zł");
+    await expect(tape.first().locator("mark")).toHaveText("2 szt. × 2,50 zł, rabat 1,00 zł");
+
+    const card = finding(view, "Kwoty się nie zgadzają");
+    await expect(card).toContainText("Netto w pozycji 1182,55 złZ jej ilości i ceny121,70 zł");
+    await expect(card).toContainText("VAT w pozycji 114,99 złZ jej kwoty netto i stawki41,99 zł");
+    await expect(card).toContainText("Netto w pozycji 25,00 złZ jej ilości, ceny i rabatu4,00 zł");
+    await expect(card).not.toContainText(/błąd|pomył|dostawc/i);
+    await shoot(page, "finding-lines");
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const mark of await view.getByRole("table").locator("mark").all()) await expect(mark).toBeVisible();
+    await expect(tape.first()).toContainText("rabat 1,00 zł");
+    await card.getByRole("button", { name: "Pokaż miejsce" }).click();
+    await expect(view.getByRole("table").locator("mark").first()).toBeFocused();
+    expect(await overflows(page.locator("body"))).toBe(false);
+    expect(await view.getByRole("table").evaluate((table) => table.scrollWidth <= table.parentElement!.clientWidth)).toBe(true);
+    await shoot(page, "finding-lines-phone");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.locator("summary", { hasText: "Ustawienia" }).click();
+    await page.getByRole("button", { name: "English" }).click();
+    const same = page.getByRole("region", { name: "Invoice", exact: true });
+    await expect(same).toContainText("From its quantity and price");
+    await expect(same).toContainText("From its quantity, price and discount");
   });
 });

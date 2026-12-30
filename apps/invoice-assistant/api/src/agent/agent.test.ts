@@ -313,9 +313,9 @@ test("an instruction in the text of an Invoice stays data", async () => {
 
 /** A paper of October. The model does not find some of its values. */
 const racks: Paper = { ...paper, number: "SK/10/2026/7", issuedOn: "2026-10-10", soldOn: "2026-10-10", dueOn: "2026-10-24" };
-async function unreadBy(who: ReturnType<typeof person>, missing: object) {
+async function unreadBy(who: ReturnType<typeof person>, missing: object, printed: Paper = racks) {
   reading = { ...answerOf(racks), ...missing };
-  await who.add("regaly.pdf", await pdfOf(racks));
+  await who.add("regaly.pdf", await pdfOf(printed));
   expect(await who.settled()).toContainEqual(expect.objectContaining({ name: "regaly.pdf", state: "done" }));
 }
 test("an amount in the words of the model does not break across lines", () => {
@@ -416,7 +416,7 @@ test("an Invoice number of digits only is let through as that number, and not as
 
 test("the answer about an Invoice tells a date that is not given from one that was not read", async () => {
   const mia = person("mia");
-  await unreadBy(mia, { soldOn: null, dueOn: "24 paź" });
+  await unreadBy(mia, { soldOn: null, dueOn: "24 paź" }, { ...racks, soldOn: null });
   understands = { wants: "invoices", number: "SK/10/2026/7" };
   writes = ({ facts }) => facts;
   const { text } = await mia.chat("Co jest na fakturze SK/10/2026/7?");

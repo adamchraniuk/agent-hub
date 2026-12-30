@@ -114,6 +114,8 @@ export interface Line extends Sums {
   unit: string;
   /** In grosze as well, but it may have a part of one: 12.17 is 0,1217 zł. */
   unitPrice: number;
+  /** In grosze. Only when the document states one that the unit price does not have yet. */
+  discount?: number;
   vatRate: VatRate;
 }
 
@@ -148,7 +150,7 @@ export interface Correction extends Sums {
   /** Without "currency", which follows from the currency itself. */
   outOfScope: OutOfScope[];
   /** Left out when the Invoice is out of scope. */
-  lines: Omit<Line, "gross">[];
+  lines: Omit<Line, "gross" | "discount">[];
 }
 
 export const FINDING_KINDS = ["duplicate", "sums", "tax_id", "missing", "unpaid"] as const;
@@ -177,8 +179,8 @@ export interface DuplicateFinding extends AnyFinding {
 export interface SumsFinding extends AnyFinding {
   kind: "sums";
   number: string;
-  /** What the Invoice states, and what its other values give. With `line` it is about that line, counted from 1, and otherwise about the whole Invoice. */
-  parts: { part: keyof Sums; stated: number; counted: number; line?: { at: number; name: string } }[];
+  /** What the Invoice states, and what its other values give. With `line` it is about that line, counted from 1, and otherwise about the whole Invoice. `net` of a line comes from its quantity and price, less the discount that the document states for it. */
+  parts: { part: keyof Sums; stated: number; counted: number; line?: { at: number; name: string; discount?: number } }[];
 }
 export interface TaxIdFinding extends AnyFinding {
   kind: "tax_id";

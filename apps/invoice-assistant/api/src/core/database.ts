@@ -164,6 +164,12 @@ const MIGRATIONS = [
   CREATE TABLE model_reads (owner TEXT PRIMARY KEY, day DATE NOT NULL, reads INTEGER NOT NULL);
   `,
   `
+  -- What the document takes off a line, when it says so.
+  ALTER TABLE invoice_lines ADD COLUMN discount NUMERIC;
+  -- Whether a line without one surely has none. Of the Invoices from before nobody knows.
+  ALTER TABLE invoices ADD COLUMN knows_discounts BOOLEAN NOT NULL DEFAULT false;
+  `,
+  `
   -- Decisions from before this table, and those of the demo data, have no row, because nobody knows who made them and when.
   CREATE TABLE decisions (
     invoice_id UUID NOT NULL REFERENCES invoices ON DELETE CASCADE,

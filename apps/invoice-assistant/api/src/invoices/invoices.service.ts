@@ -74,11 +74,11 @@ export class InvoicesService {
         [owner, id],
       );
       if (!invoice) throw unknown();
-      const lines = await on.all<Line>(
-        `SELECT name, quantity::float8 AS quantity, unit, unit_price::float8 AS "unitPrice", vat_rate AS "vatRate", net, vat, gross
+      const lines = (await on.all<Omit<Line, "discount"> & { discount: number | null }>(
+        `SELECT name, quantity::float8 AS quantity, unit, unit_price::float8 AS "unitPrice", discount::float8 AS discount, vat_rate AS "vatRate", net, vat, gross
          FROM invoice_lines WHERE invoice_id = $1 ORDER BY position`,
         [invoice.id],
-      );
+      )).map(({ discount, ...line }): Line => ({ ...line, ...(discount && { discount }) }));
       const decisions = await on.all<Decision>(`SELECT state_before AS before, state_after AS after, person->>'name' AS by, decided_at AS at FROM decisions WHERE invoice_id = $1 ORDER BY position`, [invoice.id]);
       const findings = await this.findings.all(on, owner);
       return { ...invoice, lines, decisions, category: categoryOf(invoice.direction, lines), attention: attentionOf(invoice.id, findings), findings: findings.filter(({ invoices }) => invoices.includes(invoice.id)) };

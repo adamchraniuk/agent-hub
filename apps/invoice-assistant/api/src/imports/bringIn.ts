@@ -12,7 +12,7 @@ export function newSide(read: ReadInvoice, side: "seller" | "buyer"): NewSide {
 }
 
 export const invoiceOf = ({ key, pages: _, ...invoice }: ReadInvoice, saved: Pick<NewInvoice, "id" | "owner" | "source" | "importId" | "companyId" | "direction"> & { unsure?: NewInvoice["unsure"] }): NewInvoice => ({
-  currency: "PLN", outOfScope: [], paidOn: null, byModel: false, corrected: false, unsure: [], ...invoice, ...saved, state: "to_check", sourceKey: key,
+  currency: "PLN", outOfScope: [], paidOn: null, byModel: false, corrected: false, unsure: [], knowsDiscounts: false, ...invoice, ...saved, state: "to_check", sourceKey: key,
 });
 
 /**
