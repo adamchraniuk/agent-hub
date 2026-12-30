@@ -59,6 +59,8 @@ const text = (max: number) => z.string().max(max);
 const limit = z.number().finite().min(0).max(100_000).nullable();
 const wall = z.enum(["front", "right", "back", "left"]);
 
+/** The words of the model and the notes that code adds about the plants. */
+export const MAX_RATIONALE = 4000;
 /** Metres from the corner of the plot. */
 const place = z.number().min(-10_000).max(10_000);
 const part = z.number().min(-1).max(1);
@@ -75,7 +77,7 @@ export const elementsSchema: z.ZodType<LayoutElement[]> = z.array(z.object({
   })).max(LARGEST.elements, tooLarge).refine((all) => cornersOf(all) <= LARGEST.corners && plantsIn(all) <= LARGEST.plants, tooLarge);
 
 export const layoutSchema: z.ZodType<Layout> = z.object({
-  name: text(80), priority: text(400), rationale: text(1500),
+  name: text(80), priority: text(400), rationale: text(MAX_RATIONALE),
   elements: elementsSchema.refine((all) => crossingsOf(all, LARGEST.crossings) <= LARGEST.crossings, tooLarge),
 });
 
