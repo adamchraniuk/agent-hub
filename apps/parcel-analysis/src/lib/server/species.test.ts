@@ -79,8 +79,9 @@ test("dangerous plants warn, and what sources dispute or do not say is not calle
   expect(poisonous("daylily")).toEqual(["no", "yes"]);
   expect(find(seen, "daylily").care!.poisonous.note!.en).toMatch(/cats/);
   expect(poisonous("fern")[0]).toBe("yes");
-  for (const id of ["peony", "sedum", "birch", "heather"]) expect([id, poisonous(id)[0]]).toEqual([id, "disputed"]);
-  expect(poisonous("catmint")[1]).toBe("disputed");
+  for (const id of ["peony", "sedum", "aster"]) expect([id, poisonous(id)[0]]).toEqual([id, "disputed"]);
+  for (const id of ["birch", "heather", "amelanchier"]) expect([id, poisonous(id)[0]]).toEqual([id, "unknown"]);
+  expect(poisonous("catmint")[1]).toBe("unknown");
   expect(poisonous("miscanthus")).toEqual(["unknown", "unknown"]);
 });
 
@@ -136,8 +137,8 @@ test("the care data leave alone a species that an admin changed before, and one 
   expect([yew.description, yew.care]).toEqual(["Before.", undefined]);
   await change(updated, "birch", "After.");
   const all = await projectStore(open(openParcelDatabase(own))).species.all();
-  expect(find(all, "birch")).toMatchObject({ description: "After.", care: { poisonous: { people: "disputed" } } });
-  expect(find(all, "rose").care?.poisonous).toEqual({ people: "no", pets: "no" });
+  expect(find(all, "birch")).toMatchObject({ description: "After.", care: { poisonous: { people: "unknown" } } });
+  expect(find(all, "rose").care?.poisonous).toMatchObject({ people: "no", pets: "no" });
 });
 
 test("a later migration corrects a starter species that nobody changed and leaves a changed one alone", async () => {
