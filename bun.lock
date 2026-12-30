@@ -80,6 +80,7 @@
         "auth-client": "workspace:*",
         "database": "workspace:*",
         "dejavu-fonts-ttf": "^2.37.3",
+        "evals": "workspace:*",
         "language": "workspace:*",
         "model-usage": "workspace:*",
         "reflect-metadata": "^0.2.2",
@@ -141,6 +142,7 @@
         "ai": "^7.0.0",
         "auth-client": "workspace:*",
         "database": "workspace:*",
+        "evals": "workspace:*",
         "language": "workspace:*",
         "model-usage": "workspace:*",
         "reflect-metadata": "^0.2.2",
@@ -343,6 +345,18 @@
         "@types/bun": "^1.5.0",
         "@types/node": "^26.6.12",
         "@types/pg": "^8",
+        "typescript": "~5.9.0",
+      },
+    },
+    "packages/evals": {
+      "name": "evals",
+      "version": "0.1.0",
+      "dependencies": {
+        "language": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/bun": "^1.5.0",
+        "@types/node": "^26.6.12",
         "typescript": "~5.9.0",
       },
     },
@@ -861,6 +875,8 @@
     "estree-walker": ["estree-walker@2.0.2", "", {}, "sha512-Rfkk/Mp/DL7JVje3u18FxFujQlTNR2q6QfMSMB7AvCBx91NGj/ba3kCfza0f6dVDbw7YlRf/nDrn7pQrCCyQ/w=="],
 
     "etag": ["etag@1.8.1", "", {}, "sha512-aIL5Fx7mawVa300al2BnEE4iNvo1qETxLrPI/o05L7z6go7fCw1J6EQmbK4FmJ2AS7kgVF/KEZWufBfdClMcPg=="],
+
+    "evals": ["evals@workspace:packages/evals"],
 
     "eventsource-parser": ["eventsource-parser@3.1.2", "", {}, "sha512-/5t4SYyW9BKNYLq0xUpyZlEILwcKHo60oz4fQWIUuLiWuP1rCOfEj+yKX2Yby2dgwFW+Uz3mGPN+VUKIXq+FYA=="],
 

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { tally } from "evals";
 import { isoDay } from "../backoffice/availability.ts";
 import type { Stored } from "../core/stored.ts";
 import { describeConversationExpectation } from "./describe.ts";
@@ -232,17 +233,10 @@ export function createMemoryScenarioStore(
   function tallyRun(run: ScenarioRun) {
     const scenario = batches.find((item) => item.id === run.batchId)?.scenarios[run.scenarioId];
     if (!scenario) return;
-    if (run.status === "not run") {
-      scenario.notRun += 1;
-      return;
-    }
-    scenario.runs += 1;
-    if (run.status === "pass" || run.status === "no checks") scenario.passed += 1;
-    for (const result of run.results) {
-      const entry = (scenario.expectations[result.expectationId] ??= { expected: result.expected, runs: 0, passed: 0 });
-      entry.runs += 1;
-      if (result.pass) entry.passed += 1;
-    }
+    tally(scenario, run.status === "not run" ? null : {
+      passed: run.status === "pass" || run.status === "no checks",
+      checks: run.results.map(({ expectationId, expected, pass }) => ({ id: expectationId, expected, pass })),
+    });
   }
 
   function sorted(): Scenario[] {

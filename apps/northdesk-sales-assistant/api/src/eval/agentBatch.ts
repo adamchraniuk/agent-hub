@@ -1,21 +1,17 @@
 import type { LanguageModel } from "ai";
+import { setHash } from "evals/server";
 import { inLanguage } from "language/server";
 import { compareBatches, regressionCount, renderComparison } from "../scenarios/compare.ts";
 import { runWithModel } from "../scenarios/run.ts";
 import { contentHash, type ScenarioStore } from "../scenarios/store.ts";
 import type { Batch, BatchMeta, Comparison, RunMeta, Scenario } from "../scenarios/types.ts";
-import { buildRunMeta, hashText } from "./runMeta.ts";
+import { buildRunMeta } from "./runMeta.ts";
 
 // The free Gemini tier limits requests per minute; the waits are long enough for that window to move on.
 export const BACKOFF_MS = [20_000, 40_000, 60_000];
 
 export function scenarioSetHash(scenarios: Scenario[]): string {
-  return hashText(
-    scenarios
-      .map((scenario) => `${scenario.id}:${contentHash(scenario)}`)
-      .sort()
-      .join("\n"),
-  );
+  return setHash(scenarios.map((scenario) => ({ id: scenario.id, contentHash: contentHash(scenario) })));
 }
 
 export type BatchOptions = {

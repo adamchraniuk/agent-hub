@@ -110,6 +110,8 @@ An agent needs two addresses, `GET /api/agent` and `POST /api/agent/chat`, and a
 
 One Postgres holds everything that people make: accounts, conversations, artifacts, the task log with the marks, skills, plot projects, orders and invoices. The plant species of the garden planner are there too: a migration puts them in, and an admin edits them at `/species` of the planner. Each app has its own schema in it, listed in [packages/database](../packages/database), which also says how to look inside. Tasks that wait are in Redis, and a finished one stays in the table `hub.runs`. Each program that asks a model writes a row about the call to the schema `usage`, through [model-usage](../packages/model-usage); the hub reads them for the monitoring.
 
+How well an agent works is measured by commands of its app, never in CI when they ask a model. Northdesk and the invoice assistant compare each result with a baseline through [evals](../packages/evals).
+
 On this computer the data is in `.local/postgres`, outside git. Deleting a conversation deletes its messages and runs, but not its artifacts, which a person deletes on their own page, and not the test cases made from it: those are files in `apps/hub/.local/cases`.
 
 ## Checks
