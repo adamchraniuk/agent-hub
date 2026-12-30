@@ -12,11 +12,11 @@ afterAll(signedOut);
 
 process.env.MODEL = "fake:demo";
 const post = (body: unknown) => POST(new Request("http://127.0.0.1/api/agent/chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }));
-async function say(text: string, last: ChatCards | null = null, selected?: string) {
-  const response = await post({ text, last, selected });
+async function say(text: string, last: ChatCards | null = null, selected?: string, artifact?: string) {
+  const response = await post({ text, last, selected, artifact });
   const chunks = (await response.text()).split("\n\n").filter((l) => l.startsWith("data: {")).map((l) => JSON.parse(l.slice(6)));
   const of = (type: string) => chunks.filter((c) => c.type === type);
-  return { status: response.status, steps: of("data-step").map((c) => c.data), data: of("data-pcBuilds").at(-1)?.data as ChatCards, text: of("text-delta").map((c) => c.delta).join(" "), errors: of("error") };
+  return { status: response.status, steps: of("data-step").map((c) => c.data), data: of("data-pcBuilds").at(-1)?.data as ChatCards, artifacts: of("data-artifact").map((c) => c.data), text: of("text-delta").map((c) => c.delta).join(" "), errors: of("error") };
 }
 
 test("a chat asks for the budget, builds, answers a question and changes one build", async () => {
@@ -45,6 +45,20 @@ test("a build picked in words is chosen, stays chosen for the next change, and n
   expect(picked.data).toEqual({ ...data, chosen: "Cichy i z zapasem" });
   const changed = await say("Ciszej, budżet 15000 zł", picked.data);
   expect(changed.data.proposals![0]).toEqual(data.proposals![0]!);
+});
+
+test("a change gives back the key of the build, a new computer has none, and an answer without a build is no artifact", async () => {
+  const asked = await say("Komputer do gier w 1440p");
+  expect(asked.artifacts).toEqual([]);
+  const built = await say("do 20000 zł", asked.data);
+  expect(built.artifacts).toEqual([{ kind: "pcBuilds", name: `Komputer: ${built.data.summary}` }]);
+  const next = async (text: string) => (await say(text, built.data, undefined, "k1")).artifacts;
+  expect(await next("Ciszej, budżet 15000 zł")).toEqual([{ kind: "pcBuilds", key: "k1", name: expect.stringMatching(/15.000 zł/) }]);
+  expect(await next("Biorę Cichy i z zapasem")).toMatchObject([{ key: "k1" }]);
+  expect(await next("Która karta jest w środku?")).toEqual([]);
+  expect(await next("Nowy komputer do biura do 9000 zł")).toEqual([{ kind: "pcBuilds", name: expect.stringMatching(/9000 zł/) }]);
+  const short = await say("Budżet 2000 zł", built.data, undefined, "k1");
+  expect([short.artifacts, (await say("dobrze, 20000 zł", short.data, undefined, "k1")).artifacts]).toMatchObject([[{ key: "k1" }], [{ key: "k1" }]]);
 });
 
 test("a budget that is too small shows the cheapest build, and a higher amount completes the description", async () => {
