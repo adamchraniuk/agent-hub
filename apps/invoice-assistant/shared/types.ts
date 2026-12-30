@@ -160,8 +160,8 @@ export interface DuplicateFinding extends AnyFinding {
 export interface SumsFinding extends AnyFinding {
   kind: "sums";
   number: string;
-  /** What the Invoice states, and what its other values give. With `line` it is about that line, counted from 1, and otherwise about the whole Invoice. */
-  parts: { part: keyof Sums; stated: number; counted: number; line?: { at: number; name: string } }[];
+  /** What the Invoice states, and what its other values give. With `line` it is about that line, counted from 1, and otherwise about the whole Invoice. `net` of a line comes from its quantity and price, less the discount that the document states for it. */
+  parts: { part: keyof Sums; stated: number; counted: number; line?: { at: number; name: string; discount?: number } }[];
 }
 export interface TaxIdFinding extends AnyFinding {
   kind: "tax_id";

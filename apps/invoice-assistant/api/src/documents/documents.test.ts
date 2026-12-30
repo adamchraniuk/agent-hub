@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import type { ModelCall } from "agent-models";
-import type { Correction, Decided, Invoice } from "../../../shared/types.ts";
-import { pdfOf } from "../evals/paper.ts";
+import type { Correction, Decided, Invoice, SumsFinding } from "../../../shared/types.ts";
+import { type Paper, pdfOf } from "../evals/paper.ts";
 import { answerOf, paper, scanOf } from "../testing/papers.ts";
 import { openInvoices } from "../testing/app.ts";
 
@@ -127,6 +127,46 @@ test("a sale date and a due date that the model could not read wait for a person
   expect(await one(maks, id)).toMatchObject({ soldOn: null, dueOn: null, unsure: ["soldOn", "dueOn"] });
   expect((await maks.send<Decided>("invoices/decide", { ids: [id], state: "approved" }))[1].skipped).toEqual([{ id, number: paper.number, why: "unsure" }]);
   expect(await maks.send<Invoice>(`invoices/${id}/correct`, { ...correction, soldOn: null })).toMatchObject([201, { soldOn: null, dueOn: "2026-12-24", unsure: [] }]);
+});
+
+const partsOf = ({ findings }: Invoice) => findings.flatMap((found) => (found.kind === "sums" ? found.parts : []));
+/** A paper whose only line states this net amount, and all its sums agree with it. */
+function priced(number: string, net: number, more: Partial<Paper> = {}): Paper {
+  const vat = Math.round(net * 0.23);
+  const sums = { net, vat, gross: net + vat };
+  return { ...paper, number, ...sums, lines: [{ ...paper.lines[0]!, ...sums }], ...more };
+}
+
+test("a line whose quantity and price do not give its net amount is a Finding, and a lower amount is none where there may be a discount", async () => {
+  const nel = person("nel");
+  const read = async (of: Paper, content?: Uint8Array<ArrayBuffer>) => {
+    answers(() => answerOf(of));
+    return partsOf(await one(nel, (await added(nel, `${of.number}.pdf`, content ?? (await pdfOf(of)))).invoices[0]!.id));
+  };
+  const net = (stated: number): SumsFinding["parts"] => [{ part: "net", stated, counted: 200000, line: { at: 1, name: "Skrzynka na chleb" } }];
+  const [lower, higher] = [180000, 220000];
+  expect(await read(priced("R-1", 200000))).toEqual([]);
+  expect(await read(priced("R-2", lower))).toEqual(net(lower));
+  expect(await read(priced("R-3", higher))).toEqual(net(higher));
+  for (const [at, note] of ["Udzielono rabatu 10%.", "UPUST 10%", "Opusty handlowe w cenie.", "Discount: 10%"].entries()) {
+    expect([note, await read(priced(`R-4-${at}`, lower, { note }))]).toEqual([note, []]);
+    expect([note, await read(priced(`R-5-${at}`, higher, { note }))]).toEqual([note, net(higher)]);
+  }
+  const [cheap, dear] = [priced("R-6", lower), priced("R-7", higher)];
+  expect(await read(cheap, await scanOf("pdf", cheap))).toEqual([]);
+  expect(await read(dear, await scanOf("pdf", dear))).toEqual(net(higher));
+});
+
+test("a person who corrects a line loses the Finding about its price at once, or gets one", async () => {
+  const tola = person("tola");
+  answers(() => ({ ...answerOf(paper), lines: [{ ...answerOf(paper).lines[0]!, quantity: "30" }] }));
+  const { id } = (await added(tola, "ilosc.pdf", await pdfOf(paper))).invoices[0]!;
+  expect(partsOf(await one(tola, id))).toEqual([{ part: "net", stated: 200000, counted: 150000, line: { at: 1, name: "Skrzynka na chleb" } }]);
+  expect((await tola.send<Decided>("invoices/decide", { ids: [id], state: "approved" }))[1].skipped).toEqual([{ id, number: paper.number, why: "findings" }]);
+  const say = async (quantity: number) => partsOf((await tola.send<Invoice>(`invoices/${id}/correct`, { ...correction, lines: [{ ...correction.lines[0]!, quantity }] }))[1]);
+  expect(await say(40)).toEqual([]);
+  // What the text says about discounts is still known, so a lower amount is a difference too.
+  expect(await say(44)).toEqual([{ part: "net", stated: 200000, counted: 220000, line: { at: 1, name: "Skrzynka na chleb" } }]);
 });
 
 test("a tax number with letters is unsure, unless they are those of a country", async () => {

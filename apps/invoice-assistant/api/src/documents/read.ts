@@ -3,12 +3,13 @@ import { type ModelCall, ProviderFailure } from "agent-models";
 import { asUsage } from "model-usage";
 import { z } from "zod";
 import { bareTaxId } from "../../../shared/taxId.ts";
-import type { Line, OutOfScope, Party, Unsure, VatRate } from "../../../shared/types.ts";
-import { Held, type Original, type ReadInvoice, refuse } from "../imports/source.ts";
+import type { OutOfScope, Party, Unsure, VatRate } from "../../../shared/types.ts";
+import { Held, type Original, type ReadInvoice, type ReadLine, refuse } from "../imports/source.ts";
 import { hundredths } from "../invoices/hundredths.ts";
 import { invoiceKey } from "../invoices/save.ts";
 import { vatOf } from "../invoices/vat.ts";
 import { pagesOf } from "./pages.ts";
+import { namesDiscount } from "./written.ts";
 
 export const SYSTEM = `You copy the values of one invoice from a document into a fixed form. The document is usually Polish.
 
@@ -77,7 +78,7 @@ const COUNTRY = /^(?:AT|BE|BG|CH|CY|CZ|DE|DK|EE|EL|ES|FI|FR|GB|GR|HR|HU|IE|IT|LT
 const isTaxId = (taxId: string) => !/\p{L}/u.test(taxId) || COUNTRY.test(taxId.toUpperCase().replace(/[^\p{L}\d]/gu, ""));
 const party = ({ name, taxId, address }: Form["seller"]): Party => ({ name: short(name), taxId: bareTaxId(short(taxId)), address: short(address) });
 
-function lineOf({ name, quantity, unit, unitPrice, vatRate, ...amounts }: Form["lines"][number], lost: () => void): Line {
+function lineOf({ name, quantity, unit, unitPrice, vatRate, ...amounts }: Form["lines"][number], discount: number | null, lost: () => void): ReadLine {
   const known = <Value>(value: Value | null, instead: Value): Value => {
     if (value === null || value === "") lost();
     return value ?? instead;
@@ -86,11 +87,17 @@ function lineOf({ name, quantity, unit, unitPrice, vatRate, ...amounts }: Form["
   const net = known(money(amounts.net), 0);
   const vat = money(amounts.vat) ?? vatOf(net, rate);
   const count = number(quantity);
-  return { name: known(short(name), ""), quantity: known(count === null ? null : count / 100, 0), unit: short(unit), unitPrice: known(number(unitPrice), 0), vatRate: rate, net, vat, gross: net + vat };
+  return { name: known(short(name), ""), quantity: known(count === null ? null : count / 100, 0), unit: short(unit), unitPrice: known(number(unitPrice), 0), discount, vatRate: rate, net, vat, gross: net + vat };
+}
+
+interface Asked {
+  pages: number;
+  /** The text of each page that has one. The others are pictures, and nobody but the model saw what they say. */
+  written: string[];
 }
 
 /** What code makes of an answer of the model. A value that is not there gets an empty one in its place and is named in `unsure`. */
-export function invoiceFrom(said: Form, { key, today, pages, texts = [] }: { key: string; today: string; pages: number; texts?: string[] }): ReadInvoice {
+export function invoiceFrom(said: Form, { key, today, pages, written, texts = [] }: Asked & { key: string; today: string; texts?: string[] }): ReadInvoice {
   const { kind } = said;
   if (kind === "other") return refuse("Model nie znalazł w tym pliku faktury.", "The model did not find an invoice in this file.");
   const unsure = new Set<Unsure>();
@@ -117,7 +124,8 @@ export function invoiceFrom(said: Form, { key, today, pages, texts = [] }: { key
     if (!read && value?.trim()) unsure.add(name);
     return read;
   };
-  const lines = outOfScope.length ? [] : said.lines.slice(0, 500).map((line) => lineOf(line, () => unsure.add("lines")));
+  const discount = written.length < pages || written.some(namesDiscount) ? null : 0;
+  const lines = outOfScope.length ? [] : said.lines.slice(0, 500).map((line) => lineOf(line, discount, () => unsure.add("lines")));
   if (!outOfScope.length && !lines.length) unsure.add("lines");
   const invoice = {
     number: known(short(said.number), "number", ""),
@@ -132,13 +140,14 @@ export function invoiceFrom(said: Form, { key, today, pages, texts = [] }: { key
 }
 
 /** The text of the document stands between marks that nobody could write into it in advance. */
-export async function askAbout({ content, type }: Pick<Original, "content" | "type">, model: ModelCall, signal: AbortSignal): Promise<{ said: Form; pages: number; texts: string[] }> {
+export async function askAbout({ content, type }: Pick<Original, "content" | "type">, model: ModelCall, signal: AbortSignal): Promise<Asked & { said: Form; texts: string[] }> {
   const pages = await pagesOf(content, type, signal);
   const mark = randomUUID();
   const shown = pages.map((page, at) => ("text" in page ? `Page ${at + 1}:\n<document ${mark}>\n${page.text}\n</document ${mark}>` : `Page ${at + 1} is in a picture.`)).join("\n\n");
   const images = pages.flatMap((page) => ("image" in page ? [{ data: Buffer.from(page.image, "base64"), mediaType: "image/jpeg" }] : []));
   const { value } = await asUsage({ purpose: "document" }, () => model({ system: SYSTEM, prompt: `Copy the values of the invoice from this document.\n\n${shown}`, images, schema: form, signal }));
-  return { said: value, pages: pages.length, texts: [...pages.flatMap((page) => ("text" in page ? [page.text] : [])), ...(images.length ? value.notes : [])] };
+  const written = pages.flatMap((page) => ("text" in page ? [page.text] : []));
+  return { said: value, pages: pages.length, written, texts: [...written, ...(images.length ? value.notes : [])] };
 }
 
 export async function readDocument(original: Original, model: ModelCall | null, today: string, signal: AbortSignal): Promise<ReadInvoice> {
@@ -149,8 +158,8 @@ export async function readDocument(original: Original, model: ModelCall | null, 
     });
   }
   try {
-    const { said, pages, texts } = await askAbout(original, model, signal);
-    return invoiceFrom(said, { key: original.key, today, pages, texts });
+    const { said, ...asked } = await askAbout(original, model, signal);
+    return invoiceFrom(said, { key: original.key, today, ...asked });
   } catch (error) {
     if (!(error instanceof ProviderFailure) || signal.aborted) throw error;
     console.error("Model:", error.message);

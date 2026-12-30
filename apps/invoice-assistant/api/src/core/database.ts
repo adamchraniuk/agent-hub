@@ -163,6 +163,10 @@ const MIGRATIONS = [
   -- Apart from the Office, which a person may restore whenever they like.
   CREATE TABLE model_reads (owner TEXT PRIMARY KEY, day DATE NOT NULL, reads INTEGER NOT NULL);
   `,
+  `
+  -- How much lower the net amount of a line is than quantity times price. Null when nobody knows whether there is a discount, as in the lines from before.
+  ALTER TABLE invoice_lines ADD COLUMN discount NUMERIC;
+  `,
 ];
 
 export const openInvoicesDatabase = (url?: string): Database => openDatabase({ schema: "invoices", migrations: MIGRATIONS, url });

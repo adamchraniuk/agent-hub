@@ -1,4 +1,5 @@
-import type { Company, Direction, Invoice, InvoiceState, Line, Party, Source, VatRate } from "../../../shared/types.ts";
+import type { Company, Direction, Invoice, InvoiceState, Party, Source, VatRate } from "../../../shared/types.ts";
+import type { ReadLine } from "../imports/source.ts";
 import { vatOf } from "../invoices/vat.ts";
 
 /** How many months the Invoices go back, the current one included. */
@@ -27,7 +28,7 @@ interface Deal {
 }
 
 export type DemoCompany = Omit<Company, "id"> & { key: string; deals: Deal[] };
-export type DemoInvoice = Omit<Invoice, "id" | "companyId" | "partner" | "original" | "pages" | "category" | "attention" | "findings"> & { key: string };
+export type DemoInvoice = Omit<Invoice, "id" | "companyId" | "partner" | "original" | "pages" | "category" | "attention" | "findings" | "lines"> & { key: string; lines: ReadLine[] };
 
 const party = (name: string, taxId: string, address: string): Party => ({ name, taxId, address });
 
@@ -188,11 +189,11 @@ export const DEMO: DemoCompany[] = [
   },
 ];
 
-function lineOf([name, amount, unit, unitPrice, vatRate]: Item, ago: number): Line {
+function lineOf([name, amount, unit, unitPrice, vatRate]: Item, ago: number): ReadLine {
   const quantity = typeof amount === "number" ? amount : amount[ago % amount.length]!;
   const net = Math.round(quantity * unitPrice);
   const vat = vatOf(net, vatRate);
-  return { name, quantity, unit, unitPrice, vatRate, net, vat, gross: net + vat };
+  return { name, quantity, unit, unitPrice, discount: 0, vatRate, net, vat, gross: net + vat };
 }
 
 const isoDay = (at: Date) => at.toISOString().slice(0, 10);

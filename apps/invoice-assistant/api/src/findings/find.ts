@@ -8,7 +8,8 @@ import { vatOf } from "../invoices/vat.ts";
 export type Checked = Omit<InvoiceSummary, "attention" | "category"> & {
   seller: Party;
   buyer: Party;
-  lines: { name: string; rate: VatRate; net: number; vat: number }[];
+  /** `discount` is null when nobody knows whether there is one. */
+  lines: { name: string; quantity: number; unitPrice: number; discount: number | null; rate: VatRate; net: number; vat: number }[];
 };
 
 type Of<Kind> = Kind extends Finding ? Omit<Kind, "id" | "companyId" | "partner" | "closed"> : never;
@@ -54,6 +55,19 @@ function duplicates(invoices: Checked[]): Finding[] {
 const MAX_LINES = 5;
 const NEEDED_FOR_SUMS: Unsure[] = ["lines", "net", "vat", "gross"];
 
+/** Half of the last digit that a price in grosze has. One without a part of a grosz may be rounded to a whole one. */
+const roundedBy = (unitPrice: number) => 0.5 / 10 ** (/\.(\d*?)0*$/.exec(unitPrice.toFixed(6))![1]!.length);
+
+/** What quantity and price give, when the stated net amount is another one. A lower one may have a discount that nobody told us about. */
+function netOfLine({ quantity, unitPrice, discount, net }: Checked["lines"][number]): number | null {
+  const whole = quantity * unitPrice;
+  const counted = whole - Math.sign(whole) * Math.abs(discount ?? 0);
+  const spare = Math.abs(quantity) * roundedBy(unitPrice) + 1;
+  if (Math.abs(net - counted) <= spare + 1e-6) return null;
+  const isLower = net * counted >= 0 && Math.abs(net) < Math.abs(counted);
+  return discount === null && isLower ? null : Math.round(counted);
+}
+
 /** Programs round VAT of each line or of the whole rate, so up to one grosz for each line is not a difference. The document's own total has no such excuse. */
 function sums(one: Checked): Finding[] {
   if (one.unsure.some((name) => NEEDED_FOR_SUMS.includes(name))) return [];
@@ -61,8 +75,12 @@ function sums(one: Checked): Finding[] {
   const net = netOf(one.lines);
   const vat = grouped(one.lines, ({ rate }) => rate).reduce((sum, lines) => sum + vatOf(netOf(lines), lines[0]!.rate), 0);
   const ofLines = one.lines.flatMap((line, at): SumsFinding["parts"] => {
-    const counted = vatOf(line.net, line.rate);
-    return Math.abs(line.vat - counted) > 1 ? [{ part: "vat", stated: line.vat, counted, line: { at: at + 1, name: line.name } }] : [];
+    const which = { at: at + 1, name: line.name };
+    const [net, vat] = [netOfLine(line), vatOf(line.net, line.rate)];
+    return [
+      ...(net === null ? [] : [{ part: "net" as const, stated: line.net, counted: net, line: { ...which, ...(line.discount && { discount: Math.round(Math.abs(line.discount)) }) } }]),
+      ...(Math.abs(line.vat - vat) > 1 ? [{ part: "vat" as const, stated: line.vat, counted: vat, line: which }] : []),
+    ];
   });
   const all: (SumsFinding["parts"][number] & { spare: number })[] = [
     { part: "net", stated: one.net, counted: net, spare: one.lines.length },

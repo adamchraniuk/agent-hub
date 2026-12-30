@@ -33,17 +33,17 @@ function inOffice(read: ReadInvoice): Checked[] {
   const found = sidesOf(companies, read);
   return (found.length ? found : [{ direction: "cost" as const, companyId: "", byName: false }]).map((side) => {
     const { lines, ...invoice } = invoiceOf(read, { id: side.direction, owner: "eval", source: "file", importId: null, ...side, unsure: unsureOn(read.unsure, side) });
-    return { ...invoice, partner: invoice[side.direction === "sales" ? "buyer" : "seller"].name, lines: lines.map(({ name, vatRate, net, vat }) => ({ name, rate: vatRate, net, vat })) };
+    return { ...invoice, partner: invoice[side.direction === "sales" ? "buyer" : "seller"].name, lines: lines.map(({ vatRate, ...line }) => ({ ...line, rate: vatRate })) };
   });
 }
 
-type LinePart = "vatRate" | "net" | "vat";
+type LinePart = "quantity" | "unitPrice" | "vatRate" | "net" | "vat";
 /** The values about which a Finding says that something is wrong with them. */
 function concerned(finding: Finding): { fields: Field[]; line?: { at: number | "all"; parts: LinePart[] } }[] {
   switch (finding.kind) {
     case "tax_id": return [{ fields: [finding.side === "seller" ? "sellerTaxId" : "buyerTaxId"] }];
     case "sums": return finding.parts.map(({ part, line }) => {
-      if (line) return { fields: [], line: { at: line.at - 1, parts: ["vatRate", "net", "vat"] } };
+      if (line) return { fields: [], line: { at: line.at - 1, parts: part === "net" ? ["quantity", "unitPrice", "net"] : ["vatRate", "net", "vat"] } };
       if (part === "gross") return { fields: ["net", "vat", "gross"] };
       return { fields: [part], line: { at: "all", parts: part === "net" ? ["net"] : ["vatRate", "net"] } };
     });
@@ -156,8 +156,8 @@ function summary(batch: Batch, baseline?: Batch): string {
 async function readFile(file: EvalFile, model: ModelCall) {
   const type = file.name.endsWith(".pdf") ? "application/pdf" : "image/jpeg";
   try {
-    const { said, pages } = await askAbout({ content: await file.content(), type }, model, new AbortController().signal);
-    return { said, read: invoiceFrom(said, { key: file.name, today: TODAY, pages }) };
+    const { said, pages, written } = await askAbout({ content: await file.content(), type }, model, new AbortController().signal);
+    return { said, read: invoiceFrom(said, { key: file.name, today: TODAY, pages, written }) };
   } catch (error) {
     if (error instanceof ProviderFailure) throw new NotRun(error.message);
     if (error instanceof Refused || error instanceof ModelFailure) return { said: error.message, read: null };
