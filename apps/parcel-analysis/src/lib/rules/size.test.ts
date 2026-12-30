@@ -1,6 +1,8 @@
-import { expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { emptyStore } from "@/testing/store";
+import { showSpecies } from "../garden/catalogue";
 import { goodElements, layoutOf, zoning } from "@/testing/cards";
 import { toGarden } from "../agent/garden";
 import { buildCard } from "../card";
@@ -8,6 +10,9 @@ import { projectPatch } from "../project";
 import { loadSkills } from "../skills";
 import type { Layout, LayoutElement } from "../types";
 import { checkLayout } from "./check";
+
+beforeAll(async () => showSpecies(await (await emptyStore()).species.all()));
+afterAll(() => showSpecies(null));
 
 const fixture = (path: string) => JSON.parse(readFileSync(join(process.cwd(), "fixtures", path), "utf8"));
 const RECT = "206101_1.0013.366-46.json";
@@ -24,7 +29,7 @@ const plants = (kinds: number, count: number, spread = 0.1) => Array.from({ leng
 
 test("what the agent makes can be saved", () => {
   for (const file of readdirSync(join(process.cwd(), "fixtures/layouts"))) for (const elements of fixture(`layouts/${file}`) as LayoutElement[][]) expect(accepted(layoutOf(elements), elements)).toBe(true);
-  const garden = toGarden(fixture(`gardens/${RECT}`), card, { name: "a", priority: "b" });
+  const { layout: garden } = toGarden(fixture(`gardens/${RECT}`), card, { name: "a", priority: "b" });
   expect(accepted(garden, garden.elements)).toBe(true);
   // A rich garden: 35 elements, 20 of them rounded beds with a hundred plants.
   expect(accepted(beds(35, (i) => ({ x: (i % 6) * 6, y: Math.floor(i / 6) * 6, width: 6, depth: 6, ...(i < 20 && { outline: star(80, 3), plants: plants(5, 20, 0.4) }) })))).toBe(true);
@@ -37,7 +42,7 @@ test("a layout that would take long to check is refused", () => {
     elements: beds(71, () => ({})),
     corners: beds(11, () => ({ outline: star(400, 1) })),
     crossings: beds(60, (i) => ({ rotation: i * 1.4 })),
-    plants: beds(3, () => ({ plants: plants(10, 300) })),
+    plants: beds(5, () => ({ plants: plants(10, 300) })),
     place: layoutOf(far),
     outline: beds(1, () => ({ outline: [[0, 0], [50, 0], [0, 50]] })),
   };
@@ -48,7 +53,7 @@ test("a layout that would take long to check is refused", () => {
 test("the largest accepted layouts are checked in about a second", async () => {
   const rules = (await loadSkills()).find((s) => s.id === "garden")!.rules;
   const layouts = [
-    beds(2, (i) => ({ x: 20 + i * 12, width: 10, depth: 10, plants: plants(10, 300) })),
+    beds(4, (i) => ({ x: 20 + i * 12, width: 10, depth: 10, plants: plants(10, 300) })),
     beds(10, (i) => ({ x: (i % 4) * 9, y: Math.floor(i / 4) * 9, width: 9, depth: 9, outline: star(400, 5), plants: plants(10, 60) })),
     beds(33, (i) => ({ rotation: i * 2.7 })),
   ];
@@ -56,7 +61,7 @@ test("the largest accepted layouts are checked in about a second", async () => {
     expect(accepted(layout)).toBe(true);
     const started = performance.now();
     checkLayout(card, zoning(), rules, { access: null }, layout, { buildingType: "", minArea: null, wishes: "" });
-    // About 0.5 s on a laptop. The room is for a slow CI machine.
+    // About a second on a laptop. The room is for a slow CI machine.
     expect(performance.now() - started).toBeLessThan(3000);
   }
 });

@@ -4,12 +4,25 @@ import type { Identity } from "auth-client";
 import { type Database, json, openDatabase } from "database";
 import { say } from "language";
 import type { Project } from "../project";
+import { type SpeciesDesk, speciesDesk } from "./manageSpecies";
+import { PERENNIAL_LOOKS } from "./perennialLooks";
+import { POLISHED_SPECIES } from "./polishedSpecies";
+import { knowing, type SpeciesStore, speciesStore } from "./species";
+import { FIRST_CARE } from "./starterCare";
+import { FIRST_LOOKS } from "./starterLooks";
+import { SHRUB_LOOKS } from "./starterShrubLooks";
+import { STARTER_SPECIES } from "./starterSpecies";
+import { TREE_LOOKS } from "./starterTreeLooks";
 
 export class TooManyProjects extends Error {}
 const mostProjects = () => Number(/^[1-9]\d{0,5}$/.exec(process.env.MAX_PROJECTS?.trim() ?? "")?.[0] ?? 100);
 
 /** Storage behind a small interface, so that another store can replace it. */
 export interface ProjectStore {
+  /** The same for everybody. */
+  species: SpeciesStore;
+  /** For admins. */
+  desk: SpeciesDesk;
   get(owner: string, parcelId: string): Promise<Project | null>;
   /** A project that is still `untouched` takes no place. Saves what `next` makes of the project as it is now. Nothing else can change the project in between, so a check inside `next` holds. */
   change(owner: string, parcelId: string, next: (now: Project | null) => Project, untouched?: Project): Promise<Project>;
@@ -21,8 +34,15 @@ export interface ProjectStore {
 const NOBODY = "";
 type Row = { parcel_id: string; data: Project; updated_at: string };
 
-const MIGRATIONS = [
+export const MIGRATIONS = [
   "CREATE TABLE projects (owner TEXT NOT NULL, parcel_id TEXT NOT NULL, data JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL, PRIMARY KEY (owner, parcel_id))",
+  STARTER_SPECIES,
+  FIRST_LOOKS,
+  FIRST_CARE,
+  SHRUB_LOOKS,
+  TREE_LOOKS,
+  PERENNIAL_LOOKS,
+  POLISHED_SPECIES,
 ];
 export const openParcelDatabase = (url?: string) => openDatabase({ schema: "parcel", migrations: MIGRATIONS, url });
 
@@ -46,6 +66,8 @@ export function projectStore(db: Database): ProjectStore {
   }, { lock: [from, to] });
 
   return {
+    species: speciesStore(db),
+    desk: speciesDesk(db),
     get: (owner, parcelId) => find(db, owner, parcelId),
     change: (owner, parcelId, next, untouched) => db.together(async (inside) => {
       const before = await find(inside, owner, parcelId);
@@ -72,3 +94,6 @@ export function projectStore(db: Database): ProjectStore {
 
 const holder = globalThis as { parcelStore?: ProjectStore };
 export const store = () => (holder.parcelStore ??= projectStore(openParcelDatabase()));
+
+/** Reads the Species anew, so a change made by another program counts from the next request on. */
+export const withSpecies = async <T>(work: () => Promise<T>): Promise<T> => knowing(await store().species.all(), work);

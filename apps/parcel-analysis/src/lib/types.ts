@@ -143,6 +143,8 @@ export const FURNITURE = ["dining", "lounge", "lounger", "bench", "hammock", "gr
 export type Furniture = (typeof FURNITURE)[number];
 
 export interface Plant {
+  /** Id of its Species. Gardens saved before the ids have only the name. */
+  species?: string;
   name: string;
   count: number;
   /** Width of one grown plant in metres. */
@@ -186,6 +188,8 @@ export interface Layout {
   name: string;
   priority: string;
   rationale: string;
+  /** Only in a garden: what code adds to the words of the model. */
+  about?: { language: "pl" | "en"; safeFor: ("children" | "pets")[]; notes: string };
   elements: LayoutElement[];
 }
 

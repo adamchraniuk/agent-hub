@@ -8,7 +8,8 @@ type Model = Extract<LanguageModel, { specificationVersion: "v4" }>;
 type CallOptions = Parameters<Model["doGenerate"]>[0];
 type Generated = Awaited<ReturnType<Model["doGenerate"]>>;
 
-const TIMEOUT_MS = 300_000;
+/** A whole garden takes up to five minutes on a busy computer. The hub gives a task twenty. */
+const TIMEOUT_MS = 480_000;
 
 /** The only variables the program gets. API keys stay out, so the subscription pays and no key can leak. */
 const PASSED = [

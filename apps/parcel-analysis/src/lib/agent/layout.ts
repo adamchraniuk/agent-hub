@@ -6,10 +6,13 @@ import { largestRectangle } from "../geo/measure";
 import { area, bounds, type Polygon } from "../geo/polygon";
 import { plotArea } from "../card";
 import { named, skillTitle, variantName } from "../names";
+import { savable } from "../project";
 import { buildableArea, type CheckResult, checkLayout, zoneAllows } from "../rules/check";
+import { LARGEST, layoutSize } from "../rules/size";
 import type { Skill } from "../skills";
 import type { Assumptions, Brief, Layout, ParcelCard, Zoning } from "../types";
 import { describeGarden, GARDEN_SYSTEM, gardenAnswer, gardenText, LABELS_LANGUAGE, screenLanguage, toGarden } from "./garden";
+import { PlantBook } from "./plants";
 import { addUsage, type ModelCall, ModelFailure, ProviderFailure, type Usage } from "./model";
 
 export const MAX_CORRECTIONS = 3;
@@ -152,15 +155,17 @@ export async function runLayout(
   if (!zoneAllows(card, skill.rules.zones))
     throw new LayoutRefused(say(`Strefa ${card.localPlan?.zone || card.generalPlan?.zone} nie dopuszcza zabudowy „${skill.title}”.`, `Zone ${card.localPlan?.zone || card.generalPlan?.zone} does not allow “${skillTitle(skill)}”.`));
 
-  const task = garden ? describeGarden(card, zoning, skill, brief, assumptions, variant, photo !== undefined) : describeTask(card, zoning, skill, brief, assumptions, variant);
-  const written = (layout: Layout) => (garden ? gardenText(layout.elements) : JSON.stringify(layout.elements));
-  const ask = async (text: string): Promise<{ layout: Layout; usage: Usage }> => {
+  const book = new PlantBook(garden ? change?.layout.elements : []);
+  const ownWords = [brief.buildingType, brief.wishes, change?.request].filter(Boolean).join("\n");
+  const task = garden ? describeGarden(card, zoning, skill, brief, assumptions, variant, photo !== undefined, book) : describeTask(card, zoning, skill, brief, assumptions, variant);
+  const written = (layout: Layout) => (garden ? gardenText(layout.elements, book) : JSON.stringify(layout.elements));
+  const ask = async (text: string): Promise<{ layout: Layout; wrong: string[]; lost: string[]; usage: Usage }> => {
     if (garden) {
       const { value, usage } = await call({ system: GARDEN_SYSTEM, prompt: text, schema: gardenAnswer, images: photo && [{ data: photo, mediaType: "image/jpeg" }], signal });
-      return { layout: toGarden(value, card, variant), usage };
+      return { ...toGarden(value, card, variant, book, ownWords, change?.layout.about), usage };
     }
     const { value, usage } = await call({ system: SYSTEM, prompt: text, schema: layoutAnswer, signal });
-    return { layout: clean(value, variant), usage };
+    return { layout: clean(value, variant), wrong: [], lost: [], usage };
   };
   const edits = change?.edits ?? [];
   const byHand = edits.length
@@ -186,9 +191,11 @@ export async function runLayout(
     const started = performance.now();
     const answered = (tone: Step["tone"]) => note?.({ title: attempt ? say(`Model poprawia układ (${attempt})`, `The model corrects the layout (${attempt})`) : change ? say("Model zmienia układ", "The model changes the layout") : say("Model proponuje układ", "The model proposes a layout"), detail: say(`Wariant „${variant.name}”.`, `Variant “${shownName}”.`), path: ["runLayout", ...(attempt ? [] : ["skills", "runLayout"]), "model", "runLayout"], ms: Math.round(performance.now() - started), tone });
     let layout: Layout;
+    let found: string[];
+    let gone: string[];
     try {
       const result = await ask(prompt);
-      layout = result.layout;
+      ({ layout, wrong: found, lost: gone } = result);
       usage = addUsage(usage, result.usage);
       answered("ok");
     } catch (error) {
@@ -204,9 +211,14 @@ export async function runLayout(
     }
     const check = checkLayout(card, zoning, skill.rules, assumptions, layout, brief);
     const lost = words ? [] : lostEdits(edits, layout.elements);
-    const wrong = [...problems(removed.size ? checkLayout(card, zoning, asked, assumptions, layout, brief) : check), ...omitted(layout), ...lost];
-    // What the user placed or removed by hand comes before the rules.
-    const score = wrong.length + lost.length * 100;
+    const wrong = [...problems(removed.size ? checkLayout(card, zoning, asked, assumptions, layout, brief) : check), ...omitted(layout), ...found, ...gone, ...lost];
+    const tooLarge = !savable(layout);
+    if (tooLarge) {
+      const has = layoutSize(layout.elements);
+      wrong.push(`- [too large] the layout cannot be saved: ${(Object.keys(LARGEST) as (keyof typeof LARGEST)[]).map((k) => `${has[k]} ${k}, at most ${LARGEST[k]}`).join("; ")}. Join small elements, or cover large beds with fewer and wider plants`);
+    }
+    // What cannot be saved is of no use. What the user has already, and what they placed or removed by hand, comes before the rules.
+    const score = wrong.length + (lost.length + gone.length) * 100 + (tooLarge ? 100_000 : 0);
     if (score < fewest) [best, fewest] = [{ layout, check }, score];
     note?.({ title: say("Kod sprawdza układ", "Code checks the layout"), detail: say(`Wariant „${variant.name}”. ${wrong.length ? `Do modelu wraca uwag: ${wrong.length}.` : "Bez uwag."}`, `Variant “${shownName}”. ${wrong.length ? `Points sent back to the model: ${wrong.length}.` : "Nothing to correct."}`), path: ["runLayout", "check", "runLayout"], ms: null, tone: "ok" });
     if (!wrong.length) break;

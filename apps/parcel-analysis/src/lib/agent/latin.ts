@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CATALOGUE } from "../garden/catalogue";
+import { knownSpecies } from "../garden/catalogue";
 import type { ModelCall } from "./model";
 
 const answer = z.object({ plants: z.array(z.object({ name: z.string(), latin: z.string().nullable(), variety: z.string().nullable(), language: z.enum(["pl", "en"]) })) });
@@ -25,7 +25,7 @@ const tidy = (latin: string) => latin.replace(/\s*(?:×|\bx\b)\s*/g, " ").trim()
 
 export async function latinNames(call: ModelCall, names: string[], signal?: AbortSignal): Promise<Map<string, LatinName>> {
   const known = names.flatMap((name): [string, LatinName][] => {
-    const species = CATALOGUE.find((s) => s.name.pl === name || s.name.en === name);
+    const species = knownSpecies().find((s) => s.name.pl === name || s.name.en === name);
     return species ? [[name, { latin: species.latin, variety: null, english: species.name.en === name }]] : [];
   });
   const rest = names.filter((name) => !known.some(([n]) => n === name));

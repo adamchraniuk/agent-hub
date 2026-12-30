@@ -6,7 +6,7 @@ The one Postgres of the whole system. Each app has a schema of its own in it, an
 |---|---|---|
 | `auth` | apps/auth | accounts, sessions, guests, limits |
 | `hub` | apps/hub | conversations, messages, tasks with their history and marks, skills |
-| `parcel` | apps/parcel-analysis | the plot projects of each person |
+| `parcel` | apps/parcel-analysis | the plot projects of each person, the plant species of the garden planner |
 | `usage` | packages/model-usage | one row for each model call: tokens, cost, time, for whom; never what was written |
 | `northdesk` | apps/northdesk-sales-assistant | customer accounts, orders, recounts, quality, scenarios |
 

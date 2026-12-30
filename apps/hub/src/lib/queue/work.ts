@@ -50,8 +50,8 @@ export async function startWorker(store: HubStore, { concurrency = 2, desk = 2, 
   /** Finds out whose the message is. Other matters of the same message become tasks of their own. */
   async function assign(run: RunRecord, signal: AbortSignal): Promise<RunRecord> {
     await log.append(run.id, status(say("Wybieram agenta.", "Choosing an agent.")));
-    const [asked, person] = await Promise.all([store.messages(run.conversationId), store.ownerOf(run.conversationId)]);
-    const [first, ...others] = await asUsage({ run: run.id, person: person ?? undefined, source: "web" }, () => choose(untilQuestion(asked ?? [], run.messageId!), run.context ?? {}, signal));
+    const talk = await store.conversation(run.conversationId);
+    const [first, ...others] = await asUsage({ run: run.id, person: talk?.owner ?? undefined, source: "web" }, () => choose(untilQuestion(talk?.messages ?? [], run.messageId!), run.context ?? {}, signal));
     signal.throwIfAborted();
     const mine: RunRecord = { ...run, status: "running", ...taken(first!) };
     await store.saveRun(mine);

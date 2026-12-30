@@ -5,7 +5,7 @@ import { LanguageSwitch, useLanguage, useSay } from "language/react";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EMPTY_VALUES, gardenZoning } from "@/lib/agent/zoning";
 import { withUser } from "@/lib/card";
-import { type Species, speciesById } from "@/lib/garden/catalogue";
+import { showSpecies, type Species, speciesById } from "@/lib/garden/catalogue";
 import type { Moment } from "@/lib/garden/growth";
 import { changeCount, insideOf, plantAt } from "@/lib/garden/planting";
 import { undoEdit } from "@/lib/edits";
@@ -25,6 +25,8 @@ import { START } from "./TimeBar";
 import { useHost } from "./useHost";
 import { Walk } from "./Walk";
 
+/** An admin may hide or change a Species while somebody has it in hand. */
+const LOOK_AGAIN_MS = 5000;
 const TABS = { card: { pl: "Karta", en: "Card" }, plan: { pl: "Plan", en: "Plan" }, intent: { pl: "Zamierzenie", en: "Brief" }, layout: { pl: "Układ", en: "Layout" }, decision: { pl: "Decyzja", en: "Decision" } } satisfies Record<string, Both>;
 type Tab = keyof typeof TABS;
 
@@ -137,6 +139,7 @@ export function Workspace({ hub }: { hub: string }) {
 
   useEffect(() => {
     api.state().then((s) => {
+      showSpecies(s.species);
       setApp(s);
       const query = new URLSearchParams(location.search);
       framed.current = query.get("embed") === "1";
@@ -189,6 +192,28 @@ export function Workspace({ hub }: { hub: string }) {
     const timer = setTimeout(() => setNotice(""), 7000);
     return () => clearTimeout(timer);
   }, [notice]);
+  const inHand = useRef(armed);
+  inHand.current = armed;
+  const loaded = app !== null;
+  useEffect(() => {
+    if (!loaded) return;
+    let open = true;
+    const look = () => void api.species().then(({ species }) => {
+      if (!open) return;
+      showSpecies(species);
+      setApp((a) => a && (JSON.stringify(a.species) === JSON.stringify(species) ? a : { ...a, species }));
+      const held = inHand.current;
+      const now = held && species.find((s) => s.id === held.id);
+      if (!held) return;
+      if (now && !now.hidden) return JSON.stringify(now) === JSON.stringify(held) ? undefined : setArmed(now);
+      setArmed(null);
+      setNotice(words.current(`Administrator właśnie ukrył gatunek „${held.name.pl}”. Wybierz inny.`, `An admin has just hidden the species “${held.name.en}”. Choose another one.`));
+    }).catch(() => {});
+    window.addEventListener("focus", look);
+    if (armed) look();
+    const timer = armed ? setInterval(look, LOOK_AGAIN_MS) : undefined;
+    return () => { open = false; window.removeEventListener("focus", look); clearInterval(timer); };
+  }, [loaded, armed?.id]);
   const onKey = useRef<(e: KeyboardEvent) => void>(() => {});
   useEffect(() => {
     const listen = (e: KeyboardEvent) => onKey.current(e);

@@ -90,6 +90,7 @@ const ENGLISH = new Map(Object.entries({
   "Rośliny mieszczą się po wyrośnięciu": "Grown plants fit",
   "Rzeczy mają prawdziwe rozmiary": "Things have real sizes",
   "Rabaty są obsadzone": "The beds are planted",
+  "Rośliny obok siebie mają zgodne potrzeby": "Plants next to each other have matching needs",
   "Rabaty i drzewa mają podane rośliny": "Beds and trees name their plants",
   "Auto dojedzie na miejsce": "A car can reach its place",
   "Wiata, altana i domek min. 3 m od granicy": "Carport, gazebo and shed at least 3 m from the boundary",
