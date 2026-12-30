@@ -1,14 +1,17 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
-import type { Database, Queries } from "database";
+import { type Database, json, type Queries } from "database";
 import { say } from "language";
-import { type Decided, type Finding, type Invoice, type InvoiceList, type InvoiceState, type InvoiceSummary, type Line, STOPS_APPROVAL } from "../../../shared/types.ts";
+import { type Company, type Correction, type Decided, type Direction, type Finding, type Invoice, type InvoiceList, type InvoiceState, type InvoiceSummary, type Line, type OutOfScope, STOPS_APPROVAL } from "../../../shared/types.ts";
 import { polishDay } from "../core/polishDay.ts";
 import { type Clock, CLOCK, DATABASE } from "../core/tokens.ts";
+import { pictureOf } from "../documents/pages.ts";
 import { FindingsService } from "../findings/findings.service.ts";
 import { OfficeService } from "../office/office.service.ts";
 import { categoryOf } from "./category.ts";
 import type { Row } from "./csv.ts";
+import { invoiceKey, KEY_NOW, saveLines } from "./save.ts";
 import type { CsvQuery, ListQuery } from "./schema.ts";
+import { sidesOf } from "./sides.ts";
 import { SUMMARY } from "./summary.ts";
 import { sumsOf } from "./sums.ts";
 
@@ -59,7 +62,7 @@ export class InvoicesService {
     await this.offices.ensure(owner);
     return this.db.together(async (on) => {
       const invoice = await on.one<Kept<Invoice>>(
-        `SELECT ${SUMMARY}, sold_on::text AS "soldOn", seller, buyer, (SELECT name FROM imports WHERE imports.id = import_id) AS original FROM invoices WHERE owner = $1 AND id::text = $2`,
+        `SELECT ${SUMMARY}, sold_on::text AS "soldOn", seller, buyer, (SELECT name FROM imports WHERE imports.id = import_id) AS original, COALESCE((SELECT pages FROM imports WHERE imports.id = import_id), 0) AS pages FROM invoices WHERE owner = $1 AND id::text = $2`,
         [owner, id],
       );
       if (!invoice) throw unknown();
@@ -77,15 +80,47 @@ export class InvoicesService {
   decide(owner: string, asked: string[], state: Exclude<InvoiceState, "to_check">): Promise<Decided> {
     const ids = [...new Set(asked)];
     return this.db.together(async (on) => {
-      const found = await on.all<Pick<Invoice, "id" | "number" | "state">>("SELECT id, number, state FROM invoices WHERE owner = $1 AND id = ANY ($2::uuid[]) ORDER BY array_position($2::uuid[], id)", [owner, ids]);
+      const found = await on.all<Pick<Invoice, "id" | "number" | "state" | "unsure">>("SELECT id, number, state, unsure FROM invoices WHERE owner = $1 AND id = ANY ($2::uuid[]) ORDER BY array_position($2::uuid[], id)", [owner, ids]);
       if (found.length < ids.length) throw unknown();
       const findings = await this.findings.all(on, owner);
       const stopped = (id: string) => state === "approved" && attentionOf(id, findings).some((kind) => STOPS_APPROVAL.includes(kind));
-      const skipped = found.flatMap(({ id, number, state: now }): Decided["skipped"] => (now !== "to_check" ? [{ id, number, why: "decided" }] : stopped(id) ? [{ id, number, why: "findings" }] : []));
+      const skipped = found.flatMap(({ id, number, state: now, unsure }): Decided["skipped"] => (now !== "to_check" ? [{ id, number, why: "decided" }] : state === "approved" && unsure.length ? [{ id, number, why: "unsure" }] : stopped(id) ? [{ id, number, why: "findings" }] : []));
       const changed = found.map(({ id }) => id).filter((id) => !skipped.some((one) => one.id === id));
       await on.run("UPDATE invoices SET state = $3 WHERE owner = $1 AND id = ANY ($2::uuid[])", [owner, changed, state]);
       return { changed, skipped };
     }, { lock: owner });
+  }
+
+  /**
+   * Under the lock of the Office, so nobody approves the Invoice in the middle. A copy of the other Company from the same file
+   * has the same values, so it gets them too, unless it is decided.
+   */
+  async correct(owner: string, id: string, { lines, ...said }: Correction): Promise<Invoice> {
+    const outOfScope: OutOfScope[] = [...(said.currency === "PLN" ? [] : ["currency" as const]), ...new Set(said.outOfScope)];
+    const values = { ...said, outOfScope, lines: outOfScope.length ? [] : lines.map((line) => ({ ...line, gross: line.net + line.vat })) };
+    await this.db.together(async (on) => {
+      const one = await on.one<{ state: InvoiceState; byModel: boolean; importId: string }>(`SELECT state, by_model AS "byModel", import_id AS "importId" FROM invoices WHERE owner = $1 AND id::text = $2`, [owner, id]);
+      if (!one) throw unknown();
+      if (!one.byModel) throw new ConflictException(say("Poprawia się tylko wartości odczytane przez model.", "Only values read by a model can be corrected."));
+      if (one.state !== "to_check") throw new ConflictException(say("Decyzja o tej fakturze już zapadła.", "This invoice is already decided."));
+      const copies = await on.all<{ id: string; direction: Direction }>("SELECT id, direction FROM invoices WHERE owner = $1 AND import_id = $2 AND state = 'to_check'", [owner, one.importId]);
+      const sides = sidesOf(await on.all<Company>(`SELECT id, name, tax_id AS "taxId" FROM companies WHERE owner = $1`, [owner]), { ...values, byModel: true });
+      for (const copy of copies) {
+        const side = sides.find(({ direction }) => direction === copy.direction) ?? (copies.length === 1 ? sides[0] : undefined);
+        if (!side && copy.id !== id) continue;
+        if (!side) throw new ConflictException(say("Żadna firma z tego biura nie jest stroną faktury z takimi danymi.", "No company of this office is a side of an invoice with these values."));
+        const same = await on.one(`SELECT 1 FROM invoices WHERE owner = $1 AND company_id = $2 AND source = 'file' AND id <> $3 AND (source_key = $4 OR ${KEY_NOW} = $4)`, [owner, side.companyId, copy.id, invoiceKey(values)]);
+        if (same) throw new ConflictException(say(`Faktura ${values.number} tego sprzedawcy już jest w biurze z innego pliku. Odrzuć jedną z nich.`, `The invoice ${values.number} of this seller is already in the office from another file. Reject one of them.`));
+        await on.run(
+          `UPDATE invoices SET corrected = true, unsure = '{}', company_id = $3, direction = $4, number = $5, issued_on = $6, sold_on = $7, due_on = $8, seller = $9, buyer = $10,
+             currency = $11, out_of_scope = $12, net = $13, vat = $14, gross = $15 WHERE owner = $1 AND id = $2`,
+          [owner, copy.id, side.companyId, side.direction, values.number, values.issuedOn, values.soldOn, values.dueOn, json(values.seller), json(values.buyer), values.currency, outOfScope, values.net, values.vat, values.gross],
+        );
+        await on.run("DELETE FROM invoice_lines WHERE invoice_id = $1", [copy.id]);
+        await saveLines(on, [{ id: copy.id, lines: values.lines }]);
+      }
+    }, { lock: owner });
+    return this.one(owner, id);
   }
 
   async pay(owner: string, id: string, paid: boolean): Promise<Invoice> {
@@ -107,5 +142,17 @@ export class InvoicesService {
     );
     if (!file) throw new NotFoundException(say("Ta faktura nie ma pliku.", "This invoice has no file."));
     return file;
+  }
+
+  async picture(owner: string, id: string, page: string): Promise<Buffer> {
+    const none = () => new NotFoundException(say("Nie ma takiej strony.", "There is no such page."));
+    const file = await this.db.one<{ type: string; content: Buffer }>(
+      "SELECT type, content FROM invoices JOIN imports ON imports.id = import_id WHERE invoices.owner = $1 AND invoices.id::text = $2 AND $3 IN (SELECT number::text FROM generate_series(1, pages) AS number)",
+      [owner, id, page],
+    );
+    if (!file) throw none();
+    const picture = await pictureOf(file.content, file.type, Number(page));
+    if (!picture) throw none();
+    return picture;
   }
 }

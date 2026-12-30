@@ -60,6 +60,10 @@ test("a file gives the same kind of Invoice as KSeF, with everything that is in 
     vat: 5034,
     gross: 32789,
     original: "koszt.xml",
+    pages: 0,
+    byModel: false,
+    corrected: false,
+    unsure: [],
     paidOn: null,
     currency: "PLN",
     outOfScope: [],
@@ -144,15 +148,17 @@ test("a file that is not a good e-invoice says why, and does not stop the others
   expect(await everything(hania)).toHaveLength(before.length + 1);
 });
 
-test("a file that is too large or is not XML is refused at once", async () => {
+test("a file that is too large or of another kind is refused at once", async () => {
   const hania = person("hania");
   const send = async (content: string | Uint8Array<ArrayBuffer>, language = "pl", name = "a.xml") => {
     const response = await request(`imports/file?name=${name}`, { ...hania.session, "accept-language": language }, "POST", content);
     return [response.status, ((await response.json()) as { error?: string }).error];
   };
   const before = await hania.imports();
-  expect(await send(bakery + " ".repeat(1_000_000))).toEqual([413, "Plik jest za duży. Limit to 1 MB."]);
-  expect(await send(new Uint8Array([0x50, 0x4b, 3, 4]), "en")).toEqual([415, "This is not an XML file."]);
+  expect(await send(bakery + " ".repeat(1_000_000))).toEqual([413, "Plik XML jest za duży. Limit to 1 MB."]);
+  expect(await send(new Uint8Array([0x50, 0x4b, 3, 4]), "en")).toEqual([415, "This is not an XML file, a PDF or a picture in JPEG, PNG or WebP."]);
+  expect(await send(new Uint8Array(8_000_001))).toEqual([413, "Plik jest za duży. Limit to 8 MB."]);
+  expect(await send(new Uint8Array([0, 0, 0, 24, ...new TextEncoder().encode("ftypheic"), 0, 0]))).toEqual([415, "Zdjęć HEIC nie da się odczytać. Zapisz je jako JPEG."]);
   expect((await send(""))[0]).toBe(415);
   expect((await send(bakery, "pl", ""))[0]).toBe(400);
   expect(await hania.imports()).toEqual(before);

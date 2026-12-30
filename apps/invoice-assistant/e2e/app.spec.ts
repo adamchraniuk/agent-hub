@@ -149,11 +149,11 @@ test.describe(() => {
       file("opakowania.xml", xml),
       file("stawka.xml", xml.replace("<P_12>8<", "<P_12>99<")),
       file("zdjecie.xml", "PK"),
-      file("ogromny.xml", " ".repeat(1_000_001)),
+      file("ogromny.xml", `<a>${" ".repeat(1_000_001)}</a>`),
     ]);
     await expect(dialog.getByRole("alert").getByRole("listitem")).toHaveCount(2);
-    await expect(dialog.getByRole("alert")).toContainText("zdjecie.xml: To nie jest plik XML.");
-    await expect(dialog.getByRole("alert")).toContainText("ogromny.xml: Plik jest za duży. Limit to 1 MB.");
+    await expect(dialog.getByRole("alert")).toContainText("zdjecie.xml: To nie jest plik XML, PDF ani zdjęcie");
+    await expect(dialog.getByRole("alert")).toContainText("ogromny.xml: Plik XML jest za duży. Limit to 1 MB.");
     const failed = history(page).filter({ hasText: "stawka.xml" });
     await expect(failed).toContainText("Nie udało się");
     await expect(failed).toContainText("Nieprawidłowa wartość pola P_12.");

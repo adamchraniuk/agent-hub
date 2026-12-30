@@ -37,8 +37,8 @@ export type ChatMessage = UIMessage<never, { status: { text: string }; step: Ste
 
 const EVERYTHING: Question = { wants: "findings", company: null, month: null, direction: null, by: null, category: null, partner: null, number: null, state: null };
 const noModel = () => say(
-  "Do rozmowy potrzebny jest model językowy, a żaden nie jest ustawiony. Ustaw MODEL w pliku .env, na przykład claude-code:haiku, i uruchom aplikację ponownie. Lista faktur, import, uwagi i CSV działają bez niego.",
-  "A chat needs a language model, and none is set. Set MODEL in the file .env, for example claude-code:haiku, and start the app again. The list of invoices, the import, the findings and the CSV work without it.",
+  "Do rozmowy potrzebny jest model językowy, a żaden nie jest ustawiony. Ustaw MODEL w pliku .env, na przykład claude-code:haiku, i uruchom aplikację ponownie. Lista faktur, import z KSeF i z XML, uwagi i CSV działają bez niego.",
+  "A chat needs a language model, and none is set. Set MODEL in the file .env, for example claude-code:haiku, and start the app again. The list of invoices, the import from KSeF and XML, the findings and the CSV work without it.",
 );
 
 @Injectable()

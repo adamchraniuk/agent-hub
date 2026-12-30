@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { type Finding, FINDING_KINDS, type InvoiceSummary, type MissingFinding, type Party, type SumsFinding, type VatRate } from "../../../shared/types.ts";
+import { type Finding, FINDING_KINDS, type InvoiceSummary, type MissingFinding, type Party, type SumsFinding, type Unsure, type VatRate } from "../../../shared/types.ts";
 import { vatOf } from "../invoices/vat.ts";
 
 /** What the checks need to know about an Invoice. */
@@ -49,8 +49,11 @@ function duplicates(invoices: Checked[]): Finding[] {
   });
 }
 
+const NEEDED_FOR_SUMS: Unsure[] = ["lines", "net", "vat", "gross"];
+
 /** Programs round VAT of each line or of the whole rate, so up to one grosz for each line is not a difference. The document's own total has no such excuse. */
 function sums(one: Checked): Finding[] {
+  if (one.unsure.some((name) => NEEDED_FOR_SUMS.includes(name))) return [];
   const lines = one.rates.reduce((sum, rate) => sum + rate.lines, 0);
   const net = one.rates.reduce((sum, rate) => sum + rate.net, 0);
   const vat = one.rates.reduce((sum, rate) => sum + vatOf(rate.net, rate.rate), 0);
@@ -77,8 +80,8 @@ const taxIds = (one: Checked): Finding[] =>
   });
 
 function unpaid(one: Checked, today: string): Finding[] {
-  const { id, direction, dueOn, paidOn, number, gross } = one;
-  if (direction !== "cost" || !dueOn || paidOn || dueOn >= today) return [];
+  const { id, direction, dueOn, paidOn, number, gross, unsure } = one;
+  if (direction !== "cost" || !dueOn || paidOn || dueOn >= today || unsure.includes("gross")) return [];
   return [finding(one, monthOf(one.issuedOn), { kind: "unpaid", number, dueOn, gross, invoices: [id] }, [id, dueOn, gross])];
 }
 

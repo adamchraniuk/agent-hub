@@ -3,9 +3,10 @@ import type { Identity } from "auth-client";
 import { Access, Who } from "auth-client/nest";
 import type { Response } from "express";
 import { say } from "language";
+import type { Correction } from "../../../shared/types.ts";
 import { csvOf } from "./csv.ts";
 import { InvoicesService } from "./invoices.service.ts";
-import { type CsvQuery, csvQuery, type Deciding, deciding, type ListQuery, listQuery, type Paying, paying } from "./schema.ts";
+import { correcting, type CsvQuery, csvQuery, type Deciding, deciding, type ListQuery, listQuery, type Paying, paying } from "./schema.ts";
 
 const OWN_FILE = { "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store" };
 
@@ -35,6 +36,11 @@ export class InvoicesController {
     return this.invoices.decide(owner, ids, state);
   }
 
+  @Post(":id/correct")
+  correct(@Who() { id: owner }: Identity, @Param("id") id: string, @Body({ schema: correcting }) correction: Correction) {
+    return this.invoices.correct(owner, id, correction);
+  }
+
   @Post(":id/paid")
   pay(@Who() { id: owner }: Identity, @Param("id") id: string, @Body({ schema: paying }) { paid }: Paying) {
     return this.invoices.pay(owner, id, paid);
@@ -44,5 +50,11 @@ export class InvoicesController {
   async original(@Who() { id: owner }: Identity, @Param("id") id: string, @Res() response: Response) {
     const { name, type, content } = await this.invoices.original(owner, id);
     response.attachment(name).set({ "Content-Type": type, ...OWN_FILE }).send(content);
+  }
+
+  /** For the eyes: a new picture of the page, so nothing that somebody put into the file reaches the browser. */
+  @Get(":id/pages/:page")
+  async page(@Who() { id: owner }: Identity, @Param("id") id: string, @Param("page") page: string, @Res() response: Response) {
+    response.set({ "Content-Type": "image/jpeg", "Content-Security-Policy": "default-src 'none'; sandbox", ...OWN_FILE }).send(await this.invoices.picture(owner, id, page));
   }
 }

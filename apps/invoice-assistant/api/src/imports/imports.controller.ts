@@ -42,7 +42,7 @@ export class ImportsController {
 }
 
 async function bodyOf(request: Request): Promise<Uint8Array> {
-  const tooLarge = () => new PayloadTooLargeException(say("Plik jest za duży. Limit to 1 MB.", "The file is too large. The limit is 1 MB."));
+  const tooLarge = () => new PayloadTooLargeException(say("Plik jest za duży. Limit to 8 MB.", "The file is too large. The limit is 8 MB."));
   if (Number(request.headers["content-length"]) > MAX_FILE_BYTES) throw tooLarge();
   const parts: Buffer[] = [];
   let size = 0;

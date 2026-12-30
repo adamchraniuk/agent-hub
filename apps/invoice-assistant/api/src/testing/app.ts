@@ -1,8 +1,8 @@
 import "reflect-metadata";
 import { afterAll } from "bun:test";
-import type { ModelCall } from "agent-models";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Test } from "@nestjs/testing";
+import type { ModelCall } from "agent-models";
 import { startTestAuth, type TestPerson } from "auth-client/testing";
 import { testDatabase } from "database/testing";
 import type { Import, Imported, InvoiceList, InvoicesCard, Office } from "../../../shared/types.ts";
@@ -32,21 +32,21 @@ interface Options {
   database?: string;
   sources?: Partial<Sources>;
   times?: Partial<Times>;
+  /** Stands for the language model. Without it the app has none. */
+  model?: ModelCall | null;
   /** Starts something that stands at Northdesk's address and uses the same login service. */
   northdesk?: (login: string) => Promise<string>;
-  /** Stands for the language model. Without it the app has none. */
-  model?: ModelCall;
 }
 
 /** The whole API over HTTP, with an empty database and a login service of its own. Call it at the top of a test file, not in a test. */
-export async function openInvoices({ today = "2026-11-20", database, sources, times, northdesk, model }: Options = {}) {
+export async function openInvoices({ today = "2026-11-20", database, sources, times, model = null, northdesk }: Options = {}) {
   const login = await startTestAuth();
-  const settings: Settings = { api: new URL("http://127.0.0.1:0"), screen: new URL(SCREEN), northdesk: new URL((await northdesk?.(login.url)) ?? "http://127.0.0.1:1"), model: model && "test:model", auth: login.url, database: database ?? (await testDatabase()) };
+  const settings: Settings = { api: new URL("http://127.0.0.1:0"), screen: new URL(SCREEN), northdesk: new URL((await northdesk?.(login.url)) ?? "http://127.0.0.1:1"), model: model ? "test:model" : undefined, auth: login.url, database: database ?? (await testDatabase()) };
   let now = new Date(`${today}T12:00:00Z`);
   const building = Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(SETTINGS).useValue(settings)
     .overrideProvider(CLOCK).useValue(() => now)
-    .overrideProvider(MODEL).useValue(model ?? null)
+    .overrideProvider(MODEL).useValue(model)
     .overrideProvider(TIMES).useValue({ look: 50, hold: 5000, pause: 10, ...times });
   if (sources) building.overrideProvider(SOURCES).useValue(sources);
   const testing = await building.compile();
@@ -76,7 +76,7 @@ export async function openInvoices({ today = "2026-11-20", database, sources, ti
     async function settled(): Promise<Import[]> {
       for (const until = Date.now() + 15_000; Date.now() < until; await Bun.sleep(20)) {
         const all = await imports();
-        if (all.every(({ state }) => state === "done" || state === "failed")) return all;
+        if (all.every(({ state }) => state !== "waiting" && state !== "reading")) return all;
       }
       throw new Error(`Still at work: ${JSON.stringify(await imports())}`);
     }

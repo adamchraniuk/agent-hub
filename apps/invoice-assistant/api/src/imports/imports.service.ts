@@ -10,6 +10,7 @@ import { ImportWorker } from "./worker.ts";
 
 /** Together with their originals, which stay in the database. */
 const MAX_IMPORTS = 200;
+const MAX_BYTES = 200_000_000;
 
 @Injectable()
 export class ImportsService {
@@ -51,9 +52,12 @@ export class ImportsService {
           kept.push({ ...known!, fresh: false });
         }
       }
-      const { count } = (await on.one<{ count: number }>("SELECT count(*) AS count FROM imports WHERE owner = $1", [owner]))!;
+      const { count, bytes } = (await on.one<{ count: number; bytes: number }>("SELECT count(*) AS count, COALESCE(sum(octet_length(content)), 0)::bigint AS bytes FROM imports WHERE owner = $1", [owner]))!;
       if (count > MAX_IMPORTS && kept.some(({ fresh }) => fresh)) {
         throw new ConflictException(say(`Biuro może mieć najwyżej ${MAX_IMPORTS} importów. Usuń nieudane albo przywróć dane.`, `An office can have at most ${MAX_IMPORTS} imports. Remove the failed ones or restore the data.`));
+      }
+      if (bytes > MAX_BYTES && kept.some(({ fresh }) => fresh)) {
+        throw new ConflictException(say("Pliki biura zajmują już 200 MB. Usuń nieudane importy albo przywróć dane.", "The files of the office already take 200 MB. Remove the failed imports or restore the data."));
       }
       return kept;
     }, { lock: owner });
@@ -69,7 +73,7 @@ export class ImportsService {
 
   async remove(owner: string, id: string): Promise<Import> {
     const one = await this.one(owner, id);
-    if (!(await this.db.run("DELETE FROM imports WHERE owner = $1 AND id = $2 AND state = 'failed'", [owner, one.id]))) {
+    if (!(await this.db.run("DELETE FROM imports WHERE owner = $1 AND id = $2 AND state IN ('failed', 'held')", [owner, one.id]))) {
       throw new ConflictException(say("Usunąć można tylko nieudany import.", "Only a failed import can be removed."));
     }
     return one;
@@ -82,4 +86,4 @@ export class ImportsService {
   }
 }
 
-const AGAIN = "UPDATE imports SET state = 'waiting', tries = 0, free_at = now(), error = NULL WHERE state = 'failed' AND owner = $1";
+const AGAIN = "UPDATE imports SET state = 'waiting', tries = 0, free_at = now(), error = NULL WHERE state IN ('failed', 'held') AND owner = $1";

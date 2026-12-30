@@ -77,6 +77,7 @@ test("an Invoice has its sides, Source and lines, and the lines add up to its su
     vat: 13163,
     gross: 276413,
     original: null,
+    pages: 0,
     paidOn: "2026-11-18",
     currency: "PLN",
     outOfScope: [],

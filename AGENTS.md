@@ -44,7 +44,7 @@ Then ask the person to open `.env` in their editor and fill in the secret:
 | a Google, OpenAI or xAI key | `google:<model>`, `openai:<model>`, `xai:<model>` | `GOOGLE_GENERATIVE_AI_API_KEY`, `OPENAI_API_KEY`, `XAI_API_KEY` |
 | nothing, only wants to look | empty | none |
 
-Without a model the pages work, the PC builder and the plot agent give prepared demo answers, and office supplies and translations do not work. The invoices work without one too: the list, the import, the checks and the approval. Only questions about them need a model.
+Without a model the pages work, the PC builder and the plot agent give prepared demo answers, and office supplies and translations do not work. The invoices need one only to answer questions and to read PDFs and pictures; the list, the checks and the approval work without it.
 
 Check that the secret is there without showing it: `grep -cE '^(CLAUDE_CODE_OAUTH_TOKEN|[A-Z_]*API_KEY)=.+' .env` must print 1 or more, unless `MODEL` is empty.
 
