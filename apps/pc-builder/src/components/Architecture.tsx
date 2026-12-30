@@ -84,10 +84,10 @@ export function Architecture({ app, traces }: { app: AppState; traces: Traces })
       <aside>
         <section className="ask">
           <h2>{say("Odtwórz przebieg", "Replay a run")}</h2>
-          <label htmlFor="run">{say("Przebieg", "Run")}<select id="run" value={run} onChange={(e) => choose(Number(e.target.value))}>{runs.map((r, i) => <option key={r.name} value={i}>{r.name}</option>)}</select></label>
+          <label className="f" htmlFor="run">{say("Przebieg", "Run")}<select id="run" value={run} onChange={(e) => choose(Number(e.target.value))}>{runs.map((r, i) => <option key={r.name} value={i}>{r.name}</option>)}</select></label>
           <div className="row">
             <button type="button" aria-label={say("Poprzedni krok", "Previous step")} disabled={!step} onClick={() => go((step ?? 0) - 1)}>◀</button>
-            <button type="button" className="primary" onClick={play}>{playing ? say("Pauza", "Pause") : say("Odtwórz", "Play")}</button>
+            <button type="button" className="main" onClick={play}>{playing ? say("Pauza", "Pause") : say("Odtwórz", "Play")}</button>
             <button type="button" aria-label={say("Następny krok", "Next step")} disabled={step === steps.length - 1} onClick={() => go(step === null ? 0 : step + 1)}>▶</button>
             <small>{step === null ? 0 : step + 1} / {steps.length}</small>
           </div>
