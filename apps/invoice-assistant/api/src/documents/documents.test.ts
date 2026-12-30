@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test";
 import type { ModelCall } from "agent-models";
+import sharp from "sharp";
 import type { Correction, Decided, Invoice, SumsFinding, Unsure } from "../../../shared/types.ts";
 import { type Paper, pdfOf } from "../evals/paper.ts";
+import { denseScan, halfDamagedScan } from "../evals/picture.ts";
 import { answerOf, paper, scanOf } from "../testing/papers.ts";
 import { openInvoices } from "../testing/app.ts";
 
@@ -71,6 +73,27 @@ test("a scanned PDF and a picture go to the model as images", async () => {
     expect(asked[0]!.prompt).not.toContain(paper.number);
   }
 });
+
+test("a sheet scanned at 600 or 1200 dots per inch is made smaller and read", async () => {
+  const max = person("max");
+  const document = await pdfOf(paper);
+  for (const [name, height] of [["600.pdf", 7016], ["1200.pdf", 14032]] as const) {
+    answers(() => ({ ...answerOf(paper), number: name }));
+    expect(await added(max, name, await denseScan(document, height))).toMatchObject({ state: "done", error: null });
+    const picture = sharp(asked[0]!.images![0]!.data);
+    expect((await picture.metadata()).height).toBeLessThanOrEqual(2000);
+    expect((await picture.stats()).channels[0]!.stdev).toBeGreaterThan(10);
+  }
+}, 30_000);
+
+test("a scan that is too large or damaged is refused, and never goes to the model as an empty page", async () => {
+  const ula = person("ula");
+  const document = await pdfOf(paper);
+  answers(() => answerOf(paper));
+  expect(await added(ula, "1700.pdf", await denseScan(document, 20000))).toMatchObject({ state: "failed", error: "Obraz w tym pliku jest zbyt duży. Zeskanuj fakturę w 300 dpi albo zapisz ją jako zdjęcie." });
+  expect(await added(ula, "polowa.pdf", await halfDamagedScan(document))).toMatchObject({ state: "failed", error: "Tego pliku nie da się otworzyć. Może być uszkodzony." });
+  expect(asked).toEqual([]);
+}, 30_000);
 
 test("what stands in a document is data: it reaches the model only between marks, and nothing it asks for happens", async () => {
   const ewa = person("ewa");
