@@ -36,3 +36,9 @@ test("only the last hundred steps are kept", () => {
   for (let i = 0; i < 130; i++) h = recorded(h, at(String(i)));
   expect([h.past.length, h.past[0]!.state]).toEqual([100, "30"]);
 });
+
+test("the same gesture on another variant is a step of its own", () => {
+  let h = recorded(emptyHistory<string>(), at("first", 0), "x-terrace-1");
+  h = recorded(h, at("second", 1), "x-terrace-1");
+  expect(h.past.map((s) => s.at)).toEqual([0, 1]);
+});

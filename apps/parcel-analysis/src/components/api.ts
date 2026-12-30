@@ -70,7 +70,7 @@ export const api = {
     const response = await fetch("/api/garden-picture", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
     return response.ok ? response.blob() : read<Blob>(response);
   },
-  revise: (id: string, variant: number, request: string) => send<Project>("POST", "revise", { id, variant, request }),
+  revise: (id: string, variant: number, request: string) => send<Project & { notice: string }>("POST", "revise", { id, variant, request }),
 };
 
 export const num = (v: number, digits = 2) => v.toLocaleString(localeOf(spoken()), { minimumFractionDigits: digits, maximumFractionDigits: digits });

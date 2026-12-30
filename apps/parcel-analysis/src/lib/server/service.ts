@@ -16,7 +16,7 @@ import { mainPlan, withUser } from "../card";
 import { factsOf } from "../chat/facts";
 import { plantFacts } from "../chat/plantFacts";
 import { DEMO_PARCELS, fixtureName, resolutionName } from "../demo";
-import { editsSince } from "../edits";
+import { editsSince, takenBack } from "../edits";
 import type { Note } from "../flow/trace";
 import { bounds } from "../geo/polygon";
 import { named, variantName } from "../names";
@@ -387,7 +387,7 @@ async function generate(id: string, signal?: AbortSignal, live?: Note): Promise<
 
 export const reviseLayout = (id: string, index: number, request: string, signal?: AbortSignal, live?: Note) => withSpecies(() => revise(id, index, request, signal, live));
 
-async function revise(id: string, index: number, request: string, signal?: AbortSignal, live?: Note): Promise<Project> {
+async function revise(id: string, index: number, request: string, signal?: AbortSignal, live?: Note): Promise<Project & { notice: string }> {
   const { project, base } = await layoutInput(id);
   const variant = project.variants[index];
   if (!variant) throw new LayoutRefused(say("Nie ma takiego wariantu.", "There is no such variant."));
@@ -397,10 +397,10 @@ async function revise(id: string, index: number, request: string, signal?: Abort
   const saved = await patchProject(id, (latest) => {
     if (latest.skillId !== project.skillId || !isDeepStrictEqual(latest.variants[index], variant))
       throw new LayoutRefused(say("Układ zmienił się w trakcie pracy agenta. Twoja zmiana została, a odpowiedź agenta pominięto. Wyślij polecenie ponownie.", "The layout changed while the agent was working. Your change stays, and the agent's answer was left out. Send the request again."));
-    return { variants: latest.variants.map((v, i) => (i === index ? run : v)) };
+    return { variants: latest.variants.map((v, i) => (i === index ? { ...run, edited: variant.edited } : v)) };
   });
   live?.({ title: say("Zapis wariantu", "Saving the variant"), path: SAVED, ms: null, tone: "ok" });
-  return saved;
+  return { ...saved, notice: takenBack(edits, run.layout.elements) };
 }
 
 export async function exportInput(id: string, index: number) {

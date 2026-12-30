@@ -3,6 +3,7 @@
 import { useSay } from "language/react";
 import { useRef, useState } from "react";
 import { EMPTY_VALUES } from "@/lib/agent/zoning";
+import { alike } from "@/lib/alike";
 import { variantName } from "@/lib/names";
 import type { Project } from "@/lib/project";
 import { api, num } from "./api";
@@ -28,29 +29,31 @@ export function Workspace({ hub }: { hub: string }) {
   const [comparing, setComparing] = useState(false);
   const [picking, setPicking] = useState<{ byKey: boolean } | null>(null);
   const [map, setMap] = useState(false);
-  const [replacing, setReplacing] = useState<(() => void) | null>(null);
+  const [replacing, setReplacing] = useState<{ then: () => void; maybe: boolean } | null>(null);
   /** Another number is another visit to a plot, which starts with nothing chosen. */
   const [visit, setVisit] = useState(0);
   const forget = useRef(() => {});
 
   const plot = useProject({
     onLeave: () => { setStep("card"); setComparing(false); setPicking(null); setVisit((v) => v + 1); setActive(0); },
-    onLoaded: ({ variants: made, zoning }: Project, kept) => {
+    onLoaded: ({ variants: made, zoning }: Project, kept, before) => {
       setMap(false);
-      forget.current();
+      const newVariants = !before || !alike(before.variants, made);
+      if (newVariants) forget.current();
       if (active >= made.length) setActive(0);
       if (!kept) return;
-      if (made.length) setStep("design");
-      else if (zoning && !zoning.confirmed) setStep("plan");
+      if (made.length) { if (newVariants) setStep("design"); }
+      else if (zoning && !zoning.confirmed && !alike(before?.zoning, zoning)) setStep("plan");
     },
   });
-  const { app, card, project, busy, error, setError, save } = plot;
+  const { app, card, project, busy, error, setError, unsaved, save } = plot;
   const host = useHost(hub, card ? { parcel: card.id, variant: active } : null);
   useReload(host.version, () => { const id = plot.isOpen(); if (id) void plot.open(id, false, true); });
   const variants = useVariant({ card, project, active, setActive, locked: busy === "layouts" || busy === "revise" || host.busy, save });
   forget.current = variants.forget;
   const { skill, garden, checks } = useChecks(app, card, project);
 
+  const notSaved = unsaved && <p className="error" role="alert">{say("Ostatnie zmiany nie są zapisane.", "The last changes are not saved.")} {unsaved} <button type="button" className="s" onClick={() => void plot.flush()}>{say("Zapisz teraz", "Save now")}</button></p>;
   const problem = error && <p className="error" role="alert">{error} <button type="button" className="s" onClick={() => setError("")}>{say("Ukryj", "Hide")}</button></p>;
   const choose = (id: string) => { if (card || !host.pick(id)) void plot.open(id); };
   const frame = host.framed ? "workspace framed" : "workspace";
@@ -86,7 +89,7 @@ export function Workspace({ hub }: { hub: string }) {
     if (made) variants.forget();
     return made;
   };
-  const askToReplace = (then: () => void) => (project.variants.length ? setReplacing(() => then) : then());
+  const askToReplace = (then: () => void, maybe = false) => (project.variants.length ? setReplacing({ then, maybe }) : then());
   const check = checks[active];
   const side = {
     card: <CardTab card={card} tasks={project.tasks} busy={busy !== null} onRefresh={() => void plot.open(card.id, true)} onTask={addTask} onNext={() => go("plan")} />,
@@ -94,7 +97,7 @@ export function Workspace({ hub }: { hub: string }) {
       onRead={() => void plot.readZoning()} onChange={(zoning) => save({ zoning })} onNext={() => go("brief")}
       onManual={() => save({ zoning: { origin: "manual", quotes: [], conditions: [], allowedBuildings: [], values: EMPTY_VALUES, confirmed: false } })} />,
     brief: <BriefTab app={app} card={card} project={project} skill={skill} busy={busy} picking={picking !== null} onSave={save} onPicking={(on, byKey) => setPicking(on ? { byKey } : null)} onTask={addTask}
-      onSkill={(s) => askToReplace(() => save({ skillId: s.id, skillReason: say("Wybór użytkownika.", "Chosen by the user."), variants: [] }))} onSuggest={() => void plot.work("suggest", api.suggest)} onDesign={() => askToReplace(() => void generate())} />,
+      onSkill={(s) => askToReplace(() => save({ skillId: s.id, skillReason: say("Wybór użytkownika.", "Chosen by the user."), variants: [] }))} onSuggest={() => askToReplace(() => void plot.work("suggest", api.suggest), true)} onDesign={() => askToReplace(() => void generate())} />,
     design: check ? null : (
       <div className="content">
         <h2>{say("Nie ma jeszcze projektu", "There is no design yet")}</h2>
@@ -111,11 +114,12 @@ export function Workspace({ hub }: { hub: string }) {
       {!host.framed && <TopBar app={app} title={`${say("Działka", "Plot")} ${card.id}`}>{[card.region, card.commune, `${num(card.measurements.area, 0)} m²`].filter(Boolean).join(", ")}</TopBar>}
       <Steps step={step} onStep={go} onOther={host.framed ? undefined : () => setMap(true)}
         done={{ card: true, plan: Boolean(project.zoning?.confirmed), brief: project.variants.length > 0, design: project.variants.length > 0, decision: project.decision !== null }} />
+      {notSaved}
       {problem}
       <Design key={`${card.id}-${visit}`} plot={{ ...plot, app, card, project }} variants={variants} checks={checks} skill={skill} garden={garden} step={step} host={host} side={side}
         comparing={comparing} onComparing={setComparing} picking={picking} onPicked={(access) => { if (access) save({ assumptions: { access } }); setPicking(null); }} onStep={go} onTask={addTask} onRevise={revise} />
       {map && <MapDialog onClose={() => setMap(false)}><MapPicker start={{ at: null, zoom: 6 }} card={card} busy={busy !== null} parcels={app.parcels} onPick={choose} /></MapDialog>}
-      {replacing && <Replace edited={project.variants.some((v) => v.edited)} onReplace={replacing} onClose={() => setReplacing(null)} />}
+      {replacing && <Replace edited={project.variants.some((v) => v.edited)} maybe={replacing.maybe} onReplace={replacing.then} onClose={() => setReplacing(null)} />}
     </main>
   );
 }

@@ -2,7 +2,7 @@ import { useSay } from "language/react";
 import { type ReactNode, useEffect, useRef } from "react";
 import { Icon } from "ui/react";
 
-export function Replace({ edited, onReplace, onClose }: { edited: boolean; onReplace: () => void; onClose: () => void }) {
+export function Replace({ edited, maybe, onReplace, onClose }: { edited: boolean; /** Only when the agent chooses another kind of project. */ maybe: boolean; onReplace: () => void; onClose: () => void }) {
   const say = useSay();
   const box = useRef<HTMLDialogElement>(null);
   useEffect(() => { if (!box.current?.open) box.current?.showModal(); }, []);
@@ -10,6 +10,7 @@ export function Replace({ edited, onReplace, onClose }: { edited: boolean; onRep
   return (
     <dialog ref={box} className="ask-dialog" aria-label={title} onClose={onClose}>
       <h2>{title}</h2>
+      {maybe && <p>{say("Stanie się tak, jeśli agent wybierze inny rodzaj projektu niż teraz.", "This happens if the agent chooses another kind of project than now.")}</p>}
       <p>{edited ? say("Są w nich Twoje ręczne zmiany. Znikną razem z wariantami i nie da się tego cofnąć.", "They hold changes that you made by hand. These go with the variants, and this cannot be undone.") : say("Obecne warianty znikną i nie da się tego cofnąć.", "The present variants will be gone, and this cannot be undone.")} {say("Jeśli chcesz je zachować, najpierw je wyeksportuj.", "To keep them, export them first.")}</p>
       <div className="row">
         <button type="button" autoFocus onClick={() => box.current?.close()}>{say("Zostaw obecne", "Keep the present ones")}</button>

@@ -9,6 +9,7 @@ import type { Note, Step } from "../flow/trace";
 import type { Point } from "../geo/polygon";
 import { designText, poisonText } from "../garden/designText";
 import { coordinates } from "../locate";
+import { editsSince, takenBack } from "../edits";
 import { variantName } from "../names";
 import { PARCEL_IN_TEXT } from "../parcelId";
 import type { Project, ProjectPatch } from "../project";
@@ -253,13 +254,14 @@ export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<
       }
 
       const index = read.variant ?? Math.min(selected, project.variants.length - 1);
-      const old = project.variants[index]!.layout;
+      const { layout: old, base } = project.variants[index]!;
       status(say(`Poprawiam wariant „${shownName(old.name)}”. To może potrwać kilka minut.`, `Changing the variant “${shownName(old.name)}”. This can take a few minutes.`));
-      project = await reviseLayout(plot, index, text.slice(0, MAX_REQUEST), signal, live);
+      const { notice: _, ...revised } = await reviseLayout(plot, index, text.slice(0, MAX_REQUEST), signal, live);
+      project = revised;
       show();
       const { layout } = project.variants[index]!;
       const design = await withSpecies(async () => designText(layout));
-      reply(() => `${isDeepStrictEqual(layout.elements, old.elements) ? say(`Rysunek wariantu „${shownName(layout.name)}” zostaje bez zmian.`, `The drawing of the variant “${shownName(layout.name)}” stays as it was.`) : say(`Zmieniłem wariant „${shownName(layout.name)}”.`, `I have changed the variant “${shownName(layout.name)}”.`)} ${design}`);
+      reply(() => `${isDeepStrictEqual(layout.elements, old.elements) ? say(`Rysunek wariantu „${shownName(layout.name)}” zostaje bez zmian.`, `The drawing of the variant “${shownName(layout.name)}” stays as it was.`) : say(`Zmieniłem wariant „${shownName(layout.name)}”.`, `I have changed the variant “${shownName(layout.name)}”.`)} ${[takenBack(editsSince(base, old.elements), layout.elements), design].filter(Boolean).join(" ")}`);
     }, (waits) => writer.write({ type: "data-status", data: { text: waits ? say("Czekam na wolny model.", "Waiting for a free model.") : doing }, transient: true })).finally(() => noteChange().catch((error: unknown) => console.error("The change of the plot was not noted:", error)))),
   });
 }
