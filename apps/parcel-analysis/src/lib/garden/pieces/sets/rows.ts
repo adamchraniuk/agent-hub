@@ -17,7 +17,7 @@ import { ROWS as planter } from "./planter/rows";
 import { ROWS as rainBarrel } from "./rain-barrel/rows";
 
 /** True once every Set has its 50 Pieces. The tests then demand it. */
-export const COMPLETE = false;
+export const COMPLETE = true;
 
 type Plain = Omit<Piece, "set" | "settings" | "name"> & Partial<Pick<Piece, "settings">> & { pl: string; en: string };
 const ALL: Record<PieceSet, Plain[]> = {
