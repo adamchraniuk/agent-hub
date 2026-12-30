@@ -9,7 +9,9 @@ export interface Build<S extends Settings = Settings> {
   draw: (k: Kit, size: Room, settings: S) => void;
 }
 export type Builds = Record<string, Build<never>>;
-export const define = <S extends Settings>(usual: S, draw: Build<S>["draw"]): Build<S> => ({ usual, draw });
+/** Without it `false` would be the only value that a row may give. */
+type Wide<S> = { [K in keyof S]: S[K] extends boolean ? boolean : S[K] };
+export const define = <S extends Settings>(usual: S, draw: Build<Wide<S>>["draw"]): Build<Wide<S>> => ({ usual: usual as Wide<S>, draw });
 
 type Row<Name, S> = Omit<Piece, "set" | "build" | "settings" | "name"> & { pl: string; en: string; build: Name; settings?: Partial<S> };
 /** The starter rows of a Set. The compiler checks that each names a Build of the Set and settings that it has. */
