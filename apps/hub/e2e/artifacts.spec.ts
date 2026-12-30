@@ -186,5 +186,5 @@ test("a message to a company: the draft in the chat, an edit and the sending in 
   await page.screenshot({ path: "test-results/message-artifact-phone.png" });
   await page.getByRole("button", { name: "Pokaż v2" }).click();
   await page.getByRole("button", { name: "Kontynuuj od v2" }).click();
-  await expect(page.getByText(/^W panelu jest obecny stan tej wiadomości/)).toBeVisible();
+  await expect(page.getByText(/^Zaczynasz od tekstu tej wersji/)).toBeVisible();
 });

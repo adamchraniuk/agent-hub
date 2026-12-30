@@ -2,6 +2,8 @@ import { type Language, localeOf } from "language";
 import { formatsIn } from "../../../shared/formats.ts";
 
 const MAX_NAME = 120;
+/** A text from an Invoice stays in one line, so it cannot look like a part of the prompt. */
+export const cleanName = (text: string) => text.replace(/[<>*\s]+/g, " ").trim().slice(0, MAX_NAME);
 
 /** Writes the facts of one answer and remembers every value that it wrote, so that the words of the model can be compared with them. */
 export class Sheet {
@@ -47,9 +49,8 @@ export class Sheet {
     this.taxIds.add(clean);
     return clean;
   }
-  /** A text from an Invoice stays in one line, so it cannot look like a part of the prompt. */
   name(text: string): string {
-    const clean = text.replace(/[<>*\s]+/g, " ").trim().slice(0, MAX_NAME);
+    const clean = cleanName(text);
     this.names.add(clean);
     return clean;
   }

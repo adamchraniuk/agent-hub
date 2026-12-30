@@ -114,6 +114,10 @@
   {"kind": "writing", "text": "Przetłumacz na angielski: Dzień dobry, prosimy o przesłanie faktury za październik i potwierdzenie zapłaty.", "active": "invoices", "expected": "writing"},
   {"kind": "writing", "text": "Popraw błędy w wiadomości do firmy: Dzien dobry, prosze o brakujacą fakture od dostawcy", "active": "invoices", "expected": "writing"},
   {"kind": "writing", "text": "Przetłumacz tę wiadomość do firmy na angielski", "active": "invoices", "expected": "writing"},
+  {"kind": "writing", "text": "Translate this message to the company into English", "active": "invoices", "expected": "writing"},
+  {"kind": "writing", "text": "Popraw błędy w tym tekście: Brakuje nam faktóry za pażdziernik od dostawcy", "active": "invoices", "expected": "writing"},
+  {"kind": "invoices", "text": "Skróć ją", "active": "invoices", "expected": "invoices"},
+  {"kind": "two", "text": "Przetłumacz tę wiadomość na angielski i zamów 10 ryz papieru A4", "active": "invoices", "expected": "writing+northdesk"},
   {"kind": "writing", "text": "Correct the mistakes in this message to the company: We needs the invoice from October", "active": "invoices", "expected": "writing"},
   {"kind": "orders", "text": "Napisz do hurtowni, że zamawiam 10 ryz papieru A4", "active": "invoices", "expected": "northdesk"},
   {"kind": "none", "text": "Napisz maila do szefa z życzeniami", "active": null, "expected": "none"}

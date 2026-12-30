@@ -4,7 +4,7 @@ const between = (text: string, tag: string) => new RegExp(`<${tag}>\\n([\\s\\S]*
 const NOTHING = { wants: "findings", company: null, month: null, direction: null, by: null, category: null, partner: null, number: null, state: null, finding: null };
 
 /** What the agent asks a model: to understand a message, and then to put the facts into words or to write a letter about them. */
-export type Asked = { system: string } & ({ kind: "read"; message: string; prompt: string } | { kind: "write"; message: string; facts: string } | { kind: "draft"; message: string; matters: string });
+export type Asked = { system: string } & ({ kind: "read"; message: string; prompt: string } | { kind: "write"; message: string; facts: string } | { kind: "draft"; message: string; matters: string; prompt: string; /** The letter that it is to go on from. */ earlier: string | null });
 export interface Letter { subject: string; body: string }
 
 /** What a model that keeps to the rules writes. */
@@ -16,7 +16,7 @@ export function modelThat({ reads, writes, drafts = ({ matters }) => letterOf(ma
   const call: ModelCall = async ({ system, prompt, schema }) => {
     const message = between(prompt, "message");
     if (prompt.includes("<matters>")) {
-      const one = { kind: "draft" as const, system, message, matters: between(prompt, "matters") };
+      const one = { kind: "draft" as const, system, message, matters: between(prompt, "matters"), prompt, earlier: /<earlier ([\w-]{36})>\n([\s\S]*?)\n<\/earlier \1>/.exec(prompt)?.[2] ?? null };
       asked.push(one);
       return { value: schema.parse(drafts(one)), usage: { input: 300, output: 30 } };
     }

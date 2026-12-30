@@ -55,7 +55,7 @@ export const agents: AgentAdapter[] = [
       pl: ["Czego brakuje w Kwarcowej Piekarni w październiku?", "Jakie koszty miało Studio Trzmiel według kategorii?", "Które faktury Northdeska są po terminie?", "Przygotuj raport Kwarcowej Piekarni za zeszły miesiąc", "Napisz do Kwarcowej Piekarni wiadomość o brakujących fakturach"],
       en: ["What is missing for Kwarcowa Piekarnia in October?", "What were the costs of Studio Trzmiel by category?", "Which invoices of Northdesk are overdue?", "Prepare a report of Kwarcowa Piekarnia for last month", "Write a message to Kwarcowa Piekarnia about the missing invoices"],
     },
-    notFor: ["ordering goods, also with an invoice for the order", "the price, stock or delivery of office supplies", "translating or correcting a text that the user gives, also one about invoices", "tax advice"],
+    notFor: ["ordering goods, also with an invoice for the order", "the price, stock or delivery of office supplies", "translating a text or correcting its mistakes, also one about invoices or a draft of its own", "tax advice"],
     evals: async () => [],
   }),
 ];

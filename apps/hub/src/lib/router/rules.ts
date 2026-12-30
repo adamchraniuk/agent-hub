@@ -19,6 +19,7 @@ export function certain(messages: HubMessage[], context: TurnContext): Decided |
   if (context.agentId) return toAgent(context.agentId, active, "rule", say("Agent wybrany ręcznie.", "Agent chosen by hand."));
   const text = textOf(messages.at(-1));
   if (WITH_TEXT.test(text)) return toAgent("writing", active, "rule", say("Wiadomość to polecenie i tekst do tłumaczenia albo poprawy.", "The message is a request and a text to translate or correct."));
+  if (TRANSLATE.test(text) && !matters(text)) return toAgent("writing", active, "rule", say("Prośba o tłumaczenie.", "A request to translate."));
   if (NAMES_PLOT(text) && best(text)?.id !== "northdesk" && !matters(text)) return toAgent("parcel", active, "rule", say("Wiadomość wskazuje działkę numerem albo współrzędnymi.", "The message points to a plot by its number or coordinates."));
   if (ABOUT_HUB.test(text) && !scoresOf(text)[0]!.score) return toHub("rule", say("Pytanie do huba o zespół albo jego pracę.", "A question to the hub about the team or its work."));
   if (!active && GREETING.test(text)) return toHub("rule", say("Powitanie.", "A greeting."));
@@ -31,6 +32,9 @@ const STOP = /^\s*(?:zatrzymaj|przerwij|stop)(?=[\s,.!]|$)/iu;
 
 /** What follows the colon is the text to work on, and it may name anything, also paper or a plot. */
 const WITH_TEXT = /^\s*(?:(?:proszę|możesz|please|can you|could you)\s+)?(?:przetłumacz|translate|proofread|(?:correct|fix|check)\s+(?:the\s+|my\s+)?(?:mistakes|errors|text|spelling|punctuation|grammar)|popraw\s+(?:błędy|tekst|ortografię|pisownię|interpunkcję|gramatykę)|sprawdź\s+(?:ortografię|pisownię|interpunkcję|gramatykę))[^:\n]{0,60}:/iu;
+
+/** Without a text of its own it is about the last answer, and the model then tends to stay with the agent that wrote it. */
+const TRANSLATE = /^\s*(?:(?:proszę|możesz|please|can you|could you)\s+)?(?:przetłumacz(?:yć)?|translate)(?!\p{L})/iu;
 
 /** An invoice that a buyer wants with an order. Any other one is a document in the books. */
 const FOR_ORDER = /z fakturą|na fakturę|wystaw\p{L}*(?: \p{L}+)? faktur\p{L}*|faktur\p{L}* (?:na firmę|(?:do|za) (?:\p{L}+ )?zamówieni)|(?:with|issue) an invoice|invoice for (?:my|the) order/giu;

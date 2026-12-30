@@ -2,7 +2,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import { type ModelCall, ModelFailure, ProviderFailure } from "agent-models";
 import { PlaceRefused } from "agent-models/places";
 import { createUIMessageStream, generateId, type InferUIMessageChunk, type UIMessage } from "ai";
-import { localeOf, say } from "language";
+import { type Language, localeOf, say } from "language";
 import { inLanguage } from "language/server";
 import { formatsIn } from "../../../shared/formats.ts";
 import type { CompanyMessage, InvoicesCard, Made, MadeKind, MonthReport } from "../../../shared/types.ts";
@@ -12,7 +12,7 @@ import type { Settings } from "../core/settings.ts";
 import { type Clock, CLOCK, MODEL, SETTINGS } from "../core/tokens.ts";
 import { FindingsService } from "../findings/findings.service.ts";
 import { InvoicesService } from "../invoices/invoices.service.ts";
-import { type Letter, plainLetter, refusalOf, tidy, writeLetter } from "../messages/letter.ts";
+import { earlierLetter, type Letter, type Matters, plainLetter, refusalOf, tidy, writeLetter } from "../messages/letter.ts";
 import { MessagesService } from "../messages/messages.service.ts";
 import { OfficeService } from "../office/office.service.ts";
 import { ReportsService } from "../reports/reports.service.ts";
@@ -38,6 +38,15 @@ interface Step {
 }
 interface Usage { model: string; input: number; output: number }
 export type ChatMessage = UIMessage<never, { status: { text: string }; step: Step; invoices: InvoicesCard; monthReport: MonthReport; companyMessage: CompanyMessage; artifact: Omit<Made, "content">; usage: Usage }>;
+
+/** How an answer reaches the person, and how the tokens of a model are counted. */
+interface Telling {
+  status: (words: string) => void;
+  step: (title: string, detail: string, path: string[], started?: number, tone?: Step["tone"]) => void;
+  keep: (made: Made) => void;
+  tell: (words: string) => void;
+  asking: <T>(work: Promise<{ value: T; usage: Pick<Usage, "input" | "output"> }>) => Promise<T>;
+}
 
 const EVERYTHING: Question = { ...NO_FILTERS, wants: "findings" };
 const noModel = () => say(
@@ -140,35 +149,7 @@ export class AgentService {
           step(say("Program liczy i szuka", "The program counts and searches"), card ? `${card.title}. ${card.label}.` : answer.made ? `${answer.made.name}.` : answer.letter ? `${say("Sprawy do wiadomości", "Matters for the message")}: ${answer.letter.findings.length}.` : say("To pytanie nie sięga do danych.", "This question does not reach the data."), ["chat", "answers", ...(card || answer.made || answer.letter ? ["books"] : [])], started);
           if (card) show(card, asked);
           if (answer.made) keep(answer.made);
-          if (answer.letter) {
-            const matters = answer.letter;
-            const own = new Sheet(language);
-            const { matters: given, ...plain } = inLanguage(language, () => plainLetter(own, matters));
-            status(say("Piszę szkic wiadomości.", "Writing the draft of a message."));
-            started = performance.now();
-            let letter: Letter = plain;
-            try {
-              const raw = await asking(inLanguage(language, () => writeLetter(this.model!, text, given, language, skills, signal)));
-              const written = inLanguage(language, () => tidy(raw));
-              step(say("Model pisze szkic", "The model writes the draft"), say("Dostał tylko sprawy, które znalazł program.", "It got only the matters that the program found."), ["chat", "writeAnswer", "model"], started);
-              if (inLanguage(language, () => refusalOf(written, own, matters)) === null) {
-                letter = written;
-                step(say("Szkic się zgadza", "The draft agrees"), say("Są w nim wszystkie sprawy i żadnej obcej liczby.", "It has every matter and no strange number."), ["writeAnswer", "check", "chat"]);
-              } else step(say("Szkic modelu odrzucony", "The model's draft is refused"), say("Czegoś w nim brakowało albo miał coś, czego nie ma w faktach. Szkic jest z programu.", "It lacked something or had something that is not in the facts. The draft is written by the program."), ["writeAnswer", "check", "chat"], undefined, "denied");
-            } catch (error) {
-              if (signal.aborted || !(error instanceof ModelFailure || error instanceof ProviderFailure)) throw error;
-              step(say("Model nie napisał szkicu", "The model wrote no draft"), say("Szkic jest z programu.", "The draft is written by the program."), ["chat", "writeAnswer", "model"], started, "error");
-            }
-            const { message, kept, sentAt } = await this.messages.draft(owner, matters, language, letter, asked);
-            step(say("Szkic zapisany", "The draft is saved"), say("Czeka na człowieka. Nikt go nie wysłał.", "It waits for a person. Nobody has sent it."), ["chat", "books", "store"]);
-            keep(message);
-            return tell(inLanguage(language, () => [
-              facts,
-              kept && say("Twojej poprawionej wiadomości nie zmieniłem, to jest nowy szkic.", "I have not changed the message that you edited; this is a new draft."),
-              sentAt && `${say("Wcześniejsza wiadomość o tym samym okresie jest wysłana", "An earlier message about the same time was sent on")} ${formatsIn(localeOf(language)).day(polishDay(new Date(sentAt)))}.`,
-              say("Przeczytaj go, popraw i wyślij w panelu. Ja niczego nie wysyłam, a wysyłka jest tylko symulowana.", "Read it, edit it and send it in the panel. I send nothing, and the sending is only simulated."),
-            ].filter(Boolean).join("\n")));
-          }
+          if (answer.letter) return await this.writeMessage(answer.letter, facts, { owner, text, last, skills, asked, language, signal }, { status, step, keep, tell, asking });
           if (answer.fixed) return tell(facts);
 
           status(say("Układam odpowiedź.", "Putting the answer into words."));
@@ -195,6 +176,36 @@ export class AgentService {
         }
       }),
     });
+  }
+
+  private async writeMessage(matters: Matters, facts: string, { owner, text, last, skills, asked, language, signal }: Pick<ChatRequest, "text" | "last" | "skills"> & { owner: string; asked: Question; language: Language; signal: AbortSignal }, { status, step, keep, tell, asking }: Telling): Promise<void> {
+    const own = new Sheet(language);
+    const { matters: given, ...plain } = inLanguage(language, () => plainLetter(own, matters));
+    const earlier = earlierLetter(last, matters);
+    status(say("Piszę szkic wiadomości.", "Writing the draft of a message."));
+    const started = performance.now();
+    let letter: Letter = plain;
+    try {
+      const raw = await asking(inLanguage(language, () => writeLetter(this.model!, { message: text, matters: given, earlier }, language, skills, signal)));
+      const written = inLanguage(language, () => tidy(raw));
+      step(say("Model pisze szkic", "The model writes the draft"), earlier ? say("Dostał sprawy, które znalazł program, i tekst wcześniejszej wersji.", "It got the matters that the program found and the words of the earlier version.") : say("Dostał tylko sprawy, które znalazł program.", "It got only the matters that the program found."), ["chat", "writeAnswer", "model"], started);
+      if (inLanguage(language, () => refusalOf(written, own, matters, earlier)) === null) {
+        letter = written;
+        step(say("Szkic się zgadza", "The draft agrees"), say("Są w nim wszystkie sprawy i żadnej obcej liczby.", "It has every matter and no strange number."), ["writeAnswer", "check", "chat"]);
+      } else step(say("Szkic modelu odrzucony", "The model's draft is refused"), say("Czegoś w nim brakowało albo miał coś, czego nie ma w faktach. Szkic jest z programu.", "It lacked something or had something that is not in the facts. The draft is written by the program."), ["writeAnswer", "check", "chat"], undefined, "denied");
+    } catch (error) {
+      if (signal.aborted || !(error instanceof ModelFailure || error instanceof ProviderFailure)) throw error;
+      step(say("Model nie napisał szkicu", "The model wrote no draft"), say("Szkic jest z programu.", "The draft is written by the program."), ["chat", "writeAnswer", "model"], started, "error");
+    }
+    const { message, kept, sentAt } = await this.messages.draft(owner, matters, language, letter, asked);
+    step(say("Szkic zapisany", "The draft is saved"), say("Czeka na człowieka. Nikt go nie wysłał.", "It waits for a person. Nobody has sent it."), ["chat", "books", "store"]);
+    keep(message);
+    tell(inLanguage(language, () => [
+      facts,
+      kept && say("Twojej poprawionej wiadomości nie zmieniłem, to jest nowy szkic.", "I have not changed the message that you edited; this is a new draft."),
+      sentAt && `${say("Wcześniejsza wiadomość o tym samym okresie jest wysłana", "An earlier message about the same time was sent on")} ${formatsIn(localeOf(language)).day(polishDay(new Date(sentAt)))}.`,
+      say("Przeczytaj go, popraw i wyślij w panelu. Ja niczego nie wysyłam, a wysyłka jest tylko symulowana.", "Read it, edit it and send it in the panel. I send nothing, and the sending is only simulated."),
+    ].filter(Boolean).join("\n")));
   }
 
   private async books(owner: string): Promise<Books> {
