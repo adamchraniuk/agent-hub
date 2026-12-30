@@ -2,7 +2,7 @@ import { expect, spyOn, test } from "bun:test";
 import { type ModelCall, ModelFailure, ProviderFailure } from "agent-models";
 import { pdfOf } from "../evals/paper.ts";
 import { openInvoicesDatabase } from "../core/database.ts";
-import { MODEL_READS } from "../imports/worker.ts";
+import { AT_ONCE, MODEL_READS } from "../imports/worker.ts";
 import { openInvoices } from "../testing/app.ts";
 import { answerOf, paper } from "../testing/papers.ts";
 
@@ -82,19 +82,31 @@ test("after the last reading of the day a PDF waits, also after the data are res
 
 test("a person with one file does not wait for all the files of another one", async () => {
   const [zoe, max] = [withModel.person("zoe"), withModel.person("max")];
+  answering = () => answerOf(paper);
   const order: string[] = [];
-  let go = () => {};
-  const gate = new Promise<void>((done) => { go = done; });
-  waiting = async (prompt) => { order.push(/of-(\w+)/.exec(prompt)![1]!); await gate; };
+  const reading: (() => void)[] = [];
+  let isOpen = false;
+  waiting = async (prompt) => {
+    order.push(/of-(\w+)/.exec(prompt)![1]!);
+    if (!isOpen) await new Promise<void>((done) => reading.push(done));
+  };
+  const until = async (is: () => boolean) => {
+    for (const end = Date.now() + 15_000; !is(); await Bun.sleep(5)) if (Date.now() > end) throw new Error(`Still waiting: ${order}`);
+  };
+  const files = AT_ONCE.model + 3;
   try {
-    for (let at = 0; at < 6; at++) await zoe.add(`${at}.pdf`, await pdfOf({ ...paper, number: `Z/${at}`, note: "of-zoe" }));
+    for (let at = 0; at < files; at++) await zoe.add(`${at}.pdf`, await pdfOf({ ...paper, number: `Z/${at}`, note: "of-zoe" }));
+    await until(() => reading.length === AT_ONCE.model);
     await max.add("max.pdf", await pdfOf({ ...paper, note: "of-max" }));
-    go();
-    await Promise.all([zoe.settled(), max.settled()]);
+    // Files taken at the same time come to the model in any order, because each is opened first. So only one place gets free.
+    reading.shift()!();
+    await until(() => order.length > AT_ONCE.model);
+    expect(order).toEqual([...Array.from({ length: AT_ONCE.model }, () => "zoe"), "max"]);
   } finally {
-    go();
+    isOpen = true;
+    for (const go of reading) go();
+    await Promise.all([zoe.settled(), max.settled()]);
     waiting = async () => {};
   }
-  expect(order.indexOf("max")).toBeLessThan(5);
-  expect(order).toHaveLength(7);
+  expect(order).toHaveLength(files + 1);
 });
