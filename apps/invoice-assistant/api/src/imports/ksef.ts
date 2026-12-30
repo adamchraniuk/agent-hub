@@ -13,6 +13,10 @@ interface Prepared {
   seller: Party;
   buyer: Party;
   items: Item[];
+  /** EUR: how many złoty for one. */
+  euro?: number;
+  /** Corrects an Invoice with this number, issued so many days before it. */
+  corrects?: { number: (month: string, year: string) => string; daysBefore: number };
 }
 
 const party = (name: string, taxId: string, address: string): Party => ({ name, taxId, address });
@@ -49,6 +53,16 @@ const PREPARED: Prepared[] = [
     seller: party("Kursy Bezpieczna Dłoń", "0031523360", "ul. Szkolna 31, 00-019 Warszawa"),
     items: [["Kurs zawodowy, obsługa pieców", 3, "os.", 420, "exempt"], ["Podręcznik", 3, "szt.", 40, "5"]],
   },
+  {
+    daysAgo: 3, daysToPay: 14, number: (month, year) => `FK/${year}/${month}/27`, buyer: STUDIO, euro: 4.25,
+    seller: party("Fonty Kolibri Sp. z o.o.", "0057814050", "ul. Szeryfowa 8, 00-026 Warszawa"),
+    items: [["Licencja na krój pisma", 2, "szt.", 90, "23"]],
+  },
+  {
+    daysAgo: 5, daysToPay: 14, number: (month, year) => `KOR/${year}/${month}/6`, buyer: NORTHDESK, corrects: { number: (month, year) => `KS/${year}/${month}/93`, daysBefore: 10 },
+    seller: party("Kartony Stary Bóbr Sp. z o.o.", "0040061344", "ul. Tekturowa 40, 00-027 Warszawa"),
+    items: [["Karton klapowy, zwrot", -50, "szt.", 4, "23"]],
+  },
 ];
 
 const day = (from: string, shift: number) => {
@@ -83,7 +97,7 @@ const address = (text: string) => {
 const side = ({ name, taxId, address: where }: Party) => `<DaneIdentyfikacyjne><NIP>${taxId}</NIP><Nazwa>${escaped(name)}</Nazwa></DaneIdentyfikacyjne>
     ${address(where)}`;
 
-function document({ daysAgo, daysToPay, number, seller, buyer, items }: Prepared, today: string) {
+function document({ daysAgo, daysToPay, number, seller, buyer, items, euro, corrects }: Prepared, today: string) {
   const issuedOn = day(today, -daysAgo);
   const own = number(issuedOn.slice(5, 7), issuedOn.slice(0, 4));
   const lines = items.map(([name, quantity, unit, zloty, rate]) => ({ name, quantity, unit, price: zloty * 100, rate, net: quantity * zloty * 100 }));
@@ -92,6 +106,10 @@ function document({ daysAgo, daysToPay, number, seller, buyer, items }: Prepared
     return net ? [{ netField, vatField, net, vat: vatOf(net, rate) }] : [];
   });
   const exempt = items.some(([, , , , rate]) => rate === "exempt");
+  const before = day(issuedOn, -(corrects?.daysBefore ?? 0));
+  const corrected = corrects ? `
+    <PrzyczynaKorekty>Zwrot towaru</PrzyczynaKorekty>
+    <DaneFaKorygowanej><DataWystFaKorygowanej>${before}</DataWystFaKorygowanej><NrFaKorygowanej>${escaped(corrects.number(before.slice(5, 7), before.slice(0, 4)))}</NrFaKorygowanej><NrKSeFN>1</NrKSeFN></DaneFaKorygowanej>` : "";
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <Faktura xmlns="${FA3}">
   <Naglowek>
@@ -109,11 +127,11 @@ function document({ daysAgo, daysToPay, number, seller, buyer, items }: Prepared
     <GV>2</GV>
   </Podmiot2>
   <Fa>
-    <KodWaluty>PLN</KodWaluty>
+    <KodWaluty>${euro ? "EUR" : "PLN"}</KodWaluty>
     <P_1>${issuedOn}</P_1>
     <P_2>${escaped(own)}</P_2>
     <P_6>${issuedOn}</P_6>
-    ${sums.map(({ netField, vatField, net, vat }) => `<${netField}>${amount(net)}</${netField}>${vatField ? `<${vatField}>${amount(vat)}</${vatField}>` : ""}`).join("\n    ")}
+    ${sums.map(({ netField, vatField, net, vat }) => `<${netField}>${amount(net)}</${netField}>${vatField ? `<${vatField}>${amount(vat)}</${vatField}>` : ""}${vatField && euro ? `<${vatField}W>${amount(Math.round(vat * euro))}</${vatField}W>` : ""}`).join("\n    ")}
     <P_15>${amount(sums.reduce((sum, { net, vat }) => sum + net + vat, 0))}</P_15>
     <Adnotacje>
       <P_16>2</P_16><P_17>2</P_17><P_18>2</P_18><P_18A>2</P_18A>
@@ -122,7 +140,7 @@ function document({ daysAgo, daysToPay, number, seller, buyer, items }: Prepared
       <P_23>2</P_23>
       <PMarzy><P_PMarzyN>1</P_PMarzyN></PMarzy>
     </Adnotacje>
-    <RodzajFaktury>VAT</RodzajFaktury>
+    <RodzajFaktury>${corrects ? "KOR" : "VAT"}</RodzajFaktury>${corrected}
     ${lines.map(({ name, quantity, unit, price, rate, net }, at) => `<FaWiersz>
       <NrWierszaFa>${at + 1}</NrWierszaFa>
       <P_7>${escaped(name)}</P_7>
@@ -130,7 +148,7 @@ function document({ daysAgo, daysToPay, number, seller, buyer, items }: Prepared
       <P_8B>${quantity}</P_8B>
       <P_9A>${amount(price)}</P_9A>
       <P_11>${amount(net)}</P_11>
-      <P_12>${RATE[rate]}</P_12>
+      <P_12>${RATE[rate]}</P_12>${euro ? `\n      <KursWaluty>${euro}</KursWaluty>` : ""}
     </FaWiersz>`).join("\n    ")}
     <Platnosc><TerminPlatnosci><Termin>${day(issuedOn, daysToPay)}</Termin></TerminPlatnosci><FormaPlatnosci>6</FormaPlatnosci></Platnosc>
   </Fa>

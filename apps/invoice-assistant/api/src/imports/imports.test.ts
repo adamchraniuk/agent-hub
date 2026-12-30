@@ -130,9 +130,9 @@ test("a file that is not a good e-invoice says why, and does not stop the others
     ["amount", bakery.replace("<P_15>327.89", "<P_15>1e9"), "Nieprawidłowa wartość pola P_15."],
     ["day", bakery.replace("<P_1>2026-12-15", "<P_1>2026-02-30"), "Nieprawidłowa wartość pola P_1."],
     ["nobody", bakery.replace("0048757499", "0067708533"), "Żadna firma z tego biura nie jest stroną tej faktury."],
-    ["euro", bakery.replace("PLN", "EUR"), "Asystent nie obsługuje takiej faktury: waluta EUR."],
-    ["correction", bakery.replace(">VAT<", ">KOR<"), "Asystent nie obsługuje takiej faktury: rodzaj KOR, a nie zwykła faktura VAT."],
-    ["rate", bakery.replace("<P_12>8<", "<P_12>oo<"), "Asystent nie obsługuje takiej faktury: stawka VAT „oo”."],
+    ["kind", bakery.replace(">VAT<", ">ABC<"), "Nieprawidłowa wartość pola RodzajFaktury."],
+    ["rate", bakery.replace("<P_12>8<", "<P_12>99<"), "Nieprawidłowa wartość pola P_12."],
+    ["currency", bakery.replace("PLN", "złote"), "Nieprawidłowa wartość pola KodWaluty."],
   ];
   const before = await everything(hania);
   for (const [name, content] of bad) await hania.add(name, content);
@@ -161,7 +161,7 @@ test("the reason of a failure is in the language of the reader", async () => {
   const hania = person("hania");
   const response = await request("imports", { ...hania.session, "accept-language": "en" });
   const { imports } = (await response.json()) as { imports: { name: string; error: string }[] };
-  expect(imports.find(({ name }) => name === "euro")!.error).toBe("The assistant does not handle such an invoice: the currency EUR.");
+  expect(imports.find(({ name }) => name === "currency")!.error).toBe("The value of the field KodWaluty is wrong.");
 });
 
 test("a failed import can be tried again or removed, and only by its owner", async () => {
