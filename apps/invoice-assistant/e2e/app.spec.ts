@@ -48,6 +48,37 @@ test("a person finds an Invoice with the filters and sees its lines, sums and So
   await expect(rows(page)).toHaveCount(all);
 });
 
+test("a click right after \"back\" counts while Next.js still loads the page of the address before it", async ({ page }) => {
+  await page.goto("/");
+  await expect(rows(page).first()).toBeVisible();
+  const all = await rows(page).count();
+  await page.getByLabel("Źródło").selectOption("Northdesk");
+  await rows(page).first().getByRole("button").click();
+  await expect(page.getByTestId("total")).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId("total")).toBeVisible();
+
+  let asked = 0;
+  let letGo = () => {};
+  const held = new Promise<void>((done) => { letGo = done; });
+  await page.route(/_rsc=/, async (route) => {
+    if (++asked > 1) await held;
+    await route.continue();
+  });
+  await page.goBack();
+  await expect(page.getByTestId("total")).toHaveCount(0);
+  await expect.poll(() => asked).toBe(2);
+  await page.getByRole("button", { name: "Wyczyść filtry" }).click();
+  await expect(rows(page)).toHaveCount(all);
+  letGo();
+  await page.waitForLoadState("networkidle");
+  await expect(page).toHaveURL("/");
+  await expect(rows(page)).toHaveCount(all);
+  await page.getByLabel("Firma").selectOption("Northdesk");
+  await expect(page).toHaveURL(/\?company=[^&]+$/);
+  await expect(page.getByTestId("count")).not.toHaveText(String(all));
+});
+
 test.describe(() => {
   test.use({ storageState: RESTORING });
   test("restoring the data asks first, and says when it is done", async ({ page }) => {

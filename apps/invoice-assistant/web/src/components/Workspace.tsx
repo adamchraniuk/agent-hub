@@ -1,7 +1,6 @@
 "use client";
 
 import { LanguageSwitch, useLanguage, useSay } from "language/react";
-import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { type FindingList, type InvoiceList, type MessageList, type Office, SOURCES, STATES, type View } from "../../../shared/types";
 import { Ask } from "./Ask";
@@ -14,6 +13,7 @@ import { Messages } from "./Messages";
 import { MessageView } from "./MessageView";
 import { ReportView } from "./ReportView";
 import { RestoreButton } from "./RestoreButton";
+import { changeAddress, useAddress } from "./useAddress";
 import { useAnswer } from "./useAnswer";
 import { useHost } from "./useHost";
 import { useImports } from "./useImports";
@@ -26,7 +26,7 @@ type Filter = (typeof FILTERS)[number];
 export function Workspace({ host }: { host: string | null }) {
   const say = useSay();
   const format = formats(useLanguage());
-  const address = useSearchParams();
+  const address = useAddress();
   const [said, setSaid] = useState("");
   const [version, setVersion] = useState(0);
   const [point, setPoint] = useState<Point | null>(null);
@@ -50,7 +50,7 @@ export function Workspace({ host }: { host: string | null }) {
   const go = (changes: Partial<Record<Filter | "invoice" | "report" | "message", string>>, how: "pushState" | "replaceState") => {
     const next = new URLSearchParams(location.search);
     for (const [name, value] of Object.entries(changes)) value ? next.set(name, value) : next.delete(name);
-    window.history[how](null, "", next.size ? `?${next}` : location.pathname);
+    changeAddress(next, how);
   };
   const open: Open = (invoice, kind) => {
     setSaid("");
