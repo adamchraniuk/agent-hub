@@ -55,7 +55,7 @@ beforeAll(async () => {
   login = await startTestAuth({ serviceKey: "test-key" });
   // The store and the login of the hub live as long as the process, so another test file must not have made them earlier.
   Object.assign(globalThis, { hubStore: undefined, hubAuth: undefined, hubTasks: undefined });
-  Object.assign(process.env, agents.urls, { AUTH_URL: login.url, AUTH_SERVICE_KEY: "test-key", DATABASE_URL: await testDatabase(), ROUTER_MODEL: "rules" });
+  Object.assign(process.env, agents.urls, { AUTH_URL: login.url, AUTH_SERVICE_KEY: "test-key", DATABASE_URL: await testDatabase(), REDIS_URL: "redis://127.0.0.1:1", ROUTER_MODEL: "rules" });
   people.guest = login.signIn({ role: "guest", id: "guest" });
   people.jan = login.signIn({ role: "user", id: "jan" });
   people.ola = login.signIn({ role: "user", id: "ola" });
@@ -67,7 +67,7 @@ beforeAll(async () => {
 afterAll(async () => {
   agents.stop();
   await login.stop();
-  for (const name of ["AUTH_URL", "AUTH_SERVICE_KEY", "DATABASE_URL", ...Object.keys(agents.urls)]) if (before[name] === undefined) delete process.env[name]; else process.env[name] = before[name];
+  for (const name of ["AUTH_URL", "AUTH_SERVICE_KEY", "DATABASE_URL", "REDIS_URL", ...Object.keys(agents.urls)]) if (before[name] === undefined) delete process.env[name]; else process.env[name] = before[name];
   Object.assign(globalThis, { hubStore: undefined, hubAuth: undefined, hubTasks: undefined });
 });
 
