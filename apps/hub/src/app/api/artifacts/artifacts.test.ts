@@ -266,7 +266,6 @@ test("going on from a plot gives the agent the plot, in its conversation or in a
   expect(sent()).toMatchObject({ last: { parcelId: PLOT }, artifact: PLOT });
 });
 
-/** The link to an Artifact in the last answer of a conversation. */
 const linkIn = (message: HubMessage) => (message.parts.find((p) => p.type === "data-artifact") as { data: { id: string; version: number } }).data;
 
 test("after signing in, a guest's artifacts belong to the account, with their names, versions and conversations", async () => {

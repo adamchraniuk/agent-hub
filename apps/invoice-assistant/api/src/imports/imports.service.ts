@@ -34,10 +34,8 @@ export class ImportsService {
   }
 
   async add(name: SourceName, asking: Omit<Asking, "openedOn">): Promise<Imported> {
-    const source = this.sources[name];
-    if (!source) throw new NotFoundException(say("Z tego źródła nie można jeszcze importować.", "Importing from this source is not possible yet."));
     const owner = asking.person.id;
-    const originals = await source.collect({ ...asking, openedOn: await this.offices.openedOn(owner) });
+    const originals = await this.sources[name].collect({ ...asking, openedOn: await this.offices.openedOn(owner) });
     const rows = await this.db.together(async (on) => {
       const kept = [];
       for (const { key, name: file, type, content } of originals) {

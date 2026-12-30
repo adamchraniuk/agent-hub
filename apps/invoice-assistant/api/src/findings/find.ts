@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { type Finding, FINDING_KINDS, type InvoiceSummary, type MissingFinding, type Party, type SumsFinding, type Unsure, type VatRate } from "../../../shared/types.ts";
+import { mayMatch, monthOf } from "../invoices/unread.ts";
 import { vatOf } from "../invoices/vat.ts";
 
 /** What the checks need to know about an Invoice. */
@@ -22,10 +23,7 @@ function finding(at: Pick<Checked, "companyId" | "partner">, found: Found, about
   return { id, companyId: at.companyId, partner: at.partner, closed: null, ...found };
 }
 
-const monthOf = (day: string) => day.slice(0, 7);
-const isDated = ({ unsure }: Checked) => !unsure.includes("issuedOn");
-/** An Invoice without a read date holds the day of its import, which says nothing about its month. */
-const readMonth = (one: Checked) => (isDated(one) ? monthOf(one.issuedOn) : null);
+const readMonth = (one: Checked) => monthOf(one) || null;
 export function shifted(month: string, by: number): string {
   const [year, number] = month.split("-").map(Number) as [number, number];
   return new Date(Date.UTC(year, number - 1 + by)).toISOString().slice(0, 7);
@@ -47,7 +45,7 @@ function duplicates(invoices: Checked[]): Finding[] {
       .sort((a, b) => (a.source + a.invoiceId < b.source + b.invoiceId ? -1 : 1));
     const [first] = group as [Checked];
     const about = copies.map(({ state: _, ...values }) => values);
-    return finding(first, { kind: "duplicate", month: group.every(isDated) ? monthOf(copies[0]!.issuedOn) : null, number: first.number, copies, invoices: copies.map(({ invoiceId }) => invoiceId) }, about);
+    return finding(first, { kind: "duplicate", month: group.every(monthOf) ? copies[0]!.issuedOn.slice(0, 7) : null, number: first.number, copies, invoices: copies.map(({ invoiceId }) => invoiceId) }, about);
   });
 }
 
@@ -110,15 +108,15 @@ function mayBeSame(supplier: Party, { seller, unsure }: Checked): boolean {
 /** An Invoice whose date was not read proves no month, and it may be the missing one. */
 function missing(invoices: Checked[], today: string): Finding[] {
   const sent = invoices.filter(({ direction, outOfScope }) => direction === "cost" && !outOfScope.includes("correction"));
-  return grouped(sent.filter(isDated), (one) => JSON.stringify([one.companyId, who(one.seller)])).flatMap((group) => {
+  return grouped(sent.filter(monthOf), (one) => JSON.stringify([one.companyId, who(one.seller)])).flatMap((group) => {
     const first = new Map<string, Checked>();
-    for (const one of group.toSorted((a, b) => (a.issuedOn + a.id < b.issuedOn + b.id ? -1 : 1))) if (!first.has(monthOf(one.issuedOn))) first.set(monthOf(one.issuedOn), one);
+    for (const one of group.toSorted((a, b) => (a.issuedOn + a.id < b.issuedOn + b.id ? -1 : 1))) if (!first.has(monthOf(one))) first.set(monthOf(one), one);
     return [...first.keys()].flatMap((last) => {
       const month = shifted(last, 1);
       const before = Array.from({ length: IN_A_ROW }, (_, ago) => first.get(shifted(last, -ago)));
       if (first.has(month) || !before.every((one) => one !== undefined)) return [];
       if (today < missingFrom(month, Math.max(...before.map(({ issuedOn }) => Number(issuedOn.slice(8)))))) return [];
-      if (sent.some((one) => one.companyId === before[0]!.companyId && (!isDated(one) || monthOf(one.issuedOn) === month) && mayBeSame(before[0]!.seller, one))) return [];
+      if (sent.some((one) => one.companyId === before[0]!.companyId && mayMatch(one, "issuedOn", monthOf(one) === month) && mayBeSame(before[0]!.seller, one))) return [];
       const earlier: MissingFinding["earlier"] = before.map(({ id, number, issuedOn, gross, currency }) => ({ invoiceId: id, number, issuedOn, gross, currency }));
       return finding(before[0]!, { kind: "missing", month, earlier, invoices: [] }, [who(before[0]!.seller), month]);
     });

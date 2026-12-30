@@ -8,10 +8,8 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { api, messageOf, seconds, useApi } from "./api";
 import { BadForm } from "./BadForm";
 import { Fields, NorthdeskPart } from "./NorthdeskCards";
-import { CompanyMessageCard, messageTitle } from "./CompanyMessageCard";
-import { InvoicesCard } from "./InvoicesCard";
+import { invoicesCardOf, isInvoicesPart } from "./invoicesCards";
 import { InvoicesFrame, type MadeInPanel } from "./InvoicesFrame";
-import { MonthReportCard, reportTitle } from "./MonthReportCard";
 import { PcCard } from "./PcCard";
 import { PlotFrame } from "./PlotFrame";
 import { SidePanel } from "./SidePanel";
@@ -80,7 +78,7 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
   const pcMessage = messages.findLast((m) => m.parts.some((p) => p.type === "data-pcBuilds"));
   const pcCard = pcMessage && `${pcMessage.id}${pcMessage.metadata?.runId}`;
   const pcVariant = variants.pc?.card === pcCard ? variants.pc?.name : undefined;
-  const forPanel = messages.flatMap((m) => m.parts.flatMap((p, i) => (p.type === "data-parcel" || p.type === "data-map" || p.type === "data-invoices" || p.type === "data-monthReport" || p.type === "data-companyMessage" ? [{ p, key: `${m.id}${i}` }] : [])));
+  const forPanel = messages.flatMap((m) => m.parts.flatMap((p, i) => (p.type === "data-parcel" || p.type === "data-map" || isInvoicesPart(p) ? [{ p, key: `${m.id}${i}` }] : [])));
   const newest = forPanel.at(-1);
   const lastPlot = forPanel.findLast(({ p }) => p.type === "data-parcel" || p.type === "data-map");
   const parcelId = lastPlot?.p.type === "data-parcel" ? lastPlot.p.data.parcelId : undefined;
@@ -89,7 +87,7 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
   const plotKey = parcelId ?? lastPlot?.key;
   const wanted = chosen && chosen.since === newest?.key ? chosen : null;
   /** The answer about Invoices for the panel. None while a plot is there. */
-  const invoices = wanted ? (wanted.view && { key: wanted.key!, view: wanted.view }) : newest?.p.type === "data-invoices" || newest?.p.type === "data-monthReport" || newest?.p.type === "data-companyMessage" ? { key: newest.key, view: newest.p.data.view } : undefined;
+  const invoices = wanted ? (wanted.view && { key: wanted.key!, view: wanted.view }) : newest && isInvoicesPart(newest.p) ? { key: newest.key, view: newest.p.data.view } : undefined;
   const target = invoices?.key ?? plotKey;
   const panel = target && (narrow ? opened === target : closed !== target) ? target : null;
   const plot = invoices ? null : panel;
@@ -97,7 +95,7 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
   /** Each click is a new key, so that the panel shows the Invoice also when the user has gone elsewhere in it. */
   const openInvoices = (key: string, view: InvoicesView) => openPanel(`${key} ${generateId()}`, view);
   const invoicesCard = panel && invoices ? invoices.key.split(" ")[0] : null;
-  const invoicesTitle = forPanel.flatMap(({ p, key }) => (key !== invoices?.key.split(" ")[0] ? [] : p.type === "data-invoices" ? [p.data.title] : p.type === "data-monthReport" ? [reportTitle(p.data)] : p.type === "data-companyMessage" ? [messageTitle(p.data)] : []))[0] ?? "";
+  const invoicesTitle = forPanel.flatMap(({ p, key }) => (key === invoices?.key.split(" ")[0] && isInvoicesPart(p) ? [invoicesCardOf(p).titleOf(p.data)] : []))[0] ?? "";
   const shownInvoices = invoices?.key;
   useEffect(() => setKept(null), [shownInvoices]);
   /** One after another, because a message may be edited and sent while the hub still saves the edit. */
@@ -202,17 +200,10 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
     if (p.type === "text") return p.text.trim() ? <div key={i} className="bubble"><Text text={p.text} /></div> : null;
     if (p.type === "data-problem") return <p key={i} className="problem">{p.data.text}{repeatable && message.metadata && <> <button type="button" className="link" onClick={() => void again(message.metadata!.runId)}>{say("Spróbuj ponownie", "Try again")}</button></>}</p>;
     if (p.type === "data-pcBuilds") return <PcCard key={i} data={p.data} chosen={pcVariant} active={message.id === pcMessage?.id} onChoose={(name) => setVariants((v) => ({ ...v, pc: { card: pcCard!, name } }))} />;
-    if (p.type === "data-invoices") {
+    if (isInvoicesPart(p)) {
       const key = `${message.id}${i}`;
-      return <InvoicesCard key={i} data={p.data} shown={invoicesCard === key} onShow={(view) => openInvoices(key, view)} />;
-    }
-    if (p.type === "data-monthReport") {
-      const key = `${message.id}${i}`;
-      return <MonthReportCard key={i} data={p.data} chat={{ shown: invoicesCard === key, onShow: (view) => openInvoices(key, view) }} />;
-    }
-    if (p.type === "data-companyMessage") {
-      const key = `${message.id}${i}`;
-      return <CompanyMessageCard key={i} data={p.data} chat={{ shown: invoicesCard === key, onShow: (view) => openInvoices(key, view) }} />;
+      const { Card } = invoicesCardOf(p);
+      return <Card key={i} data={p.data} chat={{ shown: invoicesCard === key, onShow: (view) => openInvoices(key, view) }} />;
     }
     if (p.type === "data-text") return <TextCard key={i} data={p.data} />;
     if (p.type === "data-artifact") return p.data.id ? <p key={i} className="quiet">{say("Artefakt:", "Artifact:")} <Link href={`/artifacts/${p.data.id}?v=${p.data.version}`}>{p.data.name}</Link>{!linkTo[p.data.kind] && ` · v${p.data.version}`}</p> : null;

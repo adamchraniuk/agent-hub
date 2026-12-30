@@ -13,5 +13,4 @@ const CARDS: { [K in ArtifactKind]: (content: HubData[K], parcelAgent: string) =
   parcel: ({ parcelId }, parcelAgent) => <PlotFrame agent={parcelAgent} id={parcelId} />,
 };
 
-/** A saved version, drawn as in the chat. */
 export const ArtifactCard = ({ kind, content, parcelAgent }: { kind: ArtifactKind; content: unknown; parcelAgent: string }) => CARDS[kind](content as never, parcelAgent);

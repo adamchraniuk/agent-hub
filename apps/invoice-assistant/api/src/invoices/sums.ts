@@ -1,4 +1,5 @@
 import type { Direction, InvoiceSummary, Sums, Waiting } from "../../../shared/types.ts";
+import { isUnread, mayMatch, monthOf } from "./unread.ts";
 
 const mayCount = ({ state, outOfScope }: Pick<InvoiceSummary, "state" | "outOfScope">) => state !== "rejected" && !outOfScope.length;
 
@@ -7,14 +8,10 @@ export const isCounted = (one: Pick<InvoiceSummary, "state" | "outOfScope" | "un
 /** Will be in the sums when a person fills in what was not read. */
 export const isWaiting = (one: Pick<InvoiceSummary, "state" | "outOfScope" | "unsure">) => mayCount(one) && one.unsure.length > 0;
 
-const isUndated = ({ unsure }: InvoiceSummary) => unsure.includes("issuedOn");
-/** An Invoice without a read date holds the day of its import, which says nothing about its month (YYYY-MM). */
-export const isOf = (one: InvoiceSummary, month: string) => !isUndated(one) && one.issuedOn.startsWith(month);
-
 /** With a month (YYYY-MM) also those that only may be of it, because their date was not read. */
 export function waitingOf(invoices: InvoiceSummary[], month?: string): Waiting {
-  const waiting = invoices.filter((one) => isWaiting(one) && (!month || isUndated(one) || isOf(one, month)));
-  return { waiting: waiting.length, undated: month ? waiting.filter(isUndated).length : 0 };
+  const waiting = invoices.filter((one) => isWaiting(one) && (!month || mayMatch(one, "issuedOn", monthOf(one) === month)));
+  return { waiting: waiting.length, undated: month ? waiting.filter((one) => isUnread(one, "issuedOn")).length : 0 };
 }
 
 export function sumsOf(invoices: InvoiceSummary[], direction: Direction): Sums {

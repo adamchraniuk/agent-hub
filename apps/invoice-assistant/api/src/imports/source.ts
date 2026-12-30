@@ -36,7 +36,7 @@ export interface Source {
   read(original: Original, signal: AbortSignal): Promise<ReadInvoice>;
 }
 
-export type Sources = Partial<Record<SourceName, Source>>;
+export type Sources = Record<SourceName, Source>;
 export const SOURCES = Symbol("SOURCES");
 
 /** The document itself is wrong, so another try would end the same way. The person sees the text. */

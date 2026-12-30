@@ -21,7 +21,6 @@ export const question = z.object({
   finding: z.enum(FINDING_KINDS).nullable(),
 });
 export type Question = z.infer<typeof question>;
-/** Asks for nothing in particular. */
 export const NO_FILTERS = { company: null, month: null, direction: null, by: null, category: null, partner: null, number: null, state: null, finding: null } satisfies Omit<Question, "wants">;
 
 const SYSTEM = `An accountant asks about the invoices of the companies whose books the office keeps. Say what the message asks for by filling the fields. You do not answer it and you do not do anything.

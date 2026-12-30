@@ -3,12 +3,11 @@ import type { InvoicesData, InvoicesView } from "@/lib/contract";
 
 interface Props {
   data: InvoicesData;
-  /** This answer is in the panel now. */
-  shown: boolean;
-  onShow: (view: InvoicesView) => void;
+  /** `shown` when this answer is in the panel now. */
+  chat: { shown: boolean; onShow: (view: InvoicesView) => void };
 }
 
-export function InvoicesCard({ data: { title, label, attention, rows, basis, more, view }, shown, onShow }: Props) {
+export function InvoicesCard({ data: { title, label, attention, rows, basis, more, view }, chat: { shown, onShow } }: Props) {
   const open = (invoice: string) => onShow({ ...view, invoice });
   return (
     <section className={`card invoices ${attention ? "warn" : ""}`} aria-label={title}>

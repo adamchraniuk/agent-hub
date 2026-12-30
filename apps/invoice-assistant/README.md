@@ -40,6 +40,7 @@ flowchart LR
   Web -- /api/* --> API[api: NestJS, 3070]
   API -- Invoices, originals, import jobs --> DB[(Postgres, schema invoices)]
   API -- who is it? --> Auth[(auth, 3050)]
+  Web -- who is it? --> Auth
   API -- questions with facts, PDFs and pictures --> Model[model, optional]
   API -- accepted orders, as the admin who asks --> Northdesk[Northdesk, 3006]
 ```
@@ -80,7 +81,7 @@ flowchart LR
 | `GET /api/invoices/:id/original` | the file from which it was read, byte for byte |
 | `POST /api/office/restore` | the demo data again, without the imports; the screen asks before it |
 | `POST /api/imports/ksef` | asks the simulated KSeF for Invoices |
-| `POST /api/imports/northdesk` | for an admin: the sales Invoices of the orders accepted last in Northdesk, at most 50 |
+| `POST /api/imports/northdesk` | for an admin: the sales Invoices of the 150 orders accepted last in Northdesk |
 | `POST /api/imports/file?name=` | adds one file, which is the body of the request |
 | `GET /api/imports` | the imports with their state, from the newest, and the Sources from which this person may import |
 | `POST /api/imports/:id/retry`, `DELETE /api/imports/:id` | tries a failed or a held import again, or removes it |
@@ -98,10 +99,11 @@ flowchart LR
 ```
 
 - **The model never sees the data as a whole and has no tools.** It turns a message into a form with a fixed set of values (`api/src/agent/question.ts`), and every field is only a filter. Then it gets the facts that code found and puts them into words (`write.ts`).
-- **Every number is compared with the facts** (`guard.ts`): an amount has to be an amount there, a date a date, a count a count, also when it is written as a word. Percentages, rounding and sums of the model's own are refused. So are links, claims that something was done, and tax advice. A refused answer is replaced by the one from code, and the run shows that step.
+- **Every number is compared with the facts** (`guard.ts`): an amount has to be an amount there, a date a date, a count a count, also when it is written as a word. An Invoice number made of digits only, such as 100, is let through only where it stands as a number of an Invoice ("faktura 100"), so it cannot excuse an amount or a count. Percentages, rounding and sums of the model's own are refused. So are links, claims that something was done, and tax advice. A refused answer is replaced by the one from code, and the run shows that step.
 - **A letter is checked too** (`api/src/messages/letter.ts`). The model gets only the matters that code found, and must name each of them. On top of the numbers, code refuses threats, deadlines, attachments, claims that something was done, and places to fill in. A refused letter is replaced by one written by code. A Finding about a supplier or a number that was not read is not in a letter, because the Company could not tell which Invoice is meant.
+- **"Make it shorter" works on the version in the conversation.** The subject and the text of the last message card go to the model as data, between marks that nobody can know in advance and with a limit of length, and only for the same Company. The Findings of now stay the only truth: a letter that brings back a supplier or a buyer without an open Finding is refused, like one that lacks a matter.
 - **It reads, and writes only its own drafts.** `answers.ts` gets the data and no way to change it. A request to approve, correct, send or delete ends with a fixed answer and the Invoices in the panel, and so does a question for tax advice, without the Invoices.
-- **A value that was not read is never a fact** (`unread.ts`). The answer about the Invoice says that it was not read. An Invoice with any such value is in no sum: the list, the agent and the Month Report follow one rule (`api/src/invoices/sums.ts`), and each says how many wait for a person. An Invoice whose date was not read may be of any month, so it is among those that wait in every month, and on the list its row is only among all months.
+- **A value that was not read is never a fact** (`api/src/invoices/unread.ts`). The answer about the Invoice says that it was not read. An Invoice with any such value is in no sum: the list, the agent and the Month Report follow one rule (`api/src/invoices/sums.ts`), and each says how many wait for a person. An Invoice whose date was not read may be of any month, so it is among those that wait in every month, and on the list its row is only among all months.
 - **Text in an Invoice, a skill or a message is data.** A skill changes only how the answer is written.
 - **The card names the Invoices** behind the answer, and each opens in the panel. It also has `view`, from which the screen sets its filters.
 - **The next question goes on from the last one**, because the card comes back with it.
@@ -118,7 +120,7 @@ Each cost Invoice has one category, on the list and in the answers: rent, energy
 | Finding | When |
 |---|---|
 | Duplicate | the same seller and number came to one Company from two Sources |
-| Sums disagree | net or VAT differs from the lines by more than one grosz for each line, or net and VAT together are not the gross amount |
+| Sums disagree | net or VAT differs from the lines by more than one grosz for each line, or net and VAT together are not the gross amount, or the VAT stated on a line differs by more than one grosz from its net amount and rate |
 | Wrong tax number | ten digits with a wrong check digit, or another count of digits; numbers with letters and missing ones are not checked |
 | Missing invoice | a supplier sent a cost Invoice in each of three months in a row, and none in the next one; only Invoices with a read date count, and nothing is said while one without a date may be the missing one |
 | Overdue | a cost Invoice is not marked as paid, and its date has passed |
@@ -129,7 +131,7 @@ Each cost Invoice has one category, on the list and in the answers: rent, energy
 - **Missing** is said only after the latest day on which the supplier's Invoice came in those three months, and three days more. So nothing is reported too early in a month, and a whole month without the Invoice shows from the first days of the next one. A supplier who stops gives one Finding, not one for each later month.
 - **VAT may differ by a few grosze**, because some programs round each line and others the whole rate. Quantity times price is not compared with the amount of a line, because a discount is not read.
 - **States:** from *to check* to *approved* or *rejected*, only by a person, and not back. An Invoice with an open duplicate, sums or tax number cannot be approved: a person closes the Finding with a reason or rejects the Invoice. A late payment does not stop approval.
-- **Rejected Invoices** give no Findings and do not count as sent, so rejecting one of two copies ends their Finding.
+- **Rejected Invoices** give no Findings and do not count as sent, so rejecting one of two copies ends their Finding. One does not stand in the way of a corrected Invoice with the same number: when the date or the amounts differ, the new one comes in beside it. The same content fetched again ends as known and points to the rejected one, so an import never brings it back.
 - **Out of scope** are other currencies, corrections, advances and their settlements, simplified invoices, other VAT rates, special procedures and lines with gross prices only. They are on the list and marked, are not in the sums, and are looked at only as a duplicate or a monthly Invoice. A person can still approve or reject them.
 - **The CSV** has semicolons, decimal commas and a mark of UTF-8, as a Polish spreadsheet expects. A text that starts as a formula gets an apostrophe. A tax number has dashes, because a spreadsheet drops zeros at the start of a number.
 
@@ -143,15 +145,15 @@ flowchart LR
   Jobs -- read, in a job --> Format[common format] --> Invoices[(invoices)]
 ```
 
-- **A Source has two steps** (`api/src/imports/source.ts`). `collect` works while the person waits and gives the original documents. `read` works later in a job and turns one document into the common Invoice format. A new Source is a new adapter and changes nothing else.
-- **Jobs wait in Postgres** ([ADR 0001](../../docs/adr/0001-invoice-imports-wait-in-postgres.md)), in one row with the original. Every program with the API takes them, and never two the same one. A program that works on a job keeps renewing its hold; when it dies, another one takes the job after a minute.
+- **A Source has two steps** (`api/src/imports/source.ts`). `collect` works while the person waits and gives the original documents. `read` works later in a job and turns one document into the common Invoice format. A new Source is an adapter, its name in `shared/types.ts` and `shared/words.ts`, an entry in `imports.module.ts`, an address in `imports.controller.ts` and a way to start it in the import dialog. The jobs, the checks and the list stay as they are.
+- **Jobs wait in Postgres** ([ADR 0001](../../docs/adr/0001-invoice-imports-wait-in-postgres.md)), in one row with the original. Every program with the API takes them, and never two the same one. A program that works on a job keeps renewing its hold; when it dies, another one takes the job after a minute. A guest may sign in while a file is read: the result goes to the account that has the job by then.
 - **Three tries** for a failure that may pass. A document that is wrong itself fails at once, because another try would end the same way. The person sees why and can start it again.
 - **Held.** A PDF or a picture without a model, or with one that does not answer, waits and says why. That uses up no try, and the person starts it again.
-- **Repeating is harmless.** The same document from the same Source is taken once. A file with an Invoice that a file already brought (the same seller and number) adds nothing, and is refused when its date or amounts differ. The same Invoice from two Sources is there twice.
+- **Repeating is harmless.** The same document from the same Source is taken once. A file with an Invoice that a file already brought (the same seller and number) adds nothing, and is refused when its date or amounts differ, unless the earlier one is rejected. The same Invoice from two Sources is there twice.
 - **An Invoice between two Companies of the Office** is added to both: a sale of one and a cost of the other. An Invoice of nobody in the Office is refused.
 - **Limits:** 1 MB for an XML file, as in KSeF, 8 MB for a PDF or a picture, 10 pages, and 200 imports or 200 MB in an Office. A file is known by its content, not by its name. XML with a `DOCTYPE` is refused, so entities are never read.
 
-- **Northdesk** (`api/src/imports/northdesk.ts`) is asked over HTTP with the session of the person who imports, and never through its tables. Orders hold what other people typed, so only an admin gets them; everybody else has the prepared Invoices of Northdesk in the demo data. When Northdesk does not answer or answers something else, nothing is added. A living Invoice has six letters and digits at the end of its number, a prepared one has two digits, so they never meet. The day of sale is the day on which the order was accepted. `NORTHDESK_URL` says where Northdesk is.
+- **Northdesk** (`api/src/imports/northdesk.ts`) is asked over HTTP with the session of the person who imports, and never through its tables. Orders hold what other people typed, so only an admin gets them; everybody else has the prepared Invoices of Northdesk in the demo data. Northdesk gives its orders in pages of 50, and three of them are read, because an Office holds at most 200 imports. When Northdesk does not answer or answers something else, also for one page, nothing is added. A living Invoice has six letters and digits at the end of its number, a prepared one has two digits, so they never meet. The day of sale is the day on which the order was accepted. `NORTHDESK_URL` says where Northdesk is.
 
 Files to try are in `samples`: two XML files, a PDF and a photo.
 
@@ -166,7 +168,8 @@ flowchart LR
 ```
 
 - **The model reads and code decides** (`api/src/documents`). The model gets no tools and fills in a form. Code turns its texts into amounts and dates, finds the Company and counts the Findings, as for any other Invoice.
-- **What the model did not find stays empty** and is named on the screen. Such an Invoice cannot be approved until a person fills it in.
+- **What the model did not find stays empty** and is named on the screen. Such an Invoice cannot be approved until a person fills it in. So is a date that is there but cannot be read, and a tax number with letters that are not the code of a country.
+- **A date that the document does not give is not a date that was not read.** Without a date of sale the date of issue stands in for it, and without a payment date there is none. The Invoice, the correction form and the agent say so, the cell of the CSV is empty, and approval is not stopped. In FA(3) a missing `P_6` means by definition that the sale was on the date of issue, so nothing is said there.
 - **Text in a file is data.** It goes to the model between marks that nobody can know in advance, and the instructions never hold any of it. Whatever the answer says, it can only be a value of an Invoice that waits for a person.
 - **A file is opened in a separate program** without settings or keys and with a time limit, so one made to break its reader takes nothing else down. The type comes from the content.
 - **A page with text goes as text**, with its columns marked. A page without it goes as a picture.
@@ -209,7 +212,7 @@ Costs whose date had passed on that day are paid, and most Invoices are clean. O
 - Northdesk has the invoice for warehouse racks twice: the supplier sent it to KSeF, and the Company sent it as a file.
 - Northdesk has not paid the rent.
 - The bakery's supplier of boxes swapped two digits in VAT.
-- The bakery's phone bill came every month, and last month it did not.
+- The bakery's phone invoice came every month, and last month it did not.
 - The studio's printer has two digits of the tax number swapped.
 
 Findings follow the real day. In an Office that nobody restores for weeks, payments get late and monthly Invoices go missing, as in a real one.

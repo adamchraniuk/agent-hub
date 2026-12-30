@@ -223,10 +223,10 @@ test("an instruction in the text of an Invoice stays data", async () => {
 });
 
 /** A paper of October. The model does not find some of its values. */
-const bill: Paper = { ...paper, number: "SK/10/2026/7", issuedOn: "2026-10-10", soldOn: "2026-10-10", dueOn: "2026-10-24" };
+const racks: Paper = { ...paper, number: "SK/10/2026/7", issuedOn: "2026-10-10", soldOn: "2026-10-10", dueOn: "2026-10-24" };
 async function unreadBy(who: ReturnType<typeof person>, missing: object) {
-  reading = { ...answerOf(bill), ...missing };
-  await who.add("regaly.pdf", await pdfOf(bill));
+  reading = { ...answerOf(racks), ...missing };
+  await who.add("regaly.pdf", await pdfOf(racks));
   expect(await who.settled()).toContainEqual(expect.objectContaining({ name: "regaly.pdf", state: "done" }));
 }
 test("an amount in the words of the model does not break across lines", () => {
@@ -264,8 +264,8 @@ test("a report in the chat leaves out an Invoice with an amount that was not rea
 test("the list, the agent and the report give the same sums and the same number of waiting Invoices, with one unread amount and one unread date", async () => {
   const olga = person("olga");
   await unreadBy(olga, { gross: null });
-  reading = { ...answerOf(bill), number: "SK/10/2026/8", issuedOn: null };
-  await olga.add("skrzynki.pdf", await pdfOf({ ...bill, number: "SK/10/2026/8" }));
+  reading = { ...answerOf(racks), number: "SK/10/2026/8", issuedOn: null };
+  await olga.add("skrzynki.pdf", await pdfOf({ ...racks, number: "SK/10/2026/8" }));
   await olga.settled();
   const company = (await olga.office()).companies[1]!.id;
 
@@ -302,7 +302,7 @@ test("an Invoice without a read date waits in the answer about any month, and th
 
 test("values that were not read are named in the answer about the Invoice, and none of them is shown as zero", async () => {
   const igor = person("igor");
-  await unreadBy(igor, { number: null, gross: null, net: null, seller: { ...bill.seller, name: null }, lines: [{ ...answerOf(bill).lines[0]!, net: null, vat: null, gross: null }] });
+  await unreadBy(igor, { number: null, gross: null, net: null, seller: { ...racks.seller, name: null }, lines: [{ ...answerOf(racks).lines[0]!, net: null, vat: null, gross: null }] });
   understands = { wants: "invoices", company: "Kwarcowa Piekarnia", month: "2026-10", state: "to_check" };
   writes = () => "Faktura jest na 0,00 zł.";
   const { card, text } = await igor.chat("Jakie faktury czekają?");
@@ -355,8 +355,8 @@ test("the agent does not say that an Invoice is missing when the months before i
   const iza = person("iza");
   for (const [month, issuedOn] of [["09", "2026-09-10"], ["10", "2026-10-10"], ["11", null]]) {
     const number = `SK/${month}/2026/7`;
-    reading = { ...answerOf(bill), number, issuedOn, dueOn: null };
-    await iza.add(`${month}.pdf`, await pdfOf({ ...bill, number }));
+    reading = { ...answerOf(racks), number, issuedOn, dueOn: null };
+    await iza.add(`${month}.pdf`, await pdfOf({ ...racks, number }));
     await iza.settled();
   }
   setToday("2027-01-05");

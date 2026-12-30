@@ -7,7 +7,7 @@ import { strangeLetter } from "../agent/guard.ts";
 import { type HubSkills, skillsPrompt } from "agent-models/skills";
 import { cleanName, type Sheet } from "../agent/sheet.ts";
 import { SKILL_RULES } from "../agent/write.ts";
-import { isAmountUnread, isUnread } from "../agent/unread.ts";
+import { isAmountUnread, isUnread, sideOf } from "../invoices/unread.ts";
 import { aboutOf } from "../findings/findingRow.ts";
 
 export interface Letter {
@@ -15,7 +15,6 @@ export interface Letter {
   body: string;
 }
 
-/** What a letter is about. */
 export interface Matters {
   company: { id: string; name: string };
   /** YYYY-MM, or null for all months. */
@@ -28,7 +27,7 @@ export interface Matters {
 /** The Company can find an Invoice only by its supplier or buyer and its number, so without them there is nothing to ask about. */
 export function canBeNamed(one: Finding, invoices: InvoiceSummary[]): boolean {
   const about = aboutOf(invoices, one);
-  return !isUnread(about, about.direction === "sales" ? "buyer" : "seller") && (one.kind === "missing" || (!isUnread(about, "number") && !!about.number));
+  return !isUnread(about, sideOf(about)) && (one.kind === "missing" || (!isUnread(about, "number") && !!about.number));
 }
 
 const greeting = () => say("Dzień dobry,", "Hello,");

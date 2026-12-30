@@ -228,7 +228,6 @@ export interface View {
   month?: string;
   state?: InvoiceState;
   invoice?: string;
-  /** A Company Message. */
   message?: string;
 }
 

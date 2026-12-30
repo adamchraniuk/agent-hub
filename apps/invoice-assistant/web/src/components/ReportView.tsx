@@ -17,7 +17,6 @@ interface Props {
   onClose: () => void;
 }
 
-/** The report of a Company and a month, with the numbers of now. */
 export function ReportView({ path, version, quiet, onOpen, onKeep, onClose }: Props) {
   const say = useSay();
   const language = useLanguage();

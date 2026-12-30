@@ -124,12 +124,12 @@ test("a message may be about one kind of Finding, and without one there is no me
   expect(asks.card!.asked).toMatchObject({ wants: "message", month: "2026-10" });
 });
 
-const bill: Paper = { ...paper, number: "SK/10/2026/7", issuedOn: "2026-10-10", soldOn: "2026-10-10", dueOn: "2026-10-24" };
+const racks: Paper = { ...paper, number: "SK/10/2026/7", issuedOn: "2026-10-10", soldOn: "2026-10-10", dueOn: "2026-10-24" };
 test("a value that was not read never gets into a message, and an Invoice that cannot be named is left out and counted", async () => {
-  for (const [name, missing, named] of [["lena", { gross: null }, true], ["nina", { number: null }, false], ["nela", { seller: { ...bill.seller, name: null } }, false], ["zoja", { issuedOn: null }, false]] as const) {
+  for (const [name, missing, named] of [["lena", { gross: null }, true], ["nina", { number: null }, false], ["nela", { seller: { ...racks.seller, name: null } }, false], ["zoja", { issuedOn: null }, false]] as const) {
     const who = person(name);
-    reading = { ...answerOf(bill), ...missing };
-    await who.add("regaly.pdf", await pdfOf(bill));
+    reading = { ...answerOf(racks), ...missing };
+    await who.add("regaly.pdf", await pdfOf(racks));
     await who.settled();
     const { message, text } = await drafted(who, OCTOBER, () => ({ subject: "", body: "" }));
     expect([name, message.body.includes("SK/10/2026/7")]).toEqual([name, false]);
@@ -140,8 +140,8 @@ test("a value that was not read never gets into a message, and an Invoice that c
 
 test("a wrong VAT of one line is a Finding of its own, and the letter and its card say which line", async () => {
   const rita = person("rita");
-  reading = { ...answerOf(bill), lines: [{ ...answerOf(bill).lines[0]!, vat: "160.00", gross: "2160.00" }] };
-  await rita.add("pozycja.pdf", await pdfOf(bill));
+  reading = { ...answerOf(racks), lines: [{ ...answerOf(racks).lines[0]!, vat: "160.00", gross: "2160.00" }] };
+  await rita.add("pozycja.pdf", await pdfOf(racks));
   const { invoices } = (await rita.settled())[0]!;
   const found = (await rita.ask<{ findings: Finding[] }>("findings")).findings.find((one) => one.invoices.includes(invoices[0]!.id) && one.kind === "sums");
   expect(found).toMatchObject({ parts: [{ part: "vat", stated: 16000, counted: 46000, line: { at: 1, name: "Skrzynka na chleb" } }] });

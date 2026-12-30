@@ -19,7 +19,7 @@ export const GRAPH: AgentGraph = define({
     { id: "readQuestion", label: "readQuestion", sub: "message → filter", kind: "agent", x: X[2], y: 80, what: "Asks the model to turn the message into a fixed form: what is wanted, the company, the month, the grouping. Every field of it is only a filter.", code: ["api/src/agent/question.ts"] },
     { id: "answers", label: "answers", sub: "code finds and counts", kind: "agent", x: X[2], y: 200, what: "One function for each thing that a person may want. It gives the facts in words of its own and the card. A month report and a message to a company are cards that the hub keeps as artifacts. Requests for a decision or for tax advice end here with a fixed answer.", code: ["api/src/agent/answers.ts"] },
     { id: "writeAnswer", label: "writeAnswer", sub: "facts → words", kind: "agent", x: X[2], y: 320, what: "Gives the model only the facts, the message and the user's skills, and asks for a short answer in the language of the message. A letter to a company is written the same way, from the matters that it is about.", code: ["api/src/agent/write.ts", "api/src/messages/letter.ts"] },
-    { id: "books", label: "Invoices and findings", sub: "the same as on the screen", kind: "agent", x: X[2], y: 440, what: "Reads the invoices, counts the findings and makes the month report with the same code as the screen.", code: ["api/src/invoices/invoices.service.ts", "api/src/findings/find.ts", "api/src/reports/report.ts"] },
+    { id: "books", label: "Invoices and findings", sub: "the same as on the screen", kind: "agent", x: X[2], y: 440, what: "Reads the invoices, counts the findings and makes the month report with the same code as the screen. It also saves the draft of a message; an invoice is never changed from here.", code: ["api/src/invoices/invoices.service.ts", "api/src/findings/find.ts", "api/src/reports/report.ts", "api/src/messages/messages.service.ts"] },
     { id: "model", label: "Language model", kind: "model", x: X[3], y: 80, what: "Understands the question and writes the answer. It has no tools, sees no whole invoice and counts nothing.", code: ["api/src/core/model.ts"] },
     { id: "check", label: "strangeNumber", sub: "each number and claim", kind: "agent", x: X[3], y: 320, what: "Compares every amount, date, count and invoice number in the answer with the facts. One that is not there, a claim that something was done, or advice stops the answer, and the program's own words are shown. A letter must also name every matter.", code: ["api/src/agent/guard.ts"] },
     { id: "store", label: "Postgres", sub: "schema invoices", kind: "storage", x: X[4], y: 440, what: "Companies, invoices with lines, original files, imports, closed findings and messages to companies, separate for each person.", code: ["api/src/core/database.ts"] },
@@ -28,9 +28,8 @@ export const GRAPH: AgentGraph = define({
     ["user", "hub", "message"], ["user", "screen", "decisions", "rare"], ["hub", "guard", "message"], ["hub", "screen", "frame", "rare"], ["screen", "guard", "request", "rare"],
     ["guard", "chat", "message"], ["guard", "api", "click", "rare"], ["chat", "readQuestion", "message"], ["chat", "answers", "question"], ["chat", "writeAnswer", "facts"], ["chat", "books", "whose office"],
     ["readQuestion", "model", "message, names"], ["writeAnswer", "model", "facts, message"], ["answers", "books", "filter"], ["writeAnswer", "check", "answer"], ["check", "chat", "answer or refusal"],
-    ["books", "store", "read"], ["api", "store", "changes", "rare", 510],
+    ["books", "store", "read, save a draft"], ["api", "store", "changes", "rare", 510],
   ],
 });
 
-/** The graph with the model that is in use now. */
 export const liveGraph = (model: string): AgentGraph => ({ ...GRAPH, nodes: GRAPH.nodes.map((node) => (node.id === "model" ? { ...node, sub: model || "not set" } : node)) });

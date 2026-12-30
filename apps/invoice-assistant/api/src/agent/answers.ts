@@ -8,7 +8,7 @@ import { isCounted, isWaiting, sumsOf } from "../invoices/sums.ts";
 import { canBeNamed, type Matters } from "../messages/letter.ts";
 import type { Question, Wanted } from "./question.ts";
 import type { Sheet } from "./sheet.ts";
-import { dayOf, isAmountUnread, isUnread, mayBeFrom, mayMatch, monthOf, notRead, numberOf, partnerOf, waitsFor } from "./unread.ts";
+import { dayOf, isAmountUnread, isUnread, mayBeFrom, mayMatch, monthOf, notRead, numberOf, partnerOf, waitsFor } from "../invoices/unread.ts";
 
 /** What the agent may read. It has no other way to the data, so it can change nothing. */
 export interface Books {
@@ -119,8 +119,7 @@ const basisOf = (invoices: InvoiceSummary[]): Card["basis"] => invoices.map(({ i
 
 const sums: Answering = (question, books) => {
   const { by, category, partner } = question;
-  const scope = scopeOf(question, by === "month" ? { ...books } : books);
-  if (by === "month") scope.month = null;
+  const scope = scopeOf(by === "month" ? { ...question, month: null } : question, books);
   const directions: Direction[] = question.direction ? [question.direction] : by === "category" || category ? ["cost"] : partner ? ["sales", "cost"] : by === "partner" ? ["cost"] : ["sales", "cost"];
   const inScope = isIn(scope);
   const all = books.invoices.filter((one) => inScope(one, monthOf(one)) && directions.includes(one.direction) && (!category || one.category === category) && (!partner || one.partner === partner));

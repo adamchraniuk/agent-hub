@@ -10,7 +10,6 @@ export const artifactName = z.strictObject({
   name: z.string().trim().min(1, { error: () => say("Nazwa jest pusta.", "The name is empty.") }).max(MAX_NAME, { error: () => say(`Nazwa może mieć najwyżej ${MAX_NAME} znaków.`, `A name may have at most ${MAX_NAME} characters.`) }),
 });
 
-/** What an agent has made. */
 export interface Made {
   owner: string;
   agentId: AgentId;

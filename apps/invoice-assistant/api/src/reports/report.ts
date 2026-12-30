@@ -2,7 +2,7 @@ import { localeOf, say, spoken } from "language";
 import { formatsIn } from "../../../shared/formats.ts";
 import { CATEGORIES, type Company, type Direction, type Finding, type InvoiceSummary, type MonthReport, type Sums, VAT_RATES, type VatRate } from "../../../shared/types.ts";
 import { categoryName, outOfScopeName, rateName, stateName, unsureName } from "../../../shared/words.ts";
-import { isAmountUnread, isUnread } from "../agent/unread.ts";
+import { isAmountUnread, isUnread, sideOf } from "../invoices/unread.ts";
 import { NO_FILTERS, type Question } from "../agent/question.ts";
 import { inBoth, saidFinding } from "../findings/findingRow.ts";
 import { isCounted, sumsOf, waitingOf } from "../invoices/sums.ts";
@@ -53,7 +53,7 @@ export function reportOf(facts: Facts): MonthReport {
     rates: ratesOf(facts),
     findings: findings.map((one) => saidFinding(one, all)),
     invoices: invoices.map((one) => ({
-      id: one.id, number: isUnread(one, "number") ? "" : one.number, partner: isUnread(one, one.direction === "sales" ? "buyer" : "seller") ? "" : one.partner, direction: one.direction, currency: one.currency, counted: isCounted(one),
+      id: one.id, number: isUnread(one, "number") ? "" : one.number, partner: isUnread(one, sideOf(one)) ? "" : one.partner, direction: one.direction, currency: one.currency, counted: isCounted(one),
       issuedOn: isUnread(one, "issuedOn") ? null : one.issuedOn, gross: isAmountUnread(one, "gross") ? null : one.gross, about: inBoth(() => aboutOf(one)),
     })),
     ...waiting,

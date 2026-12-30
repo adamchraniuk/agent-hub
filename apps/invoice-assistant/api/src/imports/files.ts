@@ -19,7 +19,6 @@ function typeOf(content: Uint8Array): string {
   throw new UnsupportedMediaTypeException(say("To nie jest plik XML, PDF ani zdjęcie JPEG, PNG lub WebP.", "This is not an XML file, a PDF or a picture in JPEG, PNG or WebP."));
 }
 
-/** Files that a person adds by hand. */
 export const files = (model: ModelCall | null, today: () => string): Source => ({
   collect: async ({ files }) => files.map(({ name, content }) => {
     const type = typeOf(content);

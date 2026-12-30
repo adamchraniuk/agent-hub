@@ -15,7 +15,7 @@ const model = (async (request) => request.prompt.includes("<message>") ? answeri
 const { person } = await openInvoices({ today: "2026-11-20", model });
 type Person = ReturnType<typeof person>;
 
-/** The bill for October that the demo Office lacks, on a paper. */
+/** The Invoice for October that the demo Office lacks, on a paper. */
 const phone: Paper = { ...paper, number: "TS/2026/10/5588", issuedOn: "2026-10-07", soldOn: "2026-10-07", dueOn: "2026-12-24", seller: { ...paper.seller, name: "Telekom Świerszcz Sp. z o.o.", taxId: "0009139099" } };
 async function bring(who: Person, missing: object, of = phone): Promise<string> {
   reading = { ...answerOf(of), ...missing };

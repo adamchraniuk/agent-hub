@@ -6,12 +6,13 @@ type Named = (text: string) => string;
 const asItIs: Named = (text) => text;
 
 /** A value named in `unsure` holds a zero, an empty text or the day of import, so nobody may see it as one from the document. */
-export const isUnread = ({ unsure }: InvoiceSummary, ...names: Unsure[]) => names.some((name) => unsure.includes(name));
+export const isUnread = ({ unsure }: Pick<InvoiceSummary, "unsure">, ...names: Unsure[]) => names.some((name) => unsure.includes(name));
 export const notRead = (name: Unsure) => `${unsureName(say)[name]}: ${say("nie odczytano", "not read")}`;
-const sideOf = ({ direction }: InvoiceSummary) => (direction === "sales" ? "buyer" : "seller");
+/** The side of the Invoice that is the partner, and not the Company. */
+export const sideOf = ({ direction }: Pick<InvoiceSummary, "direction">) => (direction === "sales" ? "buyer" : "seller");
 
-/** YYYY-MM, or nothing when the date was not read. */
-export const monthOf = (one: InvoiceSummary) => (isUnread(one, "issuedOn") ? "" : one.issuedOn.slice(0, 7));
+/** YYYY-MM, or nothing when the date was not read: such an Invoice holds the day of its import, which says nothing about its month. */
+export const monthOf = (one: Pick<InvoiceSummary, "unsure" | "issuedOn">) => (isUnread(one, "issuedOn") ? "" : one.issuedOn.slice(0, 7));
 export const numberOf = (one: InvoiceSummary, name = asItIs) => (isUnread(one, "number") ? notRead("number") : name(numberName(say, one)));
 export function partnerOf(one: InvoiceSummary, name = asItIs): string {
   if (!isUnread(one, sideOf(one))) return name(one.partner);
@@ -24,5 +25,5 @@ export const isAmountUnread = (one: InvoiceSummary, part: "net" | "vat" | "gross
 export const waitsFor = ({ unsure }: InvoiceSummary) => unsure.length > 0 && `${say("czeka na uzupełnienie przez człowieka", "waits for a person to fill in")}: ${unsure.map((name) => unsureName(say)[name]).join(", ")}`;
 
 /** Also when it is not known whether the Invoice belongs here, because that very value was not read. */
-export const mayMatch = (one: InvoiceSummary, name: Unsure, matches: boolean) => matches || isUnread(one, name);
+export const mayMatch = (one: Pick<InvoiceSummary, "unsure">, name: Unsure, matches: boolean) => matches || isUnread(one, name);
 export const mayBeFrom = (one: InvoiceSummary, partner: string | null) => mayMatch(one, sideOf(one), !partner || one.partner === partner);

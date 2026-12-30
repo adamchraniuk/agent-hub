@@ -2,7 +2,7 @@ import { Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Database } from "database";
 import { say } from "language";
 import type { Company, Made, MonthReport } from "../../../shared/types.ts";
-import { mayMatch, monthOf } from "../agent/unread.ts";
+import { mayMatch, monthOf } from "../invoices/unread.ts";
 import { DATABASE } from "../core/tokens.ts";
 import { FindingsService } from "../findings/findings.service.ts";
 import { InvoicesService } from "../invoices/invoices.service.ts";

@@ -13,7 +13,8 @@ import { invoiceKey, KEY_NOW, saveLines } from "./save.ts";
 import type { CsvQuery, ListQuery } from "./schema.ts";
 import { sidesOf } from "./sides.ts";
 import { SUMMARY } from "./summary.ts";
-import { isOf, sumsOf, waitingOf } from "./sums.ts";
+import { sumsOf, waitingOf } from "./sums.ts";
+import { monthOf } from "./unread.ts";
 
 type Kept<Kind extends InvoiceSummary> = Omit<Kind, "attention" | "category" | "findings" | "lines">;
 
@@ -39,7 +40,7 @@ export class InvoicesService {
     const { month, ...rest } = query;
     // Of all months, because an Invoice without a read date may be of this one.
     const all = await this.db.together((on) => this.listed(on, owner, rest), { readOnly: true });
-    const invoices = month ? all.filter((one) => isOf(one, month)) : all;
+    const invoices = month ? all.filter((one) => monthOf(one) === month) : all;
     return { invoices, ...waitingOf(all, month), sums: { sales: sumsOf(invoices, "sales"), cost: sumsOf(invoices, "cost") } };
   }
 

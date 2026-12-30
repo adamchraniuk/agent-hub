@@ -3,7 +3,7 @@ import { inLanguage } from "language/server";
 import { formatsIn } from "../../../shared/formats.ts";
 import type { Finding, InvoicesCard, InvoiceSummary, SaidFinding } from "../../../shared/types.ts";
 import { findingName, sourceName } from "../../../shared/words.ts";
-import { isAmountUnread, isUnread, notRead, numberOf, partnerOf } from "../agent/unread.ts";
+import { isAmountUnread, isUnread, notRead, numberOf, partnerOf } from "../invoices/unread.ts";
 
 const invoiceOf = (invoices: InvoiceSummary[], id: string) => invoices.find((one) => one.id === id)!;
 const idsOf = (one: Finding) => (one.kind === "missing" ? one.earlier.map(({ invoiceId }) => invoiceId) : one.invoices);

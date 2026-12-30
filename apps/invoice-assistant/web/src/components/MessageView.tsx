@@ -29,7 +29,6 @@ interface Props {
   onClose: () => void;
 }
 
-/** A message to a Company: a person edits the draft and sends it. */
 export function MessageView({ id, version, quiet, onOpen, onChanged, onKeep, onClose }: Props) {
   const say = useSay();
   const language = useLanguage();
