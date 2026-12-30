@@ -40,7 +40,7 @@ export function List({ invoices, sums, waiting, undated, companies, loading, ope
           </div>
         ))}
       </div>
-      <WaitingNote waiting={waiting} undated={undated} />
+      <WaitingNote beside="list" waiting={waiting} undated={undated} />
       <p className="quiet">
         {say("Liczba faktur", "Invoices")}: <span data-testid="count">{invoices.length}</span>. {outside && say("Odrzucone i poza zakresem nie wchodzą do sum.", "Rejected ones and those out of scope are not in the sums.")}
       </p>

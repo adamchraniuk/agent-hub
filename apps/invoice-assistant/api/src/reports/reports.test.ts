@@ -109,7 +109,7 @@ test("an Invoice without a read date may be of any month, so each report says th
   expect(await nela.status(`reports?company=${id}&month=2024-01`)).toBe(404);
 });
 
-test("the list, the agent and the report leave the same Invoices out of their sums and say how many wait, until a person fills them in", async () => {
+test("the list and the report leave the same Invoices out of their sums and say how many wait, until a person fills them in", async () => {
   const zoja = person("zoja");
   const company = await companyOf(zoja, BAKERY);
   const inMonth = (month: string) => zoja.list({ company, month });
@@ -127,7 +127,11 @@ test("the list, the agent and the report leave the same Invoices out of their su
   expect(list.invoices).toHaveLength(before.invoices.length + 1);
   expect((await report(zoja, BAKERY)).content).toMatchObject({ waiting: 2, undated: 1, totals: [before.sums.sales, before.sums.cost] });
   expect(await inMonth("2026-09")).toMatchObject({ waiting: 1, undated: 1 });
-  expect(await zoja.list({ company })).toMatchObject({ waiting: 2, undated: 0 });
+  const imported = await inMonth("2026-11");
+  expect([imported.undated, imported.invoices.filter(({ unsure }) => unsure.length)]).toEqual([1, []]);
+  const all = await zoja.list({ company });
+  expect(all).toMatchObject({ waiting: 2, undated: 0 });
+  expect(all.invoices.filter(({ unsure }) => unsure.length)).toHaveLength(2);
   expect(await zoja.list({ company, state: "approved" })).toMatchObject({ waiting: 0 });
   expect(await zoja.list({ company, source: "ksef" })).toMatchObject({ waiting: 0 });
 

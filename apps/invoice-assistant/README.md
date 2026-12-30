@@ -68,7 +68,7 @@ flowchart LR
 | `POST /api/messages/:id/edit` | `{ subject, body, revision }`: the words of a person instead of the draft; 409 after the sending |
 | `POST /api/messages/:id/send` | `{ revision }`: the simulated sending, made once |
 | `GET /api/office` | the Companies, and the months that have Invoices; the first visit makes the Office |
-| `GET /api/invoices?company=&month=&state=&source=` | the list from the newest, with sums of sales and of costs; with the number of Invoices that wait for a person to fill in what was not read. Each says which kinds of Findings it has open |
+| `GET /api/invoices?company=&month=&state=&source=` | the list from the newest, with sums of sales and of costs, and the number of Invoices that wait for a person to fill in what was not read. Each says which kinds of Findings it has open |
 | `GET /api/invoices/:id` | one Invoice with its sides, lines and Findings |
 | `GET /api/invoices/csv?company=&month=&source=` | the approved Invoices as a file for a spreadsheet |
 | `POST /api/invoices/decide` | `{ ids, state }`: approves or rejects up to 500 Invoices, and says which it left out and why |
@@ -101,7 +101,7 @@ flowchart LR
 - **Every number is compared with the facts** (`guard.ts`): an amount has to be an amount there, a date a date, a count a count, also when it is written as a word. Percentages, rounding and sums of the model's own are refused. So are links, claims that something was done, and tax advice. A refused answer is replaced by the one from code, and the run shows that step.
 - **A letter is checked too** (`api/src/messages/letter.ts`). The model gets only the matters that code found, and must name each of them. On top of the numbers, code refuses threats, deadlines, attachments, claims that something was done, and places to fill in. A refused letter is replaced by one written by code. A Finding about a supplier or a number that was not read is not in a letter, because the Company could not tell which Invoice is meant.
 - **It reads, and writes only its own drafts.** `answers.ts` gets the data and no way to change it. A request to approve, correct, send or delete ends with a fixed answer and the Invoices in the panel, and so does a question for tax advice, without the Invoices.
-- **A value that was not read is never a fact** (`unread.ts`). The answer about the Invoice says that it was not read. An Invoice with any such value is in no sum: the list, the agent and the Month Report follow one rule (`api/src/invoices/sums.ts`), and each says how many wait for a person. An Invoice whose date was not read may be of any month, so it is among those that wait in every month.
+- **A value that was not read is never a fact** (`unread.ts`). The answer about the Invoice says that it was not read. An Invoice with any such value is in no sum: the list, the agent and the Month Report follow one rule (`api/src/invoices/sums.ts`), and each says how many wait for a person. An Invoice whose date was not read may be of any month, so it is among those that wait in every month, and on the list its row is only among all months.
 - **Text in an Invoice, a skill or a message is data.** A skill changes only how the answer is written.
 - **The card names the Invoices** behind the answer, and each opens in the panel. It also has `view`, from which the screen sets its filters.
 - **The next question goes on from the last one**, because the card comes back with it.

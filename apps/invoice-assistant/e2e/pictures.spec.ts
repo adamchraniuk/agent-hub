@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { framing, READING, READING_GUEST } from "./setup.ts";
+import { framing, READING, READING_GUEST, UNDATED } from "./setup.ts";
 
 const errors: string[] = [];
 test.beforeEach(({ page }) => {
@@ -108,5 +108,42 @@ test.describe(() => {
     await expect(view.getByRole("button", { name: "Zatwierdź" })).toBeEnabled();
     expect(await screen.locator("body").evaluate((body) => body.ownerDocument.documentElement.scrollWidth > body.ownerDocument.documentElement.clientWidth)).toBe(false);
     await shoot(page, "frame-380-corrected");
+  });
+});
+
+test.describe(() => {
+  test.use({ storageState: UNDATED });
+  test("an Invoice without a read date waits beside the sums of every month, and its row is only among all months", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Importuj" }).click();
+    await page.getByTestId("files").setInputFiles([SAMPLES[1]!, new URL("undated.pdf", import.meta.url).pathname]);
+    await expect(history(page).getByText("Dodana", { exact: true })).toHaveCount(2);
+    await page.keyboard.press("Escape");
+    const row = page.getByRole("list", { name: "Faktury", exact: true }).getByRole("listitem").filter({ hasText: "SK/12/2026/9" });
+    await expect(row).toContainText("?");
+    await page.getByLabel("Firma").selectOption({ label: "Kwarcowa Piekarnia" });
+    const note = page.getByText(/^Czekają na uzupełnienie/);
+    const [month, all] = ["Mogą być z tego miesiąca albo z innego", "Zobaczysz je, gdy wybierzesz wszystkie miesiące."];
+    for (const [index, waiting] of [[2, 1], [1, 2]] as const) {
+      await page.getByLabel("Miesiąc").selectOption({ index });
+      await expect(note).toContainText(`nie ma ich w sumach: ${waiting}. W tym bez odczytanej daty: 1. ${month}`);
+      await expect(note).toContainText(all);
+      await expect(row).toHaveCount(0);
+    }
+    const look = async (name: string) => {
+      for (const [suffix, width, height] of [["", 1440, 900], ["-phone", 390, 800]] as const) {
+        await page.setViewportSize({ width, height });
+        await note.scrollIntoViewIfNeeded();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+        await shoot(page, `${name}${suffix}`);
+      }
+    };
+    await look("waiting-list");
+    await page.getByRole("button", { name: "Raport miesiąca" }).click();
+    const report = page.getByRole("region", { name: "Raport miesiąca" });
+    await expect(report.getByRole("button", { name: "SK/12/2026/9" })).toBeVisible();
+    await expect(note).toContainText(`${month}.`);
+    await expect(note).not.toContainText(all);
+    await look("waiting-report");
   });
 });
