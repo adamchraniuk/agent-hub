@@ -24,7 +24,9 @@ for (const [width, height] of [[1440, 860], [1100, 700]] as const)
     await expect(drawing).toBeVisible();
     await editor.getByRole("tab", { name: "Zamierzenie" }).click();
     await editor.getByRole("radio", { name: /Ogród/ }).check();
+    const designed = page.waitForResponse((r) => r.url().includes("/api/layouts") && r.request().method() === "POST");
     await editor.getByRole("button", { name: "Zaprojektuj dwa warianty ogrodu" }).click();
+    expect((await designed).ok()).toBe(true);
     const parts = editor.getByTestId("garden-list").locator(".parts li");
     await expect(parts.first()).toBeVisible();
 

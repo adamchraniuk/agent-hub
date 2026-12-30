@@ -18,7 +18,7 @@ export default defineConfig({
   webServer: [
     { command: `bun src/testing/fakeAgents.ts ${agents}`, url: `http://127.0.0.1:${agents}/stats`, reuseExistingServer: false },
     {
-      command: "rm -rf test-results/redis test-results/postgres && bun scripts/start.ts --no-agents", gracefulShutdown: { signal: "SIGTERM", timeout: 8000 }, url: `http://127.0.0.1:${port}/api/conversations`, reuseExistingServer: false,
+      command: "rm -rf test-results/redis test-results/postgres && bun scripts/start.ts --no-agents", gracefulShutdown: { signal: "SIGTERM", timeout: 20_000 }, url: `http://127.0.0.1:${port}/api/conversations`, reuseExistingServer: false,
       env: { ROUTER_MODEL: "rules", DATABASE_DIR: resolve("test-results/postgres"), CASES_DIR: "test-results/cases", HUB_PORT: String(port), REDIS_URL: `redis://127.0.0.1:${redis}`, REDIS_DIR: "test-results/redis", ...AUTH_ENV, ...urls },
     },
   ],
