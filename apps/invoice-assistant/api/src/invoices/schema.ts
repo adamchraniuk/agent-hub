@@ -12,6 +12,9 @@ export const listQuery = z.object({
 });
 export type ListQuery = z.infer<typeof listQuery>;
 
+export const csvQuery = listQuery.omit({ state: true });
+export type CsvQuery = z.infer<typeof csvQuery>;
+
 export const deciding = z.object({ ids: z.array(z.uuid()).min(1).max(500), state: z.enum(["approved", "rejected"]) });
 export type Deciding = z.infer<typeof deciding>;
 

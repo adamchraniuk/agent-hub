@@ -2,8 +2,12 @@ import { Body, Controller, Get, Param, Post, Query, Res } from "@nestjs/common";
 import type { Identity } from "auth-client";
 import { Access, Who } from "auth-client/nest";
 import type { Response } from "express";
+import { say } from "language";
+import { csvOf } from "./csv.ts";
 import { InvoicesService } from "./invoices.service.ts";
-import { type Deciding, deciding, type ListQuery, listQuery, type Paying, paying } from "./schema.ts";
+import { type CsvQuery, csvQuery, type Deciding, deciding, type ListQuery, listQuery, type Paying, paying } from "./schema.ts";
+
+const OWN_FILE = { "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store" };
 
 @Access("guest")
 @Controller("invoices")
@@ -13,6 +17,12 @@ export class InvoicesController {
   @Get()
   list(@Who() { id }: Identity, @Query({ schema: listQuery }) query: ListQuery) {
     return this.invoices.list(id, query);
+  }
+
+  @Get("csv")
+  async csv(@Who() { id }: Identity, @Query({ schema: csvQuery }) query: CsvQuery, @Res() response: Response) {
+    const rows = await this.invoices.approved(id, query);
+    response.attachment(`${say("faktury", "invoices")}${query.month ? `-${query.month}` : ""}.csv`).set({ "Content-Type": "text/csv; charset=utf-8", ...OWN_FILE }).send(csvOf(rows));
   }
 
   @Get(":id")
@@ -33,6 +43,6 @@ export class InvoicesController {
   @Get(":id/original")
   async original(@Who() { id: owner }: Identity, @Param("id") id: string, @Res() response: Response) {
     const { name, type, content } = await this.invoices.original(owner, id);
-    response.attachment(name).set({ "Content-Type": type, "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store" }).send(content);
+    response.attachment(name).set({ "Content-Type": type, ...OWN_FILE }).send(content);
   }
 }

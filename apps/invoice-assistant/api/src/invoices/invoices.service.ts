@@ -6,7 +6,8 @@ import { polishDay } from "../core/polishDay.ts";
 import { type Clock, CLOCK, DATABASE } from "../core/tokens.ts";
 import { FindingsService } from "../findings/findings.service.ts";
 import { OfficeService } from "../office/office.service.ts";
-import type { ListQuery } from "./schema.ts";
+import type { Row } from "./csv.ts";
+import type { CsvQuery, ListQuery } from "./schema.ts";
 import { SUMMARY } from "./summary.ts";
 
 type Kept<Kind extends InvoiceSummary> = Omit<Kind, "attention" | "findings" | "lines">;
@@ -22,6 +23,15 @@ function sumsOf(invoices: InvoiceSummary[], direction: Direction): Sums {
   return sums;
 }
 
+const FILTERED = `
+  WHERE owner = $1
+    AND ($2::uuid IS NULL OR company_id = $2)
+    AND ($3::date IS NULL OR issued_on >= $3 AND issued_on < $3::date + INTERVAL '1 month')
+    AND ($4::text IS NULL OR state = $4)
+    AND ($5::text IS NULL OR source = $5)
+  ORDER BY issued_on DESC, id`;
+const filters = (owner: string, { company, month, state, source }: ListQuery) => [owner, company, month && `${month}-01`, state, source];
+
 const unknown = () => new NotFoundException(say("Nie ma takiej faktury.", "There is no such invoice."));
 
 const attentionOf = (id: string, findings: Finding[]) => findings.filter(({ invoices, closed }) => !closed && invoices.includes(id)).map(({ kind }) => kind);
@@ -36,17 +46,17 @@ export class InvoicesService {
     return { invoices, sums: { sales: sumsOf(invoices, "sales"), cost: sumsOf(invoices, "cost") } };
   }
 
-  private async listed(on: Queries, owner: string, { company, month, state, source }: ListQuery): Promise<InvoiceSummary[]> {
-    const invoices = await on.all<Kept<InvoiceSummary>>(
-      `SELECT ${SUMMARY} FROM invoices
-       WHERE owner = $1
-         AND ($2::uuid IS NULL OR company_id = $2)
-         AND ($3::date IS NULL OR issued_on >= $3 AND issued_on < $3::date + INTERVAL '1 month')
-         AND ($4::text IS NULL OR state = $4)
-         AND ($5::text IS NULL OR source = $5)
-       ORDER BY issued_on DESC, id`,
-      [owner, company, month && `${month}-01`, state, source],
+  /** With all that a file needs, and without the lines. */
+  async approved(owner: string, query: CsvQuery): Promise<Row[]> {
+    await this.offices.ensure(owner);
+    return this.db.all<Row>(
+      `SELECT ${SUMMARY}, sold_on::text AS "soldOn", seller, buyer, (SELECT name FROM companies WHERE companies.id = company_id) AS company FROM invoices ${FILTERED}`,
+      filters(owner, { ...query, state: "approved" }),
     );
+  }
+
+  private async listed(on: Queries, owner: string, query: ListQuery): Promise<InvoiceSummary[]> {
+    const invoices = await on.all<Kept<InvoiceSummary>>(`SELECT ${SUMMARY} FROM invoices ${FILTERED}`, filters(owner, query));
     const findings = await this.findings.all(on, owner);
     return invoices.map((one) => ({ ...one, attention: attentionOf(one.id, findings) }));
   }
