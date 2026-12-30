@@ -10,63 +10,63 @@
    "openings": [
     "front"
    ],
-   "x": 42.805,
-   "y": 34.73,
-   "width": 43,
-   "depth": 17,
-   "rotation": -123.179
+   "x": 34.581,
+   "y": 31.21,
+   "width": 36,
+   "depth": 16,
+   "rotation": 54.007
   },
   {
    "id": "drive",
    "kind": "drive",
    "label": "Dojazd",
-   "x": 25.491,
-   "y": 50.232,
+   "x": 48.556,
+   "y": 18.587,
    "width": 6,
-   "depth": 22.95,
-   "rotation": -123.179
+   "depth": 15.45,
+   "rotation": 54.007
   },
   {
    "id": "parking-n",
    "kind": "parking",
    "label": "Parking północny",
-   "spaces": 8,
-   "x": 29.735,
-   "y": 54.028,
+   "spaces": 5,
+   "x": 44.13,
+   "y": 15.004,
    "width": 5,
-   "depth": 20,
-   "rotation": -123.179
+   "depth": 12.5,
+   "rotation": 54.007
   },
   {
    "id": "parking-s",
    "kind": "parking",
    "label": "Parking południowy",
-   "spaces": 8,
-   "x": 23.716,
-   "y": 44.822,
+   "spaces": 5,
+   "x": 50.594,
+   "y": 23.904,
    "width": 5,
-   "depth": 20,
-   "rotation": -123.179
+   "depth": 12.5,
+   "rotation": 54.007
   },
   {
    "id": "path",
    "kind": "path",
    "label": "Dojście",
-   "x": 36.351,
-   "y": 43.132,
+   "x": 41.092,
+   "y": 24.009,
    "width": 2,
    "depth": 3,
-   "rotation": -123.179
+   "rotation": 54.007
   },
   {
    "id": "waste",
    "kind": "waste",
    "label": "Odpady",
-   "x": 13.318,
-   "y": 44.452,
+   "x": 57.964,
+   "y": 25.967,
    "width": 3,
    "depth": 3,
-   "rotation": -123.179
+   "rotation": 54.007
   }
  ],
  [
@@ -80,63 +80,63 @@
    "openings": [
     "front"
    ],
-   "x": 35.144,
-   "y": 38.545,
-   "width": 27,
-   "depth": 15,
-   "rotation": -123.179
+   "x": 38.588,
+   "y": 30.771,
+   "width": 24,
+   "depth": 14,
+   "rotation": 54.007
   },
   {
    "id": "drive",
    "kind": "drive",
    "label": "Dojazd",
-   "x": 22.352,
-   "y": 52.285,
+   "x": 49.567,
+   "y": 17.853,
    "width": 6,
-   "depth": 15.45,
-   "rotation": -123.179
+   "depth": 12.95,
+   "rotation": 54.007
   },
   {
    "id": "parking-n",
    "kind": "parking",
    "label": "Parking północny",
-   "spaces": 5,
-   "x": 26.597,
-   "y": 56.081,
+   "spaces": 4,
+   "x": 45.141,
+   "y": 14.27,
    "width": 5,
-   "depth": 12.5,
-   "rotation": -123.179
+   "depth": 10,
+   "rotation": 54.007
   },
   {
    "id": "parking-s",
    "kind": "parking",
    "label": "Parking południowy",
-   "spaces": 5,
-   "x": 20.577,
-   "y": 46.874,
+   "spaces": 4,
+   "x": 51.606,
+   "y": 23.17,
    "width": 5,
-   "depth": 12.5,
-   "rotation": -123.179
+   "depth": 10,
+   "rotation": 54.007
   },
   {
    "id": "path",
    "kind": "path",
    "label": "Dojście",
-   "x": 30.073,
-   "y": 47.236,
+   "x": 43.115,
+   "y": 22.54,
    "width": 2,
    "depth": 3,
-   "rotation": -123.179
+   "rotation": 54.007
   },
   {
    "id": "waste",
    "kind": "waste",
    "label": "Odpady",
-   "x": 13.318,
-   "y": 44.452,
+   "x": 57.964,
+   "y": 25.967,
    "width": 3,
    "depth": 3,
-   "rotation": -123.179
+   "rotation": 54.007
   }
  ]
 ]

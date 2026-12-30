@@ -11,72 +11,72 @@
     "front",
     "back"
    ],
-   "x": 34.358,
-   "y": 20.773,
+   "x": 47.698,
+   "y": 28.639,
    "width": 21.8,
    "depth": 12.500000000000002,
-   "rotation": -26.056
+   "rotation": 16.533
   },
   {
    "id": "parking",
    "kind": "parking",
    "label": "Parking",
    "spaces": 4,
-   "x": 35.818,
-   "y": 9.874,
+   "x": 56.15,
+   "y": 21.603,
    "width": 10,
    "depth": 4.999999999999999,
-   "rotation": -26.056
+   "rotation": 16.533
   },
   {
    "id": "drive",
    "kind": "drive",
    "label": "Podjazd",
-   "x": 34.028,
-   "y": 6.213,
+   "x": 57.31,
+   "y": 17.697,
    "width": 10,
    "depth": 3.1500000000000004,
-   "rotation": -26.056
+   "rotation": 16.533
   },
   {
    "id": "path-a",
    "kind": "path",
    "label": "Dojście A",
-   "x": 30.015,
-   "y": 11.209,
+   "x": 50.974,
+   "y": 18.659,
    "width": 1.200000000000001,
    "depth": 8.5,
-   "rotation": -26.056
+   "rotation": 16.533
   },
   {
    "id": "path-b",
    "kind": "path",
    "label": "Dojście B",
-   "x": 24.804,
-   "y": 13.756,
+   "x": 45.414,
+   "y": 17.008,
    "width": 1.1999999999999993,
    "depth": 8.5,
-   "rotation": -26.056
+   "rotation": 16.533
   },
   {
    "id": "terrace-a",
    "kind": "terrace",
    "label": "Taras A",
-   "x": 43.242,
-   "y": 25.056,
+   "x": 51.341,
+   "y": 37.804,
    "width": 6,
    "depth": 3,
-   "rotation": -26.056
+   "rotation": 16.533
   },
   {
    "id": "terrace-b",
    "kind": "terrace",
    "label": "Taras B",
-   "x": 32.461,
-   "y": 30.327,
+   "x": 39.837,
+   "y": 34.39,
    "width": 6,
    "depth": 3,
-   "rotation": -26.056
+   "rotation": 16.533
   }
  ],
  [
@@ -91,72 +91,72 @@
     "front",
     "back"
    ],
-   "x": 33.479,
-   "y": 18.977,
+   "x": 48.268,
+   "y": 26.722,
    "width": 21.8,
    "depth": 8.500000000000002,
-   "rotation": -26.056
+   "rotation": 16.533
   },
   {
    "id": "parking",
    "kind": "parking",
    "label": "Parking",
    "spaces": 4,
-   "x": 35.818,
-   "y": 9.874,
+   "x": 56.15,
+   "y": 21.603,
    "width": 10,
    "depth": 4.999999999999999,
-   "rotation": -26.056
+   "rotation": 16.533
   },
   {
    "id": "drive",
    "kind": "drive",
    "label": "Podjazd",
-   "x": 34.028,
-   "y": 6.213,
+   "x": 57.31,
+   "y": 17.697,
    "width": 10,
    "depth": 3.1500000000000004,
-   "rotation": -26.056
+   "rotation": 16.533
   },
   {
    "id": "path-a",
    "kind": "path",
    "label": "Dojście A",
-   "x": 30.015,
-   "y": 11.209,
+   "x": 50.974,
+   "y": 18.659,
    "width": 1.200000000000001,
    "depth": 8.5,
-   "rotation": -26.056
+   "rotation": 16.533
   },
   {
    "id": "path-b",
    "kind": "path",
    "label": "Dojście B",
-   "x": 24.804,
-   "y": 13.756,
+   "x": 45.414,
+   "y": 17.008,
    "width": 1.1999999999999993,
    "depth": 8.5,
-   "rotation": -26.056
+   "rotation": 16.533
   },
   {
    "id": "terrace-a",
    "kind": "terrace",
    "label": "Taras A",
-   "x": 41.485,
-   "y": 21.463,
+   "x": 52.479,
+   "y": 33.97,
    "width": 6,
    "depth": 3,
-   "rotation": -26.056
+   "rotation": 16.533
   },
   {
    "id": "terrace-b",
    "kind": "terrace",
    "label": "Taras B",
-   "x": 30.704,
-   "y": 26.734,
+   "x": 40.975,
+   "y": 30.555,
    "width": 6,
    "depth": 3,
-   "rotation": -26.056
+   "rotation": 16.533
   }
  ]
 ]

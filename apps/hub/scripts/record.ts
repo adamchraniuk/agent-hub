@@ -25,7 +25,7 @@ await save("pc", {
 });
 
 const parcel = config.parcel();
-const id = "206101_1.0002.506/19";
+const id = "326201_1.4119.16/9";
 const which = await ask(parcel, "Pokaż moją działkę");
 const show = await ask(parcel, `Pokaż działkę ${id}`);
 const plot = card(show, "data-parcel");

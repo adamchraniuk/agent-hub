@@ -30,8 +30,8 @@ afterAll(() => {
 const get = (route: (r: Request) => Promise<Response>, id: string, extra = "") => route(new Request(`http://localhost/x?id=${encodeURIComponent(id)}${extra}`));
 const send = (route: (r: Request) => Promise<Response>, body: unknown, type = "application/json") =>
   route(new Request("http://localhost/x", { method: "POST", body: JSON.stringify(body), headers: { "Content-Type": type } }));
-const RECT = "206101_1.0013.366/46";
-const NARROW = "206101_1.0002.506/19";
+const RECT = "326201_1.2010.9/36";
+const NARROW = "326201_1.4119.16/9";
 
 async function prepare(id: string): Promise<Project> {
   const read = (await (await send(zoning, { id })).json()) as Project;
@@ -73,7 +73,7 @@ describe("refusals", () => {
     await send(project, { id: NARROW, patch: { skillId: "small-service" } });
     const response = await send(layouts, { id: NARROW });
     expect(response.status).toBe(409);
-    expect(((await response.json()) as { error: string }).error).toContain("1.8MN");
+    expect(((await response.json()) as { error: string }).error).toContain("3MNW");
   });
   test("identifiers that are not whole and paths", async () => {
     for (const id of ["146501_1.1", "784", "../../etc/passwd", ""]) expect((await get(parcel, id)).status).toBe(404);

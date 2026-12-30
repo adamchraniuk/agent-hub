@@ -4,7 +4,7 @@ import type { Brief, Layout, LayoutElement, ParcelSources, Zoning } from "@/lib/
 
 /** A 40 x 40 m parcel at a round origin with a road along the south boundary. */
 export const squareSources = (over: Partial<ParcelSources> = {}): ParcelSources => ({
-  id: "206101_1.0001.1", fetchedAt: "2026-12-27T00:00:00Z", region: "Test",
+  id: "326201_1.0001.1", fetchedAt: "2026-12-27T00:00:00Z", region: "Test",
   polygon: [rectangle(20, 20, 40, 40, 0)], neighbours: [], buildings: [],
   landUse: [{ code: "dr", polygon: [rectangle(20, -5, 60, 10, 0)] }, { code: "R", polygon: [rectangle(20, 20, 40, 40, 0)] }],
   zones: [{ plan: "7", symbol: "1MN", description: "", polygon: [rectangle(20, 20, 80, 80, 0)] }],

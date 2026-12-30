@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import gardenFile from "../../../fixtures/gardens/206101_1.0013.366-46.json";
-import parcelFile from "../../../fixtures/parcels/206101_1.0013.366-46.json";
+import gardenFile from "../../../fixtures/gardens/326201_1.2010.9-36.json";
+import parcelFile from "../../../fixtures/parcels/326201_1.2010.9-36.json";
 import { gardenAnswer, toGarden } from "../agent/garden";
 import { buildCard } from "../card";
 import { describeEdits, editsSince, editText, lostEdits, undoEdit } from "../edits";

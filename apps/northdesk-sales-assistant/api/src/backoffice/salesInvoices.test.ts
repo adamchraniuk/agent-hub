@@ -9,7 +9,7 @@ import { openBackofficeStore } from "./databaseStore.ts";
 import { BACKOFFICE } from "./tokens.ts";
 
 type Asked = AgentTools["requestOrder"]["input"];
-const delivery = { recipient: "Jan Nowak", street: "ul. Lipowa 12/3", postalCode: "15-001", city: "Białystok" };
+const delivery = { recipient: "Jan Nowak", street: "ul. Lipowa 12/3", postalCode: "70-001", city: "Szczecin" };
 const paper = [{ sku: "PAP-A3-080", quantity: 2 }];
 const known = { customerId: "CUS-0001", proof: "office@cus-0001.example.com", delivery };
 

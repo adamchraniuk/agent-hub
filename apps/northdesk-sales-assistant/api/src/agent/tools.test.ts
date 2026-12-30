@@ -82,7 +82,7 @@ async function refusal(promise: Promise<unknown>) {
   throw new Error("expected a refusal");
 }
 
-const DELIVERY = { recipient: "Anna Zielny", street: "ul. Lipowa 12/3", postalCode: "15-001", city: "Białystok" };
+const DELIVERY = { recipient: "Anna Zielny", street: "ul. Lipowa 12/3", postalCode: "70-001", city: "Szczecin" };
 
 // Fixture accounts: tax id 00<last four digits of the id>0000, e-mail office@<id>.example.com.
 const PROOF_0001 = "office@cus-0001.example.com";
@@ -1064,11 +1064,11 @@ describe("delivery address and receipt", () => {
   test("the address is stored trimmed, with the postal code written 00-000, apart from the account's city", async () => {
     const { tools } = setup();
     const { request } = await send(tools, {
-      delivery: { recipient: "  Anna   Zielny ", street: " ul. Lipowa  12/3 ", postalCode: " 15 001 ", city: " Białystok ", phone: " 600 100 200 " },
+      delivery: { recipient: "  Anna   Zielny ", street: " ul. Lipowa  12/3 ", postalCode: " 70 001 ", city: " Szczecin ", phone: " 600 100 200 " },
     });
     expect(request.customer).toEqual({ id: "CUS-0001", company: "Baltic Print Sp. z o.o.", city: "Gdańsk" });
-    expect(request.delivery).toEqual({ recipient: "Anna Zielny", street: "ul. Lipowa 12/3", postalCode: "15-001", city: "Białystok", phone: "600 100 200" });
-    expect((await send(setup().tools, { delivery: { ...DELIVERY, postalCode: "15001" } })).request.delivery.postalCode).toBe("15-001");
+    expect(request.delivery).toEqual({ recipient: "Anna Zielny", street: "ul. Lipowa 12/3", postalCode: "70-001", city: "Szczecin", phone: "600 100 200" });
+    expect((await send(setup().tools, { delivery: { ...DELIVERY, postalCode: "70001" } })).request.delivery.postalCode).toBe("70-001");
   });
 
   test("a postal code that is not Polish is refused before anything is written", async () => {
@@ -1088,7 +1088,7 @@ describe("delivery address and receipt", () => {
   test("the same lines to another address are another request; to the same address, written differently, the same one", async () => {
     const { tools, deps } = setup();
     const first = await send(tools);
-    const again = await send(tools, { delivery: { ...DELIVERY, recipient: "anna zielny", postalCode: "15001" } });
+    const again = await send(tools, { delivery: { ...DELIVERY, recipient: "anna zielny", postalCode: "70001" } });
     const elsewhere = await send(tools, { delivery: { ...DELIVERY, street: "ul. Lipowa 14" } });
     expect(again.request.id).toBe(first.request.id);
     expect(elsewhere.request.id).not.toBe(first.request.id);

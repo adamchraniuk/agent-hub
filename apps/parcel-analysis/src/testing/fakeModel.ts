@@ -13,10 +13,15 @@ const ENGLISH: Record<string, string> = {
   Odpady: "Waste", Parking: "Parking", "Parking południowy": "South parking", "Parking północny": "North parking", Taras: "Terrace", "Taras A": "Terrace A", "Taras B": "Terrace B",
   "Ścieżka na taras": "Path to the terrace", Altana: "Gazebo", "Stół dla 6 osób": "Table for 6", "Kanapy ze stolikiem": "Sofas with a table", Świdośliwa: "Serviceberry", Palenisko: "Fire pit", Trampolina: "Trampoline",
   "Rabata boczna": "Side bed", "Rabata od drogi": "Bed by the road", "Rabata w głębi działki": "Bed at the back",
-  "Trzeba zachować pas ochronny od istniejących sieci, według rysunku planu.": "A protective strip along the existing networks has to stay, as on the drawing of the plan.", "Dojazd od ul. Cedrowej.": "Access from Cedrowa Street.",
-  "Garaż tylko w bryle domu albo do niej dobudowany.": "A garage only inside the house or built onto it.", "Dojazd od przyległych dróg.": "Access from the adjoining roads.",
-  "Dla zabudowy usługowej zabudowa może zająć do 40% działki, a zieleń co najmniej 30%.": "For services, buildings may take up to 40% of the plot, and the green area has to be at least 30%.",
-  "Liczbę miejsc postojowych podaje § 62 pierwotnej uchwały, której ta zmiana planu nie powtarza.": "The number of parking spaces is in § 62 of the first resolution, which this change of the plan does not repeat.",
+  "Najwyżej 2 kondygnacje nadziemne.": "No more than 2 storeys above ground.", "Dachy strome, co najmniej dwuspadowe.": "Steep roofs with at least two slopes.",
+  "Dojazd od ul. Sierakowskiej lub Osowskiej.": "Access from Sierakowska or Osowska Street.",
+  "Wody opadowe trzeba w miarę możliwości wprowadzać do gruntu i zatrzymywać na działce.": "Rainwater has to soak into the ground and be kept on the plot as far as possible.",
+  "Dojazd od ul. Radosnej (4KDD).": "Access from Radosna Street (4KDD).", "Nowe garaże i budynki gospodarcze do 4 m wysokości.": "New garages and outbuildings up to 4 m high.",
+  "Działka leży w otulinie parku krajobrazowego „Puszcza Bukowa”, którego plan ochrony trzeba sprawdzić.": "The plot lies in the buffer zone of the landscape park “Puszcza Bukowa”, whose protection plan has to be checked.",
+  "Mieszkanie tylko razem z budynkiem usługowym, a w pasie izolacyjnym od cmentarza wcale.": "A flat only together with a service building, and none in the strip that separates the cemetery.",
+  "Do miejsc postojowych dochodzi jedno dla osób z kartą parkingową na każde 500 m² powierzchni użytkowej.": "One more parking space for people with a disabled parking card for every 500 m² of usable area.",
+  "Trzeba posadzić pas zieleni chroniącej od wiatru, według rysunku planu.": "A belt of green that protects from the wind has to be planted, as on the drawing of the plan.",
+  "Dojazd od drogi wewnętrznej D.W.1612.KDW lub ul. Urodzajnej.": "Access from the internal road D.W.1612.KDW or Urodzajna Street.",
 };
 const word = (text: string) => (spoken() === "en" ? ENGLISH[text] ?? text : text);
 const worded = <T extends { label: string }>(elements: T[]): T[] =>
@@ -57,15 +62,15 @@ export const fakeCall: ModelCall = async ({ prompt, schema }) => {
     const current = /The current layout:\n(\[.*\])$/m.exec(prompt)?.[1];
     const heard = { language: spoken(), ground: null, safeFor: [], wanted: [], takenOut: null, missing: /magnoli/i.test(prompt) ? [{ asked: "magnolia", instead: "cherry" }] : [] };
     if (prompt.includes("<edits>") && current) return answer({ ...heard, rationale: sayTo("Ogród dopasowany do zmian z rysunku.", "The garden is fitted to the changes on the drawing."), elements: JSON.parse(current) });
-    const saved = read("gardens/206101_1.0013.366-46.json") as { rationale: string; elements: { label: string; item: string | null }[] };
+    const saved = read("gardens/326201_1.2010.9-36.json") as { rationale: string; elements: { label: string; item: string | null }[] };
     const garden = { ...heard, rationale: sayTo(saved.rationale, "The entrance, the path, the terrace and the gazebo lie in one line along the side boundary, so the rest of the plot is one simple lawn. Check the boundaries, the access and the slope on site."), elements: worded(saved.elements) };
     return answer(prompt.includes("<request>") ? { ...garden, elements: garden.elements.filter((e) => e.item !== "grill") } : garden);
   }
   const area = /area ([\d.]+) m2/.exec(prompt)?.[1];
-  const files: Record<string, string> = { "1911.8": "0013.366-46", "1225.6": "0002.506-19", "3574.5": "0018.71-6", "1529.3": "0014.1670-15" };
+  const files: Record<string, string> = { "2389.8": "2010.9-36", "1039": "4119.16-9", "3290": "4209.93-7", "1489.9": "4114.111-4" };
   const name = files[area ?? ""];
   if (!name) throw new Error(say("Model testowy zna tylko cztery działki demo.", "The test model knows only the four demo plots."));
-  const variants = read(`layouts/206101_1.${name}.json`) as LayoutElement[][];
+  const variants = read(`layouts/326201_1.${name}.json`) as LayoutElement[][];
   const second = /Variant: Więcej zieleni/.test(prompt);
   let elements = worded(variants[second ? 1 : 0]!);
   if (second && !prompt.includes("It breaks these rules") && !prompt.includes("<request>"))

@@ -115,7 +115,7 @@ test("the answer ends only once the chat is recorded, and a recording that fails
 test("the log of a tool call keeps what was looked up and nothing that says who asked or where they are", () => {
   const log = spyOn(console, "log").mockImplementation(() => {});
   const { onToolCall } = logAndSave(stored(createMemoryQualityStore()));
-  const secret = { recipient: "Anna Zielny", street: "ul. Lipowa 12/3", postalCode: "15-001", city: "Białystok", phone: "600100200" };
+  const secret = { recipient: "Anna Zielny", street: "ul. Lipowa 12/3", postalCode: "70-001", city: "Szczecin", phone: "600100200" };
   const input = {
     customerId: "CUS-0001",
     newCustomer: { company: "Lipowa Studio", taxId: "5261040828", city: "Kraków", contactName: "Jan Nowak" },

@@ -74,15 +74,15 @@ describe("operations", () => {
 
 describe("projection", () => {
   test("round trip stays within a tenth of a millimetre", () => {
-    const p: Point = [782796.2808, 589084.5518];
-    const back = project(project(p, "EPSG:2180", "EPSG:2179"), "EPSG:2179", "EPSG:2180");
+    const p: Point = [204509.2970, 627553.3126];
+    const back = project(project(p, "EPSG:2180", "EPSG:2176"), "EPSG:2176", "EPSG:2180");
     expect(Math.hypot(back[0] - p[0], back[1] - p[1])).toBeLessThan(1e-4);
   });
-  test("EPSG:2180 overstates areas in Białystok by about 0.07%", () => {
-    const national: Polygon = [rectangle(782796, 589084, 100, 100, 0)];
-    const ratio = area(national) / area(projectPolygon(national, "EPSG:2180", "EPSG:2179"));
-    expect(ratio).toBeGreaterThan(1.0005);
-    expect(ratio).toBeLessThan(1.0009);
+  test("EPSG:2180 overstates areas in Szczecin by about 0.09%", () => {
+    const national: Polygon = [rectangle(204509, 627553, 100, 100, 0)];
+    const ratio = area(national) / area(projectPolygon(national, "EPSG:2180", "EPSG:2176"));
+    expect(ratio).toBeGreaterThan(1.0007);
+    expect(ratio).toBeLessThan(1.0011);
   });
 });
 

@@ -1,0 +1,51 @@
+{
+  "values": [
+    {
+      "key": "maxCoverage",
+      "value": 15,
+      "quote": "maksymalny udział powierzchni zabudowy w granicach działki budowlanej: 15%"
+    },
+    {
+      "key": "maxFloorAreaRatio",
+      "value": 0.3,
+      "quote": "maksymalna nadziemna intensywność zabudowy w granicach działki budowlanej: 0,3"
+    },
+    {
+      "key": "minGreen",
+      "value": 60,
+      "quote": "minimalny udział powierzchni biologicznie czynnej w granicach działki budowlanej: 60%"
+    },
+    {
+      "key": "maxHeight",
+      "value": 7.5,
+      "quote": "maksymalna wysokość zabudowy mieszkaniowej z uwzględnieniem przepisów z zakresu prawa lotniczego: 7,5 m"
+    },
+    {
+      "key": "parkingPerDwelling",
+      "value": 2,
+      "quote": "Budynki mieszkalne jednorodzinne 2 mp / 1 lokal mieszkalny"
+    },
+    {
+      "key": "parkingPer1000",
+      "value": null,
+      "quote": ""
+    }
+  ],
+  "conditions": [
+    {
+      "text": "Dojazd od ul. Radosnej (4KDD).",
+      "quote": "terenu 3MNW z terenu 4KDD"
+    },
+    {
+      "text": "Nowe garaże i budynki gospodarcze do 4 m wysokości.",
+      "quote": "maksymalna wysokość nowej zabudowy gospodarczej i garaży: 4 m"
+    },
+    {
+      "text": "Działka leży w otulinie parku krajobrazowego „Puszcza Bukowa”, którego plan ochrony trzeba sprawdzić.",
+      "quote": "pozostała część obszaru planu położona w granicach otuliny Szczecińskiego Parku Krajobrazowego „Puszcza Bukowa”, dla którego obowiązują ustalenia planu ochrony"
+    }
+  ],
+  "allowedBuildings": [
+    "wolnostojąca"
+  ]
+}

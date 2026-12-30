@@ -133,8 +133,8 @@ function openChat(model: MockLanguageModelV4, deps = createDeps(), cartridgeHint
   return { chat, deps, traces, bodies, settled, toolPart };
 }
 
-const DELIVERY = { recipient: "Copperline Law Partners", street: "ul. Lipowa 12", postalCode: "15-001", city: "Białystok" };
-const ADDRESS = "Dostawa: Copperline Law Partners, ul. Lipowa 12, 15-001 Białystok.";
+const DELIVERY = { recipient: "Copperline Law Partners", street: "ul. Lipowa 12", postalCode: "70-001", city: "Szczecin" };
+const ADDRESS = "Dostawa: Copperline Law Partners, ul. Lipowa 12, 70-001 Szczecin.";
 
 test("an order request reaches staff only after the customer approves it, and only once", async () => {
   const order = { customerId: "CUS-0003", proof: "office@cus-0003.example.com", lines: [{ sku: "PAP-A3-080", quantity: 10 }], delivery: DELIVERY };
@@ -530,9 +530,9 @@ test("an approved order request whose proof is not an e-mail address is refused 
 // one step, two of them with an e-mail and a NIP nobody wrote.
 test("five order requests in one step: invented data is stopped with a reason, one card at most, nothing written", async () => {
   const lines = [{ sku: "PAP-A3-080", quantity: 2 }, { sku: "WRI-BP-BLU", quantity: 1 }];
-  const delivery = { recipient: "Andrzej", street: "ul. Warszawska 5", postalCode: "15-062", city: "Białystok" };
+  const delivery = { recipient: "Andrzej", street: "ul. Warszawska 5", postalCode: "70-062", city: "Szczecin" };
   const calls = [
-    { newCustomer: { company: "Baltic Print", taxId: "5252525252", city: "Białystok", contactName: "Andrzej" }, proof: "office@cus-0001.example.com", lines, delivery },
+    { newCustomer: { company: "Baltic Print", taxId: "5252525252", city: "Szczecin", contactName: "Andrzej" }, proof: "office@cus-0001.example.com", lines, delivery },
     { customerId: "CUS-0001", proof: "andrzej.nowak@example.com", lines, delivery },
     { customerId: "CUS-0001", proof: "office@cus-0001.example.com", lines, delivery, receipt: true },
     { customerId: "CUS-0001", customerConfirmed: true, proof: "office@cus-0001.example.com", lines, delivery },
@@ -548,7 +548,7 @@ test("five order requests in one step: invented data is stopped with a reason, o
   ]);
   const { chat, deps, traces, settled, toolPart } = openChat(model);
 
-  await chat.sendMessage({ text: "2 ryzy papieru A3 i 1 pudełko długopisów, office@cus-0001.example.com, na paragon, dostawa ul. Warszawska 5, 15-062 w Białymstoku" });
+  await chat.sendMessage({ text: "2 ryzy papieru A3 i 1 pudełko długopisów, office@cus-0001.example.com, na paragon, dostawa ul. Warszawska 5, 70-062 w Szczecinie" });
   await settled(1);
 
   const parts = chat.messages.at(-1)?.parts.filter((part) => part.type === "tool-requestOrder") ?? [];
