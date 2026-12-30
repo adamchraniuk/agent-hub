@@ -96,6 +96,7 @@ summary { cursor: pointer; padding: .3rem 0; }
 .map-dialog { width: min(1100px, 94vw); height: min(760px, 90vh); border: 0; border-radius: 10px; padding: 0; }
 .map-dialog[open] { display: flex; flex-direction: column; } .map-dialog::backdrop { background: rgb(15 23 32 / .5); }
 .map-dialog header { display: flex; justify-content: space-between; align-items: center; padding: .6rem 1rem; } .map-dialog header p { margin: 0; } .map { flex: 1; }
+.ask-dialog { width: min(440px, 92vw); border: 0; border-radius: 10px; padding: 1rem 1.2rem; } .ask-dialog::backdrop { background: rgb(15 23 32 / .5); }
 @media (max-width: 960px) { .workspace { height: auto; } .columns { grid-template-columns: 1fr; } .drawing { position: sticky; top: 0; z-index: 2; height: 48dvh; } .panel { border-left: 0; } .content { overflow: visible; } .model { margin-left: 0; } }
 .drawing svg.pannable { cursor: move; }
 .zoom { position: absolute; right: .7rem; bottom: .7rem; z-index: 1; display: flex; gap: .3rem; } .zoom button { background: rgb(255 255 255 / .95); min-width: 2.3rem; font-weight: 600; }

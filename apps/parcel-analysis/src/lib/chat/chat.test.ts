@@ -103,6 +103,16 @@ test("layouts changed by hand are replaced only on the user's clear words, other
   }
   const again = await say("Ułóż od nowa: Zaprojektuj dom z garażem");
   expect(again.text).toStartWith("Gotowe warianty");
+  expect((await loadProject(ID)).brief.wishes.split("\n").at(-1)).toBe("Zaprojektuj dom z garażem");
+});
+
+test("the button that starts again keeps the wish and the kind of project after its colon", async () => {
+  await say("Chcę dom wolnostojący z tarasem");
+  await say("Ułóż od nowa: Ogród leśny, bez trawnika");
+  const { skillId, brief, variants } = await loadProject(ID);
+  expect([skillId, brief.wishes, variants.length]).toEqual(["garden", "Chcę dom wolnostojący z tarasem\nOgród leśny, bez trawnika", 2]);
+  await say("Ułóż od nowa.");
+  expect((await loadProject(ID)).brief.wishes).toBe(brief.wishes);
 });
 
 test("what the person does by hand while the agent works is kept", async () => {
