@@ -452,7 +452,7 @@ export const FIRST_CARE = careData({
       feeding: { pl: "Na dobrej, kwaśnej glebie zwykle nie wymaga nawożenia; co roku ściółkuj, najlepiej kompostem z liści.", en: "In good acid soil it usually needs no feeding; mulch every year, best with leaf mould." },
       pruning: { pl: "Cięcie prawie zbędne; po kwitnieniu, wczesnym latem, wyłam przekwitłe kwiatostany.", en: "Hardly needs pruning; snap off faded flower heads after flowering, in early summer." },
       hardiness: -34,
-      poisonous: { people: "yes", pets: "yes", note: { pl: "Liście, kwiaty i nektar zawierają grajanotoksyny; szkodliwy po zjedzeniu dla ludzi, psów i kotów.", en: "Leaves, flowers and nectar hold grayanotoxins; harmful if eaten by people, dogs and cats." } },
+      poisonous: { people: "yes", pets: "yes", note: { pl: "Liście i kwiaty zawierają grajanotoksyny; szkodliwy po zjedzeniu dla ludzi, psów i kotów.", en: "Leaves and flowers hold grayanotoxins; harmful if eaten by people, dogs and cats." } },
       sources: [
         { title: "RHS: Rhododendron catawbiense", url: "https://www.rhs.org.uk/plants/15058/rhododendron-catawbiense/details" },
         { title: "NC State Extension: Rhododendron catawbiense", url: "https://plants.ces.ncsu.edu/plants/rhododendron-catawbiense/" },
@@ -840,13 +840,12 @@ export const FIRST_CARE = careData({
       feeding: { pl: "Przy corocznej ściółce nie wymaga nawożenia; na bardzo ubogiej glebie można dać nawóz wiosną.", en: "Needs no feeding if mulched every year; on very poor soil a fertiliser can be given in spring." },
       pruning: { pl: "Wczesną wiosną, zanim rozwiną się młode liście, wytnij stare i uschnięte.", en: "In early spring, before the young fronds unroll, cut out the old and dead ones." },
       hardiness: -34,
-      poisonous: { people: "yes", pets: "unknown", note: { pl: "Kłącze jest trujące; opisano utratę wzroku u bydła, które je zjadło, i śmiertelne zatrucia owiec i koni liśćmi.", en: "The rootstock is poisonous; loss of sight is recorded in cattle that ate it, and fatal poisoning of sheep and horses by the leaves." } },
+      poisonous: { people: "yes", pets: "unknown", note: { pl: "Kłącze jest trujące, a zjedzenie liści bywa śmiertelne dla owiec i koni.", en: "The rootstock is poisonous, and eating the leaves can kill sheep and horses." } },
       sources: [
         { title: "RHS: Dryopteris filix-mas", url: "https://www.rhs.org.uk/plants/114462/dryopteris-filix-mas/details" },
         { title: "NC State Extension: Dryopteris filix-mas", url: "https://plants.ces.ncsu.edu/plants/dryopteris-filix-mas/" },
         { title: "Missouri Botanical Garden: Dryopteris filix-mas", url: "https://www.missouribotanicalgarden.org/PlantFinder/PlantFinderDetails.aspx?taxonid=285742" },
         { title: "RHS: Ferns growing guide", url: "https://www.rhs.org.uk/plants/types/ferns/growing-guide" },
-        { title: "Royal College of Physicians Garden: Dryopteris filix-mas (search result)", url: "https://garden.rcplondon.ac.uk/Plant/Details/460" },
         { title: "Plants For A Future: Dryopteris filix-mas", url: "https://pfaf.org/user/Plant.aspx?LatinName=Dryopteris+filix-mas" },
         { title: "Altmeyers Encyclopedia: Male fern", url: "https://www.altmeyers.org/en/naturopathy/worm-fern-mean-144341" },
       ],
