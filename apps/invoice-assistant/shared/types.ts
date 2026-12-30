@@ -4,6 +4,10 @@ export type InvoiceState = (typeof STATES)[number];
 export const SOURCES = ["northdesk", "ksef", "file"] as const;
 export type Source = (typeof SOURCES)[number];
 
+/** Why the assistant does not check an Invoice and leaves it out of the sums. */
+export const OUT_OF_SCOPE = ["currency", "correction", "advance", "simplified", "rate", "procedure", "gross_prices"] as const;
+export type OutOfScope = (typeof OUT_OF_SCOPE)[number];
+
 export type Direction = "sales" | "cost";
 export type VatRate = "23" | "8" | "5" | "0" | "exempt";
 
@@ -42,11 +46,19 @@ export interface InvoiceSummary extends Sums {
   /** YYYY-MM-DD */
   issuedOn: string;
   dueOn: string | null;
+  /** Known only when the document or a person said so. */
+  paidOn: string | null;
+  /** Of all its amounts. Only PLN is in scope. */
+  currency: string;
+  /** Empty for an Invoice that is checked and counted. */
+  outOfScope: OutOfScope[];
+  /** The kinds of its open Findings. */
+  attention: FindingKind[];
 }
 
 export interface InvoiceList {
   invoices: InvoiceSummary[];
-  /** Of the listed Invoices without the rejected ones. */
+  /** Of the listed Invoices without the rejected ones and those out of scope. */
   sums: Record<Direction, Sums>;
 }
 
@@ -63,9 +75,64 @@ export interface Invoice extends InvoiceSummary {
   soldOn: string;
   seller: Party;
   buyer: Party;
+  /** None when it is out of scope: then only the original has them. */
   lines: Line[];
+  /** Also those closed as fine. */
+  findings: Finding[];
   /** The name of the file from which it was read. */
   original: string | null;
+}
+
+export const FINDING_KINDS = ["duplicate", "sums", "tax_id", "missing", "unpaid"] as const;
+export type FindingKind = (typeof FINDING_KINDS)[number];
+/** An Invoice with one of these open cannot be approved. A late payment says nothing against the Invoice itself. */
+export const STOPS_APPROVAL: readonly FindingKind[] = ["duplicate", "sums", "tax_id"];
+
+interface AnyFinding {
+  /** Made from the values it is about, so a Finding with other values is another one. */
+  id: string;
+  companyId: string;
+  /** YYYY-MM */
+  month: string;
+  /** The name of the other side. */
+  partner: string;
+  /** The Invoices it stands at. A missing one has none. */
+  invoices: string[];
+  /** Closed as fine by a person. */
+  closed: { reason: string; at: string } | null;
+}
+export interface DuplicateFinding extends AnyFinding {
+  kind: "duplicate";
+  number: string;
+  copies: { invoiceId: string; source: Source; issuedOn: string; gross: number; currency: string; state: InvoiceState }[];
+}
+export interface SumsFinding extends AnyFinding {
+  kind: "sums";
+  number: string;
+  /** What the Invoice states, and what its other values give. */
+  parts: { part: keyof Sums; stated: number; counted: number }[];
+}
+export interface TaxIdFinding extends AnyFinding {
+  kind: "tax_id";
+  number: string;
+  side: "seller" | "buyer";
+  taxId: string;
+}
+export interface MissingFinding extends AnyFinding {
+  kind: "missing";
+  /** One from each of the three months before, from the newest. */
+  earlier: { invoiceId: string; number: string; issuedOn: string; gross: number; currency: string }[];
+}
+export interface UnpaidFinding extends AnyFinding {
+  kind: "unpaid";
+  number: string;
+  dueOn: string;
+  gross: number;
+}
+export type Finding = DuplicateFinding | SumsFinding | TaxIdFinding | MissingFinding | UnpaidFinding;
+
+export interface FindingList {
+  findings: Finding[];
 }
 
 /** As in KSeF, for an e-invoice without attachments. */

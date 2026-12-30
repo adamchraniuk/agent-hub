@@ -80,6 +80,19 @@ const MIGRATIONS = [
 
   ALTER TABLE invoice_lines ALTER COLUMN unit_price TYPE NUMERIC;
   `,
+  `
+  ALTER TABLE invoices ADD COLUMN paid_on DATE, ADD COLUMN currency TEXT NOT NULL DEFAULT 'PLN', ADD COLUMN out_of_scope TEXT[] NOT NULL DEFAULT '{}';
+  -- An Office made before this version has only what the demo data had, all of it paid in time.
+  UPDATE invoices SET paid_on = due_on WHERE direction = 'cost' AND due_on < now() AND import_id IS NULL;
+
+  CREATE TABLE closed_findings (
+    owner TEXT NOT NULL REFERENCES offices ON UPDATE CASCADE ON DELETE CASCADE,
+    finding TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    closed_at TIMESTAMPTZ NOT NULL,
+    PRIMARY KEY (owner, finding)
+  );
+  `,
 ];
 
 export const openInvoicesDatabase = (url?: string): Database => openDatabase({ schema: "invoices", migrations: MIGRATIONS, url });

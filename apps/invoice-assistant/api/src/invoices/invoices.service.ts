@@ -1,20 +1,19 @@
 import { Inject, Injectable, NotFoundException } from "@nestjs/common";
-import type { Database } from "database";
+import type { Database, Queries } from "database";
 import { say } from "language";
-import type { Direction, Invoice, InvoiceList, InvoiceSummary, Line, Sums } from "../../../shared/types.ts";
+import type { Direction, Finding, Invoice, InvoiceList, InvoiceSummary, Line, Sums } from "../../../shared/types.ts";
 import { DATABASE } from "../core/tokens.ts";
+import { FindingsService } from "../findings/findings.service.ts";
 import { OfficeService } from "../office/office.service.ts";
 import type { ListQuery } from "./schema.ts";
+import { SUMMARY } from "./summary.ts";
 
-const SUMMARY = `
-  id, company_id AS "companyId", direction, number, state, source, net, vat, gross,
-  issued_on::text AS "issuedOn", due_on::text AS "dueOn",
-  CASE direction WHEN 'sales' THEN buyer->>'name' ELSE seller->>'name' END AS partner`;
+type Kept<Kind extends InvoiceSummary> = Omit<Kind, "attention" | "findings" | "lines">;
 
 function sumsOf(invoices: InvoiceSummary[], direction: Direction): Sums {
   const sums = { net: 0, vat: 0, gross: 0 };
   for (const one of invoices) {
-    if (one.direction !== direction || one.state === "rejected") continue;
+    if (one.direction !== direction || one.state === "rejected" || one.outOfScope.length) continue;
     sums.net += one.net;
     sums.vat += one.vat;
     sums.gross += one.gross;
@@ -22,13 +21,20 @@ function sumsOf(invoices: InvoiceSummary[], direction: Direction): Sums {
   return sums;
 }
 
+const attentionOf = (id: string, findings: Finding[]) => findings.filter(({ invoices, closed }) => !closed && invoices.includes(id)).map(({ kind }) => kind);
+
 @Injectable()
 export class InvoicesService {
-  constructor(@Inject(DATABASE) private readonly db: Database, private readonly offices: OfficeService) {}
+  constructor(@Inject(DATABASE) private readonly db: Database, private readonly offices: OfficeService, private readonly findings: FindingsService) {}
 
-  async list(owner: string, { company, month, state, source }: ListQuery): Promise<InvoiceList> {
+  async list(owner: string, query: ListQuery): Promise<InvoiceList> {
     await this.offices.ensure(owner);
-    const invoices = await this.db.all<InvoiceSummary>(
+    const invoices = await this.db.together((on) => this.listed(on, owner, query), { readOnly: true });
+    return { invoices, sums: { sales: sumsOf(invoices, "sales"), cost: sumsOf(invoices, "cost") } };
+  }
+
+  private async listed(on: Queries, owner: string, { company, month, state, source }: ListQuery): Promise<InvoiceSummary[]> {
+    const invoices = await on.all<Kept<InvoiceSummary>>(
       `SELECT ${SUMMARY} FROM invoices
        WHERE owner = $1
          AND ($2::uuid IS NULL OR company_id = $2)
@@ -38,22 +44,26 @@ export class InvoicesService {
        ORDER BY issued_on DESC, id`,
       [owner, company, month && `${month}-01`, state, source],
     );
-    return { invoices, sums: { sales: sumsOf(invoices, "sales"), cost: sumsOf(invoices, "cost") } };
+    const findings = await this.findings.all(on, owner);
+    return invoices.map((one) => ({ ...one, attention: attentionOf(one.id, findings) }));
   }
 
   async one(owner: string, id: string): Promise<Invoice> {
     await this.offices.ensure(owner);
-    const invoice = await this.db.one<Omit<Invoice, "lines">>(
-      `SELECT ${SUMMARY}, sold_on::text AS "soldOn", seller, buyer, (SELECT name FROM imports WHERE imports.id = import_id) AS original FROM invoices WHERE owner = $1 AND id::text = $2`,
-      [owner, id],
-    );
-    if (!invoice) throw new NotFoundException(say("Nie ma takiej faktury.", "There is no such invoice."));
-    const lines = await this.db.all<Line>(
-      `SELECT name, quantity::float8 AS quantity, unit, unit_price::float8 AS "unitPrice", vat_rate AS "vatRate", net, vat, gross
-       FROM invoice_lines WHERE invoice_id = $1 ORDER BY position`,
-      [invoice.id],
-    );
-    return { ...invoice, lines };
+    return this.db.together(async (on) => {
+      const invoice = await on.one<Kept<Invoice>>(
+        `SELECT ${SUMMARY}, sold_on::text AS "soldOn", seller, buyer, (SELECT name FROM imports WHERE imports.id = import_id) AS original FROM invoices WHERE owner = $1 AND id::text = $2`,
+        [owner, id],
+      );
+      if (!invoice) throw new NotFoundException(say("Nie ma takiej faktury.", "There is no such invoice."));
+      const lines = await on.all<Line>(
+        `SELECT name, quantity::float8 AS quantity, unit, unit_price::float8 AS "unitPrice", vat_rate AS "vatRate", net, vat, gross
+         FROM invoice_lines WHERE invoice_id = $1 ORDER BY position`,
+        [invoice.id],
+      );
+      const findings = await this.findings.all(on, owner);
+      return { ...invoice, lines, attention: attentionOf(invoice.id, findings), findings: findings.filter(({ invoices }) => invoices.includes(invoice.id)) };
+    }, { readOnly: true });
   }
 
   async original(owner: string, id: string): Promise<{ name: string; type: string; content: Buffer }> {

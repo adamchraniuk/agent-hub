@@ -1,7 +1,7 @@
 import { json, type Queries } from "database";
 import type { Invoice } from "../../../shared/types.ts";
 
-export type NewInvoice = Omit<Invoice, "partner" | "original"> & {
+export type NewInvoice = Omit<Invoice, "partner" | "original" | "attention" | "findings"> & {
   owner: string;
   /** The same Invoice from the same Source has the same one. */
   sourceKey: string;
@@ -12,8 +12,8 @@ export type NewInvoice = Omit<Invoice, "partner" | "original"> & {
 export const invoiceKey = ({ seller, number }: Pick<Invoice, "seller" | "number">) => `${seller.taxId}/${number}`;
 
 export async function saveInvoices(on: Queries, invoices: NewInvoice[]): Promise<void> {
-  const rows = invoices.map(({ companyId, issuedOn, soldOn, dueOn, sourceKey, importId, ...rest }) => ({
-    ...rest, company_id: companyId, issued_on: issuedOn, sold_on: soldOn, due_on: dueOn, source_key: sourceKey, import_id: importId,
+  const rows = invoices.map(({ companyId, issuedOn, soldOn, dueOn, sourceKey, importId, paidOn, outOfScope, ...rest }) => ({
+    ...rest, company_id: companyId, issued_on: issuedOn, sold_on: soldOn, due_on: dueOn, source_key: sourceKey, import_id: importId, paid_on: paidOn, out_of_scope: outOfScope,
   }));
   const lines = invoices.flatMap(({ id, lines }) => lines.map(({ unitPrice, vatRate, ...line }, position) => ({ ...line, invoice_id: id, position, unit_price: unitPrice, vat_rate: vatRate })));
   await on.run("INSERT INTO invoices SELECT * FROM jsonb_populate_recordset(NULL::invoices, $1)", [json(rows)]);

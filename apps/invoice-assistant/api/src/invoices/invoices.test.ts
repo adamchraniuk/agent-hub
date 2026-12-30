@@ -12,8 +12,8 @@ test("the list goes from the newest Invoice and has nothing from the future", as
   const days = invoices.map(({ issuedOn }) => issuedOn);
   expect(days).toEqual(days.toSorted().reverse());
   expect(days[0]).toBe("2026-11-20");
-  expect(days.at(-1)!.slice(0, 7)).toBe("2026-08");
-  expect((await ola.office()).months).toEqual(["2026-11", "2026-10", "2026-09", "2026-08"]);
+  expect(days.at(-1)!.slice(0, 7)).toBe("2026-07");
+  expect((await ola.office()).months).toEqual(["2026-11", "2026-10", "2026-09", "2026-08", "2026-07"]);
 });
 
 test("sales and costs of a Company in a month have sums of their own, in grosze", async () => {
@@ -29,7 +29,7 @@ test("sales and costs of a Company in a month have sums of their own, in grosze"
 test("a rejected Invoice is on the list and not in the sums", async () => {
   const { invoices, sums } = await ola.list({ company: idOf("Kwarcowa Piekarnia"), month: "2026-10" });
   expect(invoices.filter(({ state }) => state === "rejected").map(({ partner }) => partner)).toEqual(["Serwis Pieców Żuraw"]);
-  expect(sums.cost).toEqual({ net: 638577, vat: 93060, gross: 731637 });
+  expect(sums.cost).toEqual({ net: 730577, vat: 105220, gross: 835797 });
 });
 
 test("the list is filtered by Company, month, state and Source, also together", async () => {
@@ -77,13 +77,19 @@ test("an Invoice has its sides, Source and lines, and the lines add up to its su
     vat: 13163,
     gross: 276413,
     original: null,
+    paidOn: "2026-11-18",
+    currency: "PLN",
+    outOfScope: [],
+    attention: [],
+    findings: [],
   });
 });
 
-test("all demo data is made up and counted in whole grosze", async () => {
+test("the demo data without a Finding about it is right, made up and counted in whole grosze", async () => {
   const { invoices } = await ola.list();
   const taxIds = companies.map(({ taxId }) => taxId);
-  for (const { id } of invoices) {
+  for (const { id, attention } of invoices) {
+    if (attention.some((kind) => kind !== "unpaid")) continue;
     const { seller, buyer, lines, net, vat, gross } = await ola.ask<Invoice>(`invoices/${id}`);
     taxIds.push(seller.taxId, buyer.taxId);
     for (const part of ["net", "vat", "gross"] as const) expect(lines.reduce((sum, line) => sum + line[part], 0)).toBe({ net, vat, gross }[part]);

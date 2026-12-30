@@ -3,7 +3,7 @@ import type { Both } from "language";
 import type { Invoice, Source as SourceName } from "../../../shared/types.ts";
 
 /** The common format of all Sources. The checks know only this one. */
-export type ReadInvoice = Pick<Invoice, "number" | "issuedOn" | "soldOn" | "dueOn" | "seller" | "buyer" | "lines" | "net" | "vat" | "gross"> & {
+export type ReadInvoice = Pick<Invoice, "number" | "issuedOn" | "soldOn" | "dueOn" | "seller" | "buyer" | "lines" | "net" | "vat" | "gross"> & Partial<Pick<Invoice, "currency" | "outOfScope" | "paidOn">> & {
   /** The same Invoice read again from the same Source has the same one. */
   key: string;
 };

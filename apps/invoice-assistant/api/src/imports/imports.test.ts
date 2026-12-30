@@ -59,6 +59,11 @@ test("a file gives the same kind of Invoice as KSeF, with everything that is in 
     vat: 5034,
     gross: 32789,
     original: "koszt.xml",
+    paidOn: null,
+    currency: "PLN",
+    outOfScope: [],
+    attention: ["unpaid"],
+    findings: [expect.objectContaining({ kind: "unpaid", dueOn: "2026-12-29", gross: 32789 })],
   });
 });
 

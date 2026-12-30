@@ -1,0 +1,116 @@
+import { createHash } from "node:crypto";
+import { type Finding, FINDING_KINDS, type InvoiceSummary, type MissingFinding, type Party, type SumsFinding, type VatRate } from "../../../shared/types.ts";
+import { vatOf } from "../invoices/vat.ts";
+
+/** What the checks need to know about an Invoice. */
+export type Checked = Omit<InvoiceSummary, "attention"> & {
+  seller: Party;
+  buyer: Party;
+  /** Its lines, together for each rate. */
+  rates: { rate: VatRate; net: number; lines: number }[];
+};
+
+type Of<Kind> = Kind extends Finding ? Omit<Kind, "id" | "companyId" | "month" | "partner" | "closed"> : never;
+type Found = Of<Finding>;
+
+/** An Invoice that comes on another day than usual is not missing yet. */
+const DAYS_TO_SPARE = 3;
+/** So many months in a row make a monthly Invoice. */
+const IN_A_ROW = 3;
+
+function finding(at: Pick<Checked, "companyId" | "partner">, month: string, found: Found, about: unknown[]): Finding {
+  const id = createHash("sha256").update(JSON.stringify([found.kind, at.companyId, ...about])).digest("hex").slice(0, 32);
+  return { id, companyId: at.companyId, month, partner: at.partner, closed: null, ...found };
+}
+
+const monthOf = (day: string) => day.slice(0, 7);
+function shifted(month: string, by: number): string {
+  const [year, number] = month.split("-").map(Number) as [number, number];
+  return new Date(Date.UTC(year, number - 1 + by)).toISOString().slice(0, 7);
+}
+
+function grouped<Item>(items: Item[], keyOf: (item: Item) => string): Item[][] {
+  const groups = new Map<string, Item[]>();
+  for (const item of items) groups.set(keyOf(item), [...(groups.get(keyOf(item)) ?? []), item]);
+  return [...groups.values()];
+}
+const who = ({ taxId, name }: Party) => taxId || name;
+
+function duplicates(invoices: Checked[]): Finding[] {
+  const same = (one: Checked) => JSON.stringify([one.companyId, one.direction, who(one.seller), one.number.replace(/\s/g, "").toUpperCase()]);
+  return grouped(invoices, same).flatMap((group) => {
+    if (new Set(group.map(({ source }) => source)).size < 2) return [];
+    const copies = group
+      .map(({ id, source, issuedOn, gross, currency, state }) => ({ invoiceId: id, source, issuedOn, gross, currency, state }))
+      .sort((a, b) => (a.source + a.invoiceId < b.source + b.invoiceId ? -1 : 1));
+    const [first] = group as [Checked];
+    const about = copies.map(({ state: _, ...values }) => values);
+    return finding(first, monthOf(copies[0]!.issuedOn), { kind: "duplicate", number: first.number, copies, invoices: copies.map(({ invoiceId }) => invoiceId) }, about);
+  });
+}
+
+/** Programs round VAT of each line or of the whole rate, so up to one grosz for each line is not a difference. The document's own total has no such excuse. */
+function sums(one: Checked): Finding[] {
+  const lines = one.rates.reduce((sum, rate) => sum + rate.lines, 0);
+  const net = one.rates.reduce((sum, rate) => sum + rate.net, 0);
+  const vat = one.rates.reduce((sum, rate) => sum + vatOf(rate.net, rate.rate), 0);
+  const all: (SumsFinding["parts"][number] & { spare: number })[] = [
+    { part: "net", stated: one.net, counted: net, spare: lines },
+    { part: "vat", stated: one.vat, counted: vat, spare: lines },
+    { part: "gross", stated: one.gross, counted: one.net + one.vat, spare: 0 },
+  ];
+  const parts = all.filter(({ stated, counted, spare }) => Math.abs(stated - counted) > spare).map(({ spare: _, ...part }) => part);
+  return parts.length ? [finding(one, monthOf(one.issuedOn), { kind: "sums", number: one.number, parts, invoices: [one.id] }, [one.id, parts])] : [];
+}
+
+const WEIGHTS = [6, 5, 7, 2, 3, 4, 5, 6, 7];
+/** A number from another country has letters, and there is no rule for it here. A person who buys may have none. */
+function wrongTaxId(taxId: string): boolean {
+  const digits = taxId.replace(/^PL|[\s-]/g, "");
+  if (!/^\d+$/.test(digits)) return false;
+  return digits.length !== 10 || WEIGHTS.reduce((sum, weight, at) => sum + weight * Number(digits[at]), 0) % 11 !== Number(digits[9]);
+}
+const taxIds = (one: Checked): Finding[] =>
+  (["seller", "buyer"] as const).flatMap((side) => {
+    const { taxId } = one[side];
+    return wrongTaxId(taxId) ? [finding(one, monthOf(one.issuedOn), { kind: "tax_id", number: one.number, side, taxId, invoices: [one.id] }, [one.id, side, taxId])] : [];
+  });
+
+function unpaid(one: Checked, today: string): Finding[] {
+  const { id, direction, dueOn, paidOn, number, gross } = one;
+  if (direction !== "cost" || !dueOn || paidOn || dueOn >= today) return [];
+  return [finding(one, monthOf(one.issuedOn), { kind: "unpaid", number, dueOn, gross, invoices: [id] }, [id, dueOn, gross])];
+}
+
+/** The first day on which an Invoice of the month counts as missing. */
+function missingFrom(month: string, usualDay: number): string {
+  const [year, number] = month.split("-").map(Number) as [number, number];
+  const last = new Date(Date.UTC(year, number, 0)).getUTCDate();
+  return new Date(Date.UTC(year, number - 1, Math.min(usualDay, last) + DAYS_TO_SPARE + 1)).toISOString().slice(0, 10);
+}
+
+function missing(invoices: Checked[], today: string): Finding[] {
+  const sent = invoices.filter(({ direction, outOfScope }) => direction === "cost" && !outOfScope.includes("correction"));
+  return grouped(sent, (one) => JSON.stringify([one.companyId, who(one.seller)])).flatMap((group) => {
+    const first = new Map<string, Checked>();
+    for (const one of group.toSorted((a, b) => (a.issuedOn + a.id < b.issuedOn + b.id ? -1 : 1))) if (!first.has(monthOf(one.issuedOn))) first.set(monthOf(one.issuedOn), one);
+    return [...first.keys()].flatMap((last) => {
+      const month = shifted(last, 1);
+      const before = Array.from({ length: IN_A_ROW }, (_, ago) => first.get(shifted(last, -ago)));
+      if (first.has(month) || !before.every((one) => one !== undefined)) return [];
+      if (today < missingFrom(month, Math.max(...before.map(({ issuedOn }) => Number(issuedOn.slice(8)))))) return [];
+      const earlier: MissingFinding["earlier"] = before.map(({ id, number, issuedOn, gross, currency }) => ({ invoiceId: id, number, issuedOn, gross, currency }));
+      return finding(before[0]!, month, { kind: "missing", earlier, invoices: [] }, [who(before[0]!.seller), month]);
+    });
+  });
+}
+
+const inOrder = (a: Finding, b: Finding) =>
+  b.month.localeCompare(a.month) || FINDING_KINDS.indexOf(a.kind) - FINDING_KINDS.indexOf(b.kind) || a.partner.localeCompare(b.partner, "pl") || a.id.localeCompare(b.id);
+
+/** Every Finding of an Office on a day, YYYY-MM-DD, from the newest month. Rejected Invoices do not count, as if they never came. */
+export function findAll(all: Checked[], today: string): Finding[] {
+  const invoices = all.filter(({ state }) => state !== "rejected");
+  const inScope = invoices.filter(({ outOfScope }) => !outOfScope.length);
+  return [...duplicates(invoices), ...missing(invoices, today), ...inScope.flatMap((one) => [...sums(one), ...taxIds(one), ...unpaid(one, today)])].sort(inOrder);
+}

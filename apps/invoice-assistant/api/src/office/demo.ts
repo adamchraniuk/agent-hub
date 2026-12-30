@@ -2,8 +2,8 @@ import type { Company, Direction, Invoice, InvoiceState, Line, Party, Source, Va
 import { vatOf } from "../invoices/vat.ts";
 
 /** How many months the Invoices go back, the current one included. */
-const MONTHS = 4;
-/** One for each month, from the current one back. */
+const MONTHS = 5;
+/** One for each month, from the current one back, and then again from the first. */
 type EachMonth = [number, number, number, number];
 type Item = [name: string, quantity: number | EachMonth, unit: string, unitPrice: number, vatRate: VatRate];
 
@@ -15,13 +15,17 @@ interface Deal {
   day: number;
   daysToPay: number;
   items: Item[];
-  /** Only in the month so many months ago. */
-  only?: number;
+  /** Only in the months so many months ago. */
+  only?: number[];
   state?: InvoiceState;
+  /** The one from so many months ago was not paid. The others were, in time. */
+  unpaid?: number;
+  /** VAT that the supplier wrote in the sums by mistake. */
+  statedVat?: number;
 }
 
 export type DemoCompany = Omit<Company, "id"> & { key: string; deals: Deal[] };
-export type DemoInvoice = Omit<Invoice, "id" | "companyId" | "partner" | "original"> & { key: string };
+export type DemoInvoice = Omit<Invoice, "id" | "companyId" | "partner" | "original" | "attention" | "findings"> & { key: string };
 
 const party = (name: string, taxId: string, address: string): Party => ({ name, taxId, address });
 
@@ -52,7 +56,7 @@ export const DEMO: DemoCompany[] = [
         items: [["Papier ksero A4 80 g, biały", [120, 100, 140, 120], "ryza", 1890, "23"], ["Długopis żelowy, czarny", [400, 240, 0, 360], "szt.", 420, "23"]],
       },
       {
-        direction: "cost", source: "ksef", day: 3, daysToPay: 7, number: (month, year) => `BK/${month}/${year}/118`, partner: OFFICES,
+        direction: "cost", source: "ksef", day: 3, daysToPay: 7, number: (month, year) => `BK/${month}/${year}/118`, partner: OFFICES, unpaid: 1,
         items: [["Najem magazynu i biura", 1, "mies.", 820000, "23"]],
       },
       {
@@ -72,6 +76,12 @@ export const DEMO: DemoCompany[] = [
         direction: "cost", source: "ksef", day: 25, daysToPay: 14, number: (month, year) => `CS/${year}/${month}/2051`, partner: CLOUD,
         items: [["Program magazynowy, abonament", [6, 6, 5, 5], "stan.", 8900, "23"]],
       },
+      // The supplier sent it to KSeF, and the Company sent the same one as a file.
+      ...(["ksef", "file"] as const).map((source): Deal => ({
+        direction: "cost", source, day: 18, daysToPay: 14, number: (month, year) => `FV/${year}/${month}/1187`, only: [1],
+        partner: party("Regały Łasica Sp. z o.o.", "0082405587", "ul. Półkowa 10, 00-023 Warszawa"),
+        items: [["Regał magazynowy", 4, "szt.", 64000, "23"]],
+      })),
     ],
   },
   {
@@ -107,9 +117,20 @@ export const DEMO: DemoCompany[] = [
         items: [["Benzyna 95", [96.5, 104.2, 88.75, 91], "l", 498, "23"]],
       },
       {
-        direction: "cost", source: "file", day: 22, daysToPay: 14, number: (month, year) => `SP/${month}/${year}/9`, only: 1, state: "rejected",
+        direction: "cost", source: "file", day: 22, daysToPay: 14, number: (month, year) => `SP/${month}/${year}/9`, only: [1], state: "rejected",
         partner: party("Serwis Pieców Żuraw", "0074650757", "ul. Szamotowa 16, 00-009 Warszawa"),
         items: [["Przegląd pieca", 1, "usł.", 68000, "23"], ["Uszczelka drzwi", 2, "szt.", 9400, "23"]],
+      },
+      {
+        // VAT is 211,60 zł, and the supplier swapped two digits.
+        direction: "cost", source: "file", day: 16, daysToPay: 14, number: (month, year) => `OZ/${month}/${year}/56`, only: [1], statedVat: 12160,
+        partner: party("Opakowania Szary Zając Sp. z o.o.", "0098296149", "ul. Pudełkowa 6, 00-024 Warszawa"),
+        items: [["Pudełko na ciasto", 800, "szt.", 115, "23"]],
+      },
+      {
+        // Came every month, and last month it did not.
+        direction: "cost", source: "ksef", day: 7, daysToPay: 14, number: (month, year) => `TS/${year}/${month}/5588`, partner: PHONE, only: [2, 3, 4],
+        items: [["Internet i telefon", 1, "mies.", 12900, "23"]],
       },
     ],
   },
@@ -139,12 +160,18 @@ export const DEMO: DemoCompany[] = [
         direction: "cost", source: "ksef", day: 25, daysToPay: 14, number: (month, year) => `CS/${year}/${month}/2064`, partner: CLOUD,
         items: [["Program graficzny, abonament", [3, 3, 3, 2], "stan.", 24900, "23"]],
       },
+      {
+        // The right tax number is 0081425777. Somebody swapped two digits.
+        direction: "cost", source: "file", day: 19, daysToPay: 14, number: (month, year) => `ZD/118/${month}/${year}`, only: [1],
+        partner: party("Drukarnia Zielony Dzięcioł", "0081452777", "ul. Farbowa 13, 00-025 Warszawa"),
+        items: [["Druk katalogu", 200, "szt.", 1850, "23"]],
+      },
     ],
   },
 ];
 
 function lineOf([name, amount, unit, unitPrice, vatRate]: Item, ago: number): Line {
-  const quantity = typeof amount === "number" ? amount : amount[ago]!;
+  const quantity = typeof amount === "number" ? amount : amount[ago % amount.length]!;
   const net = Math.round(quantity * unitPrice);
   const vat = vatOf(net, vatRate);
   return { name, quantity, unit, unitPrice, vatRate, net, vat, gross: net + vat };
@@ -161,21 +188,25 @@ export function demoInvoices(company: DemoCompany, today: string): DemoInvoice[]
   const { name, taxId, address } = company;
   const own = { name, taxId, address };
   return Array.from({ length: MONTHS }, (_, ago) => ago).flatMap((ago) =>
-    company.deals.flatMap(({ direction, source, partner, number, day, daysToPay, items, only, state }, at) => {
-      if (only !== undefined && only !== ago) return [];
+    company.deals.flatMap(({ direction, source, partner, number, day, daysToPay, items, only, state, unpaid, statedVat }, at) => {
+      if (only && !only.includes(ago)) return [];
       const issued = new Date(Date.UTC(year, month - 1 - ago, ago === 0 ? Math.min(day, dayNow) : day));
       const issuedOn = isoDay(issued);
       const due = new Date(issued);
       due.setUTCDate(due.getUTCDate() + daysToPay);
       const lines = items.map((item) => lineOf(item, ago)).filter(({ quantity }) => quantity > 0);
-      const sum = (part: "net" | "vat" | "gross") => lines.reduce((all, line) => all + line[part], 0);
+      const sum = (part: "net" | "vat") => lines.reduce((all, line) => all + line[part], 0);
+      const dueOn = isoDay(due);
+      const [net, vat] = [sum("net"), statedVat ?? sum("vat")];
       return {
         key: `${company.key}/${at}/${ago}`,
-        direction, source, issuedOn, soldOn: issuedOn, dueOn: isoDay(due), lines,
+        direction, source, issuedOn, soldOn: issuedOn, dueOn, lines,
         number: number(issuedOn.slice(5, 7), issuedOn.slice(0, 4)),
         state: state ?? usualState(ago, day),
         ...(direction === "sales" ? { seller: own, buyer: partner } : { seller: partner, buyer: own }),
-        net: sum("net"), vat: sum("vat"), gross: sum("gross"),
+        paidOn: direction === "cost" && dueOn < today && unpaid !== ago ? dueOn : null,
+        currency: "PLN", outOfScope: [],
+        net, vat, gross: net + vat,
       };
     }),
   );

@@ -134,7 +134,7 @@ export class ImportWorker implements OnApplicationBootstrap, OnModuleDestroy {
           refuse(`Faktura ${invoice.number} tego sprzedawcy już jest w biurze, z inną datą albo kwotami.`, `The invoice ${invoice.number} of this seller is already in the office, with another date or amounts.`);
         }
         const invoiceId = had?.id ?? randomUUID();
-        if (!had) await saveInvoices(on, [{ ...invoice, ...side, id: invoiceId, owner, source, state: "to_check", sourceKey: key, importId: id }]);
+        if (!had) await saveInvoices(on, [{ currency: "PLN", outOfScope: [], paidOn: null, ...invoice, ...side, id: invoiceId, owner, source, state: "to_check", sourceKey: key, importId: id }]);
         known &&= !!had;
         ids.push(invoiceId);
       }

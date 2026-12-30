@@ -49,12 +49,14 @@ test("restoring gives the same data again", async () => {
 test("restoring later moves the dates to that day, also over the end of a year", async () => {
   const darek = person("darek");
   const before = await everything(darek);
+  // Findings follow the day also without a restore: a payment gets late.
+  const lasting = ({ office, invoices }: typeof before) => ({ office, invoices: invoices.map(({ attention: _, findings: __, ...rest }) => rest) });
   setToday("2027-01-02");
-  expect(await everything(darek)).toEqual(before);
+  expect(lasting(await everything(darek))).toEqual(lasting(before));
   const { months } = await darek.ask<Office>("office/restore", "POST");
   const after = await everything(darek);
   setToday("2026-11-20");
-  expect(months).toEqual(["2027-01", "2026-12", "2026-11", "2026-10"]);
+  expect(months).toEqual(["2027-01", "2026-12", "2026-11", "2026-10", "2026-09"]);
   expect(after.invoices).toHaveLength(before.invoices.length);
   expect(after.invoices[0]!.issuedOn).toBe("2027-01-02");
   const amounts = ({ invoices }: typeof before) => invoices.map(({ id, gross }) => `${id} ${gross}`).sort();

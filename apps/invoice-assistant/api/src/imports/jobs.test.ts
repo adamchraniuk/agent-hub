@@ -91,22 +91,22 @@ test("a job of an Office that was restored in the meantime adds nothing", async 
 });
 
 test("an import survives a program that is killed in the middle", async () => {
-  // Busy with four jobs, it leaves the rest for the other program.
+  // The two programs of this file do eight jobs at once, and the rest is left for the third one.
   breaking(async (original, signal) => { await Bun.sleep(300); return ksef.read(original, signal); });
   const program = Bun.spawn(["bun", "--no-env-file", new URL("../testing/stuck.ts", import.meta.url).pathname], {
     env: { ...process.env, DATABASE_URL: one.database, AUTH_URL: one.auth }, stdout: "pipe", stderr: "inherit",
   });
   const output = program.stdout.pipeThrough(new TextDecoderStream()).getReader();
   expect((await output.read()).value).toContain("ready");
-  const nora = one.person("nora");
-  const { fresh } = await nora.ksef();
+  const people = ["nora", "olaf", "pola"].map((name) => one.person(name));
+  const fresh = (await Promise.all(people.map((who) => who.ksef()))).reduce((sum, asked) => sum + asked.fresh, 0);
   expect((await output.read()).value).toContain("reading");
   program.kill("SIGKILL");
   await program.exited;
   expect(reads.length).toBeLessThan(fresh);
 
-  const all = await nora.settled();
+  const all = (await Promise.all(people.map((who) => who.settled()))).flat();
   expect(all).toHaveLength(fresh);
   expect(all.map(({ state }) => state)).toEqual(all.map(() => "done"));
-  expect(new Set(reads).size).toBe(fresh);
+  expect(reads).toHaveLength(fresh);
 });
