@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import type { Direction, Made, MonthReport } from "../../../shared/types";
 import type { Open } from "./FindingCard";
 import { useAnswer } from "./useAnswer";
+import { WaitingNote } from "./WaitingNote";
 import { directionName, formats, numberName } from "./words";
 
 interface Props {
@@ -48,7 +49,7 @@ export function ReportView({ path, version, quiet, onOpen, onKeep, onClose }: Pr
               </div>
             ))}
           </div>
-          {report.waiting > 0 && <p className="unread note">{say("Czekają na uzupełnienie przez człowieka i nie ma ich w sumach", "Waiting for a person to fill in their values, and not in the sums")}: {report.waiting}.</p>}
+          <WaitingNote waiting={report.waiting} undated={report.undated} />
 
           <section className={report.findings.length ? "attention" : "attention none"} aria-label={say("Do wyjaśnienia", "To look into")}>
             <h3>{report.findings.length ? <>{say("Do wyjaśnienia", "To look into")} <span className="count">{report.findings.length}</span></> : say("Nic nie wymaga wyjaśnienia", "Nothing to look into")}</h3>

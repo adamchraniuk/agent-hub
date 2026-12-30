@@ -4,7 +4,7 @@ import { type Company, type Direction, type Finding, FINDING_KINDS, type Invoice
 import { categoryName, directionName, findingName, numberName, outOfScopeName, sourceName, stateName } from "../../../shared/words.ts";
 import { shifted } from "../findings/find.ts";
 import { aboutOf, findingRow, hasMonth, openOf, readCopy } from "../findings/findingRow.ts";
-import { isCounted, sumsOf } from "../invoices/sums.ts";
+import { isCounted, isWaiting, sumsOf } from "../invoices/sums.ts";
 import type { Question, Wanted } from "./question.ts";
 import type { Sheet } from "./sheet.ts";
 import { dayOf, isAmountUnread, isUnread, mayBeFrom, mayMatch, monthOf, notRead, numberOf, partnerOf, waitsFor } from "./unread.ts";
@@ -119,9 +119,9 @@ const sums: Answering = (question, books) => {
   const directions: Direction[] = question.direction ? [question.direction] : by === "category" || category ? ["cost"] : partner ? ["sales", "cost"] : by === "partner" ? ["cost"] : ["sales", "cost"];
   const inScope = isIn(scope);
   const all = books.invoices.filter((one) => inScope(one, monthOf(one)) && directions.includes(one.direction) && (!category || one.category === category) && (!partner || one.partner === partner));
-  const inSums = all.filter(isCounted);
-  const counted = inSums.filter(({ unsure }) => !unsure.length);
-  const waiting = waitingIn(scope, question, books).filter((one) => isCounted(one) && directions.includes(one.direction)).length;
+  const counted = all.filter(isCounted);
+  const left = all.filter((one) => !isCounted(one) && !isWaiting(one)).length;
+  const waiting = waitingIn(scope, question, books).filter((one) => isWaiting(one) && directions.includes(one.direction)).length;
   const totals = directions.map((direction) => ({ direction, sums: sumsOf(counted, direction), many: counted.filter((one) => one.direction === direction).length }));
   const keyOf = (one: InvoiceSummary) => (by === "category" ? (one.category ?? "other") : by === "partner" ? one.partner : one.issuedOn.slice(0, 7));
   const groups = by ? directions.flatMap((direction) => {
@@ -144,7 +144,7 @@ const sums: Answering = (question, books) => {
         groups.length > shown.length && `${say("Pozostałe grupy", "Other groups")}: ${sheet.count(groups.length - shown.length)}.`,
         counted.length > 0 && counted.length <= MAX_NAMED && `${say("Na podstawie faktur", "Based on the invoices")}: ${counted.map((one) => `${sheet.name(numberName(say, one))} (${sheet.name(one.partner)}, ${sheet.money(one.gross)})`).join("; ")}.`,
         waitingLine(sheet, waiting),
-        all.length > inSums.length && `${say("Bez odrzuconych i poza zakresem, których jest", "Without the rejected ones and those out of scope, which are")}: ${sheet.count(all.length - inSums.length)}.`,
+        left > 0 && `${say("Bez odrzuconych i poza zakresem, których jest", "Without the rejected ones and those out of scope, which are")}: ${sheet.count(left)}.`,
       ].filter(Boolean).join("\n");
     },
     card: () => {
@@ -211,7 +211,7 @@ const report: Answering = async (question, books) => {
   const scope = { company, month: question.month ?? shifted(books.today.slice(0, 7), -1) };
   const made = await books.report(company.id, scope.month);
   if (!made) return { fixed: true, tell: (sheet) => `${told(sheet, scope)}. ${say("Ta firma nie ma faktur z tego miesiąca, więc nie ma też raportu.", "This company has no invoices of this month, so there is no report either.")}`, card: (await findings({ ...question, month: scope.month }, books)).card };
-  const { totals, categories, waiting, uncounted } = made.content;
+  const { totals, categories, waiting, undated, uncounted } = made.content;
   const inScope = isIn(scope);
   const open = openOf(books.invoices, books.findings).filter((one) => hasMonth(books.invoices, one) && inScope(one, one.month));
   const inState = (state: Invoice["state"]) => books.invoices.filter((one) => inScope(one, monthOf(one)) && one.state === state).length;
@@ -226,6 +226,7 @@ const report: Answering = async (question, books) => {
       `${say("Do wyjaśnienia", "To look into")}: ${sheet.count(open.length)}.`,
       ...open.slice(0, MAX_ROWS).map((one) => `- **${findingName(say)[one.kind]}**: ${findingLine(sheet, one, books)}`),
       waitingLine(sheet, waiting),
+      undated > 0 && `${say("W tym bez odczytanej daty, więc mogą być z innego miesiąca", "Of these without a read date, so they may be of another month")}: ${sheet.count(undated)}.`,
       uncounted > 0 && `${say("Bez odrzuconych i poza zakresem, których jest", "Without the rejected ones and those out of scope, which are")}: ${sheet.count(uncounted)}.`,
     ].filter(Boolean).join("\n"),
   };

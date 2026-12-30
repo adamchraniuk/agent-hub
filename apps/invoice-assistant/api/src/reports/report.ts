@@ -6,7 +6,7 @@ import { categoryName, outOfScopeName, rateName, stateName, unsureName } from ".
 import { isAmountUnread, isUnread } from "../agent/unread.ts";
 import { NO_FILTERS, type Question } from "../agent/question.ts";
 import { findingRow } from "../findings/findingRow.ts";
-import { isCounted, sumsOf } from "../invoices/sums.ts";
+import { isCounted, sumsOf, waitingOf } from "../invoices/sums.ts";
 
 export interface Facts {
   company: Pick<Company, "id" | "name">;
@@ -19,9 +19,6 @@ export interface Facts {
   findings: Finding[];
 }
 
-/** As in the answers of the agent: a sum with a value that was not read would be wrong. */
-export const isInReport = (one: InvoiceSummary) => isCounted(one) && !one.unsure.length;
-
 const DIRECTIONS: Direction[] = ["sales", "cost"];
 const inBoth = <T>(make: () => T): Both<T> => ({ pl: inLanguage("pl", make), en: inLanguage("en", make) });
 
@@ -30,7 +27,7 @@ export const reportName = ({ company, month }: Pick<MonthReport, "company" | "mo
 function ratesOf({ rates, invoices }: Facts): MonthReport["rates"] {
   return DIRECTIONS.flatMap((direction) => {
     const mine = VAT_RATES.flatMap((rate) => rates.filter((one) => one.direction === direction && one.rate === rate));
-    const stated = sumsOf(invoices.filter(isInReport), direction);
+    const stated = sumsOf(invoices, direction);
     const left = (part: keyof Sums) => mine.reduce((rest, one) => rest - one[part], stated[part]);
     const difference = { net: left("net"), vat: left("vat"), gross: left("gross") };
     return [
@@ -48,8 +45,8 @@ const aboutOf = ({ state, unsure, outOfScope }: InvoiceSummary) => [
 
 export function reportOf(facts: Facts): MonthReport {
   const { company, month, invoices, all, findings } = facts;
-  const counted = invoices.filter(isInReport);
-  const waiting = invoices.filter((one) => isCounted(one) && !isInReport(one)).length;
+  const counted = invoices.filter(isCounted);
+  const waiting = waitingOf(invoices, month);
   const costs = CATEGORIES.map((category) => ({ category, own: counted.filter((one) => one.category === category) })).filter(({ own }) => own.length);
   return {
     company: company.name, month,
@@ -61,11 +58,11 @@ export function reportOf(facts: Facts): MonthReport {
       return { said: inBoth(() => { const { title, tag, detail, amount } = findingRow(one, all); return { title, tag, detail, amount }; }), ...(invoice && { invoice }) };
     }),
     invoices: invoices.map((one) => ({
-      id: one.id, number: isUnread(one, "number") ? "" : one.number, partner: isUnread(one, one.direction === "sales" ? "buyer" : "seller") ? "" : one.partner, direction: one.direction, currency: one.currency, counted: isInReport(one),
+      id: one.id, number: isUnread(one, "number") ? "" : one.number, partner: isUnread(one, one.direction === "sales" ? "buyer" : "seller") ? "" : one.partner, direction: one.direction, currency: one.currency, counted: isCounted(one),
       issuedOn: isUnread(one, "issuedOn") ? null : one.issuedOn, gross: isAmountUnread(one, "gross") ? null : one.gross, about: inBoth(() => aboutOf(one)),
     })),
-    waiting,
-    uncounted: invoices.length - counted.length - waiting,
+    ...waiting,
+    uncounted: invoices.length - counted.length - waiting.waiting,
     view: { company: company.id, month },
     asked: { ...NO_FILTERS, wants: "report", company: company.name, month } satisfies Question,
   };

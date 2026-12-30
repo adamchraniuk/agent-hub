@@ -73,9 +73,16 @@ export interface InvoiceSummary extends Sums {
   attention: FindingKind[];
 }
 
-export interface InvoiceList {
+/** Invoices that are in no sum until a person fills in what was not read. */
+export interface Waiting {
+  waiting: number;
+  /** How many of them may be of another month, because their date was not read. Zero when no month was asked for. */
+  undated: number;
+}
+
+export interface InvoiceList extends Waiting {
   invoices: InvoiceSummary[];
-  /** Of the listed Invoices without the rejected ones and those out of scope. */
+  /** Of the listed Invoices without the rejected ones, those out of scope and those that wait. */
   sums: Record<Direction, Sums>;
 }
 
@@ -252,7 +259,7 @@ export interface FindingText {
  * One Company in one month. The hub keeps it, so it holds everything that is needed to draw it later. Nothing in it depends on
  * the language of the person or on the moment, or the same month would look like a new version.
  */
-export interface MonthReport {
+export interface MonthReport extends Waiting {
   company: string;
   /** YYYY-MM */
   month: string;
@@ -266,8 +273,6 @@ export interface MonthReport {
   findings: { said: Both<FindingText>; invoice?: string }[];
   /** All of the month, from the newest, and those that may be of it, because their date was not read. A value that was not read is null or empty. */
   invoices: { id: string; number: string; partner: string; direction: Direction; issuedOn: string | null; gross: number | null; currency: string; counted: boolean; about: Both }[];
-  /** How many are in no sum until a person fills in what was not read. */
-  waiting: number;
   /** How many are rejected or out of scope. */
   uncounted: number;
   view: View;

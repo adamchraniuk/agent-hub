@@ -16,7 +16,7 @@ interface Props {
 }
 
 export function MonthReportCard({ data, chat }: Props) {
-  const { totals, categories, rates, findings, invoices, waiting, uncounted, view } = data;
+  const { totals, categories, rates, findings, invoices, waiting, undated, uncounted, view } = data;
   const link = (invoice: string | undefined, name: string) => (chat && invoice ? <button type="button" className="link" onClick={() => chat.onShow({ ...view, invoice })}>{name}</button> : <strong>{name}</strong>);
   const part = (title: string, content: ReactNode) => (chat ? <details><summary>{title}</summary>{content}</details> : <section aria-label={title}><h3>{title}</h3>{content}</section>);
   return (
@@ -25,7 +25,7 @@ export function MonthReportCard({ data, chat }: Props) {
       <dl className="totals">{totals.map(({ direction, net, vat, gross, invoices: count }) => (
         <div key={direction}><dt>{sideName(direction)}</dt><dd><strong>{money(gross)}</strong><small>{say("netto", "net")} {money(net)}</small><small>VAT {money(vat)}</small><small>{say("liczba faktur", "invoices")}: {count}</small></dd></div>
       ))}</dl>
-      {waiting > 0 && <p className="note">{say("Czekają na uzupełnienie przez człowieka i nie ma ich w sumach", "Waiting for a person to fill in their values, and not in the sums")}: {waiting}.</p>}
+      {waiting > 0 && <p className="note">{say("Czekają na uzupełnienie przez człowieka i nie ma ich w sumach", "Waiting for a person to fill in their values, and not in the sums")}: {waiting}.{undated > 0 && ` ${say("W tym bez odczytanej daty, więc mogą być z innego miesiąca", "Of these without a read date, so they may be of another month")}: ${undated}.`}</p>}
       <section aria-label={say("Do wyjaśnienia", "To look into")}>
         <h3>{findings.length ? `${say("Do wyjaśnienia", "To look into")}: ${findings.length}` : say("Nic nie wymaga wyjaśnienia", "Nothing to look into")}</h3>
         {findings.length > 0 && <ul className="lines">{findings.map(({ said, invoice }, at) => {

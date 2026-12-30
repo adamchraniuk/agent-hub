@@ -12,7 +12,7 @@ let writes: (asked: Extract<Asked, { kind: "write" }>) => string = ({ facts }) =
 const model = modelThat({ reads: () => understands, writes: (asked) => writes(asked) });
 let reading: object = {};
 const readsToo: ModelCall = async (request) => request.prompt.includes("<message>") ? model.call(request) : { value: request.schema.parse(reading), usage: { input: 0, output: 0 } };
-const { person, request } = await openInvoices({ today: "2026-11-20", model: readsToo });
+const { person, request, setToday } = await openInvoices({ today: "2026-11-20", model: readsToo });
 const ola = person("ola");
 
 test("a question about what is missing gets an answer in words, and a card with the Findings of the Company and the month", async () => {
@@ -252,7 +252,7 @@ test("a report in the chat leaves out an Invoice with an amount that was not rea
   expect(plain(text)).toContain("Koszty: **8357,97 zł** brutto");
   expect(text).toContain("Czekają na uzupełnienie przez człowieka i nie ma ich w tej odpowiedzi: 1.");
   expect(plain(text)).not.toMatch(/(?<!\d)0,00/);
-  expect(report).toMatchObject({ waiting: 1, totals: [{}, { gross: 835797, invoices: 5 }] });
+  expect(report).toMatchObject({ waiting: 1, undated: 0, totals: [{}, { gross: 835797, invoices: 5 }] });
 });
 
 test("an Invoice without a read date waits in the answer about any month, and the day of import is not its date", async () => {
@@ -297,6 +297,27 @@ test("a Finding about an Invoice names no value that was not read", async () => 
   expect(line).toContain("numer: nie odczytano");
   expect(plain(line)).not.toMatch(/2460,00|bez numeru|listopad/);
   expect(card!.rows.find(({ title }) => title === "Stolarnia Bury Kos")!.amount).toBe("");
+});
+
+test("the agent does not say that an Invoice is missing when the months before it hold one whose date was not read", async () => {
+  const iza = person("iza");
+  for (const [month, issuedOn] of [["09", "2026-09-10"], ["10", "2026-10-10"], ["11", null]]) {
+    const number = `SK/${month}/2026/7`;
+    reading = { ...answerOf(bill), number, issuedOn, dueOn: null };
+    await iza.add(`${month}.pdf`, await pdfOf({ ...bill, number }));
+    await iza.settled();
+  }
+  setToday("2027-01-05");
+  const { findings } = await iza.ask<{ findings: { kind: string; partner: string; month: string }[] }>("findings");
+  expect(findings).toContainEqual(expect.objectContaining({ kind: "missing", partner: "Stolarnia Bury Kos", month: "2026-12" }));
+  writes = ({ facts }) => facts;
+  for (const month of ["2026-12", null]) {
+    understands = { wants: "findings", company: "Kwarcowa Piekarnia", month };
+    const { card, text } = await iza.chat("Czego brakuje?");
+    expect(JSON.stringify(card!.rows)).not.toContain("Stolarnia Bury Kos");
+    expect(text).not.toContain("Stolarnia Bury Kos");
+  }
+  setToday("2026-11-20");
 });
 
 test("advice about tax is refused by code, and an unknown Company and a talk about something else get a plain answer", async () => {

@@ -6,9 +6,10 @@ import { mayMatch, monthOf } from "../agent/unread.ts";
 import { DATABASE } from "../core/tokens.ts";
 import { FindingsService } from "../findings/findings.service.ts";
 import { InvoicesService } from "../invoices/invoices.service.ts";
+import { isCounted } from "../invoices/sums.ts";
 import { OfficeService } from "../office/office.service.ts";
 import { hasMonth, openOf } from "../findings/findingRow.ts";
-import { type Facts, isInReport, reportName, reportOf } from "./report.ts";
+import { type Facts, reportName, reportOf } from "./report.ts";
 import { reportQuery } from "./schema.ts";
 
 const noCompany = () => new NotFoundException(say("Nie ma takiej firmy w Twoim biurze.", "There is no such company in your office."));
@@ -44,7 +45,7 @@ export class ReportsService {
       const rates = await on.all<Facts["rates"][number]>(
         `SELECT direction, vat_rate AS rate, sum(line.net)::bigint AS net, sum(line.vat)::bigint AS vat, sum(line.gross)::bigint AS gross
          FROM invoice_lines AS line JOIN invoices ON invoices.id = invoice_id WHERE invoice_id = ANY ($1::uuid[]) GROUP BY direction, vat_rate`,
-        [invoices.filter(isInReport).map(({ id }) => id)],
+        [invoices.filter(isCounted).map(({ id }) => id)],
       );
       const content = reportOf({ company, month, invoices, all, rates, findings });
       return { kind: "monthReport", key: `${companyId}/${month}`, name: reportName(content), content };

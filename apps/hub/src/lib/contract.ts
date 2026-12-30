@@ -106,6 +106,8 @@ export interface MonthReportData {
   invoices: { id: string; number: string; partner: string; direction: Direction; issuedOn: string | null; gross: number | null; currency: string; counted: boolean; about: Both }[];
   /** How many are in no sum until a person fills in what was not read. */
   waiting: number;
+  /** How many of these may be of another month, because their date was not read. */
+  undated: number;
   /** How many are rejected or out of scope. */
   uncounted: number;
   view: InvoicesView;

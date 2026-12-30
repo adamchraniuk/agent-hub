@@ -112,7 +112,7 @@ export function Workspace({ host }: { host: string | null }) {
       )}
       <main className="columns">
         {reported ? <ReportView path={reported} version={version} quiet={asked} onOpen={open} onKeep={keep} onClose={() => { setAsked(false); go({ report: "", invoice: "" }, "pushState"); }} /> : list.body ? (
-          <List {...list.body} companies={companies} waiting={list.waiting} opened={opened} csv={`/api/invoices/csv?${part("company", "month", "source")}`} onOpen={open} onDecided={changed}>
+          <List {...list.body} companies={companies} loading={list.waiting} opened={opened} csv={`/api/invoices/csv?${part("company", "month", "source")}`} onOpen={open} onDecided={changed}>
             {findings.body && <Findings {...findings.body} companies={companies} onOpen={open} onChanged={changed} />}
           </List>
         ) : !problem && <p className="quiet pane">{say("Wczytuję faktury…", "Loading the invoices…")}</p>}

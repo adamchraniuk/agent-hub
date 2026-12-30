@@ -13,7 +13,7 @@ import { invoiceKey, KEY_NOW, saveLines } from "./save.ts";
 import type { CsvQuery, ListQuery } from "./schema.ts";
 import { sidesOf } from "./sides.ts";
 import { SUMMARY } from "./summary.ts";
-import { sumsOf } from "./sums.ts";
+import { sumsOf, waitingOf } from "./sums.ts";
 
 type Kept<Kind extends InvoiceSummary> = Omit<Kind, "attention" | "category" | "findings" | "lines">;
 
@@ -36,8 +36,11 @@ export class InvoicesService {
 
   async list(owner: string, query: ListQuery): Promise<InvoiceList> {
     await this.offices.ensure(owner);
-    const invoices = await this.db.together((on) => this.listed(on, owner, query), { readOnly: true });
-    return { invoices, sums: { sales: sumsOf(invoices, "sales"), cost: sumsOf(invoices, "cost") } };
+    const { month = "", ...rest } = query;
+    // Of all months, because an Invoice without a read date may be of this one.
+    const all = await this.db.together((on) => this.listed(on, owner, rest), { readOnly: true });
+    const invoices = all.filter(({ issuedOn }) => issuedOn.startsWith(month));
+    return { invoices, ...waitingOf(all, month), sums: { sales: sumsOf(invoices, "sales"), cost: sumsOf(invoices, "cost") } };
   }
 
   /** With all that a file needs, and without the lines. */

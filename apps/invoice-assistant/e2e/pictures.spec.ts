@@ -76,7 +76,18 @@ test.describe(() => {
 
     await screen.getByTestId("files").setInputFiles(SAMPLES[1]!);
     await history(screen).getByRole("button", { name: "bez numeru" }).click();
+    const waits = "Czekają na uzupełnienie przez człowieka i nie ma ich w sumach: 1.";
     const view = viewOf(screen);
+    await view.getByRole("button", { name: "Wróć do listy" }).click();
+    await expect(screen.getByText(waits)).toBeVisible();
+    await screen.getByText(waits).scrollIntoViewIfNeeded();
+    await shoot(page, "frame-380-waiting");
+    await screen.getByLabel("Firma").selectOption({ label: "Kwarcowa Piekarnia" });
+    await screen.getByLabel("Miesiąc").selectOption({ index: 1 });
+    await screen.getByRole("button", { name: "Raport miesiąca" }).click();
+    await expect(screen.getByRole("region", { name: "Raport miesiąca" }).getByText(waits)).toBeVisible();
+    await shoot(page, "frame-380-waiting-report");
+    await screen.getByRole("button", { name: "bez numeru" }).click();
     await expect(view.getByText(/Do uzupełnienia lub sprawdzenia: .*numer.*brutto/)).toBeVisible();
     await expect(view.getByRole("button", { name: "Zatwierdź" })).toBeDisabled();
     await pageIsShown(view);

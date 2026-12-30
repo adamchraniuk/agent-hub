@@ -2,6 +2,7 @@ import { useLanguage, useSay } from "language/react";
 import { type ReactNode, useState } from "react";
 import { type Company, type Direction, type InvoiceList, type InvoiceSummary, STOPS_APPROVAL } from "../../../shared/types";
 import { DecideButtons } from "./DecideButtons";
+import { WaitingNote } from "./WaitingNote";
 import { categoryName, directionName, findingName, formats, numberName, outOfScopeName, sourceName, stateName } from "./words";
 
 const DIRECTIONS: Direction[] = ["sales", "cost"];
@@ -9,7 +10,7 @@ const isClean = ({ state, attention, outOfScope, unsure }: InvoiceSummary) => st
 
 interface Props extends InvoiceList {
   companies: Company[];
-  waiting: boolean;
+  loading: boolean;
   opened: string | null;
   csv: string;
   onOpen: (id: string) => void;
@@ -18,7 +19,7 @@ interface Props extends InvoiceList {
   children: ReactNode;
 }
 
-export function List({ invoices, sums, companies, waiting, opened, csv, onOpen, onDecided, children }: Props) {
+export function List({ invoices, sums, waiting, undated, companies, loading, opened, csv, onOpen, onDecided, children }: Props) {
   const say = useSay();
   const format = formats(useLanguage());
   const [marked, setMarked] = useState<ReadonlySet<string>>(new Set());
@@ -28,7 +29,7 @@ export function List({ invoices, sums, companies, waiting, opened, csv, onOpen, 
   const chosen = invoices.filter(({ id, state }) => marked.has(id) && state === "to_check").map(({ id }) => id);
   const mark = (id: string, on: boolean) => setMarked((before) => new Set(on ? [...before, id] : [...before].filter((one) => one !== id)));
   return (
-    <section className="pane list" aria-label={say("Lista faktur", "List of invoices")} aria-busy={waiting}>
+    <section className="pane list" aria-label={say("Lista faktur", "List of invoices")} aria-busy={loading}>
       {children}
       <div className="sums">
         {DIRECTIONS.map((direction) => (
@@ -39,6 +40,7 @@ export function List({ invoices, sums, companies, waiting, opened, csv, onOpen, 
           </div>
         ))}
       </div>
+      <WaitingNote waiting={waiting} undated={undated} />
       <p className="quiet">
         {say("Liczba faktur", "Invoices")}: <span data-testid="count">{invoices.length}</span>. {outside && say("Odrzucone i poza zakresem nie wchodzą do sum.", "Rejected ones and those out of scope are not in the sums.")}
       </p>
@@ -70,10 +72,10 @@ export function List({ invoices, sums, companies, waiting, opened, csv, onOpen, 
                 )}
               </span>
               <span className="company" lang="pl">{nameOf.get(one.companyId)}</span>
-              <span className="when">{format.day(one.issuedOn)}</span>
+              <span className="when">{one.unsure.includes("issuedOn") ? "?" : format.day(one.issuedOn)}</span>
               <span className="source">{sourceName(say)[one.source]}</span>
               <span className="state"><span className={`flag ${one.state}`}>{stateName(say)[one.state]}</span></span>
-              <span className="amount"><b>{one.unsure.includes("gross") ? "?" : format.money(one.gross, one.currency)}</b><small>{one.category ? categoryName(say)[one.category] : directionName(say)[one.direction]}</small></span>
+              <span className="amount"><b>{one.unsure.includes("gross") || one.unsure.includes("currency") ? "?" : format.money(one.gross, one.currency)}</b><small>{one.category ? categoryName(say)[one.category] : directionName(say)[one.direction]}</small></span>
             </button>
           </li>
         ))}
