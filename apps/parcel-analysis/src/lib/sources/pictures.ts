@@ -7,6 +7,7 @@ const POLISH = "https://pl.wikipedia.org/w/api.php";
 const ENGLISH = "https://en.wikipedia.org/w/api.php";
 /** One of the widths that Wikimedia keeps ready. */
 const WIDTH = 500;
+const LARGEST = 5_000_000;
 const LONGEST_WAIT = 60;
 /** Without a pause Wikimedia refuses after about ten requests. */
 const PAUSE = 1000;
@@ -32,11 +33,11 @@ async function turn(host: string): Promise<void> {
 }
 
 const headers = { "User-Agent": "parcel-demo/1.0" };
-async function get(url: string): Promise<Response> {
+async function get(url: string, redirect: "follow" | "error" = "follow"): Promise<Response> {
   const host = new URL(url).hostname;
   for (let attempt = 0; ; attempt++) {
     await turn(host);
-    const response = await fetch(url, { headers, signal: AbortSignal.timeout(15_000) });
+    const response = await fetch(url, { headers, redirect, signal: AbortSignal.timeout(15_000) });
     if (response.ok) return response;
     const wait = Number(response.headers.get("retry-after") ?? 5);
     if (response.status !== 429 || attempt === 2 || !(wait <= LONGEST_WAIT)) throw new Error(`${host}: HTTP ${response.status}`);
@@ -150,5 +151,16 @@ export async function pictureTitled(title: string): Promise<Picture | null> {
 
 export async function download(url: string): Promise<Uint8Array> {
   if (!isFile(url)) throw new Error(say("Zdjęcie spoza Wikimedia Commons.", "A picture from outside Wikimedia Commons."));
-  return new Uint8Array(await (await get(url)).arrayBuffer());
+  const reader = (await get(url, "error")).body?.getReader();
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  for (let next = await reader?.read(); next && !next.done; next = await reader!.read()) {
+    size += next.value.length;
+    if (size > LARGEST) {
+      await reader!.cancel();
+      throw new Error(say("Zdjęcie jest za duże.", "The picture is too large."));
+    }
+    parts.push(next.value);
+  }
+  return new Uint8Array(Buffer.concat(parts));
 }

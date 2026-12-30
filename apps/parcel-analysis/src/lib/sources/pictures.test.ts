@@ -34,6 +34,9 @@ test("a variety without a picture gets one of the species, and a file without a 
 test("a picture is downloaded only from Wikimedia", async () => {
   network.mockImplementation((async () => new Response(new Uint8Array([1]))) as unknown as typeof fetch);
   expect(await download("https://thumb.wikimedia.org/x.jpg")).toEqual(new Uint8Array([1]));
+  expect(network.mock.lastCall?.[1]).toMatchObject({ redirect: "error" });
+  network.mockImplementation((async () => new Response(new Uint8Array(5_000_001))) as unknown as typeof fetch);
+  await expect(download("https://thumb.wikimedia.org/huge.jpg")).rejects.toThrow("za duże");
   expect(download("https://thumb.wikimedia.org.example.com/x.jpg")).rejects.toThrow("spoza Wikimedia");
 });
 
