@@ -112,6 +112,8 @@ test("values that the database or the 3D view would refuse are refused with a me
     const { status, data } = await call("ewa", "PUT", "species/manage", await ROSE(change));
     expect([field, status, Object.keys(data.fields ?? {})]).toEqual([field, 400, [field]]);
   }
+  const leaf = await call("ewa", "PUT", "species/manage", await ROSE({ look: { ...LOOK, settings: { ...LOOK.settings, leaf: "square" } } }));
+  expect([leaf.status, leaf.data.fields]).toEqual([400, { "look.leaf": "Wybierz jedną z możliwości." }]);
   expect((await call("ewa", "PUT", "species/manage", { ...(await ROSE()), draft: { spread: "wide" } })).status).toBe(400);
   expect((await one("rose")).changed).toBeNull();
 });
