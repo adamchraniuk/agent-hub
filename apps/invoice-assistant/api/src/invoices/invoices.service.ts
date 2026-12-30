@@ -120,8 +120,8 @@ export class InvoicesService {
         if (same) throw new ConflictException(say(`Faktura ${values.number} tego sprzedawcy już jest w biurze z innego pliku. Odrzuć jedną z nich.`, `The invoice ${values.number} of this seller is already in the office from another file. Reject one of them.`));
         await on.run(
           `UPDATE invoices SET corrected = true, unsure = '{}', company_id = $3, direction = $4, number = $5, issued_on = $6, sold_on = $7, due_on = $8, seller = $9, buyer = $10,
-             currency = $11, out_of_scope = $12, net = $13, vat = $14, gross = $15, paid_on = CASE WHEN $16 THEN $17::date ELSE paid_on END WHERE owner = $1 AND id = $2`,
-          [owner, copy.id, side.companyId, side.direction, values.number, values.issuedOn, values.soldOn, values.dueOn, json(values.seller), json(values.buyer), values.currency, outOfScope, values.net, values.vat, values.gross, values.paidOn !== undefined, values.paidOn ?? null],
+             currency = $11, out_of_scope = $12, net = $13, vat = $14, gross = $15 WHERE owner = $1 AND id = $2`,
+          [owner, copy.id, side.companyId, side.direction, values.number, values.issuedOn, values.soldOn, values.dueOn, json(values.seller), json(values.buyer), values.currency, outOfScope, values.net, values.vat, values.gross],
         );
         await on.run("DELETE FROM invoice_lines WHERE invoice_id = $1", [copy.id]);
         await saveLines(on, [{ id: copy.id, lines: values.lines }]);
@@ -134,7 +134,7 @@ export class InvoicesService {
   async pay(owner: string, id: string, paid: boolean): Promise<Invoice> {
     const { direction, state } = await this.one(owner, id);
     const changed = await this.db.run(
-      "UPDATE invoices SET paid_on = CASE WHEN $3 THEN COALESCE(paid_on, $4::date) END, unsure = array_remove(unsure, 'paidOn') WHERE owner = $1 AND id::text = $2 AND direction = 'cost' AND state <> 'rejected'",
+      "UPDATE invoices SET paid_on = CASE WHEN $3 THEN COALESCE(paid_on, $4::date) END WHERE owner = $1 AND id::text = $2 AND direction = 'cost' AND state <> 'rejected'",
       [owner, id, paid, polishDay(this.clock())],
     );
     if (!changed) {

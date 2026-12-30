@@ -27,7 +27,6 @@ export const correcting = z.object({
   issuedOn: z.iso.date(),
   soldOn: z.iso.date().nullable(),
   dueOn: z.iso.date().nullable(),
-  paidOn: z.iso.date().nullable().optional(),
   seller: party,
   buyer: party,
   currency: z.string().regex(/^[A-Z]{3}$/),

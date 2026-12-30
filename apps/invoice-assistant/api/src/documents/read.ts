@@ -128,15 +128,14 @@ export function invoiceFrom(said: Form, { key, today, pages, written, texts = []
   if (!outOfScope.length && !lines.length) unsure.add("lines");
   const invoice = {
     number: known(short(said.number), "number", ""),
-    issuedOn, soldOn: dateOr(said.soldOn, "soldOn"), dueOn: dateOr(said.dueOn, "dueOn"),
+    issuedOn, soldOn: dateOr(said.soldOn, "soldOn"), dueOn: dateOr(said.dueOn, "dueOn"), paidOn: day(said.paidOn),
     seller, buyer, currency, outOfScope, lines,
     net: known(money(said.net), "net", 0), vat: known(money(said.vat), "vat", 0), gross: known(money(said.gross), "gross", 0),
   };
   const left = money(said.leftToPay);
-  const isPaidInPart = left === null ? !!short(said.leftToPay) : left > 0 && left !== invoice.gross;
-  const paidOn = isPaidInPart ? null : dateOr(said.paidOn, "paidOn");
+  if (left === null ? short(said.leftToPay) : left > 0 && left !== invoice.gross) invoice.paidOn = null;
   const isKnown = invoice.number && (seller.taxId || seller.name);
-  return { key: isKnown ? invoiceKey(invoice) : key, byModel: true, pages, texts, knowsDiscounts: written.length === pages && !written.some(namesDiscount), unsure: [...unsure], ...invoice, paidOn };
+  return { key: isKnown ? invoiceKey(invoice) : key, byModel: true, pages, texts, knowsDiscounts: written.length === pages && !written.some(namesDiscount), unsure: [...unsure], ...invoice };
 }
 
 /** The text of the document stands between marks that nobody could write into it in advance. */

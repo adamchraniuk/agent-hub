@@ -7,9 +7,9 @@ export interface Side {
   byName: boolean;
 }
 
-/** What a person has to look at on this side: also the number of a Company that was found only by its name, and no date of payment of a sale, because payments are followed only for costs. */
+/** What a person has to look at on this side: also the number of a Company that was found only by its name. */
 export const unsureOn = (unsure: Unsure[] = [], { direction, byName }: Pick<Side, "direction" | "byName">): Unsure[] =>
-  [...new Set([...unsure.filter((name) => direction === "cost" || name !== "paidOn"), ...(byName ? [direction === "sales" ? "sellerTaxId" as const : "buyerTaxId" as const] : [])])];
+  [...new Set([...unsure, ...(byName ? [direction === "sales" ? "sellerTaxId" as const : "buyerTaxId" as const] : [])])];
 
 export const plain = (name: string) => name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 

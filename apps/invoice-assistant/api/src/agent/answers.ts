@@ -216,7 +216,7 @@ function soldLine(sheet: Sheet, one: Invoice): string {
 export function invoiceLine(sheet: Sheet, one: InvoiceSummary, full?: Invoice | null): string {
   return `**${numberOf(one, (text) => sheet.name(text))}**, ${directionName(say)[one.direction]}, ${partnerOf(one, (text) => sheet.name(text))}, ${isUnread(one, "issuedOn") ? "" : `${say("z dnia", "of")} `}${dayOf(one, (iso) => sheet.day(iso))}: ${isUnread(one, "currency") ? notRead("currency") : amountsOf(sheet, one)}. ${[
     `${say("Stan", "State")}: ${stateName(say)[one.state]}`, `${say("źródło", "source")}: ${sourceName(say)[one.source]}`,
-    one.direction === "cost" && (isUnread(one, "paidOn") ? notRead("paidOn") : one.paidOn ? `${say("zapłacona", "paid on")} ${sheet.day(one.paidOn)}` : say("nie jest oznaczona jako zapłacona", "is not marked as paid")),
+    one.direction === "cost" && (one.paidOn ? `${say("zapłacona", "paid on")} ${sheet.day(one.paidOn)}` : say("nie jest oznaczona jako zapłacona", "is not marked as paid")),
     isUnread(one, "dueOn") ? notRead("dueOn") : one.dueOn ? `${say("termin", "due")} ${sheet.day(one.dueOn)}` : say("terminu płatności nie podano", "no payment date is given"),
     full && soldLine(sheet, full),
     waitsFor(one),

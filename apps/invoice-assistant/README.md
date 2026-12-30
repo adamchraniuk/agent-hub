@@ -84,7 +84,7 @@ flowchart LR
 | `POST /api/invoices/:id/paid` | `{ paid }`: says that a cost Invoice is paid today, or takes it back |
 | `GET /api/findings?company=&month=` | the Findings, open and closed |
 | `POST /api/findings/:id/close`, `POST /api/findings/:id/reopen` | closes a Finding as fine with a `{ reason }`, or opens it again |
-| `POST /api/invoices/:id/correct` | the values of an Invoice that a model read, as a person corrected them; only before the decision. `paidOn` may be left out |
+| `POST /api/invoices/:id/correct` | the values of an Invoice that a model read, as a person corrected them; only before the decision |
 | `GET /api/invoices/:id/pages/:page` | one page of a PDF or a picture, as a new JPEG |
 | `GET /api/invoices/:id/original` | the file from which it was read, byte for byte |
 | `POST /api/office/restore` | the demo data again, without the imports and the added Companies; the screen asks before it |
@@ -193,7 +193,7 @@ Each cost Invoice has one category, on the list and in the answers: rent, energy
 | Sums disagree | net or VAT differs from the lines by more than one grosz for each line, or net and VAT together are not the gross amount, or the VAT stated on a line differs by more than one grosz from its net amount and rate, or the net amount of a line is not its quantity times its price |
 | Wrong tax number | ten digits with a wrong check digit, or another count of digits; numbers with letters and missing ones are not checked |
 | Missing invoice | a supplier sent a cost Invoice in each of three months in a row, and none in the next one; only Invoices with a read date count, and nothing is said while one without a date may be the missing one |
-| Overdue | a cost Invoice is not marked as paid, and its date has passed; nothing is said while its date of payment is one that was not read |
+| Overdue | a cost Invoice is not marked as paid, and its date has passed |
 
 - **Counted when somebody asks** (`api/src/findings/find.ts`), from the Invoices as they are and from the day in Poland. Nothing has to be counted again after an import, a restore or midnight. Only the decisions of people are kept.
 - **A Finding is known by its values.** Its id is made from them, so a Finding closed with a reason stays closed as long as they are the same, and other values make a new, open one.
@@ -254,9 +254,9 @@ flowchart LR
 - **An amount with three decimals is not read**, because "10.000" may be ten zlotys or ten thousand.
 - **What the model did not find stays empty** and is named on the screen. Such an Invoice cannot be approved until a person fills it in. So is a date that is there but was not read, and a tax number with letters that are not the code of a country.
 - **A date that the document does not give is not a date that was not read.** Without a date of sale the date of issue stands in for it, and without a payment date there is none. The Invoice, the correction form and the agent say so, the cell of the CSV is empty, and approval is not stopped. In FA(3) a missing `P_6` means by definition that the sale was on the date of issue, so nothing is said there.
-- **A date that the model missed is found by code where a page has text** (`api/src/documents/written.ts`). When the model gives no date of sale, payment due or date of payment, but the text has its name with a full date right beside it in the same line, that value counts as not read. The names are the usual ones, such as "data sprzedaży", "data dostawy", "termin płatności", "płatne do" and "zapłacono dnia". The rule is strict, because such an Invoice stops: a name without a date, "termin: 14 dni", a date under its name or in the next line, "data zapłaty", which may mean either, a payment with an amount beside it and any word about an advance or the rest to pay give nothing. A date that the model read wrong is not compared with the text.
+- **A date that the model missed is found by code where a page has text** (`api/src/documents/written.ts`). When the model gives no date of sale or payment due, but the text has its name with a full date right beside it in the same line, that value counts as not read. The names are the usual ones, such as "data sprzedaży", "data dostawy", "termin płatności" and "płatne do". The rule is strict, because such an Invoice stops: a name without a date, "termin: 14 dni", a date under its name or in the next line, and a payment due beside a word about skonto give nothing. A date that the model read wrong is not compared with the text.
 - **In a picture only the model can say that it did not read a date.** One that it leaves out there looks as if the document had none.
-- **The date of payment is looked at only on costs**, as payments are followed only for them. Marking the Invoice as paid, or any correction, ends the wait. The correction form has no field for this date yet. The API takes `paidOn`, and leaves the date as it was when it is not given.
+- **A date of payment that the model missed is not marked.** The Invoice shows as not paid, and as overdue after its date, so a person sees it.
 - **Text in a file is data.** It goes to the model between marks that nobody can know in advance, and the instructions never hold any of it. Whatever the answer says, it can only be a value of an Invoice that waits for a person.
 - **A file is opened in a separate program** without settings or keys and with a time limit, so one made to break its reader takes nothing else down. The type comes from the content.
 - **A page with text goes as text**, with its columns marked. A page without it goes as a picture.
