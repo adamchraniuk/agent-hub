@@ -21,6 +21,7 @@
     "auth-client": "workspace:*",
     "bullmq": "6.9.3",
     "language": "workspace:*",
+    "model-usage": "workspace:*",
     "ioredis": "5.11.1",
     "next": "16.5.3",
     "react": "19.3.1",

@@ -32,7 +32,7 @@ export const photoFile = async (name: string): Promise<Uint8Array | null> => (ex
 
 async function find(names: string[]): Promise<void> {
   // Without the Latin names a variety is not found, so those pictures would be kept as worse than they can be.
-  const latin = await latinNames(commandModel(), names).catch(() => null);
+  const latin = await latinNames(commandModel("plants"), names).catch(() => null);
   await findPictures(latin ? names : names.filter((n) => !/['‘„"]/u.test(n)), latin ?? new Map<string, LatinName>(), async (name, picture) => {
     if (!picture) return;
     const image = await download(picture.url).catch(() => null);

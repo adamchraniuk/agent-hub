@@ -1,5 +1,6 @@
 import { say } from "language";
 import { person } from "@/lib/access";
+import { usageOfRun } from "model-usage";
 import { z } from "zod";
 import { AGENT_IDS } from "@/lib/contract";
 import { mustOwnRun } from "@/lib/ownRun";
@@ -14,7 +15,7 @@ export const GET = (request: Request, { params }: Params) =>
     const who = await person(request, "admin");
     const run = await store().run((await params).id);
     if (!run) throw missing();
-    return { ...run, mine: (await store().ownerOf(run.conversationId)) === who.id };
+    return { ...run, usage: await usageOfRun(run.id), mine: (await store().ownerOf(run.conversationId)) === who.id };
   });
 
 const body = z.union([

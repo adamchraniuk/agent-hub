@@ -130,7 +130,7 @@ test("Stop ends the agent's work, and the run is saved as stopped", async ({ pag
   await expect(page.getByRole("row").nth(2)).toContainText("zatrzymane");
 });
 
-test("the monitoring shows work at hand, and then its time and tokens", async ({ page }) => {
+test("the monitoring shows work at hand, and then its time, tokens and cost", async ({ page }) => {
   await say(page, "papier wolno");
   await expect.poll(async () => (await stats(page)).bodies.length).toBe(1);
   await page.getByRole("navigation", { name: "Główna" }).getByRole("link", { name: "Monitoring" }).click();
@@ -144,9 +144,16 @@ test("the monitoring shows work at hand, and then its time and tokens", async ({
   await page.goto("/monitoring");
   await page.getByRole("button", { name: "Dziś" }).click();
   await expect(page.getByRole("region", { name: "Zdrowie" }).getByRole("row", { name: /^Działki/ })).toContainText(" s");
-  await expect(page.getByRole("region", { name: "Tokeny" }).getByRole("row", { name: /^large/ })).toBeVisible();
-  await expect(page.getByText("Liczby są niepełne.")).toBeVisible();
+  const cost = page.getByRole("region", { name: "Tokeny i koszt" });
+  await expect(cost.getByRole("row", { name: /^claude-code:opus/ })).toContainText("0,75");
+  await expect(cost.getByRole("row", { name: /^Działki: układanie wariantów/ })).toBeVisible();
+  await expect(cost).toContainText("Wywołania bez znanej ceny: 1.");
+  await expect(cost.getByRole("row", { name: /^google:made-up/ })).toContainText("+ ?");
+  await expect(cost.getByRole("row", { name: /gpt-6.1-terra/ })).toHaveCount(0);
+  await cost.getByLabel("Licz też testy modeli (wywołania: 1)").check();
+  await expect(cost.getByRole("row", { name: /gpt-6.1-terra/ })).toBeVisible();
   await page.screenshot({ path: "test-results/monitoring.png", fullPage: true });
+  await cost.screenshot({ path: "test-results/costs.png" });
 });
 
 test("the agent goes on after the page is closed, and the page shows its work again", async ({ page }) => {

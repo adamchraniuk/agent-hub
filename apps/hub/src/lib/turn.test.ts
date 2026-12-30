@@ -15,7 +15,7 @@ import { runGraph } from "./graphs";
 import { hubGraph, hubSteps } from "./graphs/hub";
 import { route } from "./router";
 import type { HubStore } from "./store/db";
-import { emptyStore } from "../testing/store";
+import { emptyStore, usageRows } from "../testing/store";
 import { threadOf, untilQuestion } from "./stream/thread";
 import { chatRequest, turnStream } from "./turn";
 
@@ -110,20 +110,13 @@ test("Stop reaches the agent", async () => {
   expect((await store.messages("c1"))!.at(-1)!.metadata).toMatchObject({ agentId: "northdesk", stopped: true });
 });
 
-const SPENT = [{ model: "small", input: 100, output: 10 }, { model: "large", input: 2000, output: 300 }];
-test("the tokens of each model are saved with the run, also after an error, and stay out of the answer", async () => {
+test("an agent hears which task it works for, and the tokens it reports itself are left out", async () => {
   const messages = await send("Komputer do gier do 9000 zł");
-  await send("Komputer do gier, usterka");
-  const runs = await store.runs();
-  expect(runs.map((r) => [r.status, r.usage])).toEqual([["error", SPENT], ["ok", SPENT]]);
-  expect(JSON.stringify(messages)).not.toContain("data-usage");
-});
-
-test("the agent's tokens add to those of the choice of the agent", async () => {
-  const run = create({ agentId: "pc-builder", usage: [{ model: "small", input: 5, output: 1 }], route: { decision: "handoff", agentId: "pc-builder", by: "model", reason: "", ms: 0 } });
-  await store.ask(run, { id: "u", role: "user", parts: [{ type: "text", text: "Komputer do gier do 9000 zł" }] }, "Test", OLA.id);
-  await perform(run);
-  expect((await store.runs())[0]!.usage).toEqual([{ model: "small", input: 105, output: 11 }, SPENT[1]!]);
+  const [run] = await store.runs();
+  expect(run!.status).toBe("ok");
+  expect(agents.stats().runs.at(-1)).toBe(run!.id);
+  expect(JSON.stringify([messages, run])).not.toContain("usage");
+  expect(await usageRows()).toEqual([]);
 });
 
 test.each([[false, "trwała dłużej"], [true, "mogła już do niego dotrzeć"]])("work over the limit is broken off at the agent and says so (a decision: %p)", async (decides, words) => {

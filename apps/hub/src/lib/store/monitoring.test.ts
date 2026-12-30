@@ -40,6 +40,7 @@ test("stopped and interrupted tasks are counted, but do not spoil the times", as
   await add({ status: "interrupted", ms: 0, endedAt: iso(NOW + 600_000) });
   await add({ status: "running", ms: 0 });
   const { agents } = await store.monitoring.history(30, "UTC");
+  expect(JSON.stringify(agents)).not.toContain("Tajne");
   expect(agents).toEqual([{ agentId: "parcel", tasks: 5, failed: 1, stopped: 1, interrupted: 1, typicalMs: 3000, worstMs: 9000, typicalWaitMs: 500, worstWaitMs: 2500 }]);
 });
 
@@ -47,24 +48,6 @@ test("a run from before the monitoring has a time of work, but none in the queue
   const { store, add } = await setup();
   await add({ ms: 1500 });
   expect((await store.monitoring.history(30, "UTC")).agents).toMatchObject([{ tasks: 1, typicalMs: 1500, typicalWaitMs: null, worstWaitMs: null }]);
-});
-
-test("tokens are summed for each day, agent and model, and nothing that was written comes along", async () => {
-  const { store, add } = await setup();
-  const usage = [{ model: "small", input: 100, output: 10 }, { model: "large", input: 2000, output: 300 }];
-  await add({ usage });
-  await add({ usage, agentId: "hub", request: "Tajne", result: "Tajne" });
-  await add({ usage: usage.slice(0, 1) });
-  await add({});
-  const history = await store.monitoring.history(30, "UTC");
-  const day = iso(NOW).slice(0, 10);
-  expect(history.usage).toEqual([
-    { day, agentId: "hub", model: "large", input: 2000, output: 300 },
-    { day, agentId: "hub", model: "small", input: 100, output: 10 },
-    { day, agentId: "parcel", model: "large", input: 2000, output: 300 },
-    { day, agentId: "parcel", model: "small", input: 200, output: 20 },
-  ]);
-  expect(JSON.stringify(history)).not.toContain("Tajne");
 });
 
 test("a day begins at midnight of the given time zone, and older days stay out", async () => {

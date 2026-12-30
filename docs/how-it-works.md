@@ -84,7 +84,7 @@ flowchart LR
 - **Chat:** the chosen agent and the reason are above each answer. A wrong choice can be handed over to another agent.
 - **Plots:** the panel next to the chat is the agent's own editor in a frame. It waits while the agent works on the plot. It also opens on the whole screen, with a field for changes that go straight to this agent.
 - **Graphs:** each agent sends a graph of how it is built, and every real run can be replayed on it.
-- **Monitoring:** what goes on now (tasks at work and in the queue, places in use, whether the worker and the agents are up), and for today, 7 or 30 days: errors, times of work and in the queue, who chose the agent, and tokens. The tokens are not complete: only the hub and the plot agent report them, and a deleted conversation takes its numbers with it.
+- **Monitoring:** what goes on now (tasks at work and in the queue, places in use, whether the worker and the agents are up), and for today, 7 or 30 days: errors, times of work and in the queue, who chose the agent, and the tokens and cost of the model calls by model, agent, purpose, source, account and day. The cost with an API key and the worth of the work on a subscription are kept apart. Tests of models are left out until you ask for them. For now only the hub and the plot agent save their calls.
 - **Skills:** instructions that a user writes once on the "Skills" page and gives to chosen agents. They work in that user's conversations, or in everyone's when an admin shares them. The hub sends them with each task. A saved version never changes: an edit, also going back to an old text, adds a new one. Every run keeps the versions that its agent got, so each version shows how many answers it gave and how many of them were bad.
 - **Marks:** a bad answer goes with a short reason to a list on the "Evaluations" page, and one click makes a test case of it in `apps/hub/.local/cases`. In `apps/hub`, `bun run eval` runs the cases about a wrong choice of agent, `bun run eval:hub` the ones about the hub's own answers; the others belong to the tests of the agent.
 - **Phone:** the list of conversations and the plot open over the chat.
@@ -99,7 +99,7 @@ An agent needs two addresses, `GET /api/agent` and `POST /api/agent/chat`, and a
 
 ## Where data is kept
 
-One Postgres holds everything that people make: accounts, conversations, the task log with the marks, skills, plot projects and orders. Each app has its own schema in it, listed in [packages/database](../packages/database), which also says how to look inside. Tasks that wait are in Redis, and a finished one stays in the table `hub.runs`.
+One Postgres holds everything that people make: accounts, conversations, the task log with the marks, skills, plot projects and orders. Each app has its own schema in it, listed in [packages/database](../packages/database), which also says how to look inside. Tasks that wait are in Redis, and a finished one stays in the table `hub.runs`. Each program that asks a model writes a row about the call to the schema `usage`, through [model-usage](../packages/model-usage); the hub reads them for the monitoring.
 
 On this computer the data is in `.local/postgres`, outside git. Deleting a conversation deletes its messages and runs, but not the test cases made from it: those are files in `apps/hub/.local/cases`.
 

@@ -1,0 +1,30 @@
+{
+  "name": "model-usage",
+  "version": "0.1.0",
+  "private": true,
+  "description": "One row for each model call of the whole system: tokens, cost, time, and for whom.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun --no-env-file test src",
+    "reprice": "bun scripts/reprice.ts"
+  },
+  "dependencies": {
+    "agent-models": "workspace:*",
+    "database": "workspace:*"
+  },
+  "peerDependencies": {
+    "ai": "^7.0.0"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "@types/node": "^26.6.12",
+    "ai": "^7.1.20",
+    "typescript": "~5.9.0",
+    "zod": "^4.6.7"
+  }
+}

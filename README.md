@@ -26,7 +26,7 @@ flowchart LR
   Worker -- which agent? --> Router
   Worker --> Agents[Four agents]
   Agents -- steps, cards, text --> Worker
-  Agents -- plots, orders --> DB
+  Agents -- plots, orders, model costs --> DB
   Worker -- live progress --> You
 ```
 
@@ -71,7 +71,7 @@ apps/parcel-analysis            plots of land                       :3020
 apps/northdesk-sales-assistant  office supplies                     :3006, panel :5176
 apps/pc-builder                 PC builder                          :3030
 apps/writing-assistant          translation, Chrome extension       :3010
-packages/                       database, login check, graphs, languages, models: shared by the apps
+packages/                       database, login check, graphs, languages, models, model costs: shared by the apps
 ```
 
 `bun run test`, `bun run typecheck` and `bun run test:e2e` check everything, and so does GitHub Actions on every push.

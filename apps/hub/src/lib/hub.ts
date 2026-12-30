@@ -3,7 +3,7 @@ import { inSpoken, localeOf, say, spoken } from "language";
 import { z } from "zod";
 import { agents, statusOf } from "./agents/registry";
 import { config } from "./config";
-import { type Acting, AGENT_IDS, agentNames, type AgentId, type HubMessage, type HubWriter, isActive, type ModelUsage, type RunRecord, type RunStep, type Skill } from "./contract";
+import { type Acting, AGENT_IDS, agentNames, type AgentId, type HubMessage, type HubWriter, isActive, type RunRecord, type RunStep, type Skill } from "./contract";
 import { type ModelCall, resolveCall } from "./model/resolve";
 import { skillsPrompt } from "./skillsPrompt";
 import type { HubStore } from "./store/db";
@@ -95,8 +95,8 @@ export function hubPrompt({ role, team, tasks, recent }: Facts, messages: HubMes
   return `<state>\n${JSON.stringify(state, null, 1)}\n</state>\n<conversation>\n${turns.join("\n")}\n</conversation>\n<last_message>\n${textOf(messages.at(-1)).slice(0, MAX_TEXT)}\n</last_message>`;
 }
 
-export async function askHub(call: ModelCall, facts: Facts, messages: HubMessage[], conversationId: string, signal: AbortSignal, skills: Skill[] = [], used?: HubTurn["used"]): Promise<HubReply> {
-  const found = await call({ system: SYSTEM + skillsPrompt(skills), prompt: hubPrompt(facts, messages, conversationId), schema: reply, signal: AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]), used });
+export async function askHub(call: ModelCall, facts: Facts, messages: HubMessage[], conversationId: string, signal: AbortSignal, skills: Skill[] = []): Promise<HubReply> {
+  const found = await call({ system: SYSTEM + skillsPrompt(skills), prompt: hubPrompt(facts, messages, conversationId), schema: reply, signal: AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]) });
   const works = new Set(facts.team.filter((a) => a.works).map((a) => a.id));
   const usable = (list: HubReply["delegate"], longest: number) => list.filter((d, i, all) => works.has(d.agentId) && d.send.trim() && d.send.length <= longest && all.findIndex((o) => o.send === d.send) === i);
   return {
@@ -135,7 +135,6 @@ export interface HubTurn {
   writer: HubWriter;
   signal: AbortSignal;
   step: (step: RunStep) => void;
-  used: (usage: ModelUsage) => void;
   stop: (runId: string) => Promise<boolean>;
   /** Gives work to agents. Their answers appear under the hub's own. */
   start: (work: HubReply["start"]) => Promise<void>;
@@ -143,7 +142,7 @@ export interface HubTurn {
 }
 
 /** The hub's own answer: about its team, the work in progress and what to do next. */
-export async function hubTurn({ run, who, messages, skills, store, writer, signal, step, used, stop, start, call = resolveCall(config.hub(), process.env) }: HubTurn): Promise<void> {
+export async function hubTurn({ run, who, messages, skills, store, writer, signal, step, stop, start, call = resolveCall(config.hub(), process.env, "answer") }: HubTurn): Promise<void> {
   writeStatus(writer, say("Sprawdzam, kto działa i co jest w toku.", "Checking who is running and what is in progress."));
   const started = performance.now();
   const team = await Promise.all(agents.map(async (a) => { const { up, modelReady } = await statusOf(a, who); return { id: a.id, works: up && modelReady }; }));
@@ -158,7 +157,7 @@ export async function hubTurn({ run, who, messages, skills, store, writer, signa
     writeStatus(writer, say("Układam odpowiedź.", "Writing the answer."));
     const asked = performance.now();
     try {
-      found = await askHub(call, facts, messages, run.conversationId, signal, skills, used);
+      found = await askHub(call, facts, messages, run.conversationId, signal, skills);
       step({ title: say("Model huba układa odpowiedź", "The hub's model writes the answer"), path: ["self"], ms: Math.round(performance.now() - asked) });
     } catch (error) {
       signal.throwIfAborted();

@@ -1,5 +1,6 @@
 import { say } from "language";
 import { parseJsonEventStream, uiMessageChunkSchema } from "ai";
+import { RUN_HEADER } from "model-usage";
 import { z } from "zod";
 import { config } from "../config";
 import type { Acting, AgentAdapter, GraphView, HubMessage, RunStep } from "../contract";
@@ -87,10 +88,10 @@ export const northdesk: AgentAdapter = {
     return { up: true, modelReady: chatAvailable, skills: acceptsSkills, message: chatAvailable ? undefined : say("Agent działa, ale nie ma ustawionego modelu.", "The agent is running, but it has no model set.") };
   },
 
-  async run({ conversationId, thread, skills, who, writer, step, signal }) {
+  async run({ runId, conversationId, thread, skills, who, writer, step, signal }) {
     if (thread.length > MAX_THREAD) throw new AgentProblem(say("Ta rozmowa z Northdesk jest już za długa. Zacznij nową rozmowę.", "This conversation with Northdesk is too long now. Start a new one."));
     const response = await reach(`${config.northdesk()}/api/chat`, NAME, {
-      method: "POST", headers: { ...who.headers, "Content-Type": "application/json" }, body: JSON.stringify({ id: conversationId, messages: forNorthdesk(thread), ...(skills.length && { skills }) }), signal,
+      method: "POST", headers: { ...who.headers, [RUN_HEADER]: runId, "Content-Type": "application/json" }, body: JSON.stringify({ id: conversationId, messages: forNorthdesk(thread), ...(skills.length && { skills }) }), signal,
     });
     if (!response.ok || !response.body) throw await problemFrom(response, NAME);
 

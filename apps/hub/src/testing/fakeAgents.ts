@@ -11,7 +11,7 @@ const say = (text: string): Chunk[] => [{ type: "start-step" }, { type: "text-st
 
 /** The agents with recorded answers, so that tests need neither a model nor the real agents. */
 export function startFakeAgents(port = 0) {
-  const fresh = () => ({ orders: 0, aborted: 0, bodies: [] as { path: string; body: any }[], plan: "none" as "none" | "read" | "confirmed", layouts: false });
+  const fresh = () => ({ orders: 0, aborted: 0, bodies: [] as { path: string; body: any }[], runs: [] as (string | null)[], plan: "none" as "none" | "read" | "confirmed", layouts: false });
   let stats = fresh();
 
   const chat = (body: { messages: { role: string; parts: Part[] }[] }, signal: AbortSignal) => {
@@ -46,7 +46,7 @@ export function startFakeAgents(port = 0) {
   };
 
   const lines = (chunks: Chunk[]) => chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`).join("");
-  /** The common protocol. "wolno" never ends, "usterka" reports an error. Both kinds of answer end with the tokens used. */
+  /** The common protocol. "wolno" never ends, "usterka" reports an error. Both kinds of answer end with the tokens used, as older agents still send them. */
   const local = (body: { text: string }, chunks: unknown, signal: AbortSignal) => {
     const all = chunks as Chunk[];
     const failed = /usterka/i.test(body.text) ? [...all.slice(0, 2), { type: "error", errorText: "Model nie odpowiedział." }] : all;
@@ -84,7 +84,10 @@ export function startFakeAgents(port = 0) {
     async fetch(request) {
       const { pathname } = new URL(request.url);
       const body = request.method === "GET" ? null : await request.json().catch(() => null);
-      if (body) stats.bodies.push({ path: pathname, body });
+      if (body) {
+        stats.bodies.push({ path: pathname, body });
+        stats.runs.push(request.headers.get("x-hub-run"));
+      }
       switch (pathname) {
         case "/stats": return Response.json(stats);
         case "/reset": stats = fresh(); return Response.json({});

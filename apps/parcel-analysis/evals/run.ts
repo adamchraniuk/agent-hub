@@ -1,6 +1,7 @@
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
+import { endUsage, evalUsage } from "model-usage";
 import { budget, evalExtraction, evalLayout, type LayoutCase, runJobs, summary } from "@/lib/agent/eval";
 import { resolveCall } from "@/lib/agent/model";
 import { type Extraction, verifyExtraction, zoningFromGeneralPlan } from "@/lib/agent/zoning";
@@ -16,6 +17,7 @@ const runs = Number(args.runs ?? config.runs);
 const limit = Number(args.limit ?? config.limitUsd);
 if (!(Number.isInteger(runs) && runs > 0 && limit > 0)) throw new Error("--runs and --limit must be positive numbers.");
 
+evalUsage();
 const FIXTURES = join(import.meta.dir, "..", "fixtures");
 const json = async <T>(path: string) => JSON.parse(await readFile(join(FIXTURES, path), "utf8")) as T;
 
@@ -83,3 +85,4 @@ ${sections.join("\n\n")}
 `;
 console.log(report);
 if (!models.some((m) => m.spec === FAKE.spec)) await writeFile(join(import.meta.dir, "results.md"), report);
+await endUsage();
