@@ -55,10 +55,13 @@ function summary(batch: Batch, baseline?: Batch): string {
     return `${within}/${all.reduce((sum, { runs }) => sum + runs, 0)}, first: ${marks["place 1"] ?? 0}`;
   };
   const now = Object.entries(WAYS).map(([way, name]) => `| ${name} | ${count(batch, way as Way)} |${baseline ? ` ${count(baseline, way as Way)} |` : ""}`);
+  const placed = ({ expectations }: Batch["scenarios"][string], way: Way) => Object.keys(expectations[way]?.marks ?? {}).join(", ");
+  const later = Object.values(batch.scenarios).filter((one) => one.runs && Object.keys(WAYS).some((way) => placed(one, way as Way) !== "place 1"));
   return [
     `The right Invoice in the first ${FIRST} Passages. A question passes with the words as a model gives them.`,
     "",
     `| Words | Found |${baseline ? " Baseline |" : ""}`, `|---|---|${baseline ? "---|" : ""}`, ...now,
+    ...(later.length ? ["", "| Not in the first place | As a model gives them | Words of the message |", "|---|---|---|", ...later.map((one) => `| ${one.title} | ${placed(one, "model")} | ${placed(one, "message")} |`)] : []),
   ].join("\n");
 }
 
