@@ -10,3 +10,5 @@ export async function ask<Body>(path: string, init?: RequestInit): Promise<Body>
   if (response.ok && body) return body;
   throw new Error(body?.error ?? say("Serwer faktur nie odpowiada. Spróbuj za chwilę.", "The invoice server does not answer. Try again in a moment."));
 }
+
+export const send = <Body>(path: string, body: unknown): Promise<Body> => ask<Body>(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });

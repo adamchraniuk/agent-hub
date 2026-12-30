@@ -3,9 +3,11 @@
 import { LanguageSwitch, useLanguage, useSay } from "language/react";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { type InvoiceList, type Office, SOURCES, STATES } from "../../../shared/types";
+import { type FindingList, type InvoiceList, type Office, SOURCES, STATES } from "../../../shared/types";
+import type { Open } from "./FindingCard";
+import { Findings } from "./Findings";
 import { ImportDialog } from "./ImportDialog";
-import { InvoiceView } from "./InvoiceView";
+import { InvoiceView, type Point } from "./InvoiceView";
 import { List } from "./List";
 import { RestoreButton } from "./RestoreButton";
 import { useAnswer } from "./useAnswer";
@@ -20,11 +22,16 @@ export function Workspace({ framed }: { framed: boolean }) {
   const say = useSay();
   const format = formats(useLanguage());
   const address = useSearchParams();
-  const [restored, setRestored] = useState(false);
+  const [said, setSaid] = useState("");
+  const [version, setVersion] = useState(0);
+  const [point, setPoint] = useState<Point | null>(null);
   const filter = new URLSearchParams(FILTERS.flatMap((name) => (address.get(name) ? [[name, address.get(name)!]] : [])));
-  const office = useAnswer<Office>("office");
-  const list = useAnswer<InvoiceList>(`invoices?${filter}`);
-  const imports = useImports(() => { office.again(); list.again(); });
+  const part = (...names: Filter[]) => new URLSearchParams([...filter].filter(([name]) => names.includes(name as Filter)));
+  const office = useAnswer<Office>("office", version);
+  const list = useAnswer<InvoiceList>(`invoices?${filter}`, version);
+  const findings = useAnswer<FindingList>(`findings?${part("company", "month")}`, version);
+  const refresh = () => setVersion((n) => n + 1);
+  const imports = useImports(refresh);
   const opened = address.get("invoice");
   const companies = office.body?.companies ?? [];
 
@@ -33,6 +40,12 @@ export function Workspace({ framed }: { framed: boolean }) {
     for (const [name, value] of Object.entries(changes)) value ? next.set(name, value) : next.delete(name);
     window.history[how](null, "", next.size ? `?${next}` : location.pathname);
   };
+  const open: Open = (invoice, kind) => {
+    setSaid("");
+    setPoint(kind ? { kind } : null);
+    if (invoice !== opened) go({ invoice }, "pushState");
+  };
+  const changed = (text = "") => { setSaid(text); refresh(); };
   const clear = () => go({ company: "", month: "", state: "", source: "", invoice: "" }, "replaceState");
 
   const last = useRef(opened);
@@ -47,7 +60,7 @@ export function Workspace({ framed }: { framed: boolean }) {
     state: { label: say("Stan", "State"), all: say("Każdy", "Any"), options: STATES.map((state) => [state, stateName(say)[state]]) },
     source: { label: say("Źródło", "Source"), all: say("Każde", "Any"), options: SOURCES.map((source) => [source, sourceName(say)[source]]) },
   };
-  const problem = office.error ?? list.error;
+  const problem = office.error ?? list.error ?? findings.error;
 
   return (
     <div className={opened ? "workspace open" : "workspace"}>
@@ -55,8 +68,8 @@ export function Workspace({ framed }: { framed: boolean }) {
         <h1>{say("Asystent faktur", "Invoice assistant")}</h1>
         <span className="demo">{say("Dane są zmyślone", "All data is made up")}</span>
         <div className="tools">
-          <ImportDialog {...imports} companies={companies} onOpen={(invoice) => go({ invoice }, "pushState")} />
-          <RestoreButton onRestored={() => { clear(); office.again(); list.again(); imports.again(); setRestored(true); }} />
+          <ImportDialog {...imports} companies={companies} onOpen={open} />
+          <RestoreButton onRestored={() => { clear(); imports.again(); changed(say("Dane przykładowe są znowu takie jak na początku.", "The demo data is again as it was at the start.")); }} />
         </div>
         {!framed && <LanguageSwitch className="seg" />}
       </header>
@@ -64,7 +77,7 @@ export function Workspace({ framed }: { framed: boolean }) {
         {FILTERS.map((name) => (
           <label key={name}>
             {choices[name].label}
-            <select value={filter.get(name) ?? ""} onChange={({ target }) => { setRestored(false); go({ [name]: target.value, invoice: "" }, "replaceState"); }}>
+            <select value={filter.get(name) ?? ""} onChange={({ target }) => { setSaid(""); go({ [name]: target.value, invoice: "" }, "replaceState"); }}>
               <option value="">{choices[name].all}</option>
               {choices[name].options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
             </select>
@@ -72,13 +85,17 @@ export function Workspace({ framed }: { framed: boolean }) {
         ))}
         {filter.size > 0 && <button type="button" onClick={clear}>{say("Wyczyść filtry", "Clear filters")}</button>}
       </form>
-      <p role="status" className="status">{restored && say("Dane przykładowe są znowu takie jak na początku.", "The demo data is again as it was at the start.")}</p>
+      <p role="status" className="status">{said}</p>
       {problem && (
-        <p role="alert" className="problem">{problem} <button type="button" onClick={() => { office.again(); list.again(); }}>{say("Spróbuj ponownie", "Try again")}</button></p>
+        <p role="alert" className="problem">{problem} <button type="button" onClick={refresh}>{say("Spróbuj ponownie", "Try again")}</button></p>
       )}
       <main className="columns">
-        {list.body ? <List {...list.body} companies={companies} waiting={list.waiting} opened={opened} onOpen={(invoice) => go({ invoice }, "pushState")} /> : !problem && <p className="quiet pane">{say("Wczytuję faktury…", "Loading the invoices…")}</p>}
-        {opened && <InvoiceView key={opened} id={opened} companies={companies} onClose={() => go({ invoice: "" }, "pushState")} />}
+        {list.body ? (
+          <List {...list.body} companies={companies} waiting={list.waiting} opened={opened} csv={`/api/invoices/csv?${part("company", "month", "source")}`} onOpen={open} onDecided={changed}>
+            {findings.body && <Findings {...findings.body} companies={companies} onOpen={open} onChanged={changed} />}
+          </List>
+        ) : !problem && <p className="quiet pane">{say("Wczytuję faktury…", "Loading the invoices…")}</p>}
+        {opened && <InvoiceView key={opened} id={opened} companies={companies} version={version} point={point} onOpen={open} onChanged={changed} onClose={() => go({ invoice: "" }, "pushState")} />}
       </main>
     </div>
   );

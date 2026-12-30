@@ -11,7 +11,7 @@ test.beforeEach(({ page }) => {
 });
 test.afterEach(() => expect(errors).toEqual([]));
 
-const rows = (where: Pick<Page, "getByRole">) => where.getByRole("region", { name: "Lista faktur" }).getByRole("listitem");
+const rows = (where: Pick<Page, "getByRole">) => where.getByRole("list", { name: "Faktury", exact: true }).getByRole("listitem");
 const shoot = (page: Page, name: string) => page.screenshot({ path: `test-results/${name}.png` });
 const overflows = (where: Locator) => where.evaluate((root) => root.ownerDocument.documentElement.scrollWidth > root.ownerDocument.documentElement.clientWidth);
 
@@ -138,34 +138,34 @@ test.describe(() => {
     await expect(dialog.getByText("Aplikacja nie łączy się z prawdziwym KSeF.")).toBeVisible();
     await shoot(page, "import-empty");
     await dialog.getByRole("button", { name: "Pobierz z symulacji KSeF" }).click();
-    await expect(dialog.getByRole("status")).toHaveText("Nowe faktury z KSeF (symulacja): 6.");
-    await expect(history(page).getByText("Dodana", { exact: true })).toHaveCount(6);
-    await expect(rows(page)).toHaveCount(before + 7);
+    await expect(dialog.getByRole("status")).toHaveText("Nowe faktury z KSeF (symulacja): 8.");
+    await expect(history(page).getByText("Dodana", { exact: true })).toHaveCount(8);
+    await expect(rows(page)).toHaveCount(before + 9);
 
     const xml = readFileSync(SAMPLE, "utf8");
     const file = (name: string, content: string) => ({ name, mimeType: "text/xml", buffer: Buffer.from(content) });
     await dialog.getByTestId("files").setInputFiles([
       file("opakowania.xml", xml),
-      file("waluta.xml", xml.replace("PLN", "EUR")),
+      file("stawka.xml", xml.replace("<P_12>8<", "<P_12>99<")),
       file("zdjecie.xml", "PK"),
       file("ogromny.xml", " ".repeat(1_000_001)),
     ]);
     await expect(dialog.getByRole("alert").getByRole("listitem")).toHaveCount(2);
     await expect(dialog.getByRole("alert")).toContainText("zdjecie.xml: To nie jest plik XML.");
     await expect(dialog.getByRole("alert")).toContainText("ogromny.xml: Plik jest za duży. Limit to 1 MB.");
-    const failed = history(page).filter({ hasText: "waluta.xml" });
+    const failed = history(page).filter({ hasText: "stawka.xml" });
     await expect(failed).toContainText("Nie udało się");
-    await expect(failed).toContainText("Asystent nie obsługuje takiej faktury: waluta EUR.");
-    await expect(rows(page)).toHaveCount(before + 8);
+    await expect(failed).toContainText("Nieprawidłowa wartość pola P_12.");
+    await expect(rows(page)).toHaveCount(before + 10);
     await shoot(page, "import");
     await failed.getByRole("button", { name: "Spróbuj ponownie" }).click();
-    await expect(failed).toContainText("waluta EUR");
+    await expect(failed).toContainText("P_12");
     await failed.getByRole("button", { name: "Usuń" }).click();
     await expect(failed).toHaveCount(0);
 
     await dialog.getByRole("button", { name: "Pobierz z symulacji KSeF" }).click();
     await expect(dialog.getByRole("status")).toHaveText("W KSeF (symulacja) nie ma nic nowego.");
-    await expect(rows(page)).toHaveCount(before + 8);
+    await expect(rows(page)).toHaveCount(before + 10);
 
     await history(page).getByRole("button", { name: "OR/2026/12/308" }).click();
     await expect(dialog).toBeHidden();
@@ -187,7 +187,7 @@ test.describe(() => {
     await expect(rows(screen).first()).toBeVisible();
     await screen.getByRole("button", { name: "Importuj" }).click();
     await importing(screen).getByRole("button", { name: "Pobierz z symulacji KSeF" }).click();
-    await expect(history(screen).getByText("Dodana", { exact: true })).toHaveCount(6);
+    await expect(history(screen).getByText("Dodana", { exact: true })).toHaveCount(8);
     await importing(screen).getByTestId("files").setInputFiles({ name: "bardzo-dluga-nazwa-pliku-bez-zadnych-odstepow-2026-12-30.xml", mimeType: "text/xml", buffer: Buffer.from("<a/>") });
     await expect(history(screen).first()).toContainText("To nie jest e-faktura w strukturze FA(3).");
     expect(await overflows(screen.locator("body"))).toBe(false);
@@ -218,10 +218,13 @@ test.describe(() => {
       return texts.filter((text) => /[ąćęłńóśźż]|\b(?:nie|jest|oraz|faktur\w*|dane|brak)\b/i.test(text.replace("Język / Language", "")));
     });
     await page.goto("/");
-    await page.getByRole("region", { name: "List of invoices" }).getByRole("listitem").first().getByRole("button").click();
+    await page.getByRole("list", { name: "Invoices", exact: true }).getByRole("listitem").first().getByRole("button").click();
     await expect(page.getByTestId("total")).toContainText("PLN");
     expect(await leftover()).toEqual([]);
     await shoot(page, "english");
+    await page.getByRole("listitem", { name: "Sums disagree" }).getByRole("button", { name: "Show in the invoice" }).click();
+    await expect(page.getByTestId("total")).toContainText("should be PLN");
+    expect(await leftover()).toEqual([]);
     await page.getByRole("button", { name: "Import", exact: true }).click();
     await page.getByTestId("files").setInputFiles({ name: "a.xml", mimeType: "text/xml", buffer: Buffer.from("<a/>") });
     await expect(page.getByRole("dialog").getByText("This is not an e-invoice in the FA(3) structure.")).toBeVisible();
