@@ -255,6 +255,27 @@ test("a report in the chat leaves out an Invoice with an amount that was not rea
   expect(report).toMatchObject({ waiting: 1, undated: 0, totals: [{}, { gross: 835797, invoices: 5 }] });
 });
 
+test("the list, the agent and the report give the same sums and the same number of waiting Invoices, with one unread amount and one unread date", async () => {
+  const olga = person("olga");
+  await unreadBy(olga, { gross: null });
+  reading = { ...answerOf(bill), number: "SK/10/2026/8", issuedOn: null };
+  await olga.add("skrzynki.pdf", await pdfOf({ ...bill, number: "SK/10/2026/8" }));
+  await olga.settled();
+  const company = (await olga.office()).companies[1]!.id;
+
+  const list = await olga.list({ company, month: "2026-10" });
+  expect(list).toMatchObject({ sums: { sales: { net: 1583600, vat: 79180, gross: 1662780 }, cost: { net: 730577, vat: 105220, gross: 835797 } }, waiting: 2, undated: 1 });
+  expect((await olga.ask<Made<MonthReport>>(`reports?company=${company}&month=2026-10`)).content).toMatchObject({ totals: [list.sums.sales, list.sums.cost], waiting: 2, undated: 1 });
+  writes = ({ facts }) => facts;
+  for (const wants of ["sums", "report"]) {
+    understands = { ...october, wants, by: null, direction: null };
+    const text = plain((await olga.chat("Ile w październiku?")).text);
+    expect(text).toContain("Sprzedaż: **16 627,80 zł** brutto, 15 836,00 zł netto, VAT 791,80 zł. Liczba faktur: 2.");
+    expect(text).toContain("Koszty: **8357,97 zł** brutto, 7305,77 zł netto, VAT 1052,20 zł. Liczba faktur: 5.");
+    expect(text).toContain("nie ma ich w tej odpowiedzi: 2.");
+  }
+});
+
 test("an Invoice without a read date waits in the answer about any month, and the day of import is not its date", async () => {
   const nina = person("nina");
   await unreadBy(nina, { issuedOn: null });

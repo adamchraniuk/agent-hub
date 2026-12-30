@@ -25,7 +25,7 @@ export function MonthReportCard({ data, chat }: Props) {
       <dl className="totals">{totals.map(({ direction, net, vat, gross, invoices: count }) => (
         <div key={direction}><dt>{sideName(direction)}</dt><dd><strong>{money(gross)}</strong><small>{say("netto", "net")} {money(net)}</small><small>VAT {money(vat)}</small><small>{say("liczba faktur", "invoices")}: {count}</small></dd></div>
       ))}</dl>
-      {waiting > 0 && <p className="note">{say("Czekają na uzupełnienie przez człowieka i nie ma ich w sumach", "Waiting for a person to fill in their values, and not in the sums")}: {waiting}.{undated > 0 && ` ${say("W tym bez odczytanej daty, więc mogą być z innego miesiąca", "Of these without a read date, so they may be of another month")}: ${undated}.`}</p>}
+      {waiting > 0 && <p className="note">{say("Czekają na uzupełnienie przez człowieka i nie ma ich w sumach", "Waiting for a person to fill in their values, and not in the sums")}: {waiting}.{undated > 0 && ` ${say("W tym bez odczytanej daty", "Of these without a read date")}: ${undated}. ${say("Mogą być z tego miesiąca albo z innego.", "They may be of this month or of another.")}`}</p>}
       <section aria-label={say("Do wyjaśnienia", "To look into")}>
         <h3>{findings.length ? `${say("Do wyjaśnienia", "To look into")}: ${findings.length}` : say("Nic nie wymaga wyjaśnienia", "Nothing to look into")}</h3>
         {findings.length > 0 && <ul className="lines">{findings.map(({ said, invoice }, at) => {

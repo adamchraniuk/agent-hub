@@ -99,3 +99,30 @@ test("a month report made in the chat and in the real panel is one artifact, and
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: "test-results/real-report-phone.png" });
 });
+
+test("the report in the chat says how many Invoices wait for a person, also those without a read date", async ({ page }) => {
+  await page.goto("/");
+  await send(page, "Przygotuj raport Studia Trzmiel za zeszły miesiąc");
+  const screen = page.frameLocator("iframe");
+  await screen.getByRole("button", { name: "Importuj" }).click();
+  await screen.getByTestId("files").setInputFiles(["samples/cost-bakery.jpg", "e2e/undated.pdf"].map((name) => new URL(`../../invoice-assistant/${name}`, import.meta.url).pathname));
+  await expect(screen.getByRole("list", { name: "Historia importów" }).getByText("Dodana", { exact: true })).toHaveCount(2);
+  await page.getByRole("button", { name: "Nowa rozmowa" }).click();
+  await send(page, "Przygotuj raport Kwarcowej Piekarni za zeszły miesiąc");
+  const note = page.getByText(/^Czekają na uzupełnienie przez człowieka i nie ma ich w sumach/);
+  await expect(note).toContainText("W tym bez odczytanej daty: 1. Mogą być z tego miesiąca albo z innego.");
+  const link = page.getByRole("link", { name: /raport za/ });
+  await expect(link).toBeVisible();
+  const look = async (name: string) => {
+    for (const [suffix, width, height] of [["-phone", 390, 800], ["", 1440, 900]] as const) {
+      await page.setViewportSize({ width, height });
+      await note.scrollIntoViewIfNeeded();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await page.screenshot({ path: `test-results/${name}${suffix}.png` });
+    }
+  };
+  await look("real-waiting-chat");
+  await link.click();
+  await expect(page.getByRole("region", { name: /^Wersja/ }).getByText(/^Czekają na uzupełnienie/)).toBeVisible();
+  await look("real-waiting-artifact");
+});

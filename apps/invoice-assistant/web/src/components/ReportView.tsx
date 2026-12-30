@@ -49,7 +49,7 @@ export function ReportView({ path, version, quiet, onOpen, onKeep, onClose }: Pr
               </div>
             ))}
           </div>
-          <WaitingNote waiting={report.waiting} undated={report.undated} />
+          <WaitingNote beside="report" waiting={report.waiting} undated={report.undated} />
 
           <section className={report.findings.length ? "attention" : "attention none"} aria-label={say("Do wyjaśnienia", "To look into")}>
             <h3>{report.findings.length ? <>{say("Do wyjaśnienia", "To look into")} <span className="count">{report.findings.length}</span></> : say("Nic nie wymaga wyjaśnienia", "Nothing to look into")}</h3>
