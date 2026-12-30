@@ -32,6 +32,11 @@ export class Sheet {
     this.days.add(iso);
     return this.format.day(iso);
   }
+  /** As in a letter. */
+  longDay(iso: string): string {
+    this.days.add(iso);
+    return this.format.longDay(iso);
+  }
   month(iso: string): string {
     this.months.add(iso);
     return this.format.month(iso);

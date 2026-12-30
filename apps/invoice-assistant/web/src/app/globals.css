@@ -173,7 +173,7 @@ tfoot { font-weight: 700; } tfoot :is(th, td) { border-bottom: 0; }
 button.link { padding: 0; border: 0; background: none; color: var(--accent); font-weight: 600; text-align: left; text-decoration: underline; overflow-wrap: anywhere; }
 .filters [aria-pressed=true] { background: var(--soft); border-color: var(--accent); color: var(--accent); }
 .report { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 1rem; }
-.report > * { width: 100%; max-width: 64rem; margin: 0 auto; }
+.report > :not(dialog) { width: 100%; max-width: 64rem; margin: 0 auto; }
 .report h3 { margin: 0; font-size: 1rem; }
 .report .sum h3 { font-size: .82rem; font-weight: 600; color: var(--own); }
 .report section.attention.none h3 { font-size: .92rem; color: var(--accent); }
@@ -193,6 +193,24 @@ button.link { padding: 0; border: 0; background: none; color: var(--accent); fon
 .report .all th:nth-child(2) { text-align: left; }
 .report .uncounted td { color: var(--muted); }
 .report .uncounted .amount { text-decoration: line-through; }
+
+.message-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem .9rem; }
+.simulated { padding: .6rem .8rem; border: 1px dashed var(--cost); border-radius: 10px; background: color-mix(in srgb, var(--cost) 9%, var(--surface)); font-size: .88rem; }
+.simulated.sent { border: 1px solid transparent; background: var(--good); }
+.letter { display: grid; grid-template-columns: minmax(0, 1fr); gap: .8rem; padding: .9rem 1rem 1rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.letter .to { overflow-wrap: anywhere; }
+.letter .to small { margin-right: .4rem; }
+.letter label { display: grid; gap: .2rem; font-size: .82rem; color: var(--muted); }
+.letter :is(input, textarea) { width: 100%; min-width: 0; font: inherit; font-size: 1rem; line-height: 1.5; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: .5rem .7rem; }
+.letter textarea { resize: vertical; field-sizing: content; min-height: 12rem; }
+.letter .problem { margin: 0; }
+.letter .buttons { flex-wrap: wrap; align-items: center; }
+.letter .text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.messages { margin-bottom: 1rem; }
+.messages h2 { font-size: .92rem; }
+.messages ul { list-style: none; margin-top: .3rem; }
+.messages li { display: flex; align-items: center; justify-content: space-between; gap: .9rem; padding: .45rem 0; border-top: 1px solid var(--line); }
+.messages small { display: block; }
 
 dialog { max-width: min(28rem, calc(100vw - 2rem)); padding: 1.25rem; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); }
 dialog::backdrop { background: rgb(0 0 0 / .45); }
@@ -225,7 +243,7 @@ dialog.import { width: 46rem; max-width: calc(100vw - 2rem); max-height: calc(10
 }
 @container (max-width: 56rem) {
   .open .columns { grid-template-columns: minmax(0, 1fr); }
-  .open :is(.filters, .list) { display: none; }
+  .open :is(.filters, .list), .workspace:has(.message) .filters { display: none; }
   .view { border-left: 0; }
 }
 @container (max-width: 36rem) {

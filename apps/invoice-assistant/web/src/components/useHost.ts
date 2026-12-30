@@ -23,8 +23,8 @@ export function useHost(host: string | null, asks: Asks): ((made: Pick<Made, "ki
       version = textOf(data.version);
       if (typeof data.showing?.key !== "string" || data.showing.key === shown) return;
       shown = data.showing.key;
-      const { company, month, state, invoice } = data.showing.view ?? {};
-      latest.current.onView({ company: textOf(company), month: textOf(month), state: textOf(state) as View["state"], invoice: textOf(invoice) });
+      const { company, month, state, invoice, message } = data.showing.view ?? {};
+      latest.current.onView({ company: textOf(company), month: textOf(month), state: textOf(state) as View["state"], invoice: textOf(invoice), message: textOf(message) });
     };
     window.addEventListener("message", listen);
     parent.postMessage({ type: "ready" }, host);

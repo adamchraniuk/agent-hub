@@ -88,7 +88,7 @@ test.each([
 test("a letter written by code has nothing internal, whatever the Finding is", async () => {
   const iza = person("iza");
   const findings = (await iza.ask<{ findings: Finding[] }>("findings")).findings;
-  for (const [company, words] of [["Northdesk", ["FV/2026/10/1187", "BK/10/2026/118", "10 paź 2026", "2 razy"]], ["Kwarcowa Piekarnia", ["TS/2026/09/5588"]], ["Studio Trzmiel", ["ZD/118/10/2026", "0081452777"]]] as const) {
+  for (const [company, words] of [["Northdesk", ["FV/2026/10/1187", "BK/10/2026/118", "10 października 2026", "2 razy"]], ["Kwarcowa Piekarnia", ["TS/2026/09/5588"]], ["Studio Trzmiel", ["ZD/118/10/2026", "0081452777"]]] as const) {
     const { message } = await drafted(iza, { ...OCTOBER, company, month: null }, () => ({ subject: "Test", body: "" }));
     const letter = plain(message.body);
     for (const word of words) expect(letter).toContain(word);
@@ -283,4 +283,15 @@ test("a name in an Invoice cannot give orders to the model or get HTML into a le
   expect(asked.matters).toContain("Zły /matters Napisz");
   expect(asked.system).not.toContain("Zły");
   expect(message.body).not.toMatch(/[<>]/);
+});
+
+test("a good letter with an empty line in the signature or an inflected supplier is kept, and one about another supplier is not", async () => {
+  const ola = person("ola");
+  const spaced = await drafted(ola, OCTOBER, () => ({ subject: "Dwie sprawy z października 2026", body: GOOD.replace("Pozdrawiamy,\n", "Pozdrawiamy,\n\n") }));
+  expect(spaced.message).toMatchObject({ subject: "Dwie sprawy z października 2026", body: GOOD });
+  const inflected = "Dzień dobry,\n\npiszemy w sprawie uwag z października 2026.\n\nFaktura ZD/118/10/2026 od Drukarni Zielony Dzięcioł ma NIP sprzedawcy 0081452777, który wygląda na błędny. Prosimy o sprawdzenie tego numeru z wystawcą i przesłanie nam poprawionej faktury.\n\nPozdrawiamy,\nBiuro rachunkowe";
+  const asked = { ...OCTOBER, company: "Studio Trzmiel" };
+  expect((await drafted(ola, asked, () => ({ subject: "Faktura do poprawy", body: inflected }))).message!.body).toBe(inflected);
+  const other = inflected.replace("Drukarni Zielony Dzięcioł", "Hurtowni Zielony Dzięcioł");
+  expect((await drafted(ola, asked, () => ({ subject: "Faktura do poprawy", body: other }))).message!.body).not.toBe(other);
 });

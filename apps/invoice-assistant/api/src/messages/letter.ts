@@ -48,9 +48,9 @@ function matterLine(sheet: Sheet, one: Finding, invoices: InvoiceSummary[]): str
     case "tax_id":
       return `${invoice}: ${one.side === "seller" ? say("NIP sprzedawcy", "the seller's tax number") : say("NIP nabywcy", "the buyer's tax number")} ${sheet.name(one.taxId)} ${say("wygląda na błędny. Prosimy o sprawdzenie go z wystawcą i przesłanie poprawionej faktury", "looks wrong. Please check it with the issuer and send us a corrected invoice")}.`;
     case "missing":
-      return `${from}: ${say("nie mamy faktury za", "we do not have the invoice for")} ${sheet.month(one.month)}, ${say("a przychodziła co miesiąc", "and it came every month")}. ${isUnread(about, "number") || !about.number ? "" : `${say("Ostatnia, którą mamy, to", "The last one we have is")} ${sheet.name(about.number)} ${say("z dnia", "of")} ${sheet.day(about.issuedOn)}. `}${say("Prosimy o jej przesłanie albo informację, że w tym miesiącu jej nie było", "Please send it, or let us know that there was none in this month")}.`;
+      return `${from}: ${say("nie mamy faktury za", "we do not have the invoice for")} ${sheet.month(one.month)}, ${say("a przychodziła co miesiąc", "and it came every month")}. ${isUnread(about, "number") || !about.number ? "" : `${say("Ostatnia, którą mamy, to", "The last one we have is")} ${sheet.name(about.number)} ${say("z dnia", "of")} ${sheet.longDay(about.issuedOn)}. `}${say("Prosimy o jej przesłanie albo informację, że w tym miesiącu jej nie było", "Please send it, or let us know that there was none in this month")}.`;
     case "unpaid":
-      return `${invoice}${amount}: ${say("termin płatności minął", "it was due on")} ${sheet.day(one.dueOn)}${say(", a nie mamy informacji o zapłacie. Prosimy o wiadomość, czy została zapłacona", ", and we have no information about the payment. Please let us know whether it has been paid")}.`;
+      return `${invoice}${amount}: ${say("termin płatności minął", "it was due on")} ${sheet.longDay(one.dueOn)}${say(", a nie mamy informacji o zapłacie. Prosimy o wiadomość, czy została zapłacona", ", and we have no information about the payment. Please let us know whether it has been paid")}.`;
   }
 }
 
@@ -70,7 +70,7 @@ const system = (language: Language) => `You write a letter from an accounting of
 
 - Write in ${language === "pl" ? "natural, polite Polish, to the company as \"Państwo\"" : "natural, polite English"}. Short sentences, no officialese, no exclamation marks. The reader is an owner of a small business, not an accountant.
 - subject: up to ten words that say what it is about, without the name of the office.
-- body: plain text. The first line is exactly "${greeting()}". Then an empty line, one sentence that says why you write, and the matters: one in a sentence or two, more of them as a list with "- ", one line for each. The last two lines are exactly "${signature().replace("\n", "\" and \"")}", after an empty line.
+- body: plain text. The first line is exactly "${greeting()}". Then an empty line, one sentence that says why you write and begins with a small letter in Polish, and the matters: one in a sentence or two, more of them as a list with "- ", one line for each. The last two lines are exactly "${signature().replace("\n", "\" and \"")}", after an empty line.
 - Every matter in <matters> has to be there, unless <message> asks to leave the letter short: then say each one shorter, but leave none out. In each say whose invoice it is, its number when it is given, what is wrong and what the company is asked for.
 - Copy names of suppliers and buyers, numbers of invoices, tax numbers, amounts and dates exactly as they stand in <matters>, without inflecting the names. Never count, round or add a number, a date or a deadline.
 - Say only what is in <matters>. Do not say that anything was approved, rejected, paid, corrected, sent or attached. Do not write about penalties, interest, tax or law, and give no advice. Do not name a person, a phone, an address or a link, and leave no place to fill in.
@@ -85,6 +85,14 @@ export const writeLetter = (call: ModelCall, message: string, matters: string, l
 
 const flat = (text: string) => text.replace(/\s+/g, " ").toLowerCase();
 
+/** The words of the model with the spaces of its greeting and signature set right. */
+export function tidy({ subject, body }: Letter): Letter {
+  const [first, last] = [greeting(), signature()].map((text) => text.split("\n").join("\\s+"));
+  return { subject: subject.trim(), body: body.trim().replace(new RegExp(`^${first}\\s+`), `${greeting()}\n\n`).replace(new RegExp(`\\s+${last}$`), `\n\n${signature()}`) };
+}
+
+const inflected = (name: string) => new RegExp(`(?<!\\p{L})${name.split(" ").map((word) => (/^\p{L}{5,}$/u.test(word) ? `${word.slice(0, -2)}\\p{L}{0,4}` : word.replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&"))).join(" ")}(?!\\p{L})`, "u");
+
 /** Why a letter of the model must not be used, or null. Every Finding has to be in it, by its supplier or buyer and its number. Called in the language of the letter. */
 export function refusalOf({ subject, body }: Letter, sheet: Sheet, { findings, invoices }: Matters): string | null {
   if (!subject || /[\r\n]/.test(subject)) return "subject";
@@ -92,8 +100,9 @@ export function refusalOf({ subject, body }: Letter, sheet: Sheet, { findings, i
   const said = flat(body);
   for (const one of findings) {
     const about = aboutOf(invoices, one);
-    const left = [about.partner, ...(one.kind === "missing" ? [] : [about.number])].map((name) => sheet.name(name)).find((name) => !said.includes(flat(name)));
-    if (left) return left;
+    const partner = sheet.name(about.partner);
+    if (!said.includes(flat(partner)) && !inflected(flat(partner)).test(said)) return partner;
+    if (one.kind !== "missing" && !said.includes(flat(sheet.name(about.number)))) return about.number;
   }
   return strangeLetter(`${subject}.\n${body}`, sheet);
 }

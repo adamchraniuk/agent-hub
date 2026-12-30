@@ -23,7 +23,7 @@ interface Props {
   /** Opened without a click here, so the focus stays where it is. */
   quiet: boolean;
   /** What stands under it on a narrow screen. */
-  from: "list" | "report";
+  from: "list" | "report" | "message";
   onOpen: Open;
   onClose: () => void;
   onChanged: (said?: string) => void;
@@ -70,7 +70,7 @@ export function InvoiceView({ id, companies, version, point, quiet, from, onOpen
 
   return (
     <section ref={view} className={["pane view", invoice?.pages ? "paged" : "", editing ? "editing" : ""].join(" ").trim()} aria-label={say("Faktura", "Invoice")}>
-      <button type="button" className="close" onClick={onClose}>{from === "report" ? say("Wróć do raportu", "Back to the report") : say("Wróć do listy", "Back to the list")}</button>
+      <button type="button" className="close" onClick={onClose}>{from === "report" ? say("Wróć do raportu", "Back to the report") : from === "message" ? say("Wróć do wiadomości", "Back to the message") : say("Wróć do listy", "Back to the list")}</button>
       {error && <p role="alert" className="problem">{error} <button type="button" onClick={again}>{say("Spróbuj ponownie", "Try again")}</button></p>}
       {!invoice && !error && <p className="quiet">{say("Wczytuję fakturę…", "Loading the invoice…")}</p>}
       {invoice && (

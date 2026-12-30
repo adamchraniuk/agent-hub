@@ -8,7 +8,7 @@ The one Postgres of the whole system. Each app has a schema of its own in it, an
 | `hub` | apps/hub | conversations, messages, tasks with their history and marks, artifacts with their versions, skills |
 | `parcel` | apps/parcel-analysis | the plot projects of each person |
 | `northdesk` | apps/northdesk-sales-assistant | customer accounts, orders, recounts, quality, scenarios |
-| `invoices` | apps/invoice-assistant | the Office of each person: its Companies, Invoices, and imports with the original files |
+| `invoices` | apps/invoice-assistant | the Office of each person: its Companies, Invoices, messages to the Companies, and imports with the original files |
 
 pc-builder and writing-assistant keep nothing. Tasks that wait are in Redis; a finished one stays in `hub.runs`.
 

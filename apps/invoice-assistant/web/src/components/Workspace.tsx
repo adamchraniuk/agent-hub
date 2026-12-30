@@ -3,13 +3,15 @@
 import { LanguageSwitch, useLanguage, useSay } from "language/react";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { type FindingList, type InvoiceList, type Office, SOURCES, STATES, type View } from "../../../shared/types";
+import { type FindingList, type InvoiceList, type MessageList, type Office, SOURCES, STATES, type View } from "../../../shared/types";
 import { Ask } from "./Ask";
 import type { Open } from "./FindingCard";
 import { Findings } from "./Findings";
 import { ImportDialog } from "./ImportDialog";
 import { InvoiceView, type Point } from "./InvoiceView";
 import { List } from "./List";
+import { Messages } from "./Messages";
+import { MessageView } from "./MessageView";
 import { ReportView } from "./ReportView";
 import { RestoreButton } from "./RestoreButton";
 import { useAnswer } from "./useAnswer";
@@ -35,15 +37,17 @@ export function Workspace({ host }: { host: string | null }) {
   const office = useAnswer<Office>("office", version);
   const list = useAnswer<InvoiceList>(`invoices?${filter}`, version);
   const findings = useAnswer<FindingList>(`findings?${part("company", "month")}`, version);
+  const messages = useAnswer<MessageList>(`messages?${part("company", "month")}`, version);
   const refresh = () => setVersion((n) => n + 1);
   const imports = useImports(refresh);
   const opened = address.get("invoice");
+  const written = address.get("message");
   const companies = office.body?.companies ?? [];
 
   const [company, month] = [filter.get("company"), filter.get("month")];
   const reported = address.get("report") === "1" && company && month ? `reports?${part("company", "month")}` : null;
 
-  const go = (changes: Partial<Record<Filter | "invoice" | "report", string>>, how: "pushState" | "replaceState") => {
+  const go = (changes: Partial<Record<Filter | "invoice" | "report" | "message", string>>, how: "pushState" | "replaceState") => {
     const next = new URLSearchParams(location.search);
     for (const [name, value] of Object.entries(changes)) value ? next.set(name, value) : next.delete(name);
     window.history[how](null, "", next.size ? `?${next}` : location.pathname);
@@ -59,14 +63,14 @@ export function Workspace({ host }: { host: string | null }) {
     setSaid("");
     setAsked(true);
     setPoint(null);
-    go({ company: "", month: "", state: "", source: "", invoice: "", ...view, report: report ? "1" : "" }, how);
+    go({ company: "", month: "", state: "", source: "", invoice: "", message: "", ...view, report: report ? "1" : "" }, how);
   };
   const keep = useHost(host, { onAnswer: refresh, onView: (view) => show(view, "replaceState") });
-  const clear = () => go({ company: "", month: "", state: "", source: "", invoice: "", report: "" }, "replaceState");
+  const clear = () => go({ company: "", month: "", state: "", source: "", invoice: "", report: "", message: "" }, "replaceState");
 
   // A report of a guest that went to an account with an Office of its own names a Company that is not there.
   const gone = !!office.body && !!company && !companies.some(({ id }) => id === company);
-  useEffect(() => { if (gone) go({ company: "", invoice: "", report: "" }, "replaceState"); }, [gone]);
+  useEffect(() => { if (gone) go({ company: "", invoice: "", report: "", message: "" }, "replaceState"); }, [gone]);
 
   const last = useRef(opened);
   useEffect(() => {
@@ -97,13 +101,13 @@ export function Workspace({ host }: { host: string | null }) {
         {FILTERS.map((name) => (
           <label key={name}>
             {choices[name].label}
-            <select value={filter.get(name) ?? ""} onChange={({ target }) => { setSaid(""); go({ [name]: target.value, invoice: "", ...((name === "state" || name === "source") && { report: "" }) }, "replaceState"); }}>
+            <select value={filter.get(name) ?? ""} onChange={({ target }) => { setSaid(""); go({ [name]: target.value, invoice: "", message: "", ...((name === "state" || name === "source") && { report: "" }) }, "replaceState"); }}>
               <option value="">{choices[name].all}</option>
               {choices[name].options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
             </select>
           </label>
         ))}
-        <button type="button" aria-pressed={!!reported} disabled={!company || !month} title={company && month ? undefined : say("Wybierz firmę i miesiąc", "Choose a company and a month")} onClick={() => { setSaid(""); go({ report: reported ? "" : "1", invoice: "" }, "pushState"); }}>{say("Raport miesiąca", "Month report")}</button>
+        <button type="button" aria-pressed={!!reported && !written} disabled={!company || !month} title={company && month ? undefined : say("Wybierz firmę i miesiąc", "Choose a company and a month")} onClick={() => { setSaid(""); go({ report: reported && !written ? "" : "1", invoice: "", message: "" }, "pushState"); }}>{say("Raport miesiąca", "Month report")}</button>
         {filter.size > 0 && <button type="button" onClick={clear}>{say("Wyczyść filtry", "Clear filters")}</button>}
       </form>
       <p role="status" className="status">{said}</p>
@@ -111,12 +115,14 @@ export function Workspace({ host }: { host: string | null }) {
         <p role="alert" className="problem">{problem} <button type="button" onClick={refresh}>{say("Spróbuj ponownie", "Try again")}</button></p>
       )}
       <main className="columns">
-        {reported ? <ReportView path={reported} version={version} quiet={asked} onOpen={open} onKeep={keep} onClose={() => { setAsked(false); go({ report: "", invoice: "" }, "pushState"); }} /> : list.body ? (
+        {written ? <MessageView key={written} id={written} version={version} quiet={asked} onOpen={open} onChanged={changed} onKeep={keep} onClose={() => { setAsked(false); go({ message: "", invoice: "" }, "pushState"); }} />
+        : reported ? <ReportView path={reported} version={version} quiet={asked} onOpen={open} onKeep={keep} onClose={() => { setAsked(false); go({ report: "", invoice: "" }, "pushState"); }} /> : list.body ? (
           <List {...list.body} companies={companies} loading={list.waiting} opened={opened} csv={`/api/invoices/csv?${part("company", "month", "source")}`} onOpen={open} onDecided={changed}>
             {findings.body && <Findings {...findings.body} companies={companies} onOpen={open} onChanged={changed} />}
+            {messages.body && <Messages {...messages.body} companies={companies} onOpen={(message) => { setSaid(""); setAsked(false); go({ message, invoice: "" }, "pushState"); }} />}
           </List>
         ) : !problem && <p className="quiet pane">{say("Wczytuję faktury…", "Loading the invoices…")}</p>}
-        {opened && <InvoiceView key={opened} id={opened} companies={companies} version={version} point={point} onOpen={open} onChanged={changed} quiet={asked} from={reported ? "report" : "list"} onClose={() => { setAsked(false); go({ invoice: "" }, "pushState"); }} />}
+        {opened && <InvoiceView key={opened} id={opened} companies={companies} version={version} point={point} onOpen={open} onChanged={changed} quiet={asked} from={written ? "message" : reported ? "report" : "list"} onClose={() => { setAsked(false); go({ invoice: "" }, "pushState"); }} />}
       </main>
       {!host && <Ask onOpen={open} onView={(view, report) => show(view, "pushState", report)} />}
     </div>

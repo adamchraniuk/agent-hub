@@ -4,7 +4,7 @@ The Invoices of an accounting Office in one list, whichever Source they came fro
 
 **Everything is made up:** companies, people, addresses, amounts. Tax numbers start with 00, as in Northdesk. There is no connection to KSeF or to any other real service: what the screen calls KSeF is a simulation inside this app, and it says so.
 
-A person can also ask about the Invoices: in the hub's chat, with this screen beside it, or in the field at the bottom of the screen. The agent only answers and prepares the Month Report. It cannot approve, reject, correct, send or delete anything.
+A person can also ask about the Invoices: in the hub's chat, with this screen beside it, or in the field at the bottom of the screen. The agent only answers, prepares the Month Report and drafts a Company Message. A person edits the message and sends it with a click, and the sending is simulated: nothing leaves the computer. The agent cannot approve, reject, correct, send or delete anything.
 
 ![What needs attention, and an Invoice open at the place where its VAT is wrong](docs/screen.png)
 
@@ -51,13 +51,22 @@ flowchart LR
 - **Every row belongs to a person.** Data of somebody else looks like something that does not exist.
 - **Money is in whole grosze**, in the database and in the API. Only the price of one unit may have a part of a grosz, as in the price of energy. Only the screen turns it into złoty.
 - **The Month Report** is counted by code, the same for the chat and the screen. Nothing of it is kept here: the hub keeps the versions as Artifacts, and alone the screen shows only the numbers of now. Its key is the Company and the month, which stay the same after a restore of the data and after the Office moves to an account. An Invoice with a value that was not read is on its list without that value and in no sum, and the report says how many wait for a person. One without a date may be of any month, so every report of the Company has it.
-- **The address of the page** holds the filters, the open Invoice and the open report (`?company=…&month=2026-12&state=to_check&source=ksef&invoice=…&report=1`), so a link shows the same view.
+- **A Company Message** (`api/src/messages`) is kept here, in the table `messages`, because a person edits it. Its key is the id of its row, so the draft, each saved edit and the sent state are versions of one Artifact.
+  - **A second draft** for the same Company and month rewrites the first one only when nobody has edited or sent it. Otherwise it is a new message and a new Artifact, so the words of a person are never replaced.
+  - **Sending is simulated.** It only writes the time, once: a repeated or parallel request gets the same sent message. The screen says so before and after the click. The address is made up from the name of the Company, at example.com. A sent message cannot be edited.
+  - **An edit or a sending names the `revision` that the person saw.** When the message has changed since then, it is refused with 409, so nobody sends words that they have not seen.
+  - **What a person types is not compared with the facts.** It is only text, never HTML, with a limit of length.
+  - **It remembers what the Findings said then,** so an old version does not change with the Invoices. Restoring the data removes the messages of the Office, and the Artifacts stay in the hub.
+- **The address of the page** holds the filters, the open Invoice, the open message and the open report (`?company=…&month=2026-12&state=to_check&source=ksef&invoice=…&message=…&report=1`), so a link shows the same view.
 
 | Address | What it does |
 |---|---|
 | `GET /api/agent`, `POST /api/agent/chat` | the agent, in the [protocol of the hub](../hub/docs/protocol.md). Its own screen uses the same one |
-| `GET /api/agent/artifact?kind=monthReport&key=` | for the hub only: a Month Report by its key, when a person saves it in the panel |
+| `GET /api/agent/artifact?kind=&key=` | for the hub only: a `monthReport` or a `companyMessage` by its key, when a person saves it in the panel |
 | `GET /api/reports?company=&month=` | the Month Report with the numbers of now: Invoices, sums by category and by VAT rate, open Findings. 404 when the month has nothing |
+| `GET /api/messages?company=&month=`, `GET /api/messages/:id` | the Company Messages, and one with its text |
+| `POST /api/messages/:id/edit` | `{ subject, body, revision }`: the words of a person instead of the draft; 409 after the sending |
+| `POST /api/messages/:id/send` | `{ revision }`: the simulated sending, made once |
 | `GET /api/office` | the Companies, and the months that have Invoices; the first visit makes the Office |
 | `GET /api/invoices?company=&month=&state=&source=` | the list from the newest, with sums of sales and of costs; with the number of Invoices that wait for a person to fill in what was not read. Each says which kinds of Findings it has open |
 | `GET /api/invoices/:id` | one Invoice with its sides, lines and Findings |
@@ -90,7 +99,8 @@ flowchart LR
 
 - **The model never sees the data as a whole and has no tools.** It turns a message into a form with a fixed set of values (`api/src/agent/question.ts`), and every field is only a filter. Then it gets the facts that code found and puts them into words (`write.ts`).
 - **Every number is compared with the facts** (`guard.ts`): an amount has to be an amount there, a date a date, a count a count, also when it is written as a word. Percentages, rounding and sums of the model's own are refused. So are links, claims that something was done, and tax advice. A refused answer is replaced by the one from code, and the run shows that step.
-- **It reads and does nothing else.** `answers.ts` gets the data and no way to change it. A request to approve, correct, send or delete ends with a fixed answer and the Invoices in the panel, and so does a question for tax advice, without the Invoices.
+- **A letter is checked too** (`api/src/messages/letter.ts`). The model gets only the matters that code found, and must name each of them. On top of the numbers, code refuses threats, deadlines, attachments, claims that something was done, and places to fill in. A refused letter is replaced by one written by code. A Finding about a supplier or a number that was not read is not in a letter, because the Company could not tell which Invoice is meant.
+- **It reads, and writes only its own drafts.** `answers.ts` gets the data and no way to change it. A request to approve, correct, send or delete ends with a fixed answer and the Invoices in the panel, and so does a question for tax advice, without the Invoices.
 - **A value that was not read is never a fact** (`unread.ts`). The answer about the Invoice says that it was not read. An Invoice with any such value is in no sum: the list, the agent and the Month Report follow one rule (`api/src/invoices/sums.ts`), and each says how many wait for a person. An Invoice whose date was not read may be of any month, so it is among those that wait in every month.
 - **Text in an Invoice, a skill or a message is data.** A skill changes only how the answer is written.
 - **The card names the Invoices** behind the answer, and each opens in the panel. It also has `view`, from which the screen sets its filters.
@@ -110,7 +120,7 @@ Each cost Invoice has one category, on the list and in the answers: rent, energy
 | Duplicate | the same seller and number came to one Company from two Sources |
 | Sums disagree | net or VAT differs from the lines by more than one grosz for each line, or net and VAT together are not the gross amount |
 | Wrong tax number | ten digits with a wrong check digit, or another count of digits; numbers with letters and missing ones are not checked |
-| Missing invoice | a supplier sent a cost Invoice in each of three months in a row, and none in the next one |
+| Missing invoice | a supplier sent a cost Invoice in each of three months in a row, and none in the next one; only Invoices with a read date count, and nothing is said while one without a date may be the missing one |
 | Overdue | a cost Invoice is not marked as paid, and its date has passed |
 
 - **Counted when somebody asks** (`api/src/findings/find.ts`), from the Invoices as they are and from the day in Poland. Nothing has to be counted again after an import, a restore or midnight. Only the decisions of people are kept.

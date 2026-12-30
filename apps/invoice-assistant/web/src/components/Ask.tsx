@@ -40,7 +40,7 @@ export function Ask({ onOpen, onView }: { onOpen: Open; onView: (view: View, rep
     setStatus("");
     setLast({ question, ...answer });
     if (answer.problem) return setDraft(question);
-    const shown = answer.report ?? answer.card;
+    const shown = answer.message ?? answer.report ?? answer.card;
     if (!shown) return;
     card.current = shown;
     onView(shown.view, !!answer.report);

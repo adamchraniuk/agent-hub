@@ -12,7 +12,7 @@ import type { Settings } from "../core/settings.ts";
 import { type Clock, CLOCK, MODEL, SETTINGS } from "../core/tokens.ts";
 import { FindingsService } from "../findings/findings.service.ts";
 import { InvoicesService } from "../invoices/invoices.service.ts";
-import { type Letter, plainLetter, refusalOf, writeLetter } from "../messages/letter.ts";
+import { type Letter, plainLetter, refusalOf, tidy, writeLetter } from "../messages/letter.ts";
 import { MessagesService } from "../messages/messages.service.ts";
 import { OfficeService } from "../office/office.service.ts";
 import { ReportsService } from "../reports/reports.service.ts";
@@ -148,8 +148,8 @@ export class AgentService {
             started = performance.now();
             let letter: Letter = plain;
             try {
-              const { subject, body } = await asking(inLanguage(language, () => writeLetter(this.model!, text, given, language, skills, signal)));
-              const written = { subject: subject.trim(), body: body.trim() };
+              const raw = await asking(inLanguage(language, () => writeLetter(this.model!, text, given, language, skills, signal)));
+              const written = inLanguage(language, () => tidy(raw));
               step(say("Model pisze szkic", "The model writes the draft"), say("Dostał tylko sprawy, które znalazł program.", "It got only the matters that the program found."), ["chat", "writeAnswer", "model"], started);
               if (inLanguage(language, () => refusalOf(written, own, matters)) === null) {
                 letter = written;
