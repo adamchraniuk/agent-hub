@@ -1,6 +1,7 @@
 import { useSay } from "language/react";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 import type { Moment } from "@/lib/garden/growth";
+import { approximatePlants } from "@/lib/garden/looks/approximatePlants";
 import { pictureText } from "@/lib/garden/picture";
 import type { LayoutElement, ParcelCard } from "@/lib/types";
 import { api, type AppState } from "./api";
@@ -104,6 +105,7 @@ export function Walk({ card, elements, variant, moment, pictures, photo, onMomen
       setNote(say("Przeglądarka nie pozwala kopiować. Zaznacz opis poniżej.", "The browser does not allow copying. Select the text below."));
     }
   };
+  const approximate = approximatePlants(elements);
   return (
     <dialog ref={box} className="walk" aria-label={say("Ogród w 3D", "Garden in 3D")} onClose={onClose}>
       <header>
@@ -119,6 +121,12 @@ export function Walk({ card, elements, variant, moment, pictures, photo, onMomen
         <canvas ref={canvas} data-testid="walk" data-ready={ready} tabIndex={0} aria-label={say("Widok ogrodu. Strzałki i WASD poruszają, przeciąganie obraca.", "View of the garden. Arrows and WASD move, dragging turns.")}
           onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY }); }} onPointerMove={move}
           onPointerUp={(e) => fingers.current.delete(e.pointerId)} onPointerCancel={(e) => fingers.current.delete(e.pointerId)} onWheel={(e) => garden.current?.zoom(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * 0.003))} />
+        {approximate.length > 0 && (
+          <details className="approximate" data-testid="approximate">
+            <summary>{say(`Wygląd przybliżony: ${approximate.length}`, `Approximate look: ${approximate.length}`)}</summary>
+            <p>{say("Te rośliny mają ogólny kształt swojego rodzaju, a nie własny wygląd:", "These plants have the general shape of their kind, not a look of their own:")} {approximate.join(", ")}.</p>
+          </details>
+        )}
         <div className="steps" role="group" aria-label={say("Ruch", "Movement")}>{hold("turn-left", say("Obróć w lewo", "Turn left"), "↺")}{hold("forward", say("Do przodu", "Forward"), "↑")}{hold("turn-right", say("Obróć w prawo", "Turn right"), "↻")}{hold("left", say("W lewo", "Left"), "←")}{hold("back", say("Do tyłu", "Back"), "↓")}{hold("right", say("W prawo", "Right"), "→")}</div>
         <p className="hint"><small>{say("Teren jest płaski, a wysokość budynków przyjęta z liczby kondygnacji. Wielkość roślin w kolejnych latach to szacunek.", "The ground is flat and building heights are assumed from the number of storeys. Plant sizes over the years are an estimate.")}</small></p>
         {panel && (
