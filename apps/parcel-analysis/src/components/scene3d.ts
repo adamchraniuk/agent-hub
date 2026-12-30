@@ -1,10 +1,12 @@
 import * as THREE from "three";
 import { formOf, GROWN, type Moment, standingTree } from "@/lib/garden/growth";
+import { chosenPiece } from "@/lib/garden/pieces/known";
 import { plantsOf } from "@/lib/garden/plants";
 import { registerHeight, roofHeight, sunOn } from "@/lib/garden/sun";
 import { bounds, type Point, pointInPolygon, pointToSegment, type Polygon, type Ring, segments } from "@/lib/geo/polygon";
 import { shapeOf } from "@/lib/rules/check";
 import type { Furniture, LayoutElement, ParcelCard } from "@/lib/types";
+import { Pieces3D } from "./pieces3d";
 import { Plants3D } from "./plants3d";
 import { Sharpness } from "./sharpness";
 
@@ -148,7 +150,7 @@ function bedPlants(plants: Plants3D, e: LayoutElement, { month, years }: Moment,
   }
 }
 
-function build(card: ParcelCard, elements: LayoutElement[], m: Moment, plants: Plants3D): THREE.Group {
+function build(card: ParcelCard, elements: LayoutElement[], m: Moment, plants: Plants3D, pieces: Pieces3D): THREE.Group {
   const b = new Builder();
   const grass = m.month <= 2 || m.month === 12 ? "#8d9a68" : "#7fae55";
   b.flat(card.polygon, 0, 0.02, grass, false);
@@ -160,6 +162,8 @@ function build(card: ParcelCard, elements: LayoutElement[], m: Moment, plants: P
   elements.forEach((e, i) => {
     const rnd = random(i * 7919 + 17);
     const paved = PAVED[e.kind];
+    const piece = chosenPiece(e);
+    if (piece) return pieces.add(piece, { width: e.width, depth: e.depth, height: e.height ?? piece.height }, at(e.x, e.y, 0.02), (e.rotation * Math.PI) / 180);
     if (paved) b.flat([shapeOf(e)], 0.02, e.kind === "terrace" ? 0.1 : 0.05 + i * 0.0005, paved, false);
     else if (e.kind === "water") b.flat([shapeOf(e)], 0.02, 0.035, "#4f8fb0", false);
     else if (e.kind === "building") { const h = e.height ?? (e.storeys ?? 1) * 3 + 1; b.flat([shapeOf(e)], 0, h, "#ece7dc"); }
@@ -207,7 +211,7 @@ function firstPlace(card: ParcelCard, elements: LayoutElement[]): { from: Point;
   return { from: places.reduce((q, p) => (off(p) < off(q) ? p : q)), to: goal };
 }
 
-export function garden3D(canvas: HTMLCanvasElement, card: ParcelCard, first: LayoutElement[]): Garden3D {
+export function garden3D(canvas: HTMLCanvasElement, card: ParcelCard, first: LayoutElement[], from?: ReturnType<typeof firstPlace>): Garden3D {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.shadowMap.enabled = true;
   // Nothing in the garden moves while one walks, so shadows are made again only when the garden or the hour changes.
@@ -232,10 +236,11 @@ export function garden3D(canvas: HTMLCanvasElement, card: ParcelCard, first: Lay
   scene.add(ground, light, light.target, sky);
 
   const plants = new Plants3D();
+  const pieces = new Pieces3D();
   let content: THREE.Group | null = null;
   let mode: View = "walk";
   const keys = new Set<string>();
-  const start = firstPlace(card, first);
+  const start = from ?? firstPlace(card, first);
   const place = at(start.from[0], start.from[1], EYE);
   let yaw = Math.atan2(-(start.to[0] - start.from[0]), start.to[1] - start.from[1]);
   let pitch = -0.08;
@@ -313,8 +318,9 @@ export function garden3D(canvas: HTMLCanvasElement, card: ParcelCard, first: Lay
   return {
     show(elements, m) {
       if (content) { scene.remove(content); clear(content); }
-      scene.add((content = build(card, elements, m, plants)));
+      scene.add((content = build(card, elements, m, plants, pieces)));
       plants.show(scene);
+      pieces.show(scene);
       const sun = sunOn(card, m);
       const up = Math.max(0, Math.sin((sun.altitude * Math.PI) / 180));
       const flat = Math.cos((sun.altitude * Math.PI) / 180);
@@ -322,6 +328,7 @@ export function garden3D(canvas: HTMLCanvasElement, card: ParcelCard, first: Lay
       light.intensity = sun.altitude <= 0 ? 0 : 1.2 + 2.6 * Math.min(1, up * 2);
       light.color.set(up < 0.25 ? "#ffd3a0" : "#fff3df");
       sky.intensity = sun.altitude <= -6 ? 0.18 : 0.5 + Math.min(1.1, Math.max(0, up) * 2.2);
+      pieces.materials.brightness(sky.intensity / 1.6);
       // Low sun lights the garden less, and an eye gets used to that.
       renderer.toneMappingExposure = 1 + 0.5 * (1 - Math.min(1, up * 1.4)) * Math.min(1, Math.max(0, sun.altitude + 6) / 12);
       scene.background = new THREE.Color(sun.altitude <= -6 ? "#1c2740" : up < 0.12 ? "#e8c9a6" : "#b9d6ee");
@@ -358,6 +365,7 @@ export function garden3D(canvas: HTMLCanvasElement, card: ParcelCard, first: Lay
       canvas.removeEventListener("webglcontextrestored", restored);
       if (content) clear(content);
       plants.dispose(scene);
+      pieces.dispose(scene);
       clear(ground);
       light.dispose();
       renderer.dispose();

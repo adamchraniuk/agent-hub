@@ -4,7 +4,7 @@ import { type PointerEvent, useEffect, useRef, useState } from "react";
 import type { Species } from "@/lib/garden/catalogue";
 import { GROWN } from "@/lib/garden/growth";
 import { SEASON_STATES, type SeasonState } from "@/lib/garden/looks/look";
-import type { LookStudio, Shot } from "./lookStudio";
+import type { LookStudio, PlantShot } from "./lookStudio";
 import { borrowStudio } from "./sharedStudio";
 
 export const STATE_NAMES: Record<SeasonState, Both> = { leaves: { pl: "Liście", en: "Leaves" }, bloom: { pl: "Kwitnienie", en: "Bloom" }, autumn: { pl: "Jesień", en: "Autumn" }, winter: { pl: "Zima", en: "Winter" } };
@@ -25,7 +25,7 @@ export function useStudio(needed = true): LookStudio | null | false {
   return studio;
 }
 
-function useShot(studio: LookStudio | null | false, { species, state, years, turn }: Shot) {
+function useShot(studio: LookStudio | null | false, { species, state, years, turn }: PlantShot) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const here = canvas.current;
