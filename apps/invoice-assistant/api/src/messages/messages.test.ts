@@ -179,8 +179,46 @@ test("a wrong VAT of one line is a Finding of its own, and the letter and its ca
   const found = (await rita.ask<{ findings: Finding[] }>("findings")).findings.find((one) => one.invoices.includes(invoices[0]!.id) && one.kind === "sums");
   expect(found).toMatchObject({ parts: [{ part: "vat", stated: 16000, counted: 46000, line: { at: 1, name: "Skrzynka na chleb" } }] });
   const { message } = await drafted(rita, OCTOBER, () => ({ subject: "", body: "" }));
-  expect(plain(message.body)).toContain("kwota VAT w pozycji „Skrzynka na chleb” na fakturze to 160,00 zł, a z jej kwoty netto i stawki wychodzi 460,00 zł");
+  expect(plain(message.body)).toContain("kwota VAT w pozycji „Skrzynka na chleb” według naszego odczytu to 160,00 zł, a z jej kwoty netto i stawki wychodzi 460,00 zł. Prosimy o porównanie tego z fakturą");
   expect(message.about.map(({ said }) => plain(`${said.pl.detail} ${said.pl.amount}`))).toContain("SK/10/2026/7 · VAT w pozycji 1, powinno być 460,00 zł 160,00 zł");
+});
+
+test("what a model read is first compared with the document, and only after a correction it is the supplier's mistake", async () => {
+  const mira = person("mira");
+  const line = { ...answerOf(racks).lines[0]!, quantity: "30" };
+  reading = { ...answerOf(racks), lines: [line] };
+  await mira.add("ilosc.pdf", await pdfOf(racks));
+  const { id } = (await mira.settled())[0]!.invoices[0]!;
+  const told = async () => {
+    const { message } = await drafted(mira, OCTOBER, () => ({ subject: "", body: "" }));
+    understands = { wants: "findings", company: "Kwarcowa Piekarnia", month: "2026-10" };
+    const rows = message.about.map(({ said }) => plain(`${said.pl.detail} ${said.pl.amount}`));
+    const own = (text: string) => plain(text).split("\n").find((one) => one.includes("SK/10/2026/7"));
+    return { letter: own(message.body), row: rows.find((one) => one.includes("SK/10/2026/7")), agent: own((await mira.chat("Co wymaga uwagi?")).text) };
+  };
+  const from = "Stolarnia Bury Kos";
+  expect(await told()).toEqual({
+    letter: `- ${from}, faktura SK/10/2026/7: kwota netto w pozycji „Skrzynka na chleb” według naszego odczytu to 2000,00 zł, a z jej ilości i ceny wychodzi 1500,00 zł. Prosimy o porównanie tego z fakturą, a jeśli tak na niej jest, o wyjaśnienie z wystawcą i przesłanie poprawionej faktury.`,
+    row: "SK/10/2026/7 · netto w pozycji 1, z ilości i ceny wychodzi 1500,00 zł 2000,00 zł",
+    agent: expect.stringContaining(`${from}, SK/10/2026/7: netto w pozycji „Skrzynka na chleb” według odczytu 2000,00 zł, a z ilości i ceny wychodzi 1500,00 zł. Czytał to model, więc najpierw trzeba porównać wartości z dokumentem.`),
+  });
+
+  const { gross: _, ...right } = racks.lines[0]!;
+  await mira.send(`invoices/${id}/correct`, { ...racks, title: undefined, outOfScope: [], lines: [{ ...right, quantity: 30 }] });
+  const after = await told();
+  expect(after.letter).toContain("na fakturze to 2000,00 zł, a z jej ilości i ceny wychodzi 1500,00 zł. Prosimy o wyjaśnienie tego z wystawcą");
+  expect(after.agent).toContain("netto w pozycji „Skrzynka na chleb” na fakturze 2000,00 zł, a z ilości i ceny wychodzi 1500,00 zł.");
+  expect(after.agent).not.toContain("model");
+});
+
+test("a difference on an e-invoice is a question to its issuer, with the discount that the line states", async () => {
+  const rena = person("rena");
+  const original = await Bun.file(new URL("../../../samples/cost-bakery.xml", import.meta.url)).text();
+  await rena.add("rabat.xml", original.replace("<P_9A>2.50</P_9A>", "<P_9A>2.50</P_9A><P_10>1.00</P_10>").replaceAll("2026-12-15", "2026-10-15"));
+  await rena.settled();
+  const { message } = await drafted(rena, OCTOBER, () => ({ subject: "", body: "" }));
+  expect(plain(message.body)).toContain("kwota netto w pozycji „Taśma papierowa” na fakturze to 5,00 zł, a z jej ilości, ceny i rabatu wychodzi 4,00 zł. Prosimy o wyjaśnienie tego z wystawcą");
+  expect(message.about.map(({ said }) => said.en.detail)).toContainEqual(expect.stringMatching(/net of line 2, its quantity, price and discount give .*4\.00$/));
 });
 
 const draftAsked = () => model.asked.at(-1) as Extract<Asked, { kind: "draft" }>;
