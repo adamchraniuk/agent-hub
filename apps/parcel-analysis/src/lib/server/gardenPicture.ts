@@ -8,6 +8,7 @@ import { isJpeg } from "../sources/orthophoto";
 import { asTask, turn } from "./gate";
 import { owner } from "./owner";
 import { loadProject } from "./service";
+import { withSpecies } from "./store";
 
 const WAIT_MS = 180_000;
 const spec = () => process.env.IMAGE_MODEL?.trim() ?? "";
@@ -52,9 +53,10 @@ export async function gardenPicture(id: string, variant: number, moment: Moment,
   const layout = (await loadProject(id)).variants[variant]?.layout;
   if (!layout) throw new ModelFailure(say("Nie ma takiego wariantu ogrodu.", "There is no such garden variant."));
   if (!isFake() && !pictureStatus().ready) throw new ModelUnavailable(say("Tworzenie obrazów nie jest włączone.", "Making pictures is not switched on."));
+  const text = await withSpecies(async () => pictureText(layout.elements, moment));
   const made = await asTask(() => turn("large", signal, () => {
     const stop = AbortSignal.any([AbortSignal.timeout(WAIT_MS), ...(signal ? [signal] : [])]);
-    return pictures().spend(owner(), stop, () => make(pictureText(layout.elements, moment), view, ratio, stop));
+    return pictures().spend(owner(), stop, () => make(text, view, ratio, stop));
   }));
   if (!made) throw new PictureLimit(say(`Dzienny limit obrazów (${limit()}) jest wykorzystany. Możesz pobrać widok i opis.`, `The daily limit of pictures (${limit()}) is used up. You can download the view and the text.`));
   return made.value;

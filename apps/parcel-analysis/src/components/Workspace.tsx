@@ -5,7 +5,7 @@ import { LanguageSwitch, useLanguage, useSay } from "language/react";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EMPTY_VALUES, gardenZoning } from "@/lib/agent/zoning";
 import { withUser } from "@/lib/card";
-import { type Species, speciesById } from "@/lib/garden/catalogue";
+import { showSpecies, type Species, speciesById } from "@/lib/garden/catalogue";
 import type { Moment } from "@/lib/garden/growth";
 import { changeCount, insideOf, plantAt } from "@/lib/garden/planting";
 import { undoEdit } from "@/lib/edits";
@@ -137,6 +137,7 @@ export function Workspace({ hub }: { hub: string }) {
 
   useEffect(() => {
     api.state().then((s) => {
+      showSpecies(s.species);
       setApp(s);
       const query = new URLSearchParams(location.search);
       framed.current = query.get("embed") === "1";

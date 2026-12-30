@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
-import { ownState } from "./setup";
+import { openDatabase } from "database";
+import { DATABASE_URL, ownState } from "./setup";
 
 const PLOT = "206101_1.0013.366/46";
 
@@ -161,5 +162,27 @@ test.describe(() => {
     await (await file).saveAs("test-results/20-sizes.pdf");
     await page.getByLabel("Opisy i wymiary").uncheck();
     await expect(page.locator(".side")).toHaveCount(0);
+  });
+});
+
+test.describe(() => {
+  test.use({ storageState: ownState(7) });
+  test("a species changed or hidden in the database is so in the palette after a reload", async ({ page }) => {
+    const db = openDatabase({ schema: "parcel", migrations: [], url: DATABASE_URL });
+    try {
+      await garden(page);
+      const palette = page.getByTestId("palette");
+      await expect(palette.getByRole("listitem")).toHaveCount(45);
+      await db.run("UPDATE species SET name_pl = 'Barwinek zmieniony', spread = 0.7 WHERE id = 'periwinkle'");
+      await db.run("UPDATE species SET hidden = true WHERE id = 'bergenia'");
+      await page.reload();
+      await page.getByRole("tab", { name: "Układ" }).click();
+      await expect(palette.getByRole("button", { name: /Barwinek zmieniony 0,7 × / })).toBeVisible();
+      await expect(palette.getByRole("listitem")).toHaveCount(44);
+      await expect(palette.getByRole("button", { name: /Bergenia/ })).toHaveCount(0);
+    } finally {
+      await db.run("UPDATE species SET name_pl = starter->>'name_pl', spread = (starter->>'spread')::float, hidden = false WHERE id IN ('periwinkle', 'bergenia')");
+      await db.close();
+    }
   });
 });
