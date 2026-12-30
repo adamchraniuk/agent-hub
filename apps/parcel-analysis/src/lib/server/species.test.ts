@@ -46,7 +46,9 @@ test("a new database gives a guest and a user the 45 starter species, and nobody
   const seen = await speciesFor("guest");
   expect(seen).toHaveLength(45);
   expect(new Set(seen.map((s) => s.latin)).size).toBe(45);
-  expect(find(seen, "panicle-hydrangea")).toEqual({
+  const { look, ...known } = find(seen, "panicle-hydrangea")!;
+  expect(look?.shape).toBe("cone-heads");
+  expect(known).toEqual({
     id: "panicle-hydrangea", name: { pl: "Hortensja bukietowa", en: "Panicle hydrangea" }, latin: "Hydrangea paniculata", form: "shrub", spread: 1.4, height: 1.8, light: ["sun", "half"],
     evergreen: false, bloom: [7, 9, "#eef0d8"], leaf: "#6f9a50", autumn: "#c8a24c", words: [["hortensj", "bukietow"], ["panicle", "hydrangea"]], hidden: false,
   });

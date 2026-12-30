@@ -55,7 +55,7 @@ function coloursOf({ species: s, form, state, time }: Asked) {
   const dry = state === "winter" && form === "grass" && !s?.evergreen;
   let leaf: Colour = summerLeaf;
   if (dry) leaf = STRAW;
-  else if (time === "early") leaf = mix(summerLeaf, FRESH, s?.evergreen || form === "perennial" ? 0.12 : 0.3);
+  else if (time === "early") leaf = mix(summerLeaf, FRESH, summerLeaf.r > summerLeaf.g ? 0 : s?.evergreen || form === "perennial" ? 0.12 : 0.3);
   else if (autumnLeaf && state === "bloom" && time === "late") leaf = mix(autumnLeaf, summerLeaf, 0.55);
   else if (autumnLeaf && (state === "autumn" || time === "late")) leaf = autumnLeaf;
   const flower = isColour(s?.bloom?.[2]) ? tone(s.bloom[2]) : summerLeaf;

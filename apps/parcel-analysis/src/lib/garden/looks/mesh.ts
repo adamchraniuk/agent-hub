@@ -43,6 +43,8 @@ interface Sheet {
   pointed?: boolean;
 }
 
+interface Pinned { p: V; u: number; w: number }
+
 /** Triangles with colours, written one after another. */
 export class Mesh {
   private readonly at: number[] = [];
@@ -65,6 +67,11 @@ export class Mesh {
       this.soft.push(this.foliage);
       this.middles.push(this.ball);
     }
+  }
+
+  /** A triangle of a picture. `u` and `w` are places in it, from 0 to 1. */
+  pictured([a, b, c]: [Pinned, Pinned, Pinned], picture: Picture, [ca, cb, cc]: [Colour, Colour, Colour]) {
+    this.tri(a.p, b.p, c.p, ca, cb, cc, [inPicture(picture, a.u, a.w), inPicture(picture, b.u, b.w), inPicture(picture, c.u, c.w)]);
   }
 
   quad(a: V, b: V, c: V, d: V, low: Colour, high = low) {
