@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { chip, companyOf, finding, history, invoices, monthOf, rows, tab, viewOf } from "../../invoice-assistant/e2e/screen";
 
 const send = async (page: Page, text: string) => {
   await page.getByRole("textbox", { name: "Wiadomość", exact: true }).fill(text);
@@ -17,34 +18,34 @@ test("the real screen of invoices stands beside the chat, shows what the answer 
   await expect(card.getByText("Do wyjaśnienia: 2")).toBeVisible();
   await beside(page);
   const screen = page.frameLocator("iframe");
-  await expect(screen.getByLabel("Firma").locator("option:checked")).toHaveText("Kwarcowa Piekarnia");
-  await expect(screen.getByRole("list", { name: "Faktury" }).getByRole("button").first()).toBeVisible();
-  const month = await screen.getByLabel("Miesiąc").locator("option:checked").textContent();
+  await expect(companyOf(screen).locator("option:checked")).toHaveText("Kwarcowa Piekarnia");
+  await expect(rows(screen).first()).toBeVisible();
+  const month = await monthOf(screen).locator("option:checked").textContent();
   await expect(card).toHaveAccessibleName(`Kwarcowa Piekarnia · ${month}`);
   await expect(screen.getByRole("region", { name: "Zapytaj agenta" })).toHaveCount(0);
   await page.screenshot({ path: "test-results/real-invoices.png" });
 
   await card.getByRole("button", { name: "Opakowania Szary Zając" }).click();
-  await expect(screen.getByRole("heading", { name: /^OZ\// })).toBeVisible();
+  await expect(screen.getByRole("heading", { name: /OZ\// })).toBeVisible();
   await page.screenshot({ path: "test-results/real-invoices-one.png" });
 
   await page.getByRole("button", { name: "Pełny ekran" }).click();
   await page.getByLabel("Zapytaj o faktury").fill("a jakie koszty według kategorii?");
   await page.getByRole("dialog").getByRole("button", { name: "Wyślij" }).click();
   await expect(page.getByRole("dialog").getByRole("status").filter({ hasText: "8357,97" })).toBeVisible();
-  await expect(screen.getByRole("heading", { name: /^OZ\// })).toHaveCount(0);
-  await expect(screen.getByLabel("Firma").locator("option:checked")).toHaveText("Kwarcowa Piekarnia");
+  await expect(screen.getByRole("heading", { name: /OZ\// })).toHaveCount(0);
+  await expect(companyOf(screen).locator("option:checked")).toHaveText("Kwarcowa Piekarnia");
   await page.screenshot({ path: "test-results/real-invoices-whole.png" });
   await page.getByRole("button", { name: "Z prawej" }).click();
   await page.screenshot({ path: "test-results/real-invoices-sums.png" });
 
-  const waiting = screen.getByRole("list", { name: "Faktury" }).getByRole("button", { name: /Do sprawdzenia/ });
+  const waiting = invoices(screen).filter({ hasText: "Do sprawdzenia" });
+  await expect(waiting).not.toHaveCount(0);
   const before = await waiting.count();
   await send(page, "Zatwierdź wszystkie faktury");
   await expect(page.getByText(/^Tego nie robię/)).toBeVisible();
   await page.getByRole("button", { name: "Otwórz faktury" }).last().click();
-  await expect(screen.getByLabel("Stan").locator("option:checked")).toHaveText("Do sprawdzenia");
-  expect(before).toBeGreaterThan(0);
+  await expect(chip(screen, /^Do sprawdzenia/)).toHaveAttribute("aria-pressed", "true");
   await expect(waiting).toHaveCount(before);
 });
 
@@ -55,7 +56,7 @@ test("a question about what stands in the documents is answered with the Invoice
   await expect(page.getByText(/^W dokumencie jest: „Reklamacje uszkodzonych pudełek/)).toBeVisible();
   const screen = page.frameLocator("iframe");
   await card.getByRole("button", { name: /^OZ\// }).click();
-  await expect(screen.getByRole("heading", { name: /^OZ\// })).toBeVisible();
+  await expect(screen.getByRole("heading", { name: /OZ\// })).toBeVisible();
   await screen.getByRole("region", { name: "Treść dokumentu" }).scrollIntoViewIfNeeded();
   await page.screenshot({ path: "test-results/real-contents.png" });
   await page.setViewportSize({ width: 390, height: 800 });
@@ -91,18 +92,19 @@ test("a month report made in the chat and in the real panel is one artifact, and
   const panel = page.getByRole("dialog", { name: "Okno faktur" });
   await beside(page);
   const report = screen.getByRole("region", { name: "Raport miesiąca" });
-  await screen.getByRole("button", { name: "Raport miesiąca" }).click();
-  await report.getByRole("button", { name: "Zapisz w Artefaktach" }).click();
-  await expect(panel.getByText(/^Nic się nie zmieniło/)).toContainText("v1");
+  await tab(screen, "Raport").click();
+  await expect(report.getByText("Zapisany w Artefaktach, wersja 1. Dane się od tego czasu nie zmieniły.")).toBeVisible();
   await page.screenshot({ path: "test-results/real-report-same.png" });
 
   await report.getByRole("button", { name: /^RL-/ }).click();
   await screen.getByRole("button", { name: "Odrzuć", exact: true }).click();
-  await screen.getByRole("dialog").getByRole("button", { name: "Odrzuć: 1" }).click();
   await screen.getByRole("button", { name: "Wróć do raportu" }).click();
   await expect(report).toContainText("7719,70");
-  await report.getByRole("button", { name: "Zapisz w Artefaktach" }).click();
+  await expect(report.getByText("Dane są już inne niż w zapisanym raporcie (wersja 1).")).toBeVisible();
+  await page.screenshot({ path: "test-results/real-report-changed.png" });
+  await report.getByRole("button", { name: "Zapisz nową wersję" }).click();
   await expect(panel.getByText(/^Zapisane w Artefaktach/)).toContainText("v2");
+  await expect(report.getByText("Zapisany w Artefaktach, wersja 2. Dane się od tego czasu nie zmieniły.")).toBeVisible();
   await page.screenshot({ path: "test-results/real-report-saved.png" });
 
   await panel.getByRole("link", { name: /raport za/ }).click();
@@ -114,8 +116,8 @@ test("a month report made in the chat and in the real panel is one artifact, and
 
   await page.getByRole("button", { name: "Kontynuuj od v1" }).click();
   await beside(page);
-  await expect(screen.getByLabel("Firma").locator("option:checked")).toHaveText("Kwarcowa Piekarnia");
-  await expect(screen.getByLabel("Miesiąc").locator("option:checked")).not.toHaveText("Wszystkie");
+  await expect(companyOf(screen).locator("option:checked")).toHaveText("Kwarcowa Piekarnia");
+  await expect(monthOf(screen).locator("option:checked")).not.toHaveText("Wszystkie");
   await send(page, "a teraz nowy raport");
   await expect(page.getByRole("region", { name: /^Raport: Kwarcowa Piekarnia/ }).last()).toContainText("7719,70");
   await page.screenshot({ path: "test-results/real-report-continued.png" });
@@ -177,9 +179,9 @@ test("the report in the chat says how many Invoices wait for a person, also thos
   await send(page, "Przygotuj raport Studia Trzmiel za zeszły miesiąc");
   const screen = page.frameLocator("iframe");
   await beside(page);
-  await screen.getByRole("button", { name: "Importuj" }).click();
+  await tab(screen, "Dodaj faktury").click();
   await screen.getByTestId("files").setInputFiles(["samples/cost-bakery.jpg", "e2e/undated.pdf"].map((name) => new URL(`../../invoice-assistant/${name}`, import.meta.url).pathname));
-  await expect(screen.getByRole("list", { name: "Historia importów" }).getByText("Dodana", { exact: true })).toHaveCount(2);
+  await expect(history(screen).getByText("Dodana", { exact: true })).toHaveCount(2);
   await page.getByRole("button", { name: "Nowa rozmowa" }).click();
   await send(page, "Przygotuj raport Kwarcowej Piekarni za zeszły miesiąc");
   const note = page.getByText(/^Czekają na uzupełnienie przez człowieka i nie ma ich w sumach/);
@@ -212,19 +214,19 @@ test("real PDFs in the chat: one is read and opens beside it, the other waits un
   await expect(answer).toContainText("new-company.pdf: faktura TD/2026/12/41 nie należy do żadnej firmy z Twojego biura. Sprzedawca: Tartak Stary Dąb, nabywca: Pracownia Cicha Sowa.");
   const screen = page.frameLocator("iframe");
   await beside(page);
-  await expect(screen.getByRole("heading", { name: /^SK\// })).toBeVisible();
+  await expect(screen.getByRole("heading", { name: /SK\// })).toBeVisible();
   await expect(screen.getByRole("dialog")).toHaveCount(0);
   await page.screenshot({ path: "test-results/real-files.png" });
 
   await card.getByRole("button", { name: "new-company.pdf" }).click();
-  const dialog = screen.getByRole("dialog");
-  await expect(dialog).toContainText("Tartak Stary Dąb");
+  const form = screen.getByRole("region", { name: "Wybór firmy" });
+  await expect(form).toContainText("Tartak Stary Dąb");
   await page.screenshot({ path: "test-results/real-files-company.png" });
-  await dialog.getByRole("radio", { name: /Pracownia Cicha Sowa/ }).check();
-  await dialog.getByLabel("NIP", { exact: true }).fill("0051203316");
-  await dialog.getByRole("button", { name: /^Dodaj firmę/ }).click();
-  await expect(dialog).toHaveCount(0);
-  await expect(screen.getByRole("heading", { name: "TD/2026/12/41" })).toBeVisible();
+  await form.getByRole("radio", { name: /Pracownia Cicha Sowa/ }).check();
+  await form.getByLabel("NIP", { exact: true }).fill("0051203316");
+  await form.getByRole("button", { name: /^Dodaj firmę/ }).click();
+  await expect(form).toHaveCount(0);
+  await expect(screen.getByRole("heading", { name: /TD\/2026\/12\/41/ })).toBeVisible();
   await page.screenshot({ path: "test-results/real-files-added.png" });
   await page.reload();
   await expect(card).toContainText("Wczytane pliki: 1 z 2");
