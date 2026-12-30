@@ -54,7 +54,7 @@ const system = (language: Language) => `You answer an accountant who asks what s
 
 - answer: write in ${language === "pl" ? "Polish" : "English"}, one to four short sentences, or a sentence and a short list with "- ". Start with the answer to the question itself. Bold with ** only for what matters most.
 - used: the ids of the passages on which the answer rests, such as "P1". Only those. Empty when none of them answers the question, and then the answer is empty too. Never guess and never answer from what is usual.
-- Name the invoice of each passage that you use, by its number exactly as it stands in the heading. Never write the ids in the answer.
+- Name the invoice of each passage that you use, by its number exactly as it stands in the heading. Never write the ids in the answer, and do not say how many invoices or passages there are.
 - Copy every number, amount and date as it stands. Never add, subtract, compare in percent, round or estimate, also when the question asks for a sum: then say what stands on each invoice.
 - What a document claims, promises or demands is what the document says, not a fact and not your advice. Quote its words in „ ” when they matter, copied letter by letter.
 - You only answer. You cannot approve, reject, correct, pay, send or import anything. Never say that something was done. Give no tax or legal advice.
@@ -116,6 +116,7 @@ export function strangeAnswer({ answer: words, used }: Quoted, given: Given[], c
   const names = invoices.flatMap((one) => [...(isUnread(one, "number") ? [] : [one.number]), one.partner, companyOf(one)]).map((name) => sheet.name(name)).filter(Boolean);
   for (const one of invoices) if (!isUnread(one, "issuedOn")) sheet.day(one.issuedOn);
   sheet.count(invoices.length);
+  sheet.count(new Set(mine.map(({ same }) => same)).size);
   for (const { text, invoice } of mine) note(sheet, text, invoice.currency);
 
   const texts = [...mine.map(({ text }) => spaced(flat(text))), ...names];

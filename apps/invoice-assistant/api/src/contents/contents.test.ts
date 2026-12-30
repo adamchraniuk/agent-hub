@@ -272,3 +272,17 @@ test("the number of an Invoice keeps the search to that Invoice, also among the 
   await ola.chat("Co jest napisane na OZ/10/2026/56?");
   expect(given()).toHaveLength(3);
 });
+
+test("the number of different passages behind the answer is a count that it may name, and another one is not", async () => {
+  asks([["reklamacja"]], { company: "Kwarcowa Piekarnia" });
+  for (const [answer, refused] of [["O reklamacjach są dwa różne zapisy.", false], ["O reklamacjach jest pięć różnych zapisów.", true]] as const) {
+    quotes = ({ passages }) => ({ answer, used: passages.map(({ id }) => id) });
+    expect([answer, (await ola.chat("Co jest napisane o reklamacji?")).steps.some(({ title }) => title === REFUSED)]).toEqual([answer, refused]);
+  }
+});
+
+test("a category that the model guesses does not hide the document", async () => {
+  asks([["pudełko"]], { ...october, category: "services" });
+  quotes = ({ passages }) => ({ answer: "Tu.", used: [passages[0]!.id] });
+  expect(rows(await ola.chat("Gdzie były pudełka?"))).toEqual(["OZ/10/2026/56"]);
+});

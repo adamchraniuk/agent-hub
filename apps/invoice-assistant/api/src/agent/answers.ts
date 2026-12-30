@@ -223,14 +223,14 @@ const invoices: Answering = async (question, books) => {
 };
 
 const contents: Answering = async (question, books) => {
-  const { partner, direction, category, state } = question;
+  const { partner, direction, state } = question;
   const isNumber = (word: string) => /\d/.test(word) && word.length > 3 && books.invoices.some((one) => same(one.number) === same(word));
   const number = question.number ?? question.search?.flat().find(isNumber);
   const wanted = number && same(number);
   const things = (question.search ?? []).filter((forms) => !forms.some(isNumber));
   const scope: Scope = wanted ? { month: null } : scopeOf(question, books);
   const all = books.invoices.filter((one) => one.state !== "rejected" && (!scope.company || one.companyId === scope.company.id) && mayMatch(one, "issuedOn", !scope.month || monthOf(one) === scope.month)
-    && (!wanted || same(one.number) === wanted) && mayBeFrom(one, partner) && (!direction || one.direction === direction) && (!category || one.category === category) && (!state || one.state === state));
+    && (!wanted || same(one.number) === wanted) && mayBeFrom(one, partner) && (!direction || one.direction === direction) && (!state || one.state === state));
   const ids = all.map(({ id }) => id);
   const passages = wanted && !things.length ? await books.everything(ids) : await books.search(ids, things);
   const nothing: Answer = {
