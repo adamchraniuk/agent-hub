@@ -5,8 +5,8 @@ const AGENTS = "http://127.0.0.1:3042";
 const stats = async (page: Page) => (await page.request.get(`${AGENTS}/stats`)).json();
 const say = async (page: Page, text: string) => {
   await expect(page.getByRole("button", { name: "Wyślij" })).toBeVisible();
-  await page.getByLabel("Wiadomość").fill(text);
-  await page.getByLabel("Wiadomość").press("Enter");
+  await page.getByRole("textbox", { name: "Wiadomość", exact: true }).fill(text);
+  await page.getByRole("textbox", { name: "Wiadomość", exact: true }).press("Enter");
 };
 const answers = (page: Page, agent: string) => page.getByRole("article", { name: agent });
 let problems: string[] = [];

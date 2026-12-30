@@ -2,8 +2,8 @@ import { expect, type Page, test } from "@playwright/test";
 
 const AGENTS = "http://127.0.0.1:3042";
 const say = async (page: Page, text: string) => {
-  await page.getByLabel("Wiadomość").fill(text);
-  await page.getByLabel("Wiadomość").press("Enter");
+  await page.getByRole("textbox", { name: "Wiadomość", exact: true }).fill(text);
+  await page.getByRole("textbox", { name: "Wiadomość", exact: true }).press("Enter");
 };
 const fits = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 
@@ -144,4 +144,47 @@ test("a month report: in the chat, saved in the panel without and with a change,
   await expect(page.getByRole("region", { name: /^Kwarcowa Piekarnia/ })).toBeVisible();
   const { bodies } = await (await page.request.get(`${AGENTS}/stats`)).json();
   expect(bodies.at(-1).body).toMatchObject({ last: { company: "Kwarcowa Piekarnia", month: "2026-11" }, artifact: expect.stringMatching(/2026-11$/) });
+});
+
+test("a message to a company: the draft in the chat, an edit and the sending in the panel, one after another, are versions of one artifact", async ({ page }) => {
+  await page.request.get(`${AGENTS}/reset`);
+  await page.goto("/");
+  await say(page, "Napisz do Kwarcowej Piekarni wiadomość o uwagach z zeszłego miesiąca");
+  const card = page.getByRole("region", { name: "Wiadomość do firmy Kwarcowa Piekarnia" });
+  await expect(card).toContainText("Szkic agenta");
+  await expect(card).toContainText("kwarcowa-piekarnia@example.com");
+  await expect(card).toContainText("obecny stan jest w panelu");
+  await expect(page.getByText(/^Artefakt: Kwarcowa Piekarnia: wiadomość, listopad 2026 · v1$/)).toBeVisible();
+  await page.screenshot({ path: "test-results/message-chat.png" });
+  const panel = page.getByRole("complementary", { name: "Panel faktur" });
+  const keep = page.frameLocator("iframe").getByRole("button", { name: "Zapisz w Artefaktach" });
+
+  let slow = true;
+  await page.route("**/api/artifacts", async (route) => {
+    const answer = await route.fetch();
+    if (slow) await page.waitForTimeout(800);
+    slow = false;
+    await route.fulfill({ response: answer });
+  });
+  await page.request.post(`${AGENTS}/invoices/edit`, { data: { body: "Moje <b>słowa</b>" } });
+  const edited = page.waitForRequest("**/api/artifacts");
+  await keep.click();
+  await edited;
+  await page.waitForTimeout(300);
+  await page.request.post(`${AGENTS}/invoices/send`);
+  await keep.click();
+  await expect(panel.getByText(/^Zapisane w Artefaktach:/)).toContainText("v3");
+
+  await panel.getByRole("link", { name: /wiadomość/ }).click();
+  await expect(page.getByRole("region", { name: "Wersja 3" })).toContainText("Wysłana (symulacja)");
+  await expect(page.getByRole("region", { name: "Wersja 3" })).toContainText("Moje <b>słowa</b>");
+  await page.screenshot({ path: "test-results/message-artifact.png", fullPage: true });
+  await page.getByRole("button", { name: "Pokaż v1" }).click();
+  await expect(page.getByRole("region", { name: "Wersja 1" })).toContainText("Szkic agenta");
+  await page.setViewportSize({ width: 390, height: 800 });
+  expect(await fits(page)).toBe(true);
+  await page.screenshot({ path: "test-results/message-artifact-phone.png" });
+  await page.getByRole("button", { name: "Pokaż v2" }).click();
+  await page.getByRole("button", { name: "Kontynuuj od v2" }).click();
+  await expect(page.getByText(/^W panelu jest obecny stan tej wiadomości/)).toBeVisible();
 });

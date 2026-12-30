@@ -6,8 +6,8 @@ const POLISH = /[ąćęłńóśźż]/i;
 test("the browser's language counts first, then the choice of the person, on every page and in new steps", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Hello! How can I help?" })).toBeVisible();
-  await page.getByLabel("Message").fill("I need 30 reams of A4 paper");
-  await page.getByLabel("Message").press("Enter");
+  await page.getByRole("textbox", { name: "Message", exact: true }).fill("I need 30 reams of A4 paper");
+  await page.getByRole("textbox", { name: "Message", exact: true }).press("Enter");
   const answer = page.getByRole("article", { name: "Office supplies" });
   await expect(answer.getByRole("region", { name: "Availability" })).toContainText("Total net");
   await answer.getByRole("link", { name: "Run", exact: true }).click();
@@ -40,11 +40,11 @@ test("the login speaks the same language, and a choice made there counts in the 
 
 test("an order is summed up with the English names of the products", async ({ page }) => {
   await page.goto("/");
-  await page.getByLabel("Message").fill("I need 30 reams of A4 paper");
-  await page.getByLabel("Message").press("Enter");
+  await page.getByRole("textbox", { name: "Message", exact: true }).fill("I need 30 reams of A4 paper");
+  await page.getByRole("textbox", { name: "Message", exact: true }).press("Enter");
   await expect(page.getByRole("region", { name: "Availability" })).toBeVisible();
-  await page.getByLabel("Message").fill("I order this paper");
-  await page.getByLabel("Message").press("Enter");
+  await page.getByRole("textbox", { name: "Message", exact: true }).fill("I order this paper");
+  await page.getByRole("textbox", { name: "Message", exact: true }).press("Enter");
   const card = page.getByRole("article").filter({ has: page.getByRole("button", { name: "Confirm" }) });
   await expect(card).toContainText("Copy paper A4");
   await expect(card).not.toContainText("Papier ksero");

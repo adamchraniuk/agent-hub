@@ -16,7 +16,8 @@ export function startFakeAgents(port = 0) {
   /** An Invoice of the report was rejected since it was recorded. */
   const REJECTED = 63_827;
   const { key: reportKey, name: reportName } = invoices.report.find((c) => c.type === "data-artifact")!.data as { key: string; name: string };
-  const fresh = () => ({ rejected: false, orders: 0, aborted: 0, bodies: [] as { path: string; body: any }[], plan: "none" as "none" | "read" | "confirmed", layouts: false });
+  const { key: messageKey, name: messageName } = invoices.message.find((c) => c.type === "data-artifact")!.data as { key: string; name: string };
+  const fresh = () => ({ rejected: false, message: {} as { body?: string; edited?: true; sentAt?: string }, orders: 0, aborted: 0, bodies: [] as { path: string; body: any }[], plan: "none" as "none" | "read" | "confirmed", layouts: false });
   let stats = fresh();
 
   const chat = (body: { messages: { role: string; parts: Part[] }[] }, signal: AbortSignal) => {
@@ -105,8 +106,10 @@ export function startFakeAgents(port = 0) {
     if (stats.rejected) report.totals[1]!.gross -= REJECTED;
     return report;
   };
+  const messageNow = () => ({ ...invoices.message.find((c) => c.type === "data-companyMessage")!.data, ...stats.message });
   const invoicesAnswer = ({ text, last }: { text: string; last: object | null }) => {
     if (/raport/i.test(text)) return invoices.report.map((c) => (c.type === "data-monthReport" ? { ...c, data: reportNow() } : c));
+    if (/wiadomość/i.test(text)) return invoices.message.map((c) => (c.type === "data-companyMessage" ? { ...c, data: messageNow() } : c));
     return last ? invoices.sums : invoices.findings;
   };
   /** By its key, only for a person for whom the hub works. */
@@ -114,6 +117,7 @@ export function startFakeAgents(port = 0) {
     const asked = new URL(request.url).searchParams;
     if (!request.headers.get("authorization")?.startsWith("Bearer ")) return Response.json({ error: "Zaloguj się." }, { status: 401 });
     if (asked.get("key") === "broken") return Response.json({ name: "Raport", content: { company: "Nikt" } });
+    if (asked.get("kind") === "companyMessage" && asked.get("key") === messageKey) return Response.json({ name: messageName, content: messageNow() });
     if (asked.get("kind") !== "monthReport" || asked.get("key") !== reportKey) return Response.json({ error: "Nie ma takiej firmy w Twoim biurze." }, { status: 404 });
     return Response.json({ name: reportName, content: reportNow() });
   };
@@ -147,6 +151,8 @@ export function startFakeAgents(port = 0) {
         case "/invoices/api/agent/chat": return local(body, invoicesAnswer(body), request.signal);
         case "/invoices/api/agent/artifact": return resultOf(request);
         case "/invoices/reject": stats.rejected = true; return Response.json({});
+        case "/invoices/edit": Object.assign(stats.message, { body: body.body, edited: true }); return Response.json({});
+        case "/invoices/send": stats.message.sentAt ??= "2026-12-30T11:00:00.000Z"; return Response.json({});
         case "/invoices/": return new Response(Bun.file(new URL("./invoices.html", import.meta.url)));
         default: return pathname.startsWith("/northdesk/api/flow/conversations/CH-") ? Response.json({ conversation: { turns: [] }, steps: [{ title: "Tool", hops: [{ from: "agentLoop", to: "checkAvailability" }] }] }) : Response.json({ error: "Nie ma takiego adresu." }, { status: 404 });
       }

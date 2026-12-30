@@ -1,4 +1,5 @@
 import type { ArtifactKind, HubData } from "@/lib/contract";
+import { CompanyMessageCard } from "./CompanyMessageCard";
 import { MonthReportCard } from "./MonthReportCard";
 import { PcCard } from "./PcCard";
 import { PlotFrame } from "./PlotFrame";
@@ -8,6 +9,7 @@ const CARDS: { [K in ArtifactKind]: (content: HubData[K], parcelAgent: string) =
   pcBuilds: (content) => <PcCard data={content} active={false} onChoose={() => {}} />,
   text: (content) => <TextCard data={content} />,
   monthReport: (content) => <MonthReportCard data={content} />,
+  companyMessage: (content) => <CompanyMessageCard data={content} />,
   parcel: ({ parcelId }, parcelAgent) => <PlotFrame agent={parcelAgent} id={parcelId} />,
 };
 

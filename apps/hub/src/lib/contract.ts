@@ -72,6 +72,7 @@ export interface InvoicesView {
   month?: string;
   state?: string;
   invoice?: string;
+  message?: string;
 }
 
 export interface InvoicesData {
@@ -93,6 +94,11 @@ interface Sums {
   gross: number;
 }
 type Direction = "sales" | "cost";
+/** What was to look into, as it was then. */
+export interface SaidFinding {
+  said: Both<{ title: string; tag: string; detail: string; amount: string }>;
+  invoice?: string;
+}
 /** One company in one month, as it was when the report was made. The same in both languages, so the page draws an old one in the language of the reader. */
 export interface MonthReportData {
   company: string;
@@ -101,7 +107,7 @@ export interface MonthReportData {
   totals: ({ direction: Direction; invoices: number } & Sums)[];
   categories: ({ name: Both; invoices: number } & Sums)[];
   rates: ({ direction: Direction; name: Both } & Sums)[];
-  findings: { said: Both<{ title: string; tag: string; detail: string; amount: string }>; invoice?: string }[];
+  findings: SaidFinding[];
   /** A value that was not read is null. One that is not counted is in no sum. */
   invoices: { id: string; number: string; partner: string; direction: Direction; issuedOn: string | null; gross: number | null; currency: string; counted: boolean; about: Both }[];
   /** How many are in no sum until a person fills in what was not read. */
@@ -113,6 +119,22 @@ export interface MonthReportData {
   view: InvoicesView;
 }
 
+/** A letter to a company, as it was in one state: a draft of the agent, edited by a person, or sent. */
+export interface CompanyMessageData {
+  company: string;
+  to: string;
+  /** Of the letter, not of the reader. */
+  language: Language;
+  subject: string;
+  /** Plain text, also typed by a person. */
+  body: string;
+  about: SaidFinding[];
+  edited: boolean;
+  /** The sending is simulated. */
+  sentAt: string | null;
+  view: InvoicesView;
+}
+
 /** A map in which the user picks a plot; without `at` it shows the whole country. */
 export interface MapData {
   label: string;
@@ -121,11 +143,11 @@ export interface MapData {
 }
 
 /** The cards whose data is a lasting result. The page of an Artifact draws them as the chat does. */
-export const ARTIFACT_KINDS = ["pcBuilds", "text", "parcel", "monthReport"] as const satisfies (keyof HubData)[];
+export const ARTIFACT_KINDS = ["pcBuilds", "text", "parcel", "monthReport", "companyMessage"] as const satisfies (keyof HubData)[];
 export type ArtifactKind = (typeof ARTIFACT_KINDS)[number];
 /** The cards of each agent that go back to it with the next message, because it keeps no conversation. The last one counts. */
 export const cardsOf = {
-  northdesk: [], "pc-builder": ["pcBuilds"], parcel: ["parcel"], writing: ["text"], invoices: ["invoices", "monthReport"],
+  northdesk: [], "pc-builder": ["pcBuilds"], parcel: ["parcel"], writing: ["text"], invoices: ["invoices", "monthReport", "companyMessage"],
 } as const satisfies Record<AgentId, readonly (keyof HubData)[]>;
 export type CardKind = (typeof cardsOf)[AgentId][number];
 /** Results that stay with their agent, which has only the current one. The key leads to it, and a version is only the time of a change. */
@@ -176,6 +198,7 @@ export type HubData = {
   text: TextData;
   invoices: InvoicesData;
   monthReport: MonthReportData;
+  companyMessage: CompanyMessageData;
   artifact: ArtifactData;
   problem: { text: string };
   choices: { label: string; send: string; agentId?: AgentId }[];

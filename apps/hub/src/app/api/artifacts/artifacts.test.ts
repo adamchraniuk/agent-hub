@@ -385,3 +385,27 @@ test("a report made only in the panel can be continued in a new conversation", a
   await ola.say("A koszty według kategorii?", body.conversationId);
   expect(sent()).toMatchObject({ last: { company: "Kwarcowa Piekarnia", view: { month: "2026-11" } }, artifact: KEY });
 });
+
+const MESSAGE = { agentId: "invoices", kind: "companyMessage", key: (recorded.message.find((c) => c.type === "data-artifact")!.data as { key: string }).key };
+const inPanel = (what: "edit" | "send", body = {}) => fetch(`${agents.base}/invoices/${what}`, { method: "POST", body: JSON.stringify(body) });
+
+test("a message drafted in the chat, edited and sent in the panel is one artifact, and each version keeps its own state", async () => {
+  agents.reset();
+  const ola = somebody();
+  await ola.say("Napisz do Kwarcowej Piekarni wiadomość o uwagach z zeszłego miesiąca");
+  const [message] = await ola.artifacts();
+  expect(message).toMatchObject({ agentId: "invoices", kind: "companyMessage", name: "Kwarcowa Piekarnia: wiadomość, listopad 2026", version: 1 });
+  await inPanel("edit", { body: "Moje <b>słowa</b>" });
+  expect((await ola.call("POST", "artifacts", MESSAGE)).body).toMatchObject({ id: message!.id, version: 2, added: true });
+  await inPanel("send");
+  expect((await ola.call("POST", "artifacts", MESSAGE)).body).toMatchObject({ version: 3, added: true });
+  await inPanel("send");
+  expect((await ola.call("POST", "artifacts", MESSAGE)).body).toMatchObject({ version: 3, added: false });
+  const states = await Promise.all([1, 2, 3].map(async (version) => (await ola.version(message!.id, version)).content as { body: string; edited: boolean; sentAt: string | null }));
+  expect(states).toMatchObject([{ body: expect.stringMatching(/^Dzień dobry,/), edited: false, sentAt: null }, { body: "Moje <b>słowa</b>", edited: true, sentAt: null }, { body: "Moje <b>słowa</b>", sentAt: "2026-12-30T11:00:00.000Z" }]);
+  expect(await ola.artifacts()).toHaveLength(1);
+
+  await ola.call("POST", `artifacts/${message!.id}/continue`, { version: 1 });
+  await ola.say("Skróć ją");
+  expect(sent()).toMatchObject({ last: { company: "Kwarcowa Piekarnia", asked: { wants: "message" }, view: { message: MESSAGE.key } }, artifact: MESSAGE.key });
+});

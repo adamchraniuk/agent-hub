@@ -1,4 +1,4 @@
-import { say } from "language";
+import { LANGUAGES, say } from "language";
 import { generateId, parseJsonEventStream, type UIMessageChunk, uiMessageChunkSchema } from "ai";
 import { z } from "zod";
 import type { AgentGraph } from "agent-graph";
@@ -19,7 +19,8 @@ const both = <T extends z.ZodType>(value: T) => z.object({ pl: value, en: value 
 const direction = z.enum(["sales", "cost"]);
 const grosze = z.number().int();
 const sums = { net: grosze, vat: grosze, gross: grosze };
-const invoicesView = z.object({ company: text.optional(), month: text.optional(), state: text.optional(), invoice: text.optional() });
+const invoicesView = z.object({ company: text.optional(), month: text.optional(), state: text.optional(), invoice: text.optional(), message: text.optional() });
+const saidFindings = z.array(z.object({ said: both(z.object({ title: text, tag: text, detail: text, amount: text })), invoice: text.optional() }));
 
 /** What each kind of card must hold. The rest of a card's data is the agent's own and goes back to it unread. */
 const CARDS = {
@@ -41,9 +42,10 @@ const CARDS = {
     totals: z.array(z.object({ direction, invoices: z.number(), ...sums })),
     categories: z.array(z.object({ name: both(text), invoices: z.number(), ...sums })),
     rates: z.array(z.object({ direction, name: both(text), ...sums })),
-    findings: z.array(z.object({ said: both(z.object({ title: text, tag: text, detail: text, amount: text })), invoice: text.optional() })),
+    findings: saidFindings,
     invoices: z.array(z.object({ id: text, number: text, partner: text, direction, issuedOn: z.iso.date().nullable(), gross: grosze.nullable(), currency: text.regex(/^[A-Z]{3}$/), counted: z.boolean(), about: both(text) })),
   }),
+  companyMessage: z.looseObject({ company: text, to: text, language: z.enum(LANGUAGES), subject: text, body: text, about: saidFindings, edited: z.boolean(), sentAt: z.iso.datetime().nullable(), view: invoicesView }),
   choices: z.array(z.object({ label: text, send: text })),
 };
 type Card = keyof typeof CARDS;

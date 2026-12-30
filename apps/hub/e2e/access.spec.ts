@@ -2,8 +2,8 @@ import { expect, type Page, test } from "@playwright/test";
 import { PASSWORD, USER } from "./login";
 
 const say = async (page: Page, text: string) => {
-  await page.getByLabel("Wiadomość").fill(text);
-  await page.getByLabel("Wiadomość").press("Enter");
+  await page.getByRole("textbox", { name: "Wiadomość", exact: true }).fill(text);
+  await page.getByRole("textbox", { name: "Wiadomość", exact: true }).press("Enter");
 };
 const signIn = async (page: Page) => {
   await page.getByRole("link", { name: "Zaloguj" }).click();

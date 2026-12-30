@@ -1,8 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
 
 const send = async (page: Page, text: string) => {
-  await page.getByLabel("Wiadomość").fill(text);
-  await page.getByLabel("Wiadomość").press("Enter");
+  await page.getByRole("textbox", { name: "Wiadomość", exact: true }).fill(text);
+  await page.getByRole("textbox", { name: "Wiadomość", exact: true }).press("Enter");
 };
 
 test("the real screen of invoices stands beside the chat, shows what the answer is about, and only a person approves there", async ({ page }) => {
@@ -98,4 +98,49 @@ test("a month report made in the chat and in the real panel is one artifact, and
   await page.getByRole("region", { name: /^Raport: Kwarcowa Piekarnia/ }).last().scrollIntoViewIfNeeded();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: "test-results/real-report-phone.png" });
+});
+
+test("a message to a company: drafted in the chat, edited and sent in the real panel, and three versions of one artifact", async ({ page }) => {
+  await page.goto("/");
+  await send(page, "Napisz do Kwarcowej Piekarni wiadomość o uwagach z zeszłego miesiąca");
+  const card = page.getByRole("region", { name: "Wiadomość do firmy Kwarcowa Piekarnia" });
+  await expect(card).toContainText("Szkic agenta");
+  await expect(page.getByText(/^Artefakt: Kwarcowa Piekarnia: wiadomość, .* v1$/)).toBeVisible();
+  const screen = page.frameLocator("iframe");
+  const letter = screen.getByRole("region", { name: "Wiadomość do firmy" });
+  await expect(letter.getByLabel("Treść")).toHaveValue(/^Dzień dobry,/);
+  await page.screenshot({ path: "test-results/real-message-chat.png" });
+
+  const panel = page.getByRole("complementary", { name: "Panel faktur" });
+  await letter.getByLabel("Temat").fill("Dwie sprawy z zeszłego miesiąca");
+  await letter.getByRole("button", { name: "Zapisz zmiany" }).click();
+  await expect(panel.getByText(/^Zapisane w Artefaktach/)).toContainText("v2");
+  await page.screenshot({ path: "test-results/real-message-edited.png" });
+  await letter.getByRole("button", { name: "Wyślij (symulacja)" }).click();
+  await page.screenshot({ path: "test-results/real-message-dialog.png" });
+  await screen.getByRole("dialog").getByRole("button", { name: "Wyślij", exact: true }).click();
+  await expect(letter.getByText(/Nic nie opuściło tego komputera/)).toBeVisible();
+  await expect(panel.getByText(/^Zapisane w Artefaktach/)).toContainText("v3");
+  await page.screenshot({ path: "test-results/real-message-sent.png" });
+
+  await send(page, "Wyślij to");
+  await expect(page.getByText(/^Tego nie robię/)).toBeVisible();
+  await page.goto("/artifacts");
+  await page.getByRole("link", { name: /wiadomość/ }).click();
+  await expect(page.getByRole("region", { name: "Wersja 3" })).toContainText("Wysłana (symulacja)");
+  await page.screenshot({ path: "test-results/real-message-v3.png" });
+  await page.getByRole("button", { name: "Pokaż v2" }).click();
+  await expect(page.getByRole("region", { name: "Wersja 2" })).toContainText("Dwie sprawy z zeszłego miesiąca");
+  await page.getByRole("button", { name: "Pokaż v1" }).click();
+  await expect(page.getByRole("region", { name: "Wersja 1" })).toContainText("Faktury do wyjaśnienia");
+  await page.screenshot({ path: "test-results/real-message-v1.png" });
+
+  await page.getByRole("button", { name: "Kontynuuj od v1" }).click();
+  await page.setViewportSize({ width: 390, height: 800 });
+  await expect(card.last()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: "test-results/real-message-phone-chat.png" });
+  await card.last().getByRole("button").last().click();
+  await expect(letter.getByText(/Nic nie opuściło tego komputera/)).toBeVisible();
+  await page.screenshot({ path: "test-results/real-message-phone.png" });
 });
