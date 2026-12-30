@@ -93,6 +93,10 @@ const MIGRATIONS = [
     PRIMARY KEY (owner, finding)
   );
   `,
+  `
+  ALTER TABLE invoices ADD COLUMN by_model BOOLEAN NOT NULL DEFAULT false, ADD COLUMN corrected BOOLEAN NOT NULL DEFAULT false, ADD COLUMN unsure TEXT[] NOT NULL DEFAULT '{}';
+  ALTER TABLE imports ADD COLUMN pages INTEGER NOT NULL DEFAULT 0, DROP CONSTRAINT imports_state_check, ADD CHECK (state IN ('waiting', 'reading', 'done', 'failed', 'held'));
+  `,
 ];
 
 export const openInvoicesDatabase = (url?: string): Database => openDatabase({ schema: "invoices", migrations: MIGRATIONS, url });

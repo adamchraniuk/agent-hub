@@ -8,8 +8,13 @@ export type Source = (typeof SOURCES)[number];
 export const OUT_OF_SCOPE = ["currency", "correction", "advance", "simplified", "rate", "procedure", "gross_prices"] as const;
 export type OutOfScope = (typeof OUT_OF_SCOPE)[number];
 
+/** Values that the model did not find. A person has to look at each of them. */
+export const UNSURE = ["number", "issuedOn", "seller", "sellerTaxId", "buyer", "buyerTaxId", "currency", "lines", "net", "vat", "gross"] as const;
+export type Unsure = (typeof UNSURE)[number];
+
 export type Direction = "sales" | "cost";
-export type VatRate = "23" | "8" | "5" | "0" | "exempt";
+export const VAT_RATES = ["23", "8", "5", "0", "exempt"] as const;
+export type VatRate = (typeof VAT_RATES)[number];
 
 export interface Party {
   name: string;
@@ -52,6 +57,12 @@ export interface InvoiceSummary extends Sums {
   currency: string;
   /** Empty for an Invoice that is checked and counted. */
   outOfScope: OutOfScope[];
+  /** Read by a model from a PDF or a picture. Only such values may be corrected. */
+  byModel: boolean;
+  /** A person has corrected or confirmed the values. */
+  corrected: boolean;
+  /** Empty values that wait for a person. As long as there are any, the Invoice cannot be approved. */
+  unsure: Unsure[];
   /** The kinds of its open Findings. */
   attention: FindingKind[];
 }
@@ -65,7 +76,7 @@ export interface InvoiceList {
 /** What became of a decision about many Invoices. */
 export interface Decided {
   changed: string[];
-  skipped: { id: string; number: string; why: "decided" | "findings" }[];
+  skipped: { id: string; number: string; why: "decided" | "findings" | "unsure" }[];
 }
 
 export interface Line extends Sums {
@@ -87,6 +98,23 @@ export interface Invoice extends InvoiceSummary {
   findings: Finding[];
   /** The name of the file from which it was read. */
   original: string | null;
+  /** How many pages of the original can be shown as pictures. */
+  pages: number;
+}
+
+/** What a person may correct. The rest of the Invoice is counted from it. */
+export interface Correction extends Sums {
+  number: string;
+  issuedOn: string;
+  soldOn: string;
+  dueOn: string | null;
+  seller: Party;
+  buyer: Party;
+  currency: string;
+  /** Without "currency", which follows from the currency itself. */
+  outOfScope: OutOfScope[];
+  /** Left out when the Invoice is out of scope. */
+  lines: Omit<Line, "gross">[];
 }
 
 export const FINDING_KINDS = ["duplicate", "sums", "tax_id", "missing", "unpaid"] as const;
@@ -142,9 +170,12 @@ export interface FindingList {
 }
 
 /** As in KSeF, for an e-invoice without attachments. */
-export const MAX_FILE_BYTES = 1_000_000;
+export const MAX_XML_BYTES = 1_000_000;
+/** A PDF or a picture. Next.js passes on at most 10 MB. */
+export const MAX_FILE_BYTES = 8_000_000;
 
-export type ImportState = "waiting" | "reading" | "done" | "failed";
+/** "held" needs a model, which is not there. It goes on when a person asks for it. */
+export type ImportState = "waiting" | "reading" | "done" | "failed" | "held";
 
 /** One file, or one document of another Source, on its way to the Office. */
 export interface Import {
@@ -152,7 +183,7 @@ export interface Import {
   source: Source;
   name: string;
   state: ImportState;
-  /** Why it failed. */
+  /** Why it failed or is held. */
   error: string | null;
   /** The Office already had this Invoice from this Source, so nothing was added. */
   known: boolean;

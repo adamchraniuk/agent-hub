@@ -1,4 +1,4 @@
-import type { Direction, FindingKind, ImportState, InvoiceState, OutOfScope, Source, VatRate } from "./types.ts";
+import type { Direction, FindingKind, ImportState, InvoiceState, OutOfScope, Source, Unsure, VatRate } from "./types.ts";
 
 type Say = (pl: string, en: string) => string;
 
@@ -12,6 +12,7 @@ export const importStateName = (say: Say): Record<ImportState, string> => ({
   reading: say("Czytam…", "Reading…"),
   done: say("Dodana", "Added"),
   failed: say("Nie udało się", "Failed"),
+  held: say("Czeka na model", "Waits for a model"),
 });
 export const sourceName = (say: Say): Record<Source, string> => ({
   northdesk: "Northdesk",
@@ -26,6 +27,19 @@ export const findingName = (say: Say): Record<FindingKind, string> => ({
   tax_id: say("Błędny NIP", "Wrong tax number"),
   missing: say("Brak faktury", "Missing invoice"),
   unpaid: say("Po terminie", "Overdue"),
+});
+export const unsureName = (say: Say): Record<Unsure, string> => ({
+  number: say("numer", "number"),
+  issuedOn: say("data wystawienia", "date of issue"),
+  seller: say("sprzedawca", "seller"),
+  sellerTaxId: say("NIP sprzedawcy", "seller's tax no."),
+  buyer: say("nabywca", "buyer"),
+  buyerTaxId: say("NIP nabywcy", "buyer's tax no."),
+  currency: say("waluta", "currency"),
+  lines: say("pozycje", "items"),
+  net: say("netto", "net"),
+  vat: "VAT",
+  gross: say("brutto", "gross"),
 });
 export const outOfScopeName = (say: Say): Record<OutOfScope, string> => ({
   currency: say("inna waluta", "currency"),

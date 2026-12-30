@@ -2,13 +2,14 @@ import "reflect-metadata";
 import { afterAll } from "bun:test";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Test } from "@nestjs/testing";
+import type { ModelCall } from "agent-models";
 import { startTestAuth, type TestPerson } from "auth-client/testing";
 import { testDatabase } from "database/testing";
 import type { Import, Imported, InvoiceList, Office } from "../../../shared/types.ts";
 import { AppModule } from "../app.module.ts";
 import { configureApp } from "../core/configureApp.ts";
 import type { Settings } from "../core/settings.ts";
-import { CLOCK, SETTINGS } from "../core/tokens.ts";
+import { CLOCK, MODEL, SETTINGS } from "../core/tokens.ts";
 import { type Sources, SOURCES } from "../imports/source.ts";
 import { type Times, TIMES } from "../imports/worker.ts";
 
@@ -20,18 +21,20 @@ interface Options {
   database?: string;
   sources?: Partial<Sources>;
   times?: Partial<Times>;
+  model?: ModelCall | null;
   /** Starts something that stands at Northdesk's address and uses the same login service. */
   northdesk?: (login: string) => Promise<string>;
 }
 
 /** The whole API over HTTP, with an empty database and a login service of its own. Call it at the top of a test file, not in a test. */
-export async function openInvoices({ today = "2026-11-20", database, sources, times, northdesk }: Options = {}) {
+export async function openInvoices({ today = "2026-11-20", database, sources, times, model = null, northdesk }: Options = {}) {
   const login = await startTestAuth();
   const settings: Settings = { api: new URL("http://127.0.0.1:0"), screen: new URL(SCREEN), northdesk: new URL((await northdesk?.(login.url)) ?? "http://127.0.0.1:1"), auth: login.url, database: database ?? (await testDatabase()) };
   let now = new Date(`${today}T12:00:00Z`);
   const building = Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(SETTINGS).useValue(settings)
     .overrideProvider(CLOCK).useValue(() => now)
+    .overrideProvider(MODEL).useValue(model)
     .overrideProvider(TIMES).useValue({ look: 50, hold: 5000, pause: 10, ...times });
   if (sources) building.overrideProvider(SOURCES).useValue(sources);
   const testing = await building.compile();
@@ -61,7 +64,7 @@ export async function openInvoices({ today = "2026-11-20", database, sources, ti
     async function settled(): Promise<Import[]> {
       for (const until = Date.now() + 15_000; Date.now() < until; await Bun.sleep(20)) {
         const all = await imports();
-        if (all.every(({ state }) => state === "done" || state === "failed")) return all;
+        if (all.every(({ state }) => state !== "waiting" && state !== "reading")) return all;
       }
       throw new Error(`Still at work: ${JSON.stringify(await imports())}`);
     }
