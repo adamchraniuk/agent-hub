@@ -41,6 +41,7 @@ jobs:
           - { app: hub, browser: --only-shell }
           - { app: pc-builder, browser: --only-shell }
           - { app: parcel-analysis, browser: --only-shell }
+          - { app: invoice-assistant, browser: --only-shell }
           # The headless shell cannot load extensions, so this one needs the full Chromium.
           - { app: writing-assistant, browser: --no-shell }
     env:

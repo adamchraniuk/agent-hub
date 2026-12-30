@@ -83,7 +83,7 @@ function worker() {
   work = run("worker", ["bun", "src/worker.ts"], { onExit: () => void setTimeout(worker, RESTART_MS) });
 }
 
-const AGENTS = [["northdesk", "northdesk-sales-assistant", config.northdesk()], ["pc-builder", "pc-builder", config.pcBuilder()], ["działki", "parcel-analysis", config.parcel()], ["tekst", "writing-assistant", config.writing()]] as const;
+const AGENTS = [["northdesk", "northdesk-sales-assistant", config.northdesk()], ["pc-builder", "pc-builder", config.pcBuilder()], ["działki", "parcel-analysis", config.parcel()], ["tekst", "writing-assistant", config.writing()], ["faktury", "invoice-assistant", config.invoices()]] as const;
 async function agents() {
   for (const [name, folder, address] of AGENTS) {
     const cwd = config.agentFile(folder);
