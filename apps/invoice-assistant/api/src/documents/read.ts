@@ -34,7 +34,8 @@ export const form = z.object({
   issuedOn: text("Date of issue (data wystawienia)"),
   soldOn: text("Date of sale or delivery (data sprzedaży, data dostawy). null when the document has none, \"unreadable\" when it is there but cannot be read"),
   dueOn: text("Payment due (termin płatności). null when the document has none or gives only a number of days, \"unreadable\" when a date is there but cannot be read"),
-  paidOn: text("Date of payment, only when the document says that it was paid (zapłacono)"),
+  paidOn: text("Date of payment, only when the document says that the whole amount was paid (zapłacono). null when only a part was paid"),
+  leftToPay: text("Amount still to pay, only when the document says that a part was paid before (pozostaje do zapłaty)"),
   currency: text("Three letters, for example PLN for zł"),
   seller: side("Who issued it"),
   buyer: side("Who got it"),
@@ -122,6 +123,8 @@ export function invoiceFrom(said: Form, { key, today, pages, texts = [] }: { key
     seller, buyer, currency, outOfScope, lines,
     net: known(money(said.net), "net", 0), vat: known(money(said.vat), "vat", 0), gross: known(money(said.gross), "gross", 0),
   };
+  const left = money(said.leftToPay);
+  if (left !== null && left > 0 && left !== invoice.gross) invoice.paidOn = null;
   const isKnown = invoice.number && (seller.taxId || seller.name);
   return { key: isKnown ? invoiceKey(invoice) : key, byModel: true, pages, texts, unsure: [...unsure], ...invoice };
 }

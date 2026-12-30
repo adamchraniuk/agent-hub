@@ -271,7 +271,7 @@ Each file was read once with `claude-code:haiku` on 30 December 2026:
 | the first 50 | 50 | 950 of 950 |
 | hard | 17 | 321 of 323 |
 
-The two wrong ones were silent. The day of a part payment was read as the day on which the Invoice was paid, and then the app does not say that it is unpaid. In the low resolution a letter of the buyer's street was wrong. All four values under ink were left out and marked. One reading of each file says little about rare mistakes.
+The two wrong ones were silent. The day of a part payment was read as the day on which the Invoice was paid. Since then the model also copies what is left to pay, and code counts such an Invoice as unpaid: right in 3 of 3 later readings. In the low resolution a letter of the buyer's street was wrong. All four values under ink were left out and marked. One reading of each file says little about rare mistakes.
 
 `bun run eval --model …` reads all the files, one call for each. `--group hard,scan` or `--case 01-text` narrows it, and `--set-baseline latest` keeps a full run for later comparisons ([evals](../../packages/evals)). The baseline holds the first 50.
 

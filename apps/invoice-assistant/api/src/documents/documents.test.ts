@@ -43,6 +43,19 @@ test("a PDF with text goes to the model as text, and its Invoice waits for a per
   });
 });
 
+test("an Invoice paid in part is still unpaid, and one that states its whole amount beside the day of payment is paid", async () => {
+  const lena = person("lena");
+  const read = async (number: string, leftToPay: string | null) => {
+    answers(() => ({ ...answerOf(paper), number, dueOn: "2026-10-01", paidOn: "2026-09-20", leftToPay }));
+    const { paidOn, attention } = await one(lena, (await added(lena, `${number}.pdf`, await pdfOf({ ...paper, number }))).invoices[0]!.id);
+    return [paidOn, attention.includes("unpaid")];
+  };
+  expect(await read("P-1", "1960.00")).toEqual([null, true]);
+  expect(await read("P-2", "2460.00")).toEqual(["2026-09-20", false]);
+  expect(await read("P-3", "0.00")).toEqual(["2026-09-20", false]);
+  expect(await read("P-4", null)).toEqual(["2026-09-20", false]);
+});
+
 test("the columns of a table stay apart in the text", async () => {
   answers(() => answerOf(paper));
   await added(person("ola2"), "woda.pdf", await pdfOf({ ...paper, lines: [{ ...paper.lines[0]!, name: "Woda źródlana 5 l", quantity: 30 }] }));
