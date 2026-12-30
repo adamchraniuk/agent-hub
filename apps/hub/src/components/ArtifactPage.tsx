@@ -97,7 +97,7 @@ export function ArtifactPage({ id, asked, parcelAgent }: Props) {
         </>
       )}
       {plot && (
-        <ArtifactWindow place={place} narrow={narrow} onPlace={move} onClose={close} dropping={false} name={say("Okno działki", "Plot window")} title={say(`Działka ${plot}`, `Plot ${plot}`)}
+        <ArtifactWindow place={place} narrow={narrow} onPlace={move} onClose={close} backTo={say("Do artefaktu", "To the artifact")} dropping={false} name={say("Okno działki", "Plot window")} title={say(`Działka ${plot}`, `Plot ${plot}`)}
           field={say("Co zmienić", "What to change")} example={say("Napisz, co zmienić, np. więcej kwiatów przy tarasie", "Write what to change, e.g. more flowers by the terrace")} note={say("Wiadomość otworzy rozmowę o tej działce.", "A message opens the conversation about this plot.")} problem={problem} onAsk={goOn}>
           <PlotFrame agent={parcelAgent} id={plot} onVariant={setVariant} onEscape={close} />
         </ArtifactWindow>

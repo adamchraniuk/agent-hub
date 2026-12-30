@@ -142,7 +142,11 @@ test("a plot opens from its page in the same window as in the chat, and a messag
     expect(page.url()).toBe(address);
   }
 
+  await page.setViewportSize({ width: 390, height: 800 });
   await card.click();
+  await expect(shown.getByRole("button", { name: "Zamknij okno" })).toHaveText("Do artefaktu");
+  expect(await fits(page)).toBe(true);
+  await page.setViewportSize({ width: 1440, height: 900 });
   await note.fill("niezapisane");
   await page.getByLabel("Co zmienić").fill("Ułóż na działce dom wolnostojący");
   page.once("dialog", (dialog) => void dialog.dismiss());
