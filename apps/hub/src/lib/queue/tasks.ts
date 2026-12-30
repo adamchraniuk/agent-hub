@@ -3,10 +3,11 @@ import { Queue } from "bullmq";
 import { say, spoken } from "language";
 import type { Redis } from "ioredis";
 import { config } from "../config";
-import { type AgentId, type HubLoad, isActive, type RunRecord, type TalkEvent, type TurnContext } from "../contract";
+import { type AgentId, type FileRef, type HubLoad, isActive, type RunRecord, type TalkEvent, type TurnContext } from "../contract";
 import { Conflict, NotFound, Unavailable } from "../respond";
+import { requestOf, titleOf } from "../files";
 import type { HubStore } from "../store/db";
-import { textOf, untilQuestion } from "../stream/thread";
+import { filesOf, textOf, untilQuestion } from "../stream/thread";
 import { RunLog } from "./log";
 import { ALIVE, CANCEL, connect, DAY, DESK, QUEUE } from "./redis";
 import { settle } from "./settle";
@@ -17,6 +18,7 @@ export interface TaskData {
 }
 
 const TITLE = 80;
+const MAX_REQUEST = 4500;
 const CONNECT_MS = 1500;
 const noRedis = () => say("Kolejka zadań nie działa. Uruchom hub poleceniem „bun run start”.", "The queue of tasks is not running. Start the hub with “bun run start”.");
 
@@ -79,10 +81,10 @@ export class Tasks {
     return { id: generateId(), agentId: "hub", route: null, status: "queued", startedAt: new Date().toISOString(), ms: 0, steps: [], language: spoken(), ...rest };
   }
 
-  async ask({ id, text, context, owner }: { id: string; text: string; context: TurnContext; owner: string }): Promise<string> {
+  async ask({ id, text, files = [], context, owner }: { id: string; text: string; files?: FileRef[]; context: TurnContext; owner: string }): Promise<string> {
     await this.ready();
-    const run = this.create({ conversationId: id, messageId: generateId(), context, request: text });
-    await this.store.ask(run, { id: generateId(), role: "user", parts: [{ type: "text", text }] }, text.slice(0, TITLE), owner);
+    const run = this.create({ conversationId: id, messageId: generateId(), context, request: requestOf(say, text, files).slice(0, MAX_REQUEST) });
+    await this.store.ask(run, { id: generateId(), role: "user", parts: [...(text ? [{ type: "text" as const, text }] : []), ...(files.length ? [{ type: "data-files" as const, data: files }] : [])] }, titleOf(text, files).slice(0, TITLE), owner);
     return this.start(run);
   }
 
@@ -103,9 +105,11 @@ export class Tasks {
     const message = await this.store.message(old.conversationId, old.messageId);
     const question = untilQuestion((await this.store.messages(old.conversationId)) ?? [], old.messageId).at(-1);
     if (!message || !question) throw new Conflict(say("Tej odpowiedzi już nie ma.", "This answer no longer exists."));
+    const files = filesOf(question);
+    if (files[0] && chosen && chosen !== files[0].agentId) throw new Conflict(say("Ten agent nie przyjmuje plików z tej wiadomości.", "This agent does not take the files of this message."));
     const agentId = chosen ?? (old.agentId === "hub" ? undefined : old.agentId);
     const run = this.create({
-      conversationId: old.conversationId, messageId: old.messageId, context: old.context, request: message.metadata?.asked ?? textOf(question),
+      conversationId: old.conversationId, messageId: old.messageId, context: old.context, request: message.metadata?.asked ?? requestOf(say, textOf(question), files).slice(0, MAX_REQUEST),
       ...(agentId && { agentId, route: { decision: agentId === old.agentId ? "stay" as const : "handoff" as const, agentId, by: "rule" as const, reason: chosen ? say("Agent wybrany ręcznie.", "Agent chosen by hand.") : say("Powtórzone na Twoją prośbę.", "Repeated at your request."), ms: 0 } }),
     });
     await this.store.again(run);

@@ -1,6 +1,6 @@
 import { say } from "language";
 import type { AgentId, HubMessage, RouteDecision, TurnContext } from "../contract";
-import { activeAgent, textOf } from "../stream/thread";
+import { activeAgent, filesOf, textOf } from "../stream/thread";
 
 export const PARCEL_ID = /(?<![\d.])\d{6}_\d\.\d{4}\.(?:AR_\d+\.)?\d+(?:\/\d+)?/;
 /** A latitude and a longitude in Poland, in any order. */
@@ -16,6 +16,8 @@ export const toHub = (by: RouteDecision["by"], reason: string): Decided => ({ de
 /** Cases that need no understanding of the text. Null leaves the decision to the router. */
 export function certain(messages: HubMessage[], context: TurnContext): Decided | null {
   const active = activeAgent(messages);
+  const [file] = filesOf(messages.at(-1));
+  if (file) return toAgent(file.agentId, active, "rule", say("Wiadomość ma pliki, które przyjmuje ten agent.", "The message has files that this agent takes."));
   if (context.agentId) return toAgent(context.agentId, active, "rule", say("Agent wybrany ręcznie.", "Agent chosen by hand."));
   const text = textOf(messages.at(-1));
   if (WITH_TEXT.test(text)) return toAgent("writing", active, "rule", say("Wiadomość to polecenie i tekst do tłumaczenia albo poprawy.", "The message is a request and a text to translate or correct."));

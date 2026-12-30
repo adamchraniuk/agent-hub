@@ -25,6 +25,8 @@ const ROUTES: Record<string, "guest" | "user" | "admin" | "owner" | "owner or ad
   "GET conversations/[id]/events": "owner",
   "POST decisions": "owner",
   "GET evals": "admin",
+  "GET files": "guest",
+  "POST files": "guest",
   "GET graphs/[agentId]": "admin",
   "GET monitoring": "admin",
   "GET monitoring/history": "admin",
