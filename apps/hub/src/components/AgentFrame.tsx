@@ -2,6 +2,7 @@
 
 import { useSay } from "language/react";
 import { useEffect, useRef, useState } from "react";
+import { shownMode, watchMode } from "ui/browser";
 
 const READY_MS = 10_000;
 
@@ -31,7 +32,7 @@ export function AgentFrame({ title, silent, address, busy, version, showing, onS
 
   const tell = () => {
     const { onSaid: _, ...told } = latest.current;
-    frame.current?.contentWindow?.postMessage({ type: "host", ...told }, origin);
+    frame.current?.contentWindow?.postMessage({ type: "host", mode: shownMode(), ...told }, origin);
   };
   useEffect(() => {
     const listen = ({ source, origin: from, data }: MessageEvent) => {
@@ -46,10 +47,11 @@ export function AgentFrame({ title, silent, address, busy, version, showing, onS
     return () => { window.removeEventListener("message", listen); clearTimeout(timer); };
   }, [address, attempt]);
   useEffect(() => { if (state === "ready") tell(); }, [state, version, busy, showing?.key]);
+  useEffect(() => (state === "ready" ? watchMode(tell) : undefined), [state, address]);
 
   return (
     <>
-      {state === "silent" && <p className="problem">{silent} <button type="button" className="link" onClick={() => { setState("loading"); setAttempt((n) => n + 1); }}>{say("Wczytaj ponownie", "Load again")}</button></p>}
+      {state === "silent" && <p className="problem">{silent} <button type="button" className="txt" onClick={() => { setState("loading"); setAttempt((n) => n + 1); }}>{say("Wczytaj ponownie", "Load again")}</button></p>}
       <iframe key={attempt} ref={frame} title={title} src={address} />
     </>
   );

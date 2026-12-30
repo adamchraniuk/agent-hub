@@ -98,7 +98,7 @@ function Delivery({ to, fromAccount, receipt, title = say("Dostawa", "Delivery")
 }
 
 function Decide({ yes, no, onDecide }: { yes: string; no: string; onDecide: (approved: boolean) => void }) {
-  return <div className="actions"><button type="button" className="primary" onClick={() => onDecide(true)}>{yes}</button><button type="button" onClick={() => onDecide(false)}>{no}</button></div>;
+  return <div className="actions"><button type="button" className="main" onClick={() => onDecide(true)}>{yes}</button><button type="button" onClick={() => onDecide(false)}>{no}</button></div>;
 }
 
 function RequestCard({ request, knowledge, title, alreadyOpen }: { request: ChatOrderRequest; knowledge: Knowledge; title: string; alreadyOpen?: boolean }) {

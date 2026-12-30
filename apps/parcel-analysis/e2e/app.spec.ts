@@ -391,6 +391,23 @@ test("in the hub's frame the editor tells which layout is open and waits while t
   await expect(editor.getByRole("tab", { name: "Działka" })).toBeVisible();
 });
 
+test("the hub's frame changes the mode of an open editor, and hears an Escape that the editor does not need", async ({ page, baseURL }) => {
+  await page.goto(HOST + framing(`${baseURL}/?embed=1&parcel=${encodeURIComponent(NARROW)}`));
+  const editor = page.frameLocator("iframe");
+  await expect(editor.getByRole("tab", { name: "Działka" })).toBeVisible();
+  for (const mode of ["dark", "light"]) {
+    await page.evaluate(({ to, mode }) => document.querySelector("iframe")!.contentWindow!.postMessage({ type: "host", busy: false, version: "1", mode }, to), { to: baseURL!, mode });
+    await expect(editor.locator("html")).toHaveAttribute("data-mode", mode);
+  }
+  const escapes = () => page.evaluate(() => (window as unknown as { heard: { type: string }[] }).heard.filter(({ type }) => type === "escape").length);
+  await editor.getByText("Więcej", { exact: true }).click();
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(100);
+  expect(await escapes()).toBe(0);
+  await editor.getByRole("tab", { name: "Działka" }).press("Escape");
+  await expect.poll(escapes).toBe(1);
+});
+
 test("a page at another local address cannot show the editor", async ({ page, baseURL }) => {
   const other = host();
   await new Promise<void>((done) => other.listen(3023, "127.0.0.1", done));

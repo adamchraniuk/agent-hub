@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { dated, useApi } from "@/components/api";
 import { useRefresh } from "@/components/useRefresh";
-import { AGENT_IDS, agentNames, type ArtifactRow, linkTo } from "@/lib/contract";
+import { AGENT_IDS, agentNames, type ArtifactRow, kindNames, linkTo } from "@/lib/contract";
 
 const REFRESH_MS = 3000;
 
@@ -15,6 +15,7 @@ const plain = (text: string) => text.toLowerCase().replace(/\s+/g, " ").trim();
 export default function ArtifactsPage() {
   const say = useSay();
   const names = agentNames(say);
+  const kinds = kindNames(say);
   const { data, error, reload } = useApi<ArtifactRow[]>("/api/artifacts");
   const talks = useApi<{ id: string; title: string; active: boolean }[]>("/api/conversations");
   useRefresh(reload, REFRESH_MS);
@@ -25,7 +26,7 @@ export default function ArtifactsPage() {
   const found = data?.filter((a) => (!agent || a.agentId === agent) && plain(a.name).includes(plain(words)));
   return (
     <main className="stack">
-      <header className="split"><h1>{say("Artefakty", "Artifacts")}</h1></header>
+      <h1>{say("Artefakty", "Artifacts")}</h1>
       <p className="quiet">{say("Wyniki pracy agentów, do których możesz wrócić. Każda zmiana to nowa wersja, a stare zostają. Działka otwiera się zawsze z obecnym projektem. Artefakty widzisz tylko Ty.", "Results of the agents that you can come back to. Each change is a new version, and the old ones stay. A plot always opens with its current project. Only you see your artifacts.")}</p>
       {error && <p className="problem">{error}</p>}
       <p role="status" className="quiet">
@@ -37,11 +38,11 @@ export default function ArtifactsPage() {
         <>
           <div className="tools find">
             <input type="search" aria-label={say("Szukaj po nazwie", "Search by name")} placeholder={say("Szukaj po nazwie…", "Search by name…")} value={words} onChange={(e) => setWords(e.target.value)} />
-            <label>Agent <select value={agent} onChange={(e) => setAgent(e.target.value)}><option value="">{say("wszyscy", "all")}</option>{AGENT_IDS.filter((id) => data.some((a) => a.agentId === id)).map((id) => <option key={id} value={id}>{names[id]}</option>)}</select></label>
           </div>
+          <div className="chips" role="group" aria-label="Agent">{["" as const, ...AGENT_IDS.filter((id) => data.some((a) => a.agentId === id))].map((id) => <button type="button" key={id} aria-pressed={agent === id} onClick={() => setAgent(id)}>{id ? names[id] : say("Wszystkie", "All")}</button>)}</div>
           {!found!.length && <p className="quiet">{say("Nic nie pasuje do wyszukiwania.", "Nothing matches the search.")}</p>}
           {!!found!.length && <ul className="artifacts" aria-label={say("Lista artefaktów", "List of artifacts")}>{found!.map((a) => (
-            <li key={a.id} className="panel"><Link href={`/artifacts/${a.id}`}>{a.name}</Link><span className="flag">{linkTo[a.kind] ? say(`zmiany: ${a.version}`, `changes: ${a.version}`) : `v${a.version}`}</span><small>{names[a.agentId]} · {dated(a.updatedAt)}</small></li>
+            <li key={a.id}><span><Link href={`/artifacts/${a.id}`}>{a.name}</Link><small>{names[a.agentId]}</small></span><span className="kind">{kinds[a.kind]}</span><span className="flag">{linkTo[a.kind] ? say(`zmiany: ${a.version}`, `changes: ${a.version}`) : `v${a.version}`}</span><span className="when">{dated(a.updatedAt)}</span></li>
           ))}</ul>}
         </>
       )}

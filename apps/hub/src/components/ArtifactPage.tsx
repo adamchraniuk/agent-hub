@@ -59,11 +59,11 @@ export function ArtifactPage({ id, asked, parcelAgent }: Props) {
           {name === null ? (
             <header className="split"><h1 className="heading">{artifact.name}</h1><div className="tools"><button type="button" onClick={() => setName(artifact.name)}>{say("Zmień nazwę", "Rename")}</button><button type="button" disabled={busy} onClick={remove}>{say("Usuń", "Delete")}</button></div></header>
           ) : (
-            <form className="tools find" onSubmit={rename}><input autoFocus aria-label={say("Nazwa", "Name")} maxLength={200} value={name} onChange={(e) => setName(e.target.value)} /><button type="submit" className="primary" disabled={busy || !name.trim()}>{say("Zapisz", "Save")}</button><button type="button" onClick={() => setName(null)}>{say("Anuluj", "Cancel")}</button></form>
+            <form className="tools find" onSubmit={rename}><input autoFocus aria-label={say("Nazwa", "Name")} maxLength={200} value={name} onChange={(e) => setName(e.target.value)} /><button type="submit" className="main" disabled={busy || !name.trim()}>{say("Zapisz", "Save")}</button><button type="button" onClick={() => setName(null)}>{say("Anuluj", "Cancel")}</button></form>
           )}
           <div className={`skill artifact ${current ? "current" : ""}`}>
             <section className="stack-inner" aria-label={current ? say("Obecny projekt", "Current project") : say(`Wersja ${shown.version}`, `Version ${shown.version}`)}>
-              <div className="split"><p className="quiet">{agentNames(say)[artifact.agentId]} · {current ? say("obecny projekt", "the current project") : <>v{shown.version} · {dated(shown.createdAt)}</>}</p><button type="button" className="primary" disabled={busy} onClick={() => void goOn()}>{current ? say("Kontynuuj w czacie", "Continue in the chat") : say(`Kontynuuj od v${shown.version}`, `Continue from v${shown.version}`)}</button></div>
+              <div className="split"><p className="quiet">{agentNames(say)[artifact.agentId]} · {current ? say("obecny projekt", "the current project") : <>v{shown.version} · {dated(shown.createdAt)}</>}</p><button type="button" className="main" disabled={busy} onClick={() => void goOn()}>{current ? say("Kontynuuj w czacie", "Continue in the chat") : say(`Kontynuuj od v${shown.version}`, `Continue from v${shown.version}`)}</button></div>
               {version.error && <p className="problem">{version.error}</p>}
               {version.data ? <ArtifactCard kind={artifact.kind} content={version.data.content} parcelAgent={parcelAgent} /> : !version.error && <p className="quiet">{say("Wczytuję wersję…", "Loading the version…")}</p>}
             </section>

@@ -45,6 +45,7 @@
         "react": "19.3.1",
         "react-dom": "19.3.1",
         "redis-memory-server": "0.18.2",
+        "ui": "workspace:*",
         "zod": "4.6.7",
       },
       "devDependencies": {
