@@ -5,7 +5,7 @@ const PLAIN: Record<PieceSet, string> = {
   swing: "log-two-seats timber-three-seats white-single canopy-sofa porch-bench nest steel-two-belts egg-closed toddler-plastic",
   compost: "three-bays one-bay-slatted two-bays-lid notched-boards thermo-bin cone-green pallets-two-bays wire-ring",
   shed: "gable-plank clapboard-double-door weathered-tin-roof lean-to-wall lean-to-side-window red-brick tool-cupboard metal-green",
-  gazebo: "square-white-rails pergola-bare-timber steel-hardtop octagon-white-lantern low-gable-metal bioclimatic-louvres bioclimatic-screens round-colonnade",
+  gazebo: "square-white-rails pergola-bare-timber steel-hardtop octagon-white-lantern low-gable-metal bioclimatic-louvres bioclimatic-screens",
   carport: "flat-timber-single flat-timber-double gable-front-single gable-double-tiled slope-timber-metal hip-tiled",
   dining: "slatted-six-folding round-four-armchairs oval-six-armchairs bistro-metal picnic-classic sling-six-glass sling-eight-composite teak-shell-chairs",
   lounge: "wood-corner rattan-corner wood-suite rattan-suite wood-bench-sofa aluminium-two-armchairs wood-facing-sofas rattan-horseshoe rattan-chaise",
@@ -22,7 +22,7 @@ const PLAIN: Record<PieceSet, string> = {
 
 const FULL = `hexagon-lattice square-curtains square-tiled-dining bioclimatic-lounge thatched-round thatched-parasol thatched-bar sliding-canopy-lounge sliding-canopy-timber
   rose-arch-walk pointed-arch-walk timber-walk-vine glass-dome canvas-dome timber-frame-gable grill-pavilion slope-slats-lounge slope-timber-dining glass-orangery round-log-shelter
-  iron-birdcage pagoda-tea-house day-bed-cube grill-hut-closed tipi-canvas stone-pillars-tiled mediterranean-pillars living-willow`;
+  iron-birdcage pagoda-red pagoda-tea-house day-bed-cube grill-hut-closed tipi-canvas stone-pillars-tiled mediterranean-pillars living-willow`;
 
 const FLOORS: Record<number, string> = {
   0.16: "hexagon-lattice octagon-white-lantern pagoda-red pagoda-tea-house",

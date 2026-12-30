@@ -52,6 +52,9 @@ describe("things of old gardens, saved without a Piece", () => {
   ])("are drawn as something plain: %j", (e) => {
     expect(drawnPiece(e)!.piece.traits.plain).toBe(true);
   });
+  test("keep a closed roof when a gazebo was round", () => {
+    expect(drawnPiece(thing("gazebo", undefined, 4, 4, { round: true }))!.piece.id).toBe("gazebo-octagon-white-lantern");
+  });
 });
 
 describe("the height that a thing stands at", () => {
