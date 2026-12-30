@@ -12,6 +12,7 @@
     "e2e": "playwright test",
     "eval": "bun --env-file=.env api/src/evals/run.ts",
     "eval:search": "bun --no-env-file api/src/evals/search.ts",
+    "eval:talks": "bun --env-file=.env api/src/evals/runTalks.ts",
     "eval:files": "bun --no-env-file api/src/evals/write.ts"
   },
   "devDependencies": {

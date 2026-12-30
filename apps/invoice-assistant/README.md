@@ -31,6 +31,7 @@ bun run build && bun run e2e   # the screen in Chromium; first: bunx playwright 
 bun run eval --model claude-code:haiku --files 12   # how well a real model reads; uses your limit
 bun run eval:search            # how well the contents are searched; without a model
 bun run eval --set-baseline latest                  # later runs are compared with this one
+bun run eval:talks --model claude-code:haiku        # whole conversations; uses your limit
 bun run eval:files             # only writes the made-up files of that check to .local/evals
 ```
 
@@ -140,6 +141,20 @@ flowchart LR
 - **The card names only the Invoices behind the answer.** The text of a document without pages to show stands under its lines on the screen.
 
 `bun run eval:search` asks 24 questions about 112 made-up Invoices, without a model. The right Invoice is in the first five Passages for 23 of them, with words written as the model is asked to give them, and also for 23 with only the words of the message. The words were written by hand, and the data is small and made for it, so this shows that the search works and not how well it does on real documents. The result is compared with the [baseline](evals/search/baseline.md), also in `bun run test`.
+
+### Whole conversations
+
+`bun run eval:talks` plays 36 conversations of one or two messages through the agent's HTTP API, each in a fresh Office of its own on 20 November 2026. Between the messages it gives back what the hub gives back: the last card and the key of its artifact. A person's edit of a letter goes through the same route as a click on the screen. Files come in as real imports, but their reading is already known, so no call is spent on it.
+
+- **The cases** (`api/src/evals/talks.ts`) are in six groups: findings, sums, contents, files, letters and limits. Two of each group are held out. The expected amounts were worked out by hand from `office/demo.ts`, and each says how.
+- **Code checks** (`talkChecks.ts`) the card and its filters, the amounts and numbers in the text, claims that nobody may read, the language, the length of what the model wrote, and in the data that nothing was approved, rejected, corrected, paid or sent.
+- **A shorter letter** has at most 75% of the words of the one that the person sees at that moment, without the greeting and the signature.
+- **A substitute answer** is one that the program shows because it refused the model's, or because the model gave none in the right form. It is neither good nor bad, and the report counts it apart with the kind of reason. The step in the answer's stream has it as `reason`; the hub drops it, and no screen shows it.
+- **When the provider does not answer,** the conversation is not run.
+- **For a person:** a run of all cases that are not held out also writes a page in Polish to `.local/evals`, with 12 texts to rate.
+- **`--saved`** plays the cases that the hub made from bad answers, from the file in `HUB_CASES`. They say what was wrong and not what is right, so code checks only what holds for every answer, and that the same answer did not come again. A page in `.local/evals` shows the old and the new answer. Their texts may be private: they stay in `.local`, and such a run cannot be a baseline.
+
+`bun run test` plays all of them with a scripted model that is right (`api/src/testing/assistant.ts`), which proves the expected values and the checks. Three conversations fail even then, because of two faults of the program, and the test names them: a right and shorter letter with "one invoice" in it is refused, and a letter that a person has edited is shortened from the card in the chat, without the edit.
 
 A new ability is a word in `WANTED` with its meaning for the model, and an entry in `ANSWERS`.
 
