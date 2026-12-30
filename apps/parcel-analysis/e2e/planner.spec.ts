@@ -237,3 +237,30 @@ test.describe(() => {
     await expect(page.locator("dialog.walk")).toContainText("odśwież stronę");
   });
 });
+
+test.describe(() => {
+  test.use({ storageState: ownState(12) });
+  test("variants that exist are replaced only after a yes", async ({ page }) => {
+    await garden(page);
+    let designs = 0;
+    page.on("request", (r) => { if (r.method() === "POST" && r.url().includes("/api/layouts")) designs++; });
+    await page.getByRole("tab", { name: "Zamierzenie" }).click();
+    const design = page.getByRole("button", { name: "Zaprojektuj dwa warianty ogrodu" });
+    const ask = page.getByRole("dialog", { name: "Zastąpić obecne warianty?" });
+    await design.click();
+    await page.screenshot({ path: "test-results/replace.png" });
+    await ask.getByRole("button", { name: "Zostaw obecne" }).click();
+    await expect(ask).toHaveCount(0);
+
+    const house = page.getByRole("radio", { name: /Dom wolnostojący/ });
+    await house.click();
+    await ask.getByRole("button", { name: "Zostaw obecne" }).click();
+    await expect(page.getByRole("radio", { name: /Ogród/ })).toBeChecked();
+    expect(designs).toBe(0);
+
+    await design.click();
+    await ask.getByRole("button", { name: "Zastąp" }).click();
+    await expect(page.getByTestId("garden-list")).toBeVisible();
+    expect(designs).toBe(1);
+  });
+});
