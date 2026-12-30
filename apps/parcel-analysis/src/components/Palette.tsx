@@ -3,7 +3,7 @@ import { useState } from "react";
 import { type Form, knownSpecies, type Light, type Species } from "@/lib/garden/catalogue";
 import type { LayoutElement } from "@/lib/types";
 import { num } from "./api";
-import { usePictures } from "./PlantPicture";
+import { photoSrc, usePictures } from "./PlantPicture";
 
 export const PLANT_DRAG = "application/x-plant";
 
@@ -43,7 +43,7 @@ export function Palette({ armed, bed, disabled, onArm, onPlant }: Props) {
             <button type="button" draggable={!disabled} disabled={disabled} aria-pressed={armed?.id === s.id} className={armed?.id === s.id ? "on" : ""} title={s.latin}
               onClick={() => onArm(armed?.id === s.id ? null : s)}
               onDragStart={(e) => { e.dataTransfer.setData(PLANT_DRAG, s.id); e.dataTransfer.effectAllowed = "copy"; onArm(null); }}>
-              {pictures.found[s.name[language]] ? <img src={`/api/plant-pictures?name=${encodeURIComponent(s.name[language])}`} alt="" loading="lazy" draggable={false} /> : <i style={{ background: s.bloom?.[2] ?? s.leaf }} />}
+              {pictures.found[s.name[language]] ? <img src={photoSrc(s.name[language], pictures.found[s.name[language]]!)} alt="" loading="lazy" draggable={false} /> : <i style={{ background: s.bloom?.[2] ?? s.leaf }} />}
               <span>{s.name[language]}</span>
               <small>{num(s.spread, 1)} × {num(s.height, 1)} m{bloom(s) && `, ${bloom(s)}`}</small>
             </button>

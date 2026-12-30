@@ -1,5 +1,5 @@
 import { afterAll, afterEach, expect, spyOn, test } from "bun:test";
-import { download, findPictures, type Picture, showsVariety, speciesOf } from "./pictures";
+import { download, findPictures, type Picture, picturesNamed, showsVariety, speciesOf } from "./pictures";
 
 const network = spyOn(globalThis, "fetch");
 afterEach(() => { network.mockReset(); });
@@ -35,4 +35,12 @@ test("a picture is downloaded only from Wikimedia", async () => {
   network.mockImplementation((async () => new Response(new Uint8Array([1]))) as unknown as typeof fetch);
   expect(await download("https://thumb.wikimedia.org/x.jpg")).toEqual(new Uint8Array([1]));
   expect(download("https://thumb.wikimedia.org.example.com/x.jpg")).rejects.toThrow("spoza Wikimedia");
+});
+
+test("a refusal that Commons sends with status 200 is a failure and not an empty list", async () => {
+  network.mockImplementation((async () => Response.json({ error: { code: "cirrussearch-too-busy-error", info: "Search is currently too busy. Please try again later." } })) as unknown as typeof fetch);
+  await expect(picturesNamed("Betula pendula")).rejects.toThrow("too busy");
+  const reported: string[] = [];
+  await findPictures(["Funkia"], new Map([["Funkia", { latin: "Hosta", variety: null }]]), async (n) => { reported.push(n); });
+  expect(reported).toEqual([]);
 });
