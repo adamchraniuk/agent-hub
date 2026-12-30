@@ -382,3 +382,31 @@ test("a skill: written once, given to an agent, changed, restored and switched o
   await page.goto("/runs");
   await page.screenshot({ path: "test-results/runs.png" });
 });
+
+test("a long title of the panel keeps its buttons together in the first row, also on a phone", async ({ page }) => {
+  await say(page, "Napisz do Kwarcowej Piekarni wiadomość o uwagach z zeszłego miesiąca");
+  const panel = page.getByRole("complementary", { name: "Panel faktur" });
+  const title = panel.getByText("Odpowiedź o: Wiadomość do firmy Kwarcowa Piekarnia");
+  const [wide, close] = [panel.getByRole("button", { name: "Cały ekran" }), panel.getByRole("button", { name: "Zamknij panel" })];
+  const inOneRow = async () => {
+    const [text, last, frame] = [(await title.boundingBox())!, (await close.boundingBox())!, (await panel.boundingBox())!];
+    expect(last.x).toBeGreaterThanOrEqual(text.x + text.width);
+    expect(last.y).toBeLessThan(text.y + text.height);
+    expect(frame.x + frame.width - last.x - last.width).toBeLessThan(20);
+    return last;
+  };
+  for (const width of [1440, 1100]) {
+    await page.setViewportSize({ width, height: 900 });
+    const [{ y, x }, before] = [await inOneRow(), (await wide.boundingBox())!];
+    expect(before.y).toBe(y);
+    expect(x - before.x - before.width).toBeLessThan(20);
+    await page.screenshot({ path: `test-results/panel-title-${width}.png` });
+  }
+  await page.setViewportSize({ width: 390, height: 800 });
+  await expect(panel).toBeHidden();
+  await page.getByRole("button", { name: "Popraw albo wyślij w panelu" }).click();
+  await expect(title).toBeVisible();
+  await expect(wide).toBeHidden();
+  await inOneRow();
+  await page.screenshot({ path: "test-results/panel-title-390.png" });
+});

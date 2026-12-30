@@ -54,7 +54,7 @@ export function SidePanel({ name, wideName, title, tools, children, said, field,
   return (
     <aside className="panel side-panel" aria-label={name}>
       <dialog ref={box} open aria-label={wideName} onClose={() => { if (!box.current?.open) onWide(false); }}>
-      <header className="split"><p className="heading">{title}</p>{tools}<button type="button" className="widen" onClick={() => onWide(!wide)}>{wide ? say("Zmniejsz", "Make smaller") : say("Cały ekran", "Full screen")}</button><button type="button" onClick={onClose} aria-label={say("Zamknij panel", "Close the panel")}>✕</button></header>
+      <header className={tools ? "split with-tools" : "split"}><p className="heading">{title}</p>{tools}<button type="button" className="widen" onClick={() => onWide(!wide)}>{wide ? say("Zmniejsz", "Make smaller") : say("Cały ekran", "Full screen")}</button><button type="button" onClick={onClose} aria-label={say("Zamknij panel", "Close the panel")}>✕</button></header>
       <div className="said" role="status">{said}</div>
       {children}
       {wide && (

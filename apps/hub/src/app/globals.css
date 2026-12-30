@@ -241,8 +241,10 @@ li:hover > .remove, .remove:focus-visible { opacity: 1; }
 .ask-here input { flex: 1; min-width: 0; font: inherit; color: var(--ink); border: 0; background: none; padding: .45rem .5rem; }
 .ask-here input:focus-visible { outline: none; }
 .composer-box:has(input:focus-visible) { border-color: var(--accent); outline: 2px solid color-mix(in srgb, var(--accent) 35%, transparent); }
-.side-panel header { flex-wrap: wrap; row-gap: .35rem; }
-.side-panel .heading { flex: 1 0 auto; max-width: 100%; margin: 0; overflow-wrap: anywhere; }
+.side-panel .heading { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.side-panel header button { flex: none; }
+.side-panel .with-tools { flex-wrap: wrap; row-gap: .35rem; }
+.side-panel .with-tools .heading { flex: 1 0 auto; max-width: 100%; }
 .side-panel iframe { flex: 1; min-height: 0; width: 100%; border: 0; border-radius: 8px; background: var(--bg); }
 
 .neighbour { fill: none; stroke: color-mix(in srgb, var(--muted) 45%, transparent); }
@@ -335,7 +337,7 @@ progress::-moz-progress-bar { background: var(--accent); }
   .talk.with-panel { grid-template-columns: minmax(0, 1fr); }
   .side-panel { position: absolute; inset: 0; margin: 0; border: 0; border-radius: 0; }
   .side-panel .widen { display: none; }
-  .side-panel .heading { flex: 1 1 10rem; }
+  .side-panel .with-tools .heading { flex: 1 1 10rem; }
   .stack, .sidebar { padding-inline: .75rem; }
 }
 @media (prefers-reduced-motion: reduce) { .dots i { animation: none; } }

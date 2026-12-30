@@ -83,6 +83,11 @@ test("a Finding about an Invoice without a read date is of no month until a pers
   understands = { wants: "message", company: "Kwarcowa Piekarnia", month: "2026-11" };
   expect((await who.chat("Napisz do Kwarcowej Piekarni wiadomość o listopadzie")).message?.about.map(({ invoice }) => invoice) ?? []).not.toContain(id);
 
+  understands = { wants: "message", company: "Kwarcowa Piekarnia" };
+  const { message } = await who.chat("Napisz do Kwarcowej Piekarni wiadomość o wszystkich uwagach");
+  expect(message!.about.find(({ invoice }) => invoice === id)!.said).toMatchObject({ pl: { detail: expect.stringContaining("data wystawienia: nie odczytano") }, en: { detail: expect.stringContaining("date of issue: not read") } });
+  expect(message!.body).toMatch(/TS\/2026\/10\/5588.*2 listopada 2026/);
+
   await who.send(`findings/${found!.id}/close`, { reason: "Płatność kartą" });
   expect(await late()).toMatchObject([{ id: found!.id, month: null, closed: { reason: "Płatność kartą" } }]);
   await dated(who, id, "2026-10-07");
