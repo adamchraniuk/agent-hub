@@ -12,6 +12,13 @@ export const paper: Paper = {
   net: 200000, vat: 46000, gross: 246000,
 };
 
+/** Of nobody in the demo data. It is samples/new-company.pdf. */
+export const strangers: Paper = {
+  ...paper, number: "TD/2026/12/41",
+  seller: { name: "Tartak Stary Dąb", taxId: "0051282505", address: "ul. Leśna 2, 00-031 Warszawa" },
+  buyer: { name: "Pracownia Cicha Sowa", taxId: "0051203316", address: "ul. Piórkowa 9, 00-032 Warszawa" },
+};
+
 /** What a model that reads everything right says about it. */
 export const answerOf = ({ number, issuedOn, soldOn, dueOn, paidOn, currency, seller, buyer, lines, net, vat, gross }: Paper) => ({
   kind: "invoice", number, issuedOn, soldOn, dueOn, paidOn, currency, seller, buyer, specialProcedure: false,

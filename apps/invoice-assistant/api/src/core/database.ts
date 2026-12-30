@@ -133,6 +133,10 @@ const MIGRATIONS = [
   `
   ALTER TABLE invoices ALTER COLUMN sold_on DROP NOT NULL;
   `,
+  `
+  -- What was read waits here until a person adds a Company, so that the file is not read again.
+  ALTER TABLE imports ADD COLUMN read JSONB, DROP CONSTRAINT imports_state_check, ADD CHECK (state IN ('waiting', 'reading', 'done', 'failed', 'held', 'no_company'));
+  `,
 ];
 
 export const openInvoicesDatabase = (url?: string): Database => openDatabase({ schema: "invoices", migrations: MIGRATIONS, url });

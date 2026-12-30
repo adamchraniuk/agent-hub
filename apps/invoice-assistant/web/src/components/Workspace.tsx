@@ -47,7 +47,7 @@ export function Workspace({ host }: { host: string | null }) {
   const [company, month] = [filter.get("company"), filter.get("month")];
   const reported = address.get("report") === "1" && company && month ? `reports?${part("company", "month")}` : null;
 
-  const go = (changes: Partial<Record<Filter | "invoice" | "report" | "message", string>>, how: "pushState" | "replaceState") => {
+  const go = (changes: Partial<Record<Filter | "invoice" | "report" | "message" | "import", string>>, how: "pushState" | "replaceState") => {
     const next = new URLSearchParams(location.search);
     for (const [name, value] of Object.entries(changes)) value ? next.set(name, value) : next.delete(name);
     changeAddress(next, how);
@@ -63,7 +63,7 @@ export function Workspace({ host }: { host: string | null }) {
     setSaid("");
     setAsked(true);
     setPoint(null);
-    go({ company: "", month: "", state: "", source: "", invoice: "", message: "", ...view, report: report ? "1" : "" }, how);
+    go({ company: "", month: "", state: "", source: "", invoice: "", message: "", import: "", ...view, report: report ? "1" : "" }, how);
   };
   const keep = useHost(host, { onAnswer: refresh, onView: (view) => show(view, "replaceState") });
   const clear = () => go({ company: "", month: "", state: "", source: "", invoice: "", report: "", message: "" }, "replaceState");
@@ -92,7 +92,7 @@ export function Workspace({ host }: { host: string | null }) {
         <h1>{say("Asystent faktur", "Invoice assistant")}</h1>
         <span className="demo">{say("Dane są zmyślone", "All data is made up")}</span>
         <div className="tools">
-          <ImportDialog {...imports} companies={companies} onOpen={open} />
+          <ImportDialog {...imports} companies={companies} asked={address.get("import")} onOpen={open} onJoined={(text, invoice) => { if (invoice) open(invoice); changed(text); }} onClosed={() => address.has("import") && go({ import: "" }, "replaceState")} />
           <RestoreButton onRestored={() => { clear(); imports.again(); changed(say("Dane przykładowe są znowu takie jak na początku.", "The demo data is again as it was at the start.")); }} />
         </div>
         {!host && <LanguageSwitch className="seg" />}

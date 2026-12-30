@@ -4,6 +4,7 @@ import { polishDay } from "../core/polishDay.ts";
 import type { Settings } from "../core/settings.ts";
 import { type Clock, CLOCK, MODEL, SETTINGS } from "../core/tokens.ts";
 import { OfficeModule } from "../office/office.module.ts";
+import { CompaniesService } from "./companies.service.ts";
 import { files } from "./files.ts";
 import { ImportsController } from "./imports.controller.ts";
 import { ImportsService } from "./imports.service.ts";
@@ -20,6 +21,7 @@ import { ImportWorker, TIMES, type Times } from "./worker.ts";
     { provide: TIMES, useValue: { look: 2000, hold: 60_000, pause: 2000 } satisfies Times },
     ImportWorker,
     ImportsService,
+    CompaniesService,
   ],
 })
 export class ImportsModule {}

@@ -190,8 +190,19 @@ export const MAX_XML_BYTES = 1_000_000;
 /** A PDF or a picture. Next.js passes on at most 10 MB. */
 export const MAX_FILE_BYTES = 8_000_000;
 
-/** "held" needs a model, which is not there. It goes on when a person asks for it. */
-export type ImportState = "waiting" | "reading" | "done" | "failed" | "held";
+/** "held" needs a model, which is not there. It goes on when a person asks for it. "no_company" was read, but no side of it is a Company of the Office. */
+export type ImportState = "waiting" | "reading" | "done" | "failed" | "held" | "no_company";
+
+/** Together with the three of the demo data. */
+export const MAX_COMPANIES = 20;
+/** Of the name of an added Company. */
+export const MAX_NAME = 120;
+
+/** A side of an Invoice that a person may make a Company of the Office. */
+export interface NewSide extends Party {
+  /** False without a Polish tax number in the document. One that is wrong or was not read can be corrected. */
+  canBeAdded: boolean;
+}
 
 /** One file, or one document of another Source, on its way to the Office. */
 export interface Import {
@@ -205,6 +216,17 @@ export interface Import {
   known: boolean;
   /** Two, when both sides are Companies of the Office. */
   invoices: { id: string; companyId: string; number: string }[];
+  /** What was read, as long as it waits for a Company. The number is empty when it was not read. */
+  sides: { number: string; byModel: boolean; seller: NewSide; buyer: NewSide } | null;
+}
+
+/** What a person made of one side of an Invoice. */
+export interface Joined {
+  company: Company;
+  /** False when the Office already had a Company with this tax number. */
+  isNew: boolean;
+  /** Those that waited for this Company. */
+  imports: Import[];
 }
 
 export interface ImportList {
@@ -229,6 +251,8 @@ export interface View {
   state?: InvoiceState;
   invoice?: string;
   message?: string;
+  /** One that waits for a Company. */
+  import?: string;
 }
 
 /** An answer of the agent as a card, with ready texts, so that the hub can draw it without knowing Invoices. */

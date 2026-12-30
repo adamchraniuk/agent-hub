@@ -13,6 +13,7 @@ export const importStateName = (say: Say): Record<ImportState, string> => ({
   done: say("Dodana", "Added"),
   failed: say("Nie udało się", "Failed"),
   held: say("Czeka na model", "Waits for a model"),
+  no_company: say("Czeka na firmę", "Waits for a company"),
 });
 export const sourceName = (say: Say): Record<Source, string> => ({
   northdesk: "Northdesk",

@@ -1,6 +1,6 @@
 # Invoice assistant
 
-The Invoices of an accounting Office in one list, whichever Source they came from. Each person gets an Office of their own with three Companies, filters its Invoices, opens one, imports new ones from a simulated KSeF, from XML files, PDFs and pictures or, as an admin, from accepted orders of [Northdesk](../northdesk-sales-assistant), and can restore the data at any time. Code checks the Invoices and shows only what needs attention; the person looks into it, approves or rejects, and takes a CSV.
+The Invoices of an accounting Office in one list, whichever Source they came from. Each person gets an Office of their own with three Companies, adds more of them from Invoices, filters the Invoices, opens one, imports new ones from a simulated KSeF, from XML files, PDFs and pictures or, as an admin, from accepted orders of [Northdesk](../northdesk-sales-assistant), and can restore the data at any time. Code checks the Invoices and shows only what needs attention; the person looks into it, approves or rejects, and takes a CSV.
 
 **Everything is made up:** companies, people, addresses, amounts. Tax numbers start with 00, as in Northdesk. There is no connection to KSeF or to any other real service: what the screen calls KSeF is a simulation inside this app, and it says so.
 
@@ -58,7 +58,7 @@ flowchart LR
   - **An edit or a sending names the `revision` that the person saw.** When the message has changed since then, it is refused with 409, so nobody sends words that they have not seen.
   - **What a person types is not compared with the facts.** It is only text, never HTML, with a limit of length.
   - **It remembers what the Findings said then,** so an old version does not change with the Invoices. Restoring the data removes the messages of the Office, and the Artifacts stay in the hub.
-- **The address of the page** holds the filters, the open Invoice, the open message and the open report (`?company=…&month=2026-12&state=to_check&source=ksef&invoice=…&message=…&report=1`), so a link shows the same view.
+- **The address of the page** holds the filters, the open Invoice, the open message and the open report (`?company=…&month=2026-12&state=to_check&source=ksef&invoice=…&message=…&report=1`), so a link shows the same view. `import=…` opens the import dialog at one import that waits for a Company.
 
 | Address | What it does |
 |---|---|
@@ -79,12 +79,13 @@ flowchart LR
 | `POST /api/invoices/:id/correct` | the values of an Invoice that a model read, as a person corrected them; only before the decision |
 | `GET /api/invoices/:id/pages/:page` | one page of a PDF or a picture, as a new JPEG |
 | `GET /api/invoices/:id/original` | the file from which it was read, byte for byte |
-| `POST /api/office/restore` | the demo data again, without the imports; the screen asks before it |
+| `POST /api/office/restore` | the demo data again, without the imports and the added Companies; the screen asks before it |
 | `POST /api/imports/ksef` | asks the simulated KSeF for Invoices |
 | `POST /api/imports/northdesk` | for an admin: the sales Invoices of the 150 orders accepted last in Northdesk |
 | `POST /api/imports/file?name=` | adds one file, which is the body of the request |
 | `GET /api/imports` | the imports with their state, from the newest, and the Sources from which this person may import |
-| `POST /api/imports/:id/retry`, `DELETE /api/imports/:id` | tries a failed or a held import again, or removes it |
+| `POST /api/imports/:id/retry`, `DELETE /api/imports/:id` | tries a failed or a held import again, or removes one that added nothing |
+| `POST /api/imports/:id/company` | `{ side, name, taxId }`: makes a Company from the `seller` or the `buyer` of an import that waits for one, and brings in every import that waited for it |
 
 ## The agent
 
@@ -150,12 +151,17 @@ flowchart LR
 - **Three tries** for a failure that may pass. A document that is wrong itself fails at once, because another try would end the same way. The person sees why and can start it again.
 - **Held.** A PDF or a picture without a model, or with one that does not answer, waits and says why. That uses up no try, and the person starts it again.
 - **Repeating is harmless.** The same document from the same Source is taken once. A file with an Invoice that a file already brought (the same seller and number) adds nothing, and is refused when its date or amounts differ, unless the earlier one is rejected. The same Invoice from two Sources is there twice.
-- **An Invoice between two Companies of the Office** is added to both: a sale of one and a cost of the other. An Invoice of nobody in the Office is refused.
+- **An Invoice between two Companies of the Office** is added to both: a sale of one and a cost of the other. An Invoice of nobody in the Office waits, see below.
+- **A new Company** (`api/src/imports/companies.service.ts`). When no side of an Invoice is a Company of the Office, the import stops in a state of its own and keeps what was read. A person picks one of the sides, corrects its name and tax number, and the Invoice comes in without a second reading, together with the other imports that wait for the same Company.
+  - **Only a click on the screen makes a Company**, never the agent and never words in a file.
+  - **The tax number must have a right check digit.** One that is wrong or was not read has to be corrected first. A side without a Polish tax number in the document cannot be added. A number that the Office already has leads to that Company, and no second one is made.
+  - **For values that a model read, the correction also goes into the Invoice.** What an e-invoice says stays, so a wrong number in it gives a Finding.
+  - **Names are different from each other**, because a question to the agent names a Company. An Office holds at most 20.
 - **Limits:** 1 MB for an XML file, as in KSeF, 8 MB for a PDF or a picture, 10 pages, and 200 imports or 200 MB in an Office. A file is known by its content, not by its name. XML with a `DOCTYPE` is refused, so entities are never read.
 
 - **Northdesk** (`api/src/imports/northdesk.ts`) is asked over HTTP with the session of the person who imports, and never through its tables. Orders hold what other people typed, so only an admin gets them; everybody else has the prepared Invoices of Northdesk in the demo data. Northdesk gives its orders in pages of 50, and three of them are read, because an Office holds at most 200 imports. When Northdesk does not answer or answers something else, also for one page, nothing is added. A living Invoice has six letters and digits at the end of its number, a prepared one has two digits, so they never meet. The day of sale is the day on which the order was accepted. `NORTHDESK_URL` says where Northdesk is.
 
-Files to try are in `samples`: two XML files, a PDF and a photo.
+Files to try are in `samples`: two XML files, a PDF, a photo, and `new-company.pdf`, whose sides are not in the demo data.
 
 ### PDFs and pictures
 

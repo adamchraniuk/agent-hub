@@ -17,7 +17,7 @@ export function RestoreButton({ onRestored }: { onRestored: () => void }) {
       <button type="button" onClick={() => { clear(); dialog.current?.showModal(); }}>{say("Przywróć dane", "Restore data")}</button>
       <dialog ref={dialog} aria-labelledby="restore-title" onCancel={(event) => busy && event.preventDefault()}>
         <h2 id="restore-title">{say("Przywrócić dane przykładowe?", "Restore the demo data?")}</h2>
-        <p>{say("Twoje biuro wróci do stanu początkowego, z datami liczonymi od dzisiaj. Wszystko, co w nim zmieniono lub dodano, zniknie.", "Your office goes back to how it was at the start, with dates counted from today. Everything changed or added in it will be gone.")}</p>
+        <p>{say("Twoje biuro wróci do stanu początkowego, z datami liczonymi od dzisiaj. Wszystko, co w nim zmieniono lub dodano, zniknie, także dodane firmy z ich fakturami.", "Your office goes back to how it was at the start, with dates counted from today. Everything changed or added in it will be gone, also the added companies with their invoices.")}</p>
         {error && <p role="alert" className="problem">{error}</p>}
         <div className="buttons">
           <button type="button" disabled={busy} onClick={() => dialog.current?.close()}>{say("Anuluj", "Cancel")}</button>

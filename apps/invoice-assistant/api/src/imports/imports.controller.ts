@@ -1,18 +1,19 @@
-import { Controller, Delete, Get, Param, PayloadTooLargeException, Post, Query, Req } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, PayloadTooLargeException, Post, Query, Req } from "@nestjs/common";
 import type { Identity } from "auth-client";
 import { Access, Who } from "auth-client/nest";
 import type { Request } from "express";
 import { say } from "language";
-import { type Imports, MAX_FILE_BYTES, SOURCES } from "../../../shared/types.ts";
+import { type Imports, type Joined, MAX_FILE_BYTES, SOURCES } from "../../../shared/types.ts";
 import { headersOf } from "../core/headers.ts";
+import { CompaniesService } from "./companies.service.ts";
 import { ImportsService } from "./imports.service.ts";
 import { seesOrders } from "./northdesk.ts";
-import { type FileQuery, fileQuery, type SourceParam, sourceParam } from "./schema.ts";
+import { type FileQuery, fileQuery, type Joining, joining, type SourceParam, sourceParam } from "./schema.ts";
 
 @Access("guest")
 @Controller("imports")
 export class ImportsController {
-  constructor(private readonly imports: ImportsService) {}
+  constructor(private readonly imports: ImportsService, private readonly companies: CompaniesService) {}
 
   @Get()
   async list(@Who() person: Identity): Promise<Imports> {
@@ -33,6 +34,11 @@ export class ImportsController {
   @Post(":id/retry")
   retry(@Who() { id: owner }: Identity, @Param("id") id: string) {
     return this.imports.retry(owner, id);
+  }
+
+  @Post(":id/company")
+  company(@Who() { id: owner }: Identity, @Param("id") id: string, @Body({ schema: joining }) body: Joining): Promise<Joined> {
+    return this.companies.join(owner, id, body);
   }
 
   @Delete(":id")

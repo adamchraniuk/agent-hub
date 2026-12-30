@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { type Finding, FINDING_KINDS, type InvoiceSummary, type MissingFinding, type Party, type SumsFinding, type Unsure, type VatRate } from "../../../shared/types.ts";
+import { isPolishTaxId } from "../../../shared/taxId.ts";
 import { mayMatch, monthOf } from "../invoices/unread.ts";
 import { vatOf } from "../invoices/vat.ts";
 
@@ -72,12 +73,10 @@ function sums(one: Checked): Finding[] {
   return parts.length ? [finding(one, { kind: "sums", month: readMonth(one), number: one.number, parts, invoices: [one.id] }, [one.id, parts])] : [];
 }
 
-const WEIGHTS = [6, 5, 7, 2, 3, 4, 5, 6, 7];
 /** A number from another country has letters, and there is no rule for it here. A person who buys may have none. */
 function wrongTaxId(taxId: string): boolean {
   const digits = taxId.replace(/^PL|[\s-]/g, "");
-  if (!/^\d+$/.test(digits)) return false;
-  return digits.length !== 10 || WEIGHTS.reduce((sum, weight, at) => sum + weight * Number(digits[at]), 0) % 11 !== Number(digits[9]);
+  return /^\d+$/.test(digits) && !isPolishTaxId(digits);
 }
 const taxIds = (one: Checked): Finding[] =>
   (["seller", "buyer"] as const).flatMap((side) => {
