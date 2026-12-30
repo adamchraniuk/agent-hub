@@ -1,8 +1,11 @@
 import type { Identity } from "auth-client";
+import { generateId } from "ai";
 import { type Database, json, openDatabase, type Queries } from "database";
 import { say } from "language";
 import { orderSent, ACTIVE, type HubMessage, type Review, type RunRecord, type RunStatus } from "../contract";
 import { Conflict, NotFound } from "../respond";
+import { lastCard } from "../stream/thread";
+import { ArtifactStore } from "./artifacts";
 import { SkillStore } from "./skills";
 
 export interface ConversationRow {
@@ -29,6 +32,11 @@ const MIGRATIONS = [
    CREATE TABLE skills (id TEXT PRIMARY KEY, version INTEGER NOT NULL, enabled BOOLEAN NOT NULL, agents TEXT[] NOT NULL, owner TEXT, shared BOOLEAN NOT NULL);
    CREATE INDEX skills_by_owner ON skills (owner);
    CREATE TABLE skill_versions (skill_id TEXT NOT NULL REFERENCES skills, version INTEGER NOT NULL, name TEXT NOT NULL, description TEXT NOT NULL, content TEXT NOT NULL, note TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL, PRIMARY KEY (skill_id, version));`,
+  `CREATE TABLE artifacts (
+     id TEXT PRIMARY KEY, owner TEXT NOT NULL, agent_id TEXT NOT NULL, kind TEXT NOT NULL, key TEXT NOT NULL, name TEXT NOT NULL, renamed BOOLEAN NOT NULL DEFAULT false,
+     version INTEGER NOT NULL, updated_at TIMESTAMPTZ NOT NULL, UNIQUE (owner, agent_id, kind, key));
+   CREATE INDEX artifacts_by_owner ON artifacts (owner, updated_at DESC);
+   CREATE TABLE artifact_versions (artifact_id TEXT NOT NULL REFERENCES artifacts ON DELETE CASCADE, version INTEGER NOT NULL, content JSON, conversation_id TEXT, run_id TEXT, created_at TIMESTAMPTZ NOT NULL, PRIMARY KEY (artifact_id, version));`,
 ];
 export const openHubDatabase = (url?: string) => openDatabase({ schema: "hub", migrations: MIGRATIONS, url });
 
@@ -36,6 +44,7 @@ export const openHubDatabase = (url?: string) => openDatabase({ schema: "hub", m
 const MAX_OPEN = 12;
 const MAX_MESSAGES = 300;
 const noConversation = () => say("Nie ma takiej rozmowy.", "There is no such conversation.");
+const tooLong = () => new Conflict(say("Ta rozmowa jest już za długa. Zacznij nową.", "This conversation is too long now. Start a new one."));
 const emptyAnswer = ({ messageId, agentId, id }: RunRecord, asked?: string): HubMessage => ({ id: messageId!, role: "assistant", metadata: { agentId, runId: id, ...(asked && { asked }) }, parts: [] });
 const IS_ACTIVE = `status IN (${ACTIVE.map((s) => `'${s}'`).join(", ")})`;
 
@@ -57,6 +66,11 @@ const on = (db: Queries) => ({
   insertMessage: (conversationId: string, message: HubMessage, turn: number, slot: number) => db.run("INSERT INTO messages VALUES ($1, $2, $3, $4, $5)", [conversationId, message.id, turn, slot, json(message)]),
   insertRun: (run: RunRecord) => db.run("INSERT INTO runs (id, conversation_id, agent_id, started_at, record, status, place) SELECT $1, conversation_id, $2, $3, $4, $5, turn * 100 + slot FROM messages WHERE conversation_id = $6 AND id = $7",
     [run.id, run.agentId, run.startedAt, json(run), run.status, run.conversationId, run.messageId]),
+  async nextTurn(conversationId: string): Promise<number> {
+    const { turn, count } = (await db.one<{ turn: number; count: number }>("SELECT COALESCE(MAX(turn), -1) + 1 AS turn, COUNT(*) AS count FROM messages WHERE conversation_id = $1", [conversationId]))!;
+    if (count >= MAX_MESSAGES) throw tooLong();
+    return turn;
+  },
   touch: (id: string) => db.run("UPDATE conversations SET updated_at = $1 WHERE id = $2", [new Date().toISOString(), id]),
   /** True while this agent works for the same conversation, or an earlier message may still turn out to be for it. */
   blocked: async (id: string) => !!(await db.one(`SELECT 1 FROM runs AS me JOIN runs AS other ON other.conversation_id = me.conversation_id AND other.id <> me.id
@@ -66,9 +80,11 @@ const on = (db: Queries) => ({
 
 export class HubStore {
   readonly skills: SkillStore;
+  readonly artifacts: ArtifactStore;
 
   constructor(private readonly db: Database) {
     this.skills = new SkillStore(db);
+    this.artifacts = new ArtifactStore(db);
   }
 
   /** Changes of one conversation go one after another, also from the pages and the worker at once. Other conversations do not wait. */
@@ -110,13 +126,28 @@ export class HubStore {
       await db.run("INSERT INTO conversations (id, title, updated_at, owner) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING", [run.conversationId, title, run.startedAt, owner]);
       // The page makes up the id of a new conversation, so it may point to somebody else's.
       if ((await does.ownerOf(run.conversationId)) !== owner) throw new NotFound(noConversation());
-      const { turn, count } = (await db.one<{ turn: number; count: number }>("SELECT COALESCE(MAX(turn), -1) + 1 AS turn, COUNT(*) AS count FROM messages WHERE conversation_id = $1", [run.conversationId]))!;
-      if (count >= MAX_MESSAGES) throw new Conflict(say("Ta rozmowa jest już za długa. Zacznij nową.", "This conversation is too long now. Start a new one."));
+      const turn = await does.nextTurn(run.conversationId);
       await does.insertMessage(run.conversationId, question, turn, 0);
       await does.insertMessage(run.conversationId, emptyAnswer(run), turn, 1);
       await does.insertRun(run);
       await does.touch(run.conversationId);
     });
+  }
+
+  /** Puts a version of an Artifact at the end of its conversation, so that its agent gets it as the last card. Gives the id of the conversation. */
+  async goOnFrom(artifactId: string, version: number, owner: string): Promise<string> {
+    const { agentId, kind, key, name, content, conversationId, runId } = await this.artifacts.whole(artifactId, version, owner);
+    if (!conversationId) throw new NotFound(noConversation());
+    await this.mustOwn(conversationId, owner);
+    await this.changing(conversationId, async (db, does) => {
+      const last = lastCard(((await does.messages(conversationId)) ?? []).filter((m) => m.metadata?.agentId === agentId), kind)?.artifact;
+      if (last?.id === artifactId && last.version === version) return;
+      const data = { kind, key, name, id: artifactId, version };
+      const message = { id: generateId(), role: "assistant", metadata: { agentId, runId: runId ?? "", continued: true }, parts: [{ type: `data-${kind}`, data: content }, { type: "data-artifact", data }] } as HubMessage;
+      await does.insertMessage(conversationId, message, await does.nextTurn(conversationId), 0);
+      await does.touch(conversationId);
+    });
+    return conversationId;
   }
 
   /** Adds the tasks for the other matters of the same message, right after its first answer. */
@@ -240,10 +271,22 @@ export class HubStore {
 
   /** Ends a task together with its answer: a page that sees the whole answer must not see the task as still at work. */
   finish(run: RunRecord, message: HubMessage | null): Promise<void> {
-    return this.changing(run.conversationId, async (_, does) => {
-      if (message) await does.saveMessage(run.conversationId, message);
+    return this.changing(run.conversationId, async (db, does) => {
+      const owner = message && (await does.ownerOf(run.conversationId));
+      if (message) await does.saveMessage(run.conversationId, owner ? await this.withArtifacts(db, owner, run, message) : message);
       await does.saveRun(run);
     });
+  }
+
+  /** Saves the results that the answer calls Artifacts, and writes into it which versions they are. */
+  private async withArtifacts(db: Queries, owner: string, { agentId, conversationId, id: runId }: RunRecord, message: HubMessage): Promise<HubMessage> {
+    const parts: HubMessage["parts"] = [];
+    for (const part of message.parts) {
+      const card = part.type === "data-artifact" && message.parts.findLast((p) => p.type === `data-${part.data.kind}`);
+      if (part.type !== "data-artifact" || !card || !("data" in card) || agentId === "hub") parts.push(part);
+      else parts.push({ ...part, data: { ...part.data, ...(await this.artifacts.save({ owner, agentId, ...part.data, content: card.data, conversationId, runId }, db)) } });
+    }
+    return { ...message, parts };
   }
 
   /** The messages and the tasks at work from the same moment. */

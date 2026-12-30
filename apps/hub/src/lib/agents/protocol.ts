@@ -1,11 +1,11 @@
 import { say } from "language";
-import { parseJsonEventStream, type UIMessageChunk, uiMessageChunkSchema } from "ai";
+import { generateId, parseJsonEventStream, type UIMessageChunk, uiMessageChunkSchema } from "ai";
 import { z } from "zod";
 import type { AgentGraph } from "agent-graph";
 import type { Acting, AgentAdapter, AgentId, HubData, HubWriter, ModelUsage, RunStep, TurnContext } from "../contract";
-import { agentNames } from "../contract";
+import { agentNames, ARTIFACT_KINDS } from "../contract";
 import { AgentProblem, askAgent, problemFrom, reach } from "../http";
-import { lastData } from "../stream/thread";
+import { lastCard } from "../stream/thread";
 import { writeStatus } from "../stream/write";
 
 const STATUS_MS = 3000;
@@ -26,6 +26,7 @@ const CARDS = {
   choices: z.array(z.object({ label: text, send: text })),
 };
 type Card = keyof typeof CARDS;
+const artifact = z.object({ kind: z.enum(ARTIFACT_KINDS), key: text.min(1).max(200).optional(), name: text.trim().min(1).max(200) });
 
 const graph = z.object({
   width: z.number(), height: z.number(),
@@ -47,6 +48,7 @@ export const aboutAgent = (agent: AgentAdapter, who: Acting, signal?: AbortSigna
 async function passOn(body: ReadableStream<Uint8Array>, name: string, writer: HubWriter, note: (step: RunStep) => void, used: (usage: ModelUsage) => void): Promise<string[]> {
   const failed: string[] = [];
   let status = "";
+  const shown = new Set<string>();
   const chunks = parseJsonEventStream({ stream: body, schema: uiMessageChunkSchema }) as unknown as AsyncIterable<{ success: true; value: UIMessageChunk } | { success: false }>;
   const unknown = () => new AgentProblem(say(`Agent „${name}” odpowiedział w nieznanym formacie. Mógł się zmienić od czasu, gdy powstał hub.`, `The agent “${name}” answered in an unknown format. It may have changed since the hub was made.`));
   for await (const parsed of chunks) {
@@ -66,10 +68,16 @@ async function passOn(body: ReadableStream<Uint8Array>, name: string, writer: Hu
       const spent = usage.safeParse(chunk.data);
       if (!spent.success) throw unknown();
       used(spent.data);
+    } else if (chunk.type === "data-artifact") {
+      const made = artifact.safeParse(chunk.data);
+      if (!made.success || !shown.has(made.data.kind)) throw unknown();
+      writer.write({ type: "data-artifact", data: { ...made.data, key: made.data.key ?? generateId() } });
     } else if (chunk.type.startsWith("data-")) {
       const { type, id, data } = chunk as { type: `data-${Card}`; id?: string; data: unknown };
-      const card = CARDS[type.slice("data-".length) as Card]?.safeParse(data);
+      const kind = type.slice("data-".length) as Card;
+      const card = CARDS[kind]?.safeParse(data);
       if (!card?.success) throw unknown();
+      shown.add(kind);
       writer.write({ type, id, data: card.data } as Parameters<HubWriter["write"]>[0]);
     }
   }
@@ -93,8 +101,9 @@ export function localAgent({ card, selected, ...own }: Local): AgentAdapter {
     },
     async run({ thread, text, context, skills, who, writer, step, used, signal }) {
       const name = agentNames(say)[own.id];
+      const last = lastCard(thread, card);
       const response = await reach(`${own.url()}/api/agent/chat`, name, {
-        method: "POST", headers: { ...who.headers, "Content-Type": "application/json" }, body: JSON.stringify({ text, last: lastData(thread, card) ?? null, selected: selected?.(context), ...(skills.length && { skills }) }), signal,
+        method: "POST", headers: { ...who.headers, "Content-Type": "application/json" }, body: JSON.stringify({ text, last: last?.data ?? null, selected: selected?.(context), artifact: last?.artifact?.key, ...(skills.length && { skills }) }), signal,
       });
       if (response.status === 404) throw new AgentProblem(say(`Agent „${name}” działa w starej wersji, bez czatu dla huba. Zaktualizuj go i uruchom ponownie.`, `The agent “${name}” runs in an old version, without a chat for the hub. Update it and start it again.`));
       if (!response.ok || !response.body) throw await problemFrom(response, name);

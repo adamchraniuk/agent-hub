@@ -25,6 +25,8 @@ export type HubMetadata = {
   stopped?: boolean;
   /** The agent's own part of the user's message, when the message was split between agents. */
   asked?: string;
+  /** Not an answer: a version of an Artifact, put here because the user goes on from it. */
+  continued?: true;
 };
 
 /** The agent keeps no conversation: it gets all of this back with the next message, and the hub draws only `cards`. */
@@ -71,6 +73,37 @@ export interface MapData {
   zoom: number;
 }
 
+/** The cards whose data is a lasting result. The page of an Artifact draws them as the chat does. */
+export const ARTIFACT_KINDS = ["pcBuilds", "text"] as const satisfies (keyof HubData)[];
+export type ArtifactKind = (typeof ARTIFACT_KINDS)[number];
+/** Says that the card of this kind in the same answer is an Artifact. */
+export interface ArtifactData {
+  kind: ArtifactKind;
+  key: string;
+  name: string;
+  /** Known from the moment when the whole answer is saved. */
+  id?: string;
+  version?: number;
+}
+export interface ArtifactRow {
+  id: string;
+  agentId: AgentId;
+  kind: ArtifactKind;
+  name: string;
+  /** The number of the last version, which is also how many there are. */
+  version: number;
+  updatedAt: string;
+}
+export interface ArtifactView extends ArtifactRow {
+  /** The newest first. The conversation is null when it was deleted, or when there was none. */
+  versions: { version: number; createdAt: string; conversation: { id: string; title: string } | null }[];
+}
+export interface ArtifactVersion {
+  version: number;
+  createdAt: string;
+  content: unknown;
+}
+
 export type HubData = {
   route: RouteDecision;
   status: { text: string };
@@ -78,6 +111,7 @@ export type HubData = {
   parcel: ParcelData;
   map: MapData;
   text: TextData;
+  artifact: ArtifactData;
   problem: { text: string };
   choices: { label: string; send: string; agentId?: AgentId }[];
 };

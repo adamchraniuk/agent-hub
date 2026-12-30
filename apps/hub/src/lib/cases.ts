@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { config } from "./config";
 import type { AgentId, HubMessage, RunRecord } from "./contract";
-import { activeAgent, lastData, textOf, threadOf, untilQuestion } from "./stream/thread";
+import { activeAgent, lastCard, textOf, threadOf, untilQuestion } from "./stream/thread";
 
 /** The same shape as `src/lib/router/cases.json`, so `bun run eval` runs these too. */
 export interface RouterCase { id: string; kind: "yours"; text: string; active: AgentId | null; expected: AgentId | "hub" }
@@ -43,7 +43,7 @@ export function caseFrom(run: RunRecord, messages: HubMessage[]): { name: CaseFi
   const { pcVariant, parcelVariant } = run.context ?? {};
   return { name: run.agentId, value: {
     id: run.id, date: run.startedAt.slice(0, 10), text, before: before.map((m) => ({ role: m.role, text: textOf(m) })),
-    last: run.agentId === "northdesk" || run.agentId === "hub" ? null : (lastData(before, CARD[run.agentId]) ?? null),
+    last: run.agentId === "northdesk" || run.agentId === "hub" ? null : (lastCard(before, CARD[run.agentId])?.data ?? null),
     ...(run.agentId === "pc-builder" && { selected: pcVariant }), ...(run.agentId === "parcel" && { selected: parcelVariant }),
     wrong: reason, answer: run.result ?? run.error ?? "",
   } };

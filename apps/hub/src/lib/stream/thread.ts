@@ -1,4 +1,4 @@
-import type { AgentId, HubData, HubMessage } from "../contract";
+import type { AgentId, ArtifactData, HubData, HubMessage } from "../contract";
 
 export const textOf = (message: HubMessage | undefined): string =>
   (message?.parts ?? []).flatMap((p) => (p.type === "text" ? [p.text] : [])).join("\n").trim();
@@ -16,7 +16,7 @@ export function threadOf(messages: HubMessage[], agentId: AgentId, untilId?: str
     if (message.role === "user") question = message;
     else if (message.metadata?.agentId === agentId) {
       const { asked } = message.metadata;
-      if (question) thread.push(asked ? { ...question, parts: [{ type: "text", text: asked }] } : question);
+      if (question && !message.metadata.continued) thread.push(asked ? { ...question, parts: [{ type: "text", text: asked }] } : question);
       question = undefined;
       if (message.parts.length) thread.push(message);
     }
@@ -31,7 +31,10 @@ export function untilQuestion(messages: HubMessage[], answerId: string): HubMess
   return messages.slice(0, messages.findLastIndex((m, i) => i < at && m.role === "user") + 1);
 }
 
-export function lastData<K extends "pcBuilds" | "parcel" | "text">(thread: HubMessage[], name: K): HubData[K] | undefined {
-  const part = thread.flatMap((m) => m.parts).findLast((p) => p.type === `data-${name}`);
-  return part && "data" in part ? (part.data as HubData[K]) : undefined;
+/** The last card of an agent, with the key of the Artifact that it is. Cards from before the Artifacts have no key. */
+export function lastCard<K extends "pcBuilds" | "parcel" | "text">(thread: HubMessage[], name: K): { data: HubData[K]; artifact?: ArtifactData } | undefined {
+  const message = thread.findLast((m) => m.parts.some((p) => p.type === `data-${name}`));
+  const part = message?.parts.findLast((p) => p.type === `data-${name}`);
+  if (!part || !("data" in part)) return undefined;
+  return { data: part.data as HubData[K], artifact: message!.parts.flatMap((p) => (p.type === "data-artifact" && p.data.kind === name ? [p.data] : [])).at(-1) };
 }
