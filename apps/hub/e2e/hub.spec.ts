@@ -31,10 +31,12 @@ test("one conversation goes through three agents and survives a reload", async (
   await expect(page.getByText(/Zmieniłem jeden zestaw|nie zmienił żadnej części/)).toBeVisible();
   expect((await stats(page)).bodies.at(-1).body.selected).toBe("Cichy i z zapasem");
   await say(page, "Pokaż działkę 326201_1.4119.16/9");
+  await page.getByRole("button", { name: "Otwórz działkę" }).click();
   await expect(page.frameLocator("iframe").getByRole("heading")).toHaveText("Edytor 326201_1.4119.16/9");
   await page.reload();
   await expect(page.getByRole("article")).toHaveCount(8);
-  await expect(page.getByRole("complementary", { name: "Panel działki" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Otwórz działkę" })).toBeVisible();
+  await expect(page.locator("iframe")).toHaveCount(0);
 });
 
 test("a text is corrected on a card, and the graph of the run comes from the agent", async ({ page, context }) => {
@@ -64,9 +66,11 @@ test("an order is sent only after the confirmation on the card", async ({ page }
   expect((await stats(page)).orders).toBe(1);
 });
 
-test("the plot editor in the panel knows when the agent works and says which layout is open", async ({ page }) => {
+test("the plot editor beside the chat knows when the agent works and says which layout is open", async ({ page }) => {
   await say(page, "Pokaż działkę 326201_1.4119.16/9");
-  const panel = page.getByRole("complementary", { name: "Panel działki" });
+  await page.getByRole("button", { name: "Otwórz działkę" }).click();
+  await page.getByRole("button", { name: "Z prawej" }).click();
+  const panel = page.getByRole("dialog", { name: "Okno działki" });
   const editor = page.frameLocator("iframe");
   await page.evaluate(() => { const heard: unknown[] = []; Object.assign(window, { heard }); addEventListener("message", (e) => heard.push(e.data.variant)); });
   await expect(editor.locator("#version")).not.toBeEmpty();
@@ -86,8 +90,8 @@ test("the plot editor in the panel knows when the agent works and says which lay
   await page.getByRole("button", { name: /^Zatrzymaj/ }).click();
   await expect(editor.getByRole("status")).toBeEmpty();
   await expect.poll(async () => (await stats(page)).aborted).toBe(1);
-  await panel.getByRole("button", { name: "Zamknij panel" }).click();
-  await page.getByRole("button", { name: "Otwórz panel" }).first().click();
+  await panel.getByRole("button", { name: "Zamknij okno" }).click();
+  await page.getByRole("button", { name: "Otwórz działkę" }).first().click();
   await expect(editor.getByRole("heading")).toBeVisible();
 });
 
@@ -96,13 +100,15 @@ const fills = (page: Page, part = 0.6) => expect.poll(async () => (await page.lo
 
 test("the plot opens on the whole screen without loading again, and a change written there goes to its agent", async ({ page }) => {
   await say(page, "Pokaż działkę 326201_1.4119.16/9");
+  await page.getByRole("button", { name: "Otwórz działkę" }).click();
+  await page.getByRole("button", { name: "Z prawej" }).click();
   const editor = page.frameLocator("iframe");
   await expect(editor.locator("#version")).not.toBeEmpty();
   const before = (await stats(page)).bodies.length;
   await editor.locator("body").evaluate((body) => { body.dataset.kept = "yes"; });
   await fills(page);
   const small = (await page.locator("iframe").boundingBox())!.width;
-  await page.getByRole("button", { name: "Cały ekran" }).click();
+  await page.getByRole("button", { name: "Pełny ekran" }).click();
   expect((await page.locator("iframe").boundingBox())!.width).toBeGreaterThan(small * 1.3);
   await fills(page);
   await page.screenshot({ path: "test-results/plot-whole-screen.png" });
@@ -110,9 +116,9 @@ test("the plot opens on the whole screen without loading again, and a change wri
   await page.getByRole("dialog").getByRole("button", { name: "Wyślij" }).click();
   await expect.poll(async () => (await stats(page)).bodies.slice(before).map((b: { body: { text: string } }) => b.body.text)).toEqual(["Mniej kostki, więcej zieleni"]);
   await expect(page.getByLabel("Co zmienić")).toHaveValue("");
-  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Z prawej" }).click();
   await expect(page.getByLabel("Co zmienić")).toHaveCount(0);
-  await expect(page.getByRole("complementary", { name: "Panel działki" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Okno działki" })).toBeVisible();
   await expect(editor.locator("body")).toHaveAttribute("data-kept", "yes");
   await fills(page);
 });
@@ -206,10 +212,10 @@ test("a file that the agent refuses stays by the field with the reason, and the 
   expect((await stats(page)).bodies.at(-1).body).toMatchObject({ text: "Ile to razem?", files: [{ name: "dobra.pdf" }] });
 });
 
-test("files go also from the field of the panel on the whole screen, and the chat fits a phone with them", async ({ page }) => {
+test("files go also from the field of the window on the whole screen, and the chat fits a phone with them", async ({ page }) => {
   await say(page, "Czego brakuje w fakturach Kwarcowej Piekarni?");
-  await page.getByRole("button", { name: "Cały ekran" }).click();
-  const dialog = page.getByRole("dialog", { name: "Faktury na całym ekranie" });
+  await page.getByRole("button", { name: "Otwórz faktury" }).click();
+  const dialog = page.getByRole("dialog", { name: "Okno faktur" });
   await give(page, "drop", "z-panelu.pdf");
   await expect(dialog.getByRole("list", { name: "Pliki do wysłania" })).toContainText("z-panelu.pdf");
   await page.screenshot({ path: "test-results/files-wide.png" });
@@ -225,11 +231,13 @@ test("files go also from the field of the panel on the whole screen, and the cha
   await page.screenshot({ path: "test-results/files-phone.png" });
 });
 
-test("an answer about Invoices has a card, and the panel shows what it is about, also after a click and on the whole screen", async ({ page }) => {
+test("an answer about Invoices has a card, and the window shows what it is about, also after a click and on the whole screen", async ({ page }) => {
   await say(page, "Czego brakuje w fakturach Kwarcowej Piekarni?");
   const card = page.getByRole("region", { name: "Kwarcowa Piekarnia · listopad 2026" });
   await expect(card.getByText("Do wyjaśnienia: 2")).toBeVisible();
-  const panel = page.getByRole("complementary", { name: "Panel faktur" });
+  await card.getByRole("button", { name: "Otwórz faktury" }).click();
+  await page.getByRole("button", { name: "Z prawej" }).click();
+  const panel = page.getByRole("dialog", { name: "Okno faktur" });
   await expect(panel.getByText("Odpowiedź o: Kwarcowa Piekarnia · listopad 2026")).toBeVisible();
   const screen = page.frameLocator("iframe");
   await expect(screen.getByRole("heading")).toHaveText("2026-11 lista");
@@ -237,7 +245,7 @@ test("an answer about Invoices has a card, and the panel shows what it is about,
   await card.getByRole("button", { name: "Telekom Świerszcz" }).click();
   await expect(screen.getByRole("heading")).toHaveText(/^2026-11 faktura/);
 
-  await page.getByRole("button", { name: "Cały ekran" }).click();
+  await page.getByRole("button", { name: "Pełny ekran" }).click();
   await expect(page.getByRole("dialog").getByText("Odpowiedź o: Kwarcowa Piekarnia · listopad 2026")).toBeVisible();
   await page.getByLabel("Zapytaj o faktury").fill("a koszty według kategorii?");
   await page.getByRole("dialog").getByRole("button", { name: "Wyślij" }).click();
@@ -249,18 +257,24 @@ test("an answer about Invoices has a card, and the panel shows what it is about,
   await expect(screen.locator("body")).toHaveAttribute("data-kept", "yes");
 });
 
-test("the panel follows the last answer, and an older card brings its own back", async ({ page }) => {
+test("an open window waits for a click when another answer comes, and each card brings its own back", async ({ page }) => {
   await say(page, "Czego brakuje w fakturach Kwarcowej Piekarni?");
-  await expect(page.getByRole("complementary", { name: "Panel faktur" })).toBeVisible();
+  const invoices = page.getByRole("dialog", { name: "Okno faktur" });
+  const plot = page.getByRole("dialog", { name: "Okno działki" });
+  const cards = page.getByRole("region", { name: "Kwarcowa Piekarnia" });
+  await cards.getByRole("button", { name: "Otwórz faktury" }).click();
+  await page.getByRole("button", { name: "Z lewej" }).click();
   await say(page, "Pokaż działkę 326201_1.4119.16/9");
-  await expect(page.getByRole("complementary", { name: "Panel działki" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Otwórz działkę" })).toBeVisible();
+  await expect(invoices).toBeVisible();
+  await page.getByRole("button", { name: "Otwórz działkę" }).click();
+  await expect(plot).toHaveAttribute("aria-modal", "false");
   await expect(page.locator("iframe")).toHaveCount(1);
-  await page.getByRole("region", { name: "Kwarcowa Piekarnia" }).getByRole("button", { name: "Otwórz panel" }).click();
-  await expect(page.getByRole("complementary", { name: "Panel faktur" })).toBeVisible();
-  await page.locator(".plot-line").getByRole("button", { name: "Otwórz panel" }).click();
-  await expect(page.getByRole("complementary", { name: "Panel działki" })).toBeVisible();
-  await page.getByRole("button", { name: "Zamknij panel" }).click();
-  await expect(page.locator("iframe")).toHaveCount(0);
+  await cards.getByRole("button", { name: "Otwórz faktury" }).click();
+  await expect(invoices).toBeVisible();
+  await expect(plot).toHaveCount(0);
+  await page.getByRole("button", { name: "Zamknij okno" }).click();
+  await expect(page.locator("iframe")).toBeHidden();
 });
 
 test("Stop ends the agent's work, and the run is saved as stopped", async ({ page }) => {
@@ -287,7 +301,7 @@ test("the monitoring shows work at hand, and then its time, tokens and cost", as
   await page.goBack();
   await page.getByRole("button", { name: /^Zatrzymaj/ }).click();
   await say(page, "Pokaż działkę 326201_1.4119.16/9");
-  await expect(page.frameLocator("iframe").getByRole("heading")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Otwórz działkę" })).toBeVisible();
   await page.goto("/monitoring");
   await page.getByRole("button", { name: "Dziś" }).click();
   await expect(page.getByRole("region", { name: "Zdrowie" }).getByRole("row", { name: /^Działki/ })).toContainText(" s");
@@ -438,22 +452,24 @@ test("a bad answer: the reason goes to the list to fix, and one click makes a te
   expect(cases.at(-1)).toMatchObject({ text: "Potrzebuję papieru", wrong: "nie podał ceny" });
 });
 
-test("a plot is picked on the map in the panel, and later changed for another one", async ({ page }) => {
+test("a plot is picked on the map in the window, and later changed for another one", async ({ page }) => {
   await say(page, "Zaprojektuj ogród na mojej działce");
-  const panel = page.getByRole("complementary", { name: "Panel działki" });
+  await page.getByRole("button", { name: "Otwórz mapę" }).click();
+  await page.getByRole("button", { name: "Z prawej" }).click();
+  const panel = page.getByRole("dialog", { name: "Okno działki" });
   const editor = page.frameLocator("iframe");
   await expect(panel.getByText("Wybierz działkę")).toBeVisible();
   await expect(editor.getByRole("heading", { name: /^Mapa/ })).toBeVisible();
   await expect(editor.locator("#version")).not.toBeEmpty();
   await fills(page);
-  await page.getByRole("button", { name: "Cały ekran" }).click();
+  await page.getByRole("button", { name: "Pełny ekran" }).click();
   await editor.getByRole("button", { name: "Wariant 1" }).click();
   await expect(page.getByText("Działka 326201_1.4119.16/9: 1039 m²")).toHaveCount(2);
-  await page.getByRole("button", { name: "Zmniejsz" }).click();
+  await page.getByRole("button", { name: "Z prawej" }).click();
   await expect(editor.getByRole("heading", { name: "Edytor 326201_1.4119.16/9" })).toBeVisible();
   await panel.getByRole("button", { name: "Inna działka" }).click();
   await expect(panel.getByText("Wybierz działkę")).toBeVisible();
-  await panel.getByRole("button", { name: "Zamknij panel" }).click();
+  await panel.getByRole("button", { name: "Zamknij okno" }).click();
   await page.getByRole("button", { name: "Otwórz mapę" }).click();
   await expect(panel).toBeVisible();
 });
@@ -461,12 +477,12 @@ test("a plot is picked on the map in the panel, and later changed for another on
 test("on a phone the list of conversations and the plot open over the chat", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await say(page, "Pokaż działkę 326201_1.4119.16/9");
-  await expect(page.getByRole("complementary", { name: "Panel działki" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Otwórz panel" }).click();
+  await expect(page.getByRole("dialog", { name: "Okno działki" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Otwórz działkę" }).click();
   await expect(page.frameLocator("iframe").getByRole("heading")).toBeVisible();
   await fills(page);
   await page.screenshot({ path: "test-results/phone-plot.png" });
-  await page.getByRole("button", { name: "Zamknij panel" }).click();
+  await page.getByRole("button", { name: "Zamknij okno" }).click();
   await page.getByRole("button", { name: "Nowa rozmowa" }).click();
   await say(page, "Potrzebuję papieru");
   await expect(page.getByRole("region", { name: "Dostępność" })).toBeVisible();
@@ -522,9 +538,11 @@ test("a skill: written once, given to an agent, changed, restored and switched o
 
 test("a long title of the panel keeps its buttons together in the first row, also on a phone", async ({ page }) => {
   await say(page, "Napisz do Kwarcowej Piekarni wiadomość o uwagach z zeszłego miesiąca");
-  const panel = page.getByRole("complementary", { name: "Panel faktur" });
+  await page.getByRole("button", { name: "Popraw albo wyślij" }).click();
+  await page.getByRole("button", { name: "Z prawej" }).click();
+  const panel = page.getByRole("dialog", { name: "Okno faktur" });
   const title = panel.getByText("Odpowiedź o: Wiadomość do firmy Kwarcowa Piekarnia");
-  const [wide, close] = [panel.getByRole("button", { name: "Cały ekran" }), panel.getByRole("button", { name: "Zamknij panel" })];
+  const [wide, close] = [panel.getByRole("group", { name: "Położenie okna" }), panel.getByRole("button", { name: "Zamknij okno" })];
   const inOneRow = async () => {
     const [text, last, frame] = [(await title.boundingBox())!, (await close.boundingBox())!, (await panel.boundingBox())!];
     expect(last.x).toBeGreaterThanOrEqual(text.x + text.width);
@@ -540,8 +558,6 @@ test("a long title of the panel keeps its buttons together in the first row, als
     await page.screenshot({ path: `test-results/panel-title-${width}.png` });
   }
   await page.setViewportSize({ width: 390, height: 800 });
-  await expect(panel).toBeHidden();
-  await page.getByRole("button", { name: "Popraw albo wyślij w panelu" }).click();
   await expect(title).toBeVisible();
   await expect(wide).toBeHidden();
   await inOneRow();

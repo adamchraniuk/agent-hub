@@ -5,6 +5,7 @@ const say = async (page: Page, text: string) => {
   await page.getByRole("textbox", { name: "Wiadomość", exact: true }).fill(text);
   await page.getByRole("textbox", { name: "Wiadomość", exact: true }).press("Enter");
 };
+const OPEN = /^(Otwórz faktury|Popraw albo wyślij)$/;
 const fits = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 
 test("artifacts: found on their page, opened in an earlier version, continued from it, renamed and deleted", async ({ page }) => {
@@ -21,10 +22,10 @@ test("artifacts: found on their page, opened in an earlier version, continued fr
   const list = page.getByRole("list", { name: "Lista artefaktów" }).getByRole("listitem");
   const builds = list.filter({ hasText: "Składanie komputera" });
   await expect(builds.first()).toBeVisible();
-  await page.getByLabel("Agent").selectOption({ label: "Tłumaczenie i korekta" });
+  await page.getByRole("group", { name: "Agent" }).getByRole("button", { name: "Tłumaczenie i korekta" }).click();
   await expect(list.first()).toContainText("Poprawiony tekst");
   await expect(builds).toHaveCount(0);
-  await page.getByLabel("Agent").selectOption("");
+  await page.getByRole("group", { name: "Agent" }).getByRole("button", { name: "Wszystkie" }).click();
   await expect(builds.first()).toBeVisible();
   await page.screenshot({ path: "test-results/artifacts.png" });
   await page.getByLabel("Szukaj po nazwie").fill("KOMPUTER: GRY");
@@ -103,8 +104,10 @@ test("a plot: one artifact that opens its current project, and the way back to t
   await page.getByRole("button", { name: "Kontynuuj w czacie" }).click();
   await expect(page.getByText("Pracujesz dalej na tej działce.")).toBeVisible();
   await expect(page.getByRole("article")).toHaveCount(1);
+  await page.getByRole("button", { name: "Otwórz działkę" }).click();
   await expect(page.frameLocator("iframe").getByRole("heading")).toHaveText("Edytor 326201_1.4119.16/9");
   await page.screenshot({ path: "test-results/artifact-plot-continued.png" });
+  await page.goBack();
   await say(page, "Ułóż na działce dom wolnostojący");
   await expect(page.getByRole("article")).toHaveCount(3);
   await expect(page.getByRole("button", { name: "Zatrzymaj" })).toHaveCount(0);
@@ -121,7 +124,8 @@ test("a month report: in the chat, saved in the panel without and with a change,
   await expect(card.getByText("Do wyjaśnienia: 2")).toBeVisible();
   await expect(page.getByText(/^Artefakt: Kwarcowa Piekarnia: raport za listopad 2026 · v1$/)).toBeVisible();
   await page.screenshot({ path: "test-results/report-chat.png" });
-  const panel = page.getByRole("complementary", { name: "Panel faktur" });
+  await card.getByRole("button", { name: OPEN }).click();
+  const panel = page.getByRole("dialog", { name: "Okno faktur" });
   const keep = page.frameLocator("iframe").getByRole("button", { name: "Zapisz w Artefaktach" });
   await keep.click();
   await expect(panel.getByText(/^Nic się nie zmieniło, więc nie ma nowej wersji:/)).toContainText("v1");
@@ -153,10 +157,11 @@ test("a message to a company: the draft in the chat, an edit and the sending in 
   const card = page.getByRole("region", { name: "Wiadomość do firmy Kwarcowa Piekarnia" });
   await expect(card).toContainText("Szkic agenta");
   await expect(card).toContainText("kwarcowa-piekarnia@example.com");
-  await expect(card).toContainText("obecny stan jest w panelu");
+  await expect(card).toContainText("obecny stan jest w oknie");
   await expect(page.getByText(/^Artefakt: Kwarcowa Piekarnia: wiadomość, listopad 2026 · v1$/)).toBeVisible();
   await page.screenshot({ path: "test-results/message-chat.png" });
-  const panel = page.getByRole("complementary", { name: "Panel faktur" });
+  await card.getByRole("button", { name: OPEN }).click();
+  const panel = page.getByRole("dialog", { name: "Okno faktur" });
   const keep = page.frameLocator("iframe").getByRole("button", { name: "Zapisz w Artefaktach" });
 
   let slow = true;

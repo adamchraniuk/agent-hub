@@ -161,6 +161,7 @@ export interface MapData {
 /** The cards whose data is a lasting result. The page of an Artifact draws them as the chat does. */
 export const ARTIFACT_KINDS = ["pcBuilds", "text", "parcel", "monthReport", "companyMessage"] as const satisfies (keyof HubData)[];
 export type ArtifactKind = (typeof ARTIFACT_KINDS)[number];
+export const kindNames = (say: Say): Record<ArtifactKind, string> => ({ pcBuilds: say("Zestawy", "Builds"), text: say("Tekst", "Text"), parcel: say("Projekt", "Project"), monthReport: say("Raport", "Report"), companyMessage: say("Wiadomość", "Message") });
 /** The cards of each agent that go back to it with the next message, because it keeps no conversation. The last one counts. */
 export const cardsOf = {
   northdesk: [], "pc-builder": ["pcBuilds"], parcel: ["parcel"], writing: ["text"], invoices: ["invoices", "monthReport", "companyMessage"],

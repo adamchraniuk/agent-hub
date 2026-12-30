@@ -50,7 +50,7 @@ export function SkillForm({ start, action, noted, children, onSave }: { start: O
       {noted && <label className="field">{say("Co się zmieniło (opcjonalnie)", "What has changed (optional)")}<input maxLength={200} value={words.note} onChange={(e) => change({ note: e.target.value })} /></label>}
       {children}
       {problem && <p className="problem" role="alert">{problem}</p>}
-      <div className="row"><button className="primary" disabled={busy || !changed}>{action}</button></div>
+      <div className="row"><button className="main" disabled={busy || !changed}>{action}</button></div>
     </form>
   );
 }

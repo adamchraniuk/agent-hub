@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { isMode } from "ui";
+import { applyMode } from "ui/browser";
 
 interface HostState {
   /** The agent works on this plot in the chat, so changes by hand would clash with its answer. */
@@ -21,12 +23,19 @@ export function useHost(hub: string, open: { parcel: string; variant: number } |
     const listen = ({ source, origin: from, data }: MessageEvent) => {
       if (source !== window.parent || from !== hub || data?.type !== "host") return;
       heard.current = true;
+      if (isMode(data.mode)) applyMode(data.mode);
       setHost({ busy: data.busy === true, version: String(data.version ?? "") });
       if (latest.current) window.parent.postMessage({ type: "open", ...latest.current }, hub);
     };
+    /** Every listener here comes first. What none of them needs is for the window of the hub. */
+    const escape = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || document.querySelector("dialog[open]")) return;
+      setTimeout(() => { if (!e.defaultPrevented) window.parent.postMessage({ type: "escape" }, hub); });
+    };
     window.addEventListener("message", listen);
+    window.addEventListener("keydown", escape);
     window.parent.postMessage({ type: "ready" }, hub);
-    return () => window.removeEventListener("message", listen);
+    return () => { window.removeEventListener("message", listen); window.removeEventListener("keydown", escape); };
   }, [hub]);
 
   const { parcel, variant } = open ?? {};

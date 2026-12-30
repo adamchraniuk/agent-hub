@@ -63,14 +63,17 @@ Only for an agent on whose screen a person can make a lasting result, now the mo
 
 ## A screen beside the chat
 
-An agent may have a screen of its own, which the hub shows in a frame beside the chat or on the whole screen: the plot editor for `data-parcel` and `data-map`, and the list of invoices for `data-invoices`, `data-monthReport` and `data-companyMessage`. The panel follows the last such card, and a click on an older card brings that one back.
+An agent may have a screen of its own, which the hub shows in a frame in its window: the plot editor for `data-parcel` and `data-map`, and the list of invoices for `data-invoices`, `data-monthReport` and `data-companyMessage`. Nothing opens by itself: a click on a card opens the window on the full screen, and from there a person makes it float or docks it left or right of the chat. An open window keeps its artifact when another answer comes. It follows the answer only when the question was asked in the window itself.
+
+The frame stays in one place of the document, and only CSS changes the window, because a moved frame loads again and loses unsaved work. A closed window keeps its frame until the person opens another plot or conversation, or leaves the page.
 
 Both sides use `postMessage`, and each takes messages only from the other's origin (`src/components/AgentFrame.tsx`):
 
 | Message | Meaning |
 |---|---|
 | `{ type: "ready" }` to the hub | the screen has loaded |
-| `{ type: "host", busy, version }` from the hub | the agent works; another `version` means that it has answered, so the screen loads its data again |
+| `{ type: "host", mode, busy, version }` from the hub | the agent works; another `version` means that it has answered, so the screen loads its data again. `mode` is `light` or `dark`, as the hub is drawn now. It comes again after each change, and the screen puts it on without loading. An agent that does not know it may leave it out of account |
+| `{ type: "escape" }` to the hub | Escape was pressed and the screen had nothing of its own to end, so the hub closes the window. Without it Escape works only when the focus is outside the frame. Now only the plot editor sends it |
 | `showing: { key, view }` in the same message | what the screen should show, only for invoices: `view` has `company`, `month`, `state`, `invoice`, `message` and `import`, an import that waits for a person to choose a company. A row of the card `data-invoices` may have such an `import` in place of `invoice`, and a click on it opens the choice. Another `key` shows it again |
 | `{ type: "open", parcel, variant }`, `{ type: "pick", parcel }` to the hub | only for plots: the chosen layout, or a plot picked on the map |
 | `{ type: "artifact", kind, key }` to the hub | the person saves a result made on the screen, or has edited or sent a message there; now only for invoices. The hub saves one after another. There is no content in it: the page sends the kind and the key to `POST /api/artifacts`, and the hub's server takes the rest from `GET /api/agent/artifact` as this person |
@@ -87,7 +90,7 @@ An Artifact is a lasting result that a person comes back to, on the hub's page "
 
 A plot stays with its agent, which has only the current project. The key is the number of the plot, and a version is only the time of a change, without content, so every `data-artifact` adds one. The agent therefore sends it only after an answer that changed the project, also one that ended with an error. A kind like this needs an entry in `linkTo` (`src/lib/contract.ts`), which makes the card from the key.
 
-A month report has the key of its company and month, so a report of the same month is always the same Artifact, from the chat or from the panel. Its content holds names in both languages and no date of its making, because either would make a new version without a change. A report shows its own numbers for ever, also when the invoices have changed since.
+A month report has the key of its company and month, so a report of the same month is always the same Artifact, from the chat or from the window. Its content holds names in both languages and no date of its making, because either would make a new version without a change. A report shows its own numbers for ever, also when the invoices have changed since.
 
 A message to a company has a key of its own, which its agent makes with the first draft. The draft, each saved edit and the sent state are versions under this key. The agent keeps the message, and its screen reports the key after each saved edit and after the sending.
 

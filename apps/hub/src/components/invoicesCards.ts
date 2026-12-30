@@ -7,7 +7,7 @@ import { MonthReportCard, reportTitle } from "./MonthReportCard";
 type Kind = "invoices" | "monthReport" | "companyMessage";
 interface Shown<Data> {
   titleOf: (data: Data) => string;
-  Card: ComponentType<{ data: Data; chat: { shown: boolean; onShow: (view: InvoicesView) => void } }>;
+  Card: ComponentType<{ data: Data; chat: { onShow: (view: InvoicesView) => void } }>;
 }
 const CARDS: { [K in Kind as `data-${K}`]: Shown<HubData[K]> } = {
   "data-invoices": { titleOf: ({ title }) => title, Card: InvoicesCard },

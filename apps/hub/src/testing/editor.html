@@ -1,5 +1,5 @@
 <!doctype html><meta charset="utf-8"><title>Edytor</title>
-<h1></h1><p role="status"></p><p id="version"></p><button>Wariant 1</button><button>Wariant 2</button>
+<h1></h1><p role="status"></p><p id="version"></p><button>Wariant 1</button><button>Wariant 2</button><label>Notatka <input></label>
 <script>
   // Speaks to the hub like the real editor of parcel-analysis.
   const parcel = new URLSearchParams(location.search).get("parcel");
@@ -10,8 +10,10 @@
     host = origin;
     document.querySelector("[role=status]").textContent = data.busy ? "Agent pracuje" : "";
     document.querySelector("#version").textContent = data.version;
+    document.documentElement.dataset.mode = data.mode;
     tell();
   });
   document.querySelectorAll("button").forEach((b, i) => { b.onclick = () => { variant = i; tell(); if (!parcel) parent.postMessage({ type: "pick", parcel: "326201_1.4119.16/9" }, host); }; });
+  addEventListener("keydown", ({ key }) => { if (key === "Escape") parent.postMessage({ type: "escape" }, host); });
   parent.postMessage({ type: "ready" }, "*");
 </script>

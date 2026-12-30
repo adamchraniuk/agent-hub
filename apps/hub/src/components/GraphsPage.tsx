@@ -104,7 +104,7 @@ function Flow({ tab, view, loading, onSource }: { tab: Tab; view: GraphView; loa
             <>
               <div className="flow-controls">
                 <button type="button" aria-label={say("Poprzedni krok", "Previous step")} disabled={at <= 0} onClick={() => go(at - 1)}>◀</button>
-                <button type="button" className="primary" onClick={() => (playing ? setPlaying(false) : at < 0 || (at >= last && !moving) ? go(0, true) : setPlaying(true))}>{playing ? say("Pauza", "Pause") : at >= last ? say("Od nowa", "Again") : say("Odtwórz", "Play")}</button>
+                <button type="button" className="main" onClick={() => (playing ? setPlaying(false) : at < 0 || (at >= last && !moving) ? go(0, true) : setPlaying(true))}>{playing ? say("Pauza", "Pause") : at >= last ? say("Od nowa", "Again") : say("Odtwórz", "Play")}</button>
                 <button type="button" aria-label={say("Następny krok", "Next step")} disabled={at >= last} onClick={() => go(at + 1)}>▶</button>
                 <label>{say("Tempo", "Speed")} <select value={speed} onChange={(e) => setSpeed(Number(e.target.value))}><option value={0.5}>0,5×</option><option value={1}>1×</option><option value={2}>2×</option></select></label>
                 <span className="flow-count">{at + 1} / {steps.length}</span>
@@ -126,11 +126,11 @@ function Flow({ tab, view, loading, onSource }: { tab: Tab; view: GraphView; loa
         )}
         {node ? (
           <section className="panel" aria-label={node.label}>
-            <header className="split"><h2>{kindName(node.kind, tab)}</h2><button type="button" className="link" aria-label={say("Zamknij szczegóły", "Close the details")} onClick={() => setSelected(null)}>✕</button></header>
+            <header className="split"><h2>{kindName(node.kind, tab)}</h2><button type="button" className="txt" aria-label={say("Zamknij szczegóły", "Close the details")} onClick={() => setSelected(null)}>✕</button></header>
             <p className="heading">{node.label}{node.needsApproval && <span className="flag warn">{say("klient najpierw potwierdza", "the customer confirms first")}</span>}</p>
             {node.what && <p>{node.what}</p>}
             {node.modelText && <details><summary>{say("Co model czyta o tym narzędziu", "What the model reads about this tool")}</summary><p className="hint">{node.modelText}</p></details>}
-            {links.length > 0 && <><h3>{say("Połączenia", "Links")}</h3><ul className="flow-links">{links.map((l) => <li key={`${l.other}-${l.out}`}><button type="button" className="link" onClick={() => setSelected(l.other)}>{l.out ? "→" : "←"} {nameOf(l.other)}</button>{l.label && <small>{l.label}</small>}</li>)}</ul></>}
+            {links.length > 0 && <><h3>{say("Połączenia", "Links")}</h3><ul className="flow-links">{links.map((l) => <li key={`${l.other}-${l.out}`}><button type="button" className="txt" onClick={() => setSelected(l.other)}>{l.out ? "→" : "←"} {nameOf(l.other)}</button>{l.label && <small>{l.label}</small>}</li>)}</ul></>}
             {!!node.code?.length && <><h3>{say("Kod", "Code")}</h3><ul className="flow-links">{node.code.map((c) => <li key={c}><code>{c.replace("#L", ":")}</code></li>)}</ul></>}
           </section>
         ) : <section className="panel hint"><p>{say("Kliknij pole, żeby zobaczyć, co robi, z czym się łączy i gdzie jest w kodzie.", "Click a box to see what it does, what it connects to and where it is in the code.")}</p>{steps.length > 0 && <p>{say("← i → przechodzą po krokach.", "← and → go through the steps.")}</p>}</section>}
