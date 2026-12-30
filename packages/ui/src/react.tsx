@@ -5,6 +5,9 @@ import { useEffect, useState } from "react";
 import { applyMode, chooseMode, shownMode } from "./browser";
 import type { Mode } from "./index";
 
+export { Icon, type IconName } from "./icons";
+export { Menu } from "./menu";
+
 /** `chosen` comes from the server, which does not know the mode of the system. */
 export function ModeSwitch({ chosen, className }: { chosen?: Mode; className?: string }) {
   const say = useSay();

@@ -68,5 +68,10 @@ details.menu>div{position:absolute;z-index:8;right:0;top:calc(100% + 5px);width:
 details.menu.lft>div{right:auto;left:0}details.menu.upw>div{top:auto;bottom:calc(100% + 5px)}
 details.menu>div button{border:0;background:none;text-align:left;min-height:var(--ctl);border-radius:var(--r1)}
 details.menu>div button:hover{background:var(--pick)}
+.tabs{display:flex;gap:2px;flex:none;overflow-x:auto;scrollbar-width:none;padding:0 12px;border-bottom:1px solid var(--line);background:var(--side)}
+.tabs>button{flex:none;min-height:max(42px,var(--ctl));border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--soft);padding:0 12px}
+.tabs>button:is([aria-selected=true],[aria-current]){color:var(--ink);font-weight:600;border-color:var(--act)}
+.tabs>button:focus-visible{outline-offset:-4px}
+.tabs .done{color:var(--act);font-weight:800}
 details.more>summary{cursor:pointer;min-height:32px;padding:4px 0;color:var(--act);width:fit-content}
 .sk{display:grid;gap:10px;padding:18px}.sk i{height:58px;border-radius:var(--r2);background:var(--side);box-shadow:inset 0 0 0 1px var(--line)}.sk i:first-of-type{height:24px;width:50%}

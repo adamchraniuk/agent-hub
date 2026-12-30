@@ -8,7 +8,10 @@ The look of every app: colours for the light and the dark mode, type, spacing an
 | Only the variables | `ui/tokens.css` |
 | Mode on a server | `<html data-mode={modeOf(headers)}>` |
 | Mode in a page that no server draws | `applyMode()` from `ui/browser` before the first drawing |
-| The buttons | `ModeSwitch` from `ui/react` |
+| The buttons of the mode | `ModeSwitch` from `ui/react` |
+| A menu that a click outside, Escape or a choice closes | `Menu` from `ui/react` |
+| Icons | `Icon` from `ui/react`, drawn in the colour of the text |
+| Tabs, segments, menus, tags, notes | classes in `style.css`: `tabs`, `seg`, `menu`, `tag`, `issue` |
 
 The mode is the choice of the person, kept in the cookie `agent-hub.mode`, which the browser sends to every app on this host. Without it the system decides.
 
