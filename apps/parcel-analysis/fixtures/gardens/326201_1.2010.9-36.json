@@ -39,7 +39,7 @@
    "existing": false,
    "height": null,
    "spaces": null,
-   "item": null,
+   "item": null,"piece":null,
    "plants": null
   },
   {
@@ -74,7 +74,7 @@
    "existing": false,
    "height": null,
    "spaces": null,
-   "item": null,
+   "item": null,"piece":null,
    "plants": null
   },
   {
@@ -92,7 +92,7 @@
    "existing": false,
    "height": null,
    "spaces": null,
-   "item": null,
+   "item": null,"piece":null,
    "plants": null
   },
   {
@@ -110,7 +110,7 @@
    "existing": false,
    "height": 2.8,
    "spaces": null,
-   "item": null,
+   "item": null,"piece":null,
    "plants": null
   },
   {
@@ -128,7 +128,7 @@
    "existing": false,
    "height": 0.8,
    "spaces": null,
-   "item": "dining",
+   "item": "dining","piece":null,
    "plants": null
   },
   {
@@ -146,7 +146,7 @@
    "existing": false,
    "height": 0.8,
    "spaces": null,
-   "item": "lounge",
+   "item": "lounge","piece":null,
    "plants": null
   },
   {
@@ -164,7 +164,7 @@
    "existing": false,
    "height": 5,
    "spaces": null,
-   "item": null,
+   "item": null,"piece":null,
    "plants": [
     {
      "species": "amelanchier",
@@ -190,7 +190,7 @@
    "existing": false,
    "height": 0.4,
    "spaces": null,
-   "item": "firepit",
+   "item": "firepit","piece":null,
    "plants": null
   },
   {
@@ -208,7 +208,7 @@
    "existing": false,
    "height": 2.4,
    "spaces": null,
-   "item": "trampoline",
+   "item": "trampoline","piece":null,
    "plants": null
   },
   {
@@ -243,7 +243,7 @@
    "existing": false,
    "height": null,
    "spaces": null,
-   "item": null,
+   "item": null,"piece":null,
    "plants": [
     {
      "species": "panicle-hydrangea",
@@ -314,7 +314,7 @@
    "existing": false,
    "height": null,
    "spaces": null,
-   "item": null,
+   "item": null,"piece":null,
    "plants": [
     {
      "species": "ninebark",
@@ -386,7 +386,7 @@
    "existing": false,
    "height": null,
    "spaces": null,
-   "item": null,
+   "item": null,"piece":null,
    "plants": [
     {
      "species": "dogwood",

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { inLanguage } from "language/server";
 import { layoutOf, squareCard, zoning } from "@/testing/cards";
+import { madePiece as made } from "@/testing/madePieces";
 import { describeEdits, editsSince, editText, lostEdits } from "../../edits";
 import { toDxf } from "../../export/dxf";
 import { emptyProject, layoutSchema, type Variant } from "../../project";
@@ -12,11 +13,8 @@ import { solidsOf } from "../sun";
 import { drawnPiece } from "./drawn";
 import { showPieces } from "./known";
 import { pieceTitle } from "./names";
-import type { Piece } from "./piece";
 import { placePiece, withPiece } from "./placing";
 
-const made = (id: string, set: Piece["set"], width: number, depth: number, height: number, over: Partial<Piece> = {}): Piece =>
-  ({ id, set, name: { pl: `Rzecz ${id}`, en: `Thing ${id}` }, style: "classic", materials: ["wood"], width, depth, height, build: "x", settings: {}, description: `Looks like ${id}`, ...over });
 const PIECES = [
   made("bench-short", "bench", 1.2, 0.5, 0.45), made("bench-long", "bench", 2, 0.6, 0.9),
   made("firepit-square", "firepit", 1, 1, 0.4), made("firepit-round", "firepit", 1, 1, 0.5, { round: true }),

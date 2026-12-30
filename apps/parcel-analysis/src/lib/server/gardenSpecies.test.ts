@@ -46,7 +46,7 @@ const post = async (route: (r: Request) => Promise<Response>, body: object, lang
 const save = (patch: object) => post(change, { id: PLOT, patch });
 
 type Asked = { species: string; variety?: string; count: number; spread?: number; height?: number };
-const thing = (over: object) => ({ shape: "rectangle", x: null, y: null, width: null, depth: null, rotation: 0, points: null, curved: null, existing: null, height: null, spaces: null, item: null, plants: null, ...over });
+const thing = (over: object) => ({ shape: "rectangle", x: null, y: null, width: null, depth: null, rotation: 0, points: null, curved: null, existing: null, height: null, spaces: null, item: null, piece: null, plants: null, ...over });
 const planted = (plants: Asked[]) => plants.map((p) => ({ variety: null, spread: null, height: null, ...p }));
 const bed = (plants: Asked[], over: object = {}) => thing({ id: "bed", kind: "bed", label: "Rabata", x: 31, y: 17, width: 5, depth: 4, plants: planted(plants), ...over });
 const tree = (plant: Asked, over: object = {}) => thing({ id: "tree", kind: "tree", label: "Drzewo", shape: "ellipse", x: 34.58, y: 29.14, width: 1, depth: 1, plants: planted([plant]), ...over });

@@ -7,6 +7,7 @@ import { frame, smooth, trimBeds } from "../rules/garden";
 import type { Skill } from "../skills";
 import { ORTHOPHOTO_MARGIN } from "../geo/photo";
 import { type Assumptions, type Brief, FURNITURE, type Layout, type LayoutElement, type ParcelCard, type Zoning } from "../types";
+import { PieceBook, pieceList } from "./pieces";
 import { PlantBook, plantAnswer, speciesList, wordsAnswer } from "./plants";
 
 const KINDS = ["terrace", "path", "drive", "parking", "carport", "gazebo", "shed", "bed", "hedge", "tree", "water", "furniture"] as const;
@@ -25,6 +26,7 @@ const element = z.object({
   height: z.number().positive().max(40).nullable(),
   spaces: z.number().int().positive().max(10).nullable(),
   item: z.enum(FURNITURE).nullable(),
+  piece: z.string().max(60).nullable(),
   plants: z.array(plantAnswer).max(10).nullable(),
 });
 export const gardenAnswer = z.object({ rationale: z.string().max(1500), ...wordsAnswer, elements: z.array(element).min(1).max(70) });
@@ -43,8 +45,14 @@ Element kinds:
 - hedge: a narrow planted strip, a rectangle, with plants required.
 - tree: one tree. shape "ellipse", x, y = trunk, and plants with one species of the form tree, count 1. Code sets the crown and the height from the species, so plan the place with them. The label is the name of the tree.
 - water: a pond.
-- furniture: item is required, with the real size of the whole set. It stands on a terrace, under a gazebo or on the lawn, never on beds or paths, and not on other furniture.
+- furniture: a piece from the list, or an item with the real size of the whole set. It stands on a terrace, under a gazebo or on the lawn, never on beds or paths, and not on other furniture.
 - existing = true: something on the photo that stays, such as the present driveway or a tree. Draw it where it is. Never mark a new plant as existing.
+
+Pieces:
+- The list of pieces in the task holds real things under the name of their set: id, width x depth x height in metres, style, materials. Furniture, gazebos, sheds and carports are chosen from it: "piece" is the id, copied letter by letter. The id says what the thing is.
+- Code writes the size, the height and the item of a piece, so leave width, depth, height, item and points null and give x, y and rotation. Plan the place with the size from the list. At rotation 0 the width runs east and the front, where people sit down, enter or drive in, faces south. Rotate the piece so that its front faces the people, the path or the drive.
+- Choose what fits the owner's wishes, the place and the house. One main style for the whole garden, at most one more beside it, and the same or related pieces side by side. Things for children may be of the style "children".
+- "piece" is null only for a thing whose set is not in the list, for a size that the owner gave and no piece has, and for what the saved garden has without a piece and the owner does not ask to change. Then give item, width, depth and height.
 
 Plants:
 - Plant only species from the list in the task. "species" is the id from the list, "variety" is a cultivar of that same species without quotation marks, or null. Code writes the name and the size, so leave spread and height null.
@@ -66,7 +74,7 @@ Hard rules:
 - Beds, hedges, paving, roofs and furniture do not overlap each other, except as said above.
 - Plants are drawn at their grown width. The sum of the areas of the plants in a bed (0.75 x spread x spread x count, with the spread from the list) is 50% to 70% of the area of the bed: with less it looks bare, with more they do not fit. Compute it for every bed.
 - A carport or a parking space connects to the parcel boundary where cars come in, through a drive.
-- Things have the sizes they are sold or built in: a place for a car is at least 2.5 x 5 m, a path at least 0.8 m wide, a dining table with chairs for six about 3 x 2.6 m, a lounger 0.7 x 2 m. Give height for a gazebo, carport, shed and furniture.
+- Things have the sizes they are sold or built in: a place for a car is at least 2.5 x 5 m, a path at least 0.8 m wide, furniture without a piece as large as in a shop. Give height for a gazebo, carport, shed and furniture without a piece.
 - Rotate elements so that edges run parallel to the house or to the nearest boundary.
 
 Use the whole free area, every side of the house, not one corner. A finished design has clear zones, routes between them, planting along the edges and furniture. Usually that takes 15 to 35 elements.
@@ -107,6 +115,7 @@ export function describeGarden(card: ParcelCard, zoning: Zoning, skill: Skill, b
   const { maxCoverage, minGreen } = zoning.values;
   const roof = maxCoverage === null ? null : (plot * maxCoverage) / 100 - areaOf(houses);
   const roads = card.edges.filter((e) => e.road);
+  const pieces = pieceList();
   return `<garden>
 <parcel>
 Boundary: ${ringText(card.polygon[0]!)}
@@ -133,7 +142,7 @@ ${lightText(card)}
 Size is that of a grown plant: spread x height.
 ${speciesList()}
 </species>
-${book.text ? `\n<kept>\nPlants of the saved garden that keep their own name and size:\n${book.text}\n</kept>\n` : ""}
+${pieces ? `\n<pieces>\n${pieces}\n</pieces>\n` : ""}${book.text ? `\n<kept>\nPlants of the saved garden that keep their own name and size:\n${book.text}\n</kept>\n` : ""}
 <skill name="${skill.id}">
 ${skill.guidance}
 Standards, checked by code: ${JSON.stringify(skill.rules.rules)}
@@ -150,23 +159,26 @@ ${screenLanguage()}`;
 }
 
 /** `wrong` is what only this answer can tell. The rules of the layout are checked apart. `words` are the person's own. */
-export function toGarden(answer: Answer, card: ParcelCard, variant: Skill["variants"][number], book = new PlantBook(), words = "", earlier: Layout["about"] = undefined): { layout: Layout; wrong: string[]; lost: string[] } {
+export function toGarden(answer: Answer, card: ParcelCard, variant: Skill["variants"][number], book = new PlantBook(), words = "", earlier: Layout["about"] = undefined, pieces = new PieceBook()): { layout: Layout; wrong: string[]; lost: string[] } {
   const seen = new Set<string>();
   const { read, wrong, left } = book.reader(answer.language);
+  const chosen = pieces.reader();
   const elements = answer.elements.flatMap((e, i): LayoutElement[] => {
     const id = seen.has(e.id) ? `${e.id}-${i}` : e.id;
     const points = e.points?.map((p): Point => [p.x, p.y]) ?? [];
-    const trunk = e.kind !== "tree" ? null : e.x !== null && e.y !== null ? { x: e.x, y: e.y } : points.length >= 3 ? frame(points) : null;
+    const middle = e.x !== null && e.y !== null ? { x: e.x, y: e.y } : points.length >= 3 ? frame(points) : null;
     const plants = read({ id, kind: e.kind, existing: e.existing ?? false }, e.plants ?? []);
     const grown = e.kind === "tree" && !e.existing;
     if (grown && !plants.length) {
       if (!e.plants?.length) wrong.push(`- ${id}: the tree has no species, so it was left out`);
       return [];
     }
+    const body = chosen.read({ id, kind: e.kind, item: e.item ?? undefined, existing: e.existing ?? false }, e.piece);
     let place;
-    if (e.shape === "polygon" && points.length >= 3 && !grown) place = frame(e.curved ? smooth(points) : points);
+    if (body && middle) place = { x: middle.x, y: middle.y, width: body.width, depth: body.depth, rotation: e.rotation ?? 0 };
+    else if (e.shape === "polygon" && points.length >= 3 && !grown) place = frame(e.curved ? smooth(points) : points);
     else if (e.x !== null && e.y !== null && e.width !== null && e.depth !== null) place = { x: e.x, y: e.y, width: e.width, depth: e.depth, rotation: e.rotation ?? 0, ...(e.shape === "ellipse" && { round: true }) };
-    else if (trunk && plants[0]) place = { x: trunk.x, y: trunk.y, width: plants[0].spread, depth: plants[0].spread, rotation: 0 };
+    else if (e.kind === "tree" && middle && plants[0]) place = { x: middle.x, y: middle.y, width: plants[0].spread, depth: plants[0].spread, rotation: 0 };
     else {
       wrong.push(`- ${id}: it has no place and size, so it was left out`);
       return [];
@@ -176,20 +188,21 @@ export function toGarden(answer: Answer, card: ParcelCard, variant: Skill["varia
       id, kind: e.kind, label: e.label, ...place,
       ...(e.existing && { existing: true }), ...(e.height !== null && { height: e.height }), ...(e.spaces !== null && { spaces: e.spaces }),
       ...(e.item !== null && { item: e.item }), ...(plants.length && { plants }),
+      ...(body && Object.fromEntries(Object.entries(body).filter(([, v]) => v !== undefined))),
       ...(grown && { ...book.tree(id, plants[0]!), round: true }),
     }];
   });
   const trimmed = trimBeds(card, elements);
   const safeFor = [...new Set([...(earlier?.safeFor ?? []), ...answer.safeFor])];
   const judged = book.judge(card, trimmed, { ...answer, safeFor }, words, left);
-  return { layout: { name: variant.name, priority: variant.priority, rationale: answer.rationale, about: { language: answer.language, safeFor, notes: judged.notes }, elements: trimmed }, wrong: [...wrong, ...judged.wrong], lost: judged.lost };
+  return { layout: { name: variant.name, priority: variant.priority, rationale: answer.rationale, about: { language: answer.language, safeFor, notes: judged.notes }, elements: trimmed }, wrong: [...wrong, ...chosen.wrong, ...pieces.judge(trimmed), ...judged.wrong], lost: judged.lost };
 }
 
 /** The design in the words of the answer, so the model can return the parts it keeps. */
 export function gardenText(elements: LayoutElement[], book = new PlantBook()): string {
   return JSON.stringify(elements.map((e) => {
     const base = {
-      id: e.id, kind: e.kind, label: e.label, existing: e.existing ?? null, height: e.height ?? null, spaces: e.spaces ?? null, item: e.item ?? null, plants: e.plants?.map((p) => book.write(p)) ?? null, curved: null,
+      id: e.id, kind: e.kind, label: e.label, existing: e.existing ?? null, height: e.height ?? null, spaces: e.spaces ?? null, item: e.item ?? null, piece: e.piece ?? null, plants: e.plants?.map((p) => book.write(p)) ?? null, curved: null,
     };
     if (!e.outline) return { ...base, shape: e.round ? "ellipse" : "rectangle", x: n2(e.x), y: n2(e.y), width: n2(e.width), depth: n2(e.depth), rotation: e.rotation, points: null };
     const t = (e.rotation * Math.PI) / 180;
