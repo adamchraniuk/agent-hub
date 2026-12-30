@@ -1,4 +1,5 @@
 import type { Both } from "language";
+import type { Plant } from "../types";
 
 export type Form = "tree" | "shrub" | "perennial" | "grass";
 export type Light = "sun" | "half" | "shade";
@@ -77,11 +78,29 @@ export function knownSpecies(): Species[] {
 
 /** Letters after the beginning of a word that still make the same word: "róża" and "róże", but not "rose" and "rosemary". */
 const ENDING = 3;
+const begins = (start: string) => (word: string) => word.startsWith(start) && word.length - start.length <= ENDING;
+
+/** A plant, or only its name. */
+export type Named = string | Pick<Plant, "name" | "species">;
+export const nameOf = (plant: Named) => (typeof plant === "string" ? plant : plant.name);
 
 /** Names from the model carry varieties, such as "Hortensja bukietowa 'Limelight'". The first entry that fits wins, so narrower names stand first. */
-export function speciesOf(name: string): Species | null {
-  const words = name.toLowerCase().replace(/\s['‘„"].*$/u, "").split(/\s+/);
-  return knownSpecies().find((s) => s.words.some((all) => all.every((start) => words.some((w) => w.startsWith(start) && w.length - start.length <= ENDING)))) ?? null;
+export function speciesOf(plant: Named): Species | null {
+  const own = typeof plant === "string" || !plant.species ? null : speciesById(plant.species);
+  if (own) return own;
+  const words = nameOf(plant).toLowerCase().replace(/\s['‘„"].*$/u, "").split(/\s+/);
+  return knownSpecies().find((s) => s.words.some((all) => all.every((start) => words.some(begins(start))))) ?? null;
 }
 
 export const speciesById = (id: string): Species | null => knownSpecies().find((s) => s.id === id) ?? null;
+
+/** Words that many names share, so alone they name no Species. */
+const COMMON = ["tree", "grass"];
+/** Every Species that a text may be about: "hortensja" alone means all hydrangeas. */
+export function speciesIn(text: string): Species[] {
+  const words = text.toLowerCase().match(/\p{L}[\p{L}-]*/gu) ?? [];
+  return knownSpecies().filter((s) => {
+    const kinds = [s.name.pl.split(" ")[0]!, s.name.en.split(" ").at(-1)!].map((w) => w.toLowerCase()).filter((w) => !COMMON.includes(w));
+    return s.words.some((all) => all.every((start) => words.some(begins(start))) || all.some((start) => kinds.some((k) => k.startsWith(start)) && words.some(begins(start))));
+  });
+}

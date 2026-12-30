@@ -1,5 +1,5 @@
 import type { LayoutElement, Plant } from "../types";
-import { type Form, speciesOf } from "./catalogue";
+import { type Form, type Named, speciesOf } from "./catalogue";
 
 /** What the garden is shown at. Month 1 to 12, hour in Polish time, years since planting. */
 export interface Moment {
@@ -13,8 +13,8 @@ const FULL: Record<Form, number> = { perennial: 3, grass: 3, shrub: 8, tree: GRO
 const START: Record<Form, number> = { perennial: 0.4, grass: 0.35, shrub: 0.3, tree: 0.3 };
 
 const guess = (p: Pick<Plant, "height">, tree: boolean): Form => (tree ? "tree" : p.height > 1 ? "shrub" : "perennial");
-export const formOf = (p: Pick<Plant, "name" | "height">, tree = false): Form => {
-  const known = speciesOf(p.name)?.form;
+export const formOf = (p: Pick<Plant, "name" | "species" | "height">, tree = false): Form => {
+  const known = speciesOf(p)?.form;
   return known && (known === "tree") === tree ? known : guess(p, tree);
 };
 
@@ -37,8 +37,8 @@ export const NEUTRAL = "#6f9a50";
 const BARE = "#8d7a66";
 
 /** Trees and shrubs carry leaves from May to October. Perennials come up in April. */
-export function lookOf(name: string, month: number, form: Form): Look {
-  const s = speciesOf(name);
+export function lookOf(plant: Named, month: number, form: Form): Look {
+  const s = speciesOf(plant);
   const [from, to, colour] = s?.bloom ?? [0, 0, ""];
   const blooming = month >= from && month <= to;
   const winter = month <= 3 || month >= 11;

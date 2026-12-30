@@ -138,7 +138,7 @@ const PAVED: Partial<Record<LayoutElement["kind"], string>> = { terrace: "#c9a98
 /** One that already stands on the plot: only its size is known for sure. */
 function existingTree(b: Builder, e: LayoutElement, m: Moment, rnd: () => number) {
   const h = plantedHeight(e, m.years) || e.width;
-  const look = lookOf(e.plants?.[0]?.name ?? "", m.month, "tree");
+  const look = lookOf(e.plants?.[0] ?? "", m.month, "tree");
   b.round(e.x, e.y, e.width * 0.05 + 0.05, e.width * 0.05 + 0.05, 0, h * 0.6, "#6a5140");
   const pine = !look.bare && /sosn|pine|świerk|spruce/i.test(e.plants?.[0]?.name ?? "");
   const n = pine ? 5 : 9;
@@ -154,7 +154,7 @@ const shade = (color: string, rnd: () => number) => `#${new THREE.Color(color).m
 
 function newTree(plants: Plants3D, e: LayoutElement, { month, years }: Moment, rnd: () => number) {
   const plant = e.plants?.[0];
-  plants.add({ name: plant?.name ?? "", form: "tree", spread: e.width, height: plant?.height ?? e.height ?? e.width, month, years, at: at(e.x, e.y), turn: rnd() * 6, size: 1, tint: tint(rnd) });
+  plants.add({ species: plant?.species, name: plant?.name ?? "", form: "tree", spread: e.width, height: plant?.height ?? e.height ?? e.width, month, years, at: at(e.x, e.y), turn: rnd() * 6, size: 1, tint: tint(rnd) });
 }
 
 const tint = (rnd: () => number) => 0.88 + rnd() * 0.2;
@@ -162,7 +162,7 @@ const tint = (rnd: () => number) => 0.88 + rnd() * 0.2;
 function bedPlants(plants: Plants3D, e: LayoutElement, { month, years }: Moment, rnd: () => number) {
   for (const p of plantsOf(e)) {
     const plant = e.plants![p.plant]!;
-    plants.add({ name: plant.name, form: formOf(plant), spread: plant.spread, height: plant.height, month, years: e.existing ? GROWN : years, at: at(p.at[0], p.at[1], 0.05), turn: rnd() * 6, size: 0.92 + rnd() * 0.16, tint: tint(rnd) });
+    plants.add({ species: plant.species, name: plant.name, form: formOf(plant), spread: plant.spread, height: plant.height, month, years: e.existing ? GROWN : years, at: at(p.at[0], p.at[1], 0.05), turn: rnd() * 6, size: 0.92 + rnd() * 0.16, tint: tint(rnd) });
   }
 }
 

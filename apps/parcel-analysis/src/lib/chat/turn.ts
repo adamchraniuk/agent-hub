@@ -54,6 +54,15 @@ function saidUnread(unread: string): string {
   return unread.startsWith(fact) ? unread : fact;
 }
 
+/** The reasons of all variants. What was already said about one is not repeated for the next. */
+function reasons(variants: { name: string; rationale: string }[]): string {
+  const said = new Set<string>();
+  return variants.flatMap(({ name, rationale }) => {
+    const own = rationale.split(/(?<=[.!?])\s+/).filter((s) => s && !said.has(s) && said.add(s));
+    return own.length ? [`**${name}**: ${own.join(" ")}`] : [];
+  }).join("\n\n");
+}
+
 /** One answer in a chat about a plot. It uses the same functions as the editor, so both see the same project. */
 export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<typeof chatRequest>, signal: AbortSignal): ReadableStream<Chunk> {
   let doing = say("Pracuję.", "Working.");
@@ -215,7 +224,9 @@ export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<
         if (notice && !sameLanguage) live({ title: say("Nie wszystkie warianty powstały", "Not every variant was made"), detail: notice, path: ["runLayout", "chat"], ms: null, tone: "error" });
         const names = () => project.variants.map((v) => `**${shownName(v.layout.name)}**`).join(", ");
         const missed = () => (sameLanguage ? notice : lost.map((v) => say(`Nie powstał wariant „${shownName(v.name)}”.`, `The variant “${shownName(v.name)}” was not made.`)).join(" "));
-        return reply(() => `${intro()}${say(`Gotowe warianty: ${names()}. Obejrzysz je w panelu.`, `Variants ready: ${names()}. You can see them in the panel.`)}${accepted()}${notice ? ` ${missed()}` : ""}`);
+        // Only in a garden, where the reasons say which plants were not on the list and what to check.
+        const about = garden ? project.variants.map((v) => ({ name: shownName(v.layout.name), rationale: v.layout.rationale })).filter((v) => replyLanguage(v.rationale) === language) : [];
+        return reply(() => `${intro()}${say(`Gotowe warianty: ${names()}. Obejrzysz je w panelu.`, `Variants ready: ${names()}. You can see them in the panel.`)}${accepted()}${notice ? ` ${missed()}` : ""}${about.length ? `\n\n${reasons(about)}` : ""}`);
       }
 
       const index = read.variant ?? Math.min(selected, project.variants.length - 1);
