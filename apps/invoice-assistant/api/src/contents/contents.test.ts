@@ -1,12 +1,12 @@
 import { expect, test } from "bun:test";
 import { type AgentGraph, hops, linked } from "agent-graph";
 import type { ModelCall } from "agent-models";
-import type { Invoice } from "../../../shared/types.ts";
+import type { Invoice, Joined } from "../../../shared/types.ts";
 import { type Paper, pdfOf } from "../evals/paper.ts";
 import { openInvoicesDatabase } from "../core/database.ts";
 import { openInvoices } from "../testing/app.ts";
 import { type Asked, modelThat } from "../testing/fakeModel.ts";
-import { answerOf, paper, scanOf } from "../testing/papers.ts";
+import { answerOf, paper, scanOf, strangers } from "../testing/papers.ts";
 
 const plain = (text: string) => text.replace(/[\u00a0\u202f]/g, " ");
 const REFUSED = "Odpowiedź modelu odrzucona";
@@ -107,7 +107,7 @@ test("sums are never made from passages, and an Invoice that the answer does not
   quotes = ({ passages }) => ({ answer: "Razem 1000,00 zł.", used: passages.map(({ id }) => id) });
   expect((await ola.chat("Gdzie był chleb i ile razem kosztował?")).steps.some(({ title }) => title === REFUSED)).toBe(true);
   quotes = ({ passages }) => ({ answer: "Chleb żytni kupił hotel.", used: [passages[0]!.id] });
-  expect((await ola.chat("Kto kupił chleb?")).text).toBe("Chleb żytni kupił hotel.\nŹródło: KP/1/10/2026 (Hotel Srebrna Czapla).");
+  expect((await ola.chat("Kto kupił chleb?")).text).toBe("Chleb żytni kupił hotel.\nNa podstawie faktur: KP/1/10/2026 (Hotel Srebrna Czapla).");
 });
 
 test("goods that come every month go to the model three times, and the other Invoices are named by code", async () => {
@@ -191,6 +191,36 @@ test("the text of a PDF and the notes that a model copies from a picture are fou
   expect(rows(await olek.chat("Czy jest skrzynka na chleb?"))).toEqual([]);
 });
 
+test("what a model copied from a picture waits with it for a Company, and is found after sign-in, a corrected tax number and a corrected line, until a restore", async () => {
+  const guest = person("gosc-foto", "guest");
+  const of = { ...crates, seller: strangers.seller, buyer: { ...strangers.buyer, taxId: "0051203361" } };
+  reading = { ...answerOf(of), notes: ["Zwroty w ciągu 21 dni."] };
+  await guest.add("obca.jpg", await scanOf("jpeg", of));
+  const [file] = await guest.settled();
+  expect(file!.state).toBe("no_company");
+  const account = person("konto-foto", "user", ["gosc-foto"]);
+  expect((await account.imports())[0]).toMatchObject({ id: file!.id, state: "no_company" });
+
+  reading = {};
+  const [status, { imports }] = await account.send<Joined>(`imports/${file!.id}/company`, { side: "buyer", name: strangers.buyer.name, taxId: strangers.buyer.taxId });
+  expect(status).toBe(201);
+  const found = async () => {
+    asks([["zwrot", "zwroty"]], { company: strangers.buyer.name });
+    quotes = ({ passages }) => ({ answer: "Zwroty są w ciągu 21 dni.", used: [passages[0]!.id] });
+    return rows(await account.chat("W ile dni jest zwrot?"));
+  };
+  expect(await found()).toEqual(["SK/12/2026/7"]);
+
+  const { id, number, issuedOn, soldOn, dueOn, seller, buyer, currency, net, vat, gross, lines } = await account.ask<Invoice>(`invoices/${imports[0]!.invoices[0]!.id}`);
+  expect(buyer.taxId).toBe(strangers.buyer.taxId);
+  expect((await account.send(`invoices/${id}/correct`, { number, issuedOn, soldOn, dueOn, seller, buyer, currency, outOfScope: [], net, vat, gross, lines: lines.map(({ gross: _, ...line }) => ({ ...line, name: "Kosz wiklinowy" })) }))[0]).toBe(201);
+  expect(await found()).toEqual(["SK/12/2026/7"]);
+
+  await account.ask("office/restore", "POST");
+  asks([["kosz"], ["wiklinowy"]]);
+  expect((await account.chat("Gdzie był kosz?")).card!.rows).toEqual([]);
+});
+
 test("amounts of a line that was not read in full are not in its passage", async () => {
   const pola = person("pola");
   reading = { ...answerOf(crates), notes: [], lines: [{ ...answerOf(crates).lines[0]!, quantity: null, net: null, vat: null, gross: null }] };
@@ -222,6 +252,37 @@ test("Invoices saved before this version are found too, from their originals and
     expect(rows(said)).toContain(number);
   }
   expect(model.asked.filter(({ kind }) => kind !== "read")).toHaveLength(4);
+});
+
+test("a document of an earlier Invoice that cannot be read just now is tried again at a later question, and not for ever", async () => {
+  const spawn = Bun.spawn;
+  const db = openInvoicesDatabase(database);
+  let tries = 0;
+  const broken = () => { Object.assign(Bun, { spawn: () => { tries++; throw new Error("no more processes"); } }); };
+  try {
+    for (const [name, failures, finds] of [["wanda", 1, true], ["wera", 4, false]] as const) {
+      const who = person(name);
+      reading = { ...answerOf(crates), notes: [] };
+      await who.add("tekst.pdf", await pdfOf(crates));
+      await who.settled();
+      await db.run("DELETE FROM passages WHERE invoice_id IN (SELECT id FROM invoices WHERE owner = $1)", [name]);
+      await db.run("UPDATE invoices SET has_passages = false WHERE owner = $1", [name]);
+      quotes = ({ passages }) => ({ answer: "Tu.", used: [passages[0]!.id] });
+      tries = 0;
+      broken();
+      for (let at = 0; at < failures; at++) {
+        asks([["skrzynka"]]);
+        expect(rows(await who.chat("Gdzie jest skrzynka?"))).toEqual(["SK/12/2026/7"]);
+      }
+      expect(tries).toBe(Math.min(failures, 3));
+      Object.assign(Bun, { spawn });
+      asks([["sucho"]]);
+      expect(rows(await who.chat("Co czyścić na sucho?")).includes("SK/12/2026/7")).toBe(finds);
+    }
+  } finally {
+    Object.assign(Bun, { spawn });
+    await db.close();
+  }
 });
 
 test("from FA(3) come the notes, the terms and the foot, and of an Invoice out of scope also the names of the goods", async () => {

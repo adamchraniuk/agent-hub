@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import type { ModelCall } from "agent-models";
 import { MAX_FILE_BYTES, MAX_XML_BYTES } from "../../../shared/types.ts";
+import { openInvoicesDatabase } from "../core/database.ts";
 import { pdfOf } from "../evals/paper.ts";
 import { openInvoices } from "../testing/app.ts";
 import { type Asked, modelThat } from "../testing/fakeModel.ts";
@@ -11,12 +12,18 @@ let understands: object = {};
 let writes: (asked: Extract<Asked, { kind: "write" }>) => string = ({ facts }) => facts;
 const talks = modelThat({ reads: () => understands, writes: (asked) => writes(asked) });
 let reading: Promise<void> = Promise.resolve();
+/** What happens while the model thinks about a message. */
+let meanwhile: (prompt: string) => Promise<unknown> = async () => {};
 const model: ModelCall = async (request) => {
-  if (request.prompt.includes("<message>")) return talks.call(request);
+  if (request.prompt.includes("<message>")) {
+    await meanwhile(request.prompt);
+    return talks.call(request);
+  }
   await reading;
   return { value: request.schema.parse(answerOf(paper)), usage: { input: 0, output: 0 } };
 };
-const { person } = await openInvoices({ today: "2026-12-30", model, times: { answer: 1500 } });
+const { person, database } = await openInvoices({ today: "2026-12-30", model, times: { answer: 5000 } });
+const quick = await openInvoices({ today: "2026-12-30", model, times: { answer: 1500 } });
 const bare = await openInvoices({ today: "2026-12-30" });
 type Person = ReturnType<typeof person>;
 
@@ -84,8 +91,25 @@ test("a file that was sent before is recognised, and a Company added in the mean
   expect(said.card!.title).toContain("Pracownia Cicha Sowa");
 });
 
+test("two files with the same content in one message are both named, and count as one Invoice", async () => {
+  const jan = person("jan-dwa");
+  const files = await sent(jan, { "maj.xml": bakery, "czerwiec.xml": bakery });
+  const said = await jan.chat("", { files: [...files, files[0]!] });
+  expect(said.text).toContain("**maj.xml**: **OR/2026/12/308**");
+  expect(said.text).toContain("**czerwiec.xml**: ma tę samą treść co **maj.xml**.");
+  expect(said.card).toMatchObject({ label: "Wczytane pliki: 2 z 2", rows: [{ title: "Opakowania Ryś & Syn Sp. z o.o." }, { title: "czerwiec.xml", tag: "Powtórzony" }] });
+});
+
+test("a report asked for together with files says that it covers more than the files", async () => {
+  const ada = person("ada");
+  understands = { wants: "report", files: "about", company: "Kwarcowa Piekarnia", month: "2026-12" };
+  const said = await ada.chat("Zrób z tych faktur raport", { files: await sent(ada, { "a.xml": bakery }) });
+  expect(said.text).toContain("Raport i wiadomość obejmują wszystkie faktury firmy, a nie tylko te z wysłanych plików.");
+  expect(said.report!.company).toBe("Kwarcowa Piekarnia");
+});
+
 test("a file that is read for too long is named, and its reading goes on", async () => {
-  const iga = person("iga");
+  const iga = quick.person("iga");
   let finish = () => {};
   reading = new Promise((done) => { finish = done; });
   const files = await sent(iga, { "szybka.xml": bakery, "wolna.pdf": await pdfOf(paper) });
@@ -96,6 +120,91 @@ test("a file that is read for too long is named, and its reading goes on", async
   expect(said.card!.rows).toMatchObject([{}, { title: "wolna.pdf", tag: "Czytam…" }]);
   finish();
   expect((await iga.settled()).map(({ state }) => state)).toEqual(["done", "done"]);
+});
+
+const noted = (document: string, note: string) => document.replace("</Fa>", `</Fa><Stopka><Informacje><StopkaFaktury>${note}</StopkaFaktury></Informacje></Stopka>`);
+async function officesOf(...owners: string[]) {
+  const db = openInvoicesDatabase(database);
+  try {
+    return (await db.all<{ owner: string }>("SELECT owner FROM offices WHERE owner = ANY ($1) ORDER BY owner", [owners])).map(({ owner }) => owner);
+  } finally {
+    await db.close();
+  }
+}
+
+test.each([
+  ["no words", "", {}],
+  ["a sum", "Ile to razem?", { wants: "sums", files: "other" }],
+  ["contents", "Co tam pisze o reklamacji?", { wants: "contents", files: "about", search: [["reklamacja", "reklamacje"]] }],
+  ["a report", "Przygotuj raport", { wants: "report", files: "other", company: "Kwarcowa Piekarnia", month: "2026-12" }],
+  ["a letter", "Napisz wiadomość", { wants: "message", files: "other", company: "Kwarcowa Piekarnia", month: "2026-12" }],
+])("signing in while the answer waits for a file: it goes on with the Office that moved to the account, %s", async (name, text, wants) => {
+  const [g, a] = [`gosc ${name}`, `konto ${name}`];
+  const [guest, account] = [person(g, "guest"), person(a, "user", [g])];
+  let finish = () => {};
+  reading = new Promise((done) => { finish = done; });
+  const files = await sent(guest, { "wolna.pdf": await pdfOf(paper), "a.xml": noted(bakery, "Reklamacje opakowań w ciągu 9 dni.") });
+  understands = wants;
+  writes = ({ facts }) => facts;
+  const answer = guest.chat(text, { files });
+  await Bun.sleep(300);
+  await account.office();
+  finish();
+  const said = await answer;
+  expect(said.errors).toEqual([]);
+  expect(said.text).toContain("**wolna.pdf**: **SK/12/2026/7**");
+  const mine = (await account.list()).invoices.map(({ id }) => id);
+  const shown = [...said.card!.rows, ...said.card!.basis].flatMap(({ invoice }) => invoice ?? []);
+  expect(mine).toEqual(expect.arrayContaining(shown));
+  if (name === "a sum") expect(said.card!.basis.length).toBeGreaterThan(0);
+  if (name === "contents") expect(said.text).toContain("Reklamacje opakowań w ciągu 9 dni.");
+  if (name === "a report") expect(said.report!.invoices.map(({ number }) => number)).toContain("SK/12/2026/7");
+  if (name === "a letter") expect((await account.viaHub(`agent/artifact?kind=companyMessage&key=${said.artifact!.key}`))[0]).toBe(200);
+  expect(await officesOf(g, a)).toEqual([a]);
+});
+
+test.each([["contents", { wants: "contents", search: [["reklamacja", "reklamacje"]], number: "OR/2026/12/308" }], ["a letter", { wants: "message", company: "Kwarcowa Piekarnia" }], ["one Invoice", { wants: "invoices", number: "OR/2026/12/308" }]])("signing in while the model thinks changes nothing in the answer: %s", async (name, wants) => {
+  const [g, a] = [`gosc mysli ${name}`, `konto mysli ${name}`];
+  const [guest, account] = [person(g, "guest"), person(a, "user", [g])];
+  reading = Promise.resolve();
+  await sent(guest, { "a.xml": noted(bakery, "Reklamacje opakowań w ciągu 9 dni.") });
+  await guest.settled();
+  understands = wants;
+  meanwhile = async () => { meanwhile = async () => {}; await account.office(); };
+  const said = await guest.chat("Co tam jest?");
+  expect(said.errors).toEqual([]);
+  expect(name === "a letter" ? said.message!.company : said.text).toContain(name === "a letter" ? "Kwarcowa Piekarnia" : name === "contents" ? "Reklamacje opakowań" : "OR/2026/12/308");
+  expect(await officesOf(g, a)).toEqual([a]);
+});
+
+test("a message or a file of a guest whose Office has already moved is refused plainly, and no other Office is opened", async () => {
+  const [guest, account] = [person("gosc-po", "guest"), person("konto-po", "user", ["gosc-po"])];
+  reading = Promise.resolve();
+  const files = await sent(guest, { "a.xml": bakery });
+  await account.office();
+  await account.ask("office/restore", "POST");
+  for (const late of [files, []]) {
+    const said = await guest.chat("Ile to razem?", { files: late });
+    expect(said.errors).toEqual(["Twoje biuro przeszło na konto, na które ktoś się właśnie zalogował. Odśwież stronę i wyślij wiadomość jeszcze raz."]);
+    expect([said.text, said.card]).toEqual(["", undefined]);
+  }
+  expect((await guest.attach("b.xml", xml("OR/2")))[0]).toBe(409);
+  expect(await officesOf("gosc-po", "konto-po")).toEqual(["konto-po"]);
+});
+
+test("an account with an Office of its own keeps it, and the answer is about the Office from which the message came", async () => {
+  const [guest, account] = [person("gosc-ma", "guest"), person("konto-ma", "user", ["gosc-ma"])];
+  await account.office();
+  let finish = () => {};
+  reading = new Promise((done) => { finish = done; });
+  const files = await sent(guest, { "wolna.pdf": await pdfOf(paper) });
+  const answer = guest.chat("", { files });
+  await Bun.sleep(300);
+  await account.office();
+  finish();
+  expect((await answer).text).toContain("**SK/12/2026/7**");
+  expect((await account.list()).invoices.map(({ number }) => number)).not.toContain("SK/12/2026/7");
+  expect((await account.chat("", { files })).text).toContain("nie mam już tego pliku");
 });
 
 test("Stop ends the answer, and not the reading", async () => {
@@ -126,7 +235,6 @@ test("a question that came with files is answered after they were read, and only
 
 test("a question about what stands in the sent files searches only them, also after a Company was added for one", async () => {
   const eryk = person("eryk");
-  const noted = (document: string, note: string) => document.replace("</Fa>", `</Fa><Stopka><Informacje><StopkaFaktury>${note}</StopkaFaktury></Informacje></Stopka>`);
   const files = await sent(eryk, { "a.xml": noted(bakery, "Reklamacje opakowań w ciągu 9 dni."), "obca.xml": noted(stranger, "Reklamacje desek w ciągu 11 dni.") });
   understands = { wants: "contents", files: "about", search: [["reklamacja", "reklamacje"]] };
   const said = await eryk.chat("Co tam pisze o reklamacji?", { files });
@@ -134,6 +242,7 @@ test("a question about what stands in the sent files searches only them, also af
   expect(said.card).toMatchObject({ title: "Faktury z wysłanych plików", rows: [{ title: "OR/2026/12/308" }] });
 
   await eryk.send(`imports/${files[1]!.id}/company`, { side: "buyer", name: strangers.buyer.name, taxId: strangers.buyer.taxId });
+  understands = { ...understands, number: "OR/9" };
   expect((await eryk.chat("Co tam pisze o reklamacji?", { files })).card).toMatchObject({ rows: expect.arrayContaining([expect.objectContaining({ title: "OR/9", detail: expect.stringContaining("Reklamacje desek w ciągu 11 dni") })]) });
 });
 

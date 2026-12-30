@@ -5,10 +5,11 @@ import { type Language, localeOf, say, spoken } from "language";
 import { z } from "zod";
 import { formatsIn } from "../../../shared/formats.ts";
 import type { InvoicesCard, InvoiceSummary, View } from "../../../shared/types.ts";
+import { cleanName } from "../core/cleanName.ts";
 import type { Passage } from "../contents/contents.service.ts";
 import { dayOf, isUnread, numberOf, partnerOf } from "../invoices/unread.ts";
 import { isNumberWord, MONTH, monthNumber, strangeAddress, strangeClaim, strangeNumber } from "./guard.ts";
-import { cleanName, type Sheet } from "./sheet.ts";
+import type { Sheet } from "./sheet.ts";
 import { SKILL_RULES } from "./write.ts";
 
 /** What goes to the model at most, about 5000 characters with the headings. */
@@ -145,7 +146,6 @@ const excerpt = (text: string) => {
 };
 const markless = (text: string) => flat(text).replaceAll("*", "");
 
-/** The passages themselves, in the words of code. */
 export function tellPassages(given: Given[]): string {
   const { day } = formatsIn(localeOf(spoken()));
   return [say("Te fragmenty dokumentów pasują do pytania:", "These passages of the documents fit the question:"),
@@ -160,7 +160,7 @@ export function sourcesOf(words: string, used: Given[], { alike }: Found): strin
   const missing = mine.filter((one) => isUnread(one, "number") || !words.includes(cleanName(one.number)));
   const more = alikeOf(used, alike);
   return [
-    missing.length > 0 && `${say("Źródło", "Source")}: ${named(missing)}.`,
+    missing.length > 0 && `${say("Na podstawie faktur", "Based on invoices")}: ${named(missing)}.`,
     more.length > 0 && `${say("To samo jest też na innych fakturach", "The same is also on other invoices")}: ${named(more.slice(0, MAX_ROWS))}${more.length > MAX_ROWS ? "…" : "."}`,
   ].filter(Boolean).join("\n");
 }

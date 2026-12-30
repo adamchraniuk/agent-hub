@@ -51,6 +51,7 @@ flowchart LR
 - **`api`** owns the data and all rules. **`web`** only shows them and passes `/api/*` on under its own address. `shared` has the types of both.
 - **Both listen only on 127.0.0.1**, and the API takes a browser's request only from the screen.
 - **After signing in** the Office of a guest moves to the account, with its imports and decisions. An account that has an Office keeps its own.
+- **An answer goes on with the Office with which it began,** also when that moves to an account while it is written. It never opens another one: a message for a guest whose Office has already moved is refused, and the person is asked to send it again.
 - **Login:** a page of its own needs an account. In the hub's frame (`?embed=1`) a guest is enough. Only the hub may show the frame.
 - **Every row belongs to a person.** Data of somebody else looks like something that does not exist.
 - **Money is in whole grosze**, in the database and in the API. Only the price of one unit may have a part of a grosz, as in the price of energy. Only the screen turns it into złoty.
@@ -118,8 +119,8 @@ flowchart LR
 - **The card names the Invoices** behind the answer, and each opens in the panel. It also has `view`, from which the screen sets its filters.
 - **The next question goes on from the last one**, because the card comes back with it.
 - **Files of a message** (`api/src/agent/files.ts`) become the same imports as those from the dialog. The answer waits until they are read, at most three minutes, and names those that are still being read; the reading goes on without it, also after Stop.
-  - **Code writes what became of each file**, from the saved Invoice and without a model: its values and Findings, a file that was here before, one that failed and why, and one that waits for a Company, with the way to add it. One bad file does not stop the others.
-  - **A question that came with them** is answered after that. When it is about the files, code gives the model only the Invoices from them.
+  - **Code writes what became of each file**, from the saved Invoice and without a model: its values and Findings, a file that was here before, one that failed and why, and one that waits for a Company, with the way to add it. One bad file does not stop the others. Two files with the same content are both named and count once.
+  - **A question that came with them** is answered after that. When it is about the files, code gives the model only the Invoices from them. A month report and a message to a Company cannot be narrowed to files, and the answer says so.
   - **The agent approves nothing and makes no Company**, whatever the message or a file says.
 - **At most two model calls run at once** (`MAX_MODEL_CALLS`), and one person has at most two answers at a time.
 
@@ -128,7 +129,7 @@ flowchart LR
 "Na której fakturze były pudełka na ciasto?" and "Co jest napisane o reklamacji?" are answered from the documents (retrieval-augmented generation), by words and without embeddings ([ADR 0003](../../docs/adr/0003-invoice-contents-are-found-by-words.md)).
 
 - **A Passage** is a line of an Invoice, or up to 500 characters of its document: of the text of a PDF, of the notes and terms in FA(3), or of the sentences that the model copies from a picture. An Invoice has at most 100 of the second kind. They are saved with the Invoice in the table `passages`, change with a corrected line and are deleted with the Invoice.
-- **Invoices saved before there were Passages** get them with the first question about contents, from their lines and originals and without a model. Of a picture that was read earlier only the lines are known.
+- **Invoices saved before there were Passages** get them with the first question about contents, from their lines and originals and without a model. A document that could not be opened is tried again with the next such questions, three times in all. Of a picture that was read earlier only the lines are known.
 - **The words come from the model** that reads the question, with their Polish forms and synonyms; without them those of the message are used. Code folds Polish letters and cuts endings (`api/src/contents/words.ts`), so "pudelek" finds "Pudełko". A word with a digit has to be the same.
 - **The rarer a word, the more it counts,** and other Passages of the same Invoice help a little (`contents.service.ts`). At most 8 Passages go to the model, three of one Invoice and three with the same goods or the same sentence. Other Invoices with the same one are named by code.
 - **Only the person's own Office** is searched, in the Company and month of the question, and without rejected Invoices. One whose date was not read may be of any month, so it is searched in each.
@@ -185,6 +186,7 @@ flowchart LR
 - **A new Company** (`api/src/imports/companies.service.ts`). When no side of an Invoice is a Company of the Office, the import stops in a state of its own and keeps what was read. A person picks one of the sides, corrects its name and tax number, and the Invoice comes in without a second reading, together with the other imports that wait for the same Company.
   - **Only a click on the screen makes a Company**, never the agent and never words in a file.
   - **The tax number must have a right check digit.** One that is wrong or was not read has to be corrected first. A side without a Polish tax number in the document cannot be added. A number that the Office already has leads to that Company, and no second one is made.
+  - **Other documents with the same mistake** come in too when both the wrong number and the name are the same. Each keeps the number that stands in it, with its Finding, because the person corrected only the one that they saw.
   - **For values that a model read, the correction also goes into the Invoice.** What an e-invoice says stays, so a wrong number in it gives a Finding.
   - **Names are different from each other**, because a question to the agent names a Company. An Office holds at most 20.
 - **Limits:** 1 MB for an XML file, as in KSeF, 8 MB for a PDF or a picture, 10 pages, and 200 imports or 200 MB in an Office. A file is known by its content, not by its name. XML with a `DOCTYPE` is refused, so entities are never read.

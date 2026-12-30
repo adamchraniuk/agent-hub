@@ -7,7 +7,6 @@ const CHAIN = /[\p{L}\p{N}]+(?:[./,_-][\p{L}\p{N}]+)*/gu;
 const THOUSANDS = /(?<![\p{L}\p{N}])\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?:,\d+)?(?![\p{L}\p{N}])/gu;
 const joined = (text: string) => text.replace(/[^\p{L}\p{N}]/gu, "").slice(0, MAX_WORD);
 
-/** The words under which a text is found. */
 export function wordsOf(text: string): string[] {
   const plain = fold(text);
   const chains = [...plain.matchAll(CHAIN)].flatMap(([chain]) => [joined(chain), ...chain.split(/[./,_-]/).map(joined)]);

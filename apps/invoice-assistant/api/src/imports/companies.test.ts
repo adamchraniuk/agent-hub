@@ -85,11 +85,26 @@ test("other imports that wait for the same Company come in with it, and the rest
   expect(await ewa.ask<Invoice>(`invoices/${byName.invoices[0]!.id}`)).toMatchObject({ number: "OR/3", unsure: ["buyerTaxId"] });
 });
 
+test("documents with the same wrong tax number come in together, and those that nobody corrected keep it, with its Finding", async () => {
+  const ida = person("ida");
+  const wrong = "0051203361";
+  const first = await added(ida, "a.xml", xml({ taxId: wrong }));
+  await added(ida, "b.xml", xml({ number: "OR/2", taxId: wrong }));
+  await added(ida, "inna-nazwa.xml", xml({ number: "OR/3", name: "Zupełnie Inna Firma", taxId: wrong }));
+  await added(ida, "inny-numer.xml", xml({ number: "OR/4", taxId: "0051203317" }));
+  const [, { company, imports }] = await join(ida, first.id, {});
+  expect(imports.map(({ name }) => name).sort()).toEqual(["a.xml", "b.xml"]);
+  const { invoices } = await ida.list({ company: company.id });
+  expect(invoices.map(({ number, attention }) => [number, attention.includes("tax_id")]).sort()).toEqual([["OR/2", true], ["OR/2026/12/308", true]]);
+  expect((await ida.ask<Invoice>(`invoices/${invoices[0]!.id}`)).buyer.taxId).toBe(wrong);
+  expect((await ida.imports()).filter(({ state }) => state === "no_company").map(({ name }) => name).sort()).toEqual(["inna-nazwa.xml", "inny-numer.xml"]);
+});
+
 test("a tax number with a wrong check digit, or one that was not read, has to be corrected first", async () => {
   const igor = person("igor");
   const file = await readByModel(igor, { buyer: { name: "Pracownia Cicha Sowo", taxId: null, address: null } });
   expect(file.sides!.buyer).toMatchObject({ taxId: "", canBeAdded: true });
-  for (const taxId of ["", "0051203317", "123", "DE051203316", "005120331A"]) {
+  for (const taxId of ["", "0051203317", "123", "DE001203316", "005120331A"]) {
     expect([taxId, ...(await join(igor, file.id, { taxId }))]).toEqual([taxId, 400, { error: "Ten NIP jest nieprawidłowy. Sprawdź go na dokumencie i popraw." }] as never);
   }
   expect((await join(igor, file.id, { name: "  " }))[0]).toBe(400);
@@ -112,7 +127,7 @@ test("a side that has no Polish tax number cannot be added", async () => {
   const roma = person("roma");
   const nobody = await added(roma, "none.xml", xml().replace("<NIP>0051203316</NIP>", "<BrakID>1</BrakID>"));
   expect(nobody.sides!.buyer).toMatchObject({ taxId: "", canBeAdded: false });
-  const foreign = await readByModel(roma, { buyer: { ...OWL, taxId: "DE123456789" } });
+  const foreign = await readByModel(roma, { buyer: { ...OWL, taxId: "DE001234567" } });
   expect(foreign.sides).toMatchObject({ buyer: { canBeAdded: false }, seller: { canBeAdded: true } });
   for (const { id } of [nobody, foreign]) expect((await join(roma, id, {}))[0]).toBe(409);
   expect(await names(roma)).toEqual(DEMO);

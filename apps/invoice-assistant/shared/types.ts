@@ -221,7 +221,7 @@ export interface Import {
   /** Two, when both sides are Companies of the Office. */
   invoices: { id: string; companyId: string; number: string }[];
   /** What was read, as long as it waits for a Company. The number is empty when it was not read. */
-  sides: { number: string; byModel: boolean; seller: NewSide; buyer: NewSide } | null;
+  sides: { number: string; seller: NewSide; buyer: NewSide } | null;
 }
 
 /** What a person made of one side of an Invoice. */

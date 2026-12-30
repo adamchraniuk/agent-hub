@@ -2,7 +2,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import type { Database } from "database";
 import type { Invoice } from "../../../shared/types.ts";
 import { DATABASE } from "../core/tokens.ts";
-import { pagesOf } from "../documents/pages.ts";
+import { pagesOf, TooSlow } from "../documents/pages.ts";
 import { readFa3 } from "../imports/fa3.ts";
 import { Refused, XML } from "../imports/source.ts";
 import { demoTexts } from "../office/demo.ts";
@@ -20,19 +20,22 @@ export interface Passage {
 const MOST = 200;
 /** As many as programs that open files at once. */
 const AT_ONCE = 3;
+/** One file that can never be read must not slow down every question. */
+const TRIES = 3;
 
 type Old = Pick<Invoice, "id" | "number" | "direction" | "source" | "seller" | "buyer"> & { type: string | null; content: Uint8Array | null };
 
-/** What a document says, without a model: nothing of a picture. */
-async function textsOf({ type, content, ...invoice }: Old, signal: AbortSignal): Promise<string[]> {
+/** What a document says, without a model: nothing of a picture. Null when it could not be read this time. */
+async function textsOf({ type, content, ...invoice }: Old, signal: AbortSignal): Promise<string[] | null> {
   if (!type || !content) return demoTexts(invoice);
   try {
     if (type === XML) return readFa3(content).texts ?? [];
     return type === "application/pdf" ? (await pagesOf(content, type, signal)).flatMap((page) => ("text" in page ? [page.text] : [])) : [];
   } catch (error) {
     signal.throwIfAborted();
-    if (!(error instanceof Refused)) console.error("Contents of an earlier document:", error);
-    return [];
+    if (error instanceof Refused && !(error instanceof TooSlow)) return [];
+    console.error("Contents of an earlier document:", error);
+    return null;
   }
 }
 
@@ -41,7 +44,7 @@ async function textsOf({ type, content, ...invoice }: Old, signal: AbortSignal):
 export class ContentsService {
   constructor(@Inject(DATABASE) private readonly db: Database) {}
 
-  /** Makes the passages of Invoices that were saved before there were any. Each is saved by itself, so a stopped work goes on with the next question. */
+  /** Each Invoice is saved by itself, so a stopped work goes on with the next question. */
   async catchUp(owner: string, signal: AbortSignal): Promise<void> {
     const ids = (await this.db.all<{ id: string }>("SELECT id FROM invoices WHERE owner = $1 AND NOT has_passages ORDER BY issued_on DESC", [owner])).map(({ id }) => id);
     await Promise.all(Array.from({ length: AT_ONCE }, async () => {
@@ -53,7 +56,7 @@ export class ContentsService {
     }));
   }
 
-  private fill({ id }: Old, texts: string[]): Promise<void> {
+  private fill({ id }: Old, texts: string[] | null): Promise<void> {
     return this.db.together(async (on) => {
       const now = await on.one<Pick<Invoice, "id" | "unsure" | "lines">>(
         `SELECT id, unsure, (SELECT COALESCE(json_agg(json_build_object('name', name, 'quantity', quantity::float8, 'unit', unit, 'vatRate', vat_rate, 'net', net, 'gross', gross) ORDER BY position), '[]') FROM invoice_lines WHERE invoice_id = invoices.id) AS lines
@@ -62,8 +65,8 @@ export class ContentsService {
       );
       if (!now) return;
       await on.run("DELETE FROM passages WHERE invoice_id = $1", [id]);
-      await savePassages(on, [{ ...now, texts }]);
-      await on.run("UPDATE invoices SET has_passages = true WHERE id = $1", [id]);
+      await savePassages(on, [{ ...now, texts: texts ?? [] }]);
+      await on.run("UPDATE invoices SET passage_tries = passage_tries + 1, has_passages = $2 OR passage_tries + 1 >= $3 WHERE id = $1", [id, texts !== null, TRIES]);
     });
   }
 

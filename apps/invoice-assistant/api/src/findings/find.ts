@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { type Finding, FINDING_KINDS, type InvoiceSummary, type MissingFinding, type Party, type SumsFinding, type Unsure, type VatRate } from "../../../shared/types.ts";
-import { isPolishTaxId } from "../../../shared/taxId.ts";
+import { bareTaxId, isPolishTaxId } from "../../../shared/taxId.ts";
 import { mayMatch, monthOf } from "../invoices/unread.ts";
 import { vatOf } from "../invoices/vat.ts";
 
@@ -75,7 +75,7 @@ function sums(one: Checked): Finding[] {
 
 /** A number from another country has letters, and there is no rule for it here. A person who buys may have none. */
 function wrongTaxId(taxId: string): boolean {
-  const digits = taxId.replace(/^PL|[\s-]/g, "");
+  const digits = bareTaxId(taxId);
   return /^\d+$/.test(digits) && !isPolishTaxId(digits);
 }
 const taxIds = (one: Checked): Finding[] =>

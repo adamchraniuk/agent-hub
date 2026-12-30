@@ -17,7 +17,7 @@ export const KEY_NOW = "COALESCE(NULLIF(seller->>'taxId', ''), seller->>'name') 
 
 export async function saveInvoices(on: Queries, invoices: NewInvoice[]): Promise<void> {
   const rows = invoices.map(({ companyId, issuedOn, soldOn, dueOn, sourceKey, importId, paidOn, outOfScope, byModel, ...rest }) => ({
-    ...rest, by_model: byModel, company_id: companyId, issued_on: issuedOn, sold_on: soldOn, due_on: dueOn, source_key: sourceKey, import_id: importId, has_passages: true, paid_on: paidOn, out_of_scope: outOfScope,
+    ...rest, by_model: byModel, company_id: companyId, issued_on: issuedOn, sold_on: soldOn, due_on: dueOn, source_key: sourceKey, import_id: importId, has_passages: true, passage_tries: 0, paid_on: paidOn, out_of_scope: outOfScope,
   }));
   await on.run("INSERT INTO invoices SELECT * FROM jsonb_populate_recordset(NULL::invoices, $1)", [json(rows)]);
   await saveLines(on, invoices);

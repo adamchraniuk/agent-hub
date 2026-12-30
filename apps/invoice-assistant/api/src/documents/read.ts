@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { type ModelCall, ProviderFailure } from "agent-models";
 import { asUsage } from "model-usage";
 import { z } from "zod";
+import { bareTaxId } from "../../../shared/taxId.ts";
 import type { Line, OutOfScope, Party, Unsure, VatRate } from "../../../shared/types.ts";
 import { Held, type Original, type ReadInvoice, refuse } from "../imports/source.ts";
 import { hundredths } from "../invoices/hundredths.ts";
@@ -71,7 +72,7 @@ const day = (value: string | null) => (value && z.iso.date().safeParse(value.tri
 /** Of the European Union and its neighbours. After such a prefix some countries have letters inside the number too. */
 const COUNTRY = /^(?:AT|BE|BG|CH|CY|CZ|DE|DK|EE|EL|ES|FI|FR|GB|GR|HR|HU|IE|IT|LT|LU|LV|MT|NL|NO|PT|RO|SE|SI|SK|UA|XI)[\dA-Z]{2,14}$/;
 const isTaxId = (taxId: string) => !/\p{L}/u.test(taxId) || COUNTRY.test(taxId.toUpperCase().replace(/[^\p{L}\d]/gu, ""));
-const party = ({ name, taxId, address }: Form["seller"]): Party => ({ name: short(name), taxId: short(taxId).replace(/^PL(?=[\d\s-])|[\s-]/g, ""), address: short(address) });
+const party = ({ name, taxId, address }: Form["seller"]): Party => ({ name: short(name), taxId: bareTaxId(short(taxId)), address: short(address) });
 
 function lineOf({ name, quantity, unit, unitPrice, vatRate, ...amounts }: Form["lines"][number], lost: () => void): Line {
   const known = <Value>(value: Value | null, instead: Value): Value => {

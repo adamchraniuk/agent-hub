@@ -46,9 +46,11 @@ export class CompaniesService {
       const came = [];
       for (const one of waiting) {
         const mine = one.id === id;
-        if (!mine && !sidesOf([company], one.read).length) continue;
+        const isKnown = !mine && sidesOf([company], one.read).length > 0;
+        const chosenSide = mine ? side : isKnown ? undefined : sameWrong(read[side], one.read);
+        if (!isKnown && !chosenSide) continue;
         came.push(one.id);
-        const chosen = mine ? { direction: DIRECTIONS[side], companyId: company.id, byName: false } : undefined;
+        const chosen = chosenSide && { direction: DIRECTIONS[chosenSide], companyId: company.id, byName: false };
         try {
           await bringIn(on, { id: one.id, source: one.source, owner }, mine ? corrected(one.read, side, known?.name ?? name, taxId) : one.read, chosen);
         } catch (error) {
@@ -61,6 +63,10 @@ export class CompaniesService {
     return { company, isNew, imports: (await this.imports.list(owner, came)).imports };
   }
 }
+
+/** The side of another document with the same mistake in the number of the same Company. The number alone may be a coincidence, such as a row of zeros. */
+const sameWrong = ({ name, taxId }: ReadInvoice["seller"], other: ReadInvoice): Joining["side"] | undefined =>
+  taxId && !isPolishTaxId(taxId) ? (["seller", "buyer"] as const).find((side) => other[side].taxId === taxId && plain(other[side].name) === plain(name)) : undefined;
 
 /** Only what a model read may be corrected, as everywhere. A wrong number in an e-invoice stays, and gives a Finding. */
 function corrected(read: ReadInvoice, side: Joining["side"], name: string, taxId: string): ReadInvoice {

@@ -31,7 +31,7 @@ export class ImportsService {
        FROM imports WHERE owner = $1 AND ($2::uuid[] IS NULL OR id = ANY ($2)) ORDER BY position DESC`,
       [owner, only],
     );
-    return { imports: imports.map(({ error, read, ...one }) => ({ ...one, error: error && inSpoken(error), sides: read && { number: read.number, byModel: !!read.byModel, seller: newSide(read, "seller"), buyer: newSide(read, "buyer") } })) };
+    return { imports: imports.map(({ error, read, ...one }) => ({ ...one, error: error && inSpoken(error), sides: read && { number: read.number, seller: newSide(read, "seller"), buyer: newSide(read, "buyer") } })) };
   }
 
   async add(name: SourceName, asking: Omit<Asking, "openedOn">): Promise<Imported> {

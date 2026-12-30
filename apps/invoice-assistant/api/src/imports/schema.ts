@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { MAX_NAME, SOURCES } from "../../../shared/types.ts";
-import { cleanName } from "../agent/sheet.ts";
+import { cleanName } from "../core/cleanName.ts";
 
 export const fileQuery = z.object({ name: z.string().trim().min(1).max(255) });
 export type FileQuery = z.infer<typeof fileQuery>;
