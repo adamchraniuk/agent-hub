@@ -114,6 +114,6 @@ bun run test:e2e    # after the build: every app in a real browser, with a fake 
 
 The browser tests need Chromium once: `bunx playwright install chromium` in `apps/hub`. Northdesk has none. Those of writing-assistant use its fixed port 3010, so stop that agent first. `bun run e2e` in the folder of an app runs only its own.
 
-GitHub Actions runs all of this on every push, the browser tests of each app in a job of its own. When one fails, its screenshots and Playwright traces (writing-assistant has only screenshots) are kept with the run for 7 days; `bunx playwright show-trace trace.zip` opens a trace.
+GitHub Actions runs all of this in every pull request and after every push to `staging` and `main`, the browser tests of each app in a job of its own. A branch without a pull request is not tested there. One more job builds the Docker image, starts it without a model and waits until every app answers. When one fails, its screenshots and Playwright traces (writing-assistant has only screenshots) are kept with the run for 7 days; `bunx playwright show-trace trace.zip` opens a trace.
 
 In the folder of an app: `bun run eval` for runs on a real model. One agent alone starts with `bun run dev` in its folder; it needs the login service and, except pc-builder and writing-assistant, the database (`bun run database`).

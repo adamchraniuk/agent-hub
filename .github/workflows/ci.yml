@@ -3,6 +3,7 @@ name: CI
 # No secrets and no model calls: runs on a real model use paid quota, so they stay out.
 on:
   push:
+    branches: [staging, main]
   pull_request:
 
 permissions:
@@ -29,6 +30,21 @@ jobs:
       - name: Northdesk sample conversations are up to date
         run: bun run build-pl-samples -- --check
         working-directory: apps/northdesk-sales-assistant
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose build
+      # Healthy means that every app in the image answers.
+      - run: docker compose up -d --wait --wait-timeout 180
+      - name: The hub sends a visitor to the login, and the login page opens
+        run: |
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3040/)" = 307
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3050/login)" = 200
+      - if: failure()
+        run: docker compose ps -a && docker compose logs --tail 200
 
   browser:
     name: browser (${{ matrix.app }})
