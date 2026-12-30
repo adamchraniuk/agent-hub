@@ -31,7 +31,7 @@ function open(content: Uint8Array, type: string, only: number | undefined, signa
     if (program.exitCode !== 0) throw new Error(`The program that opens files ended with ${program.exitCode}`);
     const answer = JSON.parse(said.slice(said.lastIndexOf("\n"))) as Answer;
     if ("pages" in answer) return answer.pages;
-    if (answer.why) console.warn(`A document was not opened, ${answer.refused}: ${answer.why.slice(0, 300)}`);
+    if (answer.why) console.warn(`A document was not opened, ${answer.refused}: ${answer.why.replace(/\s+/g, " ").slice(0, 300)}`);
     return {
       broken: () => refuse("Tego pliku nie da się otworzyć. Może być uszkodzony.", "This file cannot be opened. It may be damaged."),
       locked: () => refuse("Ten PDF jest zabezpieczony hasłem. Zapisz go bez hasła.", "This PDF is protected by a password. Save it without one."),

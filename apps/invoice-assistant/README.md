@@ -278,7 +278,7 @@ flowchart LR
 - **The original stands beside the values** as pictures that the API makes anew, so nothing from the file runs in the browser. The file itself can be downloaded.
 - **A person may correct** only values read by a model, and only before the decision. The Findings follow at once. The Invoice remembers what the model first read, so the same document does not come back as a new one, read wrong again or right.
 - **A Company is found by its name** when no tax number fits, because the model or the supplier may be wrong about a digit. The number then needs a look.
-- **A scan of A4 at up to 600 dpi is read.** A larger picture is refused as too large, and not as a damaged file. Why a file was not opened stands in the log, without its contents.
+- **A scan of A4 at up to 1200 dpi is made smaller and read.** A larger picture is refused as too large, and not as a damaged file. A scan with a damaged picture is refused too, also when only one of its pages is damaged. Why a file was not opened stands in the log, without its contents.
 - **At most two calls of a model at once** (`MAX_MODEL_CALLS`). PDFs and pictures have lines of their own, so XML does not wait for them.
 
 The check on a real model makes 67 files from made-up data. The first 50 are 20 PDFs with text in three layouts, 12 scans, and 18 photos that are turned, in a shadow or faint. Among them are missing values, wrong sums, other currencies, corrections and orders to the program that reads. The other 17 are the group `hard` (`api/src/evals/hard.ts`):
