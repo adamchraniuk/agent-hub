@@ -84,6 +84,15 @@ test.each([
   for (const fact of ["OZ/10/2026/56", "Opakowania Szary Zając Sp. z o.o.", "121,60 zł", "211,60 zł", "Telekom Świerszcz Sp. z o.o.", "październik 2026"]) expect(letter).toContain(fact);
 });
 
+test.each([
+  [GOOD.split("\n").filter((line) => !line.includes("Telekom")).join("\n"), "matter left out: Telekom Świerszcz Sp. z o.o."],
+  [instead("Biuro rachunkowe", "Anna Nowak"), "greeting or signature"],
+  [instead("Prosimy o jej przesłanie.", "Pozostałe faktury zatwierdziliśmy."), "strange words: zatwierdziliśmy"],
+])("the step says why the draft of the model is not used", async (body, reason) => {
+  const { steps } = await drafted(person("ola"), OCTOBER, () => ({ subject: "Faktury z października 2026", body }));
+  expect(steps.flatMap((step) => step.reason ?? [])).toEqual([reason]);
+});
+
 test("a letter written by code has nothing internal, whatever the Finding is", async () => {
   const iza = person("iza");
   const findings = (await iza.ask<{ findings: Finding[] }>("findings")).findings;

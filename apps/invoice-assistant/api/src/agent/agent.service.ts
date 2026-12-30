@@ -45,13 +45,15 @@ interface Step {
   path: string[];
   ms: number | null;
   tone?: "error" | "denied";
+  /** Why the words of the program stand in place of the model's, as "kind" or "kind: what was wrong". Only for measurements: no screen shows it. */
+  reason?: string;
 }
 export type ChatMessage = UIMessage<never, { status: { text: string }; step: Step; invoices: InvoicesCard; monthReport: MonthReport; companyMessage: CompanyMessage; artifact: Omit<Made, "content"> }>;
 
 /** How an answer reaches the person, and how a model is asked. */
 interface Telling {
   status: (words: string) => void;
-  step: (title: string, detail: string, path: string[], started?: number, tone?: Step["tone"]) => void;
+  step: (title: string, detail: string, path: string[], started?: number, instead?: Pick<Step, "tone" | "reason">) => void;
   keep: (made: Made) => void;
   show: (card: Omit<InvoicesCard, "asked">, asked: Question) => void;
   tell: (words: string) => void;
@@ -143,8 +145,8 @@ export class AgentService {
       doing = words;
       writer.write({ type: "data-status", data: { text: words }, transient: true });
     };
-    const step = (title: string, detail: string, path: string[], started?: number, tone?: Step["tone"]) =>
-      writer.write({ type: "data-step", data: { title, detail, path, ms: started === undefined ? null : Math.round(performance.now() - started), ...(tone && { tone }) }, transient: true });
+    const step = (title: string, detail: string, path: string[], started?: number, instead?: Pick<Step, "tone" | "reason">) =>
+      writer.write({ type: "data-step", data: { title, detail, path, ms: started === undefined ? null : Math.round(performance.now() - started), ...instead }, transient: true });
     const show = (card: Omit<InvoicesCard, "asked">, asked: Question) => writer.write({ type: "data-invoices", data: { ...card, asked } });
     const keep = ({ kind, key, name, content }: Made) => {
       writer.write({ type: `data-${kind}`, data: content as MonthReport & CompanyMessage });
@@ -206,16 +208,16 @@ export class AgentService {
         words = (await asking("answer", () => writeAnswer(model, text, facts, language, skills, signal))).answer.trim();
       } catch (error) {
         if (signal.aborted || !(error instanceof ModelFailure || error instanceof ProviderFailure)) throw error;
-        step(say("Model nie ułożył odpowiedzi", "The model wrote no answer"), say("Pokazuję odpowiedź z programu.", "The answer of the program is shown."), ["chat", "writeAnswer", "model"], started, "error");
+        step(say("Model nie ułożył odpowiedzi", "The model wrote no answer"), say("Pokazuję odpowiedź z programu.", "The answer of the program is shown."), ["chat", "writeAnswer", "model"], started, unanswered(error));
         return tell(facts);
       }
       step(say("Model układa odpowiedź", "The model writes the answer"), say("Dostał tylko gotowe fakty.", "It got only ready facts."), ["chat", "writeAnswer", "model"], started);
-      const strange = strangeNumber(words, sheet) ?? strangeClaim(words, facts);
-      if (words && strange === null) {
+      const reason = refusalOfAnswer(words, sheet, facts);
+      if (reason === null) {
         step(say("Liczby się zgadzają", "The numbers agree"), say("Każda liczba w odpowiedzi jest w faktach.", "Each number in the answer is in the facts."), ["writeAnswer", "check", "chat"]);
         return tell(unbroken(words));
       }
-      step(say("Odpowiedź modelu odrzucona", "The model's answer is refused"), say("Miała coś, czego nie ma w faktach. Pokazuję odpowiedź z programu.", "It had something that is not in the facts. The answer of the program is shown."), ["writeAnswer", "check", "chat"], undefined, "denied");
+      step(say("Odpowiedź modelu odrzucona", "The model's answer is refused"), say("Miała coś, czego nie ma w faktach. Pokazuję odpowiedź z programu.", "It had something that is not in the facts. The answer of the program is shown."), ["writeAnswer", "check", "chat"], undefined, { tone: "denied", reason });
       tell(facts);
     } finally {
       clearInterval(alive);
@@ -244,7 +246,7 @@ export class AgentService {
       said = await asking("contents", () => inLanguage(language, () => writeFromPassages(this.model!, text, given, companyOf, language, skills, signal)));
     } catch (error) {
       if (signal.aborted || !(error instanceof ModelFailure || error instanceof ProviderFailure)) throw error;
-      step(say("Model nie ułożył odpowiedzi", "The model wrote no answer"), say("Pokazuję same fragmenty.", "The passages themselves are shown."), ["chat", "writeAnswer", "model"], started, "error");
+      step(say("Model nie ułożył odpowiedzi", "The model wrote no answer"), say("Pokazuję same fragmenty.", "The passages themselves are shown."), ["chat", "writeAnswer", "model"], started, unanswered(error));
       return showPassages();
     }
     step(say("Model odpowiada z fragmentów", "The model answers from the passages"), said.used.length ? `${say("Użyte fragmenty", "Passages used")}: ${said.used.length}.` : say("Żaden nie odpowiada na pytanie.", "None of them answers the question."), ["chat", "writeAnswer", "model"], started);
@@ -253,8 +255,9 @@ export class AgentService {
       return tell(nothing);
     }
     const words = said.answer.trim();
-    if (!words || inLanguage(language, () => strangeAnswer(said, given, companyOf, new Sheet(language))) !== null) {
-      step(say("Odpowiedź modelu odrzucona", "The model's answer is refused"), say("Miała coś, czego nie ma w podanych fragmentach. Pokazuję same fragmenty.", "It had something that is not in the passages that it names. The passages themselves are shown."), ["writeAnswer", "check", "chat"], undefined, "denied");
+    const strange = inLanguage(language, () => strangeAnswer(said, given, companyOf, new Sheet(language)));
+    if (!words || strange !== null) {
+      step(say("Odpowiedź modelu odrzucona", "The model's answer is refused"), say("Miała coś, czego nie ma w podanych fragmentach. Pokazuję same fragmenty.", "It had something that is not in the passages that it names. The passages themselves are shown."), ["writeAnswer", "check", "chat"], undefined, { tone: "denied", reason: words ? `not in the passages: ${strange}` : "empty" });
       return showPassages();
     }
     step(say("Odpowiedź zgadza się z fragmentami", "The answer agrees with the passages"), say("Są w nich wszystkie jej liczby i cytaty.", "They have each of its numbers and quotes."), ["writeAnswer", "check", "chat"]);
@@ -274,13 +277,14 @@ export class AgentService {
       const raw = await asking("letter", () => inLanguage(language, () => writeLetter(this.model!, { message: text, matters: given, earlier }, language, skills, signal)));
       const written = inLanguage(language, () => tidy(raw));
       step(say("Model pisze szkic", "The model writes the draft"), earlier ? say("Dostał sprawy, które znalazł program, i tekst wcześniejszej wersji.", "It got the matters that the program found and the words of the earlier version.") : say("Dostał tylko sprawy, które znalazł program.", "It got only the matters that the program found."), ["chat", "writeAnswer", "model"], started);
-      if (inLanguage(language, () => refusalOf(written, own, matters, earlier)) === null) {
+      const reason = inLanguage(language, () => refusalOf(written, own, matters, earlier));
+      if (reason === null) {
         letter = written;
         step(say("Szkic się zgadza", "The draft agrees"), say("Są w nim wszystkie sprawy i żadnej obcej liczby.", "It has every matter and no strange number."), ["writeAnswer", "check", "chat"]);
-      } else step(say("Szkic modelu odrzucony", "The model's draft is refused"), say("Czegoś w nim brakowało albo miał coś, czego nie ma w faktach. Szkic jest z programu.", "It lacked something or had something that is not in the facts. The draft is written by the program."), ["writeAnswer", "check", "chat"], undefined, "denied");
+      } else step(say("Szkic modelu odrzucony", "The model's draft is refused"), say("Czegoś w nim brakowało albo miał coś, czego nie ma w faktach. Szkic jest z programu.", "It lacked something or had something that is not in the facts. The draft is written by the program."), ["writeAnswer", "check", "chat"], undefined, { tone: "denied", reason });
     } catch (error) {
       if (signal.aborted || !(error instanceof ModelFailure || error instanceof ProviderFailure)) throw error;
-      step(say("Model nie napisał szkicu", "The model wrote no draft"), say("Szkic jest z programu.", "The draft is written by the program."), ["chat", "writeAnswer", "model"], started, "error");
+      step(say("Model nie napisał szkicu", "The model wrote no draft"), say("Szkic jest z programu.", "The draft is written by the program."), ["chat", "writeAnswer", "model"], started, unanswered(error));
     }
     const { message, kept, sentAt } = await this.offices.follow(seed, (owner) => this.messages.draft(owner, matters, language, letter, asked), true);
     step(say("Szkic zapisany", "The draft is saved"), say("Czeka na człowieka. Nikt go nie wysłał.", "It waits for a person. Nobody has sent it."), ["chat", "books", "store"]);
@@ -326,6 +330,16 @@ export class AgentService {
 }
 
 class NoModel extends Error {}
+
+const unanswered = (error: Error): Pick<Step, "tone" | "reason"> => ({ tone: "error", reason: error instanceof ModelFailure ? "wrong format" : "no answer" });
+
+function refusalOfAnswer(words: string, sheet: Sheet, facts: string): string | null {
+  if (!words) return "empty";
+  const number = strangeNumber(words, sheet);
+  if (number !== null) return `strange number: ${number}`;
+  const claim = strangeClaim(words, facts);
+  return claim === null ? null : `claim: ${claim}`;
+}
 
 /** For a stream, which has already answered with 200 when an error comes. */
 function shown(error: unknown): string {

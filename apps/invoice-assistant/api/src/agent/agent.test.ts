@@ -92,6 +92,18 @@ test.each([
 });
 
 test.each([
+  ["Koszty to około 8400 zł.", "strange number: 8400"],
+  ["Zatwierdziłem fakturę OZ/10/2026/56.", "claim: Zatwierdziłem"],
+  ["", "empty"],
+])("the step says why the words of the program are shown, and nothing when they are the model's: %s", async (words, reason) => {
+  understands = october;
+  writes = () => words;
+  expect((await ola.chat("Ile wydała piekarnia w październiku?")).steps.flatMap((step) => step.reason ?? [])).toEqual([reason]);
+  writes = () => "Koszty to 8357,97 zł.";
+  expect((await ola.chat("Ile wydała piekarnia w październiku?")).steps.flatMap((step) => step.reason ?? [])).toEqual([]);
+});
+
+test.each([
   "W październiku 2026 piekarnia wydała **8357,97 zł** brutto na podstawie 5 faktur.",
   "Kwarcowa Piekarnia, 10.2026: pięć faktur na 8 357,97 PLN. Największe to E/202610/40388 i MS 10/2026/215.",
   "- Razem: 8357,97 zł\n- Faktura OZ/10/2026/56 (Opakowania Szary Zając Sp. z o.o.): 1041,60 zł",

@@ -118,7 +118,7 @@ function cameBack(earlier: string, said: string, { company, findings, invoices }
   return others.find((partner) => isNamed(partner, earlier) && isNamed(partner, said));
 }
 
-/** Why a letter of the model must not be used, or null. Every Finding has to be in it, by its supplier or buyer and its number. Called in the language of the letter. */
+/** Why a letter of the model must not be used, as "kind" or "kind: what was wrong", or null. Every Finding has to be in it, by its supplier or buyer and its number. Called in the language of the letter. */
 export function refusalOf({ subject, body }: Letter, sheet: Sheet, matters: Matters, earlier: Letter | null): string | null {
   const { findings, invoices } = matters;
   if (!subject || /[\r\n]/.test(subject)) return "subject";
@@ -127,10 +127,11 @@ export function refusalOf({ subject, body }: Letter, sheet: Sheet, matters: Matt
   for (const one of findings) {
     const about = aboutOf(invoices, one);
     const partner = sheet.name(about.partner);
-    if (!isNamed(partner, said)) return partner;
-    if (one.kind !== "missing" && !said.includes(flat(sheet.name(about.number)))) return about.number;
+    if (!isNamed(partner, said)) return `matter left out: ${partner}`;
+    if (one.kind !== "missing" && !said.includes(flat(sheet.name(about.number)))) return `matter left out: ${about.number}`;
   }
   const back = earlier && cameBack(flat(`${earlier.subject}\n${earlier.body}`), `${flat(subject)} ${said}`, matters);
-  if (back) return back;
-  return strangeLetter(`${subject}.\n${body}`, sheet);
+  if (back) return `closed matter: ${back}`;
+  const strange = strangeLetter(`${subject}.\n${body}`, sheet);
+  return strange === null ? null : `strange words: ${strange}`;
 }
