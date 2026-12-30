@@ -84,7 +84,7 @@ export const ROWS: Rows<typeof BUILDS> = [
     description: "Two brown wooden rocking chairs with high slatted backs, curved runners and beige seat cushions, with a small round table" },
   { id: "lounge-dish-chairs", pl: "Dwa okrągłe fotele z rattanu", en: "Two round rattan dish chairs", style: "natural", materials: ["fabric", "rattan"], width: 2, depth: 0.74, height: 0.74, build: "easy-chairs", settings: { kind: "dish", colour: "#b08a5c", cloth: "#d8cba9", soft: "#efe7d5" },
     description: "Two round bowl-shaped wicker chairs on wicker bases, filled with one deep buttoned cream cushion each, with a round table" },
-  { id: "lounge-director-chairs", pl: "Dwa krzesła reżyserskie ze stolikiem", en: "Two director's chairs with a table", style: "classic", materials: ["wood", "fabric"], width: 1.85, depth: 0.56, height: 0.88, build: "easy-chairs", settings: { kind: "director", colour: "#b98450", cloth: "#4a6b7c" },
+  { id: "lounge-director-chairs", pl: "Dwa krzesła reżyserskie ze stolikiem", en: "Two director's chairs with a table", style: "classic", materials: ["wood", "fabric"], width: 2.1, depth: 0.7, height: 0.88, build: "easy-chairs", settings: { kind: "director", colour: "#b98450", cloth: "#4a6b7c" },
     description: "Two folding wooden director's chairs with navy blue canvas seats and backs and a small round wooden table" },
   { id: "lounge-peacock-chairs", pl: "Dwa wiklinowe fotele pawie", en: "Two peacock wicker chairs", style: "natural", materials: ["rattan", "fabric"], width: 2, depth: 0.7, height: 1.4, build: "easy-chairs", settings: { kind: "peacock", colour: "#c4a06c", soft: "#ede4d0" },
     description: "Two high wicker peacock chairs with large round fan backs and waisted bases, cream cushions and a small wicker table" },

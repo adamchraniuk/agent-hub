@@ -462,7 +462,9 @@ export const BUILDS = {
         for (const e of [-1, 1]) k.beam([e * (x - 0.02), 0.45, -z * 0.45], [e * (x - 0.05), 0.45, -z * 0.55], [0.02, 0.05], p);
       }
     };
-    for (const e of [-1, 1]) k.within([e * (w / 2 - wide / 2), 0, 0], 0, () => chair(d));
+    const turn = s.kind === "director" ? 0.2 : 0;
+    const deep = (d - wide * Math.sin(turn)) / Math.cos(turn);
+    for (const e of [-1, 1]) k.within([e * (w / 2 - (wide * Math.cos(turn) + deep * Math.sin(turn)) / 2), 0, 0], -e * turn, () => chair(deep));
     const r = Math.min(0.24, (w - wide * 2) / 2 - 0.02);
     const wooden = s.kind === "rocking" || s.kind === "director";
     const p = wooden ? paint.wood(s.colour) : s.kind === "peacock" || s.kind === "dish" ? paint.rattan(s.colour) : s.kind === "metal" ? paint.metal(s.cloth) : frame;
