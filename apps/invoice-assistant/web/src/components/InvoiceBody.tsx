@@ -46,13 +46,15 @@ export function InvoiceBody({ invoice, companies, view, editing, onEdit, large =
   const side = (which: "seller" | "buyer", name: string, { name: who, taxId, address }: Party) => (
     <div><dt>{name}</dt><dd><b lang="pl">{read(which, who)}</b>{(taxId || unread(`${which}TaxId`)) && <>{place("tax_id", open.some((one) => one.kind === "tax_id" && one.side === which), <>{say("NIP", "Tax no.")} {taxId || read(`${which}TaxId`, "")}</>)}{taxId && unread(`${which}TaxId`) && <> <mark>{say("sprawdź", "check")}</mark></>}<br /></>}<span lang="pl">{address}</span></dd></div>
   );
+  /** `at` is the number of a line, counted from 1. Without it the whole Invoice is meant. */
+  const wrongIn = (part: keyof Sums, at?: number) => found("sums")?.parts.find((one) => one.part === part && one.line?.at === at);
   const total = (part: keyof Sums) => {
-    const wrong = found("sums")?.parts.find((one) => one.part === part && !one.line);
-    return <td className="num">{unread(part) ? read(part, "") : place("sums", !!wrong, <>{format.money(invoice[part], invoice.currency)}{wrong && <small>{say("wychodzi", "should be")} {format.money(wrong.counted)}</small>}</>)}</td>;
+    const wrong = wrongIn(part);
+    return <td className="num">{unread(part) ? read(part, "") : place("sums", !!wrong, <>{format.money(invoice[part], invoice.currency)}{wrong && <small>{say("wychodzi", "comes to")} {format.money(wrong.counted)}</small>}</>)}</td>;
   };
-  const lineVat = (vat: number, at: number) => {
-    const wrong = found("sums")?.parts.find(({ line }) => line?.at === at + 1);
-    return place("sums", !!wrong, <>{format.money(vat)}{wrong && <small>{say("wychodzi", "should be")} {format.money(wrong.counted)}</small>}</>);
+  const ofLine = (part: keyof Sums, value: number, at: number) => {
+    const wrong = wrongIn(part, at);
+    return place("sums", !!wrong, <>{format.money(value)}{wrong && <small>{say("wychodzi", "comes to")} {format.money(wrong.counted)}</small>}</>);
   };
   const finish = () => { onEdit(false); view.current?.querySelector<HTMLElement>("h2")?.focus(); };
 
@@ -84,9 +86,9 @@ export function InvoiceBody({ invoice, companies, view, editing, onEdit, large =
         <tbody>
           {invoice.lines.map((line, at) => (
             <tr key={at}>
-              <td><span lang="pl">{line.name}</span><small>{line.quantity ? format.amount(line.quantity) : read("lines", 0)} <span lang="pl">{line.unit}</span> × {format.price(line.unitPrice)}</small></td>
-              <td className="num">{format.money(line.net)}</td>
-              <td className="num">{lineVat(line.vat, at)}<small>{rateName(say, line.vatRate)}</small></td>
+              <td><span lang="pl">{line.name}</span><small>{place("sums", !!wrongIn("net", at + 1), <>{line.quantity ? format.amount(line.quantity) : read("lines", 0)} <span lang="pl">{line.unit}</span> × {format.price(line.unitPrice)}</>)}</small></td>
+              <td className="num">{ofLine("net", line.net, at + 1)}</td>
+              <td className="num">{ofLine("vat", line.vat, at + 1)}<small>{rateName(say, line.vatRate)}</small></td>
               <td className="num">{format.money(line.gross)}</td>
             </tr>
           ))}

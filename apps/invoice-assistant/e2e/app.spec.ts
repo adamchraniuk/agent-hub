@@ -302,7 +302,7 @@ test.describe(() => {
     await shoot(page, "english");
     await page.getByRole("group", { name: "State" }).getByRole("button", { name: /^Findings/ }).click();
     await page.getByRole("list", { name: "Invoices", exact: true }).getByRole("button", { name: /Sums disagree/ }).click();
-    await expect(page.getByTestId("total")).toContainText("should be PLN");
+    await expect(page.getByTestId("total")).toContainText("comes to PLN");
     expect(await leftover()).toEqual([]);
     await tab(page, "One by one").click();
     await expect(page.getByRole("button", { name: "Leave for later" })).toBeVisible();

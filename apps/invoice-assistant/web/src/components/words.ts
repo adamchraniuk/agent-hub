@@ -1,6 +1,6 @@
 import { type Language, localeOf } from "language";
 import { formatsIn } from "../../../shared/formats";
-import type { Finding, FindingKind } from "../../../shared/types";
+import type { Finding, FindingKind, SumsFinding } from "../../../shared/types";
 import { findingName } from "../../../shared/words";
 
 export * from "../../../shared/words";
@@ -11,15 +11,23 @@ type Say = (pl: string, en: string) => string;
 /** A kind that this screen does not know yet still has a name. */
 export const findingTitle = (say: Say, kind: FindingKind): string => findingName(say)[kind] ?? say("Uwaga", "Finding");
 
+/** From which other values of the Invoice the counted amount comes. */
+export function countedFrom(say: Say, { part, line }: SumsFinding["parts"][number]): string {
+  if (line) return part === "net" ? say("Z jej ilości i ceny", "From its quantity and price") : say("Z jej kwoty netto i stawki", "From its net amount and rate");
+  if (part === "gross") return say("Netto i VAT razem", "Net and VAT together");
+  return part === "net" ? say("Netto z pozycji", "Net from the lines") : say("VAT z pozycji", "VAT from the lines");
+}
+
 /** One line about a Finding, for a list. */
 export function findingLine(say: Say, language: Language, one: Finding): string {
   const { money, month, day } = formats(language);
   switch (one.kind) {
     case "duplicate": return say("ta sama faktura jest w biurze więcej niż raz", "the same invoice is in the office more than once");
     case "sums": {
-      const { part, stated, counted } = one.parts[0]!;
+      const { part, stated, counted, line } = one.parts[0]!;
       const name = { net: say("netto", "net"), vat: "VAT", gross: say("brutto", "gross") }[part];
-      return `${name} ${money(stated)}, ${say("a wychodzi", "but it comes to")} ${money(counted)}`;
+      const others = one.parts.length - 1;
+      return `${name}${line ? ` ${say("w pozycji", "of line")} ${line.at}` : ""} ${money(stated)}, ${say("a wychodzi", "but it comes to")} ${money(counted)}${others ? `. ${say("Inne różnice", "Other differences")}: ${others}` : ""}`;
     }
     case "tax_id": return `${say("błędny NIP", "wrong tax no.")} ${one.taxId}`;
     case "missing": return `${say("nie ma faktury za", "no invoice for")} ${month(one.month)}`;

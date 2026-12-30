@@ -4,7 +4,7 @@ import { useUnsaved } from "ui/react";
 import { type Finding, type FindingKind, STOPS_APPROVAL, type Sums } from "../../../shared/types";
 import { useActs } from "./acts";
 import { leave } from "./leaving";
-import { findingTitle, formats, sourceName } from "./words";
+import { countedFrom, findingTitle, formats, sourceName } from "./words";
 
 interface Props {
   finding: Finding;
@@ -34,6 +34,8 @@ export function FindingCard({ finding, here, large = false, onPoint, onCorrect, 
       heading?.focus();
     }
   };
+  /** A model read the values, and it may be the one that is wrong. */
+  const isCorrectable = onCorrect && !closed && (kind === "sums" || kind === "tax_id");
   const others = kind === "duplicate" ? finding.copies.filter(({ invoiceId }) => invoiceId !== here) : [];
 
   return (
@@ -43,8 +45,8 @@ export function FindingCard({ finding, here, large = false, onPoint, onCorrect, 
       {closed && <p>{say("W porządku", "Fine")}: „<span lang="pl">{closed.reason}</span>” <small>{format.day(closed.at)}</small></p>}
       {closing ? <ReasonForm busy={acts.busy} onClose={(reason) => void change(acts.close(id, reason))} onCancel={() => setClosing(false)} /> : (
         <div className="row">
-          {onWrite && !closed && <button type="button" className="main" onClick={onWrite}>{say("Napisz do firmy", "Write to the company")}</button>}
-          {onCorrect && !closed && (kind === "sums" || kind === "tax_id") && <button type="button" onClick={onCorrect}>{say("Popraw wartości", "Correct the values")}</button>}
+          {isCorrectable && <button type="button" className="main" onClick={onCorrect}>{say("Popraw wartości", "Correct the values")}</button>}
+          {onWrite && !closed && <button type="button" className={isCorrectable ? undefined : "main"} onClick={onWrite}>{say("Napisz do firmy", "Write to the company")}</button>}
           {kind === "unpaid" && !closed && here && <button type="button" disabled={acts.busy} onClick={() => void change(acts.pay(here, true))}>{say("Jest zapłacona", "It is paid")}</button>}
           {others.map(({ invoiceId, source }) => <button key={invoiceId} type="button" onClick={() => acts.open(invoiceId, kind)}>{say("Pokaż drugą", "Show the other one")}: {sourceName(say)[source]}</button>)}
           {kind === "missing" && finding.earlier.slice(0, 1).map(({ invoiceId }) => <button key={invoiceId} type="button" onClick={() => acts.open(invoiceId)}>{say("Pokaż ostatnią", "Show the last one")}</button>)}
@@ -93,10 +95,13 @@ function Values({ finding, large }: { finding: Finding; large: boolean }) {
         </>
       );
     case "sums":
-      return finding.parts.map(({ part, stated, counted, line }) => list([
-        [line ? `${parts[part]} ${say("w pozycji", "of line")} ${line.at}` : `${parts[part]} ${say("na fakturze", "on the invoice")}`, format.money(stated)],
-        [line ? say("Z jej kwoty netto i stawki", "From its net amount and rate") : part === "gross" ? say("Netto i VAT razem", "Net and VAT together") : `${parts[part]} ${say("z pozycji", "from the lines")}`, format.money(counted)],
-      ], `${part} ${line?.at}`));
+      return finding.parts.map((one) => {
+        const { part, stated, counted, line } = one;
+        return list([
+          [line ? `${parts[part]} ${say("w pozycji", "of line")} ${line.at}` : `${parts[part]} ${say("na fakturze", "on the invoice")}`, format.money(stated)],
+          [countedFrom(say, one), format.money(counted)],
+        ], `${part} ${line?.at}`);
+      });
     case "tax_id":
       return (
         <>

@@ -133,3 +133,41 @@ test.describe(() => {
     expect(await overflows(screen.locator("body"))).toBe(false);
   });
 });
+
+test.describe("differences in one line", () => {
+  test.use({ storageState: DECIDING_GUEST });
+  test("the net amount and the VAT of a line are both shown and marked, also on a phone, without saying whose mistake it is", async ({ page, baseURL }) => {
+    const parts = [
+      { part: "net", stated: 92000, counted: 82000, line: { at: 1, name: "Pudełko na ciasto" } },
+      { part: "vat", stated: 21160, counted: 18860, line: { at: 1, name: "Pudełko na ciasto" } },
+      { part: "vat", stated: 12160, counted: 21160 },
+    ];
+    // Code does not find a difference in the net amount of a line yet.
+    await page.route(/\/api\/(findings|invoices\/[\w-]{36})(\?|$)/, async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      for (const one of body.findings ?? []) if (one.kind === "sums") one.parts = parts;
+      await route.fulfill({ response, json: body });
+    });
+    for (const width of [1000, 380]) {
+      await page.goto(framing(`${baseURL}/?embed=1&state=attention`, width));
+      const screen = page.frameLocator("iframe");
+      const view = viewOf(screen);
+      await rows(screen).filter({ hasText: "Kwoty się nie zgadzają" }).getByRole("button").click();
+      const card = finding(view, "Kwoty się nie zgadzają");
+      await expect(card).toContainText("Netto w pozycji 1920,00 złZ jej ilości i ceny820,00 zł");
+      await expect(card).toContainText("VAT w pozycji 1211,60 złZ jej kwoty netto i stawki188,60 zł");
+      await expect(card).toContainText("VAT na fakturze121,60 złVAT z pozycji211,60 zł");
+      await expect(card).not.toContainText(/błąd|pomył|dostawc/i);
+      const marks = view.getByRole("table").locator("tbody mark");
+      await expect(marks).toHaveText(["800 szt. × 1,15 zł", "920,00 złwychodzi 820,00 zł", "211,60 złwychodzi 188,60 zł"]);
+      for (const mark of await marks.all()) await expect(mark).toBeVisible();
+      await card.getByRole("button", { name: "Pokaż miejsce" }).click();
+      await expect(marks.first()).toBeFocused();
+      expect(await overflows(screen.locator("body"))).toBe(false);
+      expect(await view.getByRole("table").evaluate((table) => { const wide = table.parentElement!; return table.scrollWidth <= wide.clientWidth; })).toBe(true);
+      await view.getByRole("table").scrollIntoViewIfNeeded();
+      await shoot(page, `line-differences-${width}`);
+    }
+  });
+});
