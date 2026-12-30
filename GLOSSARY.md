@@ -26,6 +26,18 @@ _Avoid_: Model, texture, skin
 One of four states of a **Look** in a year: leaves, bloom, autumn or winter.
 _Avoid_: Season, phase
 
+**Starter Species**:
+A **Species** that comes with the system. Once an admin changes it, a new version of the system leaves it alone.
+_Avoid_: Default, seed, built-in
+
+**Hidden Species**:
+A **Species** that nobody can choose any more, but that gardens planted with it still show.
+_Avoid_: Deleted, archived, inactive
+
+**Variety**:
+A cultivar named after its **Species**, such as 'Limelight'. It changes only the name of a **Plant**: size and **Look** come from the **Species**.
+_Avoid_: Subspecies, version
+
 **Approximate Look**:
 The general shape of a **Form**, drawn for a **Plant** whose **Species** is not known.
 _Avoid_: Placeholder, fallback
