@@ -235,6 +235,13 @@ const DRAW: Record<Picture, (g: G, r: Random) => void> = {
       line(g, 4, "rgba(255,255,255,.8)", () => { g.moveTo(x0, 512); g.quadraticCurveTo(middle, 250, x1, top); });
     }
   },
+  hair(g, r) {
+    for (let i = 0; i < 24; i++) {
+      const k = ((i + 0.5) / 24 - 0.5) * 2;
+      const [x0, x1, top] = [256 + k * 40 + (r() - 0.5) * 20, 256 + k * 235 + (r() - 0.5) * 30, 6 + r() * 230];
+      line(g, 8, grey(150 + r() * 105), () => { g.moveTo(x0, 512); g.quadraticCurveTo((x0 + x1) / 2 - k * 45, 250, x1, top); });
+    }
+  },
   blade(g) {
     const shade = g.createLinearGradient(40, 0, 472, 0);
     for (const [at, colour] of [[0, grey(150)], [0.38, grey(205)], [0.44, "#fff"], [0.56, "#fff"], [0.62, grey(205)], [1, grey(150)]] as const) shade.addColorStop(at, colour);
@@ -767,8 +774,24 @@ const DRAW: Record<Picture, (g: G, r: Random) => void> = {
   },
 };
 
+/** The 3D view and the pictures on the page each have a texture, and both read these pixels, about 60 MB. */
+let drawn: WeakRef<Uint8Array<ArrayBuffer>> | null = null;
+
 /** One texture for all plants. It is drawn here, so nothing is downloaded. */
 export function plantPictures(): THREE.Texture {
+  let pixels = drawn?.deref();
+  if (!pixels) drawn = new WeakRef((pixels = drawPictures()));
+  const texture = new THREE.DataTexture(pixels, SIZE * COLUMNS, SIZE * ROWS, THREE.RGBAFormat);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.generateMipmaps = true;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.anisotropy = 8;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+function drawPictures(): Uint8Array<ArrayBuffer> {
   const pixels = new Uint8Array(SIZE * COLUMNS * SIZE * ROWS * 4);
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = SIZE;
@@ -792,12 +815,5 @@ export function plantPictures(): THREE.Texture {
       pixels[to + 3] = alpha;
     }
   });
-  const texture = new THREE.DataTexture(pixels, SIZE * COLUMNS, SIZE * ROWS, THREE.RGBAFormat);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.generateMipmaps = true;
-  texture.minFilter = THREE.LinearMipmapLinearFilter;
-  texture.magFilter = THREE.LinearFilter;
-  texture.anisotropy = 8;
-  texture.needsUpdate = true;
-  return texture;
+  return pixels;
 }

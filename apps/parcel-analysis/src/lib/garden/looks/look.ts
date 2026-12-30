@@ -87,7 +87,8 @@ export function buildLook(asked: Asked): BuiltLook {
   const fullest = nothing ? { across: 1, up: 1 } : draw({ ...asked, state: s?.bloom ? "bloom" : "leaves", time: undefined, years: GROWN }, own).extent();
   const now = mesh.extent();
   const [across, up] = [Math.max(fullest.across, now.across), Math.max(fullest.up, now.up)];
-  const crown = form === "tree" ? [v(0, height * 0.5, 0), v(spread * 0.42, height * 0.5, spread * 0.42)] as const : [v(0, height * 0.12, 0), v(spread / 2, height * 0.75, spread / 2)] as const;
+  // A pine without a trunk takes the light as a shrub does, or its lower half goes black.
+  const crown = form === "tree" && own?.shape !== "mountain-pine" ? [v(0, height * 0.5, 0), v(spread * 0.42, height * 0.5, spread * 0.42)] as const : [v(0, height * 0.12, 0), v(spread / 2, height * 0.75, spread / 2)] as const;
   const geometry = mesh.geometry(v((TIPS * spread) / across, height / up, (TIPS * spread) / across), ...crown);
   const part = grownPart(form, years);
   geometry.scale(part, part, part);

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createAuth } from "auth-client";
 import { startTestAuth, type TestAuth } from "auth-client/testing";
@@ -11,6 +12,7 @@ import { lookOf } from "../garden/growth";
 import { pictureText } from "../garden/picture";
 import type { LayoutElement } from "../types";
 import { correctStarterSpecies } from "./starterSpecies";
+import { fileTitle } from "../sources/pictures";
 import { MIGRATIONS, openParcelDatabase, type ProjectStore, projectStore, withSpecies } from "./store";
 
 const holder = globalThis as Record<string, unknown>;
@@ -156,4 +158,18 @@ test("a later migration corrects a starter species that nobody changed and leave
   expect(await starter("boxwood")).toMatchObject({ name_pl: "Trzmielina 'nowa'", spread: 0.7, height: 0.9 });
   expect(await starter("yew")).toMatchObject({ name_pl: "Trzmielina 'nowa'", spread: 0.7, height: 1.8 });
   expect(await starter("mine")).toBeNull();
+});
+
+test("the chosen photos come with their author and licence, under the name of the file that the server keeps, and leave an admin's species alone", async () => {
+  const own = await testDatabase();
+  const before = open(openDatabase({ schema: "parcel", url: own, migrations: MIGRATIONS.slice(0, 7) }));
+  await before.run("UPDATE species SET leaf_colour = '#123456', changed_by = 'boss', changed_at = now() WHERE id = 'euonymus'");
+  const all = await projectStore(open(openParcelDatabase(own))).species.all();
+  expect(find(all, "euonymus")).toMatchObject({ leaf: "#123456" });
+  expect(find(all, "euonymus").photo).toBeUndefined();
+  for (const id of ["cranesbill", "barberry", "rose", "astilbe"]) expect([id, !!find(all, id).photo]).toEqual([id, true]);
+  for (const { id, photo } of all) if (photo) {
+    const file = createHash("sha256").update(fileTitle(photo.page)!).digest("hex").slice(0, 24);
+    expect([id, photo.path, !!photo.author, /^(CC (BY|0)|Public domain)/.test(photo.license)]).toEqual([id, `chosen-${file}.jpg`, true, true]);
+  }
 });

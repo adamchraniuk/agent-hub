@@ -29,7 +29,7 @@ export const SHAPES = {
     name: { pl: "Kępa źdźbeł", en: "Tuft of blades" },
     settings: {
       blades: count("Liczba długich źdźbeł", "Number of long blades", 20, 66, 66),
-      bladeWidth: amount("Szerokość źdźbła (m)", "Width of a blade (m)", 0.004, 0.06, 0.001, 0.026),
+      bladeWidth: amount("Szerokość źdźbła (m)", "Width of a blade (m)", 0.002, 0.06, 0.001, 0.026),
       arch: amount("Przewieszanie (0 sztywne, 1 fontanna)", "Arching (0 stiff, 1 fountain)", 0, 1, 0.05, 0.85),
       plumes: count("Liczba kwiatostanów", "Number of plumes", 0, 15, 15),
       plumeLength: amount("Długość kwiatostanu (m)", "Length of a plume (m)", 0.05, 0.6, 0.01, 0.42),

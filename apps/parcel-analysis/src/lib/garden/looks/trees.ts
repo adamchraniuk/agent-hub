@@ -26,7 +26,7 @@ function byHeight(i: number, n: number, { widest }: Mass) {
 const middleOf = ({ from, to, widest }: Mass) => v(0, from + widest * (to - from), 0);
 
 /** A closed body with a picture of dense leaves, so that one does not see through the plant and few loose leaves are enough. */
-function body(d: Drawn, mass: Mass, part: number, sides: number, rings: number, k: number) {
+export function body(d: Drawn, mass: Mass, part: number, sides: number, rings: number, k: number) {
   const place = (ring: number, side: number) => {
     const y = 1 - (ring / rings) * 1.85;
     const { at } = onMass(mass, ((side % sides) / sides) * TURN + ring * 0.35 + d.seed, y);
@@ -226,14 +226,14 @@ export const TREE_BUILDERS = {
   "mountain-pine"(d: Drawn, { shoots, shootSize, cones }: SettingsOf<"mountain-pine">) {
     const { mesh, random, radius, height } = d;
     const mass: Mass = { from: 0, to: height * 0.88, reach: radius * 0.9, widest: 0.34, square: 2.4 };
-    body(d, mass, 0.88, 8, 4, 0.62);
+    body(d, mass, 0.88, 8, 4, 0.85);
     const n = some(d, shoots);
     for (let i = 0; i < n; i++) {
       const p = onMass(mass, i * GOLDEN + random() * 0.4, evenly(i, n, -0.8));
       const size = shootSize * (0.75 + random() * 0.45);
       const way = p.out.clone().multiplyScalar(0.75).add(v(0, 0.85, 0)).normalize();
       const foot = p.at.multiplyScalar(0.93 + random() * 0.07).addScaledVector(way, -size * 0.45);
-      const colour = bright(d.leaf, 0.85 + random() * 0.55);
+      const colour = bright(d.leaf, 1.15 + random() * 0.65);
       const side = upAlong(way).applyAxisAngle(way, random() * TURN);
       for (const a of [0, Math.PI / 2]) mesh.card(foot, side.clone().applyAxisAngle(way, a), way, size, size, "needles", colour);
       if (i % 5 || i / 5 >= cones) continue;
