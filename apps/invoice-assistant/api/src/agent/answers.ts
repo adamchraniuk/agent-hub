@@ -5,6 +5,7 @@ import { categoryName, directionName, findingName, numberName, outOfScopeName, s
 import { shifted } from "../findings/find.ts";
 import { aboutOf, findingRow, hasMonth, openOf, readCopy } from "../findings/findingRow.ts";
 import { isCounted, isWaiting, sumsOf } from "../invoices/sums.ts";
+import { canBeNamed, type Matters } from "../messages/letter.ts";
 import type { Question, Wanted } from "./question.ts";
 import type { Sheet } from "./sheet.ts";
 import { dayOf, isAmountUnread, isUnread, mayBeFrom, mayMatch, monthOf, notRead, numberOf, partnerOf, waitsFor } from "./unread.ts";
@@ -17,6 +18,8 @@ export interface Books {
   open: (id: string) => Promise<Invoice>;
   /** Null when the month has nothing to report. */
   report: (companyId: string, month: string) => Promise<Made<MonthReport> | null>;
+  /** The message to a Company, or to any, that waits for a person to send it. */
+  unsent: (companyId?: string) => Promise<Made | null>;
   /** YYYY-MM-DD */
   today: string;
 }
@@ -29,6 +32,8 @@ export interface Answer {
   card?: () => Card;
   /** A lasting result. It is the card of the answer, and an Artifact in the hub. */
   made?: Made;
+  /** A letter to write about these matters. It becomes the card of the answer, and `tell` speaks about it. */
+  letter?: Matters;
   /** The words of the code are the answer, and no model writes another one. */
   fixed?: true;
 }
@@ -232,6 +237,36 @@ const report: Answering = async (question, books) => {
   };
 };
 
+const message: Answering = async (question, books) => {
+  const company = companyOf(question, books);
+  if (!company) return { fixed: true, tell: () => `${say("Do której firmy napisać? W biurze są", "Which company should I write to? In the office are")}: ${books.office.companies.map(({ name }) => name).join(", ")}.`, card: (await findings(question, books)).card };
+  const scope = { company, month: question.month };
+  const inScope = isIn(scope);
+  const open = openOf(books.invoices, books.findings).filter((one) => (!scope.month || hasMonth(books.invoices, one)) && inScope(one, one.month) && (!question.partner || one.partner === question.partner) && (!question.finding || one.kind === question.finding));
+  const named = open.filter((one) => canBeNamed(one, books.invoices));
+  const shown = named.slice(0, MAX_ROWS);
+  const waiting = waitingIn(scope, question, books).filter(({ id }) => !shown.some((one) => aboutOf(books.invoices, one).id === id)).length;
+  if (!shown.length) return { fixed: true, tell: (sheet) => [`${told(sheet, scope)}. ${say("Nic nie czeka na wyjaśnienie, więc nie ma o co pytać firmy.", "Nothing has to be looked into, so there is nothing to ask the company about.")}`, waitingLine(sheet, waiting)].filter(Boolean).join("\n"), card: (await findings(question, books)).card };
+  return {
+    fixed: true, letter: { company, month: scope.month, findings: shown, invoices: books.invoices },
+    tell: (sheet) => [
+      `${say("Szkic wiadomości do firmy", "The draft of a message to")} ${sheet.name(company.name)} ${say("jest na karcie. Liczba spraw", "is on the card. Matters")}: ${sheet.count(shown.length)}.`,
+      named.length > shown.length && `${say("Pozostałe sprawy, których w niej nie ma", "Other matters that are not in it")}: ${sheet.count(named.length - shown.length)}.`,
+      waitingLine(sheet, waiting),
+    ].filter(Boolean).join("\n"),
+  };
+};
+
+const send: Answering = async (question, books) => {
+  const made = await books.unsent(companyOf(question, books)?.id);
+  return {
+    fixed: true, ...(made && { made }),
+    tell: () => `${say("Tego nie robię.", "I do not do that.")} ${made
+      ? say("Wysyłasz Ty, przyciskiem przy wiadomości w panelu. Wysyłka jest symulowana: nic nie opuszcza tego komputera.", "You send it, with the button at the message in the panel. The sending is simulated: nothing leaves this computer.")
+      : say("Wysyłasz Ty, przyciskiem w panelu. Nie ma teraz niewysłanego szkicu. Mogę go przygotować: napisz, do której firmy.", "You send it, with a button in the panel. There is no unsent draft now. I can prepare one: say to which company.")}`,
+  };
+};
+
 const decision: Answering = async (question, books) => ({
   fixed: true,
   tell: () => say(
@@ -241,11 +276,11 @@ const decision: Answering = async (question, books) => ({
   card: (await invoices({ ...question, state: question.number ? null : "to_check" }, books)).card,
 });
 
-/** An answer for each thing that a person may want. A new ability, such as a message, is a new entry. */
+/** An answer for each thing that a person may want. A new ability is a new entry. */
 export const ANSWERS: Record<Wanted, Answering> = {
-  findings, sums, invoices, report, decision,
+  findings, sums, invoices, report, message, send, decision,
   tax: () => ({ fixed: true, tell: () => say("Nie doradzam w sprawach podatków. Taką decyzję podejmuje księgowy albo doradca podatkowy. Mogę za to pokazać kwoty, brakujące faktury i to, co wymaga wyjaśnienia.", "I give no tax advice. An accountant or a tax adviser decides about that. What I can show are the amounts, the missing invoices and what has to be looked into.") }),
-  other: () => ({ fixed: true, tell: () => say("Odpowiadam na pytania o faktury firm z Twojego biura: czego brakuje, co wymaga wyjaśnienia, jakie są koszty i sprzedaż według kategorii, dostawcy albo miesiąca. Przygotuję też raport miesiąca. Napisz na przykład: „Czego brakuje w Kwarcowej Piekarni w zeszłym miesiącu?”", "I answer questions about the invoices of the companies in your office: what is missing, what has to be looked into, and the costs and sales by category, supplier or month. I also prepare a report of a month. For example: “What is missing for Kwarcowa Piekarnia last month?”") }),
+  other: () => ({ fixed: true, tell: () => say("Odpowiadam na pytania o faktury firm z Twojego biura: czego brakuje, co wymaga wyjaśnienia, jakie są koszty i sprzedaż według kategorii, dostawcy albo miesiąca. Przygotuję też raport miesiąca i szkic wiadomości do firmy. Napisz na przykład: „Czego brakuje w Kwarcowej Piekarni w zeszłym miesiącu?”", "I answer questions about the invoices of the companies in your office: what is missing, what has to be looked into, and the costs and sales by category, supplier or month. I also prepare a report of a month and a draft of a message to a company. For example: “What is missing for Kwarcowa Piekarnia last month?”") }),
 };
 
 export const unknownCompany = ({ office }: Books): Answer => ({

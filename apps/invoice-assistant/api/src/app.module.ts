@@ -4,8 +4,9 @@ import { CoreModule } from "./core/core.module.ts";
 import { FindingsModule } from "./findings/findings.module.ts";
 import { ImportsModule } from "./imports/imports.module.ts";
 import { InvoicesModule } from "./invoices/invoices.module.ts";
+import { MessagesModule } from "./messages/messages.module.ts";
 import { OfficeModule } from "./office/office.module.ts";
 import { ReportsModule } from "./reports/reports.module.ts";
 
-@Module({ imports: [AgentModule, CoreModule, FindingsModule, ImportsModule, InvoicesModule, OfficeModule, ReportsModule] })
+@Module({ imports: [AgentModule, CoreModule, FindingsModule, ImportsModule, InvoicesModule, MessagesModule, OfficeModule, ReportsModule] })
 export class AppModule {}

@@ -1,6 +1,7 @@
-import { localeOf, say, spoken } from "language";
+import { type Both, localeOf, say, spoken } from "language";
+import { inLanguage } from "language/server";
 import { formatsIn } from "../../../shared/formats.ts";
-import type { Finding, InvoicesCard, InvoiceSummary } from "../../../shared/types.ts";
+import type { Finding, InvoicesCard, InvoiceSummary, SaidFinding } from "../../../shared/types.ts";
 import { findingName, sourceName } from "../../../shared/words.ts";
 import { isAmountUnread, isUnread, notRead, numberOf, partnerOf } from "../agent/unread.ts";
 
@@ -31,4 +32,12 @@ export function findingRow(one: Finding, invoices: InvoiceSummary[]): InvoicesCa
     case "missing": return { ...row, detail: `${month(one.month)} · ${say("ostatnia", "the last one")}: ${number}`, amount: amount(about.gross, about.currency) };
     case "unpaid": return { ...row, detail: `${number} · ${say("termin", "due")} ${day(one.dueOn)}`, amount: amount(one.gross) };
   }
+}
+
+export const inBoth = <T>(make: () => T): Both<T> => ({ pl: inLanguage("pl", make), en: inLanguage("en", make) });
+
+/** What a kept result holds about a Finding. */
+export function saidFinding(one: Finding, invoices: InvoiceSummary[]): SaidFinding {
+  const { invoice } = findingRow(one, invoices);
+  return { said: inBoth(() => { const { title, tag, detail, amount } = findingRow(one, invoices); return { title, tag, detail, amount }; }), ...(invoice && { invoice }) };
 }

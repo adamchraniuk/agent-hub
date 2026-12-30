@@ -94,6 +94,26 @@ const OUTCOMES = [/zatwierdzon|\bapproved\b/i, /odrzucon|\brejected\b/i, /(?<!\p
 const ADVICE = /odlicz\p{L}*|koszt\p{L}* uzyskania|(?<!\p{L})(?:możesz|można|należy|powinn\p{L}+) (?:\p{L}+ ){0,3}(?:rozliczyć|zaliczyć|ująć|amortyzować)|\bdeduct\p{L}*|tax[- ]deductible|\bwrite[- ]off\b/iu;
 const ADDRESS = /https?:|www\.|\S@\S/i;
 
+const LETTER_CLAIMS = [
+  /(?<!\p{L})(?:zatwierdzi|odrzuci|wysła|usun[ąę]|skasowa|poprawi|skorygowa|zaksięgowa|opłaci|zapłaci|zamkn[ąę]|zaimportowa|oznaczy)(?:liśmy|łyśmy)/iu,
+  /\bwe(?:'ve| have)? (?:have )?(?:already )?(?:approved|rejected|sent|deleted|removed|corrected|booked|paid|closed|imported|marked)\b/i,
+  /(?<!\p{L})(?:załącz(?:am|amy|niku|eniu|ona|one|ony)|dołącz(?:am|amy|ona|one|ony))(?!\p{L})|\b(?:is|are|have|we|I|find|please find) attach(?:ed|ing)?\b/iu,
+  /(?<!\p{L})(?:odset\p{L}+|kar(?:a|y|ę|ą|ami)|sankcj\p{L}+|urz(?:ąd|ęd)\p{L}* skarbow\p{L}+)(?!\p{L})|\b(?:penalt(?:y|ies)|interest|fines?|tax office)\b/iu,
+  /(?<!\p{L})(?:w ciągu|najpóźniej|do (?:jutra|końca|poniedziałku|wtorku|środy|czwartku|piątku|soboty|niedzieli|\p{L}+ tygodnia))(?!\p{L})|\b(?:within|by (?:tomorrow|the end|next|monday|tuesday|wednesday|thursday|friday))\b/iu,
+  /[[\]{}<>]/,
+];
+/** What a sentence only asks for, or asks about, it does not claim. */
+const ASKS = /\?|(?<!\p{L})(?:czy|jeśli|jeżeli|prosi\p{L}*|proszę|potrzeb\p{L}+)(?!\p{L})|\b(?:whether|if|please|need|could you)\b/iu;
+
+/** Why a letter of the model must not be used. On top of a wrong number: a claim, a deadline, a threat or an attachment that nobody gave it, and a place to fill in. */
+export function strangeLetter(text: string, sheet: Sheet): string | null {
+  const strange = strangeNumber(text, sheet) ?? [...DONE, ...LETTER_CLAIMS, ADVICE, ADDRESS].map((pattern) => pattern.exec(text)?.[0]).find(Boolean);
+  if (strange) return strange;
+  // Names have full stops of their own.
+  const words = [...sheet.names].sort((a, b) => b.length - a.length).reduce((rest, name) => (name ? rest.replaceAll(name, "X") : rest), text);
+  return words.split(/(?<=[.!?])\s+/).filter((sentence) => !ASKS.test(sentence)).flatMap((sentence) => OUTCOMES.flatMap((said) => said.exec(sentence)?.[0] ?? []))[0] ?? null;
+}
+
 /** Why the words of the model must not be shown: they claim a deed, an outcome that the facts do not have, or give advice. */
 export function strangeClaim(text: string, facts: string): string | null {
   const found = [...DONE, ADVICE, ADDRESS].map((pattern) => pattern.exec(text)?.[0]).find(Boolean);

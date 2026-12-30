@@ -225,6 +225,8 @@ export interface View {
   month?: string;
   state?: InvoiceState;
   invoice?: string;
+  /** A Company Message. */
+  message?: string;
 }
 
 /** An answer of the agent as a card, with ready texts, so that the hub can draw it without knowing Invoices. */
@@ -254,6 +256,11 @@ export interface FindingText {
   detail: string;
   amount: string;
 }
+/** What a Finding said at that moment. A kept result has this and not the id, which changes with the values. */
+export interface SaidFinding {
+  said: Both<FindingText>;
+  invoice?: string;
+}
 
 /**
  * One Company in one month. The hub keeps it, so it holds everything that is needed to draw it later. Nothing in it depends on
@@ -270,7 +277,7 @@ export interface MonthReport extends Waiting {
   /** From the lines. When they do not give the sums that stand on the Invoices, one more row has the difference. */
   rates: ({ direction: Direction; name: Both } & Sums)[];
   /** The open ones. */
-  findings: { said: Both<FindingText>; invoice?: string }[];
+  findings: SaidFinding[];
   /** All of the month, from the newest, and those that may be of it, because their date was not read. A value that was not read is null or empty. */
   invoices: { id: string; number: string; partner: string; direction: Direction; issuedOn: string | null; gross: number | null; currency: string; counted: boolean; about: Both }[];
   /** How many are rejected or out of scope. */
@@ -280,8 +287,40 @@ export interface MonthReport extends Waiting {
   asked: unknown;
 }
 
+export const MAX_SUBJECT = 200;
+export const MAX_BODY = 5000;
+
+/** A letter to a Company about its Findings: a draft of the agent, the same after an edit, or sent. Each of these states is a version of one Artifact. */
+export interface CompanyMessage {
+  company: string;
+  /** A made-up address. */
+  to: string;
+  /** Of the letter. */
+  language: "pl" | "en";
+  subject: string;
+  /** Plain text. */
+  body: string;
+  /** The Findings of the draft, as they were then. */
+  about: SaidFinding[];
+  /** A person has changed the words of the agent. */
+  edited: boolean;
+  /** When a person clicked to send it. The sending is simulated. */
+  sentAt: string | null;
+  view: View;
+  /** Comes back with the next message, as in InvoicesCard. */
+  asked: unknown;
+}
+export interface OpenMessage extends Made<CompanyMessage> {
+  /** Goes back with an edit and with the click to send, so that nobody changes or sends a text that they did not see. */
+  revision: number;
+}
+export interface MessageList {
+  /** From the one changed last. */
+  messages: ({ id: string; companyId: string; month: string | null } & Pick<CompanyMessage, "subject" | "edited" | "sentAt">)[];
+}
+
 /** The cards that the hub keeps as Artifacts. */
-export const MADE_KINDS = ["monthReport"] as const;
+export const MADE_KINDS = ["monthReport", "companyMessage"] as const;
 export type MadeKind = (typeof MADE_KINDS)[number];
 /** A lasting result. The same key always leads to the same one, with the content of now. */
 export interface Made<Content = unknown> {

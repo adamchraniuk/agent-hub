@@ -1,9 +1,9 @@
 import type { ModelCall } from "agent-models";
 import { z } from "zod";
-import { CATEGORIES, type Company, type InvoiceSummary, STATES } from "../../../shared/types.ts";
+import { CATEGORIES, type Company, FINDING_KINDS, type InvoiceSummary, STATES } from "../../../shared/types.ts";
 
 /** What a person may want. A new ability of the agent is a new word here, with its meaning in SYSTEM, and an entry in `answers.ts`. */
-export const WANTED = ["findings", "sums", "invoices", "report", "decision", "tax", "other"] as const;
+export const WANTED = ["findings", "sums", "invoices", "report", "message", "send", "decision", "tax", "other"] as const;
 export type Wanted = (typeof WANTED)[number];
 
 /** A question in the only form in which it reaches the data. Everything in it is a filter: nothing here can change an Invoice. */
@@ -18,10 +18,11 @@ export const question = z.object({
   partner: z.string().max(200).nullable(),
   number: z.string().max(100).nullable(),
   state: z.enum(STATES).nullable(),
+  finding: z.enum(FINDING_KINDS).nullable(),
 });
 export type Question = z.infer<typeof question>;
 /** Asks for nothing in particular. */
-export const NO_FILTERS = { company: null, month: null, direction: null, by: null, category: null, partner: null, number: null, state: null } satisfies Omit<Question, "wants">;
+export const NO_FILTERS = { company: null, month: null, direction: null, by: null, category: null, partner: null, number: null, state: null, finding: null } satisfies Omit<Question, "wants">;
 
 const SYSTEM = `An accountant asks about the invoices of the companies whose books the office keeps. Say what the message asks for by filling the fields. You do not answer it and you do not do anything.
 
@@ -30,7 +31,9 @@ const SYSTEM = `An accountant asks about the invoices of the companies whose boo
   - "sums": how much: costs or sales, in total or by category, supplier, buyer or month; who is the largest supplier.
   - "invoices": find, show or list particular invoices, or say what is on one of them.
   - "report": prepare, make, show, repeat or refresh a report of a company's month: one document with its invoices, sums and findings ("raport", "raport miesiąca", "zestawienie miesiąca", "podsumuj miesiąc", "month report"). A question about one thing in the month is not a report.
-  - "decision": asks to approve, reject, correct, delete, mark as paid, close a finding, import, or send something.
+  - "message": write, draft, prepare, repeat or change a message, an e-mail or a letter to a company, or ask the company for something ("napisz do piekarni o brakującą fakturę", "przygotuj wiadomość", "skróć ją", "write to them"). Also when it adds that the message should be sent.
+  - "send": only asks to send a message that was already written ("wyślij to", "wyślij wiadomość do piekarni", "send it").
+  - "decision": asks to approve, reject, correct, delete, mark as paid, close a finding or import something.
   - "tax": asks for tax or legal advice: whether something may be deducted, which rate is right, how to settle or save tax. A question about amounts of VAT on the invoices is not advice, so it is "sums".
   - "other": anything else, also thanks and small talk.
 - company: the name from <companies> that the message means, also when it is inflected or shortened. "unknown" when it names a company that is not there and is not in <partners> either. null when it names none, or asks about all of them.
@@ -41,6 +44,7 @@ const SYSTEM = `An accountant asks about the invoices of the companies whose boo
 - partner: a supplier or a buyer that the message names, copied exactly from <partners>. Otherwise null.
 - number: the number of an invoice that the message gives, copied exactly. Otherwise null.
 - state: only for "invoices": "to_check" for those that wait for a decision, "approved" or "rejected". Otherwise null.
+- finding: only for "message", when it is to be about one kind of matter: "missing" (a missing invoice), "unpaid" (overdue, not paid), "sums" (amounts that do not agree), "duplicate", "tax_id" (a wrong tax number). null for all of them.
 
 <previous> is the question before this one. When the message goes on from it ("and in October?", "a koszty?", "show them"), keep the fields that it does not change. When it is a new question that names another company or matter, take nothing from it but the company and month that are still meant.
 

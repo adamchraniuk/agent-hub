@@ -103,6 +103,27 @@ const MIGRATIONS = [
   UPDATE offices SET seed = owner;
   ALTER TABLE offices ALTER COLUMN seed SET NOT NULL;
   `,
+  `
+  CREATE TABLE messages (
+    id UUID PRIMARY KEY,
+    position BIGINT GENERATED ALWAYS AS IDENTITY,
+    owner TEXT NOT NULL,
+    company_id UUID NOT NULL,
+    month TEXT,
+    recipient TEXT NOT NULL,
+    language TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    body TEXT NOT NULL,
+    about JSONB NOT NULL,
+    asked JSONB NOT NULL,
+    edited BOOLEAN NOT NULL DEFAULT false,
+    revision INTEGER NOT NULL DEFAULT 1,
+    changed_at TIMESTAMPTZ NOT NULL,
+    sent_at TIMESTAMPTZ,
+    FOREIGN KEY (owner, company_id) REFERENCES companies (owner, id) ON UPDATE CASCADE ON DELETE CASCADE
+  );
+  CREATE INDEX messages_of_company ON messages (owner, company_id);
+  `,
 ];
 
 export const openInvoicesDatabase = (url?: string): Database => openDatabase({ schema: "invoices", migrations: MIGRATIONS, url });

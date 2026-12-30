@@ -1,11 +1,10 @@
-import { type Both, localeOf, say, spoken } from "language";
-import { inLanguage } from "language/server";
+import { localeOf, say, spoken } from "language";
 import { formatsIn } from "../../../shared/formats.ts";
 import { CATEGORIES, type Company, type Direction, type Finding, type InvoiceSummary, type MonthReport, type Sums, VAT_RATES, type VatRate } from "../../../shared/types.ts";
 import { categoryName, outOfScopeName, rateName, stateName, unsureName } from "../../../shared/words.ts";
 import { isAmountUnread, isUnread } from "../agent/unread.ts";
 import { NO_FILTERS, type Question } from "../agent/question.ts";
-import { findingRow } from "../findings/findingRow.ts";
+import { inBoth, saidFinding } from "../findings/findingRow.ts";
 import { isCounted, sumsOf, waitingOf } from "../invoices/sums.ts";
 
 export interface Facts {
@@ -20,7 +19,6 @@ export interface Facts {
 }
 
 const DIRECTIONS: Direction[] = ["sales", "cost"];
-const inBoth = <T>(make: () => T): Both<T> => ({ pl: inLanguage("pl", make), en: inLanguage("en", make) });
 
 export const reportName = ({ company, month }: Pick<MonthReport, "company" | "month">) => say(`${company}: raport za`, `${company}: report for`) + ` ${formatsIn(localeOf(spoken())).month(month)}`;
 
@@ -53,10 +51,7 @@ export function reportOf(facts: Facts): MonthReport {
     totals: DIRECTIONS.map((direction) => ({ direction, invoices: counted.filter((one) => one.direction === direction).length, ...sumsOf(counted, direction) })),
     categories: costs.map(({ category, own }) => ({ name: inBoth(() => categoryName(say)[category]), invoices: own.length, ...sumsOf(own, "cost") })).sort((a, b) => b.gross - a.gross),
     rates: ratesOf(facts),
-    findings: findings.map((one) => {
-      const { invoice } = findingRow(one, all);
-      return { said: inBoth(() => { const { title, tag, detail, amount } = findingRow(one, all); return { title, tag, detail, amount }; }), ...(invoice && { invoice }) };
-    }),
+    findings: findings.map((one) => saidFinding(one, all)),
     invoices: invoices.map((one) => ({
       id: one.id, number: isUnread(one, "number") ? "" : one.number, partner: isUnread(one, one.direction === "sales" ? "buyer" : "seller") ? "" : one.partner, direction: one.direction, currency: one.currency, counted: isCounted(one),
       issuedOn: isUnread(one, "issuedOn") ? null : one.issuedOn, gross: isAmountUnread(one, "gross") ? null : one.gross, about: inBoth(() => aboutOf(one)),

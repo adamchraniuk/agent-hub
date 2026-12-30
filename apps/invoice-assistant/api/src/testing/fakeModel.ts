@@ -1,16 +1,25 @@
 import type { ModelCall } from "agent-models";
 
 const between = (text: string, tag: string) => new RegExp(`<${tag}>\\n([\\s\\S]*?)\\n</${tag}>`).exec(text)?.[1] ?? "";
-const NOTHING = { wants: "findings", company: null, month: null, direction: null, by: null, category: null, partner: null, number: null, state: null };
+const NOTHING = { wants: "findings", company: null, month: null, direction: null, by: null, category: null, partner: null, number: null, state: null, finding: null };
 
-/** What the agent asks a model: to understand a message, and then to put the facts into words. */
-export type Asked = { system: string } & ({ kind: "read"; message: string; prompt: string } | { kind: "write"; message: string; facts: string });
+/** What the agent asks a model: to understand a message, and then to put the facts into words or to write a letter about them. */
+export type Asked = { system: string } & ({ kind: "read"; message: string; prompt: string } | { kind: "write"; message: string; facts: string } | { kind: "draft"; message: string; matters: string });
+export interface Letter { subject: string; body: string }
+
+/** What a model that keeps to the rules writes. */
+export const letterOf = (matters: string): Letter => ({ subject: "Faktury do wyjaśnienia", body: `Dzień dobry,\n\nprosimy o pomoc w tych sprawach:\n\n${matters.split("\n").filter((line) => line.startsWith("- ")).join("\n")}\n\nPozdrawiamy,\nBiuro rachunkowe` });
 
 /** A model whose answers the test gives: what it understands, and what it writes. */
-export function modelThat({ reads, writes }: { reads: (asked: Extract<Asked, { kind: "read" }>) => object; writes?: (asked: Extract<Asked, { kind: "write" }>) => string }) {
+export function modelThat({ reads, writes, drafts = ({ matters }) => letterOf(matters) }: { reads: (asked: Extract<Asked, { kind: "read" }>) => object; writes?: (asked: Extract<Asked, { kind: "write" }>) => string; drafts?: (asked: Extract<Asked, { kind: "draft" }>) => Letter }) {
   const asked: Asked[] = [];
   const call: ModelCall = async ({ system, prompt, schema }) => {
     const message = between(prompt, "message");
+    if (prompt.includes("<matters>")) {
+      const one = { kind: "draft" as const, system, message, matters: between(prompt, "matters") };
+      asked.push(one);
+      return { value: schema.parse(drafts(one)), usage: { input: 300, output: 30 } };
+    }
     if (prompt.includes("<facts>")) {
       const one = { kind: "write" as const, system, message, facts: between(prompt, "facts") };
       asked.push(one);
@@ -34,7 +43,7 @@ export const fakeModel: ModelCall = modelThat({
     const last = /last month|(?:zeszł|poprzedni|ubiegł)\S+ miesi/.test(text);
     const months = between(prompt, "months").split(", ");
     return {
-      wants: /podat\S+ dochod|odlicz|deduct/.test(text) ? "tax" : /^(?:zatwierdź|odrzuć|usuń|wyślij|approve|reject|delete|send)/.test(text) ? "decision" : /raport|report/.test(text) ? "report" : /ile|koszt|wyda|sprzeda|how much|cost|sales/.test(text) ? "sums" : /pogod|weather/.test(text) ? "other" : "findings",
+      wants: /podat\S+ dochod|odlicz|deduct/.test(text) ? "tax" : /^(?:wyślij|send)/.test(text) ? "send" : /^(?:zatwierdź|odrzuć|usuń|approve|reject|delete)/.test(text) ? "decision" : /wiadomoś|napisz do|message|write to/.test(text) ? "message" : /raport|report/.test(text) ? "report" : /ile|koszt|wyda|sprzeda|how much|cost|sales/.test(text) ? "sums" : /pogod|weather/.test(text) ? "other" : "findings",
       company: (/piekarn|bakery/.test(text) ? "Kwarcowa Piekarnia" : /northdesk/.test(text) ? "Northdesk" : /studi|trzmiel/.test(text) ? "Studio Trzmiel" : before.company) ?? null,
       month: (last ? months[1] : month ? months.find((one) => Number(one.slice(5)) === month) : before.month) ?? null,
       direction: /sprzeda|sales/.test(text) ? "sales" : null,
