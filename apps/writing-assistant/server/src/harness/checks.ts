@@ -49,7 +49,8 @@ function digitRuns(text: string): string[] {
   );
   return [...plain.matchAll(/\d+/g)].map((match) => {
     const [run] = match;
-    const before = plain.slice(0, match.index);
+    // Only the nearest number matters, and looking through the whole text for each one takes long.
+    const before = plain.slice(Math.max(0, match.index - 64), match.index);
     const after = plain.slice(match.index + run.length);
     const isThousands = run.length === 3 && /\d[.,\s]$/.test(before);
     const isDecimal = /(?<![\d.,])\d+[.,]$/.test(before) && !/^[.,]\d/.test(after);

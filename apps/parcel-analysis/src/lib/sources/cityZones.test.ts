@@ -1,4 +1,4 @@
-import { afterEach, expect, spyOn, test } from "bun:test";
+import { afterAll, afterEach, expect, spyOn, test } from "bun:test";
 import { extractText, getDocumentProxy } from "unpdf";
 import { goodElements, layoutOf, squareCard, zoning } from "@/testing/cards";
 import { buildCard } from "../card";
@@ -13,6 +13,7 @@ import { fetchParcel } from "./fetchParcel";
 const CITY_PLOT = "206101_1.9999.1";
 const network = spyOn(globalThis, "fetch");
 afterEach(() => { network.mockReset(); });
+afterAll(() => { network.mockRestore(); });
 
 const national: [Point, Point, Point, Point] = [[780_000, 590_000], [780_030, 590_000], [780_030, 590_040], [780_000, 590_040]];
 const b = bounds(projectPolygon([national], "EPSG:2180", "EPSG:2179")[0]!);
