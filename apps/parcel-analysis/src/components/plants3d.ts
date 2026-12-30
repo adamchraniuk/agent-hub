@@ -20,7 +20,7 @@ export interface Standing {
 
 const VARIANTS = 3;
 
-function leafMaterial() {
+export function leafMaterial() {
   const material = new THREE.MeshStandardMaterial({ map: plantPictures(), vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.35, roughness: 0.85 });
   // A leaf seen from behind keeps the light of the crown. The library turns its normal round and makes it dark.
   material.onBeforeCompile = (shader) => { shader.fragmentShader = shader.fragmentShader.replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\nnormal = normalize( vNormal );"); };

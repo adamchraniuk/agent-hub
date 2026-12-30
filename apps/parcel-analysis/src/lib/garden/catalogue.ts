@@ -24,7 +24,8 @@ export interface Care {
   /** The lowest temperature it survives, in °C. */
   hardiness: number | null;
   poisonous: { people: Poisonous; pets: Poisonous; note?: Both };
-  sources: { title: string; url: string }[];
+  /** Only on the server and on the admin's screen. */
+  sources?: { title: string; url: string }[];
 }
 
 export interface Photo {
@@ -78,10 +79,13 @@ export function knownSpecies(): Species[] {
 /** Letters after the beginning of a word that still make the same word: "róża" and "róże", but not "rose" and "rosemary". */
 const ENDING = 3;
 
-/** Names from the model carry varieties, such as "Hortensja bukietowa 'Limelight'". The first entry that fits wins, so narrower names stand first. */
-export function speciesOf(name: string): Species | null {
+/** Names from the model carry varieties, such as "Hortensja bukietowa 'Limelight'". */
+export function recognises(beginnings: string[][], name: string): boolean {
   const words = name.toLowerCase().replace(/\s['‘„"].*$/u, "").split(/\s+/);
-  return knownSpecies().find((s) => s.words.some((all) => all.every((start) => words.some((w) => w.startsWith(start) && w.length - start.length <= ENDING)))) ?? null;
+  return beginnings.some((all) => all.every((start) => words.some((w) => w.startsWith(start) && w.length - start.length <= ENDING)));
 }
+
+/** The first entry that fits wins, so narrower names stand first. */
+export const speciesOf = (name: string): Species | null => knownSpecies().find((s) => recognises(s.words, name)) ?? null;
 
 export const speciesById = (id: string): Species | null => knownSpecies().find((s) => s.id === id) ?? null;
