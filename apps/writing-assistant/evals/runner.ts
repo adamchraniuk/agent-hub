@@ -1,3 +1,4 @@
+import { evalUsage } from "model-usage";
 import { resolveModel } from "../server/src/llm.ts";
 
 export const CONCURRENCY = 4;
@@ -10,6 +11,7 @@ function flag(name: string): string | undefined {
 const spec = flag("--model") ?? process.env.TRANSLATE_MODEL;
 /** Requests per minute; free API tiers (e.g. Gemini, 15/min) fail the run without it. */
 const rpm = Number(flag("--rpm") ?? 0);
+evalUsage();
 const model = resolveModel(spec, "TRANSLATE_MODEL", process.env);
 if (!model.ok) {
   console.error(model.reason.en);

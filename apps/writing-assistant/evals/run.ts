@@ -1,5 +1,6 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { endUsage } from "model-usage";
 import type { TranslateResult } from "../shared/types.ts";
 import { loadRules } from "../server/src/harness/prompt.ts";
 import { translate } from "../server/src/harness/translate.ts";
@@ -65,3 +66,4 @@ writeFileSync(path, report(outcomes));
 const failed = outcomes.filter((outcome) => outcome.problems.length > 0);
 console.log(`${outcomes.length - failed.length}/${outcomes.length} passed, written to ${path}`);
 for (const outcome of failed) console.log(`  ${outcome.testCase.id}: ${outcome.problems.join("; ")}`);
+await endUsage();

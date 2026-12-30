@@ -1,5 +1,6 @@
 import type { LanguageModel } from "ai";
 import { say } from "language";
+import { asUsage } from "model-usage";
 import type { ConversationTurn } from "../../../shared/types.ts";
 import { checkConversation } from "./conversationChecks.ts";
 import { driveScenario } from "./drive.ts";
@@ -94,13 +95,13 @@ function errorText(error: unknown): string {
 export async function runWithModel(scenario: Scenario, model: LanguageModel, playedBy: string, now = () => new Date()): Promise<NewRun> {
   const base = { scenarioId: scenario.id, mode: "model" as const, playedBy };
   try {
-    const drive = await driveScenario({
+    const drive = await asUsage({ purpose: "scenario", source: "eval" }, () => driveScenario({
       model,
       turns: scenario.turns,
       deps: createWorld(scenario.today, { setup: scenario.setup }).deps,
       today: todayDate(scenario.today),
       ...(scenario.hint && { cartridgeHint: scriptedHint(scenario.hint) }),
-    });
+    }));
     const results = await checkPlayed(scenario, drive.transcript);
     return { ...base, ranAt: now().toISOString(), status: statusOf(results), transcript: drive.transcript, results, notes: [...hintNotes(scenario), ...drive.notes] };
   } catch (error) {

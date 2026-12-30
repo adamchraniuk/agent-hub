@@ -4,6 +4,7 @@ import { openai } from "@ai-sdk/openai";
 import { createXai } from "@ai-sdk/xai";
 import type { LanguageModel } from "ai";
 import { say } from "language";
+import { tracked } from "model-usage";
 import { claudeCodeModel } from "./claudeCode.ts";
 
 type Env = Record<string, string | undefined>;
@@ -28,7 +29,8 @@ export function resolveModel(spec: string | undefined, variable: string, env: En
   const separator = value.indexOf(":");
   const providerName = value.slice(0, separator);
   const modelId = value.slice(separator + 1);
-  if (providerName === CLAUDE_CODE && modelId) return { ok: true, model: claudeCodeModel(modelId), spec: value };
+  const track = <M extends LanguageModel>(model: M) => tracked(model, { app: "northdesk", model: value }) as M;
+  if (providerName === CLAUDE_CODE && modelId) return { ok: true, model: claudeCodeModel(modelId, { track }), spec: value };
   if (separator < 1 || !modelId || !(providerName in PROVIDERS)) {
     const providers = [...Object.keys(PROVIDERS), CLAUDE_CODE].join(", ");
     return {
@@ -45,5 +47,5 @@ export function resolveModel(spec: string | undefined, variable: string, env: En
   if (!apiKey) {
     return { ok: false, reason: () => say(`Brak ${provider.keyVariable} w .env`, `${provider.keyVariable} is not set in .env`) };
   }
-  return { ok: true, model: provider.create(modelId, apiKey), spec: value };
+  return { ok: true, model: track(provider.create(modelId, apiKey)), spec: value };
 }

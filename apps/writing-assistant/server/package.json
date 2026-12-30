@@ -11,6 +11,7 @@
     "ai": "^7.0.0",
     "auth-client": "workspace:*",
     "language": "workspace:*",
+    "model-usage": "workspace:*",
     "zod": "^4.0.0"
   }
 }

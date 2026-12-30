@@ -1,9 +1,10 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
+import { endUsage, evalUsage } from "model-usage";
 import { cost } from "@/lib/catalog";
 import { NothingFits, proposeBuild, shortage, VARIANTS } from "@/lib/agent/build";
-import { resolveCall } from "@/lib/agent/model";
+import { type Purpose, resolveCall } from "@/lib/agent/model";
 import { readNeeds } from "@/lib/agent/needs";
 import type { Quality } from "@/lib/quality";
 import { broken, checkBuild } from "@/lib/rules";
@@ -21,7 +22,10 @@ interface Case {
 }
 const { values: args } = parseArgs({ options: { model: { type: "string", default: "claude-code:haiku" } } });
 const spec = args.model!;
-const call = spec === "fake:demo" ? fakeCall : resolveCall(spec, process.env);
+evalUsage();
+const callFor = (purpose: Purpose) => (spec === "fake:demo" ? fakeCall : resolveCall(spec, process.env, purpose));
+const asksNeeds = callFor("needs");
+const asksBuild = callFor("build");
 const cases = JSON.parse(await readFile(join(import.meta.dir, "cases.json"), "utf8")) as Case[];
 const catalog = await loadCatalog();
 const skills = await loadSkills();
@@ -37,7 +41,7 @@ async function play(c: Case) {
   let cheapest: number | null = null;
   const prices: number[] = [];
   try {
-    const { needs, owned, question } = await readNeeds(call, catalog, c.text);
+    const { needs, owned, question } = await readNeeds(asksNeeds, catalog, c.text);
     for (const [key, value] of Object.entries(c.needs)) if (needs[key as keyof Needs] !== value) wrong.push(`${key}: ${needs[key as keyof Needs]}, expected ${value}`);
     budget = needs.budget;
     const kinds = Object.keys(owned).sort().join();
@@ -59,7 +63,7 @@ async function play(c: Case) {
     if (!!c.short !== (!!short || notes.length > 0)) wrong.push(short ? "budget judged too small" : "budget judged enough");
     if (!notes.length) {
       builds = VARIANTS.length;
-      const runs = await Promise.all(VARIANTS.map((variant) => proposeBuild(call, { catalog, needs, fixed: owned, skill, variant })));
+      const runs = await Promise.all(VARIANTS.map((variant) => proposeBuild(asksBuild, { catalog, needs, fixed: owned, skill, variant })));
       for (const run of runs) {
         const failed = broken(checkBuild(catalog, run.build, needs, skill.minimums));
         corrections += run.corrections;
@@ -104,3 +108,4 @@ if (spec !== "fake:demo") {
   await writeFile(join(import.meta.dir, "results.json"), `${JSON.stringify(quality, null, 1)}\n`);
   await writeFile(join(import.meta.dir, "results.md"), report);
 }
+await endUsage();

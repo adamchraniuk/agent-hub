@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { endUsage, evalUsage } from "model-usage";
 import type { GoldenRule } from "../../../shared/types.ts";
 import { QUALITY } from "../data.ts";
 import type { JudgeFailure } from "../judge/index.ts";
@@ -168,6 +169,7 @@ export async function main(argv: string[], deps: RulesCliDeps): Promise<number> 
 }
 
 if (import.meta.main) {
+  evalUsage();
   process.exitCode = await main(process.argv.slice(2), {
     createJudges: (onFailure) => createRuleJudges(process.env, onFailure),
     rules: QUALITY.rules,
@@ -179,4 +181,5 @@ if (import.meta.main) {
     git: () => gitState(),
     log: (line) => console.log(line),
   });
+  await endUsage();
 }

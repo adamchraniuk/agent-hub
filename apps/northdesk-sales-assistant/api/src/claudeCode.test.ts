@@ -1,7 +1,9 @@
 import { generateText, Output, stepCountIs, streamText, tool } from "ai";
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
+import { tracked } from "model-usage";
 import { z } from "zod";
 import { claudeCodeModel, type RunClaude } from "./claudeCode.ts";
+import { savedCalls } from "./testing/savedCalls.ts";
 import { claimsOutage } from "./falseOutage.ts";
 import { providerUnavailable } from "./scenarios/run.ts";
 
@@ -14,7 +16,7 @@ function scripted(...replies: object[]) {
     return JSON.stringify({ is_error: false, subtype: "success", result: "", usage, ...replies[calls.length - 1] });
   };
   const option = (call: number, name: string) => calls[call]!.args[calls[call]!.args.indexOf(name) + 1]!;
-  return { model: claudeCodeModel("opus", run), calls, option };
+  return { model: claudeCodeModel("opus", { run }), calls, option };
 }
 
 const stock = tool({
@@ -64,6 +66,30 @@ test("a made-up outage is not shown: the model has to ask for the tool", async (
   expect(JSON.parse(option(1, "--json-schema")).properties).not.toHaveProperty("text");
 });
 
+test("a made-up outage took two calls, and both are saved with their tokens and cost", async () => {
+  await using saved = await savedCalls();
+  const replies = [{ structured_output: { text: OUTAGE, toolCalls: [] } }, { structured_output: { toolCalls: [{ toolName: "stock", input: { sku: "A-1" } }] } }];
+  const run: RunClaude = async () => {
+    await Bun.sleep(2);
+    return JSON.stringify({ is_error: false, subtype: "success", usage, total_cost_usd: 0.25, modelUsage: { "claude-x-1": { outputTokens: 5 } }, ...replies.shift() });
+  };
+  const track = (model: ReturnType<typeof claudeCodeModel>) => tracked(model, { app: "northdesk", model: "claude-code:opus" }) as typeof model;
+  await generateText({ model: claudeCodeModel("opus", { run, track }), prompt: "Ile jest A-1?", tools: { stock } });
+  const row = { model_id: "claude-x-1", billing: "subscription", cost_usd: 0.25, cache_write: 10, output: 5, outcome: "ok" };
+  expect(await saved("model_id, billing, cost_usd, cache_write, output, outcome", 2)).toEqual([row, row]);
+});
+
+test("a call that ran out of time is saved as such, and one refused by the limit too", async () => {
+  await using saved = await savedCalls();
+  const track = (model: ReturnType<typeof claudeCodeModel>) => tracked(model, { app: "northdesk", model: "claude-code:opus" }) as typeof model;
+  const model = claudeCodeModel("opus", { track, run: async () => JSON.stringify({ is_error: true, subtype: "success", result: "You've hit your limit", usage }) });
+  await generateText({ model, prompt: "x" }).catch(() => {});
+  using clock = spyOn(AbortSignal, "timeout").mockReturnValue(AbortSignal.abort(new DOMException("", "TimeoutError")));
+  await generateText({ model: claudeCodeModel("opus", { track, run: (_, __, signal) => Promise.reject(signal.reason) }), prompt: "x" }).catch(() => {});
+  expect(clock).toHaveBeenCalled();
+  expect(await saved("outcome", 2)).toEqual([{ outcome: "limit" }, { outcome: "timeout" }]);
+});
+
 test("an outage a tool reported may be told", async () => {
   const broken = tool({ inputSchema: z.object({}), execute: async (): Promise<string> => { throw new Error("down"); } });
   const { model, calls } = scripted({ structured_output: { text: "", toolCalls: [{ toolName: "broken", input: {} }] } }, { structured_output: { text: OUTAGE, toolCalls: [] } });
@@ -103,7 +129,7 @@ test("a used-up subscription limit reads as an unavailable provider, not as a fa
 });
 
 test("a missing program and an unreadable answer say what happened", async () => {
-  const missing = claudeCodeModel("opus", () => Promise.reject(Object.assign(new Error("spawn"), { code: "ENOENT" })));
+  const missing = claudeCodeModel("opus", { run: () => Promise.reject(Object.assign(new Error("spawn"), { code: "ENOENT" })) });
   await expect(generateText({ model: missing, prompt: "x" })).rejects.toThrow("Install Claude Code");
-  await expect(generateText({ model: claudeCodeModel("opus", async () => ""), prompt: "x" })).rejects.toThrow("could not be read");
+  await expect(generateText({ model: claudeCodeModel("opus", { run: async () => "" }), prompt: "x" })).rejects.toThrow("could not be read");
 });

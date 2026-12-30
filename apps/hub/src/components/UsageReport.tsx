@@ -20,6 +20,8 @@ export function UsageReport({ report: { total, evalCalls, by }, me, evals, onEva
     drawing: say("odczyt rysunku planu", "reading a plan's drawing"), zoning: say("odczyt uchwały", "reading a resolution"), skill: say("rodzaj projektu", "kind of project"), layout: say("układanie wariantów", "laying out variants"),
     revise: say("poprawki wariantu", "changes of a variant"), plants: say("nazwy roślin", "names of plants"), picture: say("obraz ogrodu", "picture of a garden"),
     question: say("zrozumienie pytania", "understanding a question"), letter: say("szkic wiadomości", "draft of a message"), document: say("odczyt dokumentu", "reading a document"),
+    needs: say("odczyt potrzeb", "reading the needs"), build: say("dobór części", "choosing the parts"), translate: say("tłumaczenie", "translation"), correct: say("korekta", "correction"),
+    cartridge: say("kody tonera", "codes of a cartridge"), judge: say("ocena rozmów", "judging conversations"), rules: say("propozycje reguł", "suggesting rules"), scenario: say("scenariusze", "scenarios"),
   };
   const sources: Record<string, string> = { web: say("czat huba", "the hub's chat"), mcp: "MCP", page: say("strona agenta", "the agent's page"), extension: say("rozszerzenie Chrome", "Chrome extension"), eval: say("testy modeli", "tests of models"), internal: say("praca w tle", "background work") };
   const purpose = (key: string) => {
@@ -38,7 +40,7 @@ export function UsageReport({ report: { total, evalCalls, by }, me, evals, onEva
   return (
     <section className="panel" aria-label={say("Tokeny i koszt", "Tokens and cost")}>
       <h2>{say("Tokeny i koszt", "Tokens and cost")}</h2>
-      <p className="note">{say("Liczą się hub oraz agenci działek i faktur, także praca poza czatem. Składanie komputera, teksty i hurtownia jeszcze nie zapisują zużycia.", "The hub, the plot agent and the invoices agent count, also their work outside the chat. The PC builder, the texts and the wholesaler do not save their usage yet.")}</p>
+      <p className="note">{say("Liczą się hub i wszyscy agenci, także praca poza czatem. Sędzia Jev w hurtowni to osobna usługa i nie jest liczony.", "The hub and all agents count, also their work outside the chat. The wholesaler's judge Jev is a service of its own and is not counted.")}</p>
       {evalCalls > 0 && <p><label className="switch"><input type="checkbox" checked={evals} onChange={(e) => onEvals(e.target.checked)} />{say(`Licz też testy modeli (wywołania: ${number(evalCalls)})`, `Count tests of models too (calls: ${number(evalCalls)})`)}</label></p>}
       {total.calls === 0 ? <p className="quiet">{say("W tym okresie nie było wywołań modelu.", "There were no model calls in this period.")}</p> : <>
         {total.unpriced > 0 && <p className="problem">{say(`Wywołania bez znanej ceny: ${number(total.unpriced)}. Nie ma ich w kosztach.`, `Calls without a known price: ${number(total.unpriced)}. The costs leave them out.`)}</p>}
