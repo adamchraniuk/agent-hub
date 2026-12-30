@@ -105,7 +105,7 @@ export const ROWS: Rows<typeof BUILDS> = [
     description: "Sculptural bench of many upright plywood ribs whose outlines change like a wave, so the back rises and falls along the seat" },
   { id: "bench-crayons", pl: "Ławka kredki dla dzieci", en: "Crayon bench for children", style: "children", materials: ["wood"], width: 1.2, depth: 0.42, height: 0.72, build: "playful",
     description: "Low children's bench with a back of upright wooden crayons in red, orange, yellow, green, blue and violet with sharpened tips" },
-  { id: "bench-caterpillar", pl: "Ławka gąsienica", en: "Caterpillar bench", style: "children", materials: ["plastic", "wood"], width: 1.7, depth: 0.46, height: 0.74, build: "playful", settings: { form: "caterpillar" },
+  { id: "bench-caterpillar", pl: "Ławka gąsienica", en: "Caterpillar bench", style: "children", materials: ["plastic", "wood"], width: 1.7, depth: 0.43, height: 0.74, build: "playful", settings: { form: "caterpillar" },
     description: "Children's bench shaped as a green caterpillar of round balls with orange feet, a smiling yellow head with feelers and a wooden seat on its back" },
   { id: "bench-wagon-wheels", pl: "Ławka z kół od wozu", en: "Wagon wheel bench", style: "rustic", materials: ["wood"], width: 1.7, depth: 0.8, height: 0.9, build: "wheels",
     description: "Rustic bench of old brown planks between two wooden wagon wheels with iron rims and spokes" },

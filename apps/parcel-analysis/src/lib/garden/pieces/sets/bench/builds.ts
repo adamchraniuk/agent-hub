@@ -622,6 +622,7 @@ export const BUILDS = {
     for (const e of [-1, 1]) {
       const a = e * x;
       k.tube(Array.from({ length: 12 }, (_, i): At => { const z = (i / 11 - 0.5) * (d - 0.03); return [a, arc(z), z]; }), 0.02, metal, { sides: 7 });
+      k.box([a, 0, 0], [0.03, 0.02, 0.08], metal);
       k.tube([[a, arc(front), front], [a, seat * 0.7, front + 0.02], [a, seat + 0.18, front + 0.01], [a, seat + 0.23, front - 0.06], [a, seat + 0.22, rear - 0.05]], 0.017, metal, { sides: 6, curve: 3 });
       k.tube([[a, arc(-d * 0.3), -d * 0.3], [a, seat * 0.6, rear - 0.04], [a, seat, rear], [a, seat + long * 0.5 * Math.cos(lean), rear - long * 0.5 * Math.sin(lean)], [a, h - 0.02, rear - long * Math.sin(lean)]], 0.017, metal, { sides: 6, curve: 3 });
       k.pole([a, seat - 0.02, front + 0.01], [a, seat - 0.02, rear], 0.015, metal);
@@ -663,7 +664,8 @@ export const BUILDS = {
     }
     const r = 0.018;
     const x = w / 2 - r;
-    for (const e of [-1, 1]) k.tube([[e * x, 0.01, d / 2 - 0.06], [e * x, seat * 0.6, d / 2 - 0.03], [e * x, seat + 0.18, d / 2 - 0.04], [e * x, seat + 0.23, d / 2 - 0.12], [e * x, seat + 0.23, -d * 0.2], [e * x, seat, -d * 0.24], [e * x, 0.01, -d / 2 + 0.03]], r, metal, { sides: 7, curve: 3 });
+    for (const e of [-1, 1]) k.tube([[e * x, 0.02, d / 2 - 0.06], [e * x, seat * 0.6, d / 2 - 0.03], [e * x, seat + 0.18, d / 2 - 0.04], [e * x, seat + 0.23, d / 2 - 0.12], [e * x, seat + 0.23, -d * 0.2], [e * x, seat, -d * 0.24], [e * x, 0.02, -d / 2 + 0.03]], r, metal, { sides: 7, curve: 3 });
+    for (const e of [-1, 1]) for (const z of [d / 2 - 0.06, -d / 2 + 0.03]) k.box([e * x, 0, z], [r * 2, 0.022, 0.05], metal);
     k.tube([[-x + 0.04, seat, d / 2 - 0.04], [-x + 0.04, seat - 0.01, -d * 0.2], [-x + 0.04, seat + 0.15, -d * 0.31], [-x + 0.05, h - 0.1, -d / 2 + 0.03], [-x + 0.13, h - 0.028, -d / 2 + r], [0, h - r, -d / 2 + r], [x - 0.13, h - 0.028, -d / 2 + r], [x - 0.05, h - 0.1, -d / 2 + 0.03], [x - 0.04, seat + 0.15, -d * 0.31], [x - 0.04, seat - 0.01, -d * 0.2], [x - 0.04, seat, d / 2 - 0.04]], r * 0.85, metal, { sides: 6, curve: 3 });
     k.pole([-x + 0.04, seat, d / 2 - 0.04], [x - 0.04, seat, d / 2 - 0.04], r * 0.8, metal);
     const inner = w - 0.12;
@@ -753,7 +755,7 @@ export const BUILDS = {
     const head = Math.min(d / 2 - 0.022, 0.22);
     const free = w - head * 2;
     const body = Math.min(d / 2, 0.21);
-    const ball = (x: number, y: number, r: number, squash: number, c: string, sides = 16) => k.lathe([x, y - r * squash, 0], Array.from({ length: 9 }, (_, i): [number, number] => { const a = (i / 8) * Math.PI; return [Math.max(0.001, Math.sin(a) * r), (1 - Math.cos(a)) * r * squash]; }), paint.plastic(c), { sides, stretch: [1, d / 2 / Math.max(body, 0.01) > 1 ? 1 : 1] });
+    const ball = (x: number, y: number, r: number, squash: number, c: string, sides = 16) => k.lathe([x, y - r * squash, 0], Array.from({ length: 9 }, (_, i): [number, number] => { const a = (i / 8) * Math.PI; return [Math.max(0.001, Math.sin(a) * r), (1 - Math.cos(a)) * r * squash]; }), paint.plastic(c), { sides });
     for (let i = 0; i < n; i++) {
       const x = -w / 2 + body * 0.9 + (i * (free - body * 0.9)) / (n - 1) + 0.02;
       const y = 0.02 + body * 0.86;
@@ -769,7 +771,7 @@ export const BUILDS = {
     k.within([hx, hy, 0], Math.PI / 5, () => {
       for (const e of [-1, 1]) {
         k.lathe([e * head * 0.36, head * 0.16, head * 0.8], [[0.001, 0], [0.045, 0.02], [0.055, 0.05], [0.04, 0.09], [0.001, 0.105]], paint.plastic("#ffffff"), { sides: 8, stretch: [1, 0.7] });
-        k.lathe([e * head * 0.36, head * 0.27, head * 0.98], [[0.001, 0], [0.024, 0.015], [0.024, 0.035], [0.001, 0.05]], paint.plastic("#33383d"), { sides: 8, stretch: [1, 0.7] });
+        k.lathe([e * head * 0.36, head * 0.27, head * 0.93], [[0.001, 0], [0.024, 0.015], [0.024, 0.035], [0.001, 0.05]], paint.plastic("#33383d"), { sides: 8, stretch: [1, 0.7] });
         k.tube([[e * 0.07, head * 0.92, 0], [e * 0.09, head + 0.06, 0], [e * 0.13, head + 0.1, 0.01]], 0.009, paint.plastic("#33383d"), { sides: 5, curve: 2 });
         k.lathe([e * 0.13, head + 0.08, 0.01], [[0.001, 0], [0.026, 0.02], [0.02, 0.045], [0.001, 0.05]], paint.plastic("#d8433b"), { sides: 8 });
       }
