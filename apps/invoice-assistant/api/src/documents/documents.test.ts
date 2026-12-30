@@ -97,6 +97,34 @@ const correction = {
   net: paper.net, vat: paper.vat, gross: paper.gross, lines: paper.lines.map(({ gross: _, ...line }) => line),
 } satisfies Correction;
 
+test("a sale date and a due date that are not in the document are not given, and that does not stop the approval", async () => {
+  const mia = person("mia");
+  answers(() => ({ ...answerOf(paper), soldOn: null, dueOn: null }));
+  const { id } = (await added(mia, "bez dat.pdf", await pdfOf({ ...paper, soldOn: null, dueOn: null }))).invoices[0]!;
+  expect(await one(mia, id)).toMatchObject({ issuedOn: "2026-12-10", soldOn: null, dueOn: null, unsure: [] });
+  expect((await mia.send("invoices/decide", { ids: [id], state: "approved" }))[1]).toMatchObject({ changed: [id] });
+  const csv = await (await request("invoices/csv", mia.session)).text();
+  expect(csv).toContain(`${paper.number};2026-12-10;;;;`);
+});
+
+test("a sale date and a due date that the model could not read wait for a person, who may also say that there are none", async () => {
+  const maks = person("maks");
+  answers(() => ({ ...answerOf(paper), soldOn: "9 gru", dueOn: "unreadable" }));
+  const { id } = (await added(maks, "plama.pdf", await pdfOf(paper))).invoices[0]!;
+  expect(await one(maks, id)).toMatchObject({ soldOn: null, dueOn: null, unsure: ["soldOn", "dueOn"] });
+  expect((await maks.send<Decided>("invoices/decide", { ids: [id], state: "approved" }))[1].skipped).toEqual([{ id, number: paper.number, why: "unsure" }]);
+  expect(await maks.send<Invoice>(`invoices/${id}/correct`, { ...correction, soldOn: null })).toMatchObject([201, { soldOn: null, dueOn: "2026-12-24", unsure: [] }]);
+});
+
+test("a tax number with letters is unsure, unless they are those of a country", async () => {
+  const olek = person("olek");
+  for (const [taxId, unsure] of [["OO677O8533", ["sellerTaxId"]], ["00677O8533", ["sellerTaxId"]], ["PL00677O8533", ["sellerTaxId"]], ["PL0067708533", []], ["006-770-85-33", []], ["DE123456789", []], ["ATU12345678", []]] as const) {
+    answers(() => ({ ...answerOf(paper), number: taxId, seller: { ...paper.seller, taxId } }));
+    const { invoices } = await added(olek, `${taxId}.pdf`, await pdfOf({ ...paper, number: taxId }));
+    expect([taxId, (await one(olek, invoices[0]!.id)).unsure]).toEqual([taxId, [...unsure]]);
+  }
+});
+
 test("a correction counts the Findings again, and after the decision nothing can be corrected", async () => {
   const kuba = person("kuba");
   answers(() => ({ ...answerOf(paper), vat: "480.00", seller: { ...paper.seller, taxId: "0067708535" } }));

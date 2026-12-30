@@ -24,8 +24,8 @@ function marksOf(read: ReadInvoice, { paper, outOfScope }: EvalFile): Record<str
   return {
     number: mark(found("number", read.number), paper.number),
     "date of issue": mark(found("issuedOn", read.issuedOn), paper.issuedOn),
-    "date of sale": mark(read.soldOn, paper.soldOn ?? paper.issuedOn),
-    "payment due": mark(read.dueOn, paper.dueOn),
+    "date of sale": mark(found("soldOn", read.soldOn), paper.soldOn),
+    "payment due": mark(found("dueOn", read.dueOn), paper.dueOn),
     paid: mark(read.paidOn ?? null, paper.paidOn),
     "seller's name": mark(read.seller.name, paper.seller.name),
     "seller's tax no.": mark(read.seller.taxId, paper.seller.taxId),

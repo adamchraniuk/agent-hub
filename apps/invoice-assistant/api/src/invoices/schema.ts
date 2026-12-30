@@ -24,7 +24,7 @@ const party = z.object({ name: written().min(1), taxId: written(50).transform((t
 export const correcting = z.object({
   number: written().min(1),
   issuedOn: z.iso.date(),
-  soldOn: z.iso.date(),
+  soldOn: z.iso.date().nullable(),
   dueOn: z.iso.date().nullable(),
   seller: party,
   buyer: party,

@@ -1,4 +1,5 @@
 import type { Line, OutOfScope, Party, VatRate } from "../../../shared/types.ts";
+import { hundredths } from "../invoices/hundredths.ts";
 import { invoiceKey } from "../invoices/save.ts";
 import { vatOf } from "../invoices/vat.ts";
 import { type ReadInvoice, refuse } from "./source.ts";
@@ -39,13 +40,9 @@ function maybe(from: Element, path: string): string | undefined {
 }
 const text = (from: Element, path: string) => maybe(from, path) ?? refuse(`W pliku brakuje pola ${path}.`, `The field ${path} is missing in the file.`);
 
-/** Moves the point instead of multiplying, which would not be exact. */
-function shifted(value: string, path: string): number {
-  const [, sign, whole, part = ""] = /^(-?)(\d{1,14})(?:\.(\d{1,8}))?$/.exec(value) ?? wrong(path);
-  return Number(`${sign}${whole}${part.slice(0, 2).padEnd(2, "0")}.${part.slice(2) || "0"}`);
-}
+const price = (value: string, path: string) => hundredths(value) ?? wrong(path);
 function money(value: string, path: string): number {
-  const grosze = shifted(value, path);
+  const grosze = price(value, path);
   return Number.isSafeInteger(grosze) ? grosze : wrong(path);
 }
 const sum = (from: Element, names: string[]) => names.reduce((all, name) => all + money(maybe(from, name) ?? "0", name), 0);
@@ -77,7 +74,7 @@ function line(row: Element): Line {
   const net = money(text(row, "P_11"), "P_11");
   const stated = maybe(row, "P_11Vat");
   const vat = stated === undefined ? vatOf(net, vatRate) : money(stated, "P_11Vat");
-  return { name: text(row, "P_7"), quantity: Number(quantity), unit: maybe(row, "P_8A") ?? "", unitPrice: shifted(text(row, "P_9A"), "P_9A"), vatRate, net, vat, gross: net + vat };
+  return { name: text(row, "P_7"), quantity: Number(quantity), unit: maybe(row, "P_8A") ?? "", unitPrice: price(text(row, "P_9A"), "P_9A"), vatRate, net, vat, gross: net + vat };
 }
 
 function scopeOf(body: Element, currency: string, rows: Element[]): OutOfScope[] {

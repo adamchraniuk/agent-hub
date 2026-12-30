@@ -313,6 +313,19 @@ test("values that were not read are named in the answer about the Invoice, and n
   expect(row).toMatchObject({ title: "Sprzedawca: nie odczytano", amount: "" });
 });
 
+test("the answer about an Invoice tells a date that is not given from one that was not read", async () => {
+  const mia = person("mia");
+  await unreadBy(mia, { soldOn: null, dueOn: "24 paź" });
+  understands = { wants: "invoices", number: "SK/10/2026/7" };
+  writes = ({ facts }) => facts;
+  const { text } = await mia.chat("Co jest na fakturze SK/10/2026/7?");
+  expect(text).toContain("termin płatności: nie odczytano");
+  expect(text).toContain("daty sprzedaży nie podano, przyjęto datę wystawienia");
+  const demo = (await mia.list()).invoices.find(({ dueOn, issuedOn }) => dueOn && issuedOn)!;
+  understands = { wants: "invoices", number: demo.number };
+  expect((await mia.chat("Co na niej jest?")).text).not.toMatch(/nie podano|nie odczytano/);
+});
+
 test("a Finding about an Invoice names no value that was not read", async () => {
   const olek = person("olek");
   await unreadBy(olek, { currency: null, issuedOn: null, number: null });

@@ -27,13 +27,14 @@ export function CorrectForm({ invoice, onSaved, onCancel }: { invoice: Invoice; 
     first?.focus();
   }, []);
 
-  const field = (name: string, label: string, value: string, { missing, ...rest }: InputHTMLAttributes<HTMLInputElement> & { missing?: Unsure } = {}) => (
+  const field = (name: string, label: string, value: string, { missing, note, ...rest }: InputHTMLAttributes<HTMLInputElement> & { missing?: Unsure; note?: string } = {}) => (
     <label className={missing && unsure.has(missing) ? "missing" : undefined}>
-      <span>{label}{missing && unsure.has(missing) && <em> {say("nie odczytano", "not read")}</em>}</span>
+      <span>{label}{missing && unsure.has(missing) && <em> {say("nie odczytano", "not read")}</em>}{note && <small> {note}</small>}</span>
       <input name={name} defaultValue={missing && unsure.has(missing) && !value.trim() ? "" : value} autoComplete="off" maxLength={512} {...rest} />
     </label>
   );
   const amount = { inputMode: "decimal", required: true, pattern: MONEY, title: say("Kwota, na przykład 1234,56", "An amount, for example 1234.56") } as const;
+  const ifGiven = say("puste, gdy jej nie podano", "empty when none is given");
   const price = { ...amount, pattern: PRICE };
 
   function save(event: FormEvent<HTMLFormElement>) {
@@ -42,7 +43,7 @@ export function CorrectForm({ invoice, onSaved, onCancel }: { invoice: Invoice; 
     const text = (name: string) => String(data.get(name) ?? "").trim();
     const party = (side: string) => ({ name: text(`${side}.name`), taxId: text(`${side}.taxId`), address: text(`${side}.address`) });
     const correction: Correction = {
-      number: text("number"), issuedOn: text("issuedOn"), soldOn: text("soldOn"), dueOn: text("dueOn") || null, seller: party("seller"), buyer: party("buyer"),
+      number: text("number"), issuedOn: text("issuedOn"), soldOn: text("soldOn") || null, dueOn: text("dueOn") || null, seller: party("seller"), buyer: party("buyer"),
       currency: currency.trim().toUpperCase(), outOfScope: reasons, net: groszeOf(text("net")), vat: groszeOf(text("vat")), gross: groszeOf(text("gross")),
       lines: outside ? [] : rows.map(({ key }) => ({
         name: text(`${key}.name`), quantity: numberOf(text(`${key}.quantity`)), unit: text(`${key}.unit`), unitPrice: groszeOf(text(`${key}.unitPrice`)),
@@ -69,8 +70,8 @@ export function CorrectForm({ invoice, onSaved, onCancel }: { invoice: Invoice; 
       <div className="fields">
         {field("number", say("Numer", "Number"), invoice.number, { required: true, missing: "number" })}
         {field("issuedOn", say("Wystawiona", "Issued"), invoice.issuedOn, { type: "date", required: true, missing: "issuedOn" })}
-        {field("soldOn", say("Sprzedaż", "Sold"), invoice.soldOn, { type: "date", required: true })}
-        {field("dueOn", say("Termin płatności", "Payment due"), invoice.dueOn ?? "", { type: "date" })}
+        {field("soldOn", say("Sprzedaż", "Sold"), invoice.soldOn ?? "", { type: "date", missing: "soldOn", note: ifGiven })}
+        {field("dueOn", say("Termin płatności", "Payment due"), invoice.dueOn ?? "", { type: "date", missing: "dueOn", note: ifGiven })}
       </div>
       {side("seller", say("Sprzedawca", "Seller"))}
       {side("buyer", say("Nabywca", "Buyer"))}

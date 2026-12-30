@@ -20,7 +20,7 @@ export function csvOf(rows: Row[]): string {
     say("Netto", "Net"), "VAT", say("Brutto", "Gross"), say("Waluta", "Currency"), say("Źródło", "Source"), say("Poza zakresem", "Out of scope"),
   ];
   const body = rows.map((one) => [
-    text(one.company), directionName(say)[one.direction], text(one.number), one.issuedOn, one.soldOn, one.dueOn ?? "", one.paidOn ?? "",
+    text(one.company), directionName(say)[one.direction], text(one.number), one.issuedOn, one.soldOn ?? "", one.dueOn ?? "", one.paidOn ?? "",
     text(one.seller.name), taxId(one.seller.taxId), text(one.buyer.name), taxId(one.buyer.taxId),
     money(one.net), money(one.vat), money(one.gross), one.currency, sourceName(say)[one.source], one.outOfScope.map((why) => outOfScopeName(say)[why]).join(", "),
   ]);

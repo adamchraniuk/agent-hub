@@ -173,6 +173,11 @@ function amountsOf(sheet: Sheet, one: InvoiceSummary): string {
   return (["gross", "net", "vat"] as const).map((part) => (isUnread(one, part) ? notRead(part) : `${names[part]} ${sheet.money(one[part], one.currency)}`)).join(", ");
 }
 
+function soldLine(sheet: Sheet, one: Invoice): string {
+  if (isUnread(one, "soldOn")) return notRead("soldOn");
+  return one.soldOn ? `${say("data sprzedaży", "date of sale")} ${sheet.day(one.soldOn)}` : say("daty sprzedaży nie podano, przyjęto datę wystawienia", "no date of sale is given, so the date of issue is taken");
+}
+
 const invoices: Answering = async (question, books) => {
   const { number, partner, direction, category, state } = question;
   const wanted = number && same(number);
@@ -191,7 +196,8 @@ const invoices: Answering = async (question, books) => {
       ...shown.map((one) => `- **${numberOf(one, (text) => sheet.name(text))}**, ${directionName(say)[one.direction]}, ${partnerOf(one, (text) => sheet.name(text))}, ${isUnread(one, "issuedOn") ? "" : `${say("z dnia", "of")} `}${dayOf(one, (iso) => sheet.day(iso))}: ${isUnread(one, "currency") ? notRead("currency") : amountsOf(sheet, one)}. ${[
         `${say("Stan", "State")}: ${stateName(say)[one.state]}`, `${say("źródło", "source")}: ${sourceName(say)[one.source]}`,
         one.direction === "cost" && (one.paidOn ? `${say("zapłacona", "paid on")} ${sheet.day(one.paidOn)}` : say("nie jest oznaczona jako zapłacona", "is not marked as paid")),
-        one.dueOn && `${say("termin", "due")} ${sheet.day(one.dueOn)}`,
+        isUnread(one, "dueOn") ? notRead("dueOn") : one.dueOn ? `${say("termin", "due")} ${sheet.day(one.dueOn)}` : say("terminu płatności nie podano", "no payment date is given"),
+        only && soldLine(sheet, only),
         waitsFor(one),
         one.outOfScope.length > 0 && `${say("poza zakresem", "out of scope")}: ${one.outOfScope.map((why) => outOfScopeName(say)[why]).join(", ")}`,
         one.attention.length > 0 && `${say("do wyjaśnienia", "to look into")}: ${one.attention.map((kind) => findingName(say)[kind]).join(", ")}`,

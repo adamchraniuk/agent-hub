@@ -16,7 +16,7 @@ const model = (async (request) => {
   if (prompt.includes("LIMIT")) throw new ProviderFailure("The limit is used up");
   const said = answerOf({ ...paper, number: /nr (\S+)/.exec(prompt)?.[1] ?? paper.number });
   if (prompt.includes("UNDATED")) return { value: schema.parse({ ...said, issuedOn: null }), usage: { input: 0, output: 0 } };
-  return { value: schema.parse(images?.length ? { ...said, number: null, gross: null, lines: [{ ...said.lines[0], quantity: null }] } : { ...said, vat: "480.00" }), usage: { input: 0, output: 0 } };
+  return { value: schema.parse(images?.length ? { ...said, number: null, gross: null, soldOn: null, dueOn: "unreadable", lines: [{ ...said.lines[0], quantity: null }] } : { ...said, vat: "480.00" }), usage: { input: 0, output: 0 } };
 }) as ModelCall;
 
 /** The API with a model that costs nothing, for the tests in a browser. */

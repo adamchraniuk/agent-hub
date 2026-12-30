@@ -3,6 +3,7 @@ import { type ModelCall, ProviderFailure } from "agent-models";
 import { z } from "zod";
 import type { Line, OutOfScope, Party, Unsure, VatRate } from "../../../shared/types.ts";
 import { Held, type Original, type ReadInvoice, refuse } from "../imports/source.ts";
+import { hundredths } from "../invoices/hundredths.ts";
 import { invoiceKey } from "../invoices/save.ts";
 import { vatOf } from "../invoices/vat.ts";
 import { pagesOf } from "./pages.ts";
@@ -16,6 +17,7 @@ Rules:
 - A value that is not in the document, or that you cannot read for certain, is null. Never guess and never fill in what is usual.
 - Amounts and quantities: digits with a dot before the decimals, no spaces, no currency, for example 1234.50. In Polish documents a comma separates decimals, and a space or a dot separates thousands.
 - Dates: YYYY-MM-DD. Polish documents write the day first.
+- soldOn and dueOn are the exception to null: null says that the document has no such date at all. When it has one of which you cannot read every part for certain, write "unreadable".
 - Tax numbers: the digits only, with the letters of the country when the document has them. Copy each digit, also the zeros at the start.
 - seller is who issued the invoice (Sprzedawca, Wystawca). buyer is who got it (Nabywca, Wystawiono dla). They may stand in any order.
 - In a text, " | " marks a gap between columns.
@@ -28,8 +30,8 @@ const form = z.object({
   kind: z.enum(["invoice", "correction", "advance", "simplified", "other"]).describe("correction: faktura korygująca. advance: faktura zaliczkowa or its settlement (rozliczeniowa). simplified: faktura uproszczona. other: not an invoice, for example a letter, an order, a proforma or a photo of something else"),
   number: text("Number of the invoice, as written"),
   issuedOn: text("Date of issue (data wystawienia)"),
-  soldOn: text("Date of sale or delivery (data sprzedaży, data dostawy)"),
-  dueOn: text("Payment due (termin płatności), only when given as a date"),
+  soldOn: text("Date of sale or delivery (data sprzedaży, data dostawy). null when the document has none, \"unreadable\" when it is there but cannot be read"),
+  dueOn: text("Payment due (termin płatności). null when the document has none or gives only a number of days, \"unreadable\" when a date is there but cannot be read"),
   paidOn: text("Date of payment, only when the document says that it was paid (zapłacono)"),
   currency: text("Three letters, for example PLN for zł"),
   seller: side("Who issued it"),
@@ -53,16 +55,20 @@ export type Form = z.infer<typeof form>;
 
 const short = (value: string | null) => value?.trim().replace(/\s+/g, " ").slice(0, 512) ?? "";
 
-/** Hundredths. The model was asked for 1234.50, and a comma means the same when nothing else could be meant. */
-function hundredths(value: string | null): number | null {
-  const [, sign, whole, part = ""] = /^(-?)(\d{1,11})(?:[.,](\d{1,8}))?$/.exec(value?.replace(/\s/g, "") ?? "") ?? [];
-  return whole === undefined ? null : Number(`${sign}${whole}${part.slice(0, 2).padEnd(2, "0")}.${part.slice(2) || "0"}`);
+const LARGEST = 1e13;
+/** The model was asked for 1234.50, and a comma means the same when nothing else could be meant. */
+function number(value: string | null): number | null {
+  const read = hundredths(value?.replace(/\s/g, "").replace(",", ".") ?? "");
+  return read === null || Math.abs(read) >= LARGEST ? null : read;
 }
 const money = (value: string | null) => {
-  const amount = hundredths(value);
+  const amount = number(value);
   return amount === null ? null : Math.round(amount);
 };
 const day = (value: string | null) => (value && z.iso.date().safeParse(value.trim()).success ? value.trim() : null);
+/** Of the European Union and its neighbours. After such a prefix some countries have letters inside the number too. */
+const COUNTRY = /^(?:AT|BE|BG|CH|CY|CZ|DE|DK|EE|EL|ES|FI|FR|GB|GR|HR|HU|IE|IT|LT|LU|LV|MT|NL|NO|PT|RO|SE|SI|SK|UA|XI)[\dA-Z]{2,14}$/;
+const isTaxId = (taxId: string) => !/\p{L}/u.test(taxId) || COUNTRY.test(taxId.toUpperCase().replace(/[^\p{L}\d]/gu, ""));
 const party = ({ name, taxId, address }: Form["seller"]): Party => ({ name: short(name), taxId: short(taxId).replace(/^PL(?=[\d\s-])|[\s-]/g, ""), address: short(address) });
 
 function lineOf({ name, quantity, unit, unitPrice, vatRate, ...amounts }: Form["lines"][number], lost: () => void): Line {
@@ -73,8 +79,8 @@ function lineOf({ name, quantity, unit, unitPrice, vatRate, ...amounts }: Form["
   const rate = known(vatRate, "23") as VatRate;
   const net = known(money(amounts.net), 0);
   const vat = money(amounts.vat) ?? vatOf(net, rate);
-  const count = hundredths(quantity);
-  return { name: known(short(name), ""), quantity: known(count === null ? null : count / 100, 0), unit: short(unit), unitPrice: known(hundredths(unitPrice), 0), vatRate: rate, net, vat, gross: net + vat };
+  const count = number(quantity);
+  return { name: known(short(name), ""), quantity: known(count === null ? null : count / 100, 0), unit: short(unit), unitPrice: known(number(unitPrice), 0), vatRate: rate, net, vat, gross: net + vat };
 }
 
 /** What code makes of an answer of the model. A value that is not there gets an empty one in its place and is named in `unsure`. */
@@ -97,14 +103,19 @@ export function invoiceFrom(said: Form, { key, today, pages }: { key: string; to
   const issuedOn = known(day(said.issuedOn), "issuedOn", today);
   const [seller, buyer] = [party(said.seller), party(said.buyer)];
   known(seller.name, "seller", "");
-  known(seller.taxId, "sellerTaxId", "");
+  known(isTaxId(seller.taxId) ? seller.taxId : null, "sellerTaxId", "");
   known(buyer.name, "buyer", "");
-  known(buyer.taxId, "buyerTaxId", "");
+  known(isTaxId(buyer.taxId) ? buyer.taxId : null, "buyerTaxId", "");
+  const dateOr = (value: string | null, name: Unsure) => {
+    const read = day(value);
+    if (!read && value?.trim()) unsure.add(name);
+    return read;
+  };
   const lines = outOfScope.length ? [] : said.lines.slice(0, 500).map((line) => lineOf(line, () => unsure.add("lines")));
   if (!outOfScope.length && !lines.length) unsure.add("lines");
   const invoice = {
     number: known(short(said.number), "number", ""),
-    issuedOn, soldOn: day(said.soldOn) ?? issuedOn, dueOn: day(said.dueOn), paidOn: day(said.paidOn),
+    issuedOn, soldOn: dateOr(said.soldOn, "soldOn"), dueOn: dateOr(said.dueOn, "dueOn"), paidOn: day(said.paidOn),
     seller, buyer, currency, outOfScope, lines,
     net: known(money(said.net), "net", 0), vat: known(money(said.vat), "vat", 0), gross: known(money(said.gross), "gross", 0),
   };

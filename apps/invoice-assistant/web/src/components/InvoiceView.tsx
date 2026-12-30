@@ -108,8 +108,8 @@ export function InvoiceView({ id, companies, version, point, quiet, from, onOpen
                   <div><dt>{say("Źródło", "Source")}</dt><dd data-testid="source">{place("duplicate", !!found("duplicate"), sourceName(say)[invoice.source])}</dd></div>
                   {invoice.original && !invoice.pages && <div><dt>{say("Oryginał", "Original")}</dt><dd><a href={`/api/invoices/${invoice.id}/original`} download={invoice.original}>{invoice.original}</a></dd></div>}
                   <div><dt>{say("Wystawiona", "Issued")}</dt><dd>{read("issuedOn", format.day(invoice.issuedOn))}</dd></div>
-                  <div><dt>{say("Sprzedaż", "Sold")}</dt><dd>{format.day(invoice.soldOn)}</dd></div>
-                  <div><dt>{say("Termin płatności", "Payment due")}</dt><dd>{place("unpaid", !!found("unpaid"), invoice.dueOn ? format.day(invoice.dueOn) : say("nie podano", "not given"))}</dd></div>
+                  <div><dt>{say("Sprzedaż", "Sold")}</dt><dd data-testid="sold">{read("soldOn", invoice.soldOn ? format.day(invoice.soldOn) : <>{read("issuedOn", format.day(invoice.issuedOn))}<small>{say("Daty sprzedaży nie podano, przyjęto datę wystawienia.", "No date of sale is given, so the date of issue is taken.")}</small></>)}</dd></div>
+                  <div><dt>{say("Termin płatności", "Payment due")}</dt><dd data-testid="due">{read("dueOn", place("unpaid", !!found("unpaid"), invoice.dueOn ? format.day(invoice.dueOn) : say("nie podano daty", "no date given")))}</dd></div>
                   {invoice.direction === "cost" && (
                     <div>
                       <dt>{say("Zapłacona", "Paid")}</dt>

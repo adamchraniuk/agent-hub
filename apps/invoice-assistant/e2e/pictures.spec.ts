@@ -88,7 +88,11 @@ test.describe(() => {
     await expect(screen.getByRole("region", { name: "Raport miesiąca" }).getByText(waits)).toBeVisible();
     await shoot(page, "frame-380-waiting-report");
     await screen.getByRole("button", { name: "bez numeru" }).click();
-    await expect(view.getByText(/Do uzupełnienia lub sprawdzenia: .*numer.*brutto/)).toBeVisible();
+    await expect(view.getByText(/Do uzupełnienia lub sprawdzenia: .*numer.*termin płatności.*brutto/)).toBeVisible();
+    await expect(view.getByTestId("due")).toHaveText("nie odczytano");
+    await expect(view.getByTestId("sold")).toContainText("Daty sprzedaży nie podano, przyjęto datę wystawienia.");
+    await view.getByTestId("due").scrollIntoViewIfNeeded();
+    await shoot(page, "frame-380-dates");
     await expect(view.getByRole("button", { name: "Zatwierdź" })).toBeDisabled();
     await pageIsShown(view);
     await shoot(page, "frame-380-read");
@@ -100,6 +104,8 @@ test.describe(() => {
     expect(field!.y).toBeGreaterThanOrEqual(original!.y + original!.height);
     await shoot(page, "frame-380-correct");
     await form.getByLabel("Numer nie odczytano").fill("SK/12/2026/8");
+    await expect(form.getByLabel("Sprzedaż")).toHaveValue("");
+    await form.getByLabel("Termin płatności nie odczytano").fill("2026-12-24");
     await form.getByRole("group", { name: "Razem" }).getByLabel("Brutto").fill("2 460,00");
     await form.getByRole("group", { name: "Pozycja 1" }).getByLabel("Ilość").fill("40");
     await shoot(page, "frame-380-lines");

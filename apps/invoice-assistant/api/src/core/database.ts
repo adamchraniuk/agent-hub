@@ -130,6 +130,9 @@ const MIGRATIONS = [
   CREATE INDEX invoices_of_source ON invoices (owner, company_id, source, source_key);
   CREATE UNIQUE INDEX invoices_once ON invoices (owner, company_id, source, source_key) WHERE state <> 'rejected';
   `,
+  `
+  ALTER TABLE invoices ALTER COLUMN sold_on DROP NOT NULL;
+  `,
 ];
 
 export const openInvoicesDatabase = (url?: string): Database => openDatabase({ schema: "invoices", migrations: MIGRATIONS, url });

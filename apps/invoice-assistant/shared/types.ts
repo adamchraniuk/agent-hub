@@ -9,7 +9,7 @@ export const OUT_OF_SCOPE = ["currency", "correction", "advance", "simplified", 
 export type OutOfScope = (typeof OUT_OF_SCOPE)[number];
 
 /** Values that the model did not find. A person has to look at each of them. */
-export const UNSURE = ["number", "issuedOn", "seller", "sellerTaxId", "buyer", "buyerTaxId", "currency", "lines", "net", "vat", "gross"] as const;
+export const UNSURE = ["number", "issuedOn", "soldOn", "dueOn", "seller", "sellerTaxId", "buyer", "buyerTaxId", "currency", "lines", "net", "vat", "gross"] as const;
 export type Unsure = (typeof UNSURE)[number];
 
 export type Direction = "sales" | "cost";
@@ -54,6 +54,7 @@ export interface InvoiceSummary extends Sums {
   source: Source;
   /** YYYY-MM-DD */
   issuedOn: string;
+  /** Null when the document gives none, or when it is in `unsure`. */
   dueOn: string | null;
   /** Known only when the document or a person said so. */
   paidOn: string | null;
@@ -102,7 +103,8 @@ export interface Line extends Sums {
 }
 
 export interface Invoice extends InvoiceSummary {
-  soldOn: string;
+  /** Null when the document gives none, or when it is in `unsure`. When none is given, the date of issue stands in for it. */
+  soldOn: string | null;
   seller: Party;
   buyer: Party;
   /** None when it is out of scope: then only the original has them. */
@@ -119,7 +121,7 @@ export interface Invoice extends InvoiceSummary {
 export interface Correction extends Sums {
   number: string;
   issuedOn: string;
-  soldOn: string;
+  soldOn: string | null;
   dueOn: string | null;
   seller: Party;
   buyer: Party;
