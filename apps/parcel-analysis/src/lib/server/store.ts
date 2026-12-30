@@ -6,10 +6,12 @@ import { say } from "language";
 import type { Project } from "../project";
 import { type SpeciesDesk, speciesDesk } from "./manageSpecies";
 import { PERENNIAL_LOOKS } from "./perennialLooks";
+import { knowingPieces, type PieceStore, pieceStore } from "./pieces";
 import { POLISHED_SPECIES } from "./polishedSpecies";
 import { knowing, type SpeciesStore, speciesStore } from "./species";
 import { FIRST_CARE } from "./starterCare";
 import { FIRST_LOOKS } from "./starterLooks";
+import { FIRST_PIECES } from "./starterPieces";
 import { SHRUB_LOOKS } from "./starterShrubLooks";
 import { STARTER_SPECIES } from "./starterSpecies";
 import { TREE_LOOKS } from "./starterTreeLooks";
@@ -21,6 +23,8 @@ const mostProjects = () => Number(/^[1-9]\d{0,5}$/.exec(process.env.MAX_PROJECTS
 export interface ProjectStore {
   /** The same for everybody. */
   species: SpeciesStore;
+  /** The same for everybody. */
+  pieces: PieceStore;
   /** For admins. */
   desk: SpeciesDesk;
   get(owner: string, parcelId: string): Promise<Project | null>;
@@ -43,6 +47,7 @@ export const MIGRATIONS = [
   TREE_LOOKS,
   PERENNIAL_LOOKS,
   POLISHED_SPECIES,
+  FIRST_PIECES,
 ];
 export const openParcelDatabase = (url?: string) => openDatabase({ schema: "parcel", migrations: MIGRATIONS, url });
 
@@ -67,6 +72,7 @@ export function projectStore(db: Database): ProjectStore {
 
   return {
     species: speciesStore(db),
+    pieces: pieceStore(db),
     desk: speciesDesk(db),
     get: (owner, parcelId) => find(db, owner, parcelId),
     change: (owner, parcelId, next, untouched) => db.together(async (inside) => {
@@ -95,5 +101,8 @@ export function projectStore(db: Database): ProjectStore {
 const holder = globalThis as { parcelStore?: ProjectStore };
 export const store = () => (holder.parcelStore ??= projectStore(openParcelDatabase()));
 
-/** Reads the Species anew, so a change made by another program counts from the next request on. */
-export const withSpecies = async <T>(work: () => Promise<T>): Promise<T> => knowing(await store().species.all(), work);
+/** Reads the Species and the Pieces anew, so a change made by another program counts from the next request on. */
+export const withCatalogue = async <T>(work: () => Promise<T>): Promise<T> => {
+  const [species, pieces] = await Promise.all([store().species.all(), store().pieces.all()]);
+  return knowing(species, () => knowingPieces(pieces, work));
+};

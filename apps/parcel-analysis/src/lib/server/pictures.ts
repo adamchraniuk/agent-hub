@@ -10,7 +10,7 @@ import { download, fileTitle, findPictures, type Picture, pictureTitled } from "
 import { writeWhole } from "./files";
 import { owner } from "./owner";
 import { commandModel, isFakeModel } from "./service";
-import { withSpecies } from "./store";
+import { withCatalogue } from "./store";
 
 const FOLDER = join(process.cwd(), ".local", "cache", "plants");
 const RETRY_MS = 600_000;
@@ -39,7 +39,7 @@ const chosenFile = (path: string) => (/^chosen-[0-9a-f]{24}\.jpg$/.test(path) ? 
 const chosenFor = (name: string): Photo | null => (/\s['‘„"]/u.test(name) ? null : speciesOf(name)?.photo ?? null);
 
 export async function photoFile(name: string): Promise<Uint8Array | null> {
-  const chosen = await withSpecies(async () => chosenFor(name));
+  const chosen = await withCatalogue(async () => chosenFor(name));
   const path = chosen ? chosenFile(chosen.path) : file(name, "jpg");
   return path && existsSync(path) ? new Uint8Array(await readFile(path)) : null;
 }
@@ -61,14 +61,14 @@ export async function keepPhoto(page: string): Promise<Photo> {
 
 async function find(all: string[]): Promise<void> {
   const names: string[] = [];
-  const chosen = await withSpecies(async () => all.map(chosenFor));
+  const chosen = await withCatalogue(async () => all.map(chosenFor));
   for (const [i, name] of all.entries()) {
     if (!chosen[i]) names.push(name);
     else if (await keepPhoto(chosen[i].page).catch(() => null)) search().running.delete(name);
   }
   if (!names.length) return;
   // Without the Latin names a variety is not found, so those pictures would be kept as worse than they can be.
-  const latin = await withSpecies(() => latinNames(commandModel("plants"), names)).catch(() => null);
+  const latin = await withCatalogue(() => latinNames(commandModel("plants"), names)).catch(() => null);
   await findPictures(latin ? names : names.filter((n) => !/['‘„"]/u.test(n)), latin ?? new Map<string, LatinName>(), async (name, picture) => {
     if (!picture) return;
     const image = await download(picture.url).catch(() => null);
@@ -84,7 +84,7 @@ async function find(all: string[]): Promise<void> {
 export async function plantPictures(names: string[]): Promise<PlantPictures> {
   const { running, without } = search();
   const found: PlantPictures["found"] = {};
-  const chosen = new Map(await withSpecies(async () => names.flatMap((name): [string, Photo][] => { const photo = chosenFor(name); return photo ? [[name, photo]] : []; })));
+  const chosen = new Map(await withCatalogue(async () => names.flatMap((name): [string, Photo][] => { const photo = chosenFor(name); return photo ? [[name, photo]] : []; })));
   for (const [name, { path, author, license, page }] of chosen) if (existsSync(chosenFile(path) ?? "")) found[name] = { author, license, page, ofVariety: true, version: path };
   for (const name of names) if (!chosen.has(name) && existsSync(file(name, "json"))) found[name] = JSON.parse(await readFile(file(name, "json"), "utf8")) as PlantPhoto;
   for (const [name, at] of without) if (Date.now() - at >= RETRY_MS || without.size > REMEMBERED) without.delete(name);

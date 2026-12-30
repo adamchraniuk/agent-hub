@@ -9,6 +9,8 @@ import type { LayoutElement, Zoning } from "../src/lib/types";
 import { showSpecies } from "../src/lib/garden/catalogue";
 import { demoCard } from "../src/testing/demo";
 import { emptyStore } from "../src/testing/store";
+import { showPieces } from "@/lib/garden/pieces/known";
+import { STARTER_PIECES } from "@/lib/garden/pieces/sets/rows";
 
 type Spec = Omit<LayoutElement, "x" | "y" | "rotation" | "width" | "depth"> & { u: [number, number]; v: [number, number] };
 
@@ -86,7 +88,7 @@ for (const { id, skill } of DEMO_PARCELS) {
   await Bun.write(`fixtures/layouts/${fixtureName(id)}.json`, `${JSON.stringify(LAYOUTS[id], null, 1)}\n`);
 }
 
-showSpecies(await (await emptyStore()).species.all());
+showSpecies(await (await emptyStore()).species.all()); showPieces(STARTER_PIECES);
 const gardenRules = skills.find((s) => s.id === "garden")!.rules;
 for (const file of await readdir("fixtures/gardens")) {
   const { id } = DEMO_PARCELS.find((p) => `${fixtureName(p.id)}.json` === file)!;

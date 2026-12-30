@@ -2,7 +2,6 @@
 
 import { useSay } from "language/react";
 import { type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
-import type { Species } from "@/lib/garden/catalogue";
 import { bounds, closestOnSegment, dist, type Point } from "@/lib/geo/polygon";
 import { shapeOf } from "@/lib/rules/check";
 import type { LayoutElement } from "@/lib/types";
@@ -40,9 +39,9 @@ interface Props extends SceneProps {
   editable: boolean;
   covered: number;
   picking: boolean;
-  armed: Species | null;
+  armed: { id: string; spread: number } | null;
   onZoom: (zoom: number) => void;
-  onPlant: (species: string, at: Point) => void;
+  onPlant: (id: string, at: Point) => void;
   /** `done` is false while the pointer still holds the element. */
   onSelect: (id: string | null, done: boolean, moved?: boolean) => void;
   onMove: (id: string, change: Partial<LayoutElement>, gesture?: string) => void;

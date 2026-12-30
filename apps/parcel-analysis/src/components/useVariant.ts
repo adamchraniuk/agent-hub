@@ -1,5 +1,7 @@
 import { useRef, useState } from "react";
 import { undoEdit } from "@/lib/edits";
+import type { Piece } from "@/lib/garden/pieces/piece";
+import { placePiece, withPiece } from "@/lib/garden/pieces/placing";
 import { changeCount, plantAt } from "@/lib/garden/planting";
 import type { Species } from "@/lib/garden/catalogue";
 import type { Point } from "@/lib/geo/polygon";
@@ -55,6 +57,12 @@ export function useVariant({ card, project, active, setActive, locked, save }: P
       if (!("problem" in next)) edit(() => next.elements);
       return next;
     },
+    place: (piece: Piece, at: Point) => {
+      const next = placePiece(card!, variant!.layout.elements, piece, at);
+      if (!("problem" in next)) edit(() => next.elements);
+      return next;
+    },
+    replace: (id: string, piece: Piece) => edit((all) => all.map((e) => (e.id === id ? withPiece(e, piece) : e))),
     count: (id: string, plant: number, by: number) => {
       const next = changeCount(variant!.layout.elements, id, plant, by);
       if (next) edit(() => next);

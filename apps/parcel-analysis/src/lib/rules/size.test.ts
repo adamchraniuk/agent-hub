@@ -10,9 +10,11 @@ import { projectPatch } from "../project";
 import { loadSkills } from "../skills";
 import type { Layout, LayoutElement } from "../types";
 import { checkLayout } from "./check";
+import { showPieces } from "@/lib/garden/pieces/known";
+import { STARTER_PIECES } from "@/lib/garden/pieces/sets/rows";
 
-beforeAll(async () => showSpecies(await (await emptyStore()).species.all()));
-afterAll(() => showSpecies(null));
+beforeAll(async () => { showSpecies(await (await emptyStore()).species.all()); showPieces(STARTER_PIECES); });
+afterAll(() => { showSpecies(null); showPieces(null); });
 
 const fixture = (path: string) => JSON.parse(readFileSync(join(process.cwd(), "fixtures", path), "utf8"));
 const RECT = "326201_1.2010.9-36.json";

@@ -2,6 +2,7 @@ import { useSay } from "language/react";
 import { designText } from "@/lib/garden/designText";
 import { dimensionText } from "@/lib/garden/dimensions";
 import { approximatePlants, isApproximate } from "@/lib/garden/looks/approximatePlants";
+import { pieceTitle } from "@/lib/garden/pieces/names";
 import { plantList } from "@/lib/garden/plants";
 import type { Variant } from "@/lib/project";
 import { num } from "../api";
@@ -23,7 +24,7 @@ export function PartsPanel({ garden, variant, selected, onSelect }: Props) {
   return (
     <div data-testid="garden-list">
       <ol className="parts">{variant.layout.elements.map((e) => (
-        <li key={e.id}><button type="button" aria-current={e.id === selected || undefined} onClick={() => onSelect(e.id)}><span>{e.label}{e.existing ? say(" (istnieje)", " (exists)") : ""}</span><small>{dimensionText(e)}{e.existing && approximatePlants([e]).length > 0 && say(", wygląd przybliżony", ", approximate look")}</small></button></li>
+        <li key={e.id}><button type="button" aria-current={e.id === selected || undefined} onClick={() => onSelect(e.id)}><span>{pieceTitle(e)}{e.existing ? say(" (istnieje)", " (exists)") : ""}</span><small>{dimensionText(e)}{e.existing && approximatePlants([e]).length > 0 && say(", wygląd przybliżony", ", approximate look")}</small></button></li>
       ))}</ol>
       {plants.length > 0 && (
         <>

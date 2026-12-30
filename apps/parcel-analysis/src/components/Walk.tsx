@@ -168,7 +168,7 @@ export function Walk({ card, elements, variant, moment, pictures, photo, onMomen
               <>
                 {working ? <button type="button" onClick={() => working.abort()}>{say("Zatrzymaj", "Stop")}</button> : <button type="button" className="main" disabled={!ready} onClick={() => void make()}>{say("Zrób obraz z tego widoku", "Make a picture of this view")}</button>}
                 {working && <p role="status">{say("Tworzę obraz, zwykle do minuty…", "Making the picture, usually within a minute…")}</p>}
-                <p><small>{say("Do modelu trafia ten widok, lista roślin i, jeśli model przyjmuje kilka obrazów, plansza z ich zdjęciami. Bez adresu i zdjęcia działki. Każdy obraz kosztuje.", "This view, the list of plants and, if the model takes several pictures, the board with their photos go to the model. Not the address or the photo of the plot. Every picture costs money.")}</small></p>
+                <p><small>{say("Do modelu trafia ten widok, lista roślin i wyposażenia oraz, jeśli model przyjmuje kilka obrazów, plansza z ich zdjęciami. Bez adresu i zdjęcia działki. Każdy obraz kosztuje.", "This view, the lists of plants and furnishings and, if the model takes several pictures, the board with their photos go to the model. Not the address or the photo of the plot. Every picture costs money.")}</small></p>
               </>
             )}
             {pictures.ready && !pictures.allowed && <p className="note">{say("Obrazy mogą robić zalogowane osoby.", "People who are logged in can make pictures.")}</p>}

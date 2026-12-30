@@ -11,7 +11,7 @@ import type { Project } from "../project";
 import { poisonOf } from "../garden/catalogue";
 import { designText } from "../garden/designText";
 import type { Layout, LayoutElement, Plant } from "../types";
-import { openParcelDatabase, projectStore, withSpecies } from "./store";
+import { openParcelDatabase, projectStore, withCatalogue } from "./store";
 
 const holder = globalThis as { parcelStore?: unknown };
 const before = process.env.MODEL;
@@ -46,7 +46,7 @@ const post = async (route: (r: Request) => Promise<Response>, body: object, lang
 const save = (patch: object) => post(change, { id: PLOT, patch });
 
 type Asked = { species: string; variety?: string; count: number; spread?: number; height?: number };
-const thing = (over: object) => ({ shape: "rectangle", x: null, y: null, width: null, depth: null, rotation: 0, points: null, curved: null, existing: null, height: null, spaces: null, item: null, plants: null, ...over });
+const thing = (over: object) => ({ shape: "rectangle", x: null, y: null, width: null, depth: null, rotation: 0, points: null, curved: null, existing: null, height: null, spaces: null, item: null, piece: null, plants: null, ...over });
 const planted = (plants: Asked[]) => plants.map((p) => ({ variety: null, spread: null, height: null, ...p }));
 const bed = (plants: Asked[], over: object = {}) => thing({ id: "bed", kind: "bed", label: "Rabata", x: 31, y: 17, width: 5, depth: 4, plants: planted(plants), ...over });
 const tree = (plant: Asked, over: object = {}) => thing({ id: "tree", kind: "tree", label: "Drzewo", shape: "ellipse", x: 34.58, y: 29.14, width: 1, depth: 1, plants: planted([plant]), ...over });
@@ -69,7 +69,7 @@ function answers(...all: object[]) {
 }
 const design = async (language?: string) => { await save({ skillId: "garden" }); return (await post(layouts, { id: PLOT }, language)).variants[0]!; };
 const revised = async (request: string) => (await post(revise, { id: PLOT, variant: 0, request })).variants[0]!;
-const told = (layout: Layout) => withSpecies(async () => designText(layout));
+const told = (layout: Layout) => withCatalogue(async () => designText(layout));
 const plants = (elements: LayoutElement[], id = "bed") => elements.find((e) => e.id === id)?.plants;
 /** Saves a garden as an older version of the app did. */
 const saved = (own: Plant[], over: Partial<LayoutElement> = {}, more: LayoutElement[] = []) => save({
@@ -383,7 +383,7 @@ describe("what a review found", () => {
     const text = await told((await revised("Mam kota i małe dziecko")).layout);
     expect(text).toContain("Nie wiadomo, czy trujące dla zwierząt są: Christmas rose.");
     expect(text).toContain("Nie wiadomo, czy trujące dla dzieci są: Christmas rose.");
-    await withSpecies(async () => {
+    await withCatalogue(async () => {
       expect(["Lenten rose", "Róża okrywowa 'The Fairy'", "Róże okrywowe", "Cis japoński"].map((name) => poisonOf({ name }, "pets"))).toEqual(["unknown", "no", "no", "yes"]);
     });
   });

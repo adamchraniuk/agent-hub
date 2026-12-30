@@ -16,7 +16,7 @@ import type { Project, ProjectPatch } from "../project";
 import { asTask } from "../server/gate";
 import { shownError } from "../server/respond";
 import { command, generateLayouts, LayoutRefused, loadCard, locate, loadProject, patchProject, readZoning, reviseLayout, suggest } from "../server/service";
-import { withSpecies } from "../server/store";
+import { withCatalogue } from "../server/store";
 import { loadSkills } from "../skills";
 import { replyLanguage } from "../textLanguage";
 import type { Layout, ZoningKey } from "../types";
@@ -249,7 +249,7 @@ export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<
         const missed = () => (sameLanguage ? notice : lost.map((v) => say(`Nie powstał wariant „${shownName(v.name)}”.`, `The variant “${shownName(v.name)}” was not made.`)).join(" "));
         // Only in a garden, where the reasons say which plants were not on the list and what to check.
         const about = garden ? project.variants.map((v) => ({ name: shownName(v.layout.name), layout: v.layout })).filter((v) => replyLanguage(v.layout.rationale) === language) : [];
-        const why = await withSpecies(async () => reasons(about));
+        const why = await withCatalogue(async () => reasons(about));
         return reply(() => `${intro()}${say(`Gotowe warianty: ${names()}. Obejrzysz je w oknie działki.`, `Variants ready: ${names()}. You can see them in the plot window.`)}${accepted()}${notice ? ` ${missed()}` : ""}${why && `\n\n${why}`}`);
       }
 
@@ -260,7 +260,7 @@ export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<
       project = revised;
       show();
       const { layout } = project.variants[index]!;
-      const design = await withSpecies(async () => designText(layout));
+      const design = await withCatalogue(async () => designText(layout));
       reply(() => `${isDeepStrictEqual(layout.elements, old.elements) ? say(`Rysunek wariantu „${shownName(layout.name)}” zostaje bez zmian.`, `The drawing of the variant “${shownName(layout.name)}” stays as it was.`) : say(`Zmieniłem wariant „${shownName(layout.name)}”.`, `I have changed the variant “${shownName(layout.name)}”.`)} ${[takenBack(editsSince(base, old.elements), layout.elements), design].filter(Boolean).join(" ")}`);
     }, (waits) => writer.write({ type: "data-status", data: { text: waits ? say("Czekam na wolny model.", "Waiting for a free model.") : doing }, transient: true })).finally(() => noteChange().catch((error: unknown) => console.error("The change of the plot was not noted:", error)))),
   });

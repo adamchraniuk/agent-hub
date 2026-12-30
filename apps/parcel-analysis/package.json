@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "e2e": "playwright test",
     "fixtures": "bun --no-env-file scripts/fixtures.ts",
+    "pieces:sheet": "bun --no-env-file scripts/piece-sheet.ts",
     "eval": "bun --env-file=.env evals/run.ts",
     "eval:commands": "bun --no-env-file evals/commands.ts",
     "eval:places": "bun --no-env-file evals/places.ts"

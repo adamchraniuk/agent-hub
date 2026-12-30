@@ -4,6 +4,7 @@ import { withUser } from "@/lib/card";
 import { showSpecies } from "@/lib/garden/catalogue";
 import type { Project, ProjectPatch } from "@/lib/project";
 import type { ParcelCard } from "@/lib/types";
+import { showPieces } from "@/lib/garden/pieces/known";
 import { api, type AppState, Refused } from "./api";
 import type { MapStart } from "./MapPicker";
 
@@ -137,6 +138,7 @@ export function useProject(events: Events) {
   useEffect(() => {
     api.state().then((s) => {
       showSpecies(s.species);
+      showPieces(s.pieces);
       setApp(s);
       const query = new URLSearchParams(location.search);
       framed.current = query.get("embed") === "1";
