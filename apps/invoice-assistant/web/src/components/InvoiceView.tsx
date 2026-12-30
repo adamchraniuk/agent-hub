@@ -63,9 +63,9 @@ export function InvoiceView({ id, companies, version, point, quiet, from, onOpen
     const wrong = found("sums")?.parts.find((one) => one.part === part && !one.line);
     return <td>{unread(part) ? read(part, "") : place("sums", !!wrong, <>{format.money(invoice![part], invoice!.currency)}{wrong && <small>{say("wychodzi", "should be")} {format.money(wrong.counted)}</small>}</>)}</td>;
   };
-  const lineVat = (vat: number, at: number) => {
-    const wrong = found("sums")?.parts.find(({ line }) => line?.at === at + 1);
-    return place("sums", !!wrong, <>{format.money(vat)}{wrong && <small>{say("wychodzi", "should be")} {format.money(wrong.counted)}</small>}</>);
+  const ofLine = (part: "net" | "vat", amount: number, at: number) => {
+    const wrong = found("sums")?.parts.find((one) => one.part === part && one.line?.at === at + 1);
+    return place("sums", !!wrong, <>{format.money(amount)}{wrong && <small>{say("wychodzi", "should be")} {format.money(wrong.counted)}</small>}</>);
   };
   const pay = (paid: boolean) => paying.run(async () => { await send(`invoices/${id}/paid`, { paid }); onChanged(); });
   const finish = () => { setCorrecting(false); heading.current?.focus(); };
@@ -135,8 +135,8 @@ export function InvoiceView({ id, companies, version, point, quiet, from, onOpen
                     {invoice.lines.map((line, at) => (
                       <tr key={at}>
                         <td><span lang="pl">{line.name}</span><small>{line.quantity ? format.amount(line.quantity) : read("lines", 0)} <span lang="pl">{line.unit}</span> × {format.price(line.unitPrice)}</small></td>
-                        <td>{format.money(line.net)}</td>
-                        <td>{lineVat(line.vat, at)}<small>{rateName(say, line.vatRate)}</small></td>
+                        <td>{ofLine("net", line.net, at)}</td>
+                        <td>{ofLine("vat", line.vat, at)}<small>{rateName(say, line.vatRate)}</small></td>
                         <td>{format.money(line.gross)}</td>
                       </tr>
                     ))}
