@@ -52,12 +52,19 @@ export function extent(ring: Ring): [number, number] {
     const size = [Math.max(...along) - Math.min(...along), Math.max(...across) - Math.min(...across)].toSorted((p, q) => q - p) as [number, number];
     if (size[0] * size[1] < best[0] * best[1]) best = size;
   }
-  return best;
+  return Number.isFinite(best[0]) ? best : [0, 0];
 }
 
-export function heightOf(e: LayoutElement): number | null {
-  if (e.kind === "carport" || e.kind === "gazebo" || e.kind === "shed") return roofHeight(e);
-  return e.height ?? (e.plants?.length ? Math.max(...e.plants.map((p) => p.height)) : null);
+/** A roof without a given height is drawn at the usual one, and the text says so. */
+export function heightText(e: LayoutElement): string | null {
+  if (e.kind === "bed" || e.kind === "hedge") {
+    const plants = e.plants?.length ? Math.max(...e.plants.map((p) => p.height)) : null;
+    return plants === null ? null : say(`rośliny do ${n(plants, 1)} m`, `plants up to ${n(plants, 1)} m`);
+  }
+  const roof = e.kind === "carport" || e.kind === "gazebo" || e.kind === "shed";
+  if (roof && e.height === undefined) return say(`wys. ${n(roofHeight(e), 1)} m (przyjęta)`, `height ${n(roofHeight(e), 1)} m (assumed)`);
+  const height = e.height ?? e.plants?.[0]?.height;
+  return height === undefined ? null : say(`wys. ${n(height, 1)} m`, `height ${n(height, 1)} m`);
 }
 
 /** Everything needed to mark an element out on the ground. */
@@ -71,26 +78,32 @@ export function dimensionText(e: LayoutElement): string {
     else parts.push(say(`w obrysie ${n(length)} × ${n(width)} m`, `within ${n(length)} × ${n(width)} m`));
     if (sides && !rectangular) parts.push(say(`boki ${sides.map(([a, b]) => n(dist(a, b))).join(" / ")} m`, `sides ${sides.map(([a, b]) => n(dist(a, b))).join(" / ")} m`));
   }
-  const height = heightOf(e);
-  if (height !== null) parts.push(say(`wys. ${n(height, 1)} m`, `height ${n(height, 1)} m`));
+  const height = heightText(e);
+  if (height !== null) parts.push(height);
   return parts.join(", ");
 }
 
-/** Real sizes of things as sold or built, in metres: the least short side, the least long side, the greatest long side. */
-const REAL: Partial<Record<string, [number, number, number]>> = {
-  dining: [1.2, 1.2, 7], lounge: [1.2, 1.5, 7], lounger: [0.5, 1.6, 4], bench: [0.3, 0.9, 4], hammock: [0.7, 2, 5], grill: [0.35, 0.4, 4], firepit: [0.4, 0.4, 6],
-  trampoline: [1, 1, 6], sandbox: [0.8, 0.8, 5], swing: [0.8, 1.2, 7], planter: [0.2, 0.2, 5], compost: [0.5, 0.5, 4], "rain-barrel": [0.35, 0.35, 2],
-  carport: [2.5, 5, 14], parking: [2.3, 5, 30], gazebo: [1.8, 1.8, 10], shed: [0.8, 1, 8], path: [0.4, 0.4, 200],
+/** Real sizes of things as sold or built, in metres. */
+const REAL: Partial<Record<string, { least: [short: number, long: number]; most: [short: number, long: number]; height?: [number, number] }>> = {
+  dining: { least: [0.6, 1], most: [5, 7] }, lounge: { least: [0.7, 0.7], most: [5, 7] }, lounger: { least: [0.5, 1.6], most: [2.5, 4] }, bench: { least: [0.3, 0.9], most: [1.5, 4] },
+  hammock: { least: [0.7, 1], most: [2.5, 5] }, grill: { least: [0.35, 0.4], most: [2, 4] }, firepit: { least: [0.4, 0.4], most: [5, 5] }, trampoline: { least: [1, 1], most: [5, 6] },
+  sandbox: { least: [0.8, 0.8], most: [4, 5] }, swing: { least: [0.8, 1.2], most: [5, 7] }, planter: { least: [0.2, 0.2], most: [2, 5] }, compost: { least: [0.5, 0.5], most: [2, 4] },
+  "rain-barrel": { least: [0.35, 0.35], most: [1.5, 2] }, other: { least: [0.1, 0.1], most: [10, 15] },
+  carport: { least: [2.5, 5], most: [8, 14], height: [2, 5] }, parking: { least: [2.3, 5], most: [12, 30] }, gazebo: { least: [1.8, 1.8], most: [8, 10], height: [2, 5] },
+  shed: { least: [0.6, 0.8], most: [6, 8], height: [1, 5] }, terrace: { least: [0.8, 0.8], most: [30, 60] }, path: { least: [0.4, 0.4], most: [200, 200] },
 };
 
 export function unrealSize(e: LayoutElement): string | null {
-  const limits = REAL[e.kind === "furniture" ? e.item ?? "other" : e.kind];
-  if (!limits || e.existing) return null;
+  const real = REAL[e.kind === "furniture" ? e.item ?? "other" : e.kind];
+  if (!real || e.existing) return null;
   const [long, short] = e.outline ? extent(shapeOf(e)) : [Math.max(e.width, e.depth), Math.min(e.width, e.depth)];
-  const [leastShort, leastLong, greatest] = limits;
+  const size = ([s, l]: [number, number]) => `${n(l)} × ${n(s)} m`;
   const slack = 0.01;
-  if (short >= leastShort - slack && long >= leastLong - slack && long <= greatest + slack) return null;
-  return say(`${e.label}: ${n(long)} × ${n(short)} m, a powinno być co najmniej ${n(leastLong)} × ${n(leastShort)} m i najwyżej ${n(greatest)} m długości`, `${e.label}: ${n(long)} × ${n(short)} m, but it should be at least ${n(leastLong)} × ${n(leastShort)} m and at most ${n(greatest)} m long`);
+  if (short < real.least[0] - slack || long < real.least[1] - slack) return say(`${e.label}: ${size([short, long])}, a najmniejszy prawdziwy rozmiar to ${size(real.least)}`, `${e.label}: ${size([short, long])}, but the smallest real size is ${size(real.least)}`);
+  if (short > real.most[0] + slack || long > real.most[1] + slack) return say(`${e.label}: ${size([short, long])}, a największy prawdziwy rozmiar to ${size(real.most)}`, `${e.label}: ${size([short, long])}, but the largest real size is ${size(real.most)}`);
+  if (real.height && e.height !== undefined && (e.height < real.height[0] || e.height > real.height[1]))
+    return say(`${e.label}: wysokość ${n(e.height)} m, a powinna mieć od ${n(real.height[0], 1)} do ${n(real.height[1], 1)} m`, `${e.label}: height ${n(e.height)} m, but it should be from ${n(real.height[0], 1)} to ${n(real.height[1], 1)} m`);
+  return null;
 }
 
 export interface Side { id: string; segment: Segment; ring: Ring }

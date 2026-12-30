@@ -85,9 +85,10 @@ export function toDxf({ card, project, skill, variant }: { card: ParcelCard; pro
     poly(shapeOf(e), LAYER_OF[e.kind], true);
     label([e.x, e.y], 0.5, e.outline || e.round ? `${e.label} ${sizeText(e)}` : `${e.label} ${e.width.toFixed(2)} x ${e.depth.toFixed(2)}`, "LABELS", ((((e.rotation + 90) % 180) + 180) % 180) - 90);
   }
-  for (const { segment: [a, b] } of allSides(card, variant.layout.elements)) {
+  for (const { segment: [a, b], ring: shape } of skill.rules.use === "garden" ? allSides(card, variant.layout.elements) : []) {
     if (dist(a, b) < 0.3) continue;
-    label([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], 0.2, dist(a, b).toFixed(2), "DIMENSIONS", besideSide([a, b], [], 0).angle);
+    const { at: beside, angle } = besideSide([a, b], shape, 0.2);
+    label(beside, 0.2, dist(a, b).toFixed(2), "DIMENSIONS", angle);
   }
   for (const p of variant.layout.elements.flatMap(plantsOf)) {
     put(0, "CIRCLE", 8, "PLANTS");

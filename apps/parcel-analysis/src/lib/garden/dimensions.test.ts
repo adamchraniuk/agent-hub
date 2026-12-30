@@ -7,7 +7,7 @@ import type { Project, Variant } from "../project";
 import { parseSkill } from "../skills";
 import type { LayoutElement } from "../types";
 import { brief, layoutOf, squareCard, zoning } from "@/testing/cards";
-import { allSides, besideSide, dimensionText, extent, heightOf, placeSides, sidesOf, unrealSize } from "./dimensions";
+import { allSides, besideSide, dimensionText, extent, placeSides, sidesOf, unrealSize } from "./dimensions";
 
 const el = (over: Partial<LayoutElement>): LayoutElement => ({ id: "e", kind: "bed", label: "Element", x: 10, y: 30, width: 4, depth: 2, rotation: 0, ...over });
 const lengths = (e: LayoutElement) => sidesOf(e)?.map((s) => Number(dist(...s).toFixed(2)));
@@ -45,21 +45,29 @@ describe("dimensions", () => {
       expect(Math.abs(angle)).toBeCloseTo(0);
     }
   });
-  test("heights come from the element, its plants or the usual roof", () => {
-    expect(heightOf(el({ kind: "gazebo", height: 3 }))).toBe(3);
-    expect(heightOf(el({ kind: "gazebo" }))).toBe(2.8);
-    expect(heightOf(el({ plants: [{ name: "Tawuła", count: 2, spread: 1, height: 1.2 }, { name: "Funkia", count: 2, spread: 0.6, height: 0.5 }] }))).toBe(1.2);
-    expect(heightOf(el({ kind: "terrace" }))).toBeNull();
+  test("a height says whether it is given, assumed or that of the plants", () => {
+    expect(dimensionText(el({ kind: "gazebo", height: 3 }))).toEndWith("wys. 3,0 m");
+    expect(dimensionText(el({ kind: "gazebo" }))).toEndWith("wys. 2,8 m (przyjęta)");
+    expect(dimensionText(el({ plants: [{ name: "Tawuła", count: 2, spread: 1, height: 1.2 }, { name: "Funkia", count: 2, spread: 0.6, height: 0.5 }] }))).toEndWith("rośliny do 1,2 m");
+    expect(dimensionText(el({ kind: "terrace" }))).toBe("4,00 × 2,00 m");
   });
-  test("things too small or too large to be real are named", () => {
-    const table = (width: number, depth: number, more = {}) => unrealSize(el({ kind: "furniture", item: "dining", width, depth, ...more }));
-    expect(table(3, 2.6)).toBeNull();
-    expect(table(0.5, 0.5)).toContain("0,50 × 0,50 m");
-    expect(table(12, 3)).not.toBeNull();
-    expect(table(0.5, 0.5, { existing: true })).toBeNull();
+  test("an outline without any size has no infinite sizes", () => {
+    expect(dimensionText(el({ outline: [[0, 0], [0, 0], [0, 0]] }))).toBe("0,0 m², w obrysie 0,00 × 0,00 m");
+  });
+  const thing = (item: LayoutElement["item"], width: number, depth: number, more = {}) => unrealSize(el({ kind: "furniture", item, width, depth, ...more }));
+  test("things as sold are accepted", () => {
+    expect([thing("dining", 3, 2.6), thing("dining", 1.6, 0.7), thing("lounge", 2.1, 0.9), thing("lounge", 0.8, 0.8), thing("hammock", 1.1, 1.1)]).toEqual([null, null, null, null, null]);
+    expect(unrealSize(el({ kind: "shed", width: 1.5, depth: 0.75 }))).toBeNull();
     expect(unrealSize(el({ kind: "parking", width: 5, depth: 2.5 }))).toBeNull();
-    expect(unrealSize(el({ kind: "carport", width: 2, depth: 4 }))).not.toBeNull();
     expect(unrealSize(el({ kind: "bed", width: 0.2, depth: 0.2 }))).toBeNull();
+    expect(thing("dining", 0.5, 0.5, { existing: true })).toBeNull();
+  });
+  test("things too small, too large or of unreal height are named", () => {
+    expect(thing("dining", 0.5, 0.5)).toBe("Element: 0,50 × 0,50 m, a najmniejszy prawdziwy rozmiar to 1,00 × 0,60 m");
+    for (const text of [thing("dining", 12, 3), thing("firepit", 6, 6), thing("grill", 4, 4), thing("planter", 5, 5), thing("other", 20, 20)]) expect(text).toContain("największy");
+    expect(unrealSize(el({ kind: "carport", width: 2, depth: 4 }))).toContain("najmniejszy");
+    expect(unrealSize(el({ kind: "carport", width: 3, depth: 5.5, height: 0.2 }))).toContain("wysokość 0,20 m");
+    expect(unrealSize(el({ kind: "gazebo", width: 3, depth: 3, height: 100 }))).toContain("wysokość");
   });
   test("lengths on the drawing do not cover each other, and larger letters leave some out", () => {
     const house = { id: "own", kind: "m", storeys: 1, polygon: [rectangle(20, 20, 10, 8, 0)], onParcel: true };
