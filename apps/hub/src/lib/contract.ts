@@ -101,11 +101,12 @@ export interface MonthReportData {
   totals: ({ direction: Direction; invoices: number } & Sums)[];
   categories: ({ name: Both; invoices: number } & Sums)[];
   rates: ({ direction: Direction; name: Both } & Sums)[];
-  findings: { partner: string; said: Both<{ tag: string; detail: string; amount: string }>; invoice?: string }[];
+  findings: { said: Both<{ title: string; tag: string; detail: string; amount: string }>; invoice?: string }[];
   /** A value that was not read is null. One that is not counted is in no sum. */
   invoices: { id: string; number: string; partner: string; direction: Direction; issuedOn: string | null; gross: number | null; currency: string; counted: boolean; about: Both }[];
-  /** How many counted Invoices have values that were not read, so the sums may be too low. */
-  unread: number;
+  /** How many are in no sum until a person fills in what was not read. */
+  waiting: number;
+  /** How many are rejected or out of scope. */
   uncounted: number;
   view: InvoicesView;
 }

@@ -5,9 +5,10 @@ import { pdfOf } from "../evals/paper.ts";
 import { openInvoices } from "../testing/app.ts";
 import { answerOf, paper } from "../testing/papers.ts";
 
-/** Reads a PDF, but not its sum. */
 const october = { ...paper, issuedOn: "2026-10-28", soldOn: "2026-10-28", dueOn: "2026-12-24" };
-const model = (async ({ schema }) => ({ value: schema.parse({ ...answerOf(october), gross: null }), usage: { input: 0, output: 0 } })) as ModelCall;
+/** What the model finds in a PDF. */
+let reading: object = {};
+const model = (async ({ schema }) => ({ value: schema.parse(reading), usage: { input: 0, output: 0 } })) as ModelCall;
 const { person, setToday } = await openInvoices({ today: "2026-11-20", model });
 type Person = ReturnType<typeof person>;
 const [NORTHDESK, BAKERY, STUDIO] = [0, 1, 2];
@@ -20,7 +21,7 @@ test("a report has the sales and the costs of a Company in a month, by category 
   const { name, content } = await report(ola, BAKERY);
   expect(name).toBe("Kwarcowa Piekarnia: raport za październik 2026");
   expect(content).toMatchObject({
-    company: "Kwarcowa Piekarnia", month: "2026-10", unread: 0, uncounted: 1,
+    company: "Kwarcowa Piekarnia", month: "2026-10", waiting: 0, uncounted: 1,
     totals: [{ direction: "sales", net: 1583600, vat: 79180, gross: 1662780, invoices: 2 }, { direction: "cost", net: 730577, vat: 105220, gross: 835797, invoices: 5 }],
   });
   expect(content.categories.map(({ name, gross, invoices }) => [name.pl, name.en, gross, invoices])).toEqual([
@@ -39,8 +40,8 @@ test("a report names every Invoice, with the rejected one outside the sums, and 
   expect(content.invoices).toHaveLength(8);
   expect(content.invoices.filter(({ counted }) => !counted)).toMatchObject([{ number: "SP/10/2026/9", partner: "Serwis Pieców Żuraw", about: { pl: "Odrzucona", en: "Rejected" } }]);
   expect(content.findings).toMatchObject([
-    { partner: "Opakowania Szary Zając Sp. z o.o.", said: { pl: { tag: "Kwoty się nie zgadzają" }, en: { tag: "Sums disagree" } }, invoice: content.invoices.find(({ number }) => number === "OZ/10/2026/56")!.id },
-    { partner: "Telekom Świerszcz Sp. z o.o.", said: { pl: { tag: "Brak faktury" } } },
+    { said: { pl: { title: "Opakowania Szary Zając Sp. z o.o.", tag: "Kwoty się nie zgadzają" }, en: { tag: "Sums disagree" } }, invoice: content.invoices.find(({ number }) => number === "OZ/10/2026/56")!.id },
+    { said: { pl: { title: "Telekom Świerszcz Sp. z o.o.", tag: "Brak faktury" } } },
   ]);
   const { findings } = await eva.ask<{ findings: { id: string; kind: string }[] }>("findings?month=2026-10");
   await eva.send(`findings/${findings.find(({ kind }) => kind === "missing")!.id}/close`, { reason: "Umowa wygasła" });
@@ -82,12 +83,28 @@ test("nobody gets a report of somebody else's Company, and a month without Invoi
   expect(await ola.status(`reports?company=${id}`)).toBe(400);
 });
 
-test("a value that the model did not read is never a number of a report, which says that its sums may be too low", async () => {
+test("an Invoice with a value that was not read is in the report without that value, and in no sum until a person fills it in", async () => {
   const rita = person("rita");
   const before = await report(rita, BAKERY);
+  reading = { ...answerOf(october), gross: null, number: null };
   await rita.add("skrzynki.pdf", await pdfOf(october));
   await rita.settled();
   const { content } = await report(rita, BAKERY);
-  expect([before.content.unread, content.unread]).toEqual([0, 1]);
-  expect(content.invoices[0]).toMatchObject({ number: "SK/12/2026/7", gross: null, counted: true, about: { pl: "Do sprawdzenia · nie odczytano: brutto", en: "To check · not read: gross" } });
+  expect([before.content.waiting, content.waiting, content.uncounted]).toEqual([0, 1, 1]);
+  expect([content.totals, content.rates, content.categories]).toEqual([before.content.totals, before.content.rates, before.content.categories]);
+  expect(content.invoices[0]).toMatchObject({ number: "", partner: "Stolarnia Bury Kos", gross: null, counted: false, about: { pl: expect.stringMatching(/^Do sprawdzenia · nie odczytano: .*brutto/), en: expect.stringMatching(/^To check · not read: .*gross/) } });
+});
+
+test("an Invoice without a read date may be of any month, so each report says that it waits, and the day of import is not its date", async () => {
+  const nela = person("nela");
+  reading = { ...answerOf(october), issuedOn: null };
+  await nela.add("skrzynki.pdf", await pdfOf(october));
+  await nela.settled();
+  for (const month of ["2026-09", "2026-10"]) {
+    const { content } = await report(nela, BAKERY, month);
+    expect(content.waiting).toBe(1);
+    expect(content.invoices.find(({ number }) => number === "SK/12/2026/7")).toMatchObject({ issuedOn: null, counted: false });
+  }
+  const id = await companyOf(nela, BAKERY);
+  expect(await nela.status(`reports?company=${id}&month=2024-01`)).toBe(404);
 });

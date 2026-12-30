@@ -37,11 +37,11 @@ const CARDS = {
     view: invoicesView,
   }),
   monthReport: z.looseObject({
-    company: text, month: text.regex(/^\d{4}-(0[1-9]|1[0-2])$/), unread: z.number(), uncounted: z.number(), view: invoicesView,
+    company: text, month: text.regex(/^\d{4}-(0[1-9]|1[0-2])$/), waiting: z.number(), uncounted: z.number(), view: invoicesView,
     totals: z.array(z.object({ direction, invoices: z.number(), ...sums })),
     categories: z.array(z.object({ name: both(text), invoices: z.number(), ...sums })),
     rates: z.array(z.object({ direction, name: both(text), ...sums })),
-    findings: z.array(z.object({ partner: text, said: both(z.object({ tag: text, detail: text, amount: text })), invoice: text.optional() })),
+    findings: z.array(z.object({ said: both(z.object({ title: text, tag: text, detail: text, amount: text })), invoice: text.optional() })),
     invoices: z.array(z.object({ id: text, number: text, partner: text, direction, issuedOn: z.iso.date().nullable(), gross: grosze.nullable(), currency: text.regex(/^[A-Z]{3}$/), counted: z.boolean(), about: both(text) })),
   }),
   choices: z.array(z.object({ label: text, send: text })),

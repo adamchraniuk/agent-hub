@@ -48,15 +48,15 @@ export function ReportView({ path, version, quiet, onOpen, onKeep, onClose }: Pr
               </div>
             ))}
           </div>
-          {report.unread > 0 && <p className="unread note">{say("Sumy mogą być za małe. Faktury z wartościami, których model nie odczytał", "The sums may be too low. Invoices with values that the model could not read")}: {report.unread}.</p>}
+          {report.waiting > 0 && <p className="unread note">{say("Czekają na uzupełnienie przez człowieka i nie ma ich w sumach", "Waiting for a person to fill in their values, and not in the sums")}: {report.waiting}.</p>}
 
           <section className={report.findings.length ? "attention" : "attention none"} aria-label={say("Do wyjaśnienia", "To look into")}>
             <h3>{report.findings.length ? <>{say("Do wyjaśnienia", "To look into")} <span className="count">{report.findings.length}</span></> : say("Nic nie wymaga wyjaśnienia", "Nothing to look into")}</h3>
             {report.findings.length > 0 && (
-              <ul className="points">{report.findings.map(({ partner, said, invoice }, at) => (
+              <ul className="points">{report.findings.map(({ said, invoice }, at) => (
                 <li key={at}>
                   <span className="flag attention">{said[language].tag}</span>
-                  <span className="what">{invoice ? <button type="button" className="link" lang="pl" onClick={() => onOpen(invoice)}>{partner}</button> : <b lang="pl">{partner}</b>}<small>{said[language].detail}</small></span>
+                  <span className="what">{invoice ? <button type="button" className="link" lang="pl" onClick={() => onOpen(invoice)}>{said[language].title}</button> : <b lang="pl">{said[language].title}</b>}<small>{said[language].detail}</small></span>
                   <b className="number">{said[language].amount}</b>
                 </li>
               ))}</ul>
@@ -85,13 +85,13 @@ export function ReportView({ path, version, quiet, onOpen, onKeep, onClose }: Pr
             <thead><tr><th scope="col">{say("Faktura", "Invoice")}</th><th scope="col">{say("Stan", "State")}</th><th scope="col">{say("Brutto", "Gross")}</th></tr></thead>
             <tbody>{report.invoices.map((one) => (
               <tr key={one.id} className={one.counted ? undefined : "uncounted"}>
-                <td><button type="button" className="link" onClick={() => onOpen(one.id)}>{numberName(say, one)}</button><small><span lang="pl">{one.partner}</span>{one.issuedOn && ` · ${format.day(one.issuedOn)}`}</small></td>
+                <td><button type="button" className="link" onClick={() => onOpen(one.id)}>{numberName(say, one)}</button><small><span lang="pl">{one.partner}</span>{one.partner && one.issuedOn && " · "}{one.issuedOn && format.day(one.issuedOn)}</small></td>
                 <td>{one.about[language]}</td>
                 <td><span className="amount">{one.gross === null ? "?" : format.money(one.gross, one.currency)}</span><small>{directionName(say)[one.direction]}</small></td>
               </tr>
             ))}</tbody>
           </table>
-          {report.uncounted > 0 && <p className="quiet">{say("Szare faktury są odrzucone albo poza zakresem i nie wchodzą do sum", "Grey invoices are rejected or out of scope, and they are not in the sums")}: {report.uncounted}.</p>}
+          {report.uncounted > 0 && <p className="quiet">{say("Odrzucone albo poza zakresem, więc nie ma ich w sumach", "Rejected or out of scope, so not in the sums")}: {report.uncounted}.</p>}
         </>
       )}
     </section>

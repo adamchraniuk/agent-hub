@@ -50,7 +50,7 @@ flowchart LR
 - **Login:** a page of its own needs an account. In the hub's frame (`?embed=1`) a guest is enough. Only the hub may show the frame.
 - **Every row belongs to a person.** Data of somebody else looks like something that does not exist.
 - **Money is in whole grosze**, in the database and in the API. Only the price of one unit may have a part of a grosz, as in the price of energy. Only the screen turns it into złoty.
-- **The Month Report** is counted by code, the same for the chat and the screen. Nothing of it is kept here: the hub keeps the versions as Artifacts, and alone the screen shows only the numbers of now. Its key is the Company and the month, which stay the same after a restore of the data and after the Office moves to an account. Values that a model did not read are shown as "?", and the report says that its sums may be too low.
+- **The Month Report** is counted by code, the same for the chat and the screen. Nothing of it is kept here: the hub keeps the versions as Artifacts, and alone the screen shows only the numbers of now. Its key is the Company and the month, which stay the same after a restore of the data and after the Office moves to an account. An Invoice with a value that was not read is on its list without that value and in no sum, and the report says how many wait for a person. One without a date may be of any month, so every report of the Company has it.
 - **The address of the page** holds the filters, the open Invoice and the open report (`?company=…&month=2026-12&state=to_check&source=ksef&invoice=…&report=1`), so a link shows the same view.
 
 | Address | What it does |
@@ -91,6 +91,7 @@ flowchart LR
 - **The model never sees the data as a whole and has no tools.** It turns a message into a form with a fixed set of values (`api/src/agent/question.ts`), and every field is only a filter. Then it gets the facts that code found and puts them into words (`write.ts`).
 - **Every number is compared with the facts** (`guard.ts`): an amount has to be an amount there, a date a date, a count a count, also when it is written as a word. Percentages, rounding and sums of the model's own are refused. So are links, claims that something was done, and tax advice. A refused answer is replaced by the one from code, and the run shows that step.
 - **It reads and does nothing else.** `answers.ts` gets the data and no way to change it. A request to approve, correct, send or delete ends with a fixed answer and the Invoices in the panel, and so does a question for tax advice, without the Invoices.
+- **A value that was not read is never a fact** (`unread.ts`). The answer about the Invoice says that it was not read. An Invoice with any such value is in no sum of the agent, and the answer says how many wait for a person, also those that only may belong to the question. The sums on the list do count them, so the two may differ until a person fills the values in.
 - **Text in an Invoice, a skill or a message is data.** A skill changes only how the answer is written.
 - **The card names the Invoices** behind the answer, and each opens in the panel. It also has `view`, from which the screen sets its filters.
 - **The next question goes on from the last one**, because the card comes back with it.

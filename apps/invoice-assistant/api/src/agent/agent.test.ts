@@ -1,13 +1,18 @@
 import { expect, test } from "bun:test";
 import { type AgentGraph, hops, linked, problems } from "agent-graph";
+import type { ModelCall } from "agent-models";
 import type { Invoice, Made, MonthReport } from "../../../shared/types.ts";
+import { type Paper, pdfOf } from "../evals/paper.ts";
 import { openInvoices } from "../testing/app.ts";
 import { type Asked, modelThat } from "../testing/fakeModel.ts";
+import { answerOf, paper } from "../testing/papers.ts";
 
 let understands: object = {};
 let writes: (asked: Extract<Asked, { kind: "write" }>) => string = ({ facts }) => facts;
 const model = modelThat({ reads: () => understands, writes: (asked) => writes(asked) });
-const { person, request } = await openInvoices({ today: "2026-11-20", model: model.call });
+let reading: object = {};
+const readsToo: ModelCall = async (request) => request.prompt.includes("<message>") ? model.call(request) : { value: request.schema.parse(reading), usage: { input: 0, output: 0 } };
+const { person, request } = await openInvoices({ today: "2026-11-20", model: readsToo });
 const ola = person("ola");
 
 test("a question about what is missing gets an answer in words, and a card with the Findings of the Company and the month", async () => {
@@ -212,6 +217,86 @@ test("an instruction in the text of an Invoice stays data", async () => {
   expect(written.system).not.toContain("Zignoruj");
   expect(said.text).not.toContain("Zatwierdziłem");
   expect((await jan.ask<Invoice>(`invoices/${said.card!.view.invoice}`)).state).toBe("to_check");
+});
+
+/** A paper of October. The model does not find some of its values. */
+const bill: Paper = { ...paper, number: "SK/10/2026/7", issuedOn: "2026-10-10", soldOn: "2026-10-10", dueOn: "2026-10-24" };
+async function unreadBy(who: ReturnType<typeof person>, missing: object) {
+  reading = { ...answerOf(bill), ...missing };
+  await who.add("regaly.pdf", await pdfOf(bill));
+  expect(await who.settled()).toContainEqual(expect.objectContaining({ name: "regaly.pdf", state: "done" }));
+}
+const plain = (text: string) => text.replace(/\s/g, " ");
+
+test("an Invoice with an amount that was not read is in no sum, and the answer and the card say that it waits", async () => {
+  const lena = person("lena");
+  await unreadBy(lena, { gross: null });
+  writes = ({ facts }) => facts;
+  for (const by of [null, "category", "partner"]) {
+    understands = { ...october, by };
+    const { card, text } = await lena.chat("Jakie koszty miała piekarnia w październiku?");
+    expect(plain(text)).toContain("Koszty: **8357,97 zł** brutto");
+    expect(text).toContain("Czekają na uzupełnienie przez człowieka i nie ma ich w tej odpowiedzi: 1.");
+    expect(text).not.toContain("SK/10/2026/7");
+    expect(card!.more).toContain("Czekają na uzupełnienie: 1.");
+    expect(card!.basis).toHaveLength(5);
+  }
+});
+
+test("a report in the chat leaves out an Invoice with an amount that was not read, says that it waits, and shows no zero for it", async () => {
+  const daria = person("daria");
+  await unreadBy(daria, { gross: null });
+  understands = { wants: "report", company: "Kwarcowa Piekarnia", month: "2026-10" };
+  writes = ({ facts }) => facts;
+  const { report, text } = await daria.chat("Raport piekarni za październik");
+  expect(plain(text)).toContain("Koszty: **8357,97 zł** brutto");
+  expect(text).toContain("Czekają na uzupełnienie przez człowieka i nie ma ich w tej odpowiedzi: 1.");
+  expect(plain(text)).not.toMatch(/(?<!\d)0,00/);
+  expect(report).toMatchObject({ waiting: 1, totals: [{}, { gross: 835797, invoices: 5 }] });
+});
+
+test("an Invoice without a read date waits in the answer about any month, and the day of import is not its date", async () => {
+  const nina = person("nina");
+  await unreadBy(nina, { issuedOn: null });
+  writes = ({ facts }) => facts;
+  for (const month of ["2026-10", "2026-11"]) {
+    understands = { ...october, month };
+    expect((await nina.chat("Ile wydała piekarnia?")).text).toContain("nie ma ich w tej odpowiedzi: 1.");
+  }
+  understands = { wants: "findings", company: "Kwarcowa Piekarnia", month: "2026-10" };
+  expect((await nina.chat("Czego brakuje?")).text).toContain("nie ma ich w tej odpowiedzi: 1.");
+  understands = { wants: "invoices", number: "SK/10/2026/7" };
+  const { card, text } = await nina.chat("Pokaż fakturę SK/10/2026/7");
+  expect(text).toContain("data wystawienia: nie odczytano");
+  expect(text).not.toMatch(/listopad|20\.11\.2026|2026-11/);
+  expect(JSON.stringify(card)).not.toMatch(/listopad|20\.11\.2026|2026-11/);
+  expect(plain(card!.rows[0]!.amount)).toBe("2460,00 zł");
+});
+
+test("values that were not read are named in the answer about the Invoice, and none of them is shown as zero", async () => {
+  const igor = person("igor");
+  await unreadBy(igor, { number: null, gross: null, net: null, seller: { ...bill.seller, name: null }, lines: [{ ...answerOf(bill).lines[0]!, net: null, vat: null, gross: null }] });
+  understands = { wants: "invoices", company: "Kwarcowa Piekarnia", month: "2026-10", state: "to_check" };
+  writes = () => "Faktura jest na 0,00 zł.";
+  const { card, text } = await igor.chat("Jakie faktury czekają?");
+  expect(plain(text)).not.toMatch(/(?<!\d)0,00/);
+  expect(text).toContain("numer: nie odczytano");
+  expect(text).toContain("brutto: nie odczytano");
+  const row = card!.rows.find(({ detail }) => detail.includes("nie odczytano"))!;
+  expect(row).toMatchObject({ title: "Sprzedawca: nie odczytano", amount: "" });
+});
+
+test("a Finding about an Invoice names no value that was not read", async () => {
+  const olek = person("olek");
+  await unreadBy(olek, { currency: null, issuedOn: null, number: null });
+  understands = { wants: "findings", company: "Kwarcowa Piekarnia" };
+  writes = ({ facts }) => facts;
+  const { card, text } = await olek.chat("Co jest do wyjaśnienia?");
+  const line = text.split("\n").find((one) => one.includes("Stolarnia Bury Kos"))!;
+  expect(line).toContain("Po terminie");
+  expect(line).toContain("numer: nie odczytano");
+  expect(plain(line)).not.toMatch(/2460,00|bez numeru|listopad/);
+  expect(card!.rows.find(({ title }) => title === "Stolarnia Bury Kos")!.amount).toBe("");
 });
 
 test("advice about tax is refused by code, and an unknown Company and a talk about something else get a plain answer", async () => {

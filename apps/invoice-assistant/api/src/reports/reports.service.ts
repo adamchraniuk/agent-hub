@@ -2,12 +2,13 @@ import { Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Database } from "database";
 import { say } from "language";
 import type { Company, Made, MonthReport } from "../../../shared/types.ts";
+import { mayMatch, monthOf } from "../agent/unread.ts";
 import { DATABASE } from "../core/tokens.ts";
 import { FindingsService } from "../findings/findings.service.ts";
 import { InvoicesService } from "../invoices/invoices.service.ts";
-import { isCounted } from "../invoices/sums.ts";
 import { OfficeService } from "../office/office.service.ts";
-import { type Facts, reportName, reportOf } from "./report.ts";
+import { hasMonth, openOf } from "../findings/findingRow.ts";
+import { type Facts, isInReport, reportName, reportOf } from "./report.ts";
 import { reportQuery } from "./schema.ts";
 
 const noCompany = () => new NotFoundException(say("Nie ma takiej firmy w Twoim biurze.", "There is no such company in your office."));
@@ -35,15 +36,17 @@ export class ReportsService {
     return this.db.together(async (on) => {
       const company = await on.one<Pick<Company, "id" | "name">>("SELECT id, name FROM companies WHERE owner = $1 AND id = $2", [owner, companyId]);
       if (!company) throw noCompany();
-      const invoices = await this.invoices.listed(on, owner, { company: companyId, month });
-      const findings = (await this.findings.all(on, owner)).filter((one) => !one.closed && one.companyId === companyId && one.month === month);
-      if (!invoices.length && !findings.length) return null;
+      const all = await this.invoices.listed(on, owner, { company: companyId });
+      const known = all.filter((one) => monthOf(one) === month);
+      const invoices = all.filter((one) => mayMatch(one, "issuedOn", monthOf(one) === month) && (monthOf(one) || one.state !== "rejected"));
+      const findings = openOf(all, await this.findings.all(on, owner)).filter((one) => one.month === month && hasMonth(all, one));
+      if (!known.length && !findings.length) return null;
       const rates = await on.all<Facts["rates"][number]>(
         `SELECT direction, vat_rate AS rate, sum(line.net)::bigint AS net, sum(line.vat)::bigint AS vat, sum(line.gross)::bigint AS gross
          FROM invoice_lines AS line JOIN invoices ON invoices.id = invoice_id WHERE invoice_id = ANY ($1::uuid[]) GROUP BY direction, vat_rate`,
-        [invoices.filter(isCounted).map(({ id }) => id)],
+        [invoices.filter(isInReport).map(({ id }) => id)],
       );
-      const content = reportOf({ company, month, invoices, rates, findings });
+      const content = reportOf({ company, month, invoices, all, rates, findings });
       return { kind: "monthReport", key: `${companyId}/${month}`, name: reportName(content), content };
     }, { readOnly: true });
   }

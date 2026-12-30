@@ -16,21 +16,21 @@ interface Props {
 }
 
 export function MonthReportCard({ data, chat }: Props) {
-  const { totals, categories, rates, findings, invoices, unread, uncounted, view } = data;
+  const { totals, categories, rates, findings, invoices, waiting, uncounted, view } = data;
   const link = (invoice: string | undefined, name: string) => (chat && invoice ? <button type="button" className="link" onClick={() => chat.onShow({ ...view, invoice })}>{name}</button> : <strong>{name}</strong>);
   const part = (title: string, content: ReactNode) => (chat ? <details><summary>{title}</summary>{content}</details> : <section aria-label={title}><h3>{title}</h3>{content}</section>);
   return (
-    <section className={`card month-report ${findings.length || unread ? "warn" : "good"}`} aria-label={say(`Raport: ${reportTitle(data)}`, `Report: ${reportTitle(data)}`)}>
+    <section className={`card month-report ${findings.length || waiting ? "warn" : "good"}`} aria-label={say(`Raport: ${reportTitle(data)}`, `Report: ${reportTitle(data)}`)}>
       <header><span className="card-title">{reportTitle(data)}</span><span className="card-label">{say("Raport miesiąca", "Month report")}</span></header>
       <dl className="totals">{totals.map(({ direction, net, vat, gross, invoices: count }) => (
         <div key={direction}><dt>{sideName(direction)}</dt><dd><strong>{money(gross)}</strong><small>{say("netto", "net")} {money(net)}</small><small>VAT {money(vat)}</small><small>{say("liczba faktur", "invoices")}: {count}</small></dd></div>
       ))}</dl>
-      {unread > 0 && <p className="note">{say("Sumy mogą być za małe. Faktury z wartościami, których model nie odczytał", "The sums may be too low. Invoices with values that the model could not read")}: {unread}.</p>}
+      {waiting > 0 && <p className="note">{say("Czekają na uzupełnienie przez człowieka i nie ma ich w sumach", "Waiting for a person to fill in their values, and not in the sums")}: {waiting}.</p>}
       <section aria-label={say("Do wyjaśnienia", "To look into")}>
         <h3>{findings.length ? `${say("Do wyjaśnienia", "To look into")}: ${findings.length}` : say("Nic nie wymaga wyjaśnienia", "Nothing to look into")}</h3>
-        {findings.length > 0 && <ul className="lines">{findings.map(({ partner, said, invoice }, at) => {
-          const { tag, detail, amount } = inSpoken(said);
-          return <li key={at}><span><span className="tag later">{tag}</span>{link(invoice, partner)}<small>{detail}</small></span><span className="money">{amount}</span></li>;
+        {findings.length > 0 && <ul className="lines">{findings.map(({ said, invoice }, at) => {
+          const { title, tag, detail, amount } = inSpoken(said);
+          return <li key={at}><span><span className="tag later">{tag}</span>{link(invoice, title)}<small>{detail}</small></span><span className="money">{amount}</span></li>;
         })}</ul>}
       </section>
       {categories.length > 0 && part(say("Koszty według kategorii", "Costs by category"), (
@@ -44,7 +44,7 @@ export function MonthReportCard({ data, chat }: Props) {
       ))}
       {invoices.length > 0 && part(`${say("Faktury", "Invoices")}: ${invoices.length}`, (
         <ul className="lines">{invoices.map(({ id, number, partner, direction, issuedOn, gross, currency, counted, about }) => (
-          <li key={id} className={counted ? undefined : "uncounted"}><span>{link(id, number || say("bez numeru", "no number"))}<small>{partner}{issuedOn && ` · ${dayName(issuedOn)}`}</small><small>{inSpoken(about)}</small></span><span className="money">{gross === null ? "?" : money(gross, currency)}<small>{sideName(direction)}</small></span></li>
+          <li key={id} className={counted ? undefined : "uncounted"}><span>{link(id, number || say("bez numeru", "no number"))}<small>{[partner, issuedOn && dayName(issuedOn)].filter(Boolean).join(" · ")}</small><small>{inSpoken(about)}</small></span><span className="money">{gross === null ? "?" : money(gross, currency)}<small>{sideName(direction)}</small></span></li>
         ))}</ul>
       ))}
       {uncounted > 0 && <p className="quiet">{say("Faktury odrzucone albo poza zakresem, których nie ma w sumach", "Rejected invoices and those out of scope, which are not in the sums")}: {uncounted}.</p>}

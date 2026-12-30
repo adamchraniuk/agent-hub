@@ -242,6 +242,7 @@ type Both<T = string> = Record<"pl" | "en", T>;
 
 /** One line about a Finding, with ready texts. */
 export interface FindingText {
+  title: string;
   tag: string;
   detail: string;
   amount: string;
@@ -255,19 +256,19 @@ export interface MonthReport {
   company: string;
   /** YYYY-MM */
   month: string;
-  /** Sales, then costs, without the rejected Invoices and those out of scope. */
+  /** Sales, then costs. The Invoices in no sum are the rejected ones, those out of scope and those with a value that was not read. */
   totals: ({ direction: Direction; invoices: number } & Sums)[];
   /** Of costs, from the largest. */
   categories: ({ name: Both; invoices: number } & Sums)[];
   /** From the lines. When they do not give the sums that stand on the Invoices, one more row has the difference. */
   rates: ({ direction: Direction; name: Both } & Sums)[];
   /** The open ones. */
-  findings: { partner: string; said: Both<FindingText>; invoice?: string }[];
-  /** All of the month, from the newest. A value that the model did not read is null or empty. */
+  findings: { said: Both<FindingText>; invoice?: string }[];
+  /** All of the month, from the newest, and those that may be of it, because their date was not read. A value that was not read is null or empty. */
   invoices: { id: string; number: string; partner: string; direction: Direction; issuedOn: string | null; gross: number | null; currency: string; counted: boolean; about: Both }[];
-  /** How many of the counted Invoices have values that were not read. */
-  unread: number;
-  /** How many Invoices are in no sum. */
+  /** How many are in no sum until a person fills in what was not read. */
+  waiting: number;
+  /** How many are rejected or out of scope. */
   uncounted: number;
   view: View;
   /** Comes back with the next message, as in InvoicesCard. */
