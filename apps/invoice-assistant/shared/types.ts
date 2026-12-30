@@ -41,7 +41,7 @@ export interface InvoiceSummary extends Sums {
   source: Source;
   /** YYYY-MM-DD */
   issuedOn: string;
-  dueOn: string;
+  dueOn: string | null;
 }
 
 export interface InvoiceList {
@@ -54,6 +54,7 @@ export interface Line extends Sums {
   name: string;
   quantity: number;
   unit: string;
+  /** In grosze as well, but it may have a part of one: 12.17 is 0,1217 zł. */
   unitPrice: number;
   vatRate: VatRate;
 }
@@ -63,4 +64,35 @@ export interface Invoice extends InvoiceSummary {
   seller: Party;
   buyer: Party;
   lines: Line[];
+  /** The name of the file from which it was read. */
+  original: string | null;
+}
+
+/** As in KSeF, for an e-invoice without attachments. */
+export const MAX_FILE_BYTES = 1_000_000;
+
+export type ImportState = "waiting" | "reading" | "done" | "failed";
+
+/** One file, or one document of another Source, on its way to the Office. */
+export interface Import {
+  id: string;
+  source: Source;
+  name: string;
+  state: ImportState;
+  /** Why it failed. */
+  error: string | null;
+  /** The Office already had this Invoice from this Source, so nothing was added. */
+  known: boolean;
+  /** Two, when both sides are Companies of the Office. */
+  invoices: { id: string; companyId: string; number: string }[];
+}
+
+export interface ImportList {
+  /** From the newest. */
+  imports: Import[];
+}
+
+export interface Imported extends ImportList {
+  /** How many of them were not known before. */
+  fresh: number;
 }

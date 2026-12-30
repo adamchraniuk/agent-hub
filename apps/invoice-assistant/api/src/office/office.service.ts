@@ -4,6 +4,7 @@ import { type Database, json, type Queries } from "database";
 import type { Company, Office } from "../../../shared/types.ts";
 import { polishDay } from "../core/polishDay.ts";
 import { type Clock, CLOCK, DATABASE } from "../core/tokens.ts";
+import { invoiceKey, saveInvoices } from "../invoices/save.ts";
 import { DEMO, demoInvoices } from "./demo.ts";
 
 /** The same after every restore, so that a link to demo data keeps working, and different for each person. */
@@ -31,6 +32,13 @@ export class OfficeService {
     await this.db.together((on) => this.open(on, owner), { lock: owner });
   }
 
+  /** The day whose data the Office has, YYYY-MM-DD. */
+  async openedOn(owner: string): Promise<string> {
+    await this.ensure(owner);
+    const office = await this.db.one<{ at: string }>("SELECT created_at AS at FROM offices WHERE owner = $1", [owner]);
+    return polishDay(office ? new Date(office.at) : this.clock());
+  }
+
   async restore(owner: string): Promise<Office> {
     await this.db.together(async (on) => {
       await on.run("DELETE FROM offices WHERE owner = $1", [owner]);
@@ -44,14 +52,11 @@ export class OfficeService {
     if (!(await on.run("INSERT INTO offices (owner, created_at) VALUES ($1, $2) ON CONFLICT DO NOTHING", [owner, now.toISOString()]))) return;
     const today = polishDay(now);
     const companies = DEMO.map(({ key, name, taxId, address }, position) => ({ id: demoId(owner, key), owner, position, name, tax_id: taxId, address }));
-    const invoices = DEMO.flatMap((company) =>
-      demoInvoices(company, today).map(({ key, issuedOn, soldOn, dueOn, ...rest }) => ({
-        ...rest, id: demoId(owner, key), owner, company_id: demoId(owner, company.key), issued_on: issuedOn, sold_on: soldOn, due_on: dueOn,
+    await on.run("INSERT INTO companies SELECT * FROM jsonb_populate_recordset(NULL::companies, $1)", [json(companies)]);
+    await saveInvoices(on, DEMO.flatMap((company) =>
+      demoInvoices(company, today).map(({ key, ...invoice }) => ({
+        ...invoice, id: demoId(owner, key), owner, companyId: demoId(owner, company.key), sourceKey: invoiceKey(invoice), importId: null,
       })),
-    );
-    const lines = invoices.flatMap(({ id, lines }) => lines.map(({ unitPrice, vatRate, ...line }, position) => ({ ...line, invoice_id: id, position, unit_price: unitPrice, vat_rate: vatRate })));
-    for (const [table, rows] of [["companies", companies], ["invoices", invoices], ["invoice_lines", lines]] as const) {
-      await on.run(`INSERT INTO ${table} SELECT * FROM jsonb_populate_recordset(NULL::${table}, $1)`, [json(rows)]);
-    }
+    ));
   }
 }

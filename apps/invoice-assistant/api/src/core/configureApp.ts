@@ -3,10 +3,9 @@ import { fromThisApp } from "auth-client";
 import type { NextFunction, Request, Response } from "express";
 import { languageOf, say } from "language";
 import { inLanguage } from "language/server";
+import { headersOf } from "./headers.ts";
 import type { Settings } from "./settings.ts";
 import { SETTINGS } from "./tokens.ts";
-
-const headersOf = ({ headers }: Request) => new Headers(Object.entries(headers).flatMap(([name, value]) => (value === undefined ? [] : [[name, String(value)] as [string, string]])));
 
 /** What the server and the tests set up the same way. */
 export function configureApp(app: NestExpressApplication): void {

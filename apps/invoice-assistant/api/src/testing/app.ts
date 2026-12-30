@@ -4,42 +4,65 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Test } from "@nestjs/testing";
 import { startTestAuth, type TestPerson } from "auth-client/testing";
 import { testDatabase } from "database/testing";
-import type { InvoiceList, Office } from "../../../shared/types.ts";
+import type { Import, Imported, InvoiceList, Office } from "../../../shared/types.ts";
 import { AppModule } from "../app.module.ts";
 import { configureApp } from "../core/configureApp.ts";
 import type { Settings } from "../core/settings.ts";
 import { CLOCK, SETTINGS } from "../core/tokens.ts";
+import { type Sources, SOURCES } from "../imports/source.ts";
+import { type Times, TIMES } from "../imports/worker.ts";
 
 export const SCREEN = "http://127.0.0.1:3060";
-const closing: (() => Promise<unknown>)[] = [];
-afterAll(async () => { for (const close of closing.splice(0)) await close(); });
 
-/** The whole API over HTTP, with an empty database and a login service of its own. */
-export async function openInvoices({ today = "2026-11-20" } = {}) {
+interface Options {
+  today?: string;
+  /** Of another opened API, to be a second program on the same data. */
+  database?: string;
+  sources?: Partial<Sources>;
+  times?: Partial<Times>;
+}
+
+/** The whole API over HTTP, with an empty database and a login service of its own. Call it at the top of a test file, not in a test. */
+export async function openInvoices({ today = "2026-11-20", database, sources, times }: Options = {}) {
   const login = await startTestAuth();
-  const settings: Settings = { api: new URL("http://127.0.0.1:0"), screen: new URL(SCREEN), auth: login.url, database: await testDatabase() };
+  const settings: Settings = { api: new URL("http://127.0.0.1:0"), screen: new URL(SCREEN), auth: login.url, database: database ?? (await testDatabase()) };
   let now = new Date(`${today}T12:00:00Z`);
-  const testing = await Test.createTestingModule({ imports: [AppModule] })
+  const building = Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(SETTINGS).useValue(settings)
     .overrideProvider(CLOCK).useValue(() => now)
-    .compile();
+    .overrideProvider(TIMES).useValue({ look: 50, hold: 5000, pause: 10, ...times });
+  if (sources) building.overrideProvider(SOURCES).useValue(sources);
+  const testing = await building.compile();
   const app = testing.createNestApplication<NestExpressApplication>({ logger: false });
   configureApp(app);
   await app.listen(0, "127.0.0.1");
-  closing.push(() => app.close(), () => login.stop());
+  afterAll(async () => { await app.close(); await login.stop(); });
   const base = `${await app.getUrl()}/api/`;
 
-  const request = (path: string, headers: Record<string, string> = {}, method = "GET") => fetch(`${base}${path}`, { method, headers });
+  const request = (path: string, headers: Record<string, string> = {}, method = "GET", body?: BodyInit) => fetch(`${base}${path}`, { method, headers, body });
 
   /** Somebody with a session, who asks as the screen does. */
   function person(id: string, role: TestPerson["role"] = "user") {
     const session = login.signIn({ id, role });
-    async function ask<Body>(path: string, method = "GET"): Promise<Body> {
-      const response = await request(path, session, method);
+    async function ask<Body>(path: string, method = "GET", sent?: BodyInit): Promise<Body> {
+      const response = await request(path, session, method, sent);
       if (!response.ok) throw new Error(`${method} ${path}: ${response.status} ${await response.text()}`);
       return (await response.json()) as Body;
     }
+    const imports = async () => (await ask<{ imports: Import[] }>("imports")).imports;
+    /** The imports after every job has ended. */
+    async function settled(): Promise<Import[]> {
+      for (const until = Date.now() + 15_000; Date.now() < until; await Bun.sleep(20)) {
+        const all = await imports();
+        if (all.every(({ state }) => state === "done" || state === "failed")) return all;
+      }
+      throw new Error(`Still at work: ${JSON.stringify(await imports())}`);
+    }
     return {
+      imports,
+      settled,
+      ksef: () => ask<Imported>("imports/ksef", "POST"),
+      add: (name: string, content: string | Uint8Array<ArrayBuffer>) => ask<Imported>(`imports/file?name=${encodeURIComponent(name)}`, "POST", content),
       session,
       ask,
       status: async (path: string, method = "GET") => (await request(path, session, method)).status,
@@ -48,5 +71,5 @@ export async function openInvoices({ today = "2026-11-20" } = {}) {
     };
   }
 
-  return { request, person, setToday: (day: string) => { now = new Date(`${day}T12:00:00Z`); } };
+  return { request, person, database: settings.database!, auth: login.url, stop: () => app.close(), setToday: (day: string) => { now = new Date(`${day}T12:00:00Z`); } };
 }

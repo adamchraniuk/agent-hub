@@ -1,0 +1,85 @@
+import { randomUUID } from "node:crypto";
+import { ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import type { Database } from "database";
+import { type Both, inSpoken, say } from "language";
+import type { Import, Imported, ImportList, Source as SourceName } from "../../../shared/types.ts";
+import { DATABASE } from "../core/tokens.ts";
+import { OfficeService } from "../office/office.service.ts";
+import { type Asking, SOURCES, type Sources } from "./source.ts";
+import { ImportWorker } from "./worker.ts";
+
+/** Together with their originals, which stay in the database. */
+const MAX_IMPORTS = 200;
+
+@Injectable()
+export class ImportsService {
+  constructor(
+    @Inject(DATABASE) private readonly db: Database,
+    @Inject(SOURCES) private readonly sources: Sources,
+    private readonly offices: OfficeService,
+    private readonly worker: ImportWorker,
+  ) {}
+
+  async list(owner: string, only?: string[]): Promise<ImportList> {
+    const imports = await this.db.all<Omit<Import, "error"> & { error: Both | null }>(
+      `SELECT id, source, name, state, error, known, (
+         SELECT COALESCE(json_agg(json_build_object('id', invoices.id, 'companyId', company_id, 'number', number) ORDER BY direction DESC), '[]')
+         FROM invoices WHERE invoices.id = ANY (invoice_ids)
+       ) AS invoices
+       FROM imports WHERE owner = $1 AND ($2::uuid[] IS NULL OR id = ANY ($2)) ORDER BY position DESC`,
+      [owner, only],
+    );
+    return { imports: imports.map(({ error, ...one }) => ({ ...one, error: error && inSpoken(error) })) };
+  }
+
+  async add(name: SourceName, asking: Omit<Asking, "openedOn">): Promise<Imported> {
+    const source = this.sources[name];
+    if (!source) throw new NotFoundException(say("Z tego źródła nie można jeszcze importować.", "Importing from this source is not possible yet."));
+    const owner = asking.person.id;
+    const originals = await source.collect({ ...asking, openedOn: await this.offices.openedOn(owner) });
+    const rows = await this.db.together(async (on) => {
+      const kept = [];
+      for (const { key, name: file, type, content } of originals) {
+        const added = await on.one<{ id: string }>(
+          `INSERT INTO imports (id, owner, source, key, name, type, content) VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT DO NOTHING RETURNING id`,
+          [randomUUID(), owner, name, key, file, type, Buffer.from(content)],
+        );
+        if (added) kept.push({ ...added, fresh: true });
+        else {
+          const known = await on.one<{ id: string }>("SELECT id FROM imports WHERE owner = $1 AND source = $2 AND key = $3", [owner, name, key]);
+          await on.run(`${AGAIN} AND id = $2`, [owner, known!.id]);
+          kept.push({ ...known!, fresh: false });
+        }
+      }
+      const { count } = (await on.one<{ count: number }>("SELECT count(*) AS count FROM imports WHERE owner = $1", [owner]))!;
+      if (count > MAX_IMPORTS && kept.some(({ fresh }) => fresh)) {
+        throw new ConflictException(say(`Biuro może mieć najwyżej ${MAX_IMPORTS} importów. Usuń nieudane albo przywróć dane.`, `An office can have at most ${MAX_IMPORTS} imports. Remove the failed ones or restore the data.`));
+      }
+      return kept;
+    }, { lock: owner });
+    this.worker.wake();
+    return { ...(await this.list(owner, rows.map(({ id }) => id))), fresh: rows.filter(({ fresh }) => fresh).length };
+  }
+
+  async retry(owner: string, id: string): Promise<Import> {
+    await this.db.run(`${AGAIN} AND id::text = $2`, [owner, id]);
+    this.worker.wake();
+    return this.one(owner, id);
+  }
+
+  async remove(owner: string, id: string): Promise<Import> {
+    const one = await this.one(owner, id);
+    if (!(await this.db.run("DELETE FROM imports WHERE owner = $1 AND id = $2 AND state = 'failed'", [owner, one.id]))) {
+      throw new ConflictException(say("Usunąć można tylko nieudany import.", "Only a failed import can be removed."));
+    }
+    return one;
+  }
+
+  private async one(owner: string, id: string): Promise<Import> {
+    const found = (await this.list(owner)).imports.find((one) => one.id === id);
+    if (!found) throw new NotFoundException(say("Nie ma takiego importu.", "There is no such import."));
+    return found;
+  }
+}
+
+const AGAIN = "UPDATE imports SET state = 'waiting', tries = 0, free_at = now(), error = NULL WHERE state = 'failed' AND owner = $1";

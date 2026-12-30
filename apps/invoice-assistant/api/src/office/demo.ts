@@ -1,4 +1,5 @@
 import type { Company, Direction, Invoice, InvoiceState, Line, Party, Source, VatRate } from "../../../shared/types.ts";
+import { vatOf } from "../invoices/vat.ts";
 
 /** How many months the Invoices go back, the current one included. */
 const MONTHS = 4;
@@ -20,7 +21,7 @@ interface Deal {
 }
 
 export type DemoCompany = Omit<Company, "id"> & { key: string; deals: Deal[] };
-export type DemoInvoice = Omit<Invoice, "id" | "companyId" | "partner"> & { key: string };
+export type DemoInvoice = Omit<Invoice, "id" | "companyId" | "partner" | "original"> & { key: string };
 
 const party = (name: string, taxId: string, address: string): Party => ({ name, taxId, address });
 
@@ -142,12 +143,10 @@ export const DEMO: DemoCompany[] = [
   },
 ];
 
-const PERCENT: Record<VatRate, number> = { "23": 23, "8": 8, "5": 5, "0": 0, exempt: 0 };
-
 function lineOf([name, amount, unit, unitPrice, vatRate]: Item, ago: number): Line {
   const quantity = typeof amount === "number" ? amount : amount[ago]!;
   const net = Math.round(quantity * unitPrice);
-  const vat = Math.round((net * PERCENT[vatRate]) / 100);
+  const vat = vatOf(net, vatRate);
   return { name, quantity, unit, unitPrice, vatRate, net, vat, gross: net + vat };
 }
 

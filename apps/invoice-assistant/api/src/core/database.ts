@@ -52,6 +52,34 @@ const MIGRATIONS = [
     PRIMARY KEY (invoice_id, position)
   );
   `,
+  `
+  CREATE TABLE imports (
+    id UUID PRIMARY KEY,
+    position BIGINT GENERATED ALWAYS AS IDENTITY,
+    owner TEXT NOT NULL REFERENCES offices ON UPDATE CASCADE ON DELETE CASCADE,
+    source TEXT NOT NULL,
+    key TEXT NOT NULL,
+    name TEXT NOT NULL,
+    type TEXT NOT NULL,
+    content BYTEA NOT NULL,
+    state TEXT NOT NULL DEFAULT 'waiting' CHECK (state IN ('waiting', 'reading', 'done', 'failed')),
+    tries INTEGER NOT NULL DEFAULT 0,
+    turn UUID,
+    free_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    error JSONB,
+    known BOOLEAN NOT NULL DEFAULT false,
+    invoice_ids UUID[] NOT NULL DEFAULT '{}',
+    UNIQUE (owner, source, key)
+  );
+  CREATE INDEX imports_to_do ON imports (position) WHERE state IN ('waiting', 'reading');
+
+  ALTER TABLE invoices ADD COLUMN source_key TEXT, ADD COLUMN import_id UUID REFERENCES imports ON DELETE SET NULL;
+  UPDATE invoices SET source_key = (seller->>'taxId') || '/' || number;
+  ALTER TABLE invoices ALTER COLUMN source_key SET NOT NULL, ALTER COLUMN due_on DROP NOT NULL, ADD UNIQUE (owner, company_id, source, source_key);
+  CREATE INDEX invoices_of_import ON invoices (import_id);
+
+  ALTER TABLE invoice_lines ALTER COLUMN unit_price TYPE NUMERIC;
+  `,
 ];
 
 export const openInvoicesDatabase = (url?: string): Database => openDatabase({ schema: "invoices", migrations: MIGRATIONS, url });

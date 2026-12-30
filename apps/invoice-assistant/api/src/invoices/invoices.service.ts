@@ -44,15 +44,24 @@ export class InvoicesService {
   async one(owner: string, id: string): Promise<Invoice> {
     await this.offices.ensure(owner);
     const invoice = await this.db.one<Omit<Invoice, "lines">>(
-      `SELECT ${SUMMARY}, sold_on::text AS "soldOn", seller, buyer FROM invoices WHERE owner = $1 AND id::text = $2`,
+      `SELECT ${SUMMARY}, sold_on::text AS "soldOn", seller, buyer, (SELECT name FROM imports WHERE imports.id = import_id) AS original FROM invoices WHERE owner = $1 AND id::text = $2`,
       [owner, id],
     );
     if (!invoice) throw new NotFoundException(say("Nie ma takiej faktury.", "There is no such invoice."));
     const lines = await this.db.all<Line>(
-      `SELECT name, quantity::float8 AS quantity, unit, unit_price AS "unitPrice", vat_rate AS "vatRate", net, vat, gross
+      `SELECT name, quantity::float8 AS quantity, unit, unit_price::float8 AS "unitPrice", vat_rate AS "vatRate", net, vat, gross
        FROM invoice_lines WHERE invoice_id = $1 ORDER BY position`,
       [invoice.id],
     );
     return { ...invoice, lines };
+  }
+
+  async original(owner: string, id: string): Promise<{ name: string; type: string; content: Buffer }> {
+    const file = await this.db.one<{ name: string; type: string; content: Buffer }>(
+      "SELECT imports.name, type, content FROM invoices JOIN imports ON imports.id = import_id WHERE invoices.owner = $1 AND invoices.id::text = $2",
+      [owner, id],
+    );
+    if (!file) throw new NotFoundException(say("Ta faktura nie ma pliku.", "This invoice has no file."));
+    return file;
   }
 }

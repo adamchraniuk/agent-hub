@@ -76,6 +76,7 @@ test("an Invoice has its sides, Source and lines, and the lines add up to its su
     net: 263250,
     vat: 13163,
     gross: 276413,
+    original: null,
   });
 });
 

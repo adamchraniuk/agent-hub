@@ -1,0 +1,48 @@
+import type { Identity } from "auth-client";
+import type { Both } from "language";
+import type { Invoice, Source as SourceName } from "../../../shared/types.ts";
+
+/** The common format of all Sources. The checks know only this one. */
+export type ReadInvoice = Pick<Invoice, "number" | "issuedOn" | "soldOn" | "dueOn" | "seller" | "buyer" | "lines" | "net" | "vat" | "gross"> & {
+  /** The same Invoice read again from the same Source has the same one. */
+  key: string;
+};
+
+/** What a Source gave, byte for byte. It waits in Postgres until it is read, and stays there as the original of the Invoice. */
+export interface Original {
+  /** The same document asked for again has the same one. */
+  key: string;
+  name: string;
+  type: string;
+  content: Uint8Array;
+}
+
+/** What a Source may need when a person asks for an import. */
+export interface Asking {
+  person: Identity;
+  /** Of the person's request, for a Source that has to ask another app as that person. */
+  headers: Headers;
+  /** The day whose data the Office has, YYYY-MM-DD. */
+  openedOn: string;
+  files: { name: string; content: Uint8Array }[];
+}
+
+export interface Source {
+  /** Works while the person waits. When it throws, nothing is imported. */
+  collect(asking: Asking): Promise<Original[]>;
+  /** Works later in a job, without the person, and again after a failure or in another program. */
+  read(original: Original, signal: AbortSignal): Promise<ReadInvoice>;
+}
+
+export type Sources = Partial<Record<SourceName, Source>>;
+export const SOURCES = Symbol("SOURCES");
+
+/** The document itself is wrong, so another try would end the same way. The person sees the text. */
+export class Refused extends Error {
+  constructor(readonly both: Both) {
+    super(both.en);
+  }
+}
+export const refuse = (pl: string, en: string): never => {
+  throw new Refused({ pl, en });
+};

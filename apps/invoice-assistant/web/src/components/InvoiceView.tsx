@@ -12,7 +12,7 @@ export function InvoiceView({ id, companies, onClose }: { id: string; companies:
   useEffect(() => heading.current?.focus(), [invoice]);
 
   const side = (name: string, { name: who, taxId, address }: Party) => (
-    <div><dt>{name}</dt><dd><b lang="pl">{who}</b><br />{say("NIP", "Tax no.")} {taxId}<br /><span lang="pl">{address}</span></dd></div>
+    <div><dt>{name}</dt><dd><b lang="pl">{who}</b><br />{taxId && <>{say("NIP", "Tax no.")} {taxId}<br /></>}<span lang="pl">{address}</span></dd></div>
   );
   return (
     <section className="pane view" aria-label={say("Faktura", "Invoice")}>
@@ -31,7 +31,7 @@ export function InvoiceView({ id, companies, onClose }: { id: string; companies:
             <div><dt>{say("Źródło", "Source")}</dt><dd data-testid="source">{sourceName(say)[invoice.source]}</dd></div>
             <div><dt>{say("Wystawiona", "Issued")}</dt><dd>{format.day(invoice.issuedOn)}</dd></div>
             <div><dt>{say("Sprzedaż", "Sold")}</dt><dd>{format.day(invoice.soldOn)}</dd></div>
-            <div><dt>{say("Termin płatności", "Payment due")}</dt><dd>{format.day(invoice.dueOn)}</dd></div>
+            <div><dt>{say("Termin płatności", "Payment due")}</dt><dd>{invoice.dueOn ? format.day(invoice.dueOn) : say("nie podano", "not given")}</dd></div>
           </dl>
           <dl className="sides">
             {side(say("Sprzedawca", "Seller"), invoice.seller)}
@@ -42,7 +42,7 @@ export function InvoiceView({ id, companies, onClose }: { id: string; companies:
             <tbody>
               {invoice.lines.map((line, at) => (
                 <tr key={at}>
-                  <td><span lang="pl">{line.name}</span><small>{format.amount(line.quantity)} <span lang="pl">{line.unit}</span> × {format.money(line.unitPrice)}</small></td>
+                  <td><span lang="pl">{line.name}</span><small>{format.amount(line.quantity)} <span lang="pl">{line.unit}</span> × {format.price(line.unitPrice)}</small></td>
                   <td>{format.money(line.net)}</td>
                   <td>{format.money(line.vat)}<small>{rateName(say, line.vatRate)}</small></td>
                   <td>{format.money(line.gross)}</td>
