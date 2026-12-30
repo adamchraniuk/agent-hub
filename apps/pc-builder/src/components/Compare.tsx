@@ -15,7 +15,7 @@ export function Compare({ basis, builds, working, onEdit }: { basis: Basis; buil
   };
   return (
     <section aria-label={say("Porównanie zestawów", "Comparison of the builds")}>
-      <table role="table" className="compare">
+      <div className="compare-in"><table role="table" className="compare">
         <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col"><span className="vh">{say("Część", "Part")}</span></th>{builds.map((shown, i) => {
           const { sum, left, over, tone, short } = stateOf(basis, shown.build);
           return <th role="columnheader" scope="col" key={shown.name} data-testid="build" aria-busy={working(i)}><h3>{buildName(shown.name)}</h3><strong className="num">{sum}</strong><span className={`tag ${tone}`}>{short}</span><small className={over ? "over" : ""}>{left}</small></th>;
@@ -27,7 +27,7 @@ export function Compare({ basis, builds, working, onEdit }: { basis: Basis; buil
           })}
           <tr role="row" className="go"><th role="rowheader" scope="row"><span className="vh">{say("Zmiana", "Change")}</span></th>{builds.map((shown, i) => <td role="cell" key={shown.name}><button type="button" onClick={() => onEdit(i)} aria-label={say(`Zmień części: ${buildName(shown.name)}`, `Change parts: ${buildName(shown.name)}`)}>{say("Zmień części", "Change parts")}</button></td>)}</tr>
         </tbody>
-      </table>
+      </table></div>
       <p className="q">{say("Przygaszony tekst: ta sama część w obu zestawach.", "Quieter text: the same part in both builds.")}</p>
     </section>
   );

@@ -14,6 +14,7 @@ The look of every app: colours for the light and the dark mode, type, spacing an
 | Text that is not saved: the browser asks before the page closes | `useUnsaved(typed)` from `ui/react`, or `holdUnsaved()`, `isUnsaved()` and `watchUnsaved()` from `ui/browser` |
 | Icons | `Icon` from `ui/react`, drawn in the colour of the text |
 | Tabs, segments, menus, tags, notes | classes in `style.css`: `tabs`, `seg`, `menu`, `tag`, `issue` |
+| Two things side by side | a table with the class `compare` in a box with `compare-in`. In a narrow box the name of a row stands above its cells, so write out the roles of the table. The head stays in sight. In a scrolled box with a padding at the top, set `--stick` to minus that padding. `--columns` says how many are compared when it is not two |
 
 The mode is the choice of the person, kept in the cookie `agent-hub.mode`, which the browser sends to every app on this host. Without it the system decides.
 

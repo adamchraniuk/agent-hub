@@ -26,14 +26,7 @@ details.menu .settings button { border: 1px solid var(--edge); border-radius: 0;
 .result { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .switches { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
 .over { color: var(--bad); }
-
-.compare { width: 100%; border-collapse: collapse; table-layout: fixed; }
-.compare :is(td, th) { padding: 12px 16px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
-.compare thead { position: sticky; top: 0; z-index: 2; background: var(--bg); } .compare thead th { box-shadow: inset 0 -1px var(--line); border: 0; font-weight: 400; }
-.compare tr > :first-child { width: 170px; padding-left: 0; font-weight: 400; color: var(--soft); }
-.compare thead strong { display: block; margin: 2px 0 6px; font-size: var(--t5); line-height: 1.2; } .compare small { display: block; margin-top: 2px; }
-.compare td { font-weight: 600; } .compare td small { font-weight: 400; } .compare .same td { color: var(--soft); font-weight: 400; } .compare .go :is(td, th) { border: 0; }
-.compare + .q { margin-top: 8px; }
+.compare-in + .q { margin-top: 8px; }
 
 .editor { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 400px); border: 1px solid var(--line); border-radius: var(--r3); }
 .editor > div { padding: 6px 20px 14px; }
@@ -83,10 +76,6 @@ code { font-size: var(--t2); overflow-wrap: anywhere; }
   main { padding: 14px 14px 32px; } .top { padding-inline: 14px; flex-wrap: wrap; } .ask { padding: 14px; }
   label.c, .examples button, .source > :is(a, button), .mine button, .settings a { min-height: 44px; } .source > a, .settings a { display: inline-flex; align-items: center; } details.more > summary, .quality summary { padding-block: 10px; }
   .switches, .switches .seg { width: 100%; } .switches .seg button { flex: 1; padding: 6px 8px; }
-  .compare, .compare :is(thead, tbody) { display: block; } .compare tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .compare :is(td, th) { padding: 8px 10px 10px 0; } .compare tbody tr { border-bottom: 1px solid var(--line); } .compare tbody :is(td, th) { border: 0; }
-  .compare tr > :first-child { width: auto; grid-row: 1; grid-column: 1 / -1; padding: 9px 0 0; font-size: var(--t1); } .compare thead tr > :first-child, .compare .go > :first-child { padding: 0; }
-  .compare td { font-size: var(--t2); } .compare thead strong { font-size: var(--t4); } .compare h3 { font-size: var(--t2); } .compare .go button { width: 100%; padding: 0 8px; }
   .editor > div { padding-inline: 14px; } .slots > li.bad { margin-inline: -14px; padding-inline: 11px 14px; } .editor aside { padding-inline: 14px; } .editor aside > header { margin-inline: -14px; padding-inline: 14px; } .glance { margin-inline: -14px; padding-inline: 14px; }
   .options { padding-left: 8px; } .options button { padding: 9px 10px; } .options .num { white-space: normal; max-width: 92px; }
   .change .main { width: 100%; }
