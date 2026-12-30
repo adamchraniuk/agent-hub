@@ -62,8 +62,8 @@ export const ROWS: Rows<typeof BUILDS> = [
     description: "Built bench of red brick with a brick back wall and two brick arms with pale concrete caps, and a seat of wooden boards between them" },
   { id: "bench-concrete-frame", pl: "Ławka z ramy betonowej", en: "Cast concrete frame bench", style: "modern", materials: ["concrete", "wood"], width: 1.7, depth: 0.45, height: 0.45, build: "mass", settings: { base: "cast", colour: "#c9c6bf", wood: "#a8713f" },
     description: "Minimal bench cast as one light grey concrete frame, open below, with narrow wooden slats let into the seat" },
-  { id: "bench-railway-sleepers", pl: "Ławka z podkładów kolejowych", en: "Railway sleeper bench", style: "industrial", materials: ["wood"], width: 1.9, depth: 0.62, height: 0.82, build: "mass", settings: { base: "sleepers", back: true, wood: "#77604b" },
-    description: "Massive bench stacked from old dark brown railway sleepers, two as the seat and two as the back, held by rusty bolts" },
+  { id: "bench-heavy-oak-beams", pl: "Ławka z grubych belek dębowych", en: "Heavy oak beam bench", style: "industrial", materials: ["wood"], width: 1.9, depth: 0.62, height: 0.82, build: "mass", settings: { base: "sleepers", back: true, wood: "#77604b" },
+    description: "Massive bench stacked from thick dark oiled oak beams, two as the seat and two as the back, held by rusty bolts" },
 
   { id: "bench-between-planters", pl: "Ławka między donicami", en: "Bench between two planters", style: "modern", materials: ["wood"], width: 2.2, depth: 0.5, height: 0.95, build: "planters",
     description: "Wooden bench between two square planters of horizontal boards with flowering lavender" },
