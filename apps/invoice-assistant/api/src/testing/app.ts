@@ -1,18 +1,30 @@
 import "reflect-metadata";
 import { afterAll } from "bun:test";
+import type { ModelCall } from "agent-models";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Test } from "@nestjs/testing";
 import { startTestAuth, type TestPerson } from "auth-client/testing";
 import { testDatabase } from "database/testing";
-import type { Import, Imported, InvoiceList, Office } from "../../../shared/types.ts";
+import type { Import, Imported, InvoiceList, InvoicesCard, Office } from "../../../shared/types.ts";
 import { AppModule } from "../app.module.ts";
 import { configureApp } from "../core/configureApp.ts";
 import type { Settings } from "../core/settings.ts";
-import { CLOCK, SETTINGS } from "../core/tokens.ts";
+import { CLOCK, MODEL, SETTINGS } from "../core/tokens.ts";
 import { type Sources, SOURCES } from "../imports/source.ts";
 import { type Times, TIMES } from "../imports/worker.ts";
 
 export const SCREEN = "http://127.0.0.1:3060";
+
+interface Answer {
+  status: number;
+  types: string[];
+  text: string;
+  card: InvoicesCard | undefined;
+  steps: { title: string; detail?: string; path: string[]; tone?: string }[];
+  statuses: { text: string }[];
+  usage: { model: string; input: number; output: number }[];
+  errors: string[];
+}
 
 interface Options {
   today?: string;
@@ -22,16 +34,19 @@ interface Options {
   times?: Partial<Times>;
   /** Starts something that stands at Northdesk's address and uses the same login service. */
   northdesk?: (login: string) => Promise<string>;
+  /** Stands for the language model. Without it the app has none. */
+  model?: ModelCall;
 }
 
 /** The whole API over HTTP, with an empty database and a login service of its own. Call it at the top of a test file, not in a test. */
-export async function openInvoices({ today = "2026-11-20", database, sources, times, northdesk }: Options = {}) {
+export async function openInvoices({ today = "2026-11-20", database, sources, times, northdesk, model }: Options = {}) {
   const login = await startTestAuth();
-  const settings: Settings = { api: new URL("http://127.0.0.1:0"), screen: new URL(SCREEN), northdesk: new URL((await northdesk?.(login.url)) ?? "http://127.0.0.1:1"), auth: login.url, database: database ?? (await testDatabase()) };
+  const settings: Settings = { api: new URL("http://127.0.0.1:0"), screen: new URL(SCREEN), northdesk: new URL((await northdesk?.(login.url)) ?? "http://127.0.0.1:1"), model: model && "test:model", auth: login.url, database: database ?? (await testDatabase()) };
   let now = new Date(`${today}T12:00:00Z`);
   const building = Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(SETTINGS).useValue(settings)
     .overrideProvider(CLOCK).useValue(() => now)
+    .overrideProvider(MODEL).useValue(model ?? null)
     .overrideProvider(TIMES).useValue({ look: 50, hold: 5000, pause: 10, ...times });
   if (sources) building.overrideProvider(SOURCES).useValue(sources);
   const testing = await building.compile();
@@ -44,8 +59,8 @@ export async function openInvoices({ today = "2026-11-20", database, sources, ti
   const request = (path: string, headers: Record<string, string> = {}, method = "GET", body?: BodyInit) => fetch(`${base}${path}`, { method, headers, body });
 
   /** Somebody with a session, who asks as the screen does. */
-  function person(id: string, role: TestPerson["role"] = "user") {
-    const session = login.signIn({ id, role });
+  function person(id: string, role: TestPerson["role"] = "user", guests: string[] = []) {
+    const session = login.signIn({ id, role, guests });
     async function ask<Body>(path: string, method = "GET", sent?: BodyInit): Promise<Body> {
       const response = await request(path, session, method, sent);
       if (!response.ok) throw new Error(`${method} ${path}: ${response.status} ${await response.text()}`);
@@ -65,7 +80,18 @@ export async function openInvoices({ today = "2026-11-20", database, sources, ti
       }
       throw new Error(`Still at work: ${JSON.stringify(await imports())}`);
     }
+    /** The message as the hub sends it, which works for this person, or as the screen does. */
+    async function chat(text: string, { last = null, viaHub = true, language = "pl", ...rest }: { last?: InvoicesCard | null; viaHub?: boolean; language?: string; skills?: object[] } = {}): Promise<Answer> {
+      const headers = viaHub ? { authorization: `Bearer ${await login.sign({ id, role, name: id, guests, viaHub })}` } : session;
+      const response = await request("agent/chat", { ...headers, "content-type": "application/json", "accept-language": language }, "POST", JSON.stringify({ text, last, ...rest }));
+      const body = await response.text();
+      const chunks = body.split("\n\n").filter((line) => line.startsWith("data: {")).map((line) => JSON.parse(line.slice(6)));
+      const of = (type: string) => chunks.filter((chunk) => chunk.type === type);
+      const data = (type: string) => of(`data-${type}`).map((chunk) => chunk.data);
+      return { status: response.status, types: chunks.map(({ type }) => type), text: of("text-delta").map(({ delta }) => delta).join(""), card: data("invoices").at(-1), steps: data("step"), statuses: data("status"), usage: data("usage"), errors: of("error").map(({ errorText }) => errorText) };
+    }
     return {
+      chat,
       imports,
       settled,
       ksef: () => ask<Imported>("imports/ksef", "POST"),

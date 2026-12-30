@@ -43,6 +43,7 @@ test("a file gives the same kind of Invoice as KSeF, with everything that is in 
     direction: "cost",
     number: "OR/2026/12/308",
     partner: "Opakowania Ryś & Syn Sp. z o.o.",
+    category: "materials",
     state: "to_check",
     source: "file",
     issuedOn: "2026-12-15",

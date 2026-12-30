@@ -1,27 +1,18 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Database, Queries } from "database";
 import { say } from "language";
-import { type Decided, type Direction, type Finding, type Invoice, type InvoiceList, type InvoiceState, type InvoiceSummary, type Line, STOPS_APPROVAL, type Sums } from "../../../shared/types.ts";
+import { type Decided, type Finding, type Invoice, type InvoiceList, type InvoiceState, type InvoiceSummary, type Line, STOPS_APPROVAL } from "../../../shared/types.ts";
 import { polishDay } from "../core/polishDay.ts";
 import { type Clock, CLOCK, DATABASE } from "../core/tokens.ts";
 import { FindingsService } from "../findings/findings.service.ts";
 import { OfficeService } from "../office/office.service.ts";
+import { categoryOf } from "./category.ts";
 import type { Row } from "./csv.ts";
 import type { CsvQuery, ListQuery } from "./schema.ts";
 import { SUMMARY } from "./summary.ts";
+import { sumsOf } from "./sums.ts";
 
-type Kept<Kind extends InvoiceSummary> = Omit<Kind, "attention" | "findings" | "lines">;
-
-function sumsOf(invoices: InvoiceSummary[], direction: Direction): Sums {
-  const sums = { net: 0, vat: 0, gross: 0 };
-  for (const one of invoices) {
-    if (one.direction !== direction || one.state === "rejected" || one.outOfScope.length) continue;
-    sums.net += one.net;
-    sums.vat += one.vat;
-    sums.gross += one.gross;
-  }
-  return sums;
-}
+type Kept<Kind extends InvoiceSummary> = Omit<Kind, "attention" | "category" | "findings" | "lines">;
 
 const FILTERED = `
   WHERE owner = $1
@@ -56,9 +47,12 @@ export class InvoicesService {
   }
 
   private async listed(on: Queries, owner: string, query: ListQuery): Promise<InvoiceSummary[]> {
-    const invoices = await on.all<Kept<InvoiceSummary>>(`SELECT ${SUMMARY} FROM invoices ${FILTERED}`, filters(owner, query));
+    const invoices = await on.all<Kept<InvoiceSummary> & { lines: Pick<Line, "name" | "net">[] }>(
+      `SELECT ${SUMMARY}, (SELECT COALESCE(json_agg(json_build_object('name', name, 'net', net) ORDER BY position), '[]') FROM invoice_lines WHERE invoice_id = invoices.id) AS lines FROM invoices ${FILTERED}`,
+      filters(owner, query),
+    );
     const findings = await this.findings.all(on, owner);
-    return invoices.map((one) => ({ ...one, attention: attentionOf(one.id, findings) }));
+    return invoices.map(({ lines, ...one }) => ({ ...one, category: categoryOf(one.direction, lines), attention: attentionOf(one.id, findings) }));
   }
 
   async one(owner: string, id: string): Promise<Invoice> {
@@ -75,7 +69,7 @@ export class InvoicesService {
         [invoice.id],
       );
       const findings = await this.findings.all(on, owner);
-      return { ...invoice, lines, attention: attentionOf(invoice.id, findings), findings: findings.filter(({ invoices }) => invoices.includes(invoice.id)) };
+      return { ...invoice, lines, category: categoryOf(invoice.direction, lines), attention: attentionOf(invoice.id, findings), findings: findings.filter(({ invoices }) => invoices.includes(invoice.id)) };
     }, { readOnly: true });
   }
 

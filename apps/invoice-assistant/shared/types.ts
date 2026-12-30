@@ -27,6 +27,10 @@ export interface Office {
   months: string[];
 }
 
+/** What a cost was for. The rule is in api/src/invoices/category.ts. */
+export const CATEGORIES = ["rent", "energy", "telecom", "fuel", "software", "waste", "materials", "equipment", "services", "other"] as const;
+export type Category = (typeof CATEGORIES)[number];
+
 /** All in whole grosze. */
 export interface Sums {
   net: number;
@@ -52,6 +56,8 @@ export interface InvoiceSummary extends Sums {
   currency: string;
   /** Empty for an Invoice that is checked and counted. */
   outOfScope: OutOfScope[];
+  /** None for a sales Invoice. */
+  category: Category | null;
   /** The kinds of its open Findings. */
   attention: FindingKind[];
 }
@@ -173,4 +179,29 @@ export interface Imports extends ImportList {
 export interface Imported extends ImportList {
   /** How many of them were not known before. */
   fresh: number;
+}
+
+/** What the screen can show, as the names in its address. */
+export interface View {
+  company?: string;
+  month?: string;
+  state?: InvoiceState;
+  invoice?: string;
+}
+
+/** An answer of the agent as a card, with ready texts, so that the hub can draw it without knowing Invoices. */
+export interface InvoicesCard {
+  /** The Company and the month. */
+  title: string;
+  label: string;
+  /** Something in it needs a person. */
+  attention: boolean;
+  rows: { title: string; detail: string; amount: string; tag?: string; invoice?: string }[];
+  /** The Invoices behind the numbers. */
+  basis: { invoice: string; number: string; partner: string; amount: string }[];
+  /** What the card leaves out. */
+  more: string;
+  view: View;
+  /** The question as the agent understood it. It comes back with the next message, because the agent remembers no conversation. */
+  asked: unknown;
 }

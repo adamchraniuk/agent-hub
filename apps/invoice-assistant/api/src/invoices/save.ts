@@ -1,7 +1,7 @@
 import { json, type Queries } from "database";
 import type { Invoice } from "../../../shared/types.ts";
 
-export type NewInvoice = Omit<Invoice, "partner" | "original" | "attention" | "findings"> & {
+export type NewInvoice = Omit<Invoice, "partner" | "original" | "category" | "attention" | "findings"> & {
   owner: string;
   /** The same Invoice from the same Source has the same one. */
   sourceKey: string;

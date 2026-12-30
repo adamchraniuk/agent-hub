@@ -93,6 +93,12 @@ const MIGRATIONS = [
     PRIMARY KEY (owner, finding)
   );
   `,
+  `
+  -- From it come the ids of the demo data. They stay when the Office moves to an account, and the guest who had it can open another one.
+  ALTER TABLE offices ADD COLUMN seed TEXT;
+  UPDATE offices SET seed = owner;
+  ALTER TABLE offices ALTER COLUMN seed SET NOT NULL;
+  `,
 ];
 
 export const openInvoicesDatabase = (url?: string): Database => openDatabase({ schema: "invoices", migrations: MIGRATIONS, url });

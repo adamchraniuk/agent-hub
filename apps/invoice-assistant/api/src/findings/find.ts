@@ -3,7 +3,7 @@ import { type Finding, FINDING_KINDS, type InvoiceSummary, type MissingFinding, 
 import { vatOf } from "../invoices/vat.ts";
 
 /** What the checks need to know about an Invoice. */
-export type Checked = Omit<InvoiceSummary, "attention"> & {
+export type Checked = Omit<InvoiceSummary, "attention" | "category"> & {
   seller: Party;
   buyer: Party;
   /** Its lines, together for each rate. */

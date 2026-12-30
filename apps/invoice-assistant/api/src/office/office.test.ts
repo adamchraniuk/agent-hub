@@ -91,3 +91,27 @@ test("errors are in the language of the person", async () => {
   const said = async (language: string) => (await (await request("invoices/x", { ...person("ola").session, "accept-language": language })).json()) as { error: string };
   expect([await said("pl"), await said("en")]).toEqual([{ error: "Nie ma takiej faktury." }, { error: "There is no such invoice." }]);
 });
+
+test("the Office of a guest moves to the account at sign-in, with everything that was done in it", async () => {
+  const guest = person("gosc-1", "guest");
+  // The address of the screen lets a guest in only through the hub, which asks for them.
+  const before = await guest.list();
+  const waiting = before.invoices.find(({ state, attention }) => state === "to_check" && !attention.length)!;
+  await guest.send("invoices/decide", { ids: [waiting.id], state: "approved" });
+  const account = person("hela", "user", ["gosc-1"]);
+  const [office, list] = await Promise.all([account.office(), account.list()]);
+  expect(office.companies).toHaveLength(3);
+  expect(list.invoices.map(({ id }) => id)).toEqual(before.invoices.map(({ id }) => id));
+  expect((await account.ask<Invoice>(`invoices/${waiting.id}`)).state).toBe("approved");
+  await account.ask("office/restore", "POST");
+  expect((await account.list()).invoices.map(({ id }) => id)).toEqual(before.invoices.map(({ id }) => id));
+  // The same browser may be a guest again.
+  expect((await guest.list()).invoices).toHaveLength(before.invoices.length);
+});
+
+test("an account that already has an Office keeps its own", async () => {
+  const [mine, guests] = [await everything(person("igor")), await everything(person("gosc-2", "guest"))];
+  const signedIn = person("igor", "user", ["gosc-2"]);
+  expect(await everything(signedIn)).toEqual(mine);
+  expect(await everything(person("gosc-2", "guest"))).toEqual(guests);
+});

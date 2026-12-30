@@ -1,4 +1,4 @@
-import type { Direction, FindingKind, ImportState, InvoiceState, OutOfScope, Source, VatRate } from "./types.ts";
+import type { Category, Direction, FindingKind, ImportState, InvoiceState, OutOfScope, Source, VatRate } from "./types.ts";
 
 type Say = (pl: string, en: string) => string;
 
@@ -35,4 +35,16 @@ export const outOfScopeName = (say: Say): Record<OutOfScope, string> => ({
   rate: say("inna stawka VAT", "other VAT rate"),
   procedure: say("szczególna procedura VAT", "special VAT procedure"),
   gross_prices: say("ceny brutto", "gross prices"),
+});
+export const categoryName = (say: Say): Record<Category, string> => ({
+  rent: say("Najem", "Rent"),
+  energy: say("Energia i media", "Energy and utilities"),
+  telecom: say("Internet i telefon", "Internet and phone"),
+  fuel: say("Paliwo", "Fuel"),
+  software: say("Programy i licencje", "Software and licences"),
+  waste: say("Odpady i czystość", "Waste and cleaning"),
+  materials: say("Towary i materiały", "Goods and materials"),
+  equipment: say("Wyposażenie", "Equipment"),
+  services: say("Usługi", "Services"),
+  other: say("Inne", "Other"),
 });
