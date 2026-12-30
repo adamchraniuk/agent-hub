@@ -232,16 +232,33 @@ export const BUILDS = {
 
   /** Bays of bricks, blocks or field stones, with air holes. */
   masonry: define({ wall: "brick" as "brick" | "stone" | "block" | "timber", bays: 2, gate: true as boolean, thick: 0.12 }, (k, { w, d, h }, s) => {
-    const cover = { brick: paint.redBrick(), stone: paint.masonry(), block: paint.concrete(), timber: paint.roughWood("#6f5a45") }[s.wall];
+    const cover = { brick: paint.redBrick(), stone: paint.masonry(), block: paint.concrete(), timber: paint.roughWood("#8a6d50") }[s.wall];
     const wood = paint.roughWood("#a98256");
     const t = s.thick;
     const row = s.wall === "brick" ? 0.075 : 0.2;
     const cap = s.wall === "brick" || s.wall === "stone" ? paint.stone("#b8b0a2") : cover;
     const top = h - 0.05;
+    /** Thick beams that pass each other in turns at the corners. */
+    const beams = () => {
+      const n = Math.max(3, Math.round(h / 0.17));
+      const each = h / n;
+      const [end, dark] = [paint.roughWood("#c2a27a"), paint.roughWood("#3f3126")];
+      const put = (long: number, i: number) => { k.box([0, i * each, 0], [long, each - (i < n - 1 ? 0.016 : 0), t], cover, { grain: "x" }); for (const e of [-1, 1]) k.box([e * (long / 2), i * each + 0.012, 0], [0.004, each - 0.036, t - 0.024], end); };
+      const gap = (w - t) / s.bays;
+      k.box([0, 0, -d / 2 + t / 2], [w - 0.04, h - 0.03, t - 0.04], dark);
+      for (let b = 0; b <= s.bays; b++) k.box([-w / 2 + t / 2 + b * gap, 0, 0], [t - 0.04, h - 0.03, d - 0.04], dark);
+      for (let i = 0; i < n; i++) {
+        const through = i % 2 === 0;
+        const back = through ? w - 0.004 : w - 2 * t - 0.012;
+        const split = [0.38, 0.62, 0.62, 0.38][i % 4]!;
+        for (const [c, part] of [[split / 2 - 0.5, split], [split / 2, 1 - split]] as const) k.within([c * back, 0, -d / 2 + t / 2], 0, () => put(part * back - 0.006, i));
+        for (let b = 0; b <= s.bays; b++) { const long = through || (b > 0 && b < s.bays) ? d - t - 0.012 : d - 0.004; k.within([-w / 2 + t / 2 + b * gap, 0, (d - long) / 2 - 0.002], Math.PI / 2, () => put(long, i)); }
+      }
+    };
     const wall = (long: number, tall: number) => {
       if (s.wall === "stone") { k.box([0, 0, 0], [long, tall, t], cover); return; }
       const n = Math.max(2, Math.round(tall / row));
-      const size = s.wall === "brick" ? 0.25 : s.wall === "block" ? 0.4 : long;
+      const size = s.wall === "brick" ? 0.25 : 0.4;
       const honey = s.wall === "brick";
       let solid = 0;
       if (honey) { solid = Math.ceil(n * 0.3); k.box([0, 0, 0], [long, (tall * solid) / n, t], cover); k.box([0, (tall * (n - 1)) / n, 0], [long, tall / n, t], cover); }
@@ -252,10 +269,11 @@ export const BUILDS = {
       }
     };
     const step = (w - t) / s.bays;
-    k.within([0, 0, -d / 2 + t / 2], 0, () => wall(w, top));
-    for (let i = 0; i <= s.bays; i++) k.within([-w / 2 + t / 2 + i * step, 0, t / 2], Math.PI / 2, () => wall(d - t, i && i < s.bays ? top * 0.9 : top));
-    k.box([0, top, -d / 2 + t / 2], [w, 0.05, t + 0.02], cap);
-    for (const e of [-1, 1]) k.box([e * (w / 2 - t / 2), top, t / 2 + 0.005], [t, 0.05, d - t - 0.01], cap);
+    if (s.wall === "timber") beams();
+    else k.within([0, 0, -d / 2 + t / 2], 0, () => wall(w, top));
+    if (s.wall !== "timber") for (let i = 0; i <= s.bays; i++) k.within([-w / 2 + t / 2 + i * step, 0, t / 2], Math.PI / 2, () => wall(d - t, i && i < s.bays ? top * 0.9 : top));
+    if (s.wall !== "timber") k.box([0, top, -d / 2 + t / 2], [w, 0.05, t + 0.02], cap);
+    if (s.wall !== "timber") for (const e of [-1, 1]) k.box([e * (w / 2 - t / 2), top, t / 2 + 0.005], [t, 0.05, d - t - 0.01], cap);
     for (let i = 0; i < s.bays; i++) {
       const x = -w / 2 + t / 2 + (i + 0.5) * step;
       const full = top * [0.78, 0.55, 0.32][i % 3]!;
@@ -277,8 +295,12 @@ export const BUILDS = {
     k.lathe([0, 0, 0], profile, body, { sides: 24, stretch });
     const neck = profile[profile.length - 1]![0];
     if (s.form === "ribbed") {
-      for (let i = 0; i < 24; i++) { const a = ((i + 0.5) / 24) * Math.PI * 2; k.beam([Math.sin(a) * r * 0.885, 0.02, Math.cos(a) * r * 0.885 * stretch[1]], [Math.sin(a) * r * 0.965, top * 0.94, Math.cos(a) * r * 0.965 * stretch[1]], [0.03, 0.03], body); }
-      for (const e of [-1, 1]) k.tube([[e * r * 0.93, top * 0.66, -0.09], [e * (r - 0.012), top * 0.68, -0.07], [e * (r - 0.012), top * 0.68, 0.07], [e * r * 0.93, top * 0.66, 0.09]], 0.012, lid, { sides: 6 });
+      for (let i = 0; i < 24; i++) { if ([5, 6, 17, 18].includes(i)) continue; const a = ((i + 0.5) / 24) * Math.PI * 2; k.beam([Math.sin(a) * r * 0.885, 0.02, Math.cos(a) * r * 0.885 * stretch[1]], [Math.sin(a) * r * 0.965, top * 0.94, Math.cos(a) * r * 0.965 * stretch[1]], [0.03, 0.03], body); }
+      for (const e of [-1, 1]) {
+        const y = top * 0.72;
+        k.box([e * r * 0.948, y - 0.035, 0], [0.018, 0.07, 0.165], lid);
+        k.tube([[e * r * 0.95, y, -0.065], [e * (r * 1.03), y, -0.058], [e * (r * 1.045), y, 0], [e * (r * 1.03), y, 0.058], [e * r * 0.95, y, 0.065]], 0.011, lid, { sides: 8, curve: 2 });
+      }
     }
     const high = h - 0.045 - top;
     k.lathe([0, top, 0], [[neck * 1.05, -0.03], [neck * 1.07, 0.012], [neck * 0.9, high * 0.6], [neck * 0.3, high], [0, high]], lid, { sides: 20, stretch });
@@ -609,20 +631,38 @@ export const BUILDS = {
     k.box([cx, y * 0.28 + 0.07, 0], [long + 0.2, 0.035, 0.1], frame);
   }),
 
-  /** Old car tyres on top of each other. */
-  tyres: define({ count: 4 }, (k, { w, d, h }, s) => {
-    const each = (h - 0.075) / s.count;
-    const wood = paint.roughWood("#b08a5e");
-    for (let i = 0; i < s.count; i++) {
-      const r = w / 2 - 0.022;
-      const [x, z] = [k.random(-0.016, 0.016), k.random(-0.016, 0.016)];
-      const colour = ["#4a4c4e", "#7d9a6a", "#4a4c4e", "#c9b27a"][i % 4]!;
-      k.lathe([x, i * each, z], [[r * 0.6, each * 0.1], [r * 0.7, 0], [r * 0.92, each * 0.06], [r, each * 0.24], [r, each * 0.76], [r * 0.92, each * 0.94], [r * 0.7, each * 0.995], [r * 0.6, each * 0.9]], paint.rubber(colour), { sides: 20, stretch: [1, d / w] });
-      k.around(20, r, ([px, , pz], turn) => k.box([x + px * 0.995, i * each + each * 0.26, z + pz * 0.995 * (d / w)], [0.05, each * 0.48, 0.014], paint.rubber(colour), { turn: [0, turn, 0.25] }));
+  /** Two bays under a small roof that keeps the rain off. */
+  "roofed-bays": define({ bays: 2, wood: "#a9794a", posts: "#7d5836" }, (k, { w, d, h }, s) => {
+    const [wood, post] = [paint.wood(s.wood), paint.wood(s.posts)];
+    const [x, z] = [w / 2 - 0.14, d / 2 - 0.16];
+    const [front, back] = [h - 0.03, h * 0.83];
+    const at = (pz: number) => back + ((front - back) * (pz + d / 2)) / d;
+    k.slab([[-w / 2, front, d / 2], [w / 2, front, d / 2], [w / 2, back, -d / 2], [-w / 2, back, -d / 2]], 0.025, paint.corrugated("#8d9699"));
+    k.beam([-w / 2, front + 0.012, d / 2 - 0.015], [w / 2, front + 0.012, d / 2 - 0.015], [0.03, 0.036], paint.galvanised());
+    const step = (2 * x) / s.bays;
+    const wall = h * 0.5;
+    const rows = Math.max(4, Math.round(wall / 0.13));
+    const y = (i: number) => 0.05 + (i * (wall - 0.05)) / rows;
+    for (let b = 0; b <= s.bays; b++) {
+      const px = -x + b * step;
+      for (const pz of [-z, z]) k.box([px, 0, pz], [0.08, at(pz) - 0.1, 0.08], post);
+      k.beam([px, at(-d / 2 + 0.03) - 0.065, -d / 2 + 0.03], [px, at(d / 2 - 0.03) - 0.065, d / 2 - 0.03], [0.06, 0.08], post);
+      for (let i = 0; i < rows; i++) k.box([px, y(i), 0], [0.022, 0.1, 2 * z - 0.08], wood);
     }
-    const top = h - 0.075;
-    k.disc([0, top, 0], w * 0.4, 0.026, wood, { sides: 20, stretch: [1, d / w] });
-    for (const e of [-1, 1]) k.box([e * w * 0.16, top + 0.026, 0], [0.07, 0.02, d * 0.62], wood);
-    k.pole([-0.09, top + 0.056, 0], [0.09, top + 0.056, 0], 0.018, wood);
+    for (const pz of [-z, z]) k.box([0, at(pz) - 0.19, pz], [2 * x + 0.16, 0.09, 0.05], post);
+    for (const e of [-1, 1]) k.beam([e * x, at(z) - 0.5, z], [e * (x - 0.3), at(z) - 0.15, z], [0.05, 0.06], post);
+    for (let i = 0; i < rows; i++) k.box([0, y(i), -z - 0.05], [2 * x + 0.08, 0.1, 0.022], wood);
+    for (let b = 0; b < s.bays; b++) {
+      const c = -x + (b + 0.5) * step;
+      const boards = Math.max(2, Math.round(rows * (b % 2 ? 0.5 : 0.85)));
+      for (let i = 0; i < boards; i++) k.box([c, y(i), z], [step - 0.09, 0.1, 0.024], wood);
+      const full = wall * (b % 2 ? 0.52 : 0.92);
+      heap(k, c, [step - 0.03, 2 * z - 0.03], full, b % 2 ? "#a08a74" : "#ffffff");
+      scraps(k, [c, 0], [step * 0.5, d * 0.4], full * 0.98, b % 2 ? 4 : 12);
+    }
+    const fork = paint.metal("#4a5054");
+    const fx = x - step * 0.3;
+    k.pole([fx, wall * 0.42, z * 0.35], [fx, h * 0.76, -z * 0.35], 0.015, post, { sides: 7 });
+    k.box([fx, h * 0.76 - 0.01, -z * 0.36], [0.12, 0.028, 0.028], fork);
   }),
 };
