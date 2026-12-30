@@ -6,6 +6,7 @@ import { bounds, type Point, type Ring } from "../geo/polygon";
 import { decimal, named, skillTitle, variantName, VERDICTS } from "../names";
 import type { Project, Variant } from "../project";
 import { plantList, plantsOf } from "../garden/plants";
+import { allSides, dimensionText, placeSides } from "../garden/dimensions";
 import { labelPoints, sizeText } from "../garden/labels";
 import { lowFirst } from "../garden/order";
 import { checkLayout, NOT_CHECKED, shapeOf } from "../rules/check";
@@ -19,6 +20,7 @@ const FONTS = join(process.cwd(), "node_modules", "dejavu-fonts-ttf", "ttf");
 const n = (v: number, digits = 2) => decimal(v.toFixed(digits));
 const SCALES = [100, 200, 250, 500, 1000, 2000];
 const MM = 72 / 25.4;
+const SMALL = 4.5;
 const upright = (angle: number) => ((((angle + 90) % 180) + 180) % 180) - 90;
 
 export async function toPdf({ card, project, skill, variant }: { card: ParcelCard; project: Project; skill: Skill; variant: Variant }): Promise<Uint8Array> {
@@ -79,6 +81,12 @@ export async function toPdf({ card, project, skill, variant }: { card: ParcelCar
     centered(n(s.length), [mid[0] + ((mid[0] - middle[0]) / away) * 9, mid[1] + ((mid[1] - middle[1]) / away) * 9], 7.5, angle);
   }
   const points = labelPoints(variant.layout.elements);
+  if (garden)
+    for (const l of placeSides(allSides(card, variant.layout.elements), SMALL / k, [...points.values()].map((at) => ({ at, radius: 4 / k })))) {
+      const [w, h] = [l.text.length * SMALL * 0.62, SMALL * 1.1];
+      doc.save().translate(...at(l.at)).rotate(-l.angle).rect(-w / 2, -h / 2, w, h).fillOpacity(0.85).fill("#ffffff").restore();
+      centered(l.text, at(l.at), SMALL, -l.angle, "#0b3fd6");
+    }
   for (const [i, e] of variant.layout.elements.entries()) centered(garden ? String(i + 1) : `${e.label}\n${n(e.width)} × ${n(e.depth)}`, at(garden ? points.get(e.id)! : [e.x, e.y]), garden ? 7 : 6, e.depth > 2 * e.width ? upright(90 - e.rotation) : 0);
   if (project.assumptions.access) doc.circle(...at(project.assumptions.access), 4).fill("#d00000");
   doc.restore();
@@ -111,7 +119,7 @@ export async function toPdf({ card, project, skill, variant }: { card: ParcelCar
   line(variant.layout.rationale);
   if (garden) {
     heading(say("Elementy (numery na rysunku)", "Elements (numbers on the drawing)"));
-    variant.layout.elements.forEach((e, i) => line(`${i + 1}. ${e.label}: ${sizeText(e)}${e.existing ? say(" (istnieje)", " (exists)") : ""}`));
+    variant.layout.elements.forEach((e, i) => line(`${i + 1}. ${e.label}: ${dimensionText(e)}${e.existing ? say(" (istnieje)", " (exists)") : ""}`));
     heading(say("Rośliny", "Plants"));
     for (const p of plantList(variant.layout.elements)) line(say(`${p.count} × ${p.name}, szerokość ${n(p.spread, 1)} m, wysokość ${n(p.height, 1)} m: ${p.places.join(", ")}`, `${p.count} × ${p.name}, width ${n(p.spread, 1)} m, height ${n(p.height, 1)} m: ${p.places.join(", ")}`));
   }

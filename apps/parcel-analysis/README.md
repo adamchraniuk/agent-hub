@@ -39,7 +39,7 @@ The eval needs the key of every model in `evals/config.json`, or choose one with
 
 ## Path through the app
 
-**Garden:** for a parcel with a house choose the skill **Ogród**. The agent gets the aerial photo and returns a terrace, paths, beds, trees, furniture and a carport at real size. Beds have a plant list with the number and the grown width of each plant, and code checks that they fit. The Plan tab is not needed. The list of plants to buy shows a picture of each one, with its author and license.
+**Garden:** for a parcel with a house choose the skill **Ogród**. The agent gets the aerial photo and returns a terrace, paths, beds, trees, furniture and a carport at real size. Every element has its sizes: sides, greatest length and width of irregular shapes, and height, on the drawing (zoom in for the small ones), in the list, in the PDF and in the DXF. Code refuses things of unreal size, such as a 0.5 m table. Beds have a plant list with the number and the grown width of each plant, and code checks that they fit. The Plan tab is not needed. The list of plants to buy shows a picture of each one, with its author and license.
 
 On the finished garden you can:
 

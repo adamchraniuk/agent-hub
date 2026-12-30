@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { speciesOf } from "@/lib/garden/catalogue";
 import { formOf, grownPart, lookOf, type Moment, NEUTRAL, plantedHeight } from "@/lib/garden/growth";
 import { plantsOf } from "@/lib/garden/plants";
-import { registerHeight, sunOn, treeAt } from "@/lib/garden/sun";
+import { registerHeight, roofHeight, sunOn, treeAt } from "@/lib/garden/sun";
 import { bounds, type Point, pointInPolygon, pointToSegment, type Polygon, type Ring, segments } from "@/lib/geo/polygon";
 import { shapeOf } from "@/lib/rules/check";
 import type { Furniture, LayoutElement, ParcelCard } from "@/lib/types";
@@ -129,11 +129,11 @@ function furniture(b: Builder, e: LayoutElement) {
 function roofed(b: Builder, e: LayoutElement) {
   const [w, d] = [e.width, e.depth];
   if (e.kind === "shed") {
-    const h = e.height ?? 2.4;
+    const h = roofHeight(e);
     b.box(e, 0, 0, w, d, 0, h - 0.15, "#8f6f50");
     return b.box(e, 0, 0, w + 0.3, d + 0.3, h - 0.15, h, "#4a4f57");
   }
-  const h = e.kind === "carport" ? 2.6 : 2.8;
+  const h = roofHeight(e);
   for (const [s, t] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) b.box(e, s * (w / 2 - 0.1), t * (d / 2 - 0.1), 0.12, 0.12, 0, h - 0.15, e.kind === "carport" ? "#3b434d" : WOOD);
   b.box(e, 0, 0, w, d, h - 0.15, h, e.kind === "carport" ? "#59636f" : "#7a5236");
   if (e.kind === "gazebo") for (let i = 1; i <= 4; i++) b.box(e, 0, 0, w * (1 - i / 5), d * (1 - i / 5), h + (i - 1) * 0.18, h + i * 0.18, "#7a5236");
