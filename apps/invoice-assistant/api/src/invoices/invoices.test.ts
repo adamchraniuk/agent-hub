@@ -19,11 +19,11 @@ test("the list goes from the newest Invoice and has nothing from the future", as
 test("sales and costs of a Company in a month have sums of their own, in grosze", async () => {
   const { invoices, sums } = await ola.list({ company: idOf("Northdesk"), month: "2026-11" });
   expect(invoices.filter(({ direction }) => direction === "sales").map(({ partner, gross }) => [partner, gross])).toEqual([
-    ["Harbourlight Dental Clinic", 48560],
-    ["Amber Quay Logistics S.A.", 198153],
-    ["Wilk Consulting", 58548],
+    ["Harbourlight Dental Clinic", 485604],
+    ["Amber Quay Logistics S.A.", 1981530],
+    ["Wilk Consulting", 585480],
   ]);
-  expect(sums.sales).toEqual({ net: 248180, vat: 57081, gross: 305261 });
+  expect(sums.sales).toEqual({ net: 2481800, vat: 570814, gross: 3052614 });
 });
 
 test("a rejected Invoice is on the list and not in the sums", async () => {

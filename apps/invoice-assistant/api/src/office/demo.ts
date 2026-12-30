@@ -38,17 +38,17 @@ export const DEMO: DemoCompany[] = [
       {
         direction: "sales", source: "northdesk", day: 6, daysToPay: 14, number: (month, year) => `ND/${year}/${month}/01`,
         partner: party("Wilk Consulting", "0000000017", "ul. Złota 44, 00-120 Warszawa"),
-        items: [["Papier ksero A4 80 g, biały", [20, 15, 20, 10], "ryza", 1890, "23"], ["Papier ksero A4 90 g, biały premium", [4, 6, 0, 5], "ryza", 2450, "23"]],
+        items: [["Papier ksero A4 80 g, biały", [200, 150, 200, 100], "ryza", 1890, "23"], ["Papier ksero A4 90 g, biały premium", [40, 60, 0, 50], "ryza", 2450, "23"]],
       },
       {
         direction: "sales", source: "northdesk", day: 13, daysToPay: 14, number: (month, year) => `ND/${year}/${month}/02`,
         partner: party("Amber Quay Logistics S.A.", "0017275368", "ul. Elbląska 66, 80-718 Gdańsk"),
-        items: [["Papier ksero z recyklingu A4 80 g", [60, 45, 50, 55], "ryza", 2040, "23"], ["Segregator A4 75 mm, niebieski", [30, 0, 25, 10], "szt.", 1290, "23"]],
+        items: [["Papier ksero z recyklingu A4 80 g", [600, 450, 500, 550], "ryza", 2040, "23"], ["Segregator A4 75 mm, niebieski", [300, 0, 250, 100], "szt.", 1290, "23"]],
       },
       {
         direction: "sales", source: "northdesk", day: 21, daysToPay: 21, number: (month, year) => `ND/${year}/${month}/03`,
         partner: party("Harbourlight Dental Clinic", "0024239215", "al. Wojska Polskiego 30, 70-475 Szczecin"),
-        items: [["Papier ksero A4 80 g, biały", [12, 10, 14, 12], "ryza", 1890, "23"], ["Długopis żelowy, czarny", [40, 24, 0, 36], "szt.", 420, "23"]],
+        items: [["Papier ksero A4 80 g, biały", [120, 100, 140, 120], "ryza", 1890, "23"], ["Długopis żelowy, czarny", [400, 240, 0, 360], "szt.", 420, "23"]],
       },
       {
         direction: "cost", source: "ksef", day: 3, daysToPay: 7, number: (month, year) => `BK/${month}/${year}/118`, partner: OFFICES,
@@ -80,12 +80,12 @@ export const DEMO: DemoCompany[] = [
       {
         direction: "sales", source: "ksef", day: 10, daysToPay: 7, number: (month, year) => `KP/1/${month}/${year}`,
         partner: party("Hotel Srebrna Czapla", "0011862521", "ul. Jeziorna 2, 00-020 Warszawa"),
-        items: [["Chleb żytni", [310, 295, 320, 280], "szt.", 620, "5"], ["Bułka maślana", [900, 840, 910, 760], "szt.", 145, "5"]],
+        items: [["Chleb żytni", [1240, 1180, 1280, 1120], "szt.", 620, "5"], ["Bułka maślana", [3600, 3360, 3640, 3040], "szt.", 145, "5"]],
       },
       {
         direction: "sales", source: "ksef", day: 24, daysToPay: 14, number: (month, year) => `KP/2/${month}/${year}`,
         partner: party("Kawiarnia Pod Żaglem", "0076018957", "ul. Portowa 18, 00-021 Warszawa"),
-        items: [["Drożdżówka z serem", [260, 240, 255, 230], "szt.", 380, "5"], ["Tort na zamówienie", [2, 0, 1, 3], "szt.", 16500, "8"]],
+        items: [["Drożdżówka z serem", [1040, 960, 1020, 920], "szt.", 380, "5"], ["Tort na zamówienie", [8, 0, 4, 12], "szt.", 16500, "8"]],
       },
       {
         direction: "cost", source: "file", day: 4, daysToPay: 14, number: (month, year) => `MS ${month}/${year}/215`,
