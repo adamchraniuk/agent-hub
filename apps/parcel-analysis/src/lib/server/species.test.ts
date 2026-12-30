@@ -46,12 +46,42 @@ test("a new database gives a guest and a user the 45 starter species, and nobody
   const seen = await speciesFor("guest");
   expect(seen).toHaveLength(45);
   expect(new Set(seen.map((s) => s.latin)).size).toBe(45);
-  expect(find(seen, "panicle-hydrangea")).toEqual({
+  expect(find(seen, "panicle-hydrangea")).toMatchObject({
     id: "panicle-hydrangea", name: { pl: "Hortensja bukietowa", en: "Panicle hydrangea" }, latin: "Hydrangea paniculata", form: "shrub", spread: 1.4, height: 1.8, light: ["sun", "half"],
     evergreen: false, bloom: [7, 9, "#eef0d8"], leaf: "#6f9a50", autumn: "#c8a24c", words: [["hortensj", "bukietow"], ["panicle", "hydrangea"]], hidden: false,
   });
   expect(await speciesFor("ola")).toEqual(seen);
   expect((await state("nobody")).status).toBe(401);
+});
+
+test("every starter species has care data with sources, in both languages and without doses, and a description", async () => {
+  const seen = await speciesFor("guest");
+  const wrong = seen.flatMap(({ id, care, description }) => {
+    if (!care || !description) return [`${id}: nothing`];
+    const texts = [care.feeding, care.pruning, ...(care.poisonous.note ? [care.poisonous.note] : [])];
+    const answers = [care.poisonous.people, care.poisonous.pets];
+    return [
+      care.sources.length > 0 && care.sources.every(({ title, url }) => title.trim() && URL.parse(url)?.protocol === "https:") ? "" : "sources",
+      texts.every((text) => text?.pl.trim() && text.en.trim() && text.pl !== text.en) ? "" : "a language is missing",
+      texts.some((text) => /\d/.test(`${text?.pl} ${text?.en}`)) ? "a number, which may be a dose" : "",
+      /[ąćęłńóśźż]/i.test(description) ? "the description is not English" : "",
+      answers.every((answer) => ["yes", "no", "disputed", "unknown"].includes(answer)) ? "" : "poisonous",
+      answers.some((answer) => answer === "yes" || answer === "disputed") && !care.poisonous.note ? "a warning without a note" : "",
+    ].filter(Boolean).map((fault) => `${id}: ${fault}`);
+  });
+  expect(wrong).toEqual([]);
+});
+
+test("dangerous plants warn, and what sources dispute or do not say is not called safe", async () => {
+  const seen = await speciesFor("guest");
+  const poisonous = (id: string) => { const { people, pets } = find(seen, id).care!.poisonous; return [people, pets]; };
+  for (const id of ["yew", "cherry-laurel", "rhododendron", "periwinkle"]) expect([id, ...poisonous(id)]).toEqual([id, "yes", "yes"]);
+  expect(poisonous("daylily")).toEqual(["no", "yes"]);
+  expect(find(seen, "daylily").care!.poisonous.note!.en).toMatch(/cats/);
+  expect(poisonous("fern")[0]).toBe("yes");
+  for (const id of ["peony", "sedum", "birch", "heather"]) expect([id, poisonous(id)[0]]).toEqual([id, "disputed"]);
+  expect(poisonous("catmint")[1]).toBe("disputed");
+  expect(poisonous("miscanthus")).toEqual(["unknown", "unknown"]);
 });
 
 test("a database that already has projects gets the species and keeps the projects", async () => {
@@ -64,10 +94,10 @@ test("a database that already has projects gets the species and keeps the projec
 });
 
 test("a change made by another program is in the next answer, without the name of who made it", async () => {
-  await other.run("UPDATE species SET spread = 0.95, hidden = true, changed_by = 'boss', changed_at = now() WHERE id = 'rose'");
+  await other.run("UPDATE species SET spread = 0.95, hidden = true, changed_by = 'admin-7', changed_at = now() WHERE id = 'rose'");
   const answer = await (await state("guest")).text();
   expect(find((JSON.parse(answer) as { species: Species[] }).species, "rose")).toMatchObject({ spread: 0.95, hidden: true });
-  expect(answer).not.toContain("boss");
+  expect(answer).not.toContain("admin-7");
   await withSpecies(async () => expect(speciesOf("Róża okrywowa")?.id).toBe("rose"));
 });
 
@@ -94,6 +124,20 @@ test("Latin names of known species come from the database, without a model", asy
 
 test("the database refuses a second species with the same Latin name", async () => {
   await expect(other.run("UPDATE species SET latin = 'betula PENDULA' WHERE id = 'yew'")).rejects.toThrow("species_latin");
+});
+
+test("the care data leave alone a species that an admin changed before, and one changed after them survives a restart", async () => {
+  const own = await testDatabase();
+  const change = (db: Database, id: string, text: string) => db.run("UPDATE species SET description = $2, changed_by = 'boss', changed_at = now() WHERE id = $1", [id, text]);
+  const before = open(openDatabase({ schema: "parcel", url: own, migrations: MIGRATIONS.slice(0, 3) }));
+  await change(before, "yew", "Before.");
+  const updated = open(openParcelDatabase(own));
+  const yew = find(await projectStore(updated).species.all(), "yew");
+  expect([yew.description, yew.care]).toEqual(["Before.", undefined]);
+  await change(updated, "birch", "After.");
+  const all = await projectStore(open(openParcelDatabase(own))).species.all();
+  expect(find(all, "birch")).toMatchObject({ description: "After.", care: { poisonous: { people: "disputed" } } });
+  expect(find(all, "rose").care?.poisonous).toEqual({ people: "no", pets: "no" });
 });
 
 test("a later migration corrects a starter species that nobody changed and leaves a changed one alone", async () => {
