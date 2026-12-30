@@ -1,3 +1,5 @@
+import { DEFAULT_MODEL } from "agent-models";
+
 export interface Settings {
   /** Where the screen passes the requests on to. */
   api: URL;
@@ -10,13 +12,19 @@ export interface Settings {
   database?: string;
 }
 
+/** Docker without a model starts every agent with `fake:demo`, for which this one has no prepared answers. */
+const NO_MODEL = ["none", "fake:demo"];
+
 type Env = Record<string, string | undefined>;
 
-export const readSettings = (env: Env = process.env): Settings => ({
-  api: new URL(env.INVOICES_API_URL?.trim() || "http://127.0.0.1:3070"),
-  screen: new URL(env.INVOICES_URL?.trim() || "http://127.0.0.1:3060"),
-  northdesk: new URL(env.NORTHDESK_URL?.trim() || "http://127.0.0.1:3006"),
-  model: env.MODEL?.trim() || undefined,
-  auth: env.AUTH_URL?.trim() || undefined,
-  database: env.DATABASE_URL?.trim() || undefined,
-});
+export function readSettings(env: Env = process.env): Settings {
+  const model = env.MODEL?.trim() || DEFAULT_MODEL;
+  return {
+    api: new URL(env.INVOICES_API_URL?.trim() || "http://127.0.0.1:3070"),
+    screen: new URL(env.INVOICES_URL?.trim() || "http://127.0.0.1:3060"),
+    northdesk: new URL(env.NORTHDESK_URL?.trim() || "http://127.0.0.1:3006"),
+    model: NO_MODEL.includes(model) ? undefined : model,
+    auth: env.AUTH_URL?.trim() || undefined,
+    database: env.DATABASE_URL?.trim() || undefined,
+  };
+}

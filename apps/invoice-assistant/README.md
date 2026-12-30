@@ -20,7 +20,7 @@ bun run --cwd ../auth admin you@example.com   # once: the first account
 bun run dev                                   # http://127.0.0.1:3060
 ```
 
-Only questions, PDFs and pictures need a model: set `MODEL` in `.env`, for example `claude-code:haiku` ([agent-models](../../packages/agent-models)). Without it the chat says what it needs, PDFs and pictures wait, and everything else works. Settings are in `.env.example`; none has to be set.
+Only questions, PDFs and pictures need a model. As in the other agents, it is the Claude Code login on this computer (`claude-code:haiku`), which counts towards your subscription, until `MODEL` in `.env` names another one ([agent-models](../../packages/agent-models)). With `MODEL=none`, or when the model does not answer, the chat says so, PDFs and pictures wait, and everything else works. Settings are in `.env.example`; none has to be set.
 
 ```sh
 bun run test                   # the API over HTTP, with a real Postgres

@@ -13,7 +13,7 @@ bun run start      # http://127.0.0.1:3040, Ctrl+C stops everything it started
 bun run --cwd apps/auth admin you@example.com   # once, in another terminal while it runs: the first account
 ```
 
-One command starts the database (Postgres), the login service, the queue (Redis), the worker, the hub and the agents that are not running yet. `bun run dev` does the same in development mode, `--no-agents` leaves the agents out. Docker is not needed for this: Postgres comes from npm, and the first start builds Redis from source in `node_modules` (needs `make` and a C compiler). `DATABASE_URL` and `REDIS_URL` point to ones of your own. Each app has its own settings: see `.env.example` in its folder. Without a `.env` the agents use the Claude Code login; only the Northdesk chat needs `CHAT_MODEL` set first.
+One command starts the database (Postgres), the login service, the queue (Redis), the worker, the hub and the agents that are not running yet. `bun run dev` does the same in development mode, `--no-agents` leaves the agents out. Docker is not needed for this: Postgres comes from npm, and the first start builds Redis from source in `node_modules` (needs `make` and a C compiler). `DATABASE_URL` and `REDIS_URL` point to ones of your own. Each app has its own settings: see `.env.example` in its folder. Without a `.env` the agents use the Claude Code login, also the invoices for questions, PDFs and pictures (`MODEL=none` in `apps/invoice-assistant/.env` turns that off). Only the Northdesk chat needs `CHAT_MODEL` set first.
 
 ### With Docker
 
