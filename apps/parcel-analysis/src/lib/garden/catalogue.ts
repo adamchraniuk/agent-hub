@@ -9,17 +9,23 @@ export interface Shaped {
   settings: Record<string, number | string | boolean>;
 }
 
+/** "disputed" means that one good source warns and another says it is harmless. Only "no" may be shown as safe. */
+export type Poisonous = "yes" | "no" | "disputed" | "unknown";
+
 /** What is null is not known. */
 export interface Care {
-  /** Every soil and moisture the plant grows well in. */
-  soil: ("light" | "medium" | "heavy")[] | null;
-  ph: [number, number] | null;
+  /** Every soil, reaction and moisture the plant grows well in. */
+  soil: ("sand" | "loam" | "clay" | "chalk" | "humus")[] | null;
+  ph: ("acid" | "neutral" | "alkaline")[] | null;
   moisture: ("dry" | "medium" | "wet")[] | null;
+  /** In general words, without doses. */
   feeding: Both | null;
   pruning: Both | null;
-  hardiness: Both | null;
-  poisonous: { children: boolean | null; animals: boolean | null };
-  source: string;
+  /** The lowest temperature it survives, in °C. */
+  hardiness: number | null;
+  poisonous: { people: Poisonous; pets: Poisonous; note?: Both };
+  /** Only on the server and on the admin's screen. */
+  sources?: { title: string; url: string }[];
 }
 
 export interface Photo {
@@ -73,10 +79,13 @@ export function knownSpecies(): Species[] {
 /** Letters after the beginning of a word that still make the same word: "róża" and "róże", but not "rose" and "rosemary". */
 const ENDING = 3;
 
-/** Names from the model carry varieties, such as "Hortensja bukietowa 'Limelight'". The first entry that fits wins, so narrower names stand first. */
-export function speciesOf(name: string): Species | null {
+/** Names from the model carry varieties, such as "Hortensja bukietowa 'Limelight'". */
+export function recognises(beginnings: string[][], name: string): boolean {
   const words = name.toLowerCase().replace(/\s['‘„"].*$/u, "").split(/\s+/);
-  return knownSpecies().find((s) => s.words.some((all) => all.every((start) => words.some((w) => w.startsWith(start) && w.length - start.length <= ENDING)))) ?? null;
+  return beginnings.some((all) => all.every((start) => words.some((w) => w.startsWith(start) && w.length - start.length <= ENDING)));
 }
+
+/** The first entry that fits wins, so narrower names stand first. */
+export const speciesOf = (name: string): Species | null => knownSpecies().find((s) => recognises(s.words, name)) ?? null;
 
 export const speciesById = (id: string): Species | null => knownSpecies().find((s) => s.id === id) ?? null;

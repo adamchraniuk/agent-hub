@@ -52,10 +52,10 @@ function crownMass(d: Drawn, crownFrom: number, widest: number): Mass {
   return { from: crownFrom * d.height, to: d.height * 0.95, reach: d.radius * 0.92, widest, square: 2.3 };
 }
 
-const leafPicture = (lobes: number, pleated: boolean): Picture => (lobes > 5 ? "palm-leaves" : lobes ? "maple-leaves" : pleated ? "pleated-leaves" : "sprig");
+const LEAVES = { whole: "sprig", pleated: "pleated-leaves", blunt: "maple-leaves", pointed: "palm-leaves" } as const satisfies Record<SettingsOf<"broad-crown">["leaf"], Picture>;
 
 /** The same species planted as a shrub, for example in a hedge: leaves from the ground up and few triangles. */
-function hedgePlant(d: Drawn, { bark, lobes, pleated, blossom, starry, dryLeaves }: SettingsOf<"broad-crown">) {
+function hedgePlant(d: Drawn, { bark, leaf, blossom, starry, dryLeaves }: SettingsOf<"broad-crown">) {
   const { mesh, random, radius, height } = d;
   const mass: Mass = { from: 0, to: height * 0.96, reach: radius * 0.92, widest: 0.45, square: 4.5 };
   const size = Math.min(0.7, 0.3 * Math.sqrt(radius * height));
@@ -65,7 +65,7 @@ function hedgePlant(d: Drawn, { bark, lobes, pleated, blossom, starry, dryLeaves
     const dry = dryLeaves && !d.sprouting ? some(d, 120) : 0;
     for (let i = 0; i < dry; i++) {
       const p = onMass(mass, i * GOLDEN, evenly(i, dry, -0.8));
-      bunch(d, p.at.multiplyScalar(0.7 + random() * 0.25), p.out, size * 0.85, leafPicture(lobes, pleated), bright(tone("#a5764c"), 0.8 + random() * 0.4));
+      bunch(d, p.at.multiplyScalar(0.7 + random() * 0.25), p.out, size * 0.85, LEAVES[leaf], bright(tone("#a5764c"), 0.8 + random() * 0.4));
     }
     return;
   }
@@ -75,7 +75,7 @@ function hedgePlant(d: Drawn, { bark, lobes, pleated, blossom, starry, dryLeaves
     const p = onMass(mass, i * GOLDEN, evenly(i, n, -0.95));
     const open = d.bloom && random() < blossom * 0.6;
     mesh.foliage = open ? 0.5 : 1;
-    bunch(d, p.at, p.out, size, open ? (starry ? "starry-blossom" : "blossom") : leafPicture(lobes, pleated), open ? bright(d.bloom!, 1 + random() * 0.2) : bright(d.leaf, 0.9 + random() * 0.45));
+    bunch(d, p.at, p.out, size, open ? (starry ? "starry-blossom" : "blossom") : LEAVES[leaf], open ? bright(d.bloom!, 1 + random() * 0.2) : bright(d.leaf, 0.9 + random() * 0.45));
   }
   mesh.foliage = 1;
 }
@@ -95,7 +95,7 @@ function bands(d: Drawn, axis: (t: number) => V, width: (t: number) => number, b
 export const TREE_BUILDERS = {
   "broad-crown"(d: Drawn, settings: SettingsOf<"broad-crown">) {
     if (!d.tree) return hedgePlant(d, settings);
-    const { bark, bands: banded, stems: trunks, crownFrom, widest, layers, foliage, leafSize, lobes, pleated, blossom, starry, bronze, fruits, fruit } = settings;
+    const { bark, bands: banded, stems: trunks, crownFrom, widest, layers, foliage, leafSize, leaf, blossom, starry, bronze, fruits, fruit } = settings;
     const { mesh, random, radius, height } = d;
     const mass = crownMass(d, crownFrom, widest);
     const middle = middleOf(mass);
@@ -149,7 +149,7 @@ export const TREE_BUILDERS = {
         const { at, out } = twigsFrom[i >> 1]!;
         const way = out.clone().applyAxisAngle(UP, (random() - 0.5) * 2.2).add(v(0, (0.2 + random() * 0.7) * (1 - 0.6 * layers), 0)).normalize();
         const twig = mesh.blade(at, way, long * (0.6 + random() * 0.6), 0.012 + long * 0.018, 0.25, 2, thin);
-        if (d.sprouting && i % 2) mesh.card(twig.end, dir(i, 0.3), UP, long * 0.4, long * 0.4, leafPicture(lobes, pleated), bright(young, 1.2));
+        if (d.sprouting && i % 2) mesh.card(twig.end, dir(i, 0.3), UP, long * 0.4, long * 0.4, LEAVES[leaf], bright(young, 1.2));
       }
       return;
     }
@@ -172,7 +172,7 @@ export const TREE_BUILDERS = {
         mesh.foliage = 0.6;
         for (const aside of [-1, 1]) bunch(d, at.clone().add(dir(random() * TURN, random() * aside).multiplyScalar(leafSize * 0.3)), out, leafSize * (0.6 + random() * 0.3), starry ? "starry-blossom" : "blossom", bright(d.bloom, shade * 1.05), { lift: 0.5 });
         mesh.foliage = 1;
-      } else bunch(d, at, out, leafSize * (0.8 + random() * 0.45), leafPicture(lobes, pleated), bright(green, shade), { bend: i % 2 ? 0.15 : 0, lift: 0.5, askew: 1.5 });
+      } else bunch(d, at, out, leafSize * (0.8 + random() * 0.45), LEAVES[leaf], bright(green, shade), { bend: i % 2 ? 0.15 : 0, lift: 0.5, askew: 1.5 });
     }
     if (d.bloom || !fruits) return;
     mesh.foliage = 0;

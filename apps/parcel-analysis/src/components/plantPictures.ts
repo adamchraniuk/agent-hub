@@ -116,6 +116,87 @@ function blossoms(g: G, r: Random, count: number, size: number, narrow: number) 
   }
 }
 
+/** One leaf from its edge, given as part of the length and of half the width. */
+function cutLeaf(g: G, x: number, y: number, turn: number, length: number, width: number, edge: Point[], fill: string, veins: (at: (k: number, w: number) => Point) => void) {
+  g.save();
+  g.translate(x, y);
+  g.rotate(turn);
+  g.beginPath();
+  g.moveTo(0, 0);
+  for (const q of BOTH) for (const [k, w] of q < 0 ? edge : edge.toReversed()) g.lineTo(k * length, (q * w * width) / 2);
+  g.closePath();
+  g.fillStyle = fill;
+  g.fill();
+  veins((k, w) => [k * length, (w * width) / 2]);
+  g.restore();
+}
+const rib = (g: G, width: number, colour: string, from: Point, to: Point, bend = 0) => line(g, width, colour, () => { g.moveTo(...from); g.quadraticCurveTo((from[0] + to[0]) / 2 + bend, (from[1] + to[1]) / 2, ...to); });
+const SAW: Point[] = Array.from({ length: 9 }, (_, i): Point[] => { const t = (i + 1) / 10; const w = Math.sin(Math.PI * t ** 0.75) ** 0.8; return [[t - 0.02, w * 1.08], [t + 0.01, w * 0.86]]; }).flat().concat([[1, 0]]);
+const HEART: Point[] = [[-0.09, 0.3], [-0.08, 0.6], [0.02, 0.88], [0.16, 1], [0.34, 0.95], [0.52, 0.74], [0.7, 0.44], [0.86, 0.16], [1, 0]];
+const LOBES: Point[] = [[0.06, 0.3], [0.2, 0.62], [0.32, 0.98], [0.42, 0.86], [0.5, 0.92], [0.54, 0.6], [0.52, 0.42], [0.64, 0.5], [0.72, 0.34], [0.84, 0.32], [1, 0]];
+const POINTED: Point[] = [[0.06, 0.42], [0.18, 0.8], [0.34, 1], [0.52, 0.95], [0.7, 0.66], [0.86, 0.26], [1, 0]];
+
+/** Three shoots with leaves on both sides, the way most shrubs carry them. */
+function shoots(g: G, r: Random, pairs: number, draw: (x: number, y: number, turn: number, light: number, size: number) => void, count = 3) {
+  for (let s = 0; s < count; s++) {
+    const o = s - (count - 1) / 2;
+    const a = -Math.PI / 2 + o * 0.62;
+    const length = 330 - Math.abs(o) * 40;
+    const along = (k: number): Point => [256 + Math.cos(a) * length * k, 508 + Math.sin(a) * length * k];
+    line(g, 7, grey(110), () => { g.moveTo(256, 510); g.lineTo(...along(1)); });
+    for (let p = 0; p < pairs; p++) for (const q of BOTH) draw(...along(0.42 + (0.5 * p) / pairs), a + q * (1.15 - p * 0.12), 150 + r() * 85, 1 - p * 0.08);
+    draw(...along(0.96), a, 195 + r() * 60, 0.92);
+  }
+}
+/** Thin branches that fan out from the bottom of the picture to its whole width. */
+function spray(g: G, r: Random, count: number, wood: string, draw: (x: number, y: number, turn: number, t: number) => void, steps: number) {
+  for (let s = 0; s < count; s++) {
+    const k = count > 1 ? (s / (count - 1)) * 2 - 1 : 0;
+    const [x0, x1, top] = [256 + k * 60, 256 + k * 205 + (r() - 0.5) * 40, 25 + Math.abs(k) * 60 + r() * 90];
+    const bow = (r() - 0.5) * 50;
+    const at = (t: number): Point => [x0 + (x1 - x0) * t ** 1.4 + bow * Math.sin(Math.PI * t), 512 + (top - 512) * t];
+    line(g, 5, wood, () => { g.moveTo(...at(0)); for (let t = 0.1; t < 1.01; t += 0.1) g.lineTo(...at(t)); });
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const [[x, y], [x2, y2]] = [at(t), at(t + 0.03)];
+      draw(x, y, Math.atan2(y2 - y, x2 - x), t);
+    }
+  }
+}
+/** A long smooth leaf with a shine along it. */
+function leathery(g: G, x: number, y: number, turn: number, length: number, width: number, light: number) {
+  g.save();
+  g.translate(x, y);
+  g.rotate(turn);
+  for (const [k, across, shade] of [[1, 1, light * 0.78], [0.8, 0.34, light]] as const) {
+    g.fillStyle = grey(shade);
+    g.beginPath();
+    g.ellipse(length * 0.5, (across < 1 ? -0.22 : 0) * width, (length / 2) * k, (width / 2) * across, 0, 0, TURN);
+    g.fill();
+  }
+  rib(g, 4, "rgba(255,255,215,.9)", [0, 0], [length * 0.95, 0]);
+  g.restore();
+}
+/** A tight bunch of tiny flowers with a dark ground between them. */
+function bunch(g: G, r: Random, n: number, size: number, place: (k: number) => Point, petals: number) {
+  for (let i = 0; i < n; i++) {
+    const [x, y] = place((i + 0.5) / n);
+    const light = 175 + (i / n) * 60 + r() * 20;
+    const turn = r() * TURN;
+    g.fillStyle = grey(light * 0.62);
+    g.beginPath();
+    g.arc(x, y, size * 1.12, 0, TURN);
+    g.fill();
+    for (let p = 0; p < petals; p++) {
+      const a = turn + (p / petals) * TURN;
+      g.fillStyle = grey(light);
+      g.beginPath();
+      g.ellipse(x + Math.cos(a) * size * 0.55, y + Math.sin(a) * size * 0.55, size * 0.52, size * 0.4, a, 0, TURN);
+      g.fill();
+    }
+  }
+}
+
 const DRAW: Record<Picture, (g: G, r: Random) => void> = {
   white(g) {
     g.fillStyle = "#fff";
@@ -352,6 +433,117 @@ const DRAW: Record<Picture, (g: G, r: Random) => void> = {
       for (let i = 1; i < 5; i++) for (const q of BOTH) line(g, 2.5, "rgba(255,255,220,.6)", () => { g.moveTo(22 * i, 0); g.lineTo(22 * i + 20, q * 24); });
       g.restore();
     });
+  },
+  "toothed-sprig"(g, r) {
+    shoots(g, r, 2, (x, y, turn, light, size) => cutLeaf(g, x, y, turn, 165 * size, 96 * size, SAW, grey(light), (at) => {
+      for (const k of [0.2, 0.4, 0.6]) for (const q of BOTH) rib(g, 3, "rgba(30,50,20,.3)", at(k, 0), at(k + 0.2, q * 0.75));
+      rib(g, 5, "rgba(255,255,235,.6)", at(0, 0), at(0.94, 0));
+    }));
+  },
+  "heart-sprig"(g, r) {
+    shoots(g, r, 2, (x, y, turn, light, size) => cutLeaf(g, x, y, turn, 158 * size, 138 * size, HEART, grey(light), (at) => {
+      for (const k of [0.08, 0.3]) for (const q of BOTH) rib(g, 3, "rgba(255,255,235,.35)", at(k * 0.5, 0), at(k + 0.3, q * 0.6));
+      rib(g, 5, "rgba(255,255,235,.6)", at(0, 0), at(0.92, 0));
+    }));
+  },
+  "lobed-sprig"(g, r) {
+    shoots(g, r, 2, (x, y, turn, light, size) => cutLeaf(g, x, y, turn, 165 * size, 165 * size, LOBES, grey(light), (at) => {
+      for (const q of BOTH) rib(g, 4, "rgba(255,240,235,.4)", at(0.02, 0), at(0.38, q * 0.8));
+      rib(g, 5, "rgba(255,240,235,.45)", at(0, 0), at(0.92, 0));
+    }));
+  },
+  "paired-sprig"(g, r) {
+    shoots(g, r, 2, (x, y, turn, light, size) => cutLeaf(g, x, y, turn, 180 * size, 98 * size, POINTED, grey(light), (at) => {
+      for (const k of [0.08, 0.24, 0.4]) for (const q of BOTH) rib(g, 4, "rgba(40,60,30,.28)", at(k, 0), at(k + 0.38, q * 0.62), 14);
+      rib(g, 5, "rgba(255,255,240,.65)", at(0, 0), at(0.95, 0));
+    }));
+  },
+  fingers(g, r) {
+    shoots(g, r, 5, (x, y, turn, light, size) => {
+      for (let i = 0; i < 5; i++) leaf(g, x, y, turn + (i - 2) * 0.5, 62 * size * (1 - Math.abs(i - 2) * 0.12), 14, grey(light + 15), "rgba(255,255,255,.3)");
+    }, 6);
+  },
+  "fine-sprig"(g, r) {
+    shoots(g, r, 5, (x, y, turn, light, size) => leaf(g, x, y, turn, 82 * size, 31, grey(light), "rgba(255,255,255,.35)", 0.3), 5);
+  },
+  saucers(g, r) {
+    for (const [x, y] of [[140, 110], [390, 160], [120, 370], [370, 410]] as const) {
+      const turn = r() * TURN;
+      for (let i = 0; i < 5; i++) {
+        const a = turn + (i / 5) * TURN;
+        g.fillStyle = grey(225 + r() * 30);
+        g.strokeStyle = "rgba(120,80,0,.45)";
+        g.lineWidth = 3;
+        g.beginPath();
+        g.ellipse(x + Math.cos(a) * 50, y + Math.sin(a) * 50, 41, 39, a, 0, TURN);
+        g.fill();
+        g.stroke();
+      }
+      g.fillStyle = "#c08a2c";
+      g.beginPath();
+      g.arc(x, y, 19, 0, TURN);
+      g.fill();
+    }
+  },
+  panicle(g, r) {
+    line(g, 12, grey(130), () => { g.moveTo(256, 512); g.lineTo(256, 80); });
+    bunch(g, r, 120, 25, (k) => { const t = (k * 7.13) % 1; const h = t ** 1.35; return [256 + (r() * 2 - 1) * 205 * (1 - h) ** 0.55 * Math.min(1, 0.6 + h * 5), 470 - h * 440]; }, 4);
+  },
+  umbel(g, r) {
+    bunch(g, r, 130, 22, (k) => { const [w, a] = [Math.sqrt(1 - k) * 155, k * 130 * 2.39996]; return [256 + Math.cos(a) * w, 256 + Math.sin(a) * w]; }, 5);
+  },
+  whorl(g, r) {
+    for (let i = 0; i < 8; i++) leathery(g, 256, 256, (i / 8) * TURN + (r() - 0.5) * 0.25, (i % 2 ? 245 : 190) * (0.92 + r() * 0.08), 64, 165 + r() * 85);
+    for (let i = 0; i < 4; i++) leathery(g, 256, 256, (i / 4) * TURN + 0.4, 110, 34, 225 + r() * 30);
+  },
+  "leathery-sprig"(g, r) {
+    for (const [o, tall] of [[-0.62, 300], [0.62, 310], [0, 350]] as const) {
+      const a = -Math.PI / 2 + o;
+      const along = (k: number): Point => [256 + Math.cos(a) * tall * k, 508 + Math.sin(a) * tall * k];
+      line(g, 9, grey(150), () => { g.moveTo(256, 510); g.lineTo(...along(0.9)); });
+      for (let i = 0; i < 5; i++) leathery(g, ...along(0.25 + i * 0.15), a + (i % 2 ? 1 : -1) * (0.95 - i * 0.11), 175 - i * 8, 72, 160 + r() * 90);
+      leathery(g, ...along(0.85), a, 165, 64, 225 + r() * 30);
+    }
+  },
+  "leafy-spray"(g, r) {
+    spray(g, r, 7, "#7d604c", (x, y, turn, t) => {
+      if (t < 0.12) return;
+      for (const q of BOTH) leaf(g, x, y, turn + q * (0.6 + r() * 0.5), 40 + r() * 16, 21, grey(150 + r() * 105), "rgba(255,255,255,.3)", 0.65);
+    }, 19);
+  },
+  "blossom-spray"(g, r) {
+    spray(g, r, 8, "rgba(0,0,0,0)", (x, y, _, t) => {
+      if (t > 0.15) bunch(g, r, 6, 12, () => [x + (r() - 0.5) * 34 * (1.2 - t * 0.6), y + (r() - 0.5) * 26], 5);
+    }, 22);
+  },
+  "bare-spray"(g, r) {
+    spray(g, r, 9, grey(170), (x, y, turn, t) => {
+      if (t > 0.2) line(g, 4, grey(150 + r() * 80), () => { const a = turn + (r() - 0.5) * 1.6; g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 60 * (1.2 - t), y + Math.sin(a) * 60 * (1.2 - t)); });
+    }, 9);
+  },
+  berries(g, r) {
+    for (let i = 0; i < 5; i++) {
+      const [x, y] = [90 + i * 83, 230 + r() * 170];
+      line(g, 9, "#8a6a4a", () => { g.moveTo(256, 20); g.quadraticCurveTo(x, 60, x, y); });
+      const shine = g.createRadialGradient(x - 14, y - 22, 5, x, y, 72);
+      shine.addColorStop(0, "#fff");
+      shine.addColorStop(0.35, grey(225));
+      shine.addColorStop(1, grey(140));
+      g.fillStyle = shine;
+      g.beginPath();
+      g.ellipse(x, y, 42, 66, 0, 0, TURN);
+      g.fill();
+    }
+  },
+  shoots(g, r) {
+    spray(g, r, 8, grey(105), (x, y, turn) => {
+      for (const q of BOTH) {
+        g.fillStyle = grey(140 + r() * 115);
+        g.beginPath();
+        g.ellipse(x + Math.sin(turn) * q * 11, y + (r() - 0.5) * 8, 13 + r() * 4, 8, turn + q * 0.7, 0, TURN);
+        g.fill();
+      }
+    }, 30);
   },
 };
 

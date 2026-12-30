@@ -1,14 +1,17 @@
-import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, beforeEach, expect, spyOn, test } from "bun:test";
 import { inLanguage } from "language/server";
 import type { ModelCall } from "../agent/model";
 import * as sources from "../sources/pictures";
 import { asExport, asTask, Busy, inTurn, shared } from "./gate";
 import { asPerson } from "./owner";
+import { emptyStore } from "@/testing/store";
 import { NAMES_OF_ALL, NAMES_OF_ONE, plantPictures } from "./pictures";
 
 const [TASKS_OF_ONE, CALLS_OF_ONE, CALLS_OF_ALL] = [6, 4, 8];
-const holder = globalThis as { parcelGate?: unknown; plantSearch?: unknown };
+const holder = globalThis as { parcelGate?: unknown; plantSearch?: unknown; parcelStore?: unknown };
 const before = Object.fromEntries(["MODEL", "COMMAND_MODEL", "MAX_PER_PERSON", "MAX_PEOPLE", "MAX_CALLS_PER_PERSON", "MAX_MODEL_CALLS", "MAX_SMALL_CALLS"].map((name) => [name, process.env[name]]));
+beforeAll(async () => { holder.parcelStore = await emptyStore(); });
+afterAll(() => { delete holder.parcelStore; });
 beforeEach(() => { delete holder.parcelGate; delete holder.plantSearch; });
 afterEach(() => {
   delete holder.plantSearch;

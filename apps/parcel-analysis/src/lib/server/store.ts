@@ -4,10 +4,13 @@ import type { Identity } from "auth-client";
 import { type Database, json, openDatabase } from "database";
 import { say } from "language";
 import type { Project } from "../project";
+import { type SpeciesDesk, speciesDesk } from "./manageSpecies";
 import { knowing, type SpeciesStore, speciesStore } from "./species";
+import { FIRST_CARE } from "./starterCare";
 import { FIRST_LOOKS } from "./starterLooks";
+import { SHRUB_LOOKS } from "./starterShrubLooks";
 import { STARTER_SPECIES } from "./starterSpecies";
-import { TREE_LOOKS } from "./treeLooks";
+import { TREE_LOOKS } from "./starterTreeLooks";
 
 export class TooManyProjects extends Error {}
 const mostProjects = () => Number(/^[1-9]\d{0,5}$/.exec(process.env.MAX_PROJECTS?.trim() ?? "")?.[0] ?? 100);
@@ -16,6 +19,8 @@ const mostProjects = () => Number(/^[1-9]\d{0,5}$/.exec(process.env.MAX_PROJECTS
 export interface ProjectStore {
   /** The same for everybody. */
   species: SpeciesStore;
+  /** For admins. */
+  desk: SpeciesDesk;
   get(owner: string, parcelId: string): Promise<Project | null>;
   /** A project that is still `untouched` takes no place. Saves what `next` makes of the project as it is now. Nothing else can change the project in between, so a check inside `next` holds. */
   change(owner: string, parcelId: string, next: (now: Project | null) => Project, untouched?: Project): Promise<Project>;
@@ -31,6 +36,8 @@ export const MIGRATIONS = [
   "CREATE TABLE projects (owner TEXT NOT NULL, parcel_id TEXT NOT NULL, data JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL, PRIMARY KEY (owner, parcel_id))",
   STARTER_SPECIES,
   FIRST_LOOKS,
+  FIRST_CARE,
+  SHRUB_LOOKS,
   TREE_LOOKS,
 ];
 export const openParcelDatabase = (url?: string) => openDatabase({ schema: "parcel", migrations: MIGRATIONS, url });
@@ -56,6 +63,7 @@ export function projectStore(db: Database): ProjectStore {
 
   return {
     species: speciesStore(db),
+    desk: speciesDesk(db),
     get: (owner, parcelId) => find(db, owner, parcelId),
     change: (owner, parcelId, next, untouched) => db.together(async (inside) => {
       const before = await find(inside, owner, parcelId);
