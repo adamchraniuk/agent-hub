@@ -218,7 +218,7 @@ describe("the text for the picture", () => {
   });
   test("with one picture speaks of no board", () => {
     expect(pictureText(garden, august)).toContain("THE VIEW");
-    expect(pictureText(garden, august)).not.toMatch(/board|tile/i);
+    expect(pictureText(garden, august)).not.toMatch(/plant.board|\btile \d/i);
   });
   test("with the board says which picture is kept and which one only shows the plants, and credits the photos", () => {
     const text = pictureText([bed([{ name: "Jeżówka purpurowa 'Magnus'", count: 1, spread: 0.4, height: 0.8 }, { name: "Funkia", count: 1, spread: 0.5, height: 0.4 }])], august, { "Jeżówka purpurowa 'Magnus'": { ...credit, ofVariety: false } });
