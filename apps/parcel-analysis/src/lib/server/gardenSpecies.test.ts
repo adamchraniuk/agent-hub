@@ -328,6 +328,17 @@ describe("what the person asked for", () => {
     expect(corrections).toBe(0);
     expect(layout.rationale).toContain("Trujące dla zwierząt: Lawenda wąskolistna.");
   });
+
+  test("a warning about poisonous plants is never cut off, however much else there is to say", async () => {
+    const gone = (bed: number) => Array.from({ length: 12 }, (_, i): Plant => ({ name: `Dawna roślina ${bed}-${i} `.padEnd(80, "x"), count: 1, spread: 0.3, height: 0.3 }));
+    const beds = [1, 2, 3, 4, 5].map((n): LayoutElement => ({ id: `old-${n}`, kind: "bed", label: `Stara ${n}`, x: 24 + n, y: 24, width: 1, depth: 1, rotation: 0, plants: gone(n) }));
+    await saved([{ species: "rose", name: "Róża okrywowa", count: 22, spread: 0.8, height: 0.8 }], {}, beds);
+    answers(answer([bed([{ species: "rose", count: 12 }, { species: "lavender", count: 20 }])], { safeFor: ["pets"], rationale: "Długi opis ogrodu. ".repeat(75) }));
+    const { rationale } = (await revised("Usuń stare rabaty i posadź lawendę, mam kota")).layout;
+    expect(rationale).toContain("Nie ma już w ogrodzie: Dawna roślina 1-0");
+    expect(rationale).toContain("Trujące dla zwierząt: Lawenda wąskolistna.");
+    expect(rationale.length).toBeLessThanOrEqual(4000);
+  });
 });
 
 describe("questions about care", () => {

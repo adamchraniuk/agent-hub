@@ -3,6 +3,7 @@ import { z } from "zod";
 import { knownSpecies, type Poisonous, type Species, speciesById, speciesIn, speciesOf } from "../garden/catalogue";
 import { wrongLight } from "../garden/light";
 import { clashesIn, type Ground, speciesLine, suits } from "../garden/needs";
+import { MAX_RATIONALE } from "../project";
 import type { LayoutElement, ParcelCard, Plant } from "../types";
 
 export const plantAnswer = z.object({
@@ -161,13 +162,14 @@ export class PlantBook {
         .flatMap(([names, title]) => (names ? [`${title}: ${names}.`] : [])).join(" ") || tell(`Według naszych danych żadna z tych roślin nie jest trująca ${to}.`, `By our data none of these plants is poisonous ${to}.`);
     });
     const gone = list(this.saved.flatMap((e) => e.plants ?? []).filter((p) => !planted.some(({ p: q }) => q.name === p.name)).map((p) => p.name));
+    // The warnings stand first, because a text that is too long loses its end.
     const notes = [
+      ...poison,
       ...missing,
       ...(gone ? [tell(`Nie ma już w ogrodzie: ${gone}.`, `No longer in the garden: ${gone}.`)] : []),
       ...(left.length ? [tell(`Pominięto rośliny, których nie można było posadzić: ${list(left)}.`, `Left out, because they could not be planted: ${list(left)}.`)] : []),
       ...(unsuited.length ? [tell(`Do opisanej gleby nie pasują: ${list(unsuited.map(({ p }) => p.name))}.`, `Not suited to the ground you described: ${list(unsuited.map(({ p }) => p.name))}.`)] : []),
       ...(!ground && fresh.length ? [tell("Nie wiem, jaka jest tu gleba, więc przed zakupem roślin sprawdź jej rodzaj, odczyn i wilgotność.", "I do not know the soil here, so check its type, pH and moisture before you buy plants.")] : []),
-      ...poison,
     ].join(" ");
     return { wrong, notes };
   }
@@ -181,7 +183,6 @@ function quoted(ground: WordsAnswer["ground"], words: string): Ground | null {
   return ground.soil.length || ground.ph.length || ground.moisture.length ? ground : null;
 }
 
-const MAX_RATIONALE = 1500;
 export function withNotes(rationale: string, notes: string): string {
   if (!notes) return rationale;
   const short = notes.slice(0, MAX_RATIONALE);
