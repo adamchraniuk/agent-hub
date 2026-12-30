@@ -21,7 +21,7 @@ export const host = () => createServer((request, answer) => {
 });
 
 /** Tests run at the same time, so each one that changes the same plot needs a person of its own. */
-export const ownState = (n: 1 | 2 | 3 | 4 | 5) => `test-results/person-${n}.json`;
+export const ownState = (n: 1 | 2 | 3 | 4 | 5 | 6) => `test-results/person-${n}.json`;
 
 /** Signs people in at a test login service, which runs as long as the tests. */
 export default async function setup() {
@@ -29,7 +29,7 @@ export default async function setup() {
   await new Promise<void>((done) => hub.listen(Number(new URL(HOST).port), "127.0.0.1", done));
   const login = await startTestAuth({ port: AUTH_PORT });
   mkdirSync("test-results", { recursive: true });
-  for (const [file, id, person] of [[STATE, "ola", "Ola"], [ENGLISH_STATE, "eva", "Eva"], ...([1, 2, 3, 4, 5] as const).map((n) => [ownState(n), `person-${n}`, `Person ${n}`] as const)] as const) {
+  for (const [file, id, person] of [[STATE, "ola", "Ola"], [ENGLISH_STATE, "eva", "Eva"], ...([1, 2, 3, 4, 5, 6] as const).map((n) => [ownState(n), `person-${n}`, `Person ${n}`] as const)] as const) {
     const [name, value] = login.signIn({ role: "user", id, name: person }).cookie.split("=") as [string, string];
     writeFileSync(file, JSON.stringify({ cookies: [{ name, value, domain: "127.0.0.1", path: "/", expires: -1, httpOnly: true, secure: false, sameSite: "Lax" }], origins: [] }));
   }

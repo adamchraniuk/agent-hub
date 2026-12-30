@@ -3,7 +3,7 @@ import { useLanguage, useSay } from "language/react";
 import { checkedByUser } from "@/lib/agent/zoning";
 import { type FormEvent, useDeferredValue, useMemo, useState } from "react";
 import { editsSince, editText } from "@/lib/edits";
-import { sizeText } from "@/lib/garden/labels";
+import { dimensionText } from "@/lib/garden/dimensions";
 import { plantList } from "@/lib/garden/plants";
 import type { Species } from "@/lib/garden/catalogue";
 import type { Moment } from "@/lib/garden/growth";
@@ -125,7 +125,7 @@ export function LayoutTab({ garden, card, moment, armed, onArm, onPlant, onCount
         <section data-testid="garden-list">
           <h2>{say("Co gdzie stoi", "What stands where")}</h2>
           <ol className="parts">{variant.layout.elements.map((e) => (
-            <li key={e.id}><button type="button" className={e.id === selected?.id ? "on" : ""} onClick={() => onSelect(e.id)}><span>{e.label}{e.existing ? say(" (istnieje)", " (exists)") : ""}</span><small>{sizeText(e)}</small></button></li>
+            <li key={e.id}><button type="button" className={e.id === selected?.id ? "on" : ""} onClick={() => onSelect(e.id)}><span>{e.label}{e.existing ? say(" (istnieje)", " (exists)") : ""}</span><small>{dimensionText(e)}</small></button></li>
           ))}</ol>
           <h3>{say("Rośliny do kupienia", "Plants to buy")}</h3>
           <table className="plants"><thead><tr><th>{say("Zdjęcie", "Picture")}</th><th>{say("Roślina", "Plant")}</th><th>{say("Sztuk", "Number")}</th><th>{say("Szer.", "Width")}</th><th>{say("Wys.", "Height")}</th></tr></thead><tbody>{plants.map((p) => (
@@ -156,7 +156,7 @@ export function LayoutTab({ garden, card, moment, armed, onArm, onPlant, onCount
         {selected && (
           <div className="inspector" data-testid="inspector">
             {field("x", say("Położenie X", "Position X"), "m")}{field("y", say("Położenie Y", "Position Y"), "m")}{field("rotation", say("Obrót", "Rotation"), "°")}{field("width", say("Szerokość", "Width"), "m")}{field("depth", say("Głębokość", "Depth"), "m")}
-            {selected.kind === "building" && field("height", say("Wysokość", "Height"), "m")}
+            {["building", "carport", "gazebo", "shed"].includes(selected.kind) && field("height", say("Wysokość", "Height"), "m")}
             {(selected.kind === "bed" || selected.kind === "hedge") && <ul className="counts">{(selected.plants ?? []).map((p, i) => <li key={`${p.name}-${i}`}><span>{p.name}</span><button type="button" disabled={busy} aria-label={say(`Mniej: ${p.name}`, `Fewer: ${p.name}`)} onClick={() => onCount(selected.id, i, -1)}>−</button><strong>{p.count}</strong><button type="button" disabled={busy || p.count >= 300} aria-label={say(`Więcej: ${p.name}`, `More: ${p.name}`)} onClick={() => onCount(selected.id, i, 1)}>+</button></li>)}</ul>}
             <button type="button" className="remove" disabled={busy} onClick={() => onRemove(selected.id)} title={say("Klawisz Backspace lub Delete", "Backspace or Delete key")}>{say("Usuń element", "Remove the element")}</button>
             {selected.kind === "building" && <fieldset disabled={busy}><legend>{say("Ściany z oknami lub drzwiami", "Walls with windows or doors")}</legend>{WALLS.map(([w, name]) => {

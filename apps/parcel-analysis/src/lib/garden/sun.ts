@@ -59,6 +59,7 @@ export const registerHeight = (b: ParcelCard["buildings"][number]): number => {
 };
 
 const ROOFS = { carport: 2.6, gazebo: 2.8, shed: 2.4 } as const;
+export const roofHeight = (e: LayoutElement) => e.height ?? ROOFS[e.kind as keyof typeof ROOFS];
 const circle = ([x, y]: Point, r: number): Ring => Array.from({ length: 10 }, (_, i) => [x + r * Math.cos((i * Math.PI) / 5), y + r * Math.sin((i * Math.PI) / 5)]);
 /** Plants lower than this hardly shade anything. */
 const LOW = 0.6;
@@ -71,8 +72,8 @@ export function solidsOf(card: ParcelCard, elements: LayoutElement[], { month, y
   const solids: Solid[] = card.buildings.map((b) => ({ id: b.id, ring: b.polygon[0]!, from: 0, to: registerHeight(b), thin: false }));
   for (const e of elements) {
     if (e.kind === "building") solids.push({ id: e.id, ring: shapeOf(e), from: 0, to: e.height ?? (e.storeys ?? 1) * STOREY + 1, thin: false });
-    else if (e.kind === "carport" || e.kind === "gazebo") solids.push({ id: e.id, ring: shapeOf(e), from: ROOFS[e.kind] - 0.3, to: ROOFS[e.kind], thin: false });
-    else if (e.kind === "shed") solids.push({ id: e.id, ring: shapeOf(e), from: 0, to: e.height ?? ROOFS.shed, thin: false });
+    else if (e.kind === "carport" || e.kind === "gazebo") solids.push({ id: e.id, ring: shapeOf(e), from: roofHeight(e) - 0.3, to: roofHeight(e), thin: false });
+    else if (e.kind === "shed") solids.push({ id: e.id, ring: shapeOf(e), from: 0, to: roofHeight(e), thin: false });
     else if (e.kind === "tree") {
       const to = plantedHeight(e, years) || e.width;
       solids.push({ id: e.id, ring: shapeOf(treeAt(e, years)), from: to * 0.3, to, thin: lookOf(e.plants?.[0]?.name ?? "", month, "tree").bare });

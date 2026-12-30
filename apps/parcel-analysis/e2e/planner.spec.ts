@@ -143,3 +143,23 @@ test.describe(() => {
     expect(answers).toEqual([412]);
   });
 });
+
+test.describe(() => {
+  test.use({ storageState: ownState(6) });
+  test("every element has its sizes on the drawing, in the list and in the PDF", async ({ page }) => {
+    await garden(page);
+    const parts = page.getByTestId("garden-list").locator(".parts li");
+    for (const text of await parts.locator("small").allTextContents()) expect(text).toMatch(/\d m/);
+    await expect(page.locator(".side").first()).toBeVisible();
+    await page.screenshot({ path: "test-results/18-sizes.png" });
+    await parts.getByRole("button", { name: /Rabata/ }).first().click();
+    await expect(page.locator(".side").first()).toBeVisible();
+    for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Przybliż" }).click();
+    await page.screenshot({ path: "test-results/19-sizes-near.png" });
+    const file = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Pobierz PDF" }).click();
+    await (await file).saveAs("test-results/20-sizes.pdf");
+    await page.getByLabel("Opisy i wymiary").uncheck();
+    await expect(page.locator(".side")).toHaveCount(0);
+  });
+});

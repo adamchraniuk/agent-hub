@@ -2,6 +2,7 @@
 
 import { useSay } from "language/react";
 import { type PointerEvent, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { allSides, dimensionText, placeSides } from "@/lib/garden/dimensions";
 import { labelPoints, sizeText } from "@/lib/garden/labels";
 import { lookOf, type Moment } from "@/lib/garden/growth";
 import type { Light, Species } from "@/lib/garden/catalogue";
@@ -189,6 +190,8 @@ export function Drawing({ card, elements, failing, verify, selected, access, pic
 
   const ordered = lowFirst(elements);
   const points = useMemo(() => (garden ? labelPoints(elements) : new Map<string, Point>()), [garden, elements]);
+  const sides = useMemo(() => (garden && elements.length ? allSides(card, elements) : []), [garden, card, elements]);
+  const lengths = useMemo(() => placeSides(sides, unit * 0.85, [...points.values()].map((at) => ({ at, radius: unit * 0.85 })), selected), [sides, unit, points, selected]);
   const current = elements.find((e) => e.id === selected);
   const handle = current && (() => {
     const t = ((current.rotation + 90) * Math.PI) / 180;
@@ -211,7 +214,7 @@ export function Drawing({ card, elements, failing, verify, selected, access, pic
           </select>
         )}
         {light && <small className="sun-key">{([["sun", say("6 h i więcej", "6 h or more")], ["half", "3–6 h"], ["shade", say("poniżej 3 h", "under 3 h")]] as const).map(([k, t]) => <span key={k}><i style={{ background: SUNNY[k] }} />{t}</span>)}</small>}
-        {garden && <label><input type="checkbox" checked={labels} onChange={(e) => setLabels(e.target.checked)} /> {say("Opisy", "Labels")}</label>}
+        {garden && <label><input type="checkbox" checked={labels} onChange={(e) => setLabels(e.target.checked)} /> {say("Opisy i wymiary", "Labels and sizes")}</label>}
       </div>
       {garden && elements.length > 0 && <div className="open-3d"><button type="button" onClick={() => onOpen3D(false)}>{say("Spacer 3D", "3D walk")}</button><button type="button" onClick={() => onOpen3D(true)}>{say("Pokaż jak na zdjęciu", "Show as a photo")}</button></div>}
       {armed && <p className="arming" role="status">{say(`Wskaż miejsce: ${armed.name.pl}. Escape przerywa.`, `Choose a place: ${armed.name.en}. Escape cancels.`)}</p>}
@@ -246,7 +249,7 @@ export function Drawing({ card, elements, failing, verify, selected, access, pic
           <g key={e.id} className={`garden ${e.kind} ${e.existing ? "existing-part" : ""} ${failing.has(e.id) ? "fail" : ""} ${e.id === selected ? "selected" : ""}`} data-testid={`element-${e.id}`} onPointerDown={(event) => start(event, e, "move")}>
             <polygon points={line(shapeOf(e.kind === "tree" && timed ? treeAt(e, timed.years) : e))} className="ground" style={e.kind === "tree" && timed ? { fill: lookOf(e.plants?.[0]?.name ?? "", timed.month, "tree").fill } : undefined} />
             <GardenDetails element={e} colors={colors} moment={timed} />
-            <title>{`${e.label}, ${sizeText(e)}`}</title>
+            <title>{`${e.label}, ${dimensionText(e)}`}</title>
           </g>
         ))}
         {shadows.length > 0 && <g className="shadows" data-testid="shadows"><g>{shadows.filter((s) => !s.thin).map((s, i) => <path key={i} d={s.d} />)}</g><g className="thin">{shadows.filter((s) => s.thin).map((s, i) => <path key={i} d={s.d} />)}</g></g>}
@@ -262,6 +265,9 @@ export function Drawing({ card, elements, failing, verify, selected, access, pic
             <g key={e.id} className="badge" transform={`translate(${x} ${-y})`}><circle r={unit * 0.8} /><text fontSize={unit * 0.9} textAnchor="middle" dominantBaseline="central">{i + 1}</text></g>
           );
         })}
+        {garden && labels && lengths.map(({ id, text, at: [x, y], angle }, i) => (
+          <text key={i} x={x} y={-y} fontSize={unit * 0.85} strokeWidth={unit * 0.2} className="side" data-testid={id ? `side-${id}` : "side-house"} transform={`rotate(${-angle} ${x} ${-y})`} textAnchor="middle" dominantBaseline="central">{text}</text>
+        ))}
         {!garden && ordered.map((e) => {
           const state = failing.has(e.id) ? "fail" : verify.has(e.id) ? "verify" : "";
           const angle = upright(((((e.rotation + 180) % 360) + 360) % 360) - 180);

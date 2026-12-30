@@ -88,6 +88,7 @@ const ENGLISH = new Map(Object.entries({
 
   "Ogród omija budynek": "The garden leaves the building free",
   "Rośliny mieszczą się po wyrośnięciu": "Grown plants fit",
+  "Rzeczy mają prawdziwe rozmiary": "Things have real sizes",
   "Rabaty są obsadzone": "The beds are planted",
   "Rabaty i drzewa mają podane rośliny": "Beds and trees name their plants",
   "Auto dojedzie na miejsce": "A car can reach its place",
