@@ -397,46 +397,93 @@ export const BUILDS = {
     for (const e of SIDES) for (const z of SIDES) k.beam([e * w * 0.24, 0, z * d * 0.4], [e * w * 0.24, h * 0.42, z * d * 0.26], [0.05, 0.05], paint.roughWood("#8f7a62"));
   }),
 
-  /** One tractor tyre, or small ones half dug in. */
-  tyres: define({ one: true as boolean, tones: "#c9443b" }, (k, { w, d, h }, s) => {
-    const rubber = paint.rubber("#444647");
-    if (s.one) {
-      const r = w / 2;
-      const stretch: [number, number] = [1, d / w];
-      k.lathe([0, 0, 0], [[r * 0.6, 0.01], [r * 0.82, 0], [r * 0.95, h * 0.1], [r * 0.965, h * 0.5], [r * 0.95, h * 0.9], [r * 0.82, h * 0.985], [r * 0.68, h], [r * 0.6, h * 0.92], [r * 0.6, h * 0.3]], rubber, { sides: 32, stretch });
-      for (let i = 0; i < 26; i++) { const a = (i / 26) * TURN; for (const e of SIDES) k.within([Math.sin(a) * r * 0.965, h * 0.5, Math.cos(a) * r * 0.965 * stretch[1]], a, () => k.beam([0, e * h * 0.03, 0.001], [e * r * 0.13, e * h * 0.4, -0.006], [0.05, 0.05], rubber)); }
-      sandDisc(k, oval(r * 0.62, r * 0.62 * stretch[1]), h * 0.55, 24);
-      toys(k, h * 0.55, [0, 0], r * 0.85, ["#e0a63a", "#c9443b"], h);
-      return;
-    }
-    const r = h;
-    const n = Math.max(6, Math.round((Math.PI * (w + d) / 2 - 0.4) / (2 * r)));
-    const colours = [s.tones, "#e0a63a", "#4f8f9c", "#5f9150"];
-    for (let i = 0; i < n; i++) { const a = (i / n) * TURN; k.within([Math.sin(a) * (w / 2 - 0.09), 0, Math.cos(a) * (d / 2 - 0.09)], a, () => {
-      const tyre = paint.plastic(colours[i % 4]!);
-      const p = (t: number, q: number, z: number): At => [Math.cos(t) * q, Math.sin(t) * q, z];
-      k.sheet((u, v) => { const g = v * TURN; const q = r - 0.075 + 0.075 * Math.cos(g); return p(Math.PI * (1 - u), q, 0.09 * Math.sin(g)); }, tyre, { parts: [12, 8] });
-    }); }
-    sandDisc(k, oval(w / 2 - 0.1, d / 2 - 0.1), h * 0.26, 28);
-    toys(k, h * 0.26, [0, 0], Math.min(w, d) * 0.5, undefined, h);
+  /** A timber gantry with a pulley and a bucket, and a funnel with a chute. */
+  hoist: define({ wood: "#b98a55", accent: "#c9443b" }, (k, { w, d, h }, s) => {
+    const wood = paint.wood(s.wood);
+    const box = 0.26;
+    boardBox(k, [w, d], box - SEAT, wood);
+    for (const b of SIDES) k.box([0, box - SEAT, b * (d / 2 - 0.08)], [w, SEAT, 0.16], wood);
+    for (const a of SIDES) k.box([a * (w / 2 - 0.08), box - SEAT, 0], [0.16, SEAT, d - 0.33], wood);
+    sandBed(k, [0, 0], [w - 0.07, d - 0.07], box * 0.6);
+    const z = -d * 0.2;
+    const x = w / 2 - 0.05;
+    for (const a of SIDES) { k.box([a * x, 0, z], [0.09, h - 0.1, 0.09], wood); k.beam([a * (x - 0.02), h - 0.48, z], [a * (x - 0.36), h - 0.08, z], [0.05, 0.07], wood); for (const b of SIDES) k.beam([a * x, box, z + b * 0.42], [a * x, box + 0.6, z + b * 0.03], [0.05, 0.05], wood); }
+    k.box([0, h - 0.1, z], [w, 0.1, 0.09], wood);
+    const px = -w * 0.14;
+    const py = h - 0.26;
+    for (const b of SIDES) k.box([px, py - 0.06, z + b * 0.045], [0.05, 0.22, 0.016], paint.metal());
+    k.wheel([px, py, z], 0.1, 0.05, paint.plastic(s.accent), paint.metal(), { axle: "z", spokes: 0 });
+    const cord = paint.ropes("#efe6d2");
+    k.rope([px - 0.1, py, z], [px - 0.1, 0.92, z], cord, { radius: 0.011, parts: 1 });
+    k.tube([[px + 0.1, py, z], [w * 0.1, h * 0.62, z + 0.04], [x - 0.05, 0.8, z + 0.05]], 0.011, cord, { curve: 3, sides: 5 });
+    k.box([x - 0.06, 0.74, z + 0.05], [0.04, 0.16, 0.03], paint.metal());
+    k.within([px - 0.1, 0.52, z], 0, () => {
+      k.lathe([0, 0, 0], [[0, 0], [0.12, 0], [0.165, 0.27], [0.18, 0.27], [0.18, 0.29], [0.15, 0.29], [0.11, 0.02], [0, 0.02]], paint.plastic("#e0a63a"), { sides: 16 });
+      k.lathe([0, 0.2, 0], [[0.148, 0], [0.08, 0.06], [0, 0.08]], paint.sand(), { sides: 14 });
+      k.tube([[-0.17, 0.27, 0], [-0.12, 0.37, 0], [0, 0.41, 0], [0.12, 0.37, 0], [0.17, 0.27, 0]], 0.009, paint.metal(), { sides: 5 });
+    });
+    const [fx, fz] = [w * 0.25, z + 0.02];
+    k.lathe([fx, 0.86, fz], [[0.05, 0], [0.06, 0.08], [0.2, 0.26], [0.215, 0.26], [0.215, 0.28], [0.185, 0.28], [0.045, 0.09], [0.035, 0]], paint.plastic(s.accent), { sides: 16 });
+    k.box([w * 0.31, 0.9, z - 0.06], [w * 0.36, 0.05, 0.05], wood);
+    k.within([fx, 0.8, fz], [0.62, 0, 0], () => { k.box([0, -0.02, 0.3], [0.2, 0.02, 0.72], wood); for (const e of SIDES) k.box([e * 0.1, -0.02, 0.3], [0.02, 0.09, 0.72], wood); });
+    k.box([fx, 0.1, fz + 0.4], [0.2, 0.4, 0.05], wood);
+    k.lathe([fx, box * 0.55, Math.min(d / 2 - 0.3, fz + 0.72)], [[0.22, 0], [0.12, 0.09], [0, 0.14]], paint.sand("#dcc692"), { sides: 14 });
+    sandCastle(k, [-w * 0.24, box * 0.66, d * 0.22], 0.8);
   }),
 
-  /** Plastic shells: a scallop with its lid beside it, a turtle, a flower. */
+  /** Two curved steps of seats at the back, a round of sand in front. */
+  amphitheatre: define({ wood: "#a8713f" }, (k, { w, d, h }, s) => {
+    const wood = paint.wood(s.wood);
+    const [inner, middle, outer] = [0.6, 0.8, 1] as const;
+    const cz = d / 2 - (d / (1 + inner)) * inner;
+    const [rx, rz] = [w / 2, d / (1 + inner)];
+    const at = (t: number, r: number, y: number): At => [Math.cos(t * Math.PI) * rx * r, y, cz - Math.sin(t * Math.PI) * rz * r];
+    const n = 14;
+    const low = h * 0.52;
+    const step = (from: number, to: number, y: number, foot: number) => {
+      for (let i = 0; i < n; i++) {
+        const [t, t2] = [(i + 0.012) / n, (i + 0.988) / n];
+        const mid = at((i + 0.5) / n, 1, 0);
+        k.slab([at(t, to, y), at(t2, to, y), at(t2, from, y), at(t, from, y)], SEAT, wood, { grain: [-(mid[2] - cz), 0, mid[0]] });
+        k.wall(at(i / n, from + 0.012, foot), at((i + 1) / n, from + 0.012, foot), y - SEAT - foot, { lie: true, board: 0.13, gap: 0.006, thick: 0.026 }, wood);
+      }
+    };
+    step(inner, middle, low, 0);
+    step(middle, outer, h, low - SEAT);
+    for (let i = 0; i < n; i++) k.wall(at(i / n, outer - 0.022, 0), at((i + 1) / n, outer - 0.022, 0), h - SEAT, { lie: true, board: 0.18, gap: 0.006, thick: 0.026 }, wood);
+    for (const e of SIDES) { k.box([e * rx * 0.7, 0, cz - 0.014], [rx * 0.2, low - SEAT, 0.026], wood); k.box([e * rx * 0.9, 0, cz - 0.014], [rx * 0.19, h - SEAT, 0.026], wood); }
+    for (let i = 0; i < 12; i++) { const [t, t2] = [1 + i / 12, 1 + (i + 1) / 12]; const g = 0.0015; k.slab([at(t + g, inner, 0.17), at(t2 - g, inner, 0.17), at(t2 - g, inner - 0.1, 0.17), at(t + g, inner - 0.1, 0.17)], 0.17, wood, { grain: [Math.sin((t + t2) * Math.PI / 2), 0, Math.cos((t + t2) * Math.PI / 2)] }); }
+    k.within([0, 0, cz], 0, () => { sandDisc(k, oval(rx * inner, rz * inner - 0.03), 0.11, 28); toys(k, 0.11, [0, 0.08], Math.min(rx, rz) * 0.85); });
+  }),
+
+  /** Plastic shells: an open scallop, a turtle, a flower. */
   shell: define({ make: "scallop" as "scallop" | "turtle" | "flower", tone: "#4f8f9c", accent: "#e0a63a" }, (k, { w, d, h }, s) => {
     const body = paint.plastic(s.tone);
     const accent = paint.plastic(s.accent);
     if (s.make === "scallop") {
-      const r = w / 4;
-      const edge = (t: number, q = 1): Flat => { const a = t * TURN; const lobe = 1 + (Math.cos(a) > -0.6 ? 0.055 * Math.abs(Math.cos(a * 5)) : 0); return [Math.sin(a) * r * lobe * 0.95 * q, Math.cos(a) * (d / 2) * lobe * 0.95 * q]; };
-      for (const e of SIDES) k.within([e * r, 0, 0], 0, () => {
-        const tone = e < 0 ? body : accent;
-        k.sheet((u, v) => { const q = v < 0.5 ? 0.78 + v * 0.4 : 0.98 - (v - 0.5) * 0.3; const [x, z] = edge(u, q); return [x, v < 0.5 ? h * 2 * v * 0.97 : h * (0.97 - (v - 0.5) * 1.2), z]; }, tone, { parts: [30, 2], thickness: 0.004 });
-        k.tube(Array.from({ length: 30 }, (_, i): At => { const [x, z] = edge(i / 30, 1); return [x, h - 0.018, z]; }), 0.018, tone, { closed: true, sides: 5 });
-        if (e < 0) sandDisc(k, (t) => edge(t, 0.845), h * 0.42, 30);
-        else k.sheet((u, v) => { const [x, z] = edge(u, 0.845 * (1 - 0.99 * v)); return [x, h * 0.42, z]; }, paint.water("#6fa9b3"), { parts: [24, 1] });
+      const r = w / 2;
+      const rim = 0.24;
+      const cz = d / 2 - r;
+      const lobes = 9;
+      const edge = (t: number, q: number): Flat => { const a = (t - 0.5) * TURN; const front = Math.min(1, Math.max(0, (Math.cos(a) + 0.82) / 0.3)); const lobe = 0.9 + 0.1 * Math.abs(Math.cos(((a / TURN) * 1.25) * lobes * Math.PI)) ** 0.8 * front; return [Math.sin(a) * r * lobe * q, Math.cos(a) * r * lobe * q]; };
+      k.within([0, 0, cz], 0, () => {
+        k.sheet((u, v) => { const [x, z] = edge(u, 0.74 + 0.26 * v ** 0.8); return [x, v * rim, z]; }, body, { parts: [66, 2], thickness: 0.022 });
+        sandDisc(k, (t) => edge(t, 0.84), rim * 0.55, 40);
+        toys(k, rim * 0.55, [0, 0.06], r * 1.1, ["#4f8f9c", "#e0a63a"]);
       });
-      toys(k, h * 0.42, [-r, 0], r * 1.3, undefined, h);
-      k.within([r, h * 0.42, 0.06], [0, 0.5, 0], () => { k.cushion([0, 0, 0], [0.2, 0.06, 0.1], paint.plastic("#c9443b"), { puff: 0 }); k.pole([0, 0.05, 0], [0, 0.125, 0], 0.006, paint.plastic("#f0ead8")); k.slab([[0.005, 0.065, 0], [0.09, 0.065, 0], [0.005, 0.125, 0]], 0.004, paint.plastic("#f0ead8")); });
+      const back = d - 2 * r * 0.96;
+      const foot: At = [0, rim - 0.03, cz - r * 0.86];
+      const [high, lean] = [h - foot[1], back - r * 0.1];
+      const lid = (u: number, v: number): At => {
+        const a = (u - 0.5) * Math.PI * 0.86;
+        const rib = Math.abs(Math.sin(u * lobes * Math.PI));
+        const far = Math.cos(a) * (0.9 + 0.1 * rib ** 0.7) * (0.04 + 0.96 * v);
+        const [x, y] = [Math.sin(a) * far * 2 * r, Math.cos(a) * far];
+        const out = 0.13 * Math.sin(Math.min(1, v * 1.02) * Math.PI) + 0.045 * rib * v;
+        return [x, foot[1] + y * high - out * 0.3, foot[2] - y * lean - out];
+      };
+      k.sheet(lid, accent, { parts: [54, 4], thickness: 0.014 });
+      k.box([0, rim - 0.07, foot[2] - 0.02], [r * 0.72, 0.09, 0.07], body);
     } else if (s.make === "turtle") {
       const head = Math.min(0.32, w * 0.24);
       const cx = -head / 2;
