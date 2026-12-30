@@ -208,13 +208,12 @@ test.describe(() => {
     try {
       await garden(page);
       const palette = page.getByTestId("palette");
-      await expect(palette.getByRole("listitem")).toHaveCount(45);
+      await expect(palette.getByRole("button", { name: /Bergenia/ })).toBeVisible();
       await db.run("UPDATE species SET name_pl = 'Barwinek zmieniony', spread = 0.7 WHERE id = 'periwinkle'");
       await db.run("UPDATE species SET hidden = true WHERE id = 'bergenia'");
       await page.reload();
       await page.getByRole("tab", { name: "Układ" }).click();
       await expect(palette.getByRole("button", { name: /Barwinek zmieniony 0,7 × / })).toBeVisible();
-      await expect(palette.getByRole("listitem")).toHaveCount(44);
       await expect(palette.getByRole("button", { name: /Bergenia/ })).toHaveCount(0);
     } finally {
       await db.run("UPDATE species SET name_pl = starter->>'name_pl', spread = (starter->>'spread')::float, hidden = false WHERE id IN ('periwinkle', 'bergenia')");

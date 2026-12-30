@@ -21,7 +21,7 @@ export interface Picture {
 }
 interface Info { mime: string; thumburl?: string; descriptionurl: string; extmetadata?: Record<string, { value: string } | undefined> }
 interface Page { title: string; index?: number; pageimage?: string; imageinfo?: Info[] }
-interface Answer { query?: { pages?: Page[]; normalized?: Moved[]; redirects?: Moved[] } }
+interface Answer { error?: { info: string }; query?: { pages?: Page[]; normalized?: Moved[]; redirects?: Moved[] } }
 interface Moved { from: string; to: string }
 
 const free = new Map<string, number>();
@@ -43,8 +43,12 @@ async function get(url: string): Promise<Response> {
     free.set(host, Date.now() + wait * 1000);
   }
 }
-const ask = async (base: string, query: Record<string, string | number>) =>
-  ((await (await get(withQuery(base, { action: "query", format: "json", formatversion: 2, ...query }))).json()) as Answer).query ?? {};
+async function ask(base: string, query: Record<string, string | number>) {
+  const answer = (await (await get(withQuery(base, { action: "query", format: "json", formatversion: 2, ...query }))).json()) as Answer;
+  // Wikimedia refuses with status 200, for example when its search is busy.
+  if (answer.error) throw new Error(`${new URL(base).hostname}: ${answer.error.info}`);
+  return answer.query ?? {};
+}
 
 const IMAGE = { prop: "imageinfo", iiprop: "url|mime|extmetadata", iiurlwidth: WIDTH, iiextmetadatafilter: "Artist|LicenseShortName" };
 const plain = (html: string) => html.replace(/<[^>]*>/g, "").replace(/&amp;/g, "&").replace(/&[a-z#\d]+;/g, " ").replace(/\s+/g, " ").trim();
@@ -120,7 +124,31 @@ export async function findPictures(names: string[], latin: Map<string, LatinName
   } catch { /* Not reported, as promised above. */ }
 }
 
+const isFile = (url: string) => /^https:\/\/(?:upload|thumb)\.wikimedia\.org\//.test(url);
+
+/** Free photos that an admin can choose from. Only titles are searched, because Commons often refuses a search in whole texts as too busy. */
+export async function picturesNamed(latin: string): Promise<Picture[]> {
+  const { pages = [] } = await ask(COMMONS, { generator: "search", gsrnamespace: 6, gsrlimit: 30, gsrsearch: `intitle:"${latin.replaceAll('"', "")}" filetype:bitmap`, ...IMAGE });
+  return pages.toSorted((a, b) => (a.index ?? 0) - (b.index ?? 0)).flatMap((p) => pictureOf(p, true) ?? []).filter((p) => isFile(p.url));
+}
+
+/** The title of a file from the address of its page on Commons. Null for any other address. */
+export function fileTitle(page: string): string | null {
+  const found = /^https:\/\/commons\.wikimedia\.org\/wiki\/(File:[^?#]{1,500})$/.exec(page)?.[1];
+  try {
+    const title = found && decodeURIComponent(found).replaceAll("_", " ");
+    // The sign "|" would ask for more files at once.
+    return title && !/[|#<>[\]{}\p{C}]/u.test(title) ? title : null;
+  } catch { return null; }
+}
+
+/** One file with its author and licence, asked for by title. */
+export async function pictureTitled(title: string): Promise<Picture | null> {
+  const { pages = [] } = await ask(COMMONS, { titles: title, ...IMAGE });
+  return pages[0] ? pictureOf(pages[0], true) : null;
+}
+
 export async function download(url: string): Promise<Uint8Array> {
-  if (!/^https:\/\/(?:upload|thumb)\.wikimedia\.org\//.test(url)) throw new Error(say("Zdjęcie spoza Wikimedia Commons.", "A picture from outside Wikimedia Commons."));
+  if (!isFile(url)) throw new Error(say("Zdjęcie spoza Wikimedia Commons.", "A picture from outside Wikimedia Commons."));
   return new Uint8Array(await (await get(url)).arrayBuffer());
 }
