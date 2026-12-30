@@ -92,7 +92,8 @@ test("a job of an Office that was restored in the meantime adds nothing", async 
 
 test("an import survives a program that is killed in the middle", async () => {
   // Busy with four jobs, it leaves the rest for the other program.
-  breaking(async (original, signal) => { await Bun.sleep(300); return ksef.read(original, signal); });
+  const { promise: taken, resolve: go } = Promise.withResolvers<void>();
+  breaking(async (original, signal) => { await taken; return ksef.read(original, signal); });
   const program = Bun.spawn(["bun", "--no-env-file", new URL("../testing/stuck.ts", import.meta.url).pathname], {
     env: { ...process.env, DATABASE_URL: one.database, AUTH_URL: one.auth }, stdout: "pipe", stderr: "inherit",
   });
@@ -104,6 +105,7 @@ test("an import survives a program that is killed in the middle", async () => {
   program.kill("SIGKILL");
   await program.exited;
   expect(reads.length).toBeLessThan(fresh);
+  go();
 
   const all = await nora.settled();
   expect(all).toHaveLength(fresh);
