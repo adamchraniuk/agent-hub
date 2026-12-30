@@ -6,11 +6,11 @@ interface Design {
   canUndo: boolean;
   canRedo: boolean;
   garden: boolean;
-  palette: boolean;
+  palette: "plants" | "pieces" | null;
   sun: boolean;
   onUndo: () => void;
   onRedo: () => void;
-  onPalette: () => void;
+  onPalette: (kind: "plants" | "pieces") => void;
   onSun: () => void;
   onWalk: () => void;
 }
@@ -38,7 +38,8 @@ export function ToolBar({ design, garden, hasPlan, planState, layers, zoom, onLa
         <>
           <button type="button" disabled={!design.canUndo} aria-keyshortcuts="Control+Z Meta+Z" onClick={design.onUndo}>{text("undo", say("Cofnij", "Undo"))}</button>
           <button type="button" disabled={!design.canRedo} aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z" onClick={design.onRedo}>{text("redo", say("Ponów", "Redo"))}</button>
-          {design.garden && <button type="button" aria-pressed={design.palette} onClick={design.onPalette}>{text("plant", say("Rośliny", "Plants"))}</button>}
+          {design.garden && <button type="button" aria-pressed={design.palette === "plants"} onClick={() => design.onPalette("plants")}>{text("plant", say("Rośliny", "Plants"))}</button>}
+          {design.garden && <button type="button" aria-pressed={design.palette === "pieces"} onClick={() => design.onPalette("pieces")}>{text("chair", say("Wyposażenie", "Furnishings"))}</button>}
           {design.garden && <button type="button" aria-pressed={design.sun} onClick={design.onSun}>{text("sun", say("Słońce i pory roku", "Sun and seasons"))}</button>}
         </>
       )}

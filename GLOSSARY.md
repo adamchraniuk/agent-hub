@@ -93,3 +93,23 @@ _Avoid_: Subspecies, version
 **Approximate Look**:
 The general shape of a **Form**, drawn for a **Plant** whose **Species** is not known or has no **Look** of its own.
 _Avoid_: Placeholder, fallback
+
+**Piece**:
+One concrete thing that can stand in a garden, such as a log swing with two seats: its names, real size, **Style**, materials and model.
+_Avoid_: Product, item, furniture, model
+
+**Set**:
+All **Pieces** of one kind, such as swings or sheds. A garden thing without a **Set** has no **Piece**.
+_Avoid_: Category, type, collection
+
+**Build**:
+A way to construct a **Piece** in 3D at any size. Many **Pieces** share one **Build** and differ in its settings.
+_Avoid_: Mesh, template, generator
+
+**Style**:
+The character of a **Piece**: classic, modern, rustic, industrial, natural or for children. One garden keeps to one **Style** and at most one more.
+_Avoid_: Theme, look
+
+**Closest Piece**:
+The **Piece** of the same **Set** and nearest size that is drawn for a garden thing saved without a **Piece**. The saved garden does not change.
+_Avoid_: Default, fallback

@@ -322,6 +322,7 @@ export function garden3D(canvas: HTMLCanvasElement, card: ParcelCard, first: Lay
       scene.add((content = build(card, elements, m, plants, pieces)));
       plants.show(scene);
       pieces.show(scene);
+      canvas.dataset.pieces = elements.flatMap((e) => drawnPiece(e)?.piece.id ?? []).join(" ");
       const sun = sunOn(card, m);
       const up = Math.max(0, Math.sin((sun.altitude * Math.PI) / 180));
       const flat = Math.cos((sun.altitude * Math.PI) / 180);

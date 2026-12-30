@@ -1,10 +1,11 @@
 import type { Both, Say } from "language";
 import { useLanguage, useSay } from "language/react";
-import { type PointerEvent, useEffect, useRef, useState } from "react";
+import { type PointerEvent, useEffect, useMemo, useRef, useState } from "react";
 import type { Species } from "@/lib/garden/catalogue";
 import { GROWN } from "@/lib/garden/growth";
 import { SEASON_STATES, type SeasonState } from "@/lib/garden/looks/look";
-import type { LookStudio, PlantShot } from "./lookStudio";
+import type { Piece } from "@/lib/garden/pieces/piece";
+import type { LookStudio, PlantShot, Shot } from "./lookStudio";
 import { borrowStudio } from "./sharedStudio";
 
 export const STATE_NAMES: Record<SeasonState, Both> = { leaves: { pl: "Liście", en: "Leaves" }, bloom: { pl: "Kwitnienie", en: "Bloom" }, autumn: { pl: "Jesień", en: "Autumn" }, winter: { pl: "Zima", en: "Winter" } };
@@ -25,18 +26,25 @@ export function useStudio(needed = true): LookStudio | null | false {
   return studio;
 }
 
-function useShot(studio: LookStudio | null | false, { species, state, years, turn }: PlantShot) {
+function usePainted(studio: LookStudio | null | false, shot: Shot) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const here = canvas.current;
     if (!studio || !here) return;
-    const paint = () => studio.paint(here, { species, state, years, turn });
+    const paint = () => studio.paint(here, shot);
     paint();
     const resized = new ResizeObserver(paint);
     resized.observe(here);
     return () => { resized.disconnect(); studio.forget(here); };
-  }, [studio, species, state, years, turn]);
+  }, [studio, shot]);
   return canvas;
+}
+const useShot = (studio: LookStudio | null | false, { species, state, years, turn }: PlantShot) =>
+  usePainted(studio, useMemo(() => ({ species, state, years, turn }), [species, state, years, turn]));
+
+/** Only for the eye: what stands around it names the Piece. */
+export function PieceOnTile({ studio, piece }: { studio: LookStudio | null | false; piece: Piece }) {
+  return <canvas ref={usePainted(studio, useMemo(() => ({ piece }), [piece]))} aria-hidden="true" />;
 }
 
 /** Only for the eye: what stands around it names the plant. */
