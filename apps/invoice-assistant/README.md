@@ -175,6 +175,14 @@ A message passes when its intent, Company and month are right after the program'
 - **A substitute answer** is one that the program shows because it refused the model's, or because the model gave none in the right form. It is neither good nor bad, and the report counts it apart with the kind of reason. The step in the answer's stream has it as `reason`; the hub drops it, and no screen shows it.
 - **When the provider does not answer,** the conversation is not run.
 - **For a person:** a run of all cases that are not held out also writes a page in Polish to `.local/evals`, with 12 texts to rate.
+- **Results** with `claude-code:haiku` on 30 December 2026, each case once:
+
+  | | Used for the fixes | Held out |
+  |---|---|---|
+  | Questions: intent, company and month all right | 79 of 81 | 39 of 40 |
+  | Conversations: every check right | 27 of 27 | 11 of 12 |
+
+  The held-out cases were played once, after the last change of the instructions. One of their two failures is a question where diesel came from, which was taken for one about sums. In the other the check was too strict: the answer said that one of two copies "has to be rejected", which is advice and not a claim. All of it is made-up data, and one run of each case says little about rare mistakes.
 - **`--saved`** plays the cases that the hub made from bad answers, from the file in `HUB_CASES`. They say what was wrong and not what is right, so code checks only what holds for every answer, and that the same answer did not come again. A page in `.local/evals` shows the old and the new answer. Their texts may be private: they stay in `.local`, and such a run cannot be a baseline.
 
 `bun run test` plays all of them with a scripted model that is right (`api/src/testing/assistant.ts`), which proves the expected values and the checks.
