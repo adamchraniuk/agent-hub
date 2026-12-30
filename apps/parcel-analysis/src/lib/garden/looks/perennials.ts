@@ -31,7 +31,7 @@ function daisyFlower(d: Drawn, at: V, out: V, size: number, down: number, petals
       mesh.tri(at, place(a, half * Math.SQRT2, -down * size * 0.42), place(b, half * Math.SQRT2, -down * size * 0.42), petals, petals, petals, [inDaisy(0, 0), uv(a), uv(b)]);
     }
   }
-  const r = size * (petals ? 0.15 : 0.17);
+  const r = size * (fine ? 0.185 : 0.15);
   const top = place(0, 0, r * 2 * high);
   const [sides, light] = [fine ? 5 : 4, bright(centre, 1.5)];
   for (let i = 0; i < sides; i++) {
@@ -109,7 +109,7 @@ export const PERENNIALS = {
     }
     if (!d.bloom) return;
     mesh.foliage = 0;
-    const [deep, open] = [mix(tone(throat), d.bloom, 0.35), d.bloom];
+    const [deep, open] = [mix(tone(throat), d.bloom, 0.6), bright(d.bloom, 0.8)];
     for (let i = 0; i < flowers; i++) {
       const k = outward(i, flowers, 0.3);
       const turn = i * GOLDEN + 0.4;
@@ -121,7 +121,7 @@ export const PERENNIALS = {
       mesh.ball = on(0, 0, -1);
       for (let q = 0; q < 6; q++) {
         const a = (q / 6) * TURN;
-        const wide = q % 2 ? 0.46 : 0.34;
+        const wide = q % 2 ? 0.52 : 0.38;
         const [left, right, tip] = [on(a - wide, 0.33, 0.36), on(a + wide, 0.33, 0.36), on(a, 0.56, 0.3)];
         mesh.tri(stalk.end, left, right, deep, open, open);
         mesh.tri(left, right, tip, open, open, bright(open, 1.1));
@@ -151,7 +151,9 @@ export const PERENNIALS = {
       const way = dir(turn, 1.5 - k * 0.5);
       if (airy) {
         const long = height * (0.92 + random() * 0.1) - foot.y;
+        mesh.ball = foot.clone().add(v(0, -height, 0));
         for (const a of [0, Math.PI / 2]) mesh.card(foot, dir(turn + a, 0), way, long * 0.36, long, "spray", bright(d.bloom, 1.15));
+        mesh.ball = null;
         continue;
       }
       const stalk = mesh.blade(foot, way, height * (0.92 + random() * 0.08) - foot.y, 0.007, 0.15, 1, bright(d.leaf, 0.9), RED_STALK);
@@ -177,7 +179,7 @@ export const PERENNIALS = {
     }
     if (!plumes || (!d.bloom && !d.autumn)) return;
     mesh.foliage = 0;
-    const colour = d.bloom ?? mix(d.flower, DRY, 0.75);
+    const colour = d.bloom ?? mix(d.flower, tone("#7a5a38"), 0.9);
     for (let i = 0; i < plumes; i++) {
       const k = outward(i, plumes, 0.3);
       const turn = i * GOLDEN + 0.9;

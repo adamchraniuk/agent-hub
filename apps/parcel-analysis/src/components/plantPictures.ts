@@ -311,7 +311,7 @@ const DRAW: Record<Picture, (g: G, r: Random) => void> = {
   divided(g, r) {
     const vein = "rgba(255,255,255,.5)";
     const three = (x: number, y: number, a: number, size: number) => {
-      for (const [turn, k] of [[-0.62, 0.82], [0.62, 0.82], [0, 1]] as const) leaf(g, x, y, a + turn, 215 * size * k, 84 * size, grey(150 + r() * 95), vein, 0.3);
+      for (const [turn, k] of [[-0.62, 0.82], [0.62, 0.82], [0, 1]] as const) leaf(g, x, y, a + turn, 215 * size * k, 70 * size, grey(150 + r() * 95), vein, 0.3);
     };
     for (const [to, size] of [[[120, 330], 0.8], [[392, 330], 0.8], [[256, 262], 1.12]] as [Point, number][]) {
       line(g, 9, "#a08a70", () => { g.moveTo(256, 510); g.quadraticCurveTo(256, 400, ...to); });
@@ -421,7 +421,7 @@ const DRAW: Record<Picture, (g: G, r: Random) => void> = {
       for (const k of [0.55, 1]) {
         g.fillStyle = grey(215 + r() * 40);
         g.beginPath();
-        g.ellipse(256 + (x1 - 256) * k, y + (y1 - y) * k + 14, 19, 25, 0, 0, TURN);
+        g.ellipse(256 + (x1 - 256) * k, y + (y1 - y) * k + 12, 15, 20, 0, 0, TURN);
         g.fill();
       }
     }

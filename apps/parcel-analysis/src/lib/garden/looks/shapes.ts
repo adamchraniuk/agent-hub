@@ -72,7 +72,7 @@ export const BUILDERS: Builders = {
       const p = onDome(d, i + 0.4, open, radius * 0.9, height * (divided ? 0.9 : 0.8), divided ? 0.5 : 0.12);
       const width = flowerSize * (0.9 + random() * 0.25);
       const up = upAlong(p.out);
-      mesh.card(p.at.addScaledVector(up, -width / 2), p.out, up, width, width, "rose", bright(mix(d.bloom, WHITE, 0.22), 1.15 + random() * 0.2), { bend: 0.2, fold: 0.24 });
+      mesh.card(p.at.addScaledVector(up, -width / 2), p.out, up, width, width, "rose", bright(mix(d.bloom, WHITE, 0.22), 1.15 + random() * 0.2), { bend: 0.2, fold: divided ? 0.4 : 0.24 });
     }
   },
 
@@ -125,14 +125,15 @@ export const BUILDERS: Builders = {
     if (!d.bloom) return;
     mesh.foliage = 0;
     const n = some(d, spikes);
+    const foot = loose ? 0.8 : 0.4;
     for (let i = 0; i < n; i++) {
       const k = outward(i, n, 0.3);
       const out = dir(i * GOLDEN + random() * 0.3, 1.52 - k * 1.1 * lean);
-      const stalk = mesh.blade(v(out.x * radius * 0.4, height * 0.25, out.z * radius * 0.4), out, Math.max(0.02, height * (0.6 + random() * 0.16) - spikeLength), 0.006, 0.08, 2, d.leaf);
+      const stalk = mesh.blade(v(out.x * radius * foot, height * 0.25, out.z * radius * foot), out, Math.max(0.02, height * (0.6 + random() * 0.16) - spikeLength), 0.006, 0.08, 2, d.leaf);
       if (loose) {
         const turned = random() * 3;
         mesh.ball = stalk.end.clone().addScaledVector(stalk.way, -spikeLength * 0.8);
-        for (const a of [0, Math.PI / 2]) mesh.card(stalk.end, dir(turned + a, 0), stalk.way, spikeLength * 0.3, spikeLength, "ring-spike", bright(d.bloom, 1.05 + random() * 0.35));
+        for (const a of [0, Math.PI / 2]) mesh.card(stalk.end, dir(turned + a, 0), stalk.way, spikeLength * 0.23, spikeLength, "ring-spike", bright(d.bloom, 1.05 + random() * 0.35));
         mesh.ball = null;
         continue;
       }
