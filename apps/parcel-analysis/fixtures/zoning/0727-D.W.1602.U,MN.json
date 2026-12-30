@@ -1,0 +1,56 @@
+{
+  "values": [
+    {
+      "key": "maxCoverage",
+      "value": 40,
+      "quote": "maksymalna powierzchnia zabudowy w granicach działki budowlanej: 40%"
+    },
+    {
+      "key": "maxFloorAreaRatio",
+      "value": 0.8,
+      "quote": "wskaźnik intensywności zabudowy w granicach działki budowlanej: od 0 do 0,8"
+    },
+    {
+      "key": "minGreen",
+      "value": 30,
+      "quote": "minimalny udział powierzchni terenu biologicznie czynnego na działce budowlanej: 30%"
+    },
+    {
+      "key": "maxHeight",
+      "value": 12.5,
+      "quote": "maksymalna wysokość zabudowy, z zastrzeżeniem § 6 ust. 3 pkt 13: a) o charakterze stałym: 12,5 m"
+    },
+    {
+      "key": "parkingPerDwelling",
+      "value": null,
+      "quote": ""
+    },
+    {
+      "key": "parkingPer1000",
+      "value": 10,
+      "quote": "Pozostałe usługi 1 mp/100 m² pow. użytkowej*"
+    }
+  ],
+  "conditions": [
+    {
+      "text": "Mieszkanie tylko razem z budynkiem usługowym, a w pasie izolacyjnym od cmentarza wcale.",
+      "quote": "lokal mieszkalny realizuje się jako wbudowany lub dobudowany do budynku usługowego albo jako odrębny budynek na działce budowlanej wspólnej z obiektem usługowym"
+    },
+    {
+      "text": "Do miejsc postojowych dochodzi jedno dla osób z kartą parkingową na każde 500 m² powierzchni użytkowej.",
+      "quote": "ogólna liczba miejsc postojowych dla samochodów osobowych stanowi sumę liczb miejsc postojowych obliczoną na podstawie wskaźników z kolumny 3 i 4"
+    },
+    {
+      "text": "Trzeba posadzić pas zieleni chroniącej od wiatru, według rysunku planu.",
+      "quote": "nakazuje się wprowadzenie pasa zieleni izolacyjnej o charakterze wiatrochronnym"
+    },
+    {
+      "text": "Dojazd od drogi wewnętrznej D.W.1612.KDW lub ul. Urodzajnej.",
+      "quote": "obsługa terenu z: drogi wewnętrznej D.W.1612.KDW lub ul. Urodzajnej"
+    }
+  ],
+  "allowedBuildings": [
+    "usługowa",
+    "usługowa z lokalem mieszkalnym"
+  ]
+}

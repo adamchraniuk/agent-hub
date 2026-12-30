@@ -22,7 +22,7 @@ function draft(customer: Customer): OrderRequestDraft {
     customer: { id: customer.id, company: customer.company, city: customer.city },
     contact: { name: customer.contact.name, email: customer.contact.email },
     verification: "new_customer",
-    delivery: { recipient: customer.contact.name, street: "ul. Lipowa 12/3", postalCode: "15-001", city: "Białystok" },
+    delivery: { recipient: customer.contact.name, street: "ul. Lipowa 12/3", postalCode: "70-001", city: "Szczecin" },
     lines: [
       { sku: "PAP-A3-080", name: "Copy paper A3 80 g, white", namePl: "Papier ksero A3 80 g, biały", unitPl: "ryza (500 ark.)", quantity: 2, unitPrice: 38.9, fromStock: 2, toOrder: 0 },
     ],
@@ -134,7 +134,7 @@ describe("two programs at once", () => {
   const eightTimes = <Result>(all: readonly Program[], work: (program: Program, index: number) => Promise<Result>) =>
     Promise.all(Array.from({ length: 8 }, (_, index) => work(all[index % all.length]!, index)));
 
-  const delivery = { recipient: "Jan Nowak", street: "ul. Lipowa 12/3", postalCode: "15-001", city: "Białystok" };
+  const delivery = { recipient: "Jan Nowak", street: "ul. Lipowa 12/3", postalCode: "70-001", city: "Szczecin" };
   const known = { customerId: "CUS-0001", proof: "office@cus-0001.example.com", delivery };
   const paper = [{ sku: "PAP-A3-080", quantity: 2 }];
   const newCustomer = { company: "Lipowa Studio", taxId: "5261040828", city: "Kraków", contactName: "Jan Nowak" };

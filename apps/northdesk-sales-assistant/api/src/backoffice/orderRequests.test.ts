@@ -15,7 +15,7 @@ const CUSTOMER: CustomerRef = { id: "CUS-0001", company: "Baltic Print Sp. z o.o
 const SENDER = {
   contact: { name: "Anna Zielny", email: "office@cus-0001.example.com" },
   verification: "registered_email",
-  delivery: { recipient: "Anna Zielny", street: "ul. Lipowa 12/3", postalCode: "15-001", city: "Białystok" },
+  delivery: { recipient: "Anna Zielny", street: "ul. Lipowa 12/3", postalCode: "70-001", city: "Szczecin" },
 } as const;
 
 function requestDraft(...args: Parameters<typeof draftOrderRequest>): OrderRequestDraft {

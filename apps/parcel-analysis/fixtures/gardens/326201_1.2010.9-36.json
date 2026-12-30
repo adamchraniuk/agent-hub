@@ -3,7 +3,9 @@
  "language": "pl",
  "ground": null,
  "safeFor": [],
- "wanted": [], "takenOut": null, "missing": [],
+ "wanted": [],
+ "takenOut": null,
+ "missing": [],
  "elements": [
   {
    "id": "drive",
@@ -17,20 +19,20 @@
    "rotation": null,
    "points": [
     {
-     "x": 14.83,
-     "y": 14.46
+     "x": 74.98,
+     "y": 21.37
     },
     {
-     "x": 17.94,
-     "y": 12.85
+     "x": 71.62,
+     "y": 20.38
     },
     {
-     "x": 21.1,
-     "y": 18.7
+     "x": 69.8,
+     "y": 26.51
     },
     {
-     "x": 18.01,
-     "y": 20.36
+     "x": 73.16,
+     "y": 27.51
     }
    ],
    "curved": false,
@@ -52,20 +54,20 @@
    "rotation": null,
    "points": [
     {
-     "x": 18.01,
-     "y": 20.36
+     "x": 71.81,
+     "y": 27.11
     },
     {
-     "x": 19.07,
-     "y": 19.79
+     "x": 70.66,
+     "y": 26.77
     },
     {
-     "x": 25.34,
-     "y": 31.38
+     "x": 63.94,
+     "y": 37.81
     },
     {
-     "x": 24.28,
-     "y": 31.95
+     "x": 65.09,
+     "y": 38.15
     }
    ],
    "curved": false,
@@ -80,11 +82,11 @@
    "kind": "terrace",
    "label": "Taras",
    "shape": "rectangle",
-   "x": 28.73,
-   "y": 32.81,
+   "x": 60.6,
+   "y": 39.95,
    "width": 7,
    "depth": 6,
-   "rotation": -28.3,
+   "rotation": 16.5,
    "points": null,
    "curved": null,
    "existing": false,
@@ -98,11 +100,11 @@
    "kind": "gazebo",
    "label": "Altana",
    "shape": "rectangle",
-   "x": 31.97,
-   "y": 36.49,
+   "x": 59.15,
+   "y": 44.84,
    "width": 4,
    "depth": 4,
-   "rotation": -28.3,
+   "rotation": 16.5,
    "points": null,
    "curved": null,
    "existing": false,
@@ -116,11 +118,11 @@
    "kind": "furniture",
    "label": "Stół dla 6 osób",
    "shape": "rectangle",
-   "x": 31.97,
-   "y": 36.49,
+   "x": 59.15,
+   "y": 44.84,
    "width": 3,
    "depth": 2.6,
-   "rotation": -28.3,
+   "rotation": 16.5,
    "points": null,
    "curved": null,
    "existing": false,
@@ -134,11 +136,11 @@
    "kind": "furniture",
    "label": "Kanapy ze stolikiem",
    "shape": "rectangle",
-   "x": 28.91,
-   "y": 32.51,
+   "x": 60.68,
+   "y": 39.66,
    "width": 2.6,
    "depth": 2.4,
-   "rotation": -28.3,
+   "rotation": 16.5,
    "points": null,
    "curved": null,
    "existing": false,
@@ -152,8 +154,8 @@
    "kind": "tree",
    "label": "Świdośliwa",
    "shape": "ellipse",
-   "x": 34.58,
-   "y": 29.14,
+   "x": 54.74,
+   "y": 35.08,
    "width": 4,
    "depth": 4,
    "rotation": 0,
@@ -178,8 +180,8 @@
    "kind": "furniture",
    "label": "Palenisko",
    "shape": "ellipse",
-   "x": 39.3,
-   "y": 33.66,
+   "x": 51.03,
+   "y": 42.32,
    "width": 1,
    "depth": 1,
    "rotation": 0,
@@ -196,8 +198,8 @@
    "kind": "furniture",
    "label": "Trampolina",
    "shape": "ellipse",
-   "x": 40.47,
-   "y": 21.1,
+   "x": 45.81,
+   "y": 28.26,
    "width": 3,
    "depth": 3,
    "rotation": 0,
@@ -221,20 +223,20 @@
    "rotation": null,
    "points": [
     {
-     "x": 28.83,
-     "y": 43.71
+     "x": 79.68,
+     "y": 22.77
     },
     {
-     "x": 13.41,
-     "y": 15.19
+     "x": 64.23,
+     "y": 48.96
     },
     {
-     "x": 14.83,
-     "y": 14.46
+     "x": 62.81,
+     "y": 48.12
     },
     {
-     "x": 30.23,
-     "y": 42.96
+     "x": 78.09,
+     "y": 22.3
     }
    ],
    "curved": false,
@@ -292,20 +294,20 @@
    "rotation": null,
    "points": [
     {
-     "x": 18.92,
-     "y": 14.67
+     "x": 71.53,
+     "y": 20.35
     },
     {
-     "x": 17.94,
-     "y": 12.85
+     "x": 47.18,
+     "y": 13.12
     },
     {
-     "x": 40.34,
-     "y": 1.25
+     "x": 46.67,
+     "y": 14.85
     },
     {
-     "x": 41.15,
-     "y": 2.75
+     "x": 71.01,
+     "y": 22.07
     }
    ],
    "curved": false,
@@ -356,32 +358,28 @@
    "rotation": null,
    "points": [
     {
-     "x": 56.65,
-     "y": 31.39
+     "x": 12.42,
+     "y": 7.91
     },
     {
-     "x": 32.02,
-     "y": 44.15
+     "x": 1.13,
+     "y": 30.85
     },
     {
-     "x": 29.69,
-     "y": 45.31
+     "x": 32.23,
+     "y": 45.89
     },
     {
-     "x": 28.83,
-     "y": 43.71
+     "x": 32.81,
+     "y": 43.96
     },
     {
-     "x": 54.23,
-     "y": 30.09
+     "x": 3.72,
+     "y": 29.85
     },
     {
-     "x": 39.83,
-     "y": 3.46
-    },
-    {
-     "x": 41.15,
-     "y": 2.75
+     "x": 14.34,
+     "y": 8.48
     }
    ],
    "curved": false,

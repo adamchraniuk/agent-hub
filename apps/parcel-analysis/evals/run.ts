@@ -5,10 +5,10 @@ import { endUsage, evalUsage } from "model-usage";
 import { budget, evalExtraction, evalLayout, type LayoutCase, runJobs, summary } from "@/lib/agent/eval";
 import { resolveCall } from "@/lib/agent/model";
 import { type Extraction, verifyExtraction, zoningFromGeneralPlan } from "@/lib/agent/zoning";
-import { buildCard } from "@/lib/card";
-import { DEMO_PARCELS, fixtureName } from "@/lib/demo";
+import { DEMO_PARCELS } from "@/lib/demo";
 import { loadSkills } from "@/lib/skills";
-import type { ParcelSources, Zoning } from "@/lib/types";
+import type { Zoning } from "@/lib/types";
+import { demoCard } from "@/testing/demo";
 import { fakeCall } from "@/testing/fakeModel";
 import config from "./config.json";
 
@@ -31,14 +31,14 @@ const models = (args.model ?? config.models.map((m) => m.spec)).map((spec) => {
   return { ...model, call: spec === FAKE.spec ? fakeCall : resolveCall(spec, process.env) };
 });
 
-const RESOLUTIONS: Record<string, string> = { "75": "75XLV64421txt1", "84": "84XXIX33208txt1", "143": "143XXXIII53817txt1" };
-const USES: Record<string, string> = { "4.8P,U": "handel" };
+const RESOLUTIONS: Record<string, string> = { "0790": "2025-823-akt", "0770": "2025-4292-akt", "0727": "2020-1615-akt" };
+const USES: Record<string, string> = { "D.W.1602.U,MN": "inne usługi, bez handlu i biur" };
 const pagesOf = (plan: string) => json<string[]>(`resolutions/${RESOLUTIONS[plan]}.json`);
 
 const skills = await loadSkills();
 const layoutCases: LayoutCase[] = [];
 for (const { id, skill: suited } of DEMO_PARCELS) {
-  const card = buildCard(await json<ParcelSources>(`parcels/${fixtureName(id)}.json`), true);
+  const card = demoCard(id);
   let zoning: Zoning;
   if (card.localPlan) {
     const { plan, zone } = card.localPlan;
@@ -48,7 +48,7 @@ for (const { id, skill: suited } of DEMO_PARCELS) {
     zoning.values.parkingPerDwelling = 1;
   }
   zoning.confirmed = true;
-  const allowsHouses = suited !== "small-service";
+  const allowsHouses = suited !== "small-service" || /\bMN\b/.test(card.localPlan?.zone ?? "");
   const allowsServices = !allowsHouses || /\bU\b/.test(card.localPlan?.zone ?? "");
   for (const skill of skills.filter((s) => s.rules.use !== "garden")) layoutCases.push({ card, zoning, skill, refuse: skill.id === "small-service" ? !allowsServices : !allowsHouses });
 }

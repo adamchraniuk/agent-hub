@@ -4,6 +4,7 @@ import PDFDocument from "pdfkit";
 import { checkedByUser, discrepancies, discrepancyText } from "../agent/zoning";
 import { bounds, type Point, type Ring } from "../geo/polygon";
 import { decimal, named, skillTitle, variantName, VERDICTS } from "../names";
+import { inBialystok } from "../parcelId";
 import type { Project, Variant } from "../project";
 import { designText } from "../garden/designText";
 import { plantList, plantsOf } from "../garden/plants";
@@ -145,7 +146,7 @@ export async function toPdf({ card, project, skill, variant }: { card: ParcelCar
     line(`${inSpoken(VERDICTS[project.decision.verdict])} (${named(project.decision.person)}): ${project.decision.reason}`);
   }
   heading(say("Źródła", "Sources"));
-  line(say("GUGiK: ULDK, EGiB, NMT; Rejestr Urbanistyczny; Urząd Miejski w Białymstoku: plany miejscowe i użytki.", "GUGiK: ULDK, EGiB, NMT; the planning register (Rejestr Urbanistyczny); the city of Białystok: local plans and land use."));
+  line(say("GUGiK: ULDK, EGiB, NMT; Rejestr Urbanistyczny.", "GUGiK: ULDK, EGiB, NMT; the planning register (Rejestr Urbanistyczny).") + (inBialystok(card.id) ? say(" Urząd Miejski w Białymstoku: plany miejscowe i użytki.", " The city of Białystok: local plans and land use.") : ""));
   if (card.localPlan?.documentUrl) line(card.localPlan.documentUrl);
   line(say("Wymiary obliczono z geometrii rejestru publicznego. To nie jest pomiar ani mapa do celów projektowych. Wymaga potwierdzenia przez geodetę.", "The dimensions come from the geometry of a public register. This is not a survey or a map for design. A surveyor must confirm it."), "#a4161a");
   doc.end();

@@ -2,7 +2,7 @@
 
 One chat, five AI agents. You write what you need, and the hub finds the right agent, shows its work step by step and keeps the history.
 
-![A house laid out on a real plot and an order for office supplies, in one conversation](apps/hub/docs/chat.png)
+![A house laid out on a real plot in Szczecin and a price for office supplies, in one conversation](apps/hub/docs/chat.png)
 
 ## The agents
 

@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
-const PLOT = "206101_1.0013.366/46";
+const PLOT = "326201_1.2010.9/36";
 const send = async (page: Page, text: string) => {
   await page.getByPlaceholder(/Napisz wiadomość/).fill(text);
   await page.getByRole("button", { name: "Wyślij" }).click();

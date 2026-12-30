@@ -1,0 +1,56 @@
+{
+  "values": [
+    {
+      "key": "maxCoverage",
+      "value": 25,
+      "quote": "maksymalny udział powierzchni zabudowy w granicach działki budowlanej: 25%"
+    },
+    {
+      "key": "maxFloorAreaRatio",
+      "value": 0.5,
+      "quote": "nadziemna intensywność zabudowy w granicach działki budowlanej: a) minimalna: 0, b) maksymalna: 0,5"
+    },
+    {
+      "key": "minGreen",
+      "value": 70,
+      "quote": "minimalny udział powierzchni biologicznie czynnej w granicach działki budowlanej: 70%"
+    },
+    {
+      "key": "maxHeight",
+      "value": 11,
+      "quote": "maksymalna wysokość zabudowy: 11 m, nie więcej niż 2 kondygnacje nadziemne"
+    },
+    {
+      "key": "parkingPerDwelling",
+      "value": 2,
+      "quote": "Budynki mieszkaniowe jednorodzinne 2 mp/1 lokal mieszkalny"
+    },
+    {
+      "key": "parkingPer1000",
+      "value": null,
+      "quote": ""
+    }
+  ],
+  "conditions": [
+    {
+      "text": "Najwyżej 2 kondygnacje nadziemne.",
+      "quote": "nie więcej niż 2 kondygnacje nadziemne"
+    },
+    {
+      "text": "Dachy strome, co najmniej dwuspadowe.",
+      "quote": "budynki kryte dachami stromymi, minimum dwuspadowymi"
+    },
+    {
+      "text": "Dojazd od ul. Sierakowskiej lub Osowskiej.",
+      "quote": "obsługa komunikacyjna z ulic: Sierakowskiej lub Osowskiej"
+    },
+    {
+      "text": "Wody opadowe trzeba w miarę możliwości wprowadzać do gruntu i zatrzymywać na działce.",
+      "quote": "obowiązuje maksymalna możliwa infiltracja do gruntu wód opadowych i roztopowych w połączeniu z retencją"
+    }
+  ],
+  "allowedBuildings": [
+    "wolnostojąca",
+    "bliźniacza"
+  ]
+}

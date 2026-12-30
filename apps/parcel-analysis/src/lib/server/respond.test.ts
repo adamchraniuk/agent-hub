@@ -33,7 +33,7 @@ test("a project has more room, but not without end", async () => {
   signedInAs(OLA);
   holder.parcelStore = await emptyStore();
   try {
-    const put = async (patch: object, padding: number) => (await PUT(new Request("http://localhost/x", { method: "PUT", headers: JSON_TYPE, body: JSON.stringify({ id: "206101_1.0013.366/46", patch }) + " ".repeat(padding) }))).status;
+    const put = async (patch: object, padding: number) => (await PUT(new Request("http://localhost/x", { method: "PUT", headers: JSON_TYPE, body: JSON.stringify({ id: "326201_1.2010.9/36", patch }) + " ".repeat(padding) }))).status;
     expect([await put({ skillReason: "x" }, 1_000_000), await put({ skillReason: "x" }, 4_000_000)]).toEqual([200, 400]);
   } finally {
     delete holder.parcelStore;

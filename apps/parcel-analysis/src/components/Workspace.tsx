@@ -287,7 +287,7 @@ export function Workspace({ hub }: { hub: string }) {
       {host.busy && <p className="working" role="status">{say("Agent pracuje nad tą działką w czacie. Edycja wróci, gdy skończy.", "The agent is working on this plot in the chat. You can edit again when it finishes.")}</p>}
       {!host.framed && <header className="top">
         <h1>{say("Karta działki", "Plot card")}</h1>
-        <p><strong>{card.id}</strong> <small>{card.region}, {card.commune}</small></p>
+        <p><strong>{card.id}</strong> <small>{[card.region, card.commune].filter(Boolean).join(", ")}</small></p>
         <button type="button" onClick={() => setMap(true)}>{say("Zmień działkę", "Change the plot")}</button>
         <span className={app.model.ready && !app.model.fake ? "model" : "model off"}>{app.model.fake ? say("Model testowy: zapisane odpowiedzi", "Test model: saved answers") : app.model.ready ? app.model.name : say("Model niedostępny", "Model not available")}</span>
         <LanguageSwitch className="language" />

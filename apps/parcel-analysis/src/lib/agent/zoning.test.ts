@@ -1,12 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { discrepancies, type Extraction, findQuote, verifyExtraction } from "./zoning";
-import type { ParcelSources } from "../types";
+import { demoSources } from "@/testing/demo";
 
 const read = <T>(path: string): Promise<T> => Bun.file(path).json();
 const CASES = [
-  ["143-1.3MN,U,ZP", "143XXXIII53817txt1", { maxCoverage: 30, maxFloorAreaRatio: null, minGreen: 40, maxHeight: 12, parkingPerDwelling: 1, parkingPer1000: null }],
-  ["84-1.8MN", "84XXIX33208txt1", { maxCoverage: 40, maxFloorAreaRatio: null, minGreen: 40, maxHeight: 10, parkingPerDwelling: 2, parkingPer1000: null }],
-  ["75-4.8P,U", "75XLV64421txt1", { maxCoverage: 50, maxFloorAreaRatio: 2.5, minGreen: 10, maxHeight: 15, parkingPerDwelling: null, parkingPer1000: null }],
+  ["0790-1MN", "2025-823-akt", { maxCoverage: 25, maxFloorAreaRatio: 0.5, minGreen: 70, maxHeight: 11, parkingPerDwelling: 2, parkingPer1000: null }],
+  ["0770-3MNW", "2025-4292-akt", { maxCoverage: 15, maxFloorAreaRatio: 0.3, minGreen: 60, maxHeight: 7.5, parkingPerDwelling: 2, parkingPer1000: null }],
+  ["0727-D.W.1602.U,MN", "2020-1615-akt", { maxCoverage: 40, maxFloorAreaRatio: 0.8, minGreen: 30, maxHeight: 12.5, parkingPerDwelling: null, parkingPer1000: 10 }],
 ] as const;
 
 describe("saved zoning readings", () => {
@@ -27,6 +27,24 @@ describe("quotes", () => {
     expect(findQuote("powierzchnia zabudowy - maksimum 40 %", pages)).toBeNull();
     expect(findQuote("powierzchnia zabudowy [...] maksimum 40 %", pages)).toBeNull();
   });
+  test("a word divided at the end of a line is the same word", () => {
+    const divided = ["zakazuje się studzien do czer-\npania wody, teren usługowo-\nmieszkaniowy"];
+    expect(findQuote("studzien do czerpania wody", divided)).toEqual({ page: 1 });
+    expect(findQuote("teren usługowo-mieszkaniowy", divided)).toEqual({ page: 1 });
+    expect(findQuote("wysokość 3-4 m", ["wysokość 34 m"])).toBeNull();
+  });
+  test("a parking rate for a number of square metres is counted for 1000", () => {
+    const rate = (value: number, quote: string) => verifyExtraction({ values: [{ key: "parkingPer1000", value, quote }], conditions: [], allowedBuildings: [] }, [quote]).values.parkingPer1000;
+    expect(rate(20, "12. Biura, urzędy, banki 1 mp/50 m² pow.")).toBe(20);
+    expect(rate(25, "1 mp / 40 m2 pow. sprzedaży")).toBe(25);
+    expect(rate(33.3, "1 miejsce postojowe na 30 m² powierzchni")).toBe(33.3);
+    expect(rate(2, "1 mp na każde 500 m2")).toBe(2);
+    expect(rate(3, "3 mp/1 000 m²")).toBe(3);
+    expect(rate(25, "handel - 25 miejsc na 1000 m2")).toBe(25);
+    expect(rate(50, "1 mp/50 m²")).toBeNull();
+    expect(rate(10, "1 mp/50 m²")).toBeNull();
+    expect(rate(20, "1 mp/50 zatrudnionych")).toBeNull();
+  });
   test("empty and very short quotes are rejected", () => {
     expect(findQuote("", pages)).toBeNull();
     expect(findQuote("30 %", pages)).toBeNull();
@@ -38,10 +56,10 @@ describe("quotes", () => {
   });
 });
 
-test("366/46: the local plan and the general plan disagree on the coverage and the green area", async () => {
-  const sources = await read<ParcelSources>("fixtures/parcels/206101_1.0013.366-46.json");
-  const zoning = verifyExtraction(await read<Extraction>("fixtures/zoning/143-1.3MN,U,ZP.json"), await read<string[]>("fixtures/resolutions/143XXXIII53817txt1.json"));
-  expect(discrepancies(zoning, sources.generalPlan).map((d) => [d.local, d.general, d.assumed])).toEqual([[30, 40, false], [40, 30, false]]);
+test("93/7: the local plan and the general plan disagree on the floor area ratio and the height", async () => {
+  const sources = demoSources("326201_1.4209.93/7");
+  const zoning = verifyExtraction(await read<Extraction>("fixtures/zoning/0727-D.W.1602.U,MN.json"), await read<string[]>("fixtures/resolutions/2020-1615-akt.json"));
+  expect(discrepancies(zoning, sources.generalPlan).map((d) => [d.local, d.general, d.assumed])).toEqual([[0.8, 1.4, false], [12.5, 12, false]]);
   const edited = { ...zoning, values: { ...zoning.values, maxCoverage: 90 } };
   expect(discrepancies(edited, sources.generalPlan)[0]).toMatchObject({ local: 90, assumed: true });
 });

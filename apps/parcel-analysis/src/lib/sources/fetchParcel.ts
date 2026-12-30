@@ -116,7 +116,7 @@ export function heightPoints(polygon: Polygon): Point[] {
 }
 
 export async function fetchParcel(id: string): Promise<ParcelSources> {
-  if (!PARCEL_ID.test(id)) throw new ParcelNotFound(say("Podaj pełny identyfikator działki, np. 206101_1.0002.506/19.", "Give the full id of the plot, such as 206101_1.0002.506/19."));
+  if (!PARCEL_ID.test(id)) throw new ParcelNotFound(say("Podaj pełny identyfikator działki, np. 326201_1.4119.16/9.", "Give the full id of the plot, such as 326201_1.4119.16/9."));
   const { region, commune, polygons: national } = await parcelGeometry(id);
   if (national.length !== 1) throw new ParcelNotFound(say("Działka ma więcej niż jedną część. Aplikacja tego nie obsługuje.", "The plot has more than one part. The app does not support that."));
   const parcel2180 = national[0]!;

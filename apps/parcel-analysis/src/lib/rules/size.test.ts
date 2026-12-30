@@ -15,7 +15,7 @@ beforeAll(async () => showSpecies(await (await emptyStore()).species.all()));
 afterAll(() => showSpecies(null));
 
 const fixture = (path: string) => JSON.parse(readFileSync(join(process.cwd(), "fixtures", path), "utf8"));
-const RECT = "206101_1.0013.366-46.json";
+const RECT = "326201_1.2010.9-36.json";
 const card = buildCard(fixture(`parcels/${RECT}`), true);
 const accepted = (layout: Layout, base?: LayoutElement[]) => projectPatch.safeParse({ variants: [{ layout, corrections: 0, edited: true, base }] }).success;
 const beds = (n: number, over: (i: number) => Partial<LayoutElement>): Layout =>

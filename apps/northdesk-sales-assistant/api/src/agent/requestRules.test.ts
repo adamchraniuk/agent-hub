@@ -14,7 +14,7 @@ import { type AgentDeps, createTools, type ToolName } from "./tools.ts";
 const NOW = new Date("2026-12-15T09:30:00Z");
 const OWNER = "office@cus-0001.example.com";
 const STRANGER = "jan.nowak@example.com";
-const TYPED = { recipient: "Anna Zielny", street: "ul. Lipowa 12/3", postalCode: "15-001", city: "Białystok", phone: "600 100 200" };
+const TYPED = { recipient: "Anna Zielny", street: "ul. Lipowa 12/3", postalCode: "70-001", city: "Szczecin", phone: "600 100 200" };
 const MOVED = { recipient: "Jan Nowak", street: "ul. Polna 7", postalCode: "80-244", city: "Gdańsk", phone: "500 200 300" };
 const LINES = [{ sku: "PAP-A3-080", quantity: 2 }];
 const FROM_OWNER = { customerId: "CUS-0001", proof: OWNER, delivery: TYPED, lines: LINES };
@@ -55,7 +55,7 @@ describe.each([
     expect(request).toMatchObject({ contact: { email: STRANGER }, delivery: TYPED });
 
     const { openRequests } = await call("getRecentOrders", { customerId: "CUS-0001", proof: OWNER });
-    expect(openRequests).toMatchObject([{ id: request.id, delivery: { recipient: "", street: "", postalCode: "", city: "Białystok" } }]);
+    expect(openRequests).toMatchObject([{ id: request.id, delivery: { recipient: "", street: "", postalCode: "", city: "Szczecin" } }]);
     const seenByOwner = JSON.stringify(openRequests);
     for (const secret of [STRANGER, TYPED.recipient, TYPED.street, TYPED.postalCode, TYPED.phone]) expect(seenByOwner).not.toContain(secret);
 
@@ -112,7 +112,7 @@ describe.each([
     const { request } = await toolsOf(deps)("requestOrder", FROM_OWNER);
     const approval = createOrderApproval(deps, NOW);
     const ask = (input: AgentTools["requestOrder"]["input"], messages: ModelMessage[]) => approval.requestOrder(input, { toolCallId: crypto.randomUUID(), messages });
-    const order = written("user", `2 ryzy papieru A3, ${OWNER}, tel. 600 100 200, Anna Zielny, ul. Lipowa 12/3, 15-001 Białystok`);
+    const order = written("user", `2 ryzy papieru A3, ${OWNER}, tel. 600 100 200, Anna Zielny, ul. Lipowa 12/3, 70-001 Szczecin`);
     const denied = await ask(FROM_OWNER, [order]);
     expect(denied).toMatchObject({ type: "denied", reason: expect.stringContaining(request.id) });
     expect(await ask({ ...FROM_OWNER, secondRequest: true }, [order])).toMatchObject({ type: "denied" });
@@ -152,7 +152,7 @@ test("in the chat: the answer says that the same request is open, and after a ye
   let chat: AgentMessage[] = [];
   const post = await openChatApp({ deps, model, today: NOW, onConversation: ({ messages }) => (chat = messages) });
   const writes = (id: string, text: string) => ({ id, role: "user", parts: [{ type: "text", text }] });
-  const first = await (await post({ id: "chat-1", messages: [writes("m1", `2 ryzy papieru A3, ${OWNER}, tel. 600 100 200, Anna Zielny, ul. Lipowa 12/3, 15-001 Białystok`)] })).text();
+  const first = await (await post({ id: "chat-1", messages: [writes("m1", `2 ryzy papieru A3, ${OWNER}, tel. 600 100 200, Anna Zielny, ul. Lipowa 12/3, 70-001 Szczecin`)] })).text();
   expect(first).toContain("Czy wysłać drugą?");
   expect(JSON.stringify(chat)).toContain(request.id);
   await (await post({ id: "chat-1", messages: [...chat, writes("m2", "Tak, proszę wysłać drugą.")] })).text();

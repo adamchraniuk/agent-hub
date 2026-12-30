@@ -1,25 +1,25 @@
 import { describe, expect, test } from "bun:test";
 import { squareCard } from "@/testing/cards";
+import { demoCard, demoSources } from "@/testing/demo";
 import { buildCard } from "./card";
-import { DEMO_PARCELS, fixtureName } from "./demo";
+import { DEMO_PARCELS } from "./demo";
 import { areaOf, bounds, type Polygon, rectangle } from "./geo/polygon";
 import { parseGmlPolygons, parseWktPolygons } from "./sources/parse";
 import { planArea } from "./rules/check";
-import type { ParcelCard, ParcelSources } from "./types";
+import type { ParcelCard } from "./types";
 
-const demo = async (id: string): Promise<ParcelCard> => buildCard(await Bun.file(`fixtures/parcels/${fixtureName(id)}.json`).json(), true);
 const gaps = (card: ParcelCard) => card.gaps.map((g) => g.id);
 
 describe("demo parcels", () => {
   const expected: Record<string, { area: number; sides: number[]; zone: string }> = {
-    "206101_1.0013.366/46": { area: 1911.8, sides: [3.06, 52.25, 45.25, 49, 19.31, 0.31, 10.26, 20.02, 4.39, 6.27, 0.24, 0.04], zone: "1.3MN,U,ZP" },
-    "206101_1.0002.506/19": { area: 1225.6, sides: [22.04, 34.56, 19.35, 56.44, 22.76], zone: "1.8MN" },
-    "206101_1.0018.71/6": { area: 3574.5, sides: [8.09, 12.5, 41, 75.8, 58.93, 1.69, 2.03, 0.58, 0.87, 1.2, 3.57, 40.4], zone: "4.8P,U" },
-    "206101_1.0014.1670/15": { area: 1529.3, sides: [66.21, 24.12, 41.29, 15, 4.07, 24.92], zone: "" },
+    "326201_1.2010.9/36": { area: 2389.8, sides: [30.8, 11.08, 63.94, 33.47, 18.18, 49.59], zone: "1MN" },
+    "326201_1.4119.16/9": { area: 1038.9, sides: [20.52, 50.19, 20.92, 50.16], zone: "3MNW" },
+    "326201_1.4209.93/7": { area: 3290, sides: [36.57, 71, 23.15, 60.85, 6.62, 33.5, 6.53], zone: "D.W.1602.U,MN" },
+    "326201_1.4114.111/4": { area: 1489.9, sides: [30.6, 3, 44.27, 3.99, 24.52, 4.48, 47.68], zone: "" },
   };
   for (const { id } of DEMO_PARCELS)
-    test(`${id}: area and sides agree with ULDK in EPSG:2179`, async () => {
-      const card = await demo(id);
+    test(`${id}: area and sides agree with ULDK in EPSG:2176`, () => {
+      const card = demoCard(id);
       const want = expected[id]!;
       expect(Math.abs(card.measurements.area - want.area)).toBeLessThan(0.15);
       card.measurements.sides.forEach((s, i) => expect(Math.abs(s.length - want.sides[i]!)).toBeLessThan(0.015));
@@ -27,25 +27,31 @@ describe("demo parcels", () => {
       expect(card.edges.some((e) => e.road)).toBe(true);
     });
 
-  test("71/6: the strip in front of the building lines is left out of the buildable part", async () => {
-    const card = await demo("206101_1.0018.71/6");
+  test("9/36: the strip in front of the building line read from the drawing is left out of the buildable part", () => {
+    const card = demoCard("326201_1.2010.9/36");
     expect(areaOf(planArea(card))).toBeLessThan(card.measurements.area * 0.85);
-    expect(gaps(card)).toContain("open-line");
+    expect(gaps(card)).toContain("read-from-drawing");
+    expect(gaps(card)).not.toContain("open-line");
   });
-  test("1670/15: no plan in force", async () => {
-    const card = await demo("206101_1.0014.1670/15");
+  test("the same plot before its drawing is read has no zone, and says where the zone is", () => {
+    const card = buildCard(demoSources("326201_1.2010.9/36"), true);
+    expect(card.localPlan).toMatchObject({ plan: "0790", zone: "", drawing: true });
+    expect(gaps(card)).toContain("no-zone");
+  });
+  test("111/4: no plan in force", () => {
+    const card = demoCard("326201_1.4114.111/4");
     expect(card.localPlan).toBeNull();
     expect(gaps(card)).toContain("no-local-plan");
     expect(gaps(card)).toContain("current-use");
   });
 });
 
-test("the strip for a planned road is left out of the buildable part, and a draft plan is kept apart", async () => {
-  const saved = (await Bun.file("fixtures/parcels/206101_1.0002.506-19.json").json()) as ParcelSources;
+test("the strip for a planned road is left out of the buildable part, and a draft plan is kept apart", () => {
+  const saved = demoSources("326201_1.4119.16/9");
   const { minX, minY, maxX, maxY } = bounds(saved.polygon[0]!);
-  const part = (symbol: string, from: number, to: number) => ({ plan: "84", symbol, description: "", polygon: [[[minX + (maxX - minX) * from, minY - 1], [minX + (maxX - minX) * to, minY - 1], [minX + (maxX - minX) * to, maxY + 1], [minX + (maxX - minX) * from, maxY + 1]]] as Polygon });
-  const card = buildCard({ ...saved, buildingLines: [], zones: [part("1.8MN", -0.1, 0.8), part("1KDG", 0.8, 1.1)] }, true);
-  expect(card.zones.map((z) => [z.symbol, z.road])).toEqual([["1.8MN", false], ["1KDG", true]]);
+  const part = (symbol: string, from: number, to: number) => ({ plan: "0770", symbol, description: "", polygon: [[[minX + (maxX - minX) * from, minY - 1], [minX + (maxX - minX) * to, minY - 1], [minX + (maxX - minX) * to, maxY + 1], [minX + (maxX - minX) * from, maxY + 1]]] as Polygon });
+  const card = buildCard({ ...saved, buildingLines: [], zones: [part("3MNW", -0.1, 0.8), part("1KDG", 0.8, 1.1)] }, true);
+  expect(card.zones.map((z) => [z.symbol, z.road])).toEqual([["3MNW", false], ["1KDG", true]]);
   expect(areaOf(planArea(card))).toBeLessThan(card.measurements.area * 0.95);
   const draft = buildCard({ ...saved, zones: [], localPlans: [{ ...saved.localPlans[0]!, inForce: false }] }, true);
   expect([draft.localPlan, draft.drafts.length, gaps(draft).includes("no-local-plan")]).toEqual([null, 1, true]);

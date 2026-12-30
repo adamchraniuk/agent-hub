@@ -73,8 +73,8 @@ test("artifacts: found on their page, opened in an earlier version, continued fr
 test("a plot: one artifact that opens its current project, and the way back to the chat after the conversation is deleted", async ({ page }) => {
   await page.request.get(`${AGENTS}/reset`);
   await page.goto("/");
-  await say(page, "Odczytaj plan działki 206101_1.0002.506/19");
-  await expect(page.getByText("Artefakt: Działka 206101_1.0002.506/19", { exact: true })).toBeVisible();
+  await say(page, "Odczytaj plan działki 326201_1.4119.16/9");
+  await expect(page.getByText("Artefakt: Działka 326201_1.4119.16/9", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Zatrzymaj" })).toHaveCount(0);
 
   const dialogs: string[] = [];
@@ -90,7 +90,7 @@ test("a plot: one artifact that opens its current project, and the way back to t
   await expect(plots).toHaveCount(1);
   await expect(plots).toContainText(/zmiany: \d/);
   await plots.getByRole("link").click();
-  await expect(page.frameLocator("iframe").getByRole("heading")).toHaveText("Edytor 206101_1.0002.506/19");
+  await expect(page.frameLocator("iframe").getByRole("heading")).toHaveText("Edytor 326201_1.4119.16/9");
   const history = page.getByRole("region", { name: "Historia zmian" });
   await expect(history.getByRole("listitem").first()).toContainText("Rozmowa jest usunięta.");
   await expect(history.getByRole("button")).toHaveCount(0);
@@ -103,13 +103,13 @@ test("a plot: one artifact that opens its current project, and the way back to t
   await page.getByRole("button", { name: "Kontynuuj w czacie" }).click();
   await expect(page.getByText("Pracujesz dalej na tej działce.")).toBeVisible();
   await expect(page.getByRole("article")).toHaveCount(1);
-  await expect(page.frameLocator("iframe").getByRole("heading")).toHaveText("Edytor 206101_1.0002.506/19");
+  await expect(page.frameLocator("iframe").getByRole("heading")).toHaveText("Edytor 326201_1.4119.16/9");
   await page.screenshot({ path: "test-results/artifact-plot-continued.png" });
   await say(page, "Ułóż na działce dom wolnostojący");
   await expect(page.getByRole("article")).toHaveCount(3);
   await expect(page.getByRole("button", { name: "Zatrzymaj" })).toHaveCount(0);
   const { bodies } = await (await page.request.get(`${AGENTS}/stats`)).json();
-  expect(bodies.at(-1).body).toMatchObject({ last: { parcelId: "206101_1.0002.506/19" }, artifact: "206101_1.0002.506/19" });
+  expect(bodies.at(-1).body).toMatchObject({ last: { parcelId: "326201_1.4119.16/9" }, artifact: "326201_1.4119.16/9" });
 });
 
 test("a month report: in the chat, saved in the panel without and with a change, both versions drawn from their own content, and continued", async ({ page }) => {
@@ -206,10 +206,10 @@ test("the open page shows that an agent is at work, and a new artifact without a
   await artifacts.screenshot({ path: "test-results/artifacts-working.png" });
 
   const names = artifacts.getByRole("list", { name: "Lista artefaktów" }).getByRole("listitem");
-  const fresh = names.filter({ hasText: "206101_1.0002.506/19" }).filter({ hasText: /zmiany: \d/ });
+  const fresh = names.filter({ hasText: "326201_1.4119.16/9" }).filter({ hasText: /zmiany: \d/ });
   const before = (await fresh.count()) ? await fresh.first().innerText() : "";
-  await say(page, "Odczytaj plan działki 206101_1.0002.506/19");
-  await expect(page.getByText("Artefakt: Działka 206101_1.0002.506/19", { exact: true })).toBeVisible();
+  await say(page, "Odczytaj plan działki 326201_1.4119.16/9");
+  await expect(page.getByText("Artefakt: Działka 326201_1.4119.16/9", { exact: true })).toBeVisible();
   await expect(fresh).toHaveCount(1);
   await expect.poll(() => fresh.first().innerText()).not.toBe(before);
 

@@ -13,7 +13,7 @@ const REPEAT = 2;
 const PARALLEL = 4;
 evalUsage();
 const BEFORE: Record<string, [string, string]> = {
-  northdesk: ["Potrzebuję 30 ryz papieru A4", "Papier wyślemy jutro, 567 zł netto. Zamówić?"], "pc-builder": ["Komputer do gier do 9000 zł", "Gotowe dwa zestawy. Napisz, co zmienić."], parcel: ["Pokaż działkę 206101_1.0002.506/19", "Działka ma 1226 m². Warianty są gotowe."],
+  northdesk: ["Potrzebuję 30 ryz papieru A4", "Papier wyślemy jutro, 567 zł netto. Zamówić?"], "pc-builder": ["Komputer do gier do 9000 zł", "Gotowe dwa zestawy. Napisz, co zmienić."], parcel: ["Pokaż działkę 326201_1.4119.16/9", "Działka ma 1039 m². Warianty są gotowe."],
   writing: ["Popraw: Jutro bedzie wolne", "Poprawki: 1. Powód jest na karcie."],
   invoices: ["Czego brakuje w fakturach Kwarcowej Piekarni za listopad?", "Brakuje faktury od Telekom Świerszcz. VAT na fakturze OZ/11/2026/56 się nie zgadza."],
 };
