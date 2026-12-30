@@ -74,8 +74,10 @@ export interface MapData {
 }
 
 /** The cards whose data is a lasting result. The page of an Artifact draws them as the chat does. */
-export const ARTIFACT_KINDS = ["pcBuilds", "text"] as const satisfies (keyof HubData)[];
+export const ARTIFACT_KINDS = ["pcBuilds", "text", "parcel"] as const satisfies (keyof HubData)[];
 export type ArtifactKind = (typeof ARTIFACT_KINDS)[number];
+/** Results that stay with their agent, which has only the current one. The key leads to it, and a version is only the time of a change. */
+export const linkTo: { [K in ArtifactKind]?: (key: string) => HubData[K] } = { parcel: (parcelId) => ({ parcelId }) };
 /** Says that the card of this kind in the same answer is an Artifact. */
 export interface ArtifactData {
   kind: ArtifactKind;
@@ -95,8 +97,8 @@ export interface ArtifactRow {
   updatedAt: string;
 }
 export interface ArtifactView extends ArtifactRow {
-  /** The newest first. The conversation is null when it was deleted, or when there was none. */
-  versions: { version: number; createdAt: string; conversation: { id: string; title: string } | null }[];
+  /** The newest first. The conversation is null when there was none. */
+  versions: { version: number; createdAt: string; conversation: { id: string; title: string } | "deleted" | null }[];
 }
 export interface ArtifactVersion {
   version: number;
@@ -108,7 +110,8 @@ export type HubData = {
   route: RouteDecision;
   status: { text: string };
   pcBuilds: PcBuildsData;
-  parcel: ParcelData;
+  /** With only the number when the user goes on from an Artifact: the agent has the current figures. */
+  parcel: Pick<ParcelData, "parcelId"> & Partial<ParcelData>;
   map: MapData;
   text: TextData;
   artifact: ArtifactData;

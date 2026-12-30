@@ -29,6 +29,8 @@ export const chatRequest = z.strictObject({
   last: z.object({ parcelId: z.string().max(60) }).nullable(),
   /** The layout that is open in the editor. */
   selected: z.number().int().min(0).max(10).optional(),
+  /** The key of the Artifact that the last card is. */
+  artifact: z.string().max(200).optional(),
   skills: hubSkills,
 });
 export interface ParcelCardData {
@@ -45,7 +47,7 @@ export interface MapData {
   at: Point | null;
   zoom: number;
 }
-export type ChatMessage = UIMessage<never, { status: { text: string }; usage: ModelUsage; step: Step; parcel: ParcelCardData; map: MapData; choices: { label: string; send: string }[] }>;
+export type ChatMessage = UIMessage<never, { status: { text: string }; usage: ModelUsage; step: Step; parcel: ParcelCardData; map: MapData; artifact: { kind: "parcel"; key: string; name: string }; choices: { label: string; send: string }[] }>;
 type Chunk = InferUIMessageChunk<ChatMessage>;
 
 /** The reason was saved in the language of the screen at that time, so another language gets only the fact. */
@@ -54,9 +56,13 @@ function saidUnread(unread: string): string {
   return unread.startsWith(fact) ? unread : fact;
 }
 
+/** What a person sees of a project. The words of the agent about a drawing are left out, because they are new after each try. */
+const seen = ({ version: _, variants, ...rest }: Project) => ({ ...rest, variants: variants.map(({ layout }) => ({ name: layout.name, elements: layout.elements })) });
+
 /** One answer in a chat about a plot. It uses the same functions as the editor, so both see the same project. */
 export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<typeof chatRequest>, signal: AbortSignal): ReadableStream<Chunk> {
   let doing = say("Pracuję.", "Working.");
+  let noteChange = async () => {};
   return createUIMessageStream<ChatMessage>({
     onError: shownError,
     execute: ({ writer }) => withUsage(() => withHubSkills(fromHub, () => asTask(async () => {
@@ -118,6 +124,13 @@ export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<
         data: { parcelId: plot, area: card.measurements.area, zone: (card.localPlan?.zone || card.generalPlan?.symbol) ?? null, variants: project.variants.length, zoningRead: !!project.zoning, zoningConfirmed: !!project.zoning?.confirmed },
       });
       show();
+      const before = seen(project);
+      let noted = false;
+      noteChange = async () => {
+        if (noted || isDeepStrictEqual(seen(await loadProject(plot)), before)) return;
+        noted = true;
+        writer.write({ type: "data-artifact", data: { kind: "parcel", key: plot, name: say(`Działka ${plot}`, `Plot ${plot}`) } });
+      };
 
       if (button) read = { action: button, skill: null, variant: null, answer: "" };
       else if (!read) {
@@ -193,6 +206,7 @@ export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<
             show();
             return askToConfirm();
           }
+          await noteChange();
           const zoning = project.zoning;
           if (zoning?.acceptedBy === "agent") live({ title: say("Agent przyjmuje parametry planu", "The agent accepts the parameters of the plan"), detail: say("Bez pytania. Możesz je sprawdzić i poprawić w panelu.", "Without asking. You can check and correct them in the panel."), path: ["chat", "patchProject", "store", "patchProject", "chat"], ms: null });
           show();
@@ -219,12 +233,12 @@ export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<
       }
 
       const index = read.variant ?? Math.min(selected, project.variants.length - 1);
-      const before = project.variants[index]!.layout;
-      status(say(`Poprawiam wariant „${shownName(before.name)}”. To może potrwać kilka minut.`, `Changing the variant “${shownName(before.name)}”. This can take a few minutes.`));
+      const old = project.variants[index]!.layout;
+      status(say(`Poprawiam wariant „${shownName(old.name)}”. To może potrwać kilka minut.`, `Changing the variant “${shownName(old.name)}”. This can take a few minutes.`));
       project = await reviseLayout(plot, index, text.slice(0, MAX_REQUEST), signal, live);
       show();
       const { layout } = project.variants[index]!;
-      reply(() => `${isDeepStrictEqual(layout.elements, before.elements) ? say(`Rysunek wariantu „${shownName(layout.name)}” zostaje bez zmian.`, `The drawing of the variant “${shownName(layout.name)}” stays as it was.`) : say(`Zmieniłem wariant „${shownName(layout.name)}”.`, `I have changed the variant “${shownName(layout.name)}”.`)} ${layout.rationale}`);
-    }, (waits) => writer.write({ type: "data-status", data: { text: waits ? say("Czekam na wolny model.", "Waiting for a free model.") : doing }, transient: true }))), (data) => writer.write({ type: "data-usage", data, transient: true })),
+      reply(() => `${isDeepStrictEqual(layout.elements, old.elements) ? say(`Rysunek wariantu „${shownName(layout.name)}” zostaje bez zmian.`, `The drawing of the variant “${shownName(layout.name)}” stays as it was.`) : say(`Zmieniłem wariant „${shownName(layout.name)}”.`, `I have changed the variant “${shownName(layout.name)}”.`)} ${layout.rationale}`);
+    }, (waits) => writer.write({ type: "data-status", data: { text: waits ? say("Czekam na wolny model.", "Waiting for a free model.") : doing }, transient: true })).finally(() => noteChange().catch((error: unknown) => console.error("The change of the plot was not noted:", error)))), (data) => writer.write({ type: "data-usage", data, transient: true })),
   });
 }
