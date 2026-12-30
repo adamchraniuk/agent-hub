@@ -6,6 +6,7 @@ import { say } from "language";
 import type { Project } from "../project";
 import { knowing, type SpeciesStore, speciesStore } from "./species";
 import { PERENNIAL_LOOKS } from "./perennialLooks";
+import { FIRST_CARE } from "./starterCare";
 import { FIRST_LOOKS } from "./starterLooks";
 import { STARTER_SPECIES } from "./starterSpecies";
 
@@ -31,6 +32,7 @@ export const MIGRATIONS = [
   "CREATE TABLE projects (owner TEXT NOT NULL, parcel_id TEXT NOT NULL, data JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL, PRIMARY KEY (owner, parcel_id))",
   STARTER_SPECIES,
   FIRST_LOOKS,
+  FIRST_CARE,
   PERENNIAL_LOOKS,
 ];
 export const openParcelDatabase = (url?: string) => openDatabase({ schema: "parcel", migrations: MIGRATIONS, url });

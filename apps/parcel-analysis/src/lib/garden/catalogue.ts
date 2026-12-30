@@ -9,17 +9,22 @@ export interface Shaped {
   settings: Record<string, number | string | boolean>;
 }
 
+/** "disputed" means that one good source warns and another says it is harmless. Only "no" may be shown as safe. */
+export type Poisonous = "yes" | "no" | "disputed" | "unknown";
+
 /** What is null is not known. */
 export interface Care {
-  /** Every soil and moisture the plant grows well in. */
-  soil: ("light" | "medium" | "heavy")[] | null;
-  ph: [number, number] | null;
+  /** Every soil, reaction and moisture the plant grows well in. */
+  soil: ("sand" | "loam" | "clay" | "chalk" | "humus")[] | null;
+  ph: ("acid" | "neutral" | "alkaline")[] | null;
   moisture: ("dry" | "medium" | "wet")[] | null;
+  /** In general words, without doses. */
   feeding: Both | null;
   pruning: Both | null;
-  hardiness: Both | null;
-  poisonous: { children: boolean | null; animals: boolean | null };
-  source: string;
+  /** The lowest temperature it survives, in °C. */
+  hardiness: number | null;
+  poisonous: { people: Poisonous; pets: Poisonous; note?: Both };
+  sources: { title: string; url: string }[];
 }
 
 export interface Photo {
