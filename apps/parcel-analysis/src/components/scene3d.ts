@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { formOf, GROWN, type Moment, standingTree } from "@/lib/garden/growth";
-import { chosenPiece } from "@/lib/garden/pieces/known";
+import { drawnPiece } from "@/lib/garden/pieces/drawn";
 import { plantsOf } from "@/lib/garden/plants";
 import { registerHeight, roofHeight, sunOn } from "@/lib/garden/sun";
 import { bounds, type Point, pointInPolygon, pointToSegment, type Polygon, type Ring, segments } from "@/lib/geo/polygon";
@@ -159,11 +159,12 @@ function build(card: ParcelCard, elements: LayoutElement[], m: Moment, plants: P
     b.flat(x.polygon, 0, h - 0.3, x.onParcel ? "#ece7dc" : "#c9c9c4");
     b.flat(x.polygon, h - 0.3, h, x.onParcel ? "#7d4b3c" : "#8b8b88");
   }
+  const terraces = elements.filter((e) => e.kind === "terrace").map((e): Polygon => [shapeOf(e)]);
   elements.forEach((e, i) => {
     const rnd = random(i * 7919 + 17);
     const paved = PAVED[e.kind];
-    const piece = chosenPiece(e);
-    if (piece) return pieces.add(piece, { width: e.width, depth: e.depth, height: e.height ?? piece.height }, at(e.x, e.y, 0.02), (e.rotation * Math.PI) / 180);
+    const drawn = drawnPiece(e);
+    if (drawn) return pieces.add(drawn.piece, drawn, at(e.x, e.y, terraces.some((t) => pointInPolygon([e.x, e.y], t)) ? 0.1 : 0.02), ((e.rotation + (drawn.turned ? 90 : 0)) * Math.PI) / 180);
     if (paved) b.flat([shapeOf(e)], 0.02, e.kind === "terrace" ? 0.1 : 0.05 + i * 0.0005, paved, false);
     else if (e.kind === "water") b.flat([shapeOf(e)], 0.02, 0.035, "#4f8fb0", false);
     else if (e.kind === "building") { const h = e.height ?? (e.storeys ?? 1) * 3 + 1; b.flat([shapeOf(e)], 0, h, "#ece7dc"); }

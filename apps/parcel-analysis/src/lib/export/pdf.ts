@@ -7,6 +7,7 @@ import { decimal, named, skillTitle, variantName, VERDICTS } from "../names";
 import { inBialystok } from "../parcelId";
 import type { Project, Variant } from "../project";
 import { designText } from "../garden/designText";
+import { pieceTitle } from "../garden/pieces/names";
 import { plantList, plantsOf } from "../garden/plants";
 import { allSides, dimensionText, placeSides } from "../garden/dimensions";
 import { labelPoints, sizeText } from "../garden/labels";
@@ -121,7 +122,7 @@ export async function toPdf({ card, project, skill, variant }: { card: ParcelCar
   line(designText(variant.layout));
   if (garden) {
     heading(say("Elementy (numery na rysunku)", "Elements (numbers on the drawing)"));
-    variant.layout.elements.forEach((e, i) => line(`${i + 1}. ${e.label}: ${dimensionText(e)}${e.existing ? say(" (istnieje)", " (exists)") : ""}`));
+    variant.layout.elements.forEach((e, i) => line(`${i + 1}. ${pieceTitle(e)}: ${dimensionText(e)}${e.existing ? say(" (istnieje)", " (exists)") : ""}`));
     heading(say("Rośliny", "Plants"));
     for (const p of plantList(variant.layout.elements)) line(say(`${p.count} × ${p.name}, szerokość ${n(p.spread, 1)} m, wysokość ${n(p.height, 1)} m: ${p.places.join(", ")}`, `${p.count} × ${p.name}, width ${n(p.spread, 1)} m, height ${n(p.height, 1)} m: ${p.places.join(", ")}`));
   }

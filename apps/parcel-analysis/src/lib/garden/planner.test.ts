@@ -17,12 +17,14 @@ import { pictureText } from "./picture";
 import { changeCount, insideOf, plantAt } from "./planting";
 import { plantsOf } from "./plants";
 import { lightFor, shadowOf, type Solid, solidsOf, sunAt, sunHours, sunOn } from "./sun";
+import { showPieces } from "@/lib/garden/pieces/known";
+import { STARTER_PIECES } from "@/lib/garden/pieces/sets/rows";
 
 beforeAll(async () => {
-  showSpecies(await (await emptyStore()).species.all());
+  showSpecies(await (await emptyStore()).species.all()); showPieces(STARTER_PIECES);
   garden = toGarden(gardenAnswer.parse(gardenFile), card, { name: "A", priority: "" } as never).layout.elements;
 });
-afterAll(() => showSpecies(null));
+afterAll(() => { showSpecies(null); showPieces(null); });
 
 const card = buildCard(parcelFile as unknown as ParcelSources, true);
 let garden: LayoutElement[];

@@ -12,9 +12,11 @@ import { showSpecies } from "../garden/catalogue";
 import { brief, layoutOf, squareCard, zoning } from "@/testing/cards";
 import { checkLayout, shapeOf } from "./check";
 import { frame, smooth, trimBeds } from "./garden";
+import { showPieces } from "@/lib/garden/pieces/known";
+import { STARTER_PIECES } from "@/lib/garden/pieces/sets/rows";
 
-beforeAll(async () => showSpecies(await (await emptyStore()).species.all()));
-afterAll(() => showSpecies(null));
+beforeAll(async () => { showSpecies(await (await emptyStore()).species.all()); showPieces(STARTER_PIECES); });
+afterAll(() => { showSpecies(null); showPieces(null); });
 
 const skill = parseSkill("garden", readFileSync("skills/garden/SKILL.md", "utf8"), readFileSync("skills/garden/rules.json", "utf8"));
 const house = rectangle(20, 20, 10, 8, 0);
