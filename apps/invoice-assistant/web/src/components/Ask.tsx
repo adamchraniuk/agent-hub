@@ -1,7 +1,7 @@
 import { useSay } from "language/react";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import type { InvoicesCard, View } from "../../../shared/types";
-import { chat } from "./chat";
+import { type Card, chat } from "./chat";
 import type { Open } from "./FindingCard";
 
 const MAX_LINKS = 8;
@@ -15,14 +15,14 @@ interface Exchange {
 }
 
 /** The field to ask the agent, for the screen without the hub. It shows the last answer. */
-export function Ask({ onOpen, onView }: { onOpen: Open; onView: (view: View) => void }) {
+export function Ask({ onOpen, onView }: { onOpen: Open; onView: (view: View, report: boolean) => void }) {
   const say = useSay();
   const [draft, setDraft] = useState("");
   const [status, setStatus] = useState("");
   const [last, setLast] = useState<Exchange | null>(null);
   const [shown, setShown] = useState(true);
   /** Goes with the next message, also after an answer without a card. */
-  const card = useRef<InvoicesCard | null>(null);
+  const card = useRef<Card | null>(null);
   const gone = useRef<AbortController | null>(null);
   useEffect(() => () => gone.current?.abort(), []);
 
@@ -40,9 +40,10 @@ export function Ask({ onOpen, onView }: { onOpen: Open; onView: (view: View) => 
     setStatus("");
     setLast({ question, ...answer });
     if (answer.problem) return setDraft(question);
-    if (!answer.card) return;
-    card.current = answer.card;
-    onView(answer.card.view);
+    const shown = answer.report ?? answer.card;
+    if (!shown) return;
+    card.current = shown;
+    onView(shown.view, !!answer.report);
   }
 
   const { basis = [], rows = [] } = last?.card ?? {};

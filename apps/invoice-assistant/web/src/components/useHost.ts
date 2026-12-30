@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import type { View } from "../../../shared/types";
+import type { Made, View } from "../../../shared/types";
 
 interface Asks {
   /** The agent has answered, so the data may be new. */
@@ -9,8 +9,8 @@ interface Asks {
 }
 const textOf = (value: unknown) => (typeof value === "string" ? value : "");
 
-/** Talks to the hub, in whose frame the screen stands. Null: the screen stands alone. */
-export function useHost(host: string | null, asks: Asks) {
+/** Talks to the hub, in whose frame the screen stands. Null: the screen stands alone. Gives the way to keep a result there: the hub gets only its key and asks the agent for the rest. */
+export function useHost(host: string | null, asks: Asks): ((made: Pick<Made, "kind" | "key">) => void) | null {
   const latest = useRef(asks);
   latest.current = asks;
   useEffect(() => {
@@ -30,4 +30,5 @@ export function useHost(host: string | null, asks: Asks) {
     parent.postMessage({ type: "ready" }, host);
     return () => window.removeEventListener("message", listen);
   }, [host]);
+  return host ? ({ kind, key }) => parent.postMessage({ type: "artifact", kind, key }, host) : null;
 }

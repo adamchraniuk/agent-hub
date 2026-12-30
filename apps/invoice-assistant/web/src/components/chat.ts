@@ -1,12 +1,14 @@
 import { say } from "language";
-import type { InvoicesCard } from "../../../shared/types";
+import type { InvoicesCard, MonthReport } from "../../../shared/types";
 
-type Chunk = { type: "data-status"; data: { text: string } } | { type: "data-invoices"; data: InvoicesCard } | { type: "text-delta"; delta: string } | { type: "error"; errorText: string } | { type: "" };
+type Chunk = { type: "data-status"; data: { text: string } } | { type: "data-invoices"; data: InvoicesCard } | { type: "data-monthReport"; data: MonthReport } | { type: "text-delta"; delta: string } | { type: "error"; errorText: string } | { type: "" };
+/** What goes back to the agent with the next message. */
+export type Card = InvoicesCard | MonthReport;
 const broken = () => say("Agent nie dokończył odpowiedzi. Spróbuj ponownie.", "The agent did not finish the answer. Try again.");
 
 /** One question to the agent, in the protocol that the hub speaks too. */
-export async function chat(text: string, last: InvoicesCard | null, signal: AbortSignal, onStatus: (status: string) => void) {
-  const answer = { text: "", card: null as InvoicesCard | null, problem: "" };
+export async function chat(text: string, last: Card | null, signal: AbortSignal, onStatus: (status: string) => void) {
+  const answer = { text: "", card: null as InvoicesCard | null, report: null as MonthReport | null, problem: "" };
   try {
     const response = await fetch("/api/agent/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, last }), signal });
     if (!response.ok || !response.body) return { ...answer, problem: ((await response.json().catch(() => null)) as { error?: string } | null)?.error ?? broken() };
@@ -20,6 +22,7 @@ export async function chat(text: string, last: InvoicesCard | null, signal: Abor
         const chunk = JSON.parse(event.slice("data: ".length)) as Chunk;
         if (chunk.type === "data-status") onStatus(chunk.data.text);
         else if (chunk.type === "data-invoices") answer.card = chunk.data;
+        else if (chunk.type === "data-monthReport") answer.report = chunk.data;
         else if (chunk.type === "text-delta") answer.text += chunk.delta;
         else if (chunk.type === "error") answer.problem = chunk.errorText;
       }

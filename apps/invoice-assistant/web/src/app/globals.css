@@ -43,6 +43,7 @@ h2:focus { outline: none; }
 
 .ask { display: grid; gap: .6rem; padding: .7rem 1.25rem .9rem; border-top: 1px solid var(--line); background: var(--surface); }
 .ask form { display: flex; gap: .5rem; }
+.ask > * { min-width: 0; }
 .ask input { flex: 1; min-width: 0; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: .5rem .7rem; }
 .exchange { max-height: 38dvh; overflow-y: auto; max-width: 60rem; }
 .exchange .title { align-items: start; margin-bottom: .3rem; }
@@ -169,6 +170,29 @@ td { white-space: nowrap; } td:first-child { white-space: normal; }
 td small { display: block; }
 tfoot { font-weight: 700; } tfoot :is(th, td) { border-bottom: 0; }
 
+button.link { padding: 0; border: 0; background: none; color: var(--accent); font-weight: 600; text-align: left; text-decoration: underline; overflow-wrap: anywhere; }
+.filters [aria-pressed=true] { background: var(--soft); border-color: var(--accent); color: var(--accent); }
+.report { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 1rem; }
+.report > * { width: 100%; max-width: 64rem; margin: 0 auto; }
+.report h3 { margin: 0; font-size: 1rem; }
+.report .sum h3 { font-size: .82rem; font-weight: 600; color: var(--own); }
+.report section.attention.none h3 { font-size: .92rem; color: var(--accent); }
+.report-tools { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; }
+.unread.note { padding: .6rem .8rem; border-radius: 10px; background: var(--gap); color: var(--gap-ink); font-size: .88rem; }
+.points { list-style: none; margin-top: .5rem; }
+.points li { display: grid; grid-template-columns: 11rem minmax(0, 1fr) auto; align-items: baseline; gap: .2rem .9rem; padding: .5rem 0; border-top: 1px solid var(--line); }
+.points .flag { justify-self: start; }
+.points .number { font-variant-numeric: tabular-nums; white-space: nowrap; }
+:is(.points, .report td) small { display: block; }
+.tables { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1rem; align-items: start; }
+.report table { padding: .7rem .9rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); border-collapse: separate; border-spacing: 0; }
+.report caption { padding: 0 0 .35rem; font-size: 1rem; font-weight: 600; text-align: left; }
+.report tbody tr:last-child td { border-bottom: 0; }
+.report .all td:nth-child(2) { text-align: left; white-space: normal; }
+.report .all th:nth-child(2) { text-align: left; }
+.report .uncounted td { color: var(--muted); }
+.report .uncounted .amount { text-decoration: line-through; }
+
 dialog { max-width: min(28rem, calc(100vw - 2rem)); padding: 1.25rem; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); }
 dialog::backdrop { background: rgb(0 0 0 / .45); }
 dialog p { margin: .6rem 0 1rem; }
@@ -205,9 +229,13 @@ dialog.import { width: 46rem; max-width: calc(100vw - 2rem); max-height: calc(10
 }
 @container (max-width: 36rem) {
   .top, .filters, .pane, .ask { padding-inline: .8rem; }
+  .ask form { flex-wrap: wrap; }
+  .ask form:has(button + button) input { flex-basis: 100%; }
   .filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .filters button { grid-column: 1 / -1; }
   .demo { order: 1; width: 100%; }
+  .points li { grid-template-columns: minmax(0, 1fr) auto; }
+  .points .flag { grid-column: 1 / -1; }
   .sum { padding: .5rem .65rem; }
   .sum strong { font-size: 1.05rem; }
 }
