@@ -64,6 +64,8 @@ test("the whole story: an order, its Invoice, Findings, a question, a Month Repo
   await expect(findings).toContainText("Brak faktury");
   await expect(findings).toContainText("Kwoty się nie zgadzają");
   const screen = page.frameLocator("iframe");
+  await findings.getByRole("button", { name: "Otwórz faktury" }).click();
+  await page.getByRole("button", { name: "Z prawej" }).click();
   await expect(screen.getByRole("list", { name: "Faktury", exact: true }).getByRole("listitem").first()).toBeVisible();
   await shoot(page, "6-question");
   await findings.getByRole("button", { name: "Opakowania Szary Zając" }).click();
@@ -75,6 +77,7 @@ test("the whole story: an order, its Invoice, Findings, a question, a Month Repo
   await shoot(page, "8-report");
 
   await send(page, "Napisz do Kwarcowej Piekarni wiadomość o uwagach z zeszłego miesiąca");
+  await page.getByRole("button", { name: "Popraw albo wyślij" }).click();
   const letter = screen.getByRole("region", { name: "Wiadomość do firmy" });
   await expect(letter.getByLabel("Treść")).toHaveValue(/Telekom Świerszcz[\s\S]*OZ\/|OZ\/[\s\S]*Telekom Świerszcz/);
   await shoot(page, "9-draft");

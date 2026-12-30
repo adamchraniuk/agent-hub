@@ -4,12 +4,18 @@ const send = async (page: Page, text: string) => {
   await page.getByRole("textbox", { name: "Wiadomość", exact: true }).fill(text);
   await page.getByRole("textbox", { name: "Wiadomość", exact: true }).press("Enter");
 };
+/** Opens the window from the card and puts it beside the chat. */
+const beside = async (page: Page, button = "Otwórz faktury") => {
+  await page.getByRole("button", { name: button }).last().click();
+  await page.getByRole("button", { name: "Z prawej" }).click();
+};
 
 test("the real screen of invoices stands beside the chat, shows what the answer is about, and only a person approves there", async ({ page }) => {
   await page.goto("/");
   await send(page, "Czego brakuje w fakturach Kwarcowej Piekarni w zeszłym miesiącu?");
   const card = page.getByRole("region", { name: /^Kwarcowa Piekarnia/ });
   await expect(card.getByText("Do wyjaśnienia: 2")).toBeVisible();
+  await beside(page);
   const screen = page.frameLocator("iframe");
   await expect(screen.getByLabel("Firma").locator("option:checked")).toHaveText("Kwarcowa Piekarnia");
   await expect(screen.getByRole("list", { name: "Faktury" }).getByRole("button").first()).toBeVisible();
@@ -22,26 +28,27 @@ test("the real screen of invoices stands beside the chat, shows what the answer 
   await expect(screen.getByRole("heading", { name: /^OZ\// })).toBeVisible();
   await page.screenshot({ path: "test-results/real-invoices-one.png" });
 
-  await page.getByRole("button", { name: "Cały ekran" }).click();
+  await page.getByRole("button", { name: "Pełny ekran" }).click();
   await page.getByLabel("Zapytaj o faktury").fill("a jakie koszty według kategorii?");
   await page.getByRole("dialog").getByRole("button", { name: "Wyślij" }).click();
   await expect(page.getByRole("dialog").getByRole("status").filter({ hasText: "8357,97" })).toBeVisible();
   await expect(screen.getByRole("heading", { name: /^OZ\// })).toHaveCount(0);
   await expect(screen.getByLabel("Firma").locator("option:checked")).toHaveText("Kwarcowa Piekarnia");
   await page.screenshot({ path: "test-results/real-invoices-whole.png" });
-  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Z prawej" }).click();
   await page.screenshot({ path: "test-results/real-invoices-sums.png" });
 
   const waiting = screen.getByRole("list", { name: "Faktury" }).getByRole("button", { name: /Do sprawdzenia/ });
   const before = await waiting.count();
   await send(page, "Zatwierdź wszystkie faktury");
   await expect(page.getByText(/^Tego nie robię/)).toBeVisible();
+  await page.getByRole("button", { name: "Otwórz faktury" }).last().click();
   await expect(screen.getByLabel("Stan").locator("option:checked")).toHaveText("Do sprawdzenia");
   expect(before).toBeGreaterThan(0);
   await expect(waiting).toHaveCount(before);
 });
 
-test("a question about what stands in the documents is answered with the Invoice, which opens in the panel", async ({ page }) => {
+test("a question about what stands in the documents is answered with the Invoice, which opens in the window", async ({ page }) => {
   await page.goto("/");
   await send(page, "Co jest napisane o reklamacji pudełek?");
   const card = page.getByRole("region", { name: "Wszystkie firmy" });
@@ -52,19 +59,20 @@ test("a question about what stands in the documents is answered with the Invoice
   await screen.getByRole("region", { name: "Treść dokumentu" }).scrollIntoViewIfNeeded();
   await page.screenshot({ path: "test-results/real-contents.png" });
   await page.setViewportSize({ width: 390, height: 800 });
+  await page.goBack();
   await card.scrollIntoViewIfNeeded();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: "test-results/real-contents-phone.png" });
 });
 
-test("on a phone the panel of invoices opens over the chat", async ({ page }) => {
+test("on a phone the window of invoices opens over the chat", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto("/");
   await send(page, "Jakie koszty miała Kwarcowa Piekarnia w zeszłym miesiącu według kategorii?");
   await expect(page.getByRole("region", { name: /^Kwarcowa Piekarnia/ })).toBeVisible();
   await expect(page.locator("iframe")).toHaveCount(0);
   await page.screenshot({ path: "test-results/real-invoices-phone-chat.png" });
-  await page.getByRole("button", { name: "Otwórz panel" }).click();
+  await page.getByRole("button", { name: "Otwórz faktury" }).click();
   await expect(page.frameLocator("iframe").getByLabel("Firma").locator("option:checked")).toHaveText("Kwarcowa Piekarnia");
   await page.screenshot({ path: "test-results/real-invoices-phone.png" });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -80,7 +88,8 @@ test("a month report made in the chat and in the real panel is one artifact, and
   await page.screenshot({ path: "test-results/real-report-chat.png" });
 
   const screen = page.frameLocator("iframe");
-  const panel = page.getByRole("complementary", { name: "Panel faktur" });
+  const panel = page.getByRole("dialog", { name: "Okno faktur" });
+  await beside(page);
   const report = screen.getByRole("region", { name: "Raport miesiąca" });
   await screen.getByRole("button", { name: "Raport miesiąca" }).click();
   await report.getByRole("button", { name: "Zapisz w Artefaktach" }).click();
@@ -104,6 +113,7 @@ test("a month report made in the chat and in the real panel is one artifact, and
   await page.screenshot({ path: "test-results/real-report-v1.png" });
 
   await page.getByRole("button", { name: "Kontynuuj od v1" }).click();
+  await beside(page);
   await expect(screen.getByLabel("Firma").locator("option:checked")).toHaveText("Kwarcowa Piekarnia");
   await expect(screen.getByLabel("Miesiąc").locator("option:checked")).not.toHaveText("Wszystkie");
   await send(page, "a teraz nowy raport");
@@ -123,11 +133,12 @@ test("a message to a company: drafted in the chat, edited and sent in the real p
   await expect(card).toContainText("Szkic agenta");
   await expect(page.getByText(/^Artefakt: Kwarcowa Piekarnia: wiadomość, .* v1$/)).toBeVisible();
   const screen = page.frameLocator("iframe");
+  await beside(page, "Popraw albo wyślij");
   const letter = screen.getByRole("region", { name: "Wiadomość do firmy" });
   await expect(letter.getByLabel("Treść")).toHaveValue(/^Dzień dobry,/);
   await page.screenshot({ path: "test-results/real-message-chat.png" });
 
-  const panel = page.getByRole("complementary", { name: "Panel faktur" });
+  const panel = page.getByRole("dialog", { name: "Okno faktur" });
   await letter.getByLabel("Temat").fill("Dwie sprawy z zeszłego miesiąca");
   await letter.getByRole("button", { name: "Zapisz zmiany" }).click();
   await expect(panel.getByText(/^Zapisane w Artefaktach/)).toContainText("v2");
@@ -165,6 +176,7 @@ test("the report in the chat says how many Invoices wait for a person, also thos
   await page.goto("/");
   await send(page, "Przygotuj raport Studia Trzmiel za zeszły miesiąc");
   const screen = page.frameLocator("iframe");
+  await beside(page);
   await screen.getByRole("button", { name: "Importuj" }).click();
   await screen.getByTestId("files").setInputFiles(["samples/cost-bakery.jpg", "e2e/undated.pdf"].map((name) => new URL(`../../invoice-assistant/${name}`, import.meta.url).pathname));
   await expect(screen.getByRole("list", { name: "Historia importów" }).getByText("Dodana", { exact: true })).toHaveCount(2);
@@ -199,6 +211,7 @@ test("real PDFs in the chat: one is read and opens beside it, the other waits un
   const answer = page.getByRole("article", { name: "Faktury" });
   await expect(answer).toContainText("new-company.pdf: faktura TD/2026/12/41 nie należy do żadnej firmy z Twojego biura. Sprzedawca: Tartak Stary Dąb, nabywca: Pracownia Cicha Sowa.");
   const screen = page.frameLocator("iframe");
+  await beside(page);
   await expect(screen.getByRole("heading", { name: /^SK\// })).toBeVisible();
   await expect(screen.getByRole("dialog")).toHaveCount(0);
   await page.screenshot({ path: "test-results/real-files.png" });
