@@ -246,6 +246,8 @@ test("agents and scores", async ({ page }) => {
   await page.goto("/agents");
   await expect(page.getByRole("region", { name: "Składanie komputera" })).toContainText("działa");
   await expect(page.getByRole("region", { name: "Tłumaczenie i korekta" })).toContainText("claude-code:haiku");
+  await expect(page.getByRole("link", { name: /^Gatunki roślin/ })).toHaveCount(1);
+  await expect(page.getByRole("link", { name: /^Gatunki roślin/ })).toHaveAttribute("href", "http://127.0.0.1:3042/parcel/species");
   await page.goto("/evals");
   await expect(page.getByRole("row", { name: /B-1/ })).toContainText("90%");
 });

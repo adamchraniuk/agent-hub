@@ -5,6 +5,7 @@ import { startTestAuth } from "auth-client/testing";
 export const AUTH_PORT = 3024;
 /** Stands for the hub: HUB_URL of the tested app. */
 export const HOST = "http://127.0.0.1:3022";
+export const DATABASE_URL = "postgres://agent_hub:test@127.0.0.1:3029/agent_hub";
 export const STATE = "test-results/user.json";
 /** Another person, so that the tests in English have their own projects. */
 export const ENGLISH_STATE = "test-results/english-user.json";
@@ -20,8 +21,11 @@ export const host = () => createServer((request, answer) => {
     frame.src = editor;</script>`);
 });
 
+export const GUEST_STATE = "test-results/guest.json";
+export const ADMIN_STATES = ["test-results/admin-1.json", "test-results/admin-2.json"] as const;
+
 /** Tests run at the same time, so each one that changes the same plot needs a person of its own. */
-export const ownState = (n: 1 | 2 | 3 | 4 | 5 | 6) => `test-results/person-${n}.json`;
+export const ownState = (n: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10) => `test-results/person-${n}.json`;
 
 /** Signs people in at a test login service, which runs as long as the tests. */
 export default async function setup() {
@@ -29,8 +33,8 @@ export default async function setup() {
   await new Promise<void>((done) => hub.listen(Number(new URL(HOST).port), "127.0.0.1", done));
   const login = await startTestAuth({ port: AUTH_PORT });
   mkdirSync("test-results", { recursive: true });
-  for (const [file, id, person] of [[STATE, "ola", "Ola"], [ENGLISH_STATE, "eva", "Eva"], ...([1, 2, 3, 4, 5, 6] as const).map((n) => [ownState(n), `person-${n}`, `Person ${n}`] as const)] as const) {
-    const [name, value] = login.signIn({ role: "user", id, name: person }).cookie.split("=") as [string, string];
+  for (const [file, id, person, role = "user"] of [[ADMIN_STATES[0], "admin-1", "Ewa", "admin"], [ADMIN_STATES[1], "admin-2", "Jan", "admin"], [GUEST_STATE, "guest-1", "Guest", "guest"], [STATE, "ola", "Ola"], [ENGLISH_STATE, "eva", "Eva"], ...([1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const).map((n) => [ownState(n), `person-${n}`, `Person ${n}`] as const)] as const) {
+    const [name, value] = login.signIn({ role, id, name: person }).cookie.split("=") as [string, string];
     writeFileSync(file, JSON.stringify({ cookies: [{ name, value, domain: "127.0.0.1", path: "/", expires: -1, httpOnly: true, secure: false, sameSite: "Lax" }], origins: [] }));
   }
   return async () => {

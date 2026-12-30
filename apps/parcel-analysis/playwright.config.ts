@@ -1,9 +1,8 @@
 import { resolve } from "node:path";
 import { defineConfig } from "@playwright/test";
-import { AUTH_PORT, HOST, STATE } from "./e2e/setup";
+import { AUTH_PORT, DATABASE_URL, HOST, STATE } from "./e2e/setup";
 
 const port = 3021;
-const DATABASE_URL = "postgres://agent_hub:test@127.0.0.1:3029/agent_hub";
 export default defineConfig({
   testDir: "e2e",
   globalSetup: "./e2e/setup.ts",

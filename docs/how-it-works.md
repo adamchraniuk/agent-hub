@@ -42,7 +42,7 @@ One login works in the whole system. [apps/auth](../apps/auth) keeps the account
 |---|---|---|---|
 | Chat and own conversations | yes | yes | yes |
 | Own skills | | yes | yes |
-| Shared skills, runs, monitoring, graphs, marks, agents, accounts | | | yes |
+| Shared skills, runs, monitoring, graphs, marks, agents, accounts, plant species | | | yes |
 
 A visitor is a guest at once, without signing in. After signing in, the guest's conversations go to the account. Conversations and skills from before the accounts go to the first admin who signs in.
 
@@ -99,7 +99,7 @@ An agent needs two addresses, `GET /api/agent` and `POST /api/agent/chat`, and a
 
 ## Where data is kept
 
-One Postgres holds everything that people make: accounts, conversations, the task log with the marks, skills, plot projects and orders. Each app has its own schema in it, listed in [packages/database](../packages/database), which also says how to look inside. Tasks that wait are in Redis, and a finished one stays in the table `hub.runs`.
+One Postgres holds everything that people make: accounts, conversations, the task log with the marks, skills, plot projects and orders. The plant species of the garden planner are there too: a migration puts them in, and an admin edits them at `/species` of the planner. Each app has its own schema in it, listed in [packages/database](../packages/database), which also says how to look inside. Tasks that wait are in Redis, and a finished one stays in the table `hub.runs`.
 
 On this computer the data is in `.local/postgres`, outside git. Deleting a conversation deletes its messages and runs, but not the test cases made from it: those are files in `apps/hub/.local/cases`.
 

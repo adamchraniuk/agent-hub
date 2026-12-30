@@ -70,7 +70,7 @@ export function GardenDetails({ element: e, colors, moment = null }: { element: 
     return <>{plantsOf(e).map((p, i) => {
       const plant = e.plants![p.plant]!;
       const form = formOf(plant);
-      const look = lookOf(plant.name, moment.month, form);
+      const look = lookOf(plant, moment.month, form);
       return <circle key={i} cx={p.at[0]} cy={-p.at[1]} r={p.radius * 0.94 * (look.gone ? 0.15 : e.existing ? 1 : grownPart(form, moment.years))} fill={look.fill} className={look.bare ? "plant bare" : "plant"} />;
     })}</>;
   if (e.kind === "bed" || e.kind === "hedge")

@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
-import { ownState } from "./setup";
+import { openDatabase } from "database";
+import { DATABASE_URL, ownState } from "./setup";
 
 const PLOT = "206101_1.0013.366/46";
 
@@ -103,7 +104,8 @@ test.describe(() => {
     await canvas.screenshot({ path: "test-results/16-above.png" });
     await page.getByRole("button", { name: "Pokaż jak na zdjęciu", expanded: false }).last().click();
     const panel = page.getByTestId("photo-panel");
-    await panel.getByRole("button", { name: "Zrób obraz z tego widoku" }).click();
+    const [sent] = await Promise.all([page.waitForRequest("**/api/garden-picture"), panel.getByRole("button", { name: "Zrób obraz z tego widoku" }).click()]);
+    expect(sent.postDataJSON()).toMatchObject({ view: expect.stringMatching(/^data:image\/jpeg/), board: { image: expect.stringMatching(/^data:image\/jpeg/), photos: [] } });
     await expect(panel.getByRole("img", { name: "Ogród jak na zdjęciu" })).toBeVisible();
     const [view] = await Promise.all([page.waitForEvent("download"), panel.getByRole("button", { name: "Pobierz widok" }).click()]);
     expect(view.suggestedFilename()).toBe("widok-ogrodu.jpg");
@@ -111,6 +113,46 @@ test.describe(() => {
     await page.keyboard.press("Escape");
     await expect(canvas).toHaveCount(0);
     expect(errors).toEqual([]);
+  });
+});
+
+test.describe(() => {
+  test.use({ storageState: ownState(8) });
+  test("the 3D garden shows the seasons of plants and gives back the memory of what it no longer shows", async ({ page }) => {
+    await page.addInitScript(() => {
+      const live = { buffers: 0, textures: 0, broken: [] as string[] };
+      Object.assign(window, { live });
+      document.addEventListener("securitypolicyviolation", (e) => live.broken.push(e.violatedDirective));
+      const gl = WebGL2RenderingContext.prototype;
+      const { createBuffer, deleteBuffer, createTexture, deleteTexture } = gl;
+      gl.createBuffer = function () { live.buffers++; return createBuffer.call(this); };
+      gl.deleteBuffer = function (b) { if (b) live.buffers--; deleteBuffer.call(this, b); };
+      gl.createTexture = function () { live.textures++; return createTexture.call(this); };
+      gl.deleteTexture = function (t) { if (t) live.textures--; deleteTexture.call(this, t); };
+    });
+    const live = () => page.evaluate(() => (window as unknown as { live: { buffers: number; textures: number; broken: string[] } }).live);
+    await garden(page);
+    // The palette draws its tiles with a context of its own, which stays.
+    await expect(page.locator(".palette canvas[data-painted]").first()).toBeAttached();
+    await page.waitForTimeout(1_000);
+    const before = await live();
+    await page.getByRole("button", { name: "Spacer 3D" }).click();
+    const canvas = page.getByTestId("walk");
+    await expect(canvas).toHaveAttribute("data-ready", "true");
+    const month = page.locator("dialog").getByLabel("Miesiąc");
+    const shown = async (m: number) => { await month.fill(String(m)); await page.waitForTimeout(400); return { picture: await canvas.screenshot({ path: `test-results/21-month-${m}.png` }), ...(await live()) }; };
+    const june = await shown(6);
+    expect((await shown(10)).picture.equals(june.picture)).toBe(false);
+    await shown(1);
+    for (const m of [4, 8, 6, 1]) await shown(m);
+    const again = await shown(6);
+    expect([again.buffers, again.textures]).toEqual([june.buffers, june.textures]);
+    await page.keyboard.press("Escape");
+    await expect(canvas).toHaveCount(0);
+    const after = await live();
+    expect(after.buffers - before.buffers).toBeLessThan(5);
+    expect(after.textures).toBeLessThan(june.textures);
+    expect(after.broken).toEqual([]);
   });
 });
 
@@ -154,12 +196,33 @@ test.describe(() => {
     await page.screenshot({ path: "test-results/18-sizes.png" });
     await parts.getByRole("button", { name: /Rabata/ }).first().click();
     await expect(page.locator(".side").first()).toBeVisible();
-    for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Przybliż" }).click();
+    for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Przybliż", exact: true }).click();
     await page.screenshot({ path: "test-results/19-sizes-near.png" });
     const file = page.waitForEvent("download");
     await page.getByRole("button", { name: "Pobierz PDF" }).click();
     await (await file).saveAs("test-results/20-sizes.pdf");
     await page.getByLabel("Opisy i wymiary").uncheck();
     await expect(page.locator(".side")).toHaveCount(0);
+  });
+});
+
+test.describe(() => {
+  test.use({ storageState: ownState(7) });
+  test("a species changed or hidden in the database is so in the palette after a reload", async ({ page }) => {
+    const db = openDatabase({ schema: "parcel", migrations: [], url: DATABASE_URL });
+    try {
+      await garden(page);
+      const palette = page.getByTestId("palette");
+      await expect(palette.getByRole("button", { name: /Bergenia/ })).toBeVisible();
+      await db.run("UPDATE species SET name_pl = 'Barwinek zmieniony', spread = 0.7 WHERE id = 'periwinkle'");
+      await db.run("UPDATE species SET hidden = true WHERE id = 'bergenia'");
+      await page.reload();
+      await page.getByRole("tab", { name: "Układ" }).click();
+      await expect(palette.getByRole("button", { name: /Barwinek zmieniony 0,7 × / })).toBeVisible();
+      await expect(palette.getByRole("button", { name: /Bergenia/ })).toHaveCount(0);
+    } finally {
+      await db.run("UPDATE species SET name_pl = starter->>'name_pl', spread = (starter->>'spread')::float, hidden = false WHERE id IN ('periwinkle', 'bergenia')");
+      await db.close();
+    }
   });
 });

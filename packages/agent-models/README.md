@@ -30,6 +30,7 @@ const { value, usage } = await call({
 
 - `resolveModel(spec, options)` gives a model for the [AI SDK](https://ai-sdk.dev), for your own `generateText`.
 - `modelCall(model)` asks one question and checks the answer against the schema. `resolveCall` does both.
+- `resolveImageModel(spec, options)` gives a model that makes pictures, from `google` or `openai`. `takesSeveralPictures(model)` says whether it may get more than one input picture.
 - `images` in a request sends pictures along, also through the Claude Code login.
 - Options: `env`, `variable` (the name of your setting, for the messages), `language` (`en` or `pl`), `claudeCodeTimeoutMs`, `apiTimeoutMs`.
 

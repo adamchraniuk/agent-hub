@@ -21,6 +21,7 @@
     "auth-client": "workspace:*",
     "database": "workspace:*",
     "dejavu-fonts-ttf": "^2.37.3",
+    "fflate": "^0.8.4",
     "geotiff": "3.0.5",
     "language": "workspace:*",
     "leaflet": "^1.9.4",
