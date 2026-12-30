@@ -1,14 +1,14 @@
 import { knownPieces } from "../garden/pieces/known";
-import { type Piece, PIECE_SETS, placeOfSet, setOf, type Style } from "../garden/pieces/piece";
+import { type Piece, PIECE_SETS, placeOfSet, setOf, type Style, STYLES } from "../garden/pieces/piece";
 import type { LayoutElement } from "../types";
 
-const line = (p: Piece) => `${p.id} ${p.width}x${p.depth}x${p.height} ${p.style} ${p.materials.join("+")}`;
+const line = (p: Piece) => `${p.id} ${p.width}x${p.depth}x${p.height} ${p.materials.join("+")}`;
 
 /** As short as it can be, because every design carries it whole. */
-export const pieceList = () => PIECE_SETS.flatMap((set) => {
-  const own = knownPieces().filter((p) => p.set === set);
-  return own.length ? [`${set}:\n${own.map(line).join("\n")}`] : [];
-}).join("\n\n");
+export const pieceList = () => PIECE_SETS.flatMap((set) => STYLES.flatMap((style) => {
+  const own = knownPieces().filter((p) => p.set === set && p.style === style);
+  return own.length ? [`${set}, ${style}:\n${own.map(line).join("\n")}`] : [];
+})).join("\n\n");
 
 type Asked = Pick<LayoutElement, "id" | "kind" | "item" | "existing">;
 type Body = Pick<LayoutElement, "kind" | "item" | "piece" | "width" | "depth" | "height" | "round">;

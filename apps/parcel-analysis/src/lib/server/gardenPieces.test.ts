@@ -74,10 +74,10 @@ const back = () => prompts.filter((p) => p.includes("It breaks these rules"));
 const found = (elements: LayoutElement[], id: string) => elements.find((e) => e.id === id);
 
 describe("the agent", () => {
-  test("gets one short line for each Piece, under the name of its Set", async () => {
+  test("gets one short line for each Piece, under its Set and style", async () => {
     answers(answer(table()));
     await design();
-    expect(prompts[0]).toContain("dining:\ndining-oval 2.4x1.9x0.9 classic wood+metal\ndining-black 2.2x1.8x0.85 modern wood\n");
+    expect(prompts[0]).toContain("dining, classic:\ndining-oval 2.4x1.9x0.9 wood+metal\n\ndining, modern:\ndining-black 2.2x1.8x0.85 wood\n");
   });
 
   test("chooses by id, and code writes the size, the height, the kind of thing and the circle", async () => {

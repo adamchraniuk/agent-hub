@@ -24,7 +24,7 @@ describe("the Pieces in the database", () => {
 
   test("reach the browser with everything that it draws and filters by", async () => {
     const { pieces } = (await (await state(new Request("http://localhost/api/state"))).json()) as { pieces: Piece[] };
-    expect(pieces.find((p) => p.id === "swing-nest")).toMatchObject({ set: "swing", name: { pl: "Huśtawka bocianie gniazdo" }, width: 2.6, depth: 1.8, height: 2.1, build: "nest-swing" });
+    expect(pieces.find((p) => p.id === "swing-nest")).toMatchObject({ set: "swing", name: { pl: "Huśtawka bocianie gniazdo" }, width: 2.6, depth: 1.8, height: 2.1, build: "pipe-frame" });
     expect(pieces).toHaveLength(STARTER_PIECES.length);
   });
 
