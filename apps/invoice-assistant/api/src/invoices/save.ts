@@ -38,7 +38,7 @@ export async function shareWith(on: Queries, owner: string, { id, taxId }: Pick<
   );
   const COPIES = `jsonb_to_recordset($1) AS copy ("from" UUID, "to" UUID)`;
   await on.run(
-    `INSERT INTO invoices SELECT (jsonb_populate_record(one, jsonb_build_object('id', "to", 'company_id', $2::uuid, 'state', 'to_check', 'direction', CASE direction WHEN 'sales' THEN 'cost' ELSE 'sales' END))).*
+    `INSERT INTO invoices SELECT (jsonb_populate_record(one, jsonb_build_object('id', "to", 'company_id', $2::uuid, 'state', 'to_check', 'direction', CASE direction WHEN 'sales' THEN 'cost' ELSE 'sales' END, 'unsure', CASE direction WHEN 'cost' THEN array_remove(unsure, 'paidOn') ELSE unsure END))).*
      FROM invoices AS one JOIN ${COPIES} ON one.id = "from"`,
     [json(copies), id],
   );

@@ -104,7 +104,7 @@ const taxIds = (one: Checked): Finding[] =>
 
 function unpaid(one: Checked, today: string): Finding[] {
   const { id, direction, dueOn, paidOn, number, gross, unsure } = one;
-  if (direction !== "cost" || !dueOn || paidOn || dueOn >= today || unsure.includes("gross")) return [];
+  if (direction !== "cost" || !dueOn || paidOn || dueOn >= today || unsure.includes("gross") || unsure.includes("paidOn")) return [];
   return [finding(one, { kind: "unpaid", month: readMonth(one), number, dueOn, gross, invoices: [id] }, [id, dueOn, gross])];
 }
 

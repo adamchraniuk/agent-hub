@@ -9,7 +9,7 @@ export const OUT_OF_SCOPE = ["currency", "correction", "advance", "simplified", 
 export type OutOfScope = (typeof OUT_OF_SCOPE)[number];
 
 /** Values that the model did not find. A person has to look at each of them. */
-export const UNSURE = ["number", "issuedOn", "soldOn", "dueOn", "seller", "sellerTaxId", "buyer", "buyerTaxId", "currency", "lines", "net", "vat", "gross"] as const;
+export const UNSURE = ["number", "issuedOn", "soldOn", "dueOn", "paidOn", "seller", "sellerTaxId", "buyer", "buyerTaxId", "currency", "lines", "net", "vat", "gross"] as const;
 export type Unsure = (typeof UNSURE)[number];
 
 export type Direction = "sales" | "cost";
@@ -56,7 +56,7 @@ export interface InvoiceSummary extends Sums {
   issuedOn: string;
   /** Null when the document gives none, or when it is in `unsure`. */
   dueOn: string | null;
-  /** Known only when the document or a person said so. */
+  /** Known only when the document or a person said so. Null also when it is in `unsure`, which it is only on a cost. */
   paidOn: string | null;
   /** Of all its amounts. Only PLN is in scope. */
   currency: string;
@@ -125,6 +125,8 @@ export interface Correction extends Sums {
   issuedOn: string;
   soldOn: string | null;
   dueOn: string | null;
+  /** Left out, it stays as it was. */
+  paidOn?: string | null | undefined;
   seller: Party;
   buyer: Party;
   currency: string;

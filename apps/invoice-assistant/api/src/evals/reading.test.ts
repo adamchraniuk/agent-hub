@@ -84,13 +84,17 @@ test("a wrong quantity or price is shown by the net amount of its line, unless a
   }
 });
 
-test("no paper of the measurement that is read right has a Finding about quantity and price", async () => {
+test("no paper of the measurement that is read right has a Finding about quantity and price or a missed date, and a text tells exactly the dates that it has", async () => {
   for (const file of FILES) {
     const type = file.name.endsWith(".pdf") ? "application/pdf" : "image/jpeg";
     const model: ModelCall = async ({ schema }) => ({ value: schema.parse(answerOf(file.paper)), usage: { input: 0, output: 0 } });
     const { said, ...asked } = await askAbout({ content: await file.content(), type }, model, new AbortController().signal);
     const { findings } = checksOf(invoiceFrom(said, { key: file.name, today: "2026-11-20", ...asked }), file);
     expect([file.name, findings.flatMap((found) => (found.kind === "sums" ? found.parts.filter(({ part, line }) => line && part === "net") : []))]).toEqual([file.name, []]);
+    const dates = ["soldOn", "dueOn", "paidOn"] as const;
+    const missedIn = (of: Form) => dates.filter((name) => invoiceFrom(of, { key: file.name, today: "2026-11-20", ...asked }).unsure!.includes(name));
+    expect([file.name, missedIn(said)]).toEqual([file.name, []]);
+    expect([file.name, missedIn({ ...said, soldOn: null, dueOn: null, paidOn: null })]).toEqual([file.name, asked.written.length ? dates.filter((name) => file.paper[name]) : []]);
   }
 }, 120_000);
 

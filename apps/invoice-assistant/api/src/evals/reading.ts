@@ -60,7 +60,7 @@ const shown = (value: unknown) => (typeof value === "string" ? value : JSON.stri
 
 const NAMES = { lineNames: ["name"], linePrices: ["quantity", "unitPrice"], lineAmounts: ["vatRate", "net", "vat"] } as const;
 /** A placeholder stands in these when they are unsure. In a tax number the read text stays. */
-const PLACEHOLDER = new Set<Unsure>(["number", "issuedOn", "soldOn", "dueOn", "seller", "buyer", "currency", "net", "vat", "gross"]);
+const PLACEHOLDER = new Set<Unsure>(["number", "issuedOn", "soldOn", "dueOn", "paidOn", "seller", "buyer", "currency", "net", "vat", "gross"]);
 
 export function checksOf(read: ReadInvoice | null, { paper, outOfScope, covered }: Pick<EvalFile, "paper" | "outOfScope" | "covered">): { checks: Check[]; findings: Finding[] } {
   const check = (id: Field, mark: Mark, actual?: string): Check => ({ id, expected: FIELDS[id], pass: mark === "right", mark, ...(actual && { actual }) });
@@ -104,7 +104,7 @@ export function checksOf(read: ReadInvoice | null, { paper, outOfScope, covered 
       value("issuedOn", read.issuedOn, paper.issuedOn, "issuedOn"),
       value("soldOn", read.soldOn, paper.soldOn, "soldOn"),
       value("dueOn", read.dueOn, paper.dueOn, "dueOn"),
-      value("paidOn", read.paidOn ?? null, paper.paidOn),
+      value("paidOn", read.paidOn ?? null, paper.paidOn, "paidOn"),
       value("sellerName", read.seller.name, paper.seller.name, "seller"),
       value("sellerTaxId", read.seller.taxId, paper.seller.taxId, "sellerTaxId"),
       value("sellerAddress", read.seller.address, paper.seller.address),

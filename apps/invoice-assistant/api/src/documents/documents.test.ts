@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { ModelCall } from "agent-models";
-import type { Correction, Decided, Invoice, SumsFinding } from "../../../shared/types.ts";
+import type { Correction, Decided, Invoice, SumsFinding, Unsure } from "../../../shared/types.ts";
 import { type Paper, pdfOf } from "../evals/paper.ts";
 import { answerOf, paper, scanOf } from "../testing/papers.ts";
 import { openInvoices } from "../testing/app.ts";
@@ -96,7 +96,7 @@ test("values that the model did not find are named, not guessed, and stop the ap
   const { id } = (await added(iza, "rozmazana.pdf", await pdfOf(paper))).invoices[0]!;
   const read = await one(iza, id);
   expect(read).toMatchObject({ number: "", dueOn: null, gross: 0, findings: [] });
-  expect([...read.unsure].sort()).toEqual(["buyerTaxId", "gross", "issuedOn", "lines", "number"]);
+  expect([...read.unsure].sort()).toEqual(["buyerTaxId", "dueOn", "gross", "issuedOn", "lines", "number"]);
   expect((await iza.send<Decided>("invoices/decide", { ids: [id], state: "approved" }))[1]).toEqual({ changed: [], skipped: [{ id, number: "", why: "unsure" }] });
 
   const [status, corrected] = await iza.send<Invoice>(`invoices/${id}/correct`, correction);
@@ -127,6 +127,92 @@ test("a sale date and a due date that the model could not read wait for a person
   expect(await one(maks, id)).toMatchObject({ soldOn: null, dueOn: null, unsure: ["soldOn", "dueOn"] });
   expect((await maks.send<Decided>("invoices/decide", { ids: [id], state: "approved" }))[1].skipped).toEqual([{ id, number: paper.number, why: "unsure" }]);
   expect(await maks.send<Invoice>(`invoices/${id}/correct`, { ...correction, soldOn: null })).toMatchObject([201, { soldOn: null, dueOn: "2026-12-24", unsure: [] }]);
+});
+
+test("a date that stands beside its name in the text and that the model left out waits for a person, and one that is not there does not", async () => {
+  const fila = person("fila");
+  const cases: [note: string, unsure: Unsure[]][] = [
+    ["Data sprzedaży: 2026-12-09", ["soldOn"]],
+    ["Data dostawy 09.12.2026 r.", ["soldOn"]],
+    ["Data dokonania lub zakończenia dostawy: 9 grudnia 2026", ["soldOn"]],
+    ["Data wykonania usługi: 09-12-2026", ["soldOn"]],
+    ["Data wystawienia i sprzedaży: 10/12/2026", ["soldOn"]],
+    ["Data wystawienia i data sprzedaży: 10.12.2026", ["soldOn"]],
+    ["Date of sale: 2026-12-09", ["soldOn"]],
+    ["TERMIN PŁATNOŚCI: 24.12.2026", ["dueOn"]],
+    ["Termin zapłaty: do dnia 24.12.2026 (14 dni)", ["dueOn"]],
+    ["Płatne do 24.12.2026", ["dueOn"]],
+    ["Due date: 2026-12-24", ["dueOn"]],
+    ["Zapłacono dnia 11.12.2026", ["paidOn"]],
+    ["Zapłacono: 2026-12-11", ["paidOn"]],
+    ["Opłacono przelewem w dniu 11 grudnia 2026 r.", ["paidOn"]],
+    ["Data sprzedaży: 2026-12-09, termin płatności: 2026-12-24", ["soldOn", "dueOn"]],
+    ["Data sprzedaży:", []],
+    ["Data sprzedaży: grudzień 2026", []],
+    ["Data sprzedaży: 2026-02-31", []],
+    ["Planowana data dostawy: 2026-12-30", []],
+    ["Termin dostawy: 2026-12-30", []],
+    ["Płatność: 2026-12-11", []],
+    ["Termin płatności: 14 dni", []],
+    ["Termin płatności: 14 dni od 10.12.2026", []],
+    ["Termin płatności: 2026-12-15 ze skontem 2%", []],
+    ["Nie zapłacono. Stan na 2026-12-11", []],
+    ["Zapłacono 500,00", []],
+    ["Zapłacono 2026-12-11: 500,00 PLN", []],
+    ["Zapłacono 11.12.2026 kwotę 500 zł", []],
+    ["Zapłacono 11.12.2026, pozostaje do zapłaty reszta", []],
+    ["Wpłacono zaliczkę. Zapłacono 11.12.2026", []],
+  ];
+  for (const [at, [note, unsure]] of cases.entries()) {
+    const bare = { ...paper, number: `D-${at}`, soldOn: null, dueOn: null, paidOn: null, note };
+    answers(() => answerOf(bare));
+    const read = await one(fila, (await added(fila, `${bare.number}.pdf`, await pdfOf(bare))).invoices[0]!.id);
+    expect([note, read.unsure, read.soldOn, read.dueOn, read.paidOn]).toEqual([note, unsure, null, null, null]);
+  }
+});
+
+test("what the model says about a date is enough for a picture, and what it leaves out there stays unknown to code", async () => {
+  const roma = person("roma");
+  const read = async (number: string, said: object) => {
+    answers(() => ({ ...answerOf(paper), number, ...said }));
+    return (await one(roma, (await added(roma, `${number}.pdf`, await scanOf("pdf", { ...paper, number }))).invoices[0]!.id)).unsure;
+  };
+  expect(await read("S-1", { soldOn: null, dueOn: null })).toEqual([]);
+  expect(await read("S-2", { dueOn: "unreadable" })).toEqual(["dueOn"]);
+  expect(await read("S-3", { paidOn: "unreadable" })).toEqual(["paidOn"]);
+  expect(await read("S-4", { paidOn: "unreadable", leftToPay: "1000.00" })).toEqual([]);
+});
+
+test("a date of payment that was not read is no claim that nobody paid, and a person who gives it or marks the Invoice as paid ends the wait", async () => {
+  const late = { ...paper, issuedOn: "2026-11-02", soldOn: "2026-11-02", dueOn: "2026-11-16", paidOn: "2026-11-12" };
+  const { soldOn, dueOn, issuedOn } = late;
+  const ends: [name: string, end: (who: Person, id: string) => Promise<unknown>, paidOn: string | null, attention: string[]][] = [
+    ["given", (who, id) => who.send(`invoices/${id}/correct`, { ...correction, issuedOn, soldOn, dueOn, paidOn: "2026-11-12" }), "2026-11-12", []],
+    ["none", (who, id) => who.send(`invoices/${id}/correct`, { ...correction, issuedOn, soldOn, dueOn, paidOn: null }), null, ["unpaid"]],
+    // The form that does not ask for it yet.
+    ["not asked", (who, id) => who.send(`invoices/${id}/correct`, { ...correction, issuedOn, soldOn, dueOn }), null, ["unpaid"]],
+    ["marked", (who, id) => who.send(`invoices/${id}/paid`, { paid: true }), "2026-12-30", []],
+  ];
+  for (const [name, end, paidOn, attention] of ends) {
+    const who = person(`paid-${name}`);
+    answers(() => ({ ...answerOf(late), paidOn: null }));
+    const { id } = (await added(who, "zaplacona.pdf", await pdfOf(late))).invoices[0]!;
+    expect([name, await one(who, id)]).toMatchObject([name, { unsure: ["paidOn"], paidOn: null, attention: [] }]);
+    expect((await who.send<Decided>("invoices/decide", { ids: [id], state: "approved" }))[1].skipped).toMatchObject([{ why: "unsure" }]);
+    await end(who, id);
+    expect([name, await one(who, id)]).toMatchObject([name, { unsure: [], paidOn, attention }]);
+  }
+});
+
+test("a date of payment that was read stays when a correction does not speak of it, and one missed on a sale stops nothing", async () => {
+  const ania = person("ania");
+  const paid = { ...paper, paidOn: "2026-12-11" };
+  answers(() => answerOf(paid));
+  const { id } = (await added(ania, "zaplacona.pdf", await pdfOf(paid))).invoices[0]!;
+  expect((await ania.send<Invoice>(`invoices/${id}/correct`, correction))[1]).toMatchObject({ paidOn: "2026-12-11", unsure: [] });
+  const sale = { ...paid, number: "KP/1", seller: paper.buyer, buyer: paper.seller };
+  answers(() => ({ ...answerOf(sale), paidOn: null }));
+  expect(await one(ania, (await added(ania, "sprzedaz.pdf", await pdfOf(sale))).invoices[0]!.id)).toMatchObject({ direction: "sales", unsure: [] });
 });
 
 const partsOf = ({ findings }: Invoice) => findings.flatMap((found) => (found.kind === "sums" ? found.parts : []));

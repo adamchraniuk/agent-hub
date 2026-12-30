@@ -9,7 +9,7 @@ import { hundredths } from "../invoices/hundredths.ts";
 import { invoiceKey } from "../invoices/save.ts";
 import { vatOf } from "../invoices/vat.ts";
 import { pagesOf } from "./pages.ts";
-import { namesDiscount } from "./written.ts";
+import { type Dated, hasDate, namesDiscount } from "./written.ts";
 
 export const SYSTEM = `You copy the values of one invoice from a document into a fixed form. The document is usually Polish.
 
@@ -119,9 +119,9 @@ export function invoiceFrom(said: Form, { key, today, pages, written, texts = []
   known(isTaxId(seller.taxId) ? seller.taxId : null, "sellerTaxId", "");
   known(buyer.name, "buyer", "");
   known(isTaxId(buyer.taxId) ? buyer.taxId : null, "buyerTaxId", "");
-  const dateOr = (value: string | null, name: Unsure) => {
+  const dateOr = (value: string | null, name: Dated) => {
     const read = day(value);
-    if (!read && value?.trim()) unsure.add(name);
+    if (!read && (value?.trim() || written.some((page) => hasDate(page, name)))) unsure.add(name);
     return read;
   };
   const discount = written.length < pages || written.some(namesDiscount) ? null : 0;
@@ -129,14 +129,15 @@ export function invoiceFrom(said: Form, { key, today, pages, written, texts = []
   if (!outOfScope.length && !lines.length) unsure.add("lines");
   const invoice = {
     number: known(short(said.number), "number", ""),
-    issuedOn, soldOn: dateOr(said.soldOn, "soldOn"), dueOn: dateOr(said.dueOn, "dueOn"), paidOn: day(said.paidOn),
+    issuedOn, soldOn: dateOr(said.soldOn, "soldOn"), dueOn: dateOr(said.dueOn, "dueOn"),
     seller, buyer, currency, outOfScope, lines,
     net: known(money(said.net), "net", 0), vat: known(money(said.vat), "vat", 0), gross: known(money(said.gross), "gross", 0),
   };
   const left = money(said.leftToPay);
-  if (left === null ? short(said.leftToPay) : left > 0 && left !== invoice.gross) invoice.paidOn = null;
+  const isPaidInPart = left === null ? !!short(said.leftToPay) : left > 0 && left !== invoice.gross;
+  const paidOn = isPaidInPart ? null : dateOr(said.paidOn, "paidOn");
   const isKnown = invoice.number && (seller.taxId || seller.name);
-  return { key: isKnown ? invoiceKey(invoice) : key, byModel: true, pages, texts, unsure: [...unsure], ...invoice };
+  return { key: isKnown ? invoiceKey(invoice) : key, byModel: true, pages, texts, unsure: [...unsure], ...invoice, paidOn };
 }
 
 /** The text of the document stands between marks that nobody could write into it in advance. */

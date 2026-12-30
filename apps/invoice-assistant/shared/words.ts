@@ -35,6 +35,7 @@ export const unsureName = (say: Say): Record<Unsure, string> => ({
   issuedOn: say("data wystawienia", "date of issue"),
   soldOn: say("data sprzedaży", "date of sale"),
   dueOn: say("termin płatności", "payment due"),
+  paidOn: say("data zapłaty", "date of payment"),
   seller: say("sprzedawca", "seller"),
   sellerTaxId: say("NIP sprzedawcy", "seller's tax no."),
   buyer: say("nabywca", "buyer"),
