@@ -45,7 +45,7 @@ export function untilQuestion(messages: HubMessage[], answerId: string): HubMess
   return messages.slice(0, messages.findLastIndex((m, i) => i < at && m.role === "user") + 1);
 }
 
-/** The plot in the panel beside the chat. None while the panel shows the map. */
+/** The plot in the window. None while the window shows the map. */
 export function openPlot(messages: HubMessage[]): string | undefined {
   const part = messages.flatMap((m) => m.parts).findLast((p) => p.type === "data-parcel" || p.type === "data-map");
   return part?.type === "data-parcel" ? part.data.parcelId : undefined;

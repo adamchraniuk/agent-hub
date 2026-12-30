@@ -307,7 +307,7 @@ export class AgentService {
       !same && from && from.dropped > 0 && say("Pominąłem Twoje zdanie o sprawie, która już nie czeka.", "I left out your sentence about a matter that is no longer waiting."),
       kept && say("Twojej poprawionej wiadomości nie zmieniłem, to jest nowy szkic.", "I have not changed the message that you edited; this is a new draft."),
       sentAt && `${say("Wcześniejsza wiadomość o tym samym okresie jest wysłana", "An earlier message about the same time was sent on")} ${formatsIn(localeOf(language)).day(polishDay(new Date(sentAt)))}.`,
-      say("Przeczytaj go, popraw i wyślij w panelu. Ja niczego nie wysyłam, a wysyłka jest tylko symulowana.", "Read it, edit it and send it in the panel. I send nothing, and the sending is only simulated."),
+      say("Przeczytaj go, popraw i wyślij w oknie faktur. Ja niczego nie wysyłam, a wysyłka jest tylko symulowana.", "Read it, edit it and send it in the invoices window. I send nothing, and the sending is only simulated."),
     ].filter(Boolean).join("\n")));
   }
 

@@ -36,7 +36,7 @@ export const SYSTEM = `An accountant asks about the invoices of the companies wh
   - "report": prepare, make, show, repeat or refresh a report of a company's month: one document with its invoices, sums and findings ("raport", "raport miesiąca", "zestawienie miesiąca", "podsumuj miesiąc", "month report"). A question about one thing in the month is not a report.
   - "message": write, draft, prepare, repeat or change a message, an e-mail or a letter to a company, or ask the company for something ("napisz do piekarni o brakującą fakturę", "przygotuj wiadomość", "skróć ją", "write to them"). Also when it adds that the message should be sent.
   - "send": only asks to send a message that was already written ("wyślij to", "wyślij wiadomość do piekarni", "send it").
-  - "decision": asks to approve, reject, correct, delete, mark as paid, close a finding or import something.
+  - "decision": asks to approve, reject, take a decision back, correct, delete, mark as paid, close a finding or import something.
   - "tax": asks for advice about taxes or the law: whether something may be deducted, which rate applies to a sale, how to settle or save tax, what a regulation demands. What the two sides of a purchase agreed is not such advice, so it is "contents". A question about amounts of VAT on the invoices is not advice either, so it is "sums".
   - "other": what no invoice and no document of a supplier could answer, also thanks and small talk.
 - company: the name from <companies> that the message means, also when it is inflected or shortened. "unknown" when it names a company that is not there and is not in <partners> either. null when it names none, or asks about all of them.

@@ -59,8 +59,8 @@ export function aboutFiles(files: ChatRequest["files"], imports: Import[], books
     tell: (sheet) => [
       ...outcomes.flatMap(({ lines }) => lines(sheet)),
       ...findings.map((one) => `- **${findingName(say)[one.kind]}**: ${findingLine(sheet, one, books)}`),
-      waits && say("Fakturę, która nie należy do żadnej firmy z biura, znajdziesz na karcie albo w panelu pod „Importuj”: wybierz, która strona to Twoja firma, i dodaj ją w panelu.", "An invoice that belongs to no company of the office is on the card, and in the panel under “Import”: choose which side is your company, and add it in the panel."),
-      invoices.some(({ state }) => state === "to_check") && say("Sprawdź dane i zdecyduj w panelu. Ja niczego nie zatwierdzam.", "Check the values and decide in the panel. I approve nothing."),
+      waits && say("Fakturę, która nie należy do żadnej firmy z biura, znajdziesz na karcie albo w oknie faktur w zakładce „Dodaj faktury”: wybierz tam, która strona to Twoja firma, i dodaj ją.", "An invoice that belongs to no company of the office is on the card, and in the invoices window under “Add invoices”: choose there which side is your company, and add it."),
+      invoices.some(({ state }) => state === "to_check") && say("Sprawdź dane i zdecyduj w oknie faktur. Ja niczego nie zatwierdzam.", "Check the values and decide in the invoices window. I approve nothing."),
     ].filter(Boolean).join("\n"),
     card: () => ({
       title: invoices.length && company ? titleOf(scope) : say("Pliki z wiadomości", "Files of the message"),
@@ -85,7 +85,7 @@ function outcomeOf({ name, file, known, same, invoices }: FromFile): Outcome {
   const states = importStateName(say);
   if (!file) return one(() => say("nie mam już tego pliku. Dodaj go do wiadomości jeszcze raz.", "I no longer have this file. Add it to a message again."), say("Nie ma już tego pliku", "This file is gone"), states.failed);
   if (same) return one((sheet) => `${say("ma tę samą treść co", "has the same content as")} **${sheet.name(same)}**.`, `${say("Ta sama treść co", "The same content as")} ${same}`, say("Powtórzony", "Repeated"));
-  if (isAtWork(file)) return one(() => say("jeszcze czytam. Faktura pojawi się w panelu, gdy skończę.", "I am still reading it. The invoice will be in the panel when I finish."), "", states.reading);
+  if (isAtWork(file)) return one(() => say("jeszcze czytam. Faktura pojawi się w oknie faktur, gdy skończę.", "I am still reading it. The invoice will be in the invoices window when I finish."), "", states.reading);
   if (file.sides) {
     const { number, seller, buyer } = file.sides;
     const named = (sheet: Sheet, side: string) => sheet.name(side) || say("nie odczytano", "not read");

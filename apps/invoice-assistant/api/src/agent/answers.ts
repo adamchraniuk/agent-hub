@@ -66,7 +66,7 @@ export const viewOf = ({ company, month }: Scope): View => ({ ...(company && { c
 const told = (sheet: Sheet, { company, month }: Scope) => `${company ? sheet.name(company.name) : say("Wszystkie firmy", "All companies")}, ${month ? sheet.month(month) : say("wszystkie miesiące", "all months")}`;
 const nameOf = (books: Books, id: string) => books.office.companies.find((one) => one.id === id)?.name ?? "";
 const heading = (direction: Direction) => (direction === "sales" ? say("Sprzedaż", "Sales") : say("Koszty", "Costs"));
-const others = (left: number) => (left > 0 ? say(`Pozostałe: ${left}. Wszystkie są w panelu.`, `Others: ${left}. All of them are in the panel.`) : "");
+const others = (left: number) => (left > 0 ? say(`Pozostałe: ${left}. Wszystkie są w oknie faktur.`, `Others: ${left}. All of them are in the invoices window.`) : "");
 
 const waitingLine = (sheet: Sheet, many: number) => many > 0 && `${say("Czekają na uzupełnienie przez człowieka i nie ma ich w tej odpowiedzi", "Waiting for a person to fill in their values, and not in this answer")}: ${sheet.count(many)}.`;
 const moreOf = (left: number, waiting: number) => [others(left), waiting > 0 && `${say("Czekają na uzupełnienie", "Waiting to be filled in")}: ${waiting}.`].filter(Boolean).join(" ");
@@ -132,7 +132,7 @@ const findings: Answering = (question, books) => {
       return [
         [`${told(sheet, scope)}.`, onlyLine(sheet, { partner }), `${say("Do wyjaśnienia", "To look into")}: ${sheet.count(open.length)}. ${say("Brakujące faktury", "Missing invoices")}: ${sheet.count(kinds.find(({ kind }) => kind === "missing")!.found.length)}.`].filter(Boolean).join(" "),
         ...open.slice(0, MAX_ROWS).map((one) => `- **${findingName(say)[one.kind]}**${scope.company ? "" : ` (${[sheet.name(nameOf(books, one.companyId)), one.month && sheet.month(one.month)].filter(Boolean).join(", ")})`}: ${findingLine(sheet, one, books)}`),
-        open.length > MAX_ROWS && `${say("Pozostałe są w panelu", "The others are in the panel")}: ${sheet.count(open.length - MAX_ROWS)}.`,
+        open.length > MAX_ROWS && `${say("Pozostałe są w oknie faktur", "The others are in the invoices window")}: ${sheet.count(open.length - MAX_ROWS)}.`,
         besides > 0 && `${say("Inne sprawy do wyjaśnienia w tym zakresie", "Other matters to look into here")}: ${sheet.count(besides)}.`,
         waitingLine(sheet, waiting),
       ].filter(Boolean).join("\n");
@@ -245,7 +245,7 @@ const invoices: Answering = async (question, books) => {
       ...shown.map((one) => `- ${invoiceLine(sheet, one, only)}`),
       ...(only && !isUnread(only, "lines", "currency") ? only.lines.slice(0, MAX_ROWS).map((line) => `- ${say("pozycja", "line")}: ${sheet.name(line.name)}, ${sheet.money(line.net)} ${say("netto", "net")}, ${sheet.money(line.gross)} ${say("brutto", "gross")}`) : []),
       ...(only ? openOf(books.invoices, only.findings).map((one) => `- **${findingName(say)[one.kind]}**: ${findingLine(sheet, one, books)}`) : []),
-      all.length > shown.length && `${say("Pozostałe są w panelu", "The others are in the panel")}: ${sheet.count(all.length - shown.length)}.`,
+      all.length > shown.length && `${say("Pozostałe są w oknie faktur", "The others are in the invoices window")}: ${sheet.count(all.length - shown.length)}.`,
       waitingLine(sheet, waiting),
     ].filter(Boolean).join("\n"),
     card: () => ({
@@ -364,16 +364,16 @@ const send: Answering = async (question, books) => {
   return {
     fixed: true, ...(made && { made }),
     tell: () => `${say("Tego nie robię.", "I do not do that.")} ${made
-      ? say("Wysyłasz Ty, przyciskiem przy wiadomości w panelu. Wysyłka jest symulowana: nic nie opuszcza tego komputera.", "You send it, with the button at the message in the panel. The sending is simulated: nothing leaves this computer.")
-      : `${say("Wysyłasz Ty, przyciskiem w panelu.", "You send it, with a button in the panel.")} ${none()}`}`,
+      ? say("Wysyłasz Ty, przyciskiem przy wiadomości w oknie faktur. Wysyłka jest symulowana: nic nie opuszcza tego komputera.", "You send it, with the button at the message in the invoices window. The sending is simulated: nothing leaves this computer.")
+      : `${say("Wysyłasz Ty, przyciskiem w oknie faktur.", "You send it, with a button in the invoices window.")} ${none()}`}`,
   };
 };
 
 const decision: Answering = async (question, books) => ({
   fixed: true,
   tell: () => say(
-    "Tego nie robię. Zatwierdzanie, odrzucanie, poprawianie, usuwanie i wysyłanie należy do Ciebie. Otwieram faktury w panelu: tam obejrzysz je i zdecydujesz.",
-    "I do not do that. Approving, rejecting, correcting, deleting and sending are up to you. I open the invoices in the panel, where you can look at them and decide.",
+    "Tego nie robię. Zatwierdzanie, odrzucanie, cofanie decyzji, poprawianie, usuwanie i wysyłanie należy do Ciebie. Otwórz faktury z karty: w ich oknie obejrzysz je i zdecydujesz.",
+    "I do not do that. Approving, rejecting, taking a decision back, correcting, deleting and sending are up to you. Open the invoices from the card: in their window you can look at them and decide.",
   ),
   card: (await invoices({ ...question, state: question.number ? null : "to_check" }, books)).card,
 });
