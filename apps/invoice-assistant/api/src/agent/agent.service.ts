@@ -199,6 +199,8 @@ export class AgentService {
       if (answer.letter) return await this.writeMessage(answer.letter, facts, { seed, text, last, skills, asked, language, signal }, { status, step, keep, show, tell, asking });
       if (found) return await this.answerFrom(found, facts, makeCard!, books, { text, skills, asked, language, signal }, { status, step, keep, show, tell, asking });
       if (answer.fixed) return tell(facts);
+      const warning = answer.warn && inLanguage(language, () => answer.warn!(sheet));
+      const withWarning = (words: string) => tell([words, warning].filter(Boolean).join("\n"));
 
       status(say("Układam odpowiedź.", "Putting the answer into words."));
       started = performance.now();
@@ -208,16 +210,16 @@ export class AgentService {
       } catch (error) {
         if (signal.aborted || !(error instanceof ModelFailure || error instanceof ProviderFailure)) throw error;
         step(say("Model nie ułożył odpowiedzi", "The model wrote no answer"), say("Pokazuję odpowiedź z programu.", "The answer of the program is shown."), ["chat", "writeAnswer", "model"], started, unanswered(error));
-        return tell(facts);
+        return withWarning(facts);
       }
       step(say("Model układa odpowiedź", "The model writes the answer"), say("Dostał tylko gotowe fakty.", "It got only ready facts."), ["chat", "writeAnswer", "model"], started);
       const reason = refusalOfAnswer(words, sheet, facts);
       if (reason === null) {
         step(say("Liczby się zgadzają", "The numbers agree"), say("Każda liczba w odpowiedzi jest w faktach.", "Each number in the answer is in the facts."), ["writeAnswer", "check", "chat"]);
-        return tell(unbroken(words));
+        return withWarning(unbroken(words));
       }
       step(say("Odpowiedź modelu odrzucona", "The model's answer is refused"), say("Miała coś, czego nie ma w faktach. Pokazuję odpowiedź z programu.", "It had something that is not in the facts. The answer of the program is shown."), ["writeAnswer", "check", "chat"], undefined, { tone: "denied", reason });
-      tell(facts);
+      withWarning(facts);
     } finally {
       clearInterval(alive);
     }

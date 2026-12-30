@@ -132,6 +132,31 @@ test("a message may be about one kind of Finding, and without one there is no me
   expect(asks.card!.asked).toMatchObject({ wants: "message", month: "2026-10" });
 });
 
+test("a message about a kind without a matter is about those that wait, and one about a supplier without a matter says what waits instead", async () => {
+  const kalina = person("kalina");
+  const kind = await drafted(kalina, { ...OCTOBER, finding: "unpaid" });
+  expect(kind.message.about).toHaveLength(2);
+  expect(kind.text).toStartWith("Kwarcowa Piekarnia, październik 2026: nie ma sprawy „Po terminie”, ale czekają inne, więc szkic jest o nich.");
+  understands = { ...OCTOBER, finding: "unpaid", partner: "Młyn Bystra Sarna" };
+  const partner = await kalina.chat("Napisz do piekarni o zaległościach wobec młyna");
+  expect([partner.message, partner.artifact]).toEqual([undefined, undefined]);
+  expect(partner.text).toContain("Młyn Bystra Sarna: nic nie czeka na wyjaśnienie, więc nie ma o co pytać firmy.");
+  expect(partner.text).toContain("Czekają inne sprawy: 2.");
+  for (const other of ["OZ/10/2026/56", "Telekom Świerszcz"]) expect(partner.text).toContain(other);
+  expect(partner.card!.rows).toHaveLength(2);
+  understands = { ...OCTOBER, finding: "unpaid", partner: "Telekom Świerszcz Sp. z o.o." };
+  expect((await kalina.chat("Napisz do piekarni o zaległości telekomu")).message!.about).toMatchObject([{ said: { pl: { tag: "Brak faktury" } } }]);
+});
+
+test("asked to send where no draft waits, the agent names the draft of another Company", async () => {
+  const olga = person("olga");
+  await drafted(olga);
+  understands = { wants: "send", company: "Northdesk" };
+  const said = await olga.chat("Wyślij wiadomość do Northdesku");
+  expect(said.text).toContain("Dla firmy Northdesk nie ma niewysłanego szkicu. Czeka szkic do firmy Kwarcowa Piekarnia.");
+  expect(said.message).toBeUndefined();
+});
+
 const racks: Paper = { ...paper, number: "SK/10/2026/7", issuedOn: "2026-10-10", soldOn: "2026-10-10", dueOn: "2026-10-24" };
 test("a value that was not read never gets into a message, and an Invoice that cannot be named is left out and counted", async () => {
   for (const [name, missing, named] of [["lena", { gross: null }, true], ["nina", { number: null }, false], ["nela", { seller: { ...racks.seller, name: null } }, false], ["zoja", { issuedOn: null }, false]] as const) {

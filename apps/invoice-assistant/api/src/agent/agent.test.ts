@@ -114,6 +114,70 @@ test.each([
   expect(plain(said.text)).toBe(words);
 });
 
+test("an answer narrowed by a filter says so, and that there is more without it", async () => {
+  const MILL = "Młyn Bystra Sarna";
+  writes = ({ facts }) => facts;
+  understands = { wants: "findings", company: "Kwarcowa Piekarnia", month: "2026-10", partner: MILL };
+  const findings = await ola.chat("Co jest nie tak z młynem?");
+  expect(findings.text).toContain(`Tylko: ${MILL}.`);
+  expect(findings.text).toContain("Inne sprawy do wyjaśnienia w tym zakresie: 2.");
+  expect(findings.card).toMatchObject({ label: `Nic do wyjaśnienia: ${MILL}`, more: "Inne sprawy do wyjaśnienia: 2." });
+  understands = { wants: "invoices", company: "Kwarcowa Piekarnia", month: "2026-10", partner: MILL, state: "rejected" };
+  const invoices = await ola.chat("Pokaż odrzucone od młyna");
+  expect(invoices.text).toContain(`Tylko: ${MILL}, Odrzucona.`);
+  expect(invoices.text).toContain("Bez tego zawężenia faktur jest: 8.");
+  expect(invoices.card!.more).toBe("Bez tego zawężenia faktur jest: 8.");
+  understands = { wants: "contents", company: "Kwarcowa Piekarnia", month: "2026-10", partner: MILL, search: [["helikopter"]] };
+  expect((await ola.chat("Czy młyn pisze o helikopterze?")).text).toContain(`Tylko: ${MILL}.`);
+});
+
+test("sums with a possible duplicate stay whole and say which Invoice may be counted twice, until a person decides", async () => {
+  const dora = person("dora");
+  const northdesk = { wants: "sums", company: "Northdesk", month: "2026-10", direction: "cost" };
+  const ask = async (more: object = {}) => {
+    understands = { ...northdesk, ...more };
+    writes = () => "Szczegóły są na karcie.";
+    const { text, card } = await dora.chat("Ile Northdesk wydał w październiku?");
+    return { text: plain(text), card: card! };
+  };
+  const WARNING = "Uwaga: możliwy duplikat. Faktura FV/2026/10/1187 (Regały Łasica Sp. z o.o.) jest w sumie 2 razy, więc suma może być za wysoka o 3148,80 zł brutto.";
+  const whole = await ask();
+  // 27 767,89 is the seven Invoices with both copies of 2560,00 + 588,80 VAT.
+  expect(plain(whole.card.rows.at(-1)!.amount)).toBe("27 767,89 zł");
+  expect(whole.text).toBe(`Szczegóły są na karcie.\n${WARNING}`);
+  expect([plain(whole.card.more), whole.card.attention]).toEqual([WARNING, true]);
+  for (const by of ["month", "partner", "category"]) {
+    const { text, card } = await ask({ by, ...(by === "month" && { month: null }) });
+    expect(text).toContain(WARNING);
+    expect(card.rows.filter(({ detail }) => detail.includes("możliwy duplikat")).map(({ title }) => title)).toEqual([{ month: "październik 2026", partner: "Regały Łasica Sp. z o.o.", category: "Wyposażenie" }[by]!]);
+  }
+  for (const other of [{ month: "2026-09" }, { partner: "Biurowiec Pod Klonem Sp. z o.o." }, { direction: "sales" }]) {
+    const { text, card } = await ask(other);
+    expect([text, card.more, card.attention]).toEqual(["Szczegóły są na karcie.", "", false]);
+  }
+
+  understands = { ...northdesk, wants: "report", direction: null };
+  const { report, text } = await dora.chat("Raport Northdesku za październik");
+  expect(plain(text)).toContain(WARNING);
+  expect(report!.totals[1]!.gross).toBe(2776789);
+  const row = report!.findings.find(({ said }) => said.pl.tag === "Duplikat")!;
+  expect([row.said.pl.detail, row.said.en.detail]).toEqual([expect.stringMatching(/^FV\/2026\/10\/1187 · .* · w sumach raportu 2 razy$/), expect.stringMatching(/ · in the sums of the report 2 times$/)]);
+
+  const { findings } = await dora.ask<{ findings: { id: string; kind: string; invoices: string[] }[] }>("findings?month=2026-10");
+  const { id, invoices } = findings.find(({ kind }) => kind === "duplicate")!;
+  const eryk = person("eryk");
+  const his = (await eryk.ask<{ findings: { kind: string; invoices: string[] }[] }>("findings?month=2026-10")).findings.find(({ kind }) => kind === "duplicate")!;
+  await dora.send(`findings/${id}/close`, { reason: "To dwie różne dostawy" });
+  const closed = await ask();
+  expect([closed.text, closed.card.more, plain(closed.card.rows.at(-1)!.amount)]).toEqual(["Szczegóły są na karcie.", "", "27 767,89 zł"]);
+  await eryk.send("invoices/decide", { ids: [his.invoices[0]], state: "rejected" });
+  understands = northdesk;
+  const rejected = await eryk.chat("Ile Northdesk wydał w październiku?");
+  // 27 767,89 - 3148,80
+  expect([rejected.text, plain(rejected.card!.rows.at(-1)!.amount)]).toEqual(["Szczegóły są na karcie.", "24 619,09 zł"]);
+  expect(invoices).toHaveLength(2);
+});
+
 test("one written as a word is a count too", async () => {
   understands = { wants: "findings", company: "Northdesk", month: "2026-10" };
   writes = () => "Po terminie jest jedna faktura.";
