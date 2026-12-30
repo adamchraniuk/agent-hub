@@ -1,5 +1,6 @@
 import { mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { endUsage, evalUsage } from "model-usage";
 import { openNorthdeskDatabase } from "../core/database.ts";
 import { resolveModel } from "../llm.ts";
 import { openScenarioStore } from "../scenarios/databaseStore.ts";
@@ -8,6 +9,7 @@ import { agentCli } from "./agentBatch.ts";
 
 const ROOT = join(import.meta.dir, "../../..");
 
+evalUsage();
 const database = openNorthdeskDatabase();
 let code = 0;
 try {
@@ -22,6 +24,7 @@ try {
     log: console.log,
   });
 } finally {
+  await endUsage();
   await database.close();
 }
 process.exit(code);

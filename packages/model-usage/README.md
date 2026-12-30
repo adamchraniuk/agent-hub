@@ -12,6 +12,7 @@ await asUsage(fromRequest(who, request.headers), () => work());                 
 
 - **An answer never waits for this table and never fails because of it.** When the database does not answer, nothing is saved for a minute.
 - An app with one model for everything names the purpose where it asks: `asUsage({ purpose: "letter" }, () => …)`.
+- Calls of the Chrome extension have the source `extension`, and scenarios played on a model in Northdesk's panel count as tests.
 - `fromRequest` believes the header `x-hub-run` only when the hub sends the request. Otherwise anybody could add costs to somebody else's task.
 - A script that tests a model calls `evalUsage()` at the start and `await endUsage()` at the end. The hub leaves its calls out of the sums until asked.
 - In tests nothing is saved without `useUsageDatabase(openUsageDatabase(await testDatabase()))`.

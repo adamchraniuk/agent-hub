@@ -1,10 +1,12 @@
+import { endUsage, evalUsage } from "model-usage";
 import { readCommand } from "../src/lib/agent/command";
 import { resolveCall } from "../src/lib/agent/model";
 import cases from "./commands.json";
 
 /** Asks the real model what messages in the chat mean, each twice. Uses the limit of the Claude login or the API key. */
 const spec = process.env.MODEL?.trim() || "claude-code:haiku";
-const call = resolveCall(spec, process.env);
+evalUsage();
+const call = resolveCall(spec, process.env, "command");
 const facts = {
   budget: 9000,
   builds: ["Najwięcej mocy w budżecie", "Cichy i z zapasem"],
@@ -35,3 +37,4 @@ await Promise.all(Array.from({ length: 4 }, async () => {
   }
 }));
 console.log(`${spec}: ${right}/${total}`);
+await endUsage();

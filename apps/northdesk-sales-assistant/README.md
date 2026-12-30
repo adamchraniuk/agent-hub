@@ -56,6 +56,8 @@ The subscription option is for your own local use and counts towards your plan's
 
 Without a model, everything except the chat and the judges works.
 
+Each question to the model is saved with its tokens and cost, never its words, through [model-usage](../../packages/model-usage). The answer does not wait for that.
+
 ## Who may do what
 
 The [login of the whole system](../auth) knows who asks. Without it the API answers 503.

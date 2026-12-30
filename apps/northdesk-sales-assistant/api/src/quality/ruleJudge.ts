@@ -1,4 +1,5 @@
 import { generateText, Output, type LanguageModel } from "ai";
+import { asUsage } from "model-usage";
 import { z } from "zod";
 import type { RuleOutcome } from "../../../shared/types.ts";
 import { createJevJudge, type Judge, type JudgeFailure } from "../judge/index.ts";
@@ -102,13 +103,13 @@ export function createModelRuleJudge(options: ModelRuleJudgeOptions): RuleJudge 
     model: options.modelId,
     async judge(question) {
       try {
-        const result = await places.run(() => generateText({
+        const result = await asUsage({ purpose: "judge" }, () => places.run(() => generateText({
           model: options.model,
           system: RULE_JUDGE_SYSTEM,
           prompt: modelPrompt(question),
           output: Output.object({ schema: answerSchema }),
           abortSignal: AbortSignal.timeout(timeoutMs),
-        }));
+        })));
         const answer = result.output;
         const turns = evidenceTurns(answer.supporting_turns, question.state.turns.length);
         return {

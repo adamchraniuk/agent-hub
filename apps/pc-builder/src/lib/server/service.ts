@@ -6,7 +6,7 @@ import { fakeCall } from "@/testing/fakeModel";
 import { type BuildInput, type Proposal, proposeBuild, type Shortage, shortage, VARIANTS } from "../agent/build";
 import { type ChatFacts, type Command, MEANING, readCommand } from "../agent/command";
 import { skilled } from "agent-models/skills";
-import { DEFAULT_MODEL, type ModelCall, ModelUnavailable, resolveCall } from "../agent/model";
+import { DEFAULT_MODEL, type ModelCall, ModelUnavailable, type Purpose, resolveCall } from "../agent/model";
 import { type ReadNeeds, readNeeds } from "../agent/needs";
 import { type Note, recorder, type Step } from "../flow/trace";
 import { buildKey } from "../buildNames";
@@ -22,7 +22,7 @@ export const loadCatalog = cachedFile(inCatalog("parts.json"), (text) => z.array
 const loadPrices = cachedFile(inCatalog("prices.json"), (text) => priceInfoSchema.parse(JSON.parse(text)));
 
 const spec = () => process.env.MODEL?.trim() || DEFAULT_MODEL;
-const model = (): ModelCall => gated(spec() === "fake:demo" ? fakeCall : resolveCall(spec(), process.env));
+const model = (purpose?: Purpose): ModelCall => gated(spec() === "fake:demo" ? fakeCall : resolveCall(spec(), process.env, purpose));
 
 export interface AppState {
   account: { id: string; name: string; url: string };
@@ -50,7 +50,7 @@ export const understand = async (text: string, signal?: AbortSignal, live?: Note
   const { trace, note } = recorder(live);
   note({ title: say("Opis trafia na serwer", "The description goes to the server"), detail: say("Strażnik wpuszcza tylko żądania z tego komputera.", "The guard lets in only requests from this computer."), path: ["user", "screen", "guard", "api-needs"], ms: null });
   const started = performance.now();
-  const read = await readNeeds(model(), await loadCatalog(), text, signal, budget);
+  const read = await readNeeds(model("needs"), await loadCatalog(), text, signal, budget);
   note({ title: say("Model odczytuje potrzeby", "The model reads the needs"), detail: say(`Zwraca pola formularza. Rozpoznane części, które już masz: ${Object.keys(read.owned).length}.`, `It returns the fields of the form. Parts found that you already have: ${Object.keys(read.owned).length}.`), path: ["api-needs", "readNeeds", "queue", "model", "queue", "readNeeds"], ms: Math.round(performance.now() - started) });
   note({ title: say("Pola wracają na ekran", "The fields come back to the screen"), detail: say("Możesz je poprawić, zanim ruszy dobór.", "You can correct them before the parts are chosen."), path: ["readNeeds", "api-needs", "guard", "screen", "tab"], ms: null });
   return { ...read, trace };
@@ -58,7 +58,7 @@ export const understand = async (text: string, signal?: AbortSignal, live?: Note
 
 export const command = async (state: ChatFacts, text: string, signal?: AbortSignal, live?: Note): Promise<Command> => {
   const started = performance.now();
-  const read = await readCommand(skilled(model()), state, text, signal);
+  const read = await readCommand(skilled(model("command")), state, text, signal);
   live?.({ title: say("Model rozumie polecenie", "The model understands the request"), detail: inSpoken(MEANING[read.action]), path: ["hub", "guard", "api-agent", "readCommand", "queue", "model", "queue", "readCommand", "api-agent"], ms: Math.round(performance.now() - started) });
   return read;
 };
@@ -85,7 +85,7 @@ const shown = (route: string): Step => ({ title: say("Zestawy wracają na ekran"
 
 /** `language` is that of the person's own words, for the reasons and the summary. */
 export const propose = async (needs: Needs, fixed: Fixed, mine: MyPrices, signal?: AbortSignal, live?: Note, language?: Language): Promise<Proposals> => {
-  const call = skilled(model());
+  const call = skilled(model("build"));
   const input = await inputFor(needs, fixed, mine);
   const { trace, note } = recorder(live);
   const short = begin("api-builds", input, mine, note);
@@ -98,7 +98,7 @@ export const propose = async (needs: Needs, fixed: Fixed, mine: MyPrices, signal
 };
 
 export const revise = async (needs: Needs, fixed: Fixed, mine: MyPrices, current: Build, name: string, request: string, signal?: AbortSignal, live?: Note, language?: Language): Promise<Proposals> => {
-  const call = skilled(model());
+  const call = skilled(model("revise"));
   const input = await inputFor(needs, fixed, mine);
   const { trace, note } = recorder(live);
   const short = begin("api-revise", input, mine, note);

@@ -1,4 +1,5 @@
 import { generateText, Output, type LanguageModel } from "ai";
+import { asUsage } from "model-usage";
 import { spoken } from "language";
 import { z } from "zod";
 import { applyChanges } from "../../../shared/changes.ts";
@@ -35,13 +36,13 @@ export type CorrectOptions = {
 
 export async function correct({ model, rules, request, notesIn = spoken(), timeoutMs, signal }: CorrectOptions): Promise<CorrectResult> {
   const timeout = AbortSignal.timeout(timeoutMs ?? MODEL_TIMEOUT_MS);
-  const { output } = await generateText({
+  const { output } = await asUsage({ purpose: "correct" }, () => generateText({
     model,
     system: rules.correctSystem,
     prompt: correctPrompt(request, notesIn),
     output: Output.object({ schema: outputSchema }),
     abortSignal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-  });
+  }));
   if (output.language === "other") return { status: "unsupported_language", rulesVersion: rules.version };
 
   const source = request.segments ?? [request.text];

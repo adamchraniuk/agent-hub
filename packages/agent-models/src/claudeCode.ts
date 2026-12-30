@@ -35,6 +35,22 @@ const runClaude: RunClaude = (args, input, signal) =>
     child.stdin.end(input);
   });
 
+/** What Claude Code tells about the model and the cost of a call. */
+export const claudeCodeMeter = {
+  total_cost_usd: z.number().nonnegative().optional().catch(undefined),
+  modelUsage: z.record(z.string(), z.object({ canonicalModel: z.string().optional(), outputTokens: z.number() })).optional().catch(undefined),
+};
+
+/** The parts of an answer of a model that `claudeCodeCost` and the monitoring read. */
+export function claudeCodeMeasured({ total_cost_usd: costUsd, modelUsage = {} }: z.infer<z.ZodObject<typeof claudeCodeMeter>>): Pick<Generated, "response" | "providerMetadata"> {
+  // Claude Code may ask a small model for help, so the one that wrote the answer is the one that wrote the most.
+  const [main] = Object.entries(modelUsage).toSorted(([, a], [, b]) => b.outputTokens - a.outputTokens);
+  return {
+    ...(main && { response: { modelId: main[1].canonicalModel ?? main[0] } }),
+    ...(costUsd !== undefined && { providerMetadata: { "claude-code": { costUsd } } }),
+  };
+}
+
 const replySchema = z.object({
   is_error: z.boolean(),
   subtype: z.string(),
@@ -47,8 +63,7 @@ const replySchema = z.object({
     cache_creation_input_tokens: z.number().default(0),
     cache_read_input_tokens: z.number().default(0),
   }),
-  total_cost_usd: z.number().nonnegative().optional().catch(undefined),
-  modelUsage: z.record(z.string(), z.object({ canonicalModel: z.string().optional(), outputTokens: z.number() })).optional().catch(undefined),
+  ...claudeCodeMeter,
 });
 
 /** What the call would cost with an API key, as Claude Code itself counts it. */
@@ -121,9 +136,7 @@ export function claudeCodeModel(modelId: string, { run = runClaude, timeoutMs = 
       throw failure(limit ? "limit" : "failed", new Error(reply.result), reply.api_error_status ?? (limit ? 429 : undefined));
     }
 
-    const { usage, total_cost_usd: costUsd, modelUsage = {} } = reply;
-    // Claude Code may ask a small model for help, so the one that wrote the answer is the one that wrote the most.
-    const [main] = Object.entries(modelUsage).toSorted(([, a], [, b]) => b.outputTokens - a.outputTokens);
+    const { usage } = reply;
     return {
       content: [{ type: "text", text: schema ? JSON.stringify(reply.structured_output) ?? "" : (reply.result ?? "") }],
       finishReason: { unified: "stop", raw: reply.subtype },
@@ -137,8 +150,7 @@ export function claudeCodeModel(modelId: string, { run = runClaude, timeoutMs = 
         outputTokens: { total: usage.output_tokens, text: undefined, reasoning: undefined },
       },
       warnings: [],
-      ...(main && { response: { modelId: main[1].canonicalModel ?? main[0] } }),
-      ...(costUsd !== undefined && { providerMetadata: { "claude-code": { costUsd } } }),
+      ...claudeCodeMeasured(reply),
     };
   };
 

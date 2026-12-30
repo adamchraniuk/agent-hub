@@ -1,5 +1,6 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { endUsage } from "model-usage";
 import { applyChanges } from "../shared/changes.ts";
 import type { CorrectResult } from "../shared/types.ts";
 import { correct } from "../server/src/harness/correct.ts";
@@ -84,3 +85,4 @@ const report = [
 const path = join(import.meta.dir, "results-correct.md");
 writeFileSync(path, report);
 console.log(`${passed(outcomes)} passed, written to ${path}`);
+await endUsage();

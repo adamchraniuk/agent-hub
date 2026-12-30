@@ -1,6 +1,7 @@
 import { DEFAULT_MODEL, ModelUnavailable, resolveModel as resolve } from "agent-models";
 import type { LanguageModel } from "ai";
 import type { Both, Language } from "language";
+import { tracked } from "model-usage";
 
 export type ResolvedModel =
   | { ok: true; model: LanguageModel; spec: string }
@@ -17,6 +18,6 @@ export function resolveModel(setting: string | undefined, variable: string, env:
     }
   };
   const model = attempt("en");
-  if (!(model instanceof ModelUnavailable)) return { ok: true, model, spec };
+  if (!(model instanceof ModelUnavailable)) return { ok: true, model: tracked(model, { app: "writing", model: spec }), spec };
   return { ok: false, reason: { pl: (attempt("pl") as ModelUnavailable).message, en: model.message } };
 }
