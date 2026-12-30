@@ -2,11 +2,13 @@
 
 import { localeOf, spoken } from "language";
 import { useSay } from "language/react";
+import type { UsageReport as Report } from "model-usage";
 import { useState } from "react";
 import { seconds, useApi, when } from "@/components/api";
 import { runWords, TONE } from "@/components/runWords";
+import { UsageReport } from "@/components/UsageReport";
 import { useRefresh } from "@/components/useRefresh";
-import { agentNames, type AgentStatus, type HubHistory, type HubLoad, type ModelUsage } from "@/lib/contract";
+import { agentNames, type AgentStatus, type HubHistory, type HubLoad } from "@/lib/contract";
 
 const LOAD_MS = 5000;
 /** Each question about the agents goes to every one of them. */
@@ -17,24 +19,16 @@ const time = (ms: number | null) => (ms === null ? "–" : seconds(ms));
 const number = (value: number) => value.toLocaleString(localeOf(spoken()));
 const share = (part: number, all: number) => (all ? (part / all).toLocaleString(localeOf(spoken()), { style: "percent", maximumFractionDigits: 1 }) : "–");
 
-function sumBy<T extends ModelUsage>(rows: T[], key: (row: T) => string): [string, number, number][] {
-  const sums = new Map<string, [number, number]>();
-  for (const row of rows) {
-    const [input, output] = sums.get(key(row)) ?? [0, 0];
-    sums.set(key(row), [input + row.input, output + row.output]);
-  }
-  return [...sums].map(([name, [input, output]]) => [name, input, output]);
-}
-
 export default function MonitoringPage() {
   const say = useSay();
   const names = agentNames(say);
   const { BY, STATUS } = runWords(say);
   const [days, setDays] = useState(7);
+  const [evals, setEvals] = useState(false);
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const load = useApi<HubLoad>("/api/monitoring");
   const team = useApi<{ agents: (AgentStatus & { id: string; name: string })[] }>("/api/agents");
-  const history = useApi<HubHistory>(`/api/monitoring/history?days=${days}&zone=${encodeURIComponent(zone)}`);
+  const history = useApi<HubHistory & { usage: Report; me: string }>(`/api/monitoring/history?days=${days}&zone=${encodeURIComponent(zone)}${evals ? "&evals=1" : ""}`);
   useRefresh(load.reload, LOAD_MS);
   useRefresh(team.reload, AGENTS_MS);
   useRefresh(history.reload, HISTORY_MS);
@@ -48,12 +42,6 @@ export default function MonitoringPage() {
     ...(now?.redis && !now.worker ? [say("Program wykonujący zadania nie działa. Zadania czekają.", "The program that does the tasks is not running. The tasks wait.")] : []),
     ...(team.data?.agents.flatMap((a) => (a.up ? (a.modelReady ? [] : [`${a.name}: ${say("bez modelu", "no model")}.`]) : [`${a.name}: ${say("nie działa", "not running")}.`])) ?? []),
   ];
-  const tokens = (title: string, rows: [string, number, number][]) => (
-    <div className="scroll"><table>
-      <thead><tr><th>{title}</th><th className="number">{say("Wejście", "Input")}</th><th className="number">{say("Wyjście", "Output")}</th></tr></thead>
-      <tbody>{rows.map(([name, input, output]) => <tr key={name}><td>{name}</td><td className="number">{number(input)}</td><td className="number">{number(output)}</td></tr>)}</tbody>
-    </table></div>
-  );
 
   return (
     <main className="stack">
@@ -99,16 +87,8 @@ export default function MonitoringPage() {
             <tbody>{past.days.map((d) => <tr key={d.day}><td>{d.day}</td><td className="number">{number(d.tasks)}</td><td className="number">{number(d.failed)}</td></tr>)}</tbody>
           </table></div>
         </section>
-        <section className="panel" aria-label={say("Tokeny", "Tokens")}>
-          <h2>{say("Tokeny", "Tokens")}</h2>
-          <p className="note">{say("Liczby są niepełne. Na razie zużycie zgłaszają tylko hub, agent działek i agent faktur, a usunięcie rozmowy usuwa też jej liczby. Wejście zawiera tokeny z pamięci podręcznej modelu, więc nie nadaje się do liczenia kosztu.", "The numbers are not complete. For now only the hub, the plot agent and the invoices agent report what they use, and deleting a conversation deletes its numbers too. The input includes tokens from the model's cache, so it cannot be used to count the cost.")}</p>
-          {past.usage.length === 0 ? <p className="quiet">{say("Nikt nie zgłosił zużycia w tym okresie.", "Nobody reported any use in this period.")}</p> : <>
-            {tokens("Model", sumBy(past.usage, (u) => u.model))}
-            {tokens(say("Agent, z wyborem agenta przez hub", "Agent, with the hub's choice of the agent"), sumBy(past.usage, (u) => names[u.agentId]))}
-            {tokens(say("Dzień", "Day"), sumBy(past.usage, (u) => u.day))}
-          </>}
-        </section>
       </>}
+      {past && <UsageReport report={past.usage} me={past.me} evals={evals} onEvals={setEvals} />}
     </main>
   );
 }

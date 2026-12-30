@@ -2,9 +2,11 @@
 
 import { localeOf } from "language";
 import { useLanguage, useSay } from "language/react";
+import type { UsageSum } from "model-usage";
 import Link from "next/link";
 import { use } from "react";
 import { seconds, useApi } from "@/components/api";
+import { dollars } from "@/components/UsageReport";
 import { runWords, TONE } from "@/components/runWords";
 import { agentNames, type RunRecord } from "@/lib/contract";
 
@@ -14,8 +16,13 @@ export default function RunPage({ params }: { params: Promise<{ id: string }> })
   const names = agentNames(say);
   const { BY, DECISION, MARK, STATUS } = runWords(say);
   const { id } = use(params);
-  const { data: run, error } = useApi<RunRecord & { mine: boolean }>(`/api/runs/${encodeURIComponent(id)}`);
+  const { data: run, error } = useApi<RunRecord & { mine: boolean; usage: (UsageSum & { app: string })[] }>(`/api/runs/${encodeURIComponent(id)}`);
   const longest = Math.max(1, ...(run?.steps.map((s) => s.ms ?? 0) ?? []));
+  const spent = (u: UsageSum) => {
+    const [input, cached, output] = [u.input + u.cacheRead + u.cacheWrite, u.cacheRead, u.output].map((n) => n.toLocaleString(locale));
+    const cost = u.subscriptionUsd ? say(`${dollars(u.subscriptionUsd)} wartości z abonamentu`, `worth ${dollars(u.subscriptionUsd)} on the subscription`) : u.unpriced ? say("cena nieznana", "price not known") : dollars(u.apiUsd);
+    return say(`${input} tokenów wejścia (${cached} z pamięci podręcznej), ${output} wyjścia, ${cost}`, `${input} input tokens (${cached} from the cache), ${output} output, ${cost}`);
+  };
   const graph = run && `/graphs?agent=${run.agentId}&source=${encodeURIComponent(`run:${run.id}`)}`;
   return (
     <main className="stack">
@@ -29,7 +36,7 @@ export default function RunPage({ params }: { params: Promise<{ id: string }> })
             <dl className="facts">
               <dt>{say("Rozpoczęty", "Started")}</dt><dd>{new Date(run.startedAt).toLocaleString(locale)}</dd><dt>{say("Czas całej tury", "Time of the whole turn")}</dt><dd>{seconds(run.ms)}</dd>
               {run.request && <><dt>{say("Zlecenie", "Task")}</dt><dd>{run.request}</dd></>}{run.route && <><dt>{say("Decyzja", "Decision")}</dt><dd>{DECISION[run.route.decision]} ({BY[run.route.by]}, {seconds(run.route.ms)})</dd><dt>{say("Powód", "Reason")}</dt><dd>{run.route.reason}</dd></>}
-              {!!run.skills?.length && <><dt>{say("Skille", "Skills")}</dt><dd>{run.skills.map((s, i) => <span key={s.id}>{i > 0 && ", "}<Link href={`/skills/${s.id}`}>{s.name}</Link> v{s.version}</span>)}</dd></>}{!!run.usage?.length && <><dt>{say("Użycie modelu", "Model usage")}</dt><dd>{run.usage.map((u) => <div key={u.model}>{u.model}: {say(`${u.input.toLocaleString(locale)} tokenów wejścia, ${u.output.toLocaleString(locale)} wyjścia`, `${u.input.toLocaleString(locale)} input tokens, ${u.output.toLocaleString(locale)} output`)}</div>)}</dd></>}{run.result && <><dt>{say("Wynik", "Result")}</dt><dd>{run.result}</dd></>}{run.ref && <><dt>{say("Numer u agenta", "Number at the agent")}</dt><dd>{run.ref}</dd></>}
+              {!!run.skills?.length && <><dt>{say("Skille", "Skills")}</dt><dd>{run.skills.map((s, i) => <span key={s.id}>{i > 0 && ", "}<Link href={`/skills/${s.id}`}>{s.name}</Link> v{s.version}</span>)}</dd></>}{run.usage.length > 0 && <><dt>{say("Użycie modelu", "Model usage")}</dt><dd>{run.usage.map((u) => <div key={`${u.app} ${u.key}`}>{u.key}: {spent(u)}</div>)}</dd></>}{run.result && <><dt>{say("Wynik", "Result")}</dt><dd>{run.result}</dd></>}{run.ref && <><dt>{say("Numer u agenta", "Number at the agent")}</dt><dd>{run.ref}</dd></>}
             </dl>
             {run.review?.reason && <p className="note">{say("Źle:", "Wrong:")} {run.review.reason}</p>}
             {run.error && <p className="problem">{run.error}</p>}

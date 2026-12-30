@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { type ModelCall, ProviderFailure } from "agent-models";
+import { asUsage } from "model-usage";
 import { z } from "zod";
 import type { Line, OutOfScope, Party, Unsure, VatRate } from "../../../shared/types.ts";
 import { Held, type Original, type ReadInvoice, refuse } from "../imports/source.ts";
@@ -129,7 +130,7 @@ export async function askAbout({ content, type }: Pick<Original, "content" | "ty
   const mark = randomUUID();
   const shown = pages.map((page, at) => ("text" in page ? `Page ${at + 1}:\n<document ${mark}>\n${page.text}\n</document ${mark}>` : `Page ${at + 1} is in a picture.`)).join("\n\n");
   const images = pages.flatMap((page) => ("image" in page ? [{ data: Buffer.from(page.image, "base64"), mediaType: "image/jpeg" }] : []));
-  const { value } = await model({ system: SYSTEM, prompt: `Copy the values of the invoice from this document.\n\n${shown}`, images, schema: form, signal });
+  const { value } = await asUsage({ purpose: "document" }, () => model({ system: SYSTEM, prompt: `Copy the values of the invoice from this document.\n\n${shown}`, images, schema: form, signal }));
   return { said: value, pages: pages.length };
 }
 

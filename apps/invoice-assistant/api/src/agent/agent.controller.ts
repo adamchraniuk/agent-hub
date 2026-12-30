@@ -1,8 +1,9 @@
-import { Body, Controller, Get, Post, Query, Res } from "@nestjs/common";
+import { Body, Controller, Get, Post, Query, Req, Res } from "@nestjs/common";
 import { pipeUIMessageStreamToResponse } from "ai";
 import type { Identity } from "auth-client";
 import { Access, Who } from "auth-client/nest";
-import type { Response } from "express";
+import type { Request, Response } from "express";
+import { asUsage, fromRequest } from "model-usage";
 import { AgentService } from "./agent.service.ts";
 import { type ChatRequest, chatRequest, type ResultQuery, resultQuery } from "./schema.ts";
 
@@ -23,9 +24,10 @@ export class AgentController {
   }
 
   @Post("chat")
-  chat(@Who() { id }: Identity, @Body({ schema: chatRequest }) body: ChatRequest, @Res() response: Response) {
+  chat(@Who() who: Identity, @Body({ schema: chatRequest }) body: ChatRequest, @Req() request: Request, @Res() response: Response) {
     const gone = new AbortController();
     response.on("close", () => gone.abort());
-    pipeUIMessageStreamToResponse({ response, stream: this.agent.turn(id, body, gone.signal) });
+    const work = fromRequest(who, { get: (name) => request.header(name) ?? null });
+    pipeUIMessageStreamToResponse({ response, stream: asUsage(work, () => this.agent.turn(who.id, body, gone.signal)) });
   }
 }

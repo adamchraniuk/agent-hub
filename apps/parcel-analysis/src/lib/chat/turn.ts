@@ -14,7 +14,6 @@ import { PARCEL_IN_TEXT } from "../parcelId";
 import type { Project, ProjectPatch } from "../project";
 import { asTask } from "../server/gate";
 import { shownError } from "../server/respond";
-import { type ModelUsage, withUsage } from "../server/usage";
 import { command, generateLayouts, LayoutRefused, loadCard, locate, loadProject, patchProject, readZoning, reviseLayout, suggest } from "../server/service";
 import { withSpecies } from "../server/store";
 import { loadSkills } from "../skills";
@@ -49,7 +48,7 @@ export interface MapData {
   at: Point | null;
   zoom: number;
 }
-export type ChatMessage = UIMessage<never, { status: { text: string }; usage: ModelUsage; step: Step; parcel: ParcelCardData; map: MapData; artifact: { kind: "parcel"; key: string; name: string }; choices: { label: string; send: string }[] }>;
+export type ChatMessage = UIMessage<never, { status: { text: string }; step: Step; parcel: ParcelCardData; map: MapData; artifact: { kind: "parcel"; key: string; name: string }; choices: { label: string; send: string }[] }>;
 type Chunk = InferUIMessageChunk<ChatMessage>;
 
 /** The reason was saved in the language of the screen at that time, so another language gets only the fact. */
@@ -78,7 +77,7 @@ export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<
   let noteChange = async () => {};
   return createUIMessageStream<ChatMessage>({
     onError: shownError,
-    execute: ({ writer }) => withUsage(() => withHubSkills(fromHub, () => asTask(async () => {
+    execute: ({ writer }) => withHubSkills(fromHub, () => asTask(async () => {
       const status = (words: string) => {
         doing = words;
         writer.write({ type: "data-status", data: { text: words }, transient: true });
@@ -256,6 +255,6 @@ export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<
       const { layout } = project.variants[index]!;
       const design = await withSpecies(async () => designText(layout));
       reply(() => `${isDeepStrictEqual(layout.elements, old.elements) ? say(`Rysunek wariantu „${shownName(layout.name)}” zostaje bez zmian.`, `The drawing of the variant “${shownName(layout.name)}” stays as it was.`) : say(`Zmieniłem wariant „${shownName(layout.name)}”.`, `I have changed the variant “${shownName(layout.name)}”.`)} ${design}`);
-    }, (waits) => writer.write({ type: "data-status", data: { text: waits ? say("Czekam na wolny model.", "Waiting for a free model.") : doing }, transient: true })).finally(() => noteChange().catch((error: unknown) => console.error("The change of the plot was not noted:", error)))), (data) => writer.write({ type: "data-usage", data, transient: true })),
+    }, (waits) => writer.write({ type: "data-status", data: { text: waits ? say("Czekam na wolny model.", "Waiting for a free model.") : doing }, transient: true })).finally(() => noteChange().catch((error: unknown) => console.error("The change of the plot was not noted:", error)))),
   });
 }

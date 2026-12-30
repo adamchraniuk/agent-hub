@@ -36,7 +36,7 @@ async function drafted(who: Person, asked: object = OCTOBER, writes: typeof draf
 
 test("a message about the open Findings of a Company is written by the model, and is a card and an artifact that the hub gets by its key", async () => {
   const ola = person("ola");
-  const { message, artifact, types, text, steps, usage } = await drafted(ola, OCTOBER, () => ({ subject: "Dwie sprawy z października 2026", body: GOOD }));
+  const { message, artifact, types, text, steps } = await drafted(ola, OCTOBER, () => ({ subject: "Dwie sprawy z października 2026", body: GOOD }));
   const { companies } = await ola.office();
   const { invoices } = await ola.list();
   const idOf = (number: string) => invoices.find((one) => one.number === number)!.id;
@@ -53,7 +53,6 @@ test("a message about the open Findings of a Company is written by the model, an
   expect(text).toContain("Szkic wiadomości do firmy Kwarcowa Piekarnia");
   expect(text).toContain("symulowana");
   expect(steps.some(({ tone }) => tone)).toBe(false);
-  expect(usage).toEqual([{ model: "test:model", input: 400, output: 40 }]);
   expect(await ola.viaHub(`agent/artifact?${new URLSearchParams({ kind: "companyMessage", key: artifact!.key })}`)).toEqual([200, { name: artifact!.name, content: message }]);
 });
 

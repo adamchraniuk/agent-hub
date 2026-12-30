@@ -1,10 +1,12 @@
 import { parseArgs } from "node:util";
+import { endUsage, evalUsage } from "model-usage";
 import { openModel } from "../core/model.ts";
 import { askAbout, invoiceFrom } from "../documents/read.ts";
 import type { ReadInvoice } from "../imports/source.ts";
 import { type EvalFile, FILES, type Kind, KINDS, some } from "./files.ts";
 
 const { values } = parseArgs({ args: process.argv.slice(2), options: { files: { type: "string", default: String(FILES.length) }, model: { type: "string", default: process.env.MODEL ?? "" } } });
+evalUsage();
 const model = openModel(values.model);
 const chosen = some(Number(values.files));
 if (!model || !chosen.length) {
@@ -72,3 +74,4 @@ console.log([
   row(["Field", ...kinds, "all"]), row(["---", ...kinds.map(() => "---"), "---"]),
   ...Object.keys(results[0]?.marks ?? {}).map((name) => row([name, ...kinds.map((kind) => cell(results.filter((one) => one.kind === kind), name)), cell(results, name)])),
 ].join("\n"));
+await endUsage();

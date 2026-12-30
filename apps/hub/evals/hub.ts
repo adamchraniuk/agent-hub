@@ -1,3 +1,4 @@
+import { endUsage, evalUsage } from "model-usage";
 import { savedCases, type AgentCase } from "../src/lib/cases";
 import { config } from "../src/lib/config";
 import { AGENT_IDS, type AgentId, type HubMessage, type RunRecord } from "../src/lib/contract";
@@ -6,7 +7,8 @@ import { resolveCall } from "../src/lib/model/resolve";
 
 /** Asks the hub's model each question once and checks its answer with code. Uses the limit of the Claude login or the API key. */
 const PARALLEL = 4;
-const call = resolveCall(config.hub(), process.env);
+evalUsage();
+const call = resolveCall(config.hub(), process.env, "answer");
 if (!call) throw new Error("HUB_MODEL needs a model for this check.");
 
 const run = (agentId: AgentId, request: string, rest: Partial<RunRecord> = {}): RunRecord => ({ id: request, conversationId: "c", agentId, route: null, status: "running", startedAt: new Date().toISOString(), ms: 0, steps: [], request, ...rest });
@@ -60,3 +62,4 @@ await Promise.all(Array.from({ length: PARALLEL }, async () => {
   }
 }));
 console.log(`\n${config.hub()}: ${good}/${cases.length} right`);
+await endUsage();

@@ -1,8 +1,9 @@
 import { LANGUAGES, say } from "language";
 import { generateId, parseJsonEventStream, type UIMessageChunk, uiMessageChunkSchema } from "ai";
+import { RUN_HEADER } from "model-usage";
 import { z } from "zod";
 import type { AgentGraph } from "agent-graph";
-import type { Acting, AgentAdapter, AgentId, HubWriter, ModelUsage, RunStep, TurnContext } from "../contract";
+import type { Acting, AgentAdapter, AgentId, HubWriter, RunStep, TurnContext } from "../contract";
 import { agentNames, ARTIFACT_KINDS } from "../contract";
 import { AgentProblem, askAgent, problemFrom, reach } from "../http";
 import { lastCard } from "../stream/thread";
@@ -12,8 +13,6 @@ const STATUS_MS = 3000;
 const RESULT_MS = 15_000;
 const text = z.string();
 const step = z.object({ title: text, detail: text.optional(), path: z.array(text), ms: z.number().nullish(), tone: z.enum(["ok", "error", "denied"]).optional() });
-
-const usage = z.object({ model: text.min(1).max(100), input: z.number().int().nonnegative(), output: z.number().int().nonnegative() }) satisfies z.ZodType<ModelUsage>;
 
 const both = <T extends z.ZodType>(value: T) => z.object({ pl: value, en: value });
 const direction = z.enum(["sales", "cost"]);
@@ -69,7 +68,7 @@ export type AgentAbout = z.infer<typeof about>;
 export const aboutAgent = (agent: AgentAdapter, who: Acting, signal?: AbortSignal): Promise<AgentAbout> => askAgent(`${agent.url()}/api/agent`, agentNames(say)[agent.id], about, { signal, headers: who.headers });
 
 /** Passes on the agent's answer as it comes. Returns the errors that the agent reported in it. */
-async function passOn(body: ReadableStream<Uint8Array>, name: string, writer: HubWriter, note: (step: RunStep) => void, used: (usage: ModelUsage) => void): Promise<string[]> {
+async function passOn(body: ReadableStream<Uint8Array>, name: string, writer: HubWriter, note: (step: RunStep) => void): Promise<string[]> {
   const failed: string[] = [];
   let status = "";
   const shown = new Set<string>();
@@ -89,9 +88,7 @@ async function passOn(body: ReadableStream<Uint8Array>, name: string, writer: Hu
       note(done.data);
       if (status) writeStatus(writer, say(`${status} Ostatni krok: ${done.data.title}.`, `${status} Last step: ${done.data.title}.`));
     } else if (chunk.type === "data-usage") {
-      const spent = usage.safeParse(chunk.data);
-      if (!spent.success) throw unknown();
-      used(spent.data);
+      // Agents from before the shared table of model calls still send it.
     } else if (chunk.type === "data-artifact") {
       const made = artifact.safeParse(chunk.data);
       if (!made.success || !shown.has(made.data.kind)) throw unknown();
@@ -128,15 +125,15 @@ export function localAgent({ selected, ...own }: Local): AgentAdapter {
         throw signal.aborted ? new AgentProblem(say(`Agent „${name}” nie odpowiada. Spróbuj ponownie.`, `The agent “${name}” does not answer. Try again.`), { cause }) : cause;
       });
     },
-    async run({ thread, text, context, skills, who, writer, step, used, signal }) {
+    async run({ runId, thread, text, context, skills, who, writer, step, signal }) {
       const name = agentNames(say)[own.id];
       const last = lastCard(thread, own.id);
       const response = await reach(`${own.url()}/api/agent/chat`, name, {
-        method: "POST", headers: { ...who.headers, "Content-Type": "application/json" }, body: JSON.stringify({ text, last: last?.data ?? null, selected: selected?.(context), artifact: last?.artifact?.key, ...(skills.length && { skills }) }), signal,
+        method: "POST", headers: { ...who.headers, [RUN_HEADER]: runId, "Content-Type": "application/json" }, body: JSON.stringify({ text, last: last?.data ?? null, selected: selected?.(context), artifact: last?.artifact?.key, ...(skills.length && { skills }) }), signal,
       });
       if (response.status === 404) throw new AgentProblem(say(`Agent „${name}” działa w starej wersji, bez czatu dla huba. Zaktualizuj go i uruchom ponownie.`, `The agent “${name}” runs in an old version, without a chat for the hub. Update it and start it again.`));
       if (!response.ok || !response.body) throw await problemFrom(response, name);
-      const failed = await passOn(response.body, name, writer, step, used).catch((error) => {
+      const failed = await passOn(response.body, name, writer, step).catch((error) => {
         if (signal.aborted || error instanceof AgentProblem) throw error;
         throw new AgentProblem(say(`Agent „${name}” przerwał odpowiedź w połowie. Spróbuj ponownie.`, `The agent “${name}” broke off in the middle of the answer. Try again.`), { cause: error });
       });

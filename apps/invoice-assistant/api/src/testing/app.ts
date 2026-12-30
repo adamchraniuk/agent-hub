@@ -25,7 +25,6 @@ interface Answer {
   artifact: Omit<Made, "content"> | undefined;
   steps: { title: string; detail?: string; path: string[]; tone?: string }[];
   statuses: { text: string }[];
-  usage: { model: string; input: number; output: number }[];
   errors: string[];
 }
 
@@ -85,14 +84,14 @@ export async function openInvoices({ today = "2026-11-20", database, sources, ti
     }
     const fromHub = async () => ({ authorization: `Bearer ${await login.sign({ id, role, name: id, guests, viaHub: true })}` });
     /** The message as the hub sends it, which works for this person, or as the screen does. */
-    async function chat(text: string, { last = null, viaHub = true, language = "pl", ...rest }: { last?: InvoicesCard | MonthReport | CompanyMessage | null; viaHub?: boolean; language?: string; skills?: object[] } = {}): Promise<Answer> {
+    async function chat(text: string, { last = null, viaHub = true, language = "pl", run, ...rest }: { run?: string; last?: InvoicesCard | MonthReport | CompanyMessage | null; viaHub?: boolean; language?: string; skills?: object[] } = {}): Promise<Answer> {
       const headers = viaHub ? await fromHub() : session;
-      const response = await request("agent/chat", { ...headers, "content-type": "application/json", "accept-language": language }, "POST", JSON.stringify({ text, last, ...rest }));
+      const response = await request("agent/chat", { ...headers, "content-type": "application/json", "accept-language": language, ...(run && { "x-hub-run": run }) }, "POST", JSON.stringify({ text, last, ...rest }));
       const body = await response.text();
       const chunks = body.split("\n\n").filter((line) => line.startsWith("data: {")).map((line) => JSON.parse(line.slice(6)));
       const of = (type: string) => chunks.filter((chunk) => chunk.type === type);
       const data = (type: string) => of(`data-${type}`).map((chunk) => chunk.data);
-      return { status: response.status, types: chunks.map(({ type }) => type), text: of("text-delta").map(({ delta }) => delta).join(""), card: data("invoices").at(-1), report: data("monthReport").at(-1), message: data("companyMessage").at(-1), artifact: data("artifact").at(-1), steps: data("step"), statuses: data("status"), usage: data("usage"), errors: of("error").map(({ errorText }) => errorText) };
+      return { status: response.status, types: chunks.map(({ type }) => type), text: of("text-delta").map(({ delta }) => delta).join(""), card: data("invoices").at(-1), report: data("monthReport").at(-1), message: data("companyMessage").at(-1), artifact: data("artifact").at(-1), steps: data("step"), statuses: data("status"), errors: of("error").map(({ errorText }) => errorText) };
     }
     return {
       chat,

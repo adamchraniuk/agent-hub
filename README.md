@@ -27,7 +27,7 @@ flowchart LR
   Worker -- which agent? --> Router
   Worker --> Agents[Five agents]
   Agents -- steps, cards, text --> Worker
-  Agents -- plots, orders, invoices --> DB
+  Agents -- plots, orders, invoices, model costs --> DB
   Agents -- an accepted order becomes an invoice --> Agents
   Worker -- answers, artifacts --> DB
   Worker -- live progress --> You
@@ -77,7 +77,7 @@ apps/northdesk-sales-assistant  office supplies                          :3006, 
 apps/pc-builder                 PC builder                               :3030
 apps/writing-assistant          translation, Chrome extension            :3010
 apps/invoice-assistant          invoices of an accounting office         :3060, API :3070
-packages/                       database, login check, graphs, languages, models: shared by the apps
+packages/                       database, login check, graphs, languages, models, model costs: shared by the apps
 ```
 
 `bun run test`, `bun run typecheck` and `bun run test:e2e` check everything, and so does GitHub Actions in every pull request and after every push to `staging` and `main`. It also builds the Docker image and starts it.

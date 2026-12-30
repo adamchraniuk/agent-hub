@@ -31,10 +31,11 @@ Parts of the stream:
 | `data-map` | asks the hub to show the map of plots |
 | `data-artifact` | `{ kind, key?, name }`: a card of this answer is an Artifact, see below |
 | `data-choices` | buttons |
-| `data-usage` | `{ model, input, output }`: the tokens that one model used for this answer. One part for each model, at the end, also after an error. The hub saves it with the run |
 | text | the answer |
 
-A hub from before 30 December 2026 refuses `data-usage` and `data-artifact` and marks the answer as failed, so update the hub first or together with the agents.
+With each message the hub sends the header `x-hub-run`, the number of its task. An agent that asks a model saves each call with [model-usage](../../../packages/model-usage), together with that number. It believes the header only when the hub sends the request (`viaHub`), and `fromRequest` checks that. The part `data-usage`, which agents sent earlier, is accepted and left out.
+
+A hub from before 30 December 2026 refuses `data-artifact` and marks the answer as failed, so update the hub first or together with the agents.
 
 ## `GET /api/agent/artifact?kind=&key=`
 
@@ -85,7 +86,7 @@ The description of an agent for the router stays in the hub (`src/lib/agents/reg
 - A skill works only in its writer's conversations. An admin can share it with everyone, and from then on only admins change it, because it speaks to everyone's agents.
 - At most two tasks run at once, and never two for the same agent in one conversation. Choosing an agent and the hub's own answers have a queue of their own.
 - A task is broken off after 20 minutes (`TASK_MINUTES`), so an agent that never ends does not hold a place in the queue. The time in the queue does not count.
-- A run keeps the tokens that each model used, with those of the choice of the agent. After Stop, and when a task is broken off, the agent's part is usually missing, because the connection is already closed. Northdesk does not report its tokens yet.
+- Tokens and costs are in the table `usage.calls`, one row for each model call, written by the program that asks the model. So they are there also after Stop, for work outside the chat, and after the conversation is deleted. The provider does not tell the tokens of a call that was cut off. The PC builder, the texts and Northdesk do not save theirs yet.
 - Nothing repeats by itself, so an order cannot go out twice. After a crash a task is "interrupted", and after an error there is a button to try again.
 - Agents decide on their own and say what they assumed. They ask only before sending an order, before deleting changes made by hand, and when they cannot start without an answer.
 - Orders and plot projects stay with the agents, and their version is the true one.
