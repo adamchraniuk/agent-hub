@@ -5,6 +5,7 @@ import { type Database, json, openDatabase } from "database";
 import { say } from "language";
 import type { Project } from "../project";
 import { type SpeciesDesk, speciesDesk } from "./manageSpecies";
+import { PERENNIAL_LOOKS } from "./perennialLooks";
 import { knowing, type SpeciesStore, speciesStore } from "./species";
 import { FIRST_CARE } from "./starterCare";
 import { FIRST_LOOKS } from "./starterLooks";
@@ -39,6 +40,7 @@ export const MIGRATIONS = [
   FIRST_CARE,
   SHRUB_LOOKS,
   TREE_LOOKS,
+  PERENNIAL_LOOKS,
 ];
 export const openParcelDatabase = (url?: string) => openDatabase({ schema: "parcel", migrations: MIGRATIONS, url });
 
