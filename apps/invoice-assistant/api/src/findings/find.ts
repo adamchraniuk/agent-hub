@@ -61,7 +61,7 @@ const roundedBy = (unitPrice: number) => 0.5 / 10 ** (/\.(\d*?)0*$/.exec(unitPri
 /** What quantity and price give, when the stated net amount is another one. A lower one may have a discount that nobody told us about. */
 function netOfLine({ quantity, unitPrice, discount, net }: Checked["lines"][number]): number | null {
   const whole = quantity * unitPrice;
-  const counted = whole - Math.sign(whole) * Math.abs(discount ?? 0);
+  const counted = whole - Math.sign(whole) * (discount ?? 0);
   const spare = Math.abs(quantity) * roundedBy(unitPrice) + 1;
   if (Math.abs(net - counted) <= spare + 1e-6) return null;
   const isLower = net * counted >= 0 && Math.abs(net) < Math.abs(counted);
@@ -78,7 +78,7 @@ function sums(one: Checked): Finding[] {
     const which = { at: at + 1, name: line.name };
     const [net, vat] = [netOfLine(line), vatOf(line.net, line.rate)];
     return [
-      ...(net === null ? [] : [{ part: "net" as const, stated: line.net, counted: net, line: { ...which, ...(line.discount && { discount: Math.round(Math.abs(line.discount)) }) } }]),
+      ...(net === null ? [] : [{ part: "net" as const, stated: line.net, counted: net, line: { ...which, ...(line.discount && { discount: Math.round(line.discount) }) } }]),
       ...(Math.abs(line.vat - vat) > 1 ? [{ part: "vat" as const, stated: line.vat, counted: vat, line: which }] : []),
     ];
   });

@@ -97,6 +97,16 @@ test("quantity times price is compared with the net amount of each line, with ro
   expect(await parts("q-discount-back", "-40", "50.00", "-1800.00", "200.00")).toEqual([]);
 });
 
+test("a line says its discount only when the document states one, and the same Invoice again is still the same", async () => {
+  const xml = change(["<P_9A>2.50</P_9A>", "<P_9A>2.50</P_9A><P_10>1.00</P_10>"], ["<P_9A>60.00</P_9A>", "<P_9A>60.00</P_9A><P_10>0</P_10>"]);
+  const { lines } = await read("off", xml);
+  expect(lines.map(({ name, discount }) => [name, discount])).toEqual([["Torba papierowa z nadrukiem", undefined], ["Taśma papierowa", 100], ["Dostawa", undefined]]);
+  expect(lines.map((line) => "discount" in line)).toEqual([false, true, false]);
+  const who = one.person("off");
+  await who.add("again.xml", `${xml}\n`);
+  expect((await who.settled()).find(({ name }) => name === "again.xml")).toMatchObject({ state: "done", known: true });
+});
+
 test("the simulated KSeF and the samples bring no Finding about sums", async () => {
   const sums = async (who: Person) => (await findings(who)).filter(({ kind }) => kind === "sums");
   const who = one.person("all");

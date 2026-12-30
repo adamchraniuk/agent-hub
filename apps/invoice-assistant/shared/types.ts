@@ -99,6 +99,8 @@ export interface Line extends Sums {
   unit: string;
   /** In grosze as well, but it may have a part of one: 12.17 is 0,1217 zł. */
   unitPrice: number;
+  /** In grosze. Only when the document states one that the unit price does not have yet. */
+  discount?: number;
   vatRate: VatRate;
 }
 
@@ -131,7 +133,7 @@ export interface Correction extends Sums {
   /** Without "currency", which follows from the currency itself. */
   outOfScope: OutOfScope[];
   /** Left out when the Invoice is out of scope. */
-  lines: Omit<Line, "gross">[];
+  lines: Omit<Line, "gross" | "discount">[];
 }
 
 export const FINDING_KINDS = ["duplicate", "sums", "tax_id", "missing", "unpaid"] as const;

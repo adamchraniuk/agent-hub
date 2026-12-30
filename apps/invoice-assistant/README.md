@@ -78,7 +78,7 @@ flowchart LR
 | `POST /api/messages/:id/send` | `{ revision }`: the simulated sending, made once |
 | `GET /api/office` | the Companies, and the months that have Invoices; the first visit makes the Office |
 | `GET /api/invoices?company=&month=&state=&source=` | the list from the newest, with sums of sales and of costs, and the number of Invoices that wait for a person to fill in what was not read. Each says which kinds of Findings it has open |
-| `GET /api/invoices/:id` | one Invoice with its sides, lines and Findings |
+| `GET /api/invoices/:id` | one Invoice with its sides, lines and Findings. A line has a `discount` only when the document states one that its unit price does not have yet |
 | `GET /api/invoices/csv?company=&month=&source=` | the approved Invoices as a file for a spreadsheet |
 | `POST /api/invoices/decide` | `{ ids, state }`: approves or rejects up to 500 Invoices, and says which it left out and why |
 | `POST /api/invoices/:id/paid` | `{ paid }`: says that a cost Invoice is paid today, or takes it back |

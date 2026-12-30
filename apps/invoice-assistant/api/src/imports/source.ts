@@ -1,17 +1,11 @@
 import type { Identity } from "auth-client";
 import type { Both } from "language";
-import type { Invoice, Line, Source as SourceName } from "../../../shared/types.ts";
-
-export interface ReadLine extends Line {
-  /** In grosze, and only when the unit price does not have it yet. */
-  discount?: number;
-}
+import type { Invoice, Source as SourceName } from "../../../shared/types.ts";
 
 /** The common format of all Sources. The checks know only this one. */
-export type ReadInvoice = Pick<Invoice, "number" | "issuedOn" | "soldOn" | "dueOn" | "seller" | "buyer" | "net" | "vat" | "gross"> & Partial<Pick<Invoice, "currency" | "outOfScope" | "paidOn" | "byModel" | "unsure" | "pages">> & {
+export type ReadInvoice = Pick<Invoice, "number" | "issuedOn" | "soldOn" | "dueOn" | "seller" | "buyer" | "lines" | "net" | "vat" | "gross"> & Partial<Pick<Invoice, "currency" | "outOfScope" | "paidOn" | "byModel" | "unsure" | "pages">> & {
   /** The same Invoice read again from the same Source has the same one. */
   key: string;
-  lines: ReadLine[];
   /** Whether a line without a discount surely has none. */
   knowsDiscounts?: boolean;
   /** What the document says besides the values. */

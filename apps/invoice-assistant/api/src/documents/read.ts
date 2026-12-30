@@ -3,8 +3,8 @@ import { type ModelCall, ProviderFailure } from "agent-models";
 import { asUsage } from "model-usage";
 import { z } from "zod";
 import { bareTaxId } from "../../../shared/taxId.ts";
-import type { OutOfScope, Party, Unsure, VatRate } from "../../../shared/types.ts";
-import { Held, type Original, type ReadInvoice, type ReadLine, refuse } from "../imports/source.ts";
+import type { Line, OutOfScope, Party, Unsure, VatRate } from "../../../shared/types.ts";
+import { Held, type Original, type ReadInvoice, refuse } from "../imports/source.ts";
 import { hundredths } from "../invoices/hundredths.ts";
 import { invoiceKey } from "../invoices/save.ts";
 import { vatOf } from "../invoices/vat.ts";
@@ -78,7 +78,7 @@ const COUNTRY = /^(?:AT|BE|BG|CH|CY|CZ|DE|DK|EE|EL|ES|FI|FR|GB|GR|HR|HU|IE|IT|LT
 const isTaxId = (taxId: string) => !/\p{L}/u.test(taxId) || COUNTRY.test(taxId.toUpperCase().replace(/[^\p{L}\d]/gu, ""));
 const party = ({ name, taxId, address }: Form["seller"]): Party => ({ name: short(name), taxId: bareTaxId(short(taxId)), address: short(address) });
 
-function lineOf({ name, quantity, unit, unitPrice, vatRate, ...amounts }: Form["lines"][number], lost: () => void): ReadLine {
+function lineOf({ name, quantity, unit, unitPrice, vatRate, ...amounts }: Form["lines"][number], lost: () => void): Line {
   const known = <Value>(value: Value | null, instead: Value): Value => {
     if (value === null || value === "") lost();
     return value ?? instead;

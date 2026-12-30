@@ -1,8 +1,8 @@
-import type { OutOfScope, Party, VatRate } from "../../../shared/types.ts";
+import type { Line, OutOfScope, Party, VatRate } from "../../../shared/types.ts";
 import { hundredths } from "../invoices/hundredths.ts";
 import { invoiceKey } from "../invoices/save.ts";
 import { vatOf } from "../invoices/vat.ts";
-import { type ReadInvoice, type ReadLine, refuse } from "./source.ts";
+import { type ReadInvoice, refuse } from "./source.ts";
 import { type Element, readXml } from "./xml.ts";
 
 export const FA3 = "http://crd.gov.pl/wzor/2025/06/25/13775/";
@@ -66,7 +66,7 @@ function party(root: Element, name: "Podmiot1" | "Podmiot2"): Party {
   };
 }
 
-function line(row: Element): ReadLine {
+function line(row: Element): Line {
   const rate = text(row, "P_12");
   const vatRate = RATES[rate]!;
   const quantity = text(row, "P_8B");
@@ -74,7 +74,8 @@ function line(row: Element): ReadLine {
   const net = money(text(row, "P_11"), "P_11");
   const stated = maybe(row, "P_11Vat");
   const vat = stated === undefined ? vatOf(net, vatRate) : money(stated, "P_11Vat");
-  return { name: text(row, "P_7"), quantity: Number(quantity), unit: maybe(row, "P_8A") ?? "", unitPrice: price(text(row, "P_9A"), "P_9A"), discount: price(maybe(row, "P_10") ?? "0", "P_10"), vatRate, net, vat, gross: net + vat };
+  const discount = Math.abs(price(maybe(row, "P_10") ?? "0", "P_10"));
+  return { name: text(row, "P_7"), quantity: Number(quantity), unit: maybe(row, "P_8A") ?? "", unitPrice: price(text(row, "P_9A"), "P_9A"), ...(discount && { discount }), vatRate, net, vat, gross: net + vat };
 }
 
 /** KSeF allows 10,000. The list and the Findings read the lines of a whole Office each time. */
