@@ -2,10 +2,11 @@
 export const PICTURES = ["white", "birch", "fountain", "blade", "rose-leaf", "rose", "plume", "heart", "toothed", "head", "floret", "sprig", "simple-flower",
   "toothed-sprig", "heart-sprig", "lobed-sprig", "paired-sprig", "fingers", "fine-sprig", "saucers", "panicle", "umbel", "whorl", "leathery-sprig", "leafy-spray", "blossom-spray", "bare-spray", "berries", "shoots",
   "maple-leaves", "palm-leaves", "pleated-leaves", "blossom", "starry-blossom", "small-leaves", "dense-leaves", "scale-spray", "needle-spray", "needles", "oval-leaves",
-  "leaf", "lobed", "frond", "divided", "daisy", "five", "brush", "star-head", "feather", "spray", "paddle", "ring-spike"] as const;
+  "leaf", "lobed", "frond", "divided", "daisy", "five", "brush", "star-head", "feather", "spray", "paddle", "ring-spike", "hair"] as const;
 export type Picture = (typeof PICTURES)[number];
 
-export const COLUMNS = 4;
+/** With 512 pixels for a picture the texture stays within 4096, the limit of weak graphics cards. */
+export const COLUMNS = 8;
 export const ROWS = Math.ceil(PICTURES.length / COLUMNS);
 
 export type UV = [number, number];

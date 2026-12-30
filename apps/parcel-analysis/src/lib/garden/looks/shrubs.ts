@@ -6,7 +6,9 @@ import type { Builders } from "./shapes";
 const LEAF = { fine: "fine-sprig", oval: "sprig", toothed: "toothed-sprig", heart: "heart-sprig", lobed: "lobed-sprig", paired: "paired-sprig" } as const satisfies Record<string, Picture>;
 const BERRY = tone("#c4231a");
 
-interface Rod { foot: V; middle: V; end: V; way: V; out: V }
+interface Rod { end: V; way: V; on: (t: number) => V }
+/** More stems than this are simpler, to keep to the budget. */
+const MANY = 30;
 /** Stems from one stool. `spreading` takes them from a sheaf to a fountain. */
 function rods(d: Drawn, n: number, high: number, width: number, colour: Colour, spreading: number, reach = 0.88): Rod[] {
   const { mesh, random, radius } = d;
@@ -17,9 +19,17 @@ function rods(d: Drawn, n: number, high: number, width: number, colour: Colour, 
     const top = high * (1 - (0.12 + 0.4 * spreading) * k * k) * (0.88 + random() * 0.12);
     const foot = out.clone().multiplyScalar(radius * 0.22 * k);
     const end = out.clone().multiplyScalar(radius * reach * k).setY(top);
-    const middle = foot.clone().lerp(end, 0.5).addScaledVector(out, radius * k * 0.1 * (1 - 2 * spreading)).add(v(0, spreading * 0.08 * high * k, 0));
-    mesh.tube([foot, middle, end], [width, width * 0.75, width * 0.35], 3, () => colour);
-    return { foot, middle, end, way: end.clone().sub(middle).normalize(), out };
+    const simple = n > MANY || !d.bare;
+    const bends = simple ? [0.5] : [0.36, 0.7];
+    const points = [foot, ...bends.map((t) => {
+      const bow = Math.sin(Math.PI * t);
+      const aside = dir(random() * TURN, 0).multiplyScalar(radius * (simple ? 0.04 : 0.11) * (0.5 + random()));
+      return foot.clone().lerp(end, t).addScaledVector(out, radius * k * 0.1 * (1 - 2 * spreading) * bow).add(v(0, spreading * 0.08 * high * k * bow, 0)).add(aside);
+    }), end];
+    mesh.tube(points, points.map((_, j) => width * (1 - (0.65 * j) / (points.length - 1))), 3, () => colour);
+    const parts = points.length - 1;
+    const on = (t: number) => { const j = Math.min(parts - 1, Math.floor(t * parts)); return points[j]!.clone().lerp(points[j + 1]!, t * parts - j); };
+    return { end, way: end.clone().sub(points[parts - 1]!).normalize(), on };
   });
   mesh.foliage = 1;
   return all;
@@ -31,7 +41,7 @@ function sideTwigs(d: Drawn, all: Rod[], each: number, length: number, colour: C
   mesh.foliage = 0;
   for (const s of all) for (let j = 0; j < each; j++) {
     const way = s.way.clone().addScaledVector(dir(random() * TURN, 0.2), 0.75).normalize();
-    const { end } = mesh.blade(s.middle.clone().lerp(s.end, (j + 0.3) / each), way, length * (0.7 + random() * 0.5), 0.003 + d.height * 0.004, 0.15, d.sprouting ? 1 : 2, colour);
+    const { end } = mesh.blade(s.on(0.42 + (0.55 * (j + 0.3)) / each), way, length * (0.7 + random() * 0.5), 0.003 + d.height * 0.004, 0.15, d.sprouting ? 1 : 2, colour);
     if (d.sprouting) mesh.sheet(end, dir(random() * TURN, 0.6), { length: length * 0.35, width: length * 0.2, picture: "toothed", low: bright(d.leaf, 1.2) });
   }
   mesh.foliage = 1;
@@ -93,6 +103,25 @@ function plate(d: Drawn, at: V, out: V, size: number, domed: number, colour: Col
   mesh.foliage = 1;
 }
 
+/** Seven open bells in a round bunch. */
+function truss(d: Drawn, at: V, out: V, size: number, colour: Colour) {
+  const { mesh, random } = d;
+  const x = upAlong(out);
+  const z = out.clone().cross(x);
+  const turn = random() * TURN;
+  mesh.foliage = 0;
+  mesh.ball = at.clone().addScaledVector(out, -size * 0.35);
+  for (let i = 0; i < 7; i++) {
+    const a = turn + i * 1.047;
+    const way = i ? x.clone().multiplyScalar(Math.cos(a)).addScaledVector(z, Math.sin(a)).addScaledVector(out, 0.75).normalize() : out;
+    const up = upAlong(way);
+    const width = size * (0.5 + random() * 0.08);
+    mesh.card(at.clone().addScaledVector(way, size * 0.36).addScaledVector(up, -width / 2), way, up, width, width, "five", bright(colour, 0.8 + random() * 0.4));
+  }
+  mesh.ball = null;
+  mesh.foliage = 1;
+}
+
 export const SHRUBS: Pick<Builders, "cone-heads" | "flat-heads" | "garlands" | "leathery-bush" | "shoots"> = {
   "cone-heads"(d, { heads, headLength, headWidth, pairs, dryHeads, leaves, leafSize, leaf, legs, bark }) {
     const { random, radius, height } = d;
@@ -139,6 +168,7 @@ export const SHRUBS: Pick<Builders, "cone-heads" | "flat-heads" | "garlands" | "
     const { mesh, random, radius, height } = d;
     const wood = tone(bark);
     const n = some(d, branches);
+    const sprays: V[][] = [];
     const spray = (i: number, picture: Picture, colour: Colour, aside = 0, of = n) => {
       const k = outward(i, of);
       const turn = i * GOLDEN + aside;
@@ -149,7 +179,8 @@ export const SHRUBS: Pick<Builders, "cone-heads" | "flat-heads" | "garlands" | "
       const from = whole * (i % 3) * 0.2;
       const bent = way.clone().applyAxisAngle(way.clone().cross(UP).normalize(), (-droop * from) / whole / 2);
       const length = (whole - from) * (0.92 + random() * 0.16);
-      mesh.sheet(dir(turn, 0).multiplyScalar(radius * 0.12 * k).addScaledVector(bent, from), bent, { length, width: sprayWidth * (0.85 + random() * 0.3), picture, low: bright(colour, 0.75), high: bright(colour, 1.2), droop, segments: 3, roll: (random() - 0.5) * 1.2 });
+      const middle = mesh.sheet(dir(turn, 0).multiplyScalar(radius * 0.12 * k).addScaledVector(bent, from), bent, { length, width: sprayWidth * (0.85 + random() * 0.3), picture, low: bright(colour, 0.75), high: bright(colour, 1.2), droop, segments: 3, roll: (random() - 0.5) * 1.2 });
+      sprays.push(middle);
     };
     if (d.bare) {
       mesh.foliage = 0;
@@ -167,8 +198,10 @@ export const SHRUBS: Pick<Builders, "cone-heads" | "flat-heads" | "garlands" | "
     const ripe = berries && (d.autumn || (d.bare && !d.sprouting));
     const hanging = ripe || (d.bloom && !flowersEverywhere) ? some(d, 60) : 0;
     for (let i = 0; i < hanging; i++) {
-      const p = onDome(d, i, hanging, radius * 0.9, height * 0.82, 0.12);
-      mesh.card(p.at, p.out, upAlong(p.out), 0.07, 0.07, "berries", d.bloom ? bright(d.bloom, 1.2) : BERRY);
+      const branch = sprays[(i * 7) % n]!;
+      const at = branch[2]!.clone().lerp(branch[i % 3 ? 1 : 3]!, random() * (i % 3 ? 0.8 : 0.3));
+      const out = at.clone().setY(at.y * 0.4).normalize();
+      mesh.card(at.addScaledVector(out, 0.02).add(v(0, -0.065, 0)), out, UP, 0.07, 0.07, "berries", d.bloom ? bright(d.bloom, 1.2) : BERRY);
     }
     mesh.foliage = 1;
   },
@@ -190,7 +223,7 @@ export const SHRUBS: Pick<Builders, "cone-heads" | "flat-heads" | "garlands" | "
       const p = onCrown(d, i + 0.4, open, candles ? 0.86 : 0.96, 0.2);
       const colour = bright(d.bloom!, 1.1 + random() * 0.25);
       if (candles) cone(d, p.at, p.out.clone().add(v(0, 1.4, 0)).normalize(), headSize * 3, headSize, colour);
-      else plate(d, p.at, p.out, headSize * (0.9 + random() * 0.2), 0.8, colour);
+      else truss(d, p.at, p.out, headSize * (0.9 + random() * 0.2), colour);
     }
   },
 

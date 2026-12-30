@@ -1,4 +1,4 @@
-import { bright, type Colour, dir, GOLDEN, mix, tone, TURN, UP, v, type V, WHITE } from "./mesh";
+import { bright, type Colour, dir, GOLDEN, mix, pure, tone, TURN, UP, v, type V, WHITE } from "./mesh";
 import { type Drawn, onDome, onMound, outward, steep, turning, upAlong } from "./parts";
 import { inPicture } from "./pictures";
 import type { Builders } from "./shapes";
@@ -67,8 +67,9 @@ export const PERENNIALS = {
       if (flowers <= 30) {
         const foot = v(end.x * 0.45, low * 0.35, end.z * 0.45);
         const way = end.clone().sub(foot);
-        mesh.blade(foot, way.clone().normalize(), way.length(), 0.011, 0, 1, bright(d.leaf, 0.8), bright(d.leaf, 1.05));
-        mesh.blade(foot, way.clone().normalize().applyAxisAngle(UP, 0.02), way.length(), 0.011, 0, 1, bright(d.leaf, 0.7));
+        const thick = 0.002 + flowerSize * 0.02;
+        mesh.tube([foot, end], [thick, thick * 0.75], 3, (ring) => bright(d.leaf, ring ? 1.05 : 0.75));
+        for (const [t, long] of fine && d.bloom ? [[0.55, 0.6], [0.78, 0.42]] as const : []) mesh.sheet(foot.clone().lerp(end, t), dir(turn + t * 9, 0.75), { length: leafSize * long, width: leafSize * long * 0.36, picture: "leaf", low: bright(d.leaf, 0.9), high: bright(d.leaf, 1.15) });
       }
       daisyFlower(d, end, out, size, petalsDown, d.bloom && bright(d.late ? mix(d.bloom, DRY, 0.12) : d.bloom, 1.05 + random() * 0.25), d.bloom ? tone(centre) : DRY, centreHeight, fine);
     }
@@ -109,7 +110,7 @@ export const PERENNIALS = {
     }
     if (!d.bloom) return;
     mesh.foliage = 0;
-    const [deep, open] = [mix(tone(throat), d.bloom, 0.6), bright(d.bloom, 0.8)];
+    const [deep, open] = [mix(tone(throat), d.bloom, 0.75), bright(pure(d.bloom, 0.7), 0.85)];
     for (let i = 0; i < flowers; i++) {
       const k = outward(i, flowers, 0.3);
       const turn = i * GOLDEN + 0.4;

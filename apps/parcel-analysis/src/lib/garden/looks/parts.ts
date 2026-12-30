@@ -31,6 +31,7 @@ export const some = (d: Drawn, n: number) => (n ? Math.max(1, Math.round(n * d.f
 /** Even places over a round area: 0 in the middle, 1 at the edge. */
 export const outward = (i: number, n: number, from = 0.5) => Math.sqrt((i + from) / n);
 
+const BEND = 0.3;
 export interface Stem { end: V; middle: V; way: V; out: V }
 export function stems(d: Drawn, n: number, reach: number, high: number, width: number, colour: Colour, arch: number): Stem[] {
   d.mesh.foliage = 0.5;
@@ -39,7 +40,7 @@ export function stems(d: Drawn, n: number, reach: number, high: number, width: n
     const turn = i * GOLDEN + d.random() * 0.5;
     const end = v(Math.cos(turn) * reach * k, high * Math.sqrt(1 - 0.72 * k * k) * (0.9 + d.random() * 0.1), Math.sin(turn) * reach * k);
     const foot = v(end.x * 0.18, 0, end.z * 0.18);
-    const middle = foot.clone().lerp(end, 0.5).add(v(0, arch * high, 0));
+    const middle = foot.clone().lerp(end, 0.5).add(v((d.random() - 0.5) * reach * BEND, arch * high, (d.random() - 0.5) * reach * BEND));
     d.mesh.tube([foot, middle, end], [width, width * 0.8, width * 0.45], 3, () => colour);
     return { end, middle, way: end.clone().sub(middle).normalize(), out: end.clone().setY(end.y * 0.6).normalize() };
   });

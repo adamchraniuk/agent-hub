@@ -1,15 +1,18 @@
 import * as THREE from "three";
-import { formOf, GROWN, lookOf, type Moment, plantedHeight } from "@/lib/garden/growth";
+import { formOf, GROWN, type Moment, standingTree } from "@/lib/garden/growth";
 import { plantsOf } from "@/lib/garden/plants";
 import { registerHeight, roofHeight, sunOn } from "@/lib/garden/sun";
 import { bounds, type Point, pointInPolygon, pointToSegment, type Polygon, type Ring, segments } from "@/lib/geo/polygon";
 import { shapeOf } from "@/lib/rules/check";
 import type { Furniture, LayoutElement, ParcelCard } from "@/lib/types";
 import { Plants3D } from "./plants3d";
+import { Sharpness } from "./sharpness";
 
 const EYE = 1.65;
 const SPEED = 2.6;
 const STEP = 0.35;
+/** After this time without a movement the picture is drawn at its full sharpness. */
+const REST_MS = 250;
 
 export type View = "walk" | "above";
 export interface Garden3D {
@@ -68,10 +71,6 @@ class Builder {
 
   round(x: number, y: number, w: number, d: number, from: number, to: number, color: string, turn = 0) {
     this.item("round", () => new THREE.CylinderGeometry(0.5, 0.5, 1, 24), () => new THREE.MeshStandardMaterial({ roughness: 0.85 }), color, at(x, y, (from + to) / 2), [w, to - from, d], turn);
-  }
-
-  blob(position: THREE.Vector3, w: number, h: number, color: string, thin = false, turn = 0) {
-    this.item(thin ? "twigs" : "leaves", () => new THREE.IcosahedronGeometry(0.5, thin ? 1 : 2), () => new THREE.MeshStandardMaterial(thin ? { roughness: 1, wireframe: true } : { roughness: 1, flatShading: true }), color, position, [w, h, w], turn);
   }
 
   done(): THREE.Group {
@@ -135,26 +134,9 @@ function roofed(b: Builder, e: LayoutElement) {
 
 const PAVED: Partial<Record<LayoutElement["kind"], string>> = { terrace: "#c9a982", path: "#cdbb9c", drive: "#a9adb2", parking: "#a9adb2", waste: "#9a9d96" };
 
-/** One that already stands on the plot: only its size is known for sure. */
-function existingTree(b: Builder, e: LayoutElement, m: Moment, rnd: () => number) {
-  const h = plantedHeight(e, m.years) || e.width;
-  const look = lookOf(e.plants?.[0] ?? "", m.month, "tree");
-  b.round(e.x, e.y, e.width * 0.05 + 0.05, e.width * 0.05 + 0.05, 0, h * 0.6, "#6a5140");
-  const pine = !look.bare && /sosn|pine|świerk|spruce/i.test(e.plants?.[0]?.name ?? "");
-  const n = pine ? 5 : 9;
-  for (let i = 0; i < n; i++) {
-    const a = i * 2.4 + rnd();
-    const r = i === 0 ? 0 : e.width * (0.2 + rnd() * 0.12);
-    const size = i === 0 ? 0.75 : 0.42 + rnd() * 0.16;
-    b.blob(at(e.x + Math.cos(a) * r, e.y + Math.sin(a) * r, h * (0.62 + (i === 0 ? 0 : (rnd() - 0.45) * 0.3))), e.width * size, h * 0.7 * size, shade(look.fill, rnd), look.bare, rnd() * 6);
-  }
-}
-
-const shade = (color: string, rnd: () => number) => `#${new THREE.Color(color).multiplyScalar(0.86 + rnd() * 0.22).getHexString()}`;
-
-function newTree(plants: Plants3D, e: LayoutElement, { month, years }: Moment, rnd: () => number) {
+function tree(plants: Plants3D, e: LayoutElement, { month, years }: Moment, rnd: () => number) {
   const plant = e.plants?.[0];
-  plants.add({ species: plant?.species, name: plant?.name ?? "", form: "tree", spread: e.width, height: plant?.height ?? e.height ?? e.width, month, years, at: at(e.x, e.y), turn: rnd() * 6, size: 1, tint: tint(rnd) });
+  plants.add({ species: plant?.species, name: plant?.name ?? "", form: "tree", month, ...standingTree(e, years), at: at(e.x, e.y), turn: rnd() * 6, size: 1, tint: tint(rnd) });
 }
 
 const tint = (rnd: () => number) => 0.88 + rnd() * 0.2;
@@ -182,7 +164,7 @@ function build(card: ParcelCard, elements: LayoutElement[], m: Moment, plants: P
     else if (e.kind === "water") b.flat([shapeOf(e)], 0.02, 0.035, "#4f8fb0", false);
     else if (e.kind === "building") { const h = e.height ?? (e.storeys ?? 1) * 3 + 1; b.flat([shapeOf(e)], 0, h, "#ece7dc"); }
     else if (e.kind === "furniture") furniture(b, e);
-    else if (e.kind === "tree") { if (e.existing) existingTree(b, e, m, rnd); else newTree(plants, e, m, rnd); }
+    else if (e.kind === "tree") tree(plants, e, m, rnd);
     else if (e.kind === "bed" || e.kind === "hedge") { b.flat([shapeOf(e)], 0.02, 0.05, "#6f5842", false); bedPlants(plants, e, m, rnd); }
     else roofed(b, e);
   });
@@ -276,10 +258,14 @@ export function garden3D(canvas: HTMLCanvasElement, card: ParcelCard, first: Lay
   };
   let dirty = true;
   let last = performance.now();
+  const sharpness = new Sharpness();
+  /** Of the picture on the screen now. */
+  let sharp = 1;
+  let [drew, moved] = [false, 0];
   let frame = 0;
   const size = () => {
     const [w, h] = [canvas.clientWidth, canvas.clientHeight];
-    const ratio = Math.min(2, window.devicePixelRatio);
+    const ratio = Math.min(2, window.devicePixelRatio) * sharp;
     if (!w || !h || (canvas.width === Math.floor(w * ratio) && canvas.height === Math.floor(h * ratio))) return;
     renderer.setPixelRatio(ratio);
     renderer.setSize(w, h, false);
@@ -289,9 +275,9 @@ export function garden3D(canvas: HTMLCanvasElement, card: ParcelCard, first: Lay
   };
   const tick = (now: number) => {
     frame = requestAnimationFrame(tick);
-    const dt = Math.min(0.1, (now - last) / 1000);
+    const passed = now - last;
+    const dt = Math.min(0.1, passed / 1000);
     last = now;
-    size();
     const go = (k: string) => (keys.has(k) ? 1 : 0);
     const ahead = go("forward") - go("back");
     const side = go("right") - go("left");
@@ -309,6 +295,12 @@ export function garden3D(canvas: HTMLCanvasElement, card: ParcelCard, first: Lay
         }
       }
     }
+    if (dirty) {
+      if (drew) sharpness.moved(passed);
+      [sharp, moved] = [sharpness.part, now];
+    } else if (now - moved > REST_MS) sharp = 1;
+    size();
+    drew = dirty;
     if (!dirty) return;
     dirty = false;
     aim();
@@ -328,6 +320,8 @@ export function garden3D(canvas: HTMLCanvasElement, card: ParcelCard, first: Lay
       light.intensity = sun.altitude <= 0 ? 0 : 1.2 + 2.6 * Math.min(1, up * 2);
       light.color.set(up < 0.25 ? "#ffd3a0" : "#fff3df");
       sky.intensity = sun.altitude <= -6 ? 0.18 : 0.5 + Math.min(1.1, Math.max(0, up) * 2.2);
+      // Low sun lights the garden less, and an eye gets used to that.
+      renderer.toneMappingExposure = 1 + 0.5 * (1 - Math.min(1, up * 1.4)) * Math.min(1, Math.max(0, sun.altitude + 6) / 12);
       scene.background = new THREE.Color(sun.altitude <= -6 ? "#1c2740" : up < 0.12 ? "#e8c9a6" : "#b9d6ee");
       scene.fog = new THREE.Fog(scene.background as THREE.Color, 80, 400);
       renderer.shadowMap.needsUpdate = true;
@@ -346,6 +340,8 @@ export function garden3D(canvas: HTMLCanvasElement, card: ParcelCard, first: Lay
       dirty = true;
     },
     picture() {
+      sharp = 1;
+      size();
       aim();
       renderer.render(scene, camera);
       const k = Math.min(1, 1536 / Math.max(canvas.width, canvas.height));

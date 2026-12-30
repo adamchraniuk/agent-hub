@@ -19,6 +19,11 @@ export const tone = (colour: string, k = 1) => new THREE.Color(colour).multiplyS
 export const bright = (colour: Colour, k: number) => colour.clone().multiplyScalar(k);
 export const mix = (a: Colour, b: Colour, t: number) => a.clone().lerp(b, t);
 export const WHITE = tone("#ffffff");
+/** The same colour, purer. Strong light washes colours out and turns orange into yellow. */
+export function pure(colour: Colour, k: number) {
+  const most = Math.max(colour.r, colour.g, colour.b, 0.001);
+  return new THREE.Color(...([colour.r, colour.g, colour.b].map((part) => most * (part / most) ** (1 + k)) as [number, number, number]));
+}
 /** From a turn around the plant and an angle above the ground, in radians. */
 export const dir = (turn: number, high: number) => v(Math.cos(turn) * Math.cos(high), Math.sin(high), Math.sin(turn) * Math.cos(high));
 
@@ -155,7 +160,7 @@ export class Mesh {
     }
   }
 
-  sheet(p: V, d: V, { length, width, picture, low, high = low, droop = 0, late = false, fold = 0, roll = 0, segments = 1, pointed = false }: Sheet) {
+  sheet(p: V, d: V, { length, width, picture, low, high = low, droop = 0, late = false, fold = 0, roll = 0, segments = 1, pointed = false }: Sheet): V[] {
     const axis = d.clone().cross(UP).normalize();
     const way = d.clone().normalize();
     const at = p.clone();
@@ -167,8 +172,10 @@ export class Mesh {
     };
     const uv = (s: number, k: number) => inPicture(picture, (s + 1) / 2, k);
     let last = line();
+    const middle = [at.clone()];
     for (let i = 1; i <= segments; i++) {
       at.addScaledVector(way, length / segments);
+      middle.push(at.clone());
       way.applyAxisAngle(axis, (-droop * (late ? 2 * i - 1 : segments)) / segments ** 2);
       const now = line();
       const [k0, k1] = [(i - 1) / segments, i / segments];
@@ -181,6 +188,7 @@ export class Mesh {
       }
       last = now;
     }
+    return middle;
   }
 
   cap(p: V, radius: number, flat: number, picture: Picture, low: Colour, high: Colour, turn: number, sides: number) {

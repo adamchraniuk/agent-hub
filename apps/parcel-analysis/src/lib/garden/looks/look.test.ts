@@ -3,6 +3,7 @@ import { emptyStore } from "@/testing/store";
 import { knownSpecies, showSpecies, type Species, speciesById } from "../catalogue";
 import { grownPart, lookOf } from "../growth";
 import { type Asked, buildLook, SEASON_STATES, seasonAt } from "./look";
+import { COLUMNS, ROWS } from "./pictures";
 import { type Setting, SHAPES, type ShapeId } from "./settings";
 
 beforeAll(async () => showSpecies(await (await emptyStore()).species.all()));
@@ -222,4 +223,8 @@ describe("the season state of a month", () => {
       if (!flat.gone) expect([s.id, month, season.state === "bloom"]).toEqual([s.id, month, flat.blooming]);
     }
   });
+});
+
+test("the texture with all pictures fits the 4096 pixels that a weak graphics card may have as its limit", () => {
+  expect(Math.max(COLUMNS, ROWS) * 512).toBeLessThanOrEqual(4096);
 });

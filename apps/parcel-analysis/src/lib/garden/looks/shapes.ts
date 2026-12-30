@@ -3,7 +3,7 @@ import { type Drawn, filling, onDome, onMound, outward, some, spread, steep, ste
 import { bunch, PERENNIALS, RED_STALK } from "./perennials";
 import type { SettingsOf, ShapeId } from "./settings";
 import { SHRUBS } from "./shrubs";
-import { TREE_BUILDERS } from "./trees";
+import { body, TREE_BUILDERS } from "./trees";
 
 export type Builders = { [I in ShapeId]: (d: Drawn, settings: SettingsOf<I>) => void };
 
@@ -14,7 +14,8 @@ export const BUILDERS: Builders = {
 
   tuft(d, { blades, bladeWidth, arch, plumes, plumeLength, plumeWidth, bristles, open, leafy }) {
     const { mesh, random, radius, height } = d;
-    const [low, high] = [d.dry ? 0.75 : 0.6, 1.15];
+    const hair = bladeWidth < 0.004;
+    const [low, high] = [d.dry ? 0.75 : hair ? 0.85 : 0.6, 1.15];
     const place = (k: number, turn: number, long: number, lean: number, droop: number, segments: number) => {
       const foot = radius * 0.3 * k;
       const room = radius * (0.85 + random() * 0.15) - foot;
@@ -27,11 +28,12 @@ export const BUILDERS: Builders = {
       while (part > 0.7 && reach(part) * long > room) part *= 0.92;
       return [dir(turn, 0).multiplyScalar(foot), dir(turn, 1.56 - k * lean * part), { length: Math.min(long, room / reach(part)), droop, late: true, segments }] as const;
     };
-    for (let i = 0; i < 24; i++) {
-      const k = outward(i, 24);
+    const sheaves = hair ? 28 : 24;
+    for (let i = 0; i < sheaves; i++) {
+      const k = outward(i, sheaves);
       const t = 0.9 + random() * 0.35;
       const [foot, way, bend] = place(k, i * GOLDEN + random() * 0.4, height * leafy * (0.84 + random() * 0.12) * (1 - k * 0.25), 0.05 + arch * 0.5 + open * 0.9, arch * (0.3 + k * 0.9), 3);
-      mesh.sheet(foot, way, { ...bend, width: radius * (0.7 - 0.3 * open), picture: "fountain", low: bright(d.leaf, low * t), high: bright(d.leaf, high * t) });
+      mesh.sheet(foot, way, { ...bend, width: radius * (hair ? 0.85 : 0.7 - 0.3 * open), roll: hair ? (i * 1.9) % 3 : 0, picture: hair ? "hair" : "fountain", low: bright(d.leaf, low * t), high: bright(d.leaf, high * t) });
     }
     for (let i = 0; i < blades; i++) {
       const k = outward(i, blades) ** 0.8;
@@ -65,11 +67,11 @@ export const BUILDERS: Builders = {
       if (hips && !d.sprouting) for (const s of wood) mesh.lump(s.end, 0.014, 0, tone("#a32a1c"), tone("#cf3d25"), 1);
       return;
     }
-    if (leaf === "fingers") filling(d, 1, 0, height * 0.32, radius * 0.4);
+    if (leaf === "fingers") body(d, { from: 0, to: height * 0.74 * (0.4 + 0.6 * d.full), reach: radius * 0.68 * (0.4 + 0.6 * d.full), widest: 0.45, square: 2.3 }, 0.92, 8, 4, 1.15);
     const n = some(d, leaves);
     for (let i = 0; i < n; i++) {
       const p = onDome(d, i, n, radius * 0.92, height * 0.86, 0.02);
-      if (i % 4 === 0) p.at.multiplyScalar(0.65);
+      if (i % 4 === 0 && leaf !== "fingers") p.at.multiplyScalar(0.65);
       mesh.card(p.at.addScaledVector(p.out, -0.35 * leafSize), steep(p.out).applyAxisAngle(UP, (random() - 0.5) * 1.4), UP, leafSize, leafSize, LEAF_PICTURE[leaf], bright(d.leaf, 0.95 + random() * 0.5), { bend: 0.15 });
     }
     if (!d.bloom) return;
@@ -94,7 +96,7 @@ export const BUILDERS: Builders = {
     const wood = d.bare ? stems(d, some(d, 12), radius * 0.8, height * 0.84, 0.011, tone("#8f7d5c"), 0.05) : [];
     if (d.sprouting) return twigs(d, wood, 0.05, tone("#8f7d5c"), 0.11);
     if (!d.bare) filling(d, 3, radius * 0.24, height * 0.4, radius * 0.42);
-    const flowers = d.bloom ?? (d.autumn ? mix(d.flower, tone("#b08a7a"), 0.6) : d.bare && dryHeads ? tone("#a98a66") : null);
+    const flowers = d.bloom ?? (d.autumn ? mix(d.flower, tone("#d98f7c"), 0.9) : d.bare && dryHeads ? tone("#a98a66") : null);
     const n = some(d, heads);
     const tops = d.bare ? wood.map((s, turn) => ({ at: s.end, out: s.out, turn })) : Array.from({ length: n }, (_, i) => onDome(d, i, n, radius * 0.86, height * 0.84, 0.12));
     tops.forEach((top, i) => {
