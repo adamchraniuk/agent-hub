@@ -58,7 +58,7 @@ flowchart LR
 
 The agents' own pages and the Chrome extension work for accounts. Guests reach the agents only through the hub. Northdesk's back office is for admins.
 
-The [invoice assistant](../apps/invoice-assistant) is not in the chat yet, so for now only accounts reach it, on its own page. Its screen (3060) passes every request on to its API (3070), so the browser and the hub know one address. Its imports wait in Postgres and not in Redis, because it also has to work without the hub ([ADR 0001](adr/0001-invoice-imports-wait-in-postgres.md)).
+The [invoice assistant](../apps/invoice-assistant) is not in the chat yet, so for now only accounts reach it, on its own page. Its screen (3060) passes every request on to its API (3070), so the browser and the hub know one address. An admin can import the sales invoices of accepted orders from Northdesk: the API asks Northdesk (3006, `NORTHDESK_URL`) with the session of that admin. Its imports wait in Postgres and not in Redis, because it also has to work without the hub ([ADR 0001](adr/0001-invoice-imports-wait-in-postgres.md)).
 
 ## How a task goes
 

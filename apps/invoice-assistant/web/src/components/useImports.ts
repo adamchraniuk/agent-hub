@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import type { ImportList } from "../../../shared/types";
+import type { Imports } from "../../../shared/types";
 import { useAnswer } from "./useAnswer";
 
 const LOOK_MS = 700;
 
 /** The imports of the Office, asked for again as long as some are at work. */
 export function useImports(onAdded: () => void) {
-  const { body: answer, error, again } = useAnswer<ImportList>("imports");
+  const { body: answer, error, again } = useAnswer<Imports>("imports");
   const [body, setBody] = useState(answer);
   if (answer && answer !== body) setBody(answer);
   const imports = body?.imports ?? [];
@@ -27,5 +27,5 @@ export function useImports(onAdded: () => void) {
     seen.current = added;
   }, [added]);
 
-  return { imports, working, error, again };
+  return { imports, sources: body?.sources ?? [], working, error, again };
 }

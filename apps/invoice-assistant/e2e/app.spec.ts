@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { AUTH_PORT, ENGLISH, framing, GUEST, IMPORTING, IMPORTING_GUEST, RESTORING } from "./setup.ts";
+import { ADMIN, AUTH_PORT, ENGLISH, framing, GUEST, IMPORTING, IMPORTING_GUEST, NORTHDESK, RESTORING } from "./setup.ts";
 
 const LOGIN = `http://127.0.0.1:${AUTH_PORT}/login`;
 const errors: string[] = [];
@@ -136,6 +136,7 @@ test.describe(() => {
     await page.getByRole("button", { name: "Importuj" }).click();
     const dialog = importing(page);
     await expect(dialog.getByText("Aplikacja nie łączy się z prawdziwym KSeF.")).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Pobierz z Northdesk" })).toHaveCount(0);
     await shoot(page, "import-empty");
     await dialog.getByRole("button", { name: "Pobierz z symulacji KSeF" }).click();
     await expect(dialog.getByRole("status")).toHaveText("Nowe faktury z KSeF (symulacja): 6.");
@@ -176,6 +177,39 @@ test.describe(() => {
     await view.getByRole("link", { name: "opakowania.xml" }).click();
     expect(readFileSync((await (await download).path())!, "utf8")).toBe(xml);
     await shoot(page, "imported");
+  });
+});
+
+test.describe(() => {
+  test.use({ storageState: ADMIN });
+  test("an admin accepts an order in Northdesk and imports its Invoice", async ({ page, request }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Importuj" }).click();
+    const dialog = importing(page);
+    const fetchOrders = dialog.getByRole("button", { name: "Pobierz z Northdesk" });
+    await fetchOrders.click();
+    await expect(dialog.getByRole("status")).toHaveText("W Northdesk nie ma nowych przyjętych zamówień.");
+
+    const [order] = (await (await request.get(`${NORTHDESK}/api/order-requests`)).json()) as { id: string }[];
+    expect((await request.post(`${NORTHDESK}/api/order-requests/${order!.id}/decide`, { data: { decision: "accepted", version: 0 } })).ok()).toBe(true);
+    await fetchOrders.click();
+    await expect(dialog.getByRole("status")).toHaveText("Nowe faktury z Northdesk: 1.");
+    await expect(history(page).getByText("Dodana", { exact: true })).toHaveCount(1);
+    await shoot(page, "import-northdesk");
+
+    await history(page).getByRole("button", { name: /^ND\/\d{4}\/\d{2}\/[A-Z2-7]{6}$/ }).click();
+    const view = page.getByRole("region", { name: "Faktura", exact: true });
+    await expect(view.getByTestId("source")).toHaveText("Northdesk");
+    await expect(view.getByText("Amber Quay Logistics S.A.").first()).toBeVisible();
+    await expect(view.getByRole("row", { name: /Papier ksero A4 80 g, biały/ })).toContainText("20 ryza (500 ark.) × 18,90 zł");
+    await shoot(page, "northdesk-invoice");
+
+    await page.goto(framing("http://127.0.0.1:3061/?embed=1", 380));
+    const screen = page.frameLocator("iframe");
+    await screen.getByRole("button", { name: "Importuj" }).click();
+    await expect(importing(screen).getByRole("button", { name: "Pobierz z Northdesk" })).toBeVisible();
+    expect(await importing(screen).evaluate((one) => one.scrollWidth > one.clientWidth)).toBe(false);
+    await shoot(page, "frame-380-northdesk");
   });
 });
 

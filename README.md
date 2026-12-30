@@ -15,7 +15,7 @@ One chat, four AI agents. You write what you need, and the hub finds the right a
 
 Each agent is an app of its own and works without the hub.
 
-A fifth one is being built: the [invoice assistant](apps/invoice-assistant), an accounting office on made-up data. For now it is a page of its own with a list of invoices and their import from XML files or a simulated KSeF, not yet a part of the chat.
+A fifth one is being built: the [invoice assistant](apps/invoice-assistant), an accounting office on made-up data. For now it is a page of its own with a list of invoices and their import from XML files, a simulated KSeF or accepted orders of Northdesk, not yet a part of the chat.
 
 ## How it works
 
@@ -33,6 +33,7 @@ flowchart LR
   Worker -- live progress --> You
   You -- list of invoices --> Invoices[Invoice assistant]
   Invoices --> DB
+  Invoices -- accepted orders of Northdesk --> Agents
 ```
 
 - **The model decides, code checks.** Prices, stock, building rules and sums are calculated in code, not by the model.

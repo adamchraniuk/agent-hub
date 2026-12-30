@@ -1,6 +1,6 @@
 # Invoice assistant
 
-The Invoices of an accounting Office in one list, whichever Source they came from. Each person gets an Office of their own with three Companies, filters its Invoices, opens one, imports new ones from a simulated KSeF or from XML files, and can restore the data at any time.
+The Invoices of an accounting Office in one list, whichever Source they came from. Each person gets an Office of their own with three Companies, filters its Invoices, opens one, imports new ones from a simulated KSeF, from XML files or, as an admin, from accepted orders of [Northdesk](../northdesk-sales-assistant), and can restore the data at any time.
 
 **Everything is made up:** companies, people, addresses, amounts. Tax numbers start with 00, as in Northdesk. There is no connection to KSeF or to any other real service: what the screen calls KSeF is a simulation inside this app, and it says so.
 
@@ -10,7 +10,7 @@ It is the first part of an agent that is being built. It does not answer questio
 
 ## Run
 
-`bun run start` in the top folder starts it with the whole system. Alone it needs only Postgres and the login:
+`bun run start` in the top folder starts it with the whole system. Alone it needs only Postgres and the login; Northdesk is needed only to import its orders:
 
 ```sh
 bun install
@@ -37,6 +37,7 @@ flowchart LR
   Web -- /api/* --> API[api: NestJS, 3070]
   API -- Invoices, originals, import jobs --> DB[(Postgres, schema invoices)]
   API -- who is it? --> Auth[(auth, 3050)]
+  API -- accepted orders, as the admin who asks --> Northdesk[Northdesk, 3006]
 ```
 
 - **`api`** owns the data and all rules. **`web`** only shows them and passes `/api/*` on under its own address. `shared` has the types of both.
@@ -54,8 +55,9 @@ flowchart LR
 | `GET /api/invoices/:id/original` | the file from which it was read, byte for byte |
 | `POST /api/office/restore` | the demo data again, without the imports; the screen asks before it |
 | `POST /api/imports/ksef` | asks the simulated KSeF for Invoices |
+| `POST /api/imports/northdesk` | for an admin: the sales Invoices of the orders accepted last in Northdesk, at most 50 |
 | `POST /api/imports/file?name=` | adds one file, which is the body of the request |
-| `GET /api/imports` | the imports with their state, from the newest |
+| `GET /api/imports` | the imports with their state, from the newest, and the Sources from which this person may import |
 | `POST /api/imports/:id/retry`, `DELETE /api/imports/:id` | tries a failed import again, or removes it |
 
 ## Imports
@@ -64,6 +66,7 @@ flowchart LR
 flowchart LR
   KSeF[simulated KSeF] -- collect --> Jobs[(imports)]
   File[XML files] -- collect --> Jobs
+  Northdesk[accepted orders of Northdesk] -- collect --> Jobs
   Jobs -- read, in a job --> Format[common format] --> Invoices[(invoices)]
 ```
 
@@ -73,6 +76,8 @@ flowchart LR
 - **Repeating is harmless.** The same document from the same Source is taken once. A file with an Invoice that a file already brought (the same seller and number) adds nothing, and is refused when its date or amounts differ. The same Invoice from two Sources is there twice.
 - **An Invoice between two Companies of the Office** is added to both: a sale of one and a cost of the other. An Invoice of nobody in the Office is refused.
 - **Limits:** 1 MB for a file, as in KSeF, and 200 imports in an Office. A file is known by its content, not by its name. XML with a `DOCTYPE` is refused, so entities are never read.
+
+- **Northdesk** (`api/src/imports/northdesk.ts`) is asked over HTTP with the session of the person who imports, and never through its tables. Orders hold what other people typed, so only an admin gets them; everybody else has the prepared Invoices of Northdesk in the demo data. When Northdesk does not answer or answers something else, nothing is added. A living Invoice has six letters and digits at the end of its number, a prepared one has two digits, so they never meet. The day of sale is the day on which the order was accepted. `NORTHDESK_URL` says where Northdesk is.
 
 Two files to try are in `samples`.
 
