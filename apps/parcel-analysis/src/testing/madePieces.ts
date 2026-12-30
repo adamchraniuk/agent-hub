@@ -2,7 +2,7 @@ import { type Piece, PIECE_SETS, STYLES } from "@/lib/garden/pieces/piece";
 
 /** A Piece that no Set has, so a test does not depend on what the Sets hold. */
 export const madePiece = (id: string, set: Piece["set"], width: number, depth: number, height: number, over: Partial<Piece> = {}): Piece =>
-  ({ id, set, name: { pl: `Rzecz ${id}`, en: `Thing ${id}` }, style: "classic", materials: ["wood"], width, depth, height, build: "x", settings: {}, description: `Looks like ${id}`, ...over });
+  ({ id, set, name: { pl: `Rzecz ${id}`, en: `Thing ${id}` }, style: "classic", materials: ["wood"], width, depth, height, build: "x", settings: {}, traits: {}, description: `Looks like ${id}`, ...over });
 
 const WORDS = ["low", "lean-to", "two-seats", "corner", "round", "slatted", "arched", "folding", "raised", "canopy"];
 /** As many as the full Sets will have, with ids and numbers of a usual length. */

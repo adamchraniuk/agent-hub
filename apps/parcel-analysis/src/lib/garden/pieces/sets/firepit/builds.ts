@@ -55,7 +55,6 @@ function guard(k: Kit, y: number, [w, d]: [number, number], high: number) {
 }
 
 export const BUILDS = {
-  /** An open bowl of steel. */
   "steel-bowl": define({ on: "legs" as "legs" | "ring" | "timber", rust: false as boolean, handles: true as boolean }, (k, { w, h }, s) => {
     const skin = s.rust ? paint.rustedSteel() : paint.metal("#45494c");
     const r = w / 2 - (s.handles ? 0.04 : 0);
@@ -69,7 +68,6 @@ export const BUILDS = {
     else for (const [turn, y] of [[PI / 4, 0], [-PI / 4, 0.06]] as const) k.within([0, y, 0], turn, () => { const wood = paint.roughWood("#a57f58"); for (const e of [-1, 1]) k.box([e * r * 0.55, 0, 0], [r * 0.9, 0.15 + (y ? 0 : 0.03), 0.13], wood); if (!y) k.box([0, 0, 0], [r * 0.4, 0.055, 0.13], wood); else k.box([0, 0.005, 0], [r * 0.4, 0.09, 0.128], wood); });
   }),
 
-  /** Stones laid in a ring. */
   "stone-ring": define({ stone: "boulders" as "boulders" | "blocks" | "setts", grate: false as boolean, colour: "#a8a39a" }, (k, { w, h }, s) => {
     const r = w / 2;
     const stone = paint.stone(s.colour);
@@ -84,7 +82,6 @@ export const BUILDS = {
     if (s.grate) { const y = min(0.36, h * 0.45) + 0.012; const g = r * 0.76; const steel = paint.rustedSteel("#8a6a58"); k.beam([-g, y, 0], [g, y, 0], [0.02, 0.012], steel); k.tube(Array.from({ length: 11 }, (_, i): At => { const a = (i / 10) * PI + PI / 2; return [sin(a) * g, y, cos(a) * g]; }), 0.009, steel, { sides: 5 }); for (let i = 1; i < 16; i++) { const a = -g + (2 * g * i) / 16; k.beam([a, y, 0], [a, y, -Math.sqrt(g * g - a * a)], [0.009, 0.009], steel); } }
   }),
 
-  /** A low wall with a flat rim, round or square. */
   "walled-pit": define({ wall: "red" as "red" | "yellow" | "stone", shape: "round" as "round" | "square" | "half" }, (k, { w, d, h }, s) => {
     const wall = { red: paint.redBrick(), yellow: paint.yellowBrick(), stone: paint.masonry() }[s.wall];
     const cap = paint.concrete("#b9b4a9");
@@ -108,7 +105,6 @@ export const BUILDS = {
     });
   }),
 
-  /** A ring of seats around a fire, open to the front. */
   "seat-circle": define({ wall: "brick" as "brick" | "stone" | "timber", back: true as boolean }, (k, { w, h }, s) => {
     const r = w / 2;
     const wall = { brick: paint.redBrick(), stone: paint.masonry(), timber: paint.roughWood("#8d6c4c") }[s.wall];
@@ -130,7 +126,6 @@ export const BUILDS = {
     blaze(k, [0, 0.03, 0], pit * 0.6, s.back ? min(h, 0.85) : h, 6);
   }),
 
-  /** A square box of steel plates. */
   "steel-cube": define({ look: "plain" as "plain" | "trees" | "store", rust: true as boolean }, (k, { w, d, h }, s) => {
     const skin = s.rust ? paint.rustedSteel() : paint.metal("#45494c");
     const store = s.look === "store";
@@ -150,7 +145,6 @@ export const BUILDS = {
     });
   }),
 
-  /** An upright drum or a collar of sheet steel. */
   "steel-drum": define({ kind: "collar" as "collar" | "smokeless" | "washer" }, (k, { w, h }, s) => {
     const r = w / 2 - (s.kind === "smokeless" ? 0.012 : s.kind === "collar" ? 0.01 : 0.022);
     const skin = s.kind === "collar" ? paint.rustedSteel() : paint.steel("#b9bec1");
@@ -168,7 +162,6 @@ export const BUILDS = {
     }
   }),
 
-  /** A table with a gas flame in its middle. */
   "gas-table": define({ shape: "long" as "long" | "round" | "square", body: "concrete" as "concrete" | "rattan" | "slats", glass: true as boolean }, (k, { w, d, h }, s) => {
     const body = { concrete: paint.concrete("#c4c0b8"), rattan: paint.rattan("#7a5c42"), slats: paint.wood(paint.WOOD.larch) }[s.body];
     const top = s.body === "concrete" ? body : paint.stone(s.body === "rattan" ? "#6d6a66" : "#8b8781");
@@ -192,7 +185,6 @@ export const BUILDS = {
     k.box([bw * 0.3, y * 0.45, bd / 2 + 0.002], [0.12, 0.07, 0.012], paint.steel()); k.pole([bw * 0.3, y * 0.45 + 0.035, bd / 2 + 0.006], [bw * 0.3, y * 0.45 + 0.035, bd / 2 + 0.028], 0.02, dark(), { sides: 10 });
   }),
 
-  /** A bowl under a round cover against sparks, or a whole ball of steel strips. */
   ball: define({ mesh: true as boolean }, (k, { w, h }, s) => {
     const skin = s.mesh ? paint.metal("#45494c") : paint.rustedSteel();
     if (s.mesh) {
@@ -218,7 +210,6 @@ export const BUILDS = {
     k.disc([0, y - r * 0.55, 0], r * 0.74, 0.03, paint.embers(), { sides: 18 }); blaze(k, [0, y - r * 0.5, 0], r * 0.5, y + r * 0.6);
   }),
 
-  /** A brazier: an iron basket of upright bars, full of glowing coal. */
   brazier: define({ square: false as boolean }, (k, { w, d, h }, s) => {
     const iron = paint.castIron("#4a4745");
     const low = h * 0.28;
@@ -244,7 +235,6 @@ export const BUILDS = {
     for (const e of [-1, 1]) k.pole([e * r * 0.9, top - 0.06, 0], [e * r * 0.985, top - 0.06, 0], 0.014, iron);
   }),
 
-  /** A round belly with a mouth at the front and a neck for the smoke. */
   chimenea: define({ iron: false as boolean }, (k, { w, h }, s) => {
     const skin = s.iron ? paint.metal("#454648") : paint.stone("#c4774c");
     const r = w / 2;
@@ -262,7 +252,6 @@ export const BUILDS = {
     if (s.iron) { k.lathe([0, h - 0.055, 0], [[r * 0.44, 0], [r * 0.44, 0.01], [0, 0.055]], skin, { sides: 20 }); k.around(6, r * 0.78, ([x, , z], turn) => k.box([x, y - belly * 0.29, z], [0.05, 0.05, 0.05], skin, { turn: [0, turn, 0] }), PI / 6); }
   }),
 
-  /** A tall stove for the terrace, open to the front, with a flue. */
   "tower-stove": define({ round: false as boolean, rust: true as boolean, store: true as boolean }, (k, { w, d, h }, s) => {
     const skin = s.rust ? paint.rustedSteel() : paint.metal("#45494c");
     const t = 0.014;
@@ -289,7 +278,6 @@ export const BUILDS = {
     k.box([0, low + t, 0], [w - 0.06, 0.03, d - 0.06], paint.embers()); blaze(k, [0, low + 0.04, 0.02], min(w, d) * 0.3, top - 0.06);
   }),
 
-  /** An outdoor fireplace in a wall. */
   "fire-wall": define({ kind: "stone" as "stone" | "concrete" | "shelves" }, (k, { w, d, h }, s) => {
     if (s.kind === "stone") {
       const stone = paint.masonry();
@@ -336,7 +324,6 @@ export const BUILDS = {
     k.pole([0, h * 0.77, 0], [0, h - 0.05, 0], 0.075, skin, { sides: 16 }); k.lathe([0, h - 0.06, 0], [[0.12, 0], [0.12, 0.01], [0, 0.06]], skin, { sides: 16 });
   }),
 
-  /** A camp fire with seats of logs around it. */
   "camp-fire": define({ seats: "benches" as "benches" | "stumps" | "square" }, (k, { w, d, h }, s) => {
     const [bark, end] = [paint.bark("#8d7358"), paint.logEnd()];
     const pit = s.seats === "square" ? min(w, d) * 0.3 : 0.48;
@@ -357,7 +344,6 @@ export const BUILDS = {
     blaze(k, [0, 0.02, 0], pit * 0.68, h, 7);
   }),
 
-  /** Upright logs, sawn crosswise and burning from their tops. */
   "log-torch": define({ count: 3 }, (k, { w, h }, s) => {
     const r = w * 0.17;
     const spread = w / 2 - r * 1.06;
@@ -370,7 +356,6 @@ export const BUILDS = {
     k.around(9, w * 0.2, ([x, , z]) => k.rock([x, 0, z], [0.12, 0.06, 0.1], paint.stone()));
   }),
 
-  /** A heavy bowl of cast concrete or a hollowed boulder. */
   "stone-bowl": define({ kind: "round" as "round" | "facets" | "boulder" | "trough" }, (k, { w, d, h }, s) => {
     const top = h - min(0.38, h * 0.55);
     const r = w / 2;
@@ -399,7 +384,6 @@ export const BUILDS = {
     else k.around(14, r * 0.55, ([x, , z]) => k.rock([x, 0, z], [0.13, 0.06, 0.12], paint.gravel("#cfc8bb")));
   }),
 
-  /** Made of an old steel wheel of a lorry. */
   "wheel-rim": define({}, (k, { w, h }) => {
     const r = w / 2;
     const steel = paint.rustedSteel("#8f5a3c");
@@ -412,7 +396,6 @@ export const BUILDS = {
     k.around(4, r * 0.72, ([x, , z]) => k.beam([x * 1.2, 0, z * 1.2], [x, low + 0.04, z], [0.035, 0.035], steel), PI / 4); hoop(k, [0, 0.06, 0], r * 0.82, 0.009, steel, 18, 4);
   }),
 
-  /** Stones in a cage of wire around the fire. */
   gabion: define({ square: false as boolean }, (k, { w, d, h }, s) => {
     const [fill, wire] = [paint.gravel("#ddd6c9"), paint.wire("#d4d9dc")];
     const steel = paint.metal("#a9afb3");
@@ -438,7 +421,6 @@ export const BUILDS = {
     k.lathe([0, 0, 0], [[r - thick - 0.012, 0.02], [r - thick - 0.012, high + 0.02], [r - thick - 0.022, high + 0.02], [r - thick - 0.022, 0.02]], steel, { sides: 24, sharp: true }); k.disc([0, 0, 0], r - thick - 0.02, high * 0.45, paint.metal("#5e5953"), { sides: 20 }); blaze(k, [0, high * 0.45, 0], (r - thick) * 0.6, h);
   }),
 
-  /** A stone ring that opens into a trough with a grate: the fire in one, the coals in the other. */
   keyhole: define({}, (k, { w, d, h }) => {
     const stone = paint.stone("#a59d90");
     const r = w / 2;
@@ -460,7 +442,6 @@ export const BUILDS = {
     blaze(k, [0, 0.03, z], (r - 0.18) * 0.62, h, 6);
   }),
 
-  /** One thick ring of precast concrete, as of a well. */
   "concrete-ring": define({}, (k, { w, h }) => {
     const concrete = paint.concrete("#c2beb6");
     const r = w / 2;
@@ -470,7 +451,6 @@ export const BUILDS = {
     k.around(9, (r - 0.1) * 0.8, ([x, , z]) => k.rock([x, high * 0.38, z], [0.13, 0.08, 0.12], paint.stone()));
   }),
 
-  /** A wide wooden rim like a table around a steel bowl. */
   "rim-table": define({ wood: "#a8713f" }, (k, { w, h }, s) => {
     const r = w / 2;
     const y = h - 0.34;
@@ -484,7 +464,6 @@ export const BUILDS = {
     k.around(6, r * 0.86, ([x, , z], turn) => { k.beam([x, 0, z], [x, y - 0.04, z], [0.045, 0.045], iron); k.within([0, 0, 0], turn, () => k.beam([0, y - 0.055, hole], [0, y - 0.055, r * 0.9], [0.04, 0.03], iron)); }); hoop(k, [0, 0.13, 0], r * 0.86, 0.012, iron, 24);
   }),
 
-  /** A bowl that hangs on chains under two crossed hoops. */
   "hanging-bowl": define({}, (k, { w, h }) => {
     const iron = paint.metal("#45494c");
     const r = w / 2 - 0.02;
@@ -497,7 +476,6 @@ export const BUILDS = {
     blaze(k, [0, y + 0.1, 0], b * 0.5, y + 0.52);
   }),
 
-  /** A gas heater for the terrace. */
   "patio-heater": define({ pyramid: true as boolean }, (k, { w, d, h }, s) => {
     const steel = paint.steel("#b9bec1");
     const black = paint.metal("#3d4144");

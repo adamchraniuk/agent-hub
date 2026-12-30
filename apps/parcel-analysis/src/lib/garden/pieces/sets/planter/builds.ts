@@ -76,7 +76,6 @@ function lattice(k: Kit, [x0, y0, z]: At, [w, h]: [number, number], step: number
 const climb = (k: Kit, at: At[], size: number, flower?: string) => { for (const [x, y, z] of at) k.plant([x, y, z], flower ? "geranium" : "trailing", { spread: size, height: size * 0.95, flower }); };
 
 export const BUILDS = {
-  /** A turned pot of clay, concrete or glazed stoneware. */
   pot: define({ shape: "classic" as keyof typeof pots, stuff: "clay" as "clay" | "concrete" | "glaze", part: 0.5, plant: "geranium" as Planting, saucer: false as boolean, colour: "#c26a42" }, (k, { w, h }, s) => {
     const skin = { clay: paint.stone, concrete: paint.concrete, glaze: paint.metal }[s.stuff](s.colour);
     const r = w / 2;
@@ -88,7 +87,6 @@ export const BUILDS = {
     if (s.shape === "bowl") for (const [a, kind] of [[0.4, "trailing"], [2.5, "daisies"], [4.6, "trailing"]] as const) grow(k, [sin(a) * r * 0.55, y, cos(a) * r * 0.55], kind, r * 0.85, y + (h - y) * 0.65);
   }),
 
-  /** A cup on a foot and a square pedestal, as in old parks. */
   urn: define({ colour: "#cfc7b6" }, (k, { w, d, h }, s) => {
     const stone = paint.stone(s.colour);
     const r = w / 2;
@@ -103,7 +101,6 @@ export const BUILDS = {
     grow(k, [0, y + cup * 0.88, 0], "geranium", r * 1.7, h, "#c9417a"); k.around(3, r * 0.6, ([x, , z]) => grow(k, [x, y + cup * 0.86, z], "trailing", r * 0.72, y + cup * 1.15));
   }),
 
-  /** A cylinder with upright flutes. */
   "fluted-pot": define({ colour: "#ddd6c8" }, (k, { w, h }, s) => {
     const skin = paint.concrete(s.colour);
     const r = w / 2 - 0.014;
@@ -113,7 +110,6 @@ export const BUILDS = {
     k.lathe([0, y - 0.05, 0], [[r * 0.89, 0], [0, 0.01]], paint.soil(), { sides: 18 }); grow(k, [0, y - 0.05, 0], "grass", r * 1.95, h);
   }),
 
-  /** A jar with pockets in its sides, for strawberries or herbs. */
   "pocket-jar": define({ clay: "#c26a42" }, (k, { w, h }, s) => {
     const r = w / 2 - 0.062;
     const tall = h - 0.2;
@@ -126,7 +122,6 @@ export const BUILDS = {
     grow(k, [0, tall * 0.9, 0], "herbs", r * 1.6, h);
   }),
 
-  /** Three pots of different heights close together. */
   "pot-group": define({ colour: "#b5583a", second: "#d8cdb8", third: "#5f7a80" }, (k, { w, d, h }, s) => {
     const r = d * 0.27;
     const one = pot(k, [-w / 2 + r * 1.05, 0, -d / 2 + r * 1.05], r * 1.05, h * 0.52, "tall", paint.stone(s.second)); grow(k, [-w / 2 + r * 1.05, one, -d / 2 + r * 1.05], "blue-grass", r * 1.9, h);
@@ -134,7 +129,6 @@ export const BUILDS = {
     const c = r * 0.86; const three = pot(k, [w * 0.02, 0, d / 2 - c], c, h * 0.24, "bowl", paint.stone(s.third)); grow(k, [w * 0.02, three, d / 2 - c], "daisies", c * 1.95, h * 0.45);
   }),
 
-  /** A plain box or trough of one material. */
   box: define({ skin: "concrete" as "concrete" | "corten" | "plastic" | "rattan", form: "cube" as "cube" | "trough" | "column", part: 0.5, colour: "#bdbab3" }, (k, { w, d, h }, s) => {
     const y = h * s.part;
     const skin = { concrete: paint.concrete(s.colour), corten: paint.rustedSteel(), plastic: paint.plastic(s.colour), rattan: paint.rattan(s.colour) }[s.skin];
@@ -153,7 +147,6 @@ export const BUILDS = {
     else bed(k, [0, y - 0.04, 0], [w - 0.06, d - 0.03], h, s.skin === "corten" ? ["grass", "blue-grass", "grass", "lavender"] : ["lavender", "daisies", "lavender"]);
   }),
 
-  /** A box carried by a thin frame. */
   "framed-box": define({ wood: "#c08650" }, (k, { w, d, h }, s) => {
     const steel = paint.metal("#3f4448");
     const y = h * 0.62;
@@ -167,7 +160,6 @@ export const BUILDS = {
     bed(k, [0, y - 0.05, 0], [w - 0.08, d - 0.02], h, ["herbs", "lavender", "herbs"]);
   }),
 
-  /** A white box with panels and round knobs on its corners, for a clipped tree. */
   "orangery-box": define({ paint: "#eeeae0" }, (k, { w, d, h }, s) => {
     const white = paint.paintedWood(s.paint);
     const y = h * 0.36;
@@ -182,7 +174,6 @@ export const BUILDS = {
     k.around(3, w * 0.22, ([x, , z]) => grow(k, [x, y - 0.04, z], "trailing", w * 0.42, y + 0.1));
   }),
 
-  /** A bed for vegetables raised above the ground. */
   "raised-bed": define({ side: "boards" as "boards" | "logs" | "brick" | "drystone" | "wicker", part: 0.5 }, (k, { w, d, h }, s) => {
     const y = h * s.part;
     let inset = 0.05;
@@ -226,7 +217,6 @@ export const BUILDS = {
     bed(k, [0, y - 0.05, 0], [w - 2 * inset - 0.04, d - 2 * inset], h, kinds, d > w * 0.6 || s.side === "boards" ? [3, 2] : [3, 1]);
   }),
 
-  /** A box at the height of a table, to work without bending. */
   "table-bed": define({ lid: false as boolean, shelf: true as boolean, wood: "#c08650" }, (k, { w, d, h }, s) => {
     const wood = paint.wood(s.wood);
     const y = s.lid ? h - 0.36 : 0.8;
@@ -243,7 +233,6 @@ export const BUILDS = {
     } else bed(k, [0, y - 0.045, 0], [w - 0.06, d - 0.05], h, ["herbs", "hosta", "daisies", "herbs"]);
   }),
 
-  /** A bed of corrugated steel with round corners. */
   "steel-bed": define({ colour: "#b9bfc2" }, (k, { w, d, h }, s) => {
     const y = h * 0.55;
     const r = 0.22;
@@ -259,7 +248,6 @@ export const BUILDS = {
     bed(k, [0, y - 0.05, 0], [w - 0.16, d - 0.1], h, ["herbs", "hosta", "hosta", "herbs", "daisies", "hosta"], [3, 2]);
   }),
 
-  /** A cage of wire full of stones around the soil. */
   "gabion-planter": define({}, (k, { w, d, h }) => {
     const y = h * 0.55;
     const [fill, wire, steel] = [paint.gravel("#ddd6c9"), paint.wire("#d4d9dc"), paint.metal("#a9afb3")];
@@ -269,7 +257,6 @@ export const BUILDS = {
     k.box([0, 0, 0], [w - 2 * t, y - 0.045, d - 2 * t], paint.soil()); bed(k, [0, y - 0.045, 0], [w - 2 * t, d - 2 * t + 0.08], h, ["blue-grass", "lavender", "blue-grass"]);
   }),
 
-  /** Two boxes with a bench between them. */
   "joined-boxes": define({ wood: "#c08650" }, (k, { w, d, h }, s) => {
     const wood = paint.wood(s.wood);
     const y = h * 0.6;
@@ -278,7 +265,6 @@ export const BUILDS = {
     const long = w - 2 * box; k.deck([0, 0.41, 0.01], [long + 0.02, d * 0.82], { board: 0.095, gap: 0.01, thick: 0.035 }, wood); for (const e of [-1, 1]) k.box([0, 0.33, e * d * 0.33], [long, 0.08, 0.035], wood);
   }),
 
-  /** Steps of boxes, one above the other. */
   steps: define({ form: "stairs" as "stairs" | "pyramid" | "ladder" }, (k, { w, d, h }, s) => {
     const wood = paint.wood(s.form === "ladder" ? paint.WOOD.thermo : paint.WOOD.larch);
     if (s.form === "stairs") {
@@ -292,7 +278,6 @@ export const BUILDS = {
     }
   }),
 
-  /** A spiral of stones for herbs, highest in its middle. */
   "herb-spiral": define({}, (k, { w, h }) => k.within([-w * 0.062, 0, -w * 0.06], 0, () => {
     const r = w * 0.624;
     const stone = paint.stone("#b0a797");
@@ -304,7 +289,6 @@ export const BUILDS = {
     for (const [u, kind] of [[0.03, "hosta"], [0.15, "herbs"], [0.3, "daisies"], [0.55, "lavender"], [0.76, "blue-grass"]] as const) { const [x, z, y] = at(u); grow(k, [x * 0.74, y - 0.04, z * 0.74], kind, r * 0.42, y + 0.2); } grow(k, [0, top - 0.03, 0], "lavender", r * 0.4, h);
   })),
 
-  /** A box with something for climbers to hold on to. */
   "trellis-planter": define({ form: "lattice" as "lattice" | "slats" | "obelisk" | "arch" | "corner", wood: "#c08650" }, (k, { w, d, h }, s) => {
     const wood = paint.wood(s.wood);
     const box = s.form === "obelisk" ? 0.4 : 0.42;
@@ -344,7 +328,6 @@ export const BUILDS = {
     bed(k, [0, box - 0.04, 0.03], [w - 0.06, d - 0.16], box + 0.4, kinds); if (s.form === "lattice") climb(k, [[-w * 0.3, box + 0.35, back + 0.13], [-w * 0.18, box + 0.72, back + 0.13], [w * 0.32, box + 0.3, back + 0.13]], min(0.3, d));
   }),
 
-  /** An oak barrel, sawn through or laid down. */
   barrel: define({ lies: false as boolean }, (k, { w, d, h }, s) => {
     const oak = paint.wood("#9c6b40");
     if (!s.lies) {
@@ -366,7 +349,6 @@ export const BUILDS = {
     bed(k, [0, y - 0.045, 0], [long - 0.16, r * 1.6], h, ["lavender", "geranium", "daisies", "lavender"]);
   }),
 
-  /** Plants on an upright wall. */
   "green-wall": define({ form: "pallet" as "pallet" | "pockets" | "frame" }, (k, { w, d, h }, s) => {
     const steel = paint.metal("#4b5156");
     if (s.form === "pallet") k.within([0, 0, -0.05], 0, () => {
@@ -392,7 +374,6 @@ export const BUILDS = {
     }
   }),
 
-  /** Pots on the steps of a stand. */
   "pot-stand": define({ form: "ladder" as "ladder" | "hanging" | "crates" }, (k, { w, d, h }, s) => {
     const clay = paint.stone("#c26a42");
     if (s.form === "ladder") {
@@ -412,7 +393,6 @@ export const BUILDS = {
     }
   }),
 
-  /** Old things that got a second life. */
   reused: define({ thing: "zinc-tub" as "zinc-tub" | "wheelbarrow" | "tyre" | "stump" | "log" | "wagon" | "well" | "buckets" }, (k, { w, d, h }, s) => {
     const zinc = paint.galvanised("#b9c0c3");
     if (s.thing === "zinc-tub") {
@@ -463,7 +443,6 @@ export const BUILDS = {
     }
   }),
 
-  /** A trough hewn from one stone. */
   "stone-trough": define({}, (k, { w, d, h }) => {
     const stone = paint.stone("#aba497");
     const y = h * 0.6;
@@ -477,7 +456,6 @@ export const BUILDS = {
     k.box([0, y - 0.06, 0], [w - 0.14, 0.012, d - 0.14], paint.soil()); bed(k, [0, y - 0.05, 0], [w - 0.16, d - 0.1], h, ["lavender", "daisies", "blue-grass", "trailing"]);
   }),
 
-  /** A round bag of felt with two handles. */
   "grow-bag": define({ colour: "#5a5f58" }, (k, { w, h }, s) => {
     const felt = paint.fabric(s.colour);
     const r = w / 2 - 0.01;

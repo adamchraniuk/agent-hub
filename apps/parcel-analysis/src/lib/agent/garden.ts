@@ -49,7 +49,7 @@ Element kinds:
 - existing = true: something on the photo that stays, such as the present driveway or a tree. Draw it where it is. Never mark a new plant as existing.
 
 Pieces:
-- The list of pieces in the task holds real things under the name of their set and their style: id, width x depth x height in metres, materials. Furniture, gazebos, sheds and carports are chosen from it: "piece" is the id, copied letter by letter. The id says what the thing is.
+- The list of pieces in the task holds real things under the name of their set and their style: id, width x depth x height in metres, materials. Furniture, gazebos, sheds and carports are chosen from it: "piece" is the id, copied letter by letter. The id says what the thing is. A gazebo marked "full" has furniture of its own or no room inside, so put nothing under it. For a table or sofas of your choice take a gazebo without that mark.
 - Code writes the size, the height and the item of a piece, so leave width, depth, height, item and points null and give x, y and rotation. Plan the place with the size from the list. At rotation 0 the width runs east and the front, where people sit down, enter or drive in, faces south. Rotate the piece so that its front faces the people, the path or the drive.
 - Choose what fits the owner's wishes, the place and the house. One main style for the whole garden, at most one more beside it, and the same or related pieces side by side. Things for children may be of the style "children".
 - "piece" is null only for a thing whose set is not in the list, for a size that the owner gave and no piece has, and for what the saved garden has without a piece and the owner does not ask to change. Then give item, width, depth and height.

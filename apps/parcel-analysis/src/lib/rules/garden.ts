@@ -3,6 +3,7 @@ import { plotArea } from "../card";
 import { isAssumed } from "../agent/zoning";
 import { unrealSize } from "../garden/dimensions";
 import { clashesIn } from "../garden/needs";
+import { chosenPiece } from "../garden/pieces/known";
 import { plantsOf } from "../garden/plants";
 import { area, areaOf, capsule, dist, intersect, overlapArea, type Polygon, polygonDistance, segmentDistance, segments, subtract, union } from "../geo/polygon";
 import type { Assumptions, ElementKind, Layout, LayoutElement, ParcelCard, Zoning } from "../types";
@@ -41,6 +42,11 @@ const allowedPairs: [ElementKind[], ElementKind[]][] = [
   [["gazebo"], ["terrace"]],
 ];
 const mayOverlap = (a: ElementKind, b: ElementKind) => allowedPairs.some(([p, q]) => (p.includes(a) && q.includes(b)) || (p.includes(b) && q.includes(a)));
+
+const isFire = (e: LayoutElement) => {
+  const piece = chosenPiece(e);
+  return piece ? !!piece.traits.fire : e.item === "firepit";
+};
 
 export function checkGarden(card: ParcelCard, zoning: Zoning, skill: SkillRules, assumptions: Assumptions, layout: Layout): CheckResult {
   const results: RuleResult[] = [];
@@ -85,6 +91,13 @@ export function checkGarden(card: ParcelCard, zoning: Zoning, skill: SkillRules,
   });
   add("layout", "overlap", "geometria", "Elementy na siebie nie nachodzą", clashes.length ? "fail" : "pass",
     clashes.length ? clashes.map((c) => say(`${c.a.label} i ${c.b.label}: ${sqm(c.shared)}`, `${c.a.label} and ${c.b.label}: ${sqm(c.shared)}`)).join("; ") : say("Meble mogą stać na tarasie i pod altaną, drzewa mogą rosnąć na rabacie.", "Furniture may stand on a terrace and under a gazebo, trees may grow in a bed."), clashes.flatMap((c) => [c.a.id, c.b.id]));
+
+  const furnished = of("gazebo").filter((e) => chosenPiece(e)?.traits.full);
+  if (furnished.length) {
+    const twice = furnished.flatMap((g) => of("furniture").filter((f) => overlapArea([shape(f)], [shape(g)]) > 0.1).map((f) => ({ g, f })));
+    add("layout", "gazebo-full", design, "Pod umeblowaną altaną nie ma drugich mebli", twice.length ? "fail" : "pass",
+      twice.length ? twice.map(({ g, f }) => say(`${g.label} ma już własne wyposażenie albo brak w niej miejsca, a stoi tam jeszcze: ${f.label}. Wybierz inną altanę albo przenieś mebel`, `${g.label} has furniture of its own or no room inside, and this stands there too: ${f.label}. Choose another gazebo or move the furniture`)).join("; ") : say("Zachowane.", "Kept."), [...new Set(twice.flatMap(({ g, f }) => [g.id, f.id]))]);
+  }
 
   const unreal = elements.flatMap((e) => { const text = unrealSize(e); return text ? [{ e, text }] : []; });
   add("layout", "real-sizes", design, "Rzeczy mają prawdziwe rozmiary", unreal.length ? "fail" : "pass",
@@ -140,7 +153,7 @@ export function checkGarden(card: ParcelCard, zoning: Zoning, skill: SkillRules,
     add("law", "boundary-roof", "§ 11", "Wiata, altana i domek min. 3 m od granicy", bad.length ? "verify" : "pass",
       bad.length ? say(`${bad.map((x) => `${x.e.label}: ${m(x.d)}`).join("; ")}. Sprawdź wyjątki dla małych obiektów albo zgodę sąsiada.`, `${bad.map((x) => `${x.e.label}: ${m(x.d)}`).join("; ")}. Check the exceptions for small structures or ask the neighbour for consent.`) : say("Zachowane.", "Kept."), bad.map((x) => x.e.id));
   }
-  const fires = elements.filter((e) => e.item === "firepit");
+  const fires = elements.filter((e) => isFire(e));
   if (fires.length) {
     const bad = fires.filter((f) => Math.min(...[...houses, ...roofs.map(shape)].map((p) => polygonDistance(shape(f), p)), toBoundary(f)) < 3 - 0.01);
     add("layout", "fire", design, "Palenisko min. 3 m od budynków i granicy", bad.length ? "fail" : "pass", bad.length ? bad.map((e) => e.label).join(", ") : say("Zachowane.", "Kept."), bad.map((e) => e.id));

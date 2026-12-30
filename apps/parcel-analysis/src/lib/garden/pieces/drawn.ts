@@ -1,3 +1,5 @@
+import { type Point, pointInPolygon } from "../../geo/polygon";
+import { shapeOf } from "../../rules/check";
 import type { LayoutElement } from "../../types";
 import { chosenPiece, knownPieces } from "./known";
 import { type Piece, setOf } from "./piece";
@@ -20,8 +22,10 @@ function closest(e: LayoutElement): DrawnPiece | null {
   const set = setOf(e);
   if (!set) return null;
   const round = !!e.round && !e.outline;
+  const all = knownPieces().filter((p) => p.set === set);
+  const plain = all.filter((p) => p.traits.plain);
   let best: { found: DrawnPiece; far: number } | null = null;
-  for (const piece of knownPieces().filter((p) => p.set === set).toSorted((a, b) => (a.id < b.id ? -1 : 1)))
+  for (const piece of (plain.length ? plain : all).toSorted((a, b) => (a.id < b.id ? -1 : 1)))
     for (const turned of [false, true]) {
       const [width, depth] = turned ? [e.depth, e.width] : [e.width, e.depth];
       const far = apart(width, piece.width) + apart(depth, piece.depth) + (round === !!piece.round ? 0 : OTHER_SHAPE);
@@ -31,8 +35,17 @@ function closest(e: LayoutElement): DrawnPiece | null {
   return best?.found ?? null;
 }
 
-/** What stands for this element in a view: the chosen Piece, or the closest of its Set. Null for what has no Set. */
+/** What stands for this element in a view: the chosen Piece, or the closest of the plain ones of its Set. Null for what has no Set. */
 export function drawnPiece(e: LayoutElement): DrawnPiece | null {
   const piece = chosenPiece(e);
   return piece ? { piece, width: e.width, depth: e.depth, height: e.height ?? piece.height, turned: false } : closest(e);
+}
+
+const [LAWN, TERRACE] = [0.02, 0.1];
+/** Height of the ground, the terrace or the floor of a gazebo that this thing stands on. */
+export function standsAt(e: LayoutElement, elements: LayoutElement[]): number {
+  const at: Point = [e.x, e.y];
+  const under = elements.filter((x) => x !== e && (x.kind === "terrace" || x.kind === "gazebo") && pointInPolygon(at, [shapeOf(x)]));
+  const gazebo = e.kind === "furniture" && under.find((x) => x.kind === "gazebo");
+  return (under.some((x) => x.kind === "terrace") ? TERRACE : LAWN) + ((gazebo && drawnPiece(gazebo)?.piece.traits.floor) || 0);
 }

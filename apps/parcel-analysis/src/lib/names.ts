@@ -96,6 +96,7 @@ const ENGLISH = new Map(Object.entries({
   "Rabaty i drzewa mają podane rośliny": "Beds and trees name their plants",
   "Auto dojedzie na miejsce": "A car can reach its place",
   "Wiata, altana i domek min. 3 m od granicy": "Carport, gazebo and shed at least 3 m from the boundary",
+  "Pod umeblowaną altaną nie ma drugich mebli": "No second furniture under a furnished gazebo",
   "Palenisko min. 3 m od budynków i granicy": "Fire pit at least 3 m from buildings and the boundary",
   "Powierzchnia zabudowy z wiatą i altaną": "Building coverage with the carport and gazebo",
 

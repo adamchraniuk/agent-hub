@@ -111,5 +111,5 @@ The character of a **Piece**: classic, modern, rustic, industrial, natural or fo
 _Avoid_: Theme, look
 
 **Closest Piece**:
-The **Piece** of the same **Set** and nearest size that is drawn for a garden thing saved without a **Piece**. The saved garden does not change.
+The plain **Piece** of the same **Set** and nearest size that is drawn for a garden thing saved without a **Piece**. The saved garden does not change.
 _Avoid_: Default, fallback

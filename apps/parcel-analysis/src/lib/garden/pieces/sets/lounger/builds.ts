@@ -149,7 +149,6 @@ function canvasChair(k: Kit, [w, d, h]: [number, number, number], { wood, cloth,
 }
 
 export const BUILDS = {
-  /** A bed of wooden slats with a back that can be set. */
   slatted: define({ wheels: true as boolean, mattress: false as boolean, arms: false as boolean, footrest: false as boolean, wood: "#a8713f", soft: "#e6dfd0" }, (k, { w, d, h }, s) => {
     const wood = paint.wood(s.wood);
     if (!s.footrest) return woodenBed(k, [w, d, h], { wood, wheels: s.wheels, soft: s.mattress ? paint.fabric(s.soft) : null, arms: s.arms });
@@ -169,7 +168,6 @@ export const BUILDS = {
     if (s.mattress) pads(k, [[h - 0.03, -d / 2 + 0.03], [seat + 0.02, -d * 0.115], [seat + 0.012, d * 0.14], [seat * 0.72 + 0.012, d / 2 - 0.03]], w - 0.19, 0.05, paint.fabric(s.soft));
   }),
 
-  /** Metal pipe with cloth stretched between its sides. */
   sling: define({ arms: false as boolean, sled: false as boolean, hood: false as boolean, frame: "#e8e8e4", cloth: "#7a858a" }, (k, { w, d, h }, s) => {
     const [pipe, cloth] = [paint.metal(s.frame), paint.fabric(s.cloth)];
     const top = s.hood ? 0.72 : h;
@@ -177,7 +175,6 @@ export const BUILDS = {
     if (s.hood) hood(k, w - 0.03, [top - 0.12, -d * 0.32], h - top + 0.12, cloth, pipe, 0.85, 2.3);
   }),
 
-  /** The folding beach chair of canvas. */
   canvas: define({ arms: false as boolean, footrest: false as boolean, hood: false as boolean, wood: "#c99a62", cloth: "#3f6f8f", stripe: "#f1ece0" }, (k, { w, d, h }, s) => {
     const [wood, cloth, stripe] = [paint.wood(s.wood), paint.fabric(s.cloth), s.stripe === s.cloth ? undefined : paint.fabric(s.stripe)];
     const step = s.footrest ? 0.5 : 0;
@@ -192,7 +189,6 @@ export const BUILDS = {
     if (s.hood) hood(k, w - 0.02, [top - 0.06, -d / 2 + 0.34], h - top + 0.06, cloth, wood, 0.72, 2.45);
   }),
 
-  /** Woven rattan: a box with a mattress, a wave, or a boat with high sides. */
   wicker: define({ form: "flat" as "flat" | "wave" | "boat", colour: "#6d5444", soft: "#e8e1d2" }, (k, { w, d, h }, s) => {
     const [weave, soft] = [paint.rattan(s.colour), paint.fabric(s.soft)];
     if (s.form === "flat") {
@@ -231,7 +227,6 @@ export const BUILDS = {
     pads(k, line, w * 0.7, 0.09, soft); pillow(k, line, w * 0.55, 0.08, soft);
   }),
 
-  /** A body that follows the back and the knees like a wave, all in one line. */
   wave: define({ body: "slats" as "slats" | "concrete" | "ribs", colour: "#c08650", leg: "#c4c1ba" }, (k, { w, d, h }, s) => {
     const line = rounded([[h - 0.024, -d / 2 + 0.012], [h * 0.74, -d * 0.36], [h * 0.4, -d * 0.13], [h * 0.4, d * 0.02], [h * 0.62, d * 0.22], [h * 0.46, d * 0.37], [h * 0.26, d / 2 - 0.02]], 5);
     const at = along(line);
@@ -262,7 +257,6 @@ export const BUILDS = {
     for (const z of [-d * 0.24, d * 0.34]) k.pole([-w / 2 + 0.004, 0.08, z], [w / 2 - 0.004, 0.08, z], 0.014, paint.steel(), { sides: 6 });
   }),
 
-  /** A folding chair that tips back until the feet are as high as the heart. */
   recliner: define({ padded: false as boolean, frame: "#3f4448", cloth: "#5d6b70", soft: "#c9bfa9" }, (k, { w, d, h }, s) => {
     const [pipe, cloth] = [paint.metal(s.frame), paint.fabric(s.cloth)];
     const x = w / 2 - 0.05;
@@ -284,7 +278,6 @@ export const BUILDS = {
     pillow(k, line, 2 * x - 0.22, s.padded ? 0.07 : 0.008, s.padded ? cloth : paint.fabric(s.soft));
   }),
 
-  /** A curved bed that hangs from an arc of steel under its own shade. */
   hanging: define({ frame: "#3a3f43", soft: "#e0d7c4", shade: "#e0d7c4" }, (k, { w, d, h }, s) => {
     const pipe = paint.metal(s.frame);
     const [soft, cloth] = [paint.fabric(s.soft), paint.fabric(s.shade)];
@@ -303,7 +296,6 @@ export const BUILDS = {
     k.lathe([0, 0, 0], [[0.98, h - 0.24], [0.98, h - 0.18], [0.5, h - 0.05], [0, h]], cloth, { sides: 10, stretch: [w / 2, d * 0.3], facets: true });
   }),
 
-  /** The covered wicker seat of the Baltic beaches. */
   "beach-basket": define({ stripe: "#3f6f9f", weave: "#e9e3d2", wood: "#a8713f", footrest: true as boolean }, (k, { w, d, h }, s) => {
     const [weave, cloth, line, wood] = [paint.rattan(s.weave), paint.fabric("#f3efe4"), paint.fabric(s.stripe), paint.wood(s.wood)];
     const rest = s.footrest ? 0.52 : 0;
@@ -333,7 +325,6 @@ export const BUILDS = {
     if (s.footrest) for (const e of [-1, 1]) { const x = e * w * 0.24; k.box([x, 0.18, front + rest * 0.45], [w * 0.4, 0.12, rest * 0.9 - 0.02], weave); k.cushion([x, 0.295, front + rest * 0.5 - 0.004], [w * 0.41, 0.09, rest - 0.03], line); for (const f of [-1, 1]) k.box([x + f * w * 0.17, 0, front + rest * 0.82], [0.03, 0.19, 0.03], wood); }
   }),
 
-  /** Pallets with a back of boards and a mattress. */
   pallets: define({ wheels: true as boolean, wood: "#c9a271", soft: "#5f7f86" }, (k, { w, d, h }, s) => {
     const wood = paint.roughWood(s.wood);
     const low = s.wheels ? 0.1 : 0;
@@ -352,7 +343,6 @@ export const BUILDS = {
     pads(k, line, w - 0.06, 0.1, paint.fabric(s.soft)); pillow(k, line, w * 0.7, 0.095, paint.fabric("#ece5d6"));
   }),
 
-  /** White plastic from the edge of a hotel pool, or a smooth shell that stands in shallow water. */
   moulded: define({ form: "ribbed" as "ribbed" | "shell", colour: "#f3f2ec", soft: "#3f8fa8" }, (k, { w, d, h }, s) => {
     const p = paint.plastic(s.colour);
     if (s.form === "shell") {
@@ -381,7 +371,6 @@ export const BUILDS = {
     for (const e of [-1, 1]) k.beam([e * w * 0.24, seat - 0.02, -d * 0.36], [e * w * 0.24, h * 0.72, -d * 0.36], [0.03, 0.02], p);
   }),
 
-  /** An upholstered chaise longue with one arm. */
   chaise: define({ body: "wood" as "wood" | "rattan" | "cloth", colour: "#b98450", soft: "#cfc8ba", accent: "#6f8f8a" }, (k, { w, d, h }, s) => {
     const cloth = paint.fabric(s.soft);
     const base = 0.26;
@@ -414,7 +403,6 @@ export const BUILDS = {
     k.cushion([x, base + 0.13, d * 0.3], [w - side + 0.004, 0.022, d * 0.2], paint.fabric(s.accent), { puff: 0 });
   }),
 
-  /** A lounger on curved runners that rocks. */
   rocker: define({ skin: "slats" as "slats" | "cloth", colour: "#a8713f", cloth: "#d8cfbb" }, (k, { w, d, h }, s) => {
     const p = s.skin === "slats" ? paint.wood(s.colour) : paint.metal(s.colour);
     const line = rounded([[h - 0.03, -d / 2 + 0.02], [h * 0.68, -d * 0.33], [0.32, -d * 0.08], [0.3, d * 0.06], [0.46, d * 0.24], [0.42, d * 0.42], [0.36, d / 2 - 0.02]], 4);
@@ -436,7 +424,6 @@ export const BUILDS = {
     pillow(k, line, w * 0.62, 0.024, paint.fabric(s.cloth));
   }),
 
-  /** Two loungers with a table or a parasol between them. */
   pair: define({ kind: "wood" as "wood" | "sling" | "canvas", parasol: false as boolean, colour: "#a8713f", cloth: "#e6dfd0", stripe: "#e6dfd0" }, (k, { w, d, h }, s) => {
     const wide = Math.min(0.68, w * 0.38);
     const high = s.parasol ? (s.kind === "canvas" ? 0.92 : 0.8) : h;
@@ -456,7 +443,6 @@ export const BUILDS = {
     if (s.parasol) { const r = Math.min(w, d) / 2; k.within([0, 0, 0], 0, () => parasol(k, 0, -d / 2 + r, r, h, cloth, s.kind === "sling" ? p : paint.wood("#b98450")), [w / 2 / r, 1, 1]); }
   }),
 
-  /** Heavy loungers of parks and wild gardens. */
   park: define({ form: "logs" as "logs" | "gabion" | "steel" | "sleepers", colour: "#c08650", wood: "#b07a47" }, (k, { w, d, h }, s) => {
     const wood = paint.wood(s.wood);
     if (s.form === "logs") {
@@ -500,7 +486,6 @@ export const BUILDS = {
     for (const e of [-1, 1]) { line.slice(1).forEach(([y, z], i) => { const [a, b] = line[i]!; k.beam([e * w * 0.34, a - 0.03, b], [e * w * 0.34, y - 0.03, z], [0.05, 0.06], wood); }); k.beam([e * w * 0.34, 0.28, -d * 0.4], [e * w * 0.34, h - 0.12, -d * 0.44], [0.05, 0.06], wood); }
   }),
 
-  /** A low chair of wide boards with a stool for the feet. */
   "fan-chair": define({ colour: "#6f8f9a", rocking: false as boolean, soft: "#ece5d6", cushion: false as boolean }, (k, { w, d, h }, s) => {
     const p = paint.paintedWood(s.colour);
     const stool = 0.55;
@@ -526,7 +511,6 @@ export const BUILDS = {
     if (s.cushion) pads(k, [[0.4, z(0.03)], [0.235, z(0.58)]], w * 0.66, 0.06, paint.fabric(s.soft));
   }),
 
-  /** Curled iron with a mattress. */
   iron: define({ colour: "#3f4a44", soft: "#e9e1cf" }, (k, { w, d, h }, s) => {
     const iron = paint.metal(s.colour);
     const seat = 0.34;
@@ -547,7 +531,6 @@ export const BUILDS = {
     for (const t of [0.3, 0.62]) { const { y, z } = along(soft)(t); k.box([0, y + 0.078, z], [w - 0.1, 0.004, 0.02], paint.fabric("#a58f6a")); }
   }),
 
-  /** A folding camp bed of canvas. */
   "camp-bed": define({ wood: "#b98450", cloth: "#7f8560", head: true as boolean }, (k, { w, d, h }, s) => {
     const [wood, cloth] = [paint.wood(s.wood), paint.fabric(s.cloth)];
     const y = h - (s.head ? 0.13 : 0.04);
@@ -565,7 +548,6 @@ export const BUILDS = {
     for (const z of [-0.2, 0, 0.2]) k.box([0, y + 0.008, z * d], [w - 0.09, 0.003, 0.012], paint.fabric("#d8d0b8"));
   }),
 
-  /** Wide enough for two, with a roof of cloth. */
   double: define({ roof: "tent" as "tent" | "hood" | "none", wood: "#a8713f", soft: "#e9e2d3", cloth: "#d2c4a6" }, (k, { w, d, h }, s) => {
     const [wood, soft, cloth] = [paint.wood(s.wood), paint.fabric(s.soft), paint.fabric(s.cloth)];
     const top = s.roof === "none" ? h : 0.82;
@@ -595,7 +577,6 @@ export const BUILDS = {
     }
   }),
 
-  /** Cords wound around a frame of pipe or wood. */
   strung: define({ form: "retro" as "retro" | "teak", frame: "#e9e8e3", cord: "#d2694a" }, (k, { w, d, h }, s) => {
     const teak = s.form === "teak";
     const p = teak ? paint.wood(s.frame) : paint.metal(s.frame);
@@ -613,7 +594,6 @@ export const BUILDS = {
     pillow(k, line, w * 0.62, 0.028, paint.fabric(teak ? "#ece5d6" : s.cord));
   }),
 
-  /** Things to lie on right on the grass: an air mattress, or a folding mat. */
   soft: define({ form: "air" as "air" | "mat", colour: "#4f9fb5", other: "#f2efe6" }, (k, { w, d, h }, s) => {
     if (s.form === "mat") {
       const cloth = [paint.fabric(s.colour), paint.fabric(s.other)] as const;

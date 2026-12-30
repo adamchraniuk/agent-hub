@@ -71,7 +71,6 @@ function plantBox(k: Kit, at: At, [w, h, d]: At, kind: "wood" | "corten" | "conc
 }
 
 export const BUILDS = {
-  /** Wooden slats between two cast sides that roll up into scrolls. */
   "cast-iron": define({ back: "slats" as "slats" | "none" | "rose", iron: "#3c3f3d", wood: "#a5672f" }, (k, { w, d, h }, s) => {
     const iron = paint.castIron(s.iron);
     const wood = paint.wood(s.wood);
@@ -115,7 +114,6 @@ export const BUILDS = {
     if (s.back === "none") { for (const t of [-1, 1]) k.beam([-w / 2, h - 0.014, t * (d / 2 - 0.02)], [w / 2, h - 0.014, t * (d / 2 - 0.02)], [0.04, 0.028], wood); for (const t of [-1, 1]) scroll(k, t * x, [seat - 0.1, 0], 0.05, Math.PI / 2, 1, iron); }
   }),
 
-  /** A joined wooden bench with four posts, arms and a framed back. */
   joined: define({ back: "vertical" as "vertical" | "arched" | "cross" | "lattice" | "lutyens", wood: "#b08152", painted: false as boolean }, (k, { w, d, h }, s) => {
     const wood = s.painted ? paint.paintedWood(s.wood) : paint.wood(s.wood);
     const seat = seatOf(h);
@@ -181,7 +179,6 @@ export const BUILDS = {
     k.deck([0, seat - 0.018, (d / 2 + rear) / 2 - 0.004], [w - t * 2 - 0.004, d / 2 - rear - 0.02], { board: 0.06, gap: 0.012, thick: 0.024 }, wood);
   }),
 
-  /** A seat of planks on two bent, crossed, thin or cast legs. */
   "plank-seat": define({ legs: "loop" as "loop" | "cross" | "hairpin" | "concrete" | "trestle", planks: 3, back: false as boolean, wood: "#a8713f", leg: "#33383d" }, (k, { w, d, h }, s) => {
     const thick = s.planks > 4 ? 0.032 : 0.055;
     const seat = s.back ? seatOf(h) : h;
@@ -232,7 +229,6 @@ export const BUILDS = {
     if (s.planks < 5) for (const e of [-1, 0, 1]) k.beam([e * x * 0.55, under - 0.012, rear + 0.05], [e * x * 0.55, under - 0.012, front - 0.05], [0.07, 0.022], wood);
   }),
 
-  /** Half a trunk on stumps, or a trunk with the seat cut out of it. */
   trunk: define({ form: "half" as "half" | "back" | "carved", wood: "#cf9f66" }, (k, { w, d, h }, s) => {
     const [bark, inside, end] = [paint.bark(), paint.roughWood(s.wood), paint.logEnd()];
     const half = (y: number, z: number, long: number, r: number, turn: number, from: number, to: number) => k.within([0, y, z], [turn, 0, 0], () => {
@@ -279,7 +275,6 @@ export const BUILDS = {
     }
   }),
 
-  /** A ring around the trunk of a tree, with or without a back that leans on it. */
   "round-tree": define({ sides: 6, back: true as boolean, half: false as boolean, wood: "#b98450", leg: "#33383d" }, (k, { w, d, h }, s) => {
     const seat = s.back ? seatOf(h) : h;
     const smooth = s.sides > 8;
@@ -331,7 +326,6 @@ export const BUILDS = {
     }, [sx, 1, sz]);
   }),
 
-  /** A part of a ring that looks to its middle. */
   curved: define({ base: "concrete" as "concrete" | "gabion" | "steel", back: false as boolean, wood: "#b98450", colour: "#c4c1ba" }, (k, { w, d, h }, s) => {
     const seat = s.back ? seatOf(h) : h;
     const deep = Math.min(s.back ? 0.5 : 0.46, d * 0.7);
@@ -381,7 +375,6 @@ export const BUILDS = {
     }
   }),
 
-  /** A heavy base of stone, brick, gravel cages or beams under a seat. */
   mass: define({ base: "granite" as "granite" | "gabion" | "brick" | "cast" | "sleepers", back: false as boolean, colour: "#aaa69e", wood: "#a8713f" }, (k, { w, d, h }, s) => {
     const seat = s.back ? seatOf(h) : h;
     const wood = paint.wood(s.wood);
@@ -452,7 +445,6 @@ export const BUILDS = {
     for (const e of [-1, 1]) for (const m of [-1, 1]) { k.box([e * (w / 2 - 0.26), seat, z + m * (deep / 4)], [0.07, 0.006, 0.07], paint.rustedSteel()); k.pole([e * (w / 2 - 0.26), seat, z + m * (deep / 4)], [e * (w / 2 - 0.26), seat + 0.014, z + m * (deep / 4)], 0.018, paint.rustedSteel(), { sides: 6 }); }
   }),
 
-  /** Boxes with plants that carry the seat. */
   planters: define({ layout: "both" as "both" | "corner" | "trellis", box: "wood" as "wood" | "corten" | "concrete", wood: "#b98450", colour: "#b98450", plant: "lavender" as "lavender" | "grass" | "box" }, (k, { w, d, h }, s) => {
     const seat = SEAT;
     const wood = paint.wood(s.wood);
@@ -489,7 +481,6 @@ export const BUILDS = {
     }
   }),
 
-  /** A box with a lid to sit on. */
   chest: define({ body: "boards" as "boards" | "plastic" | "rattan", back: false as boolean, colour: "#b98450", soft: "#d8cfbe" }, (k, { w, d, h }, s) => {
     const seat = s.back ? seatOf(h) : h;
     const deep = s.back ? d - 0.07 : d;
@@ -541,7 +532,6 @@ export const BUILDS = {
     for (let i = 0; i < places; i++) k.cushion([(i + 0.5) * each - (w - 0.03) / 2, lid, z], [each - 0.008, 0.095, deep - 0.03], paint.fabric(s.soft), { puff: 0.04 });
   }),
 
-  /** Two seats joined into one: looking opposite ways, or with a small table between them. */
   "love-seat": define({ form: "opposite" as "opposite" | "table", colour: "#f1efe8", wood: "#b98450" }, (k, { w, d, h }, s) => {
     const seat = seatOf(h);
     if (s.form === "opposite") {
@@ -583,7 +573,6 @@ export const BUILDS = {
     k.deck([0, 0.18, (d / 2 + rear) / 2], [table + 0.06, d * 0.55], { board: 0.08, gap: 0.01, thick: 0.02 }, wood);
   }),
 
-  /** Two or more pallets with cushions. */
   pallets: define({ wood: "#c9a271", soft: "#5f7f86", accent: "#e3c77c" }, (k, { w, d, h }, s) => {
     const wood = paint.roughWood(s.wood);
     const pallet = (at: At, [x, z]: [number, number]) => k.within(at, 0, () => {
@@ -609,7 +598,6 @@ export const BUILDS = {
     }
   }),
 
-  /** Two seats on curved runners. */
   rocker: define({ wood: "#a5672f", runner: "#33383d" }, (k, { w, d, h }, s) => {
     const [wood, metal] = [paint.wood(s.wood), paint.metal(s.runner)];
     const x = w / 2 - 0.05;
@@ -634,7 +622,6 @@ export const BUILDS = {
     k.within([0, seat, rear], [-lean, 0, 0], () => { for (let i = 0; i < 8; i++) k.box([0, 0.05 + (i * (long - 0.05)) / 8, 0.01 - 0.03 * Math.sin(((i + 0.5) / 8) * Math.PI)], [w - 0.13, (long - 0.05) / 8 - 0.012, 0.022], wood); for (const e of [-0.5, 0, 0.5]) k.box([e * x, 0.03, -0.03], [0.05, long - 0.04, 0.018], wood); });
   }),
 
-  /** Bent steel: a pipe frame with wire mesh, or rods bent into a seat and a back in one line. */
   steel: define({ form: "mesh" as "mesh" | "rods" | "folded", colour: "#d9a441" }, (k, { w, d, h }, s) => {
     const seat = seatOf(h);
     if (s.form === "folded") {
@@ -677,7 +664,6 @@ export const BUILDS = {
     for (const e of [-1, 1]) k.pole([e * x, 0.2, d / 2 - 0.045], [e * x, 0.2, -d / 2 + 0.11], r * 0.6, metal);
   }),
 
-  /** A bench inside a small open arbour. */
   arbour: define({ roof: "gable" as "gable" | "arch" | "beams", wood: "#a9764a", top: "#5d6062" }, (k, { w, d, h }, s) => {
     const wood = paint.wood(s.wood);
     const over = s.roof === "arch" ? 0 : 0.12;
@@ -731,7 +717,6 @@ export const BUILDS = {
     for (const [y, z] of [[0.16, d * 0.2], [0.16, -d * 0.25]] as const) k.pole([-w / 2 + 0.01, y, z], [w / 2 - 0.01, y, z], 0.016, paint.steel(), { sides: 6 });
   }),
 
-  /** For children: a back of crayons, or a caterpillar to sit on. */
   playful: define({ form: "crayons" as "crayons" | "caterpillar", wood: "#d9b27c" }, (k, { w, d, h }, s) => {
     const colours = ["#d8433b", "#ee9a2e", "#f1cf45", "#5fa04e", "#3f86b8", "#7a5aa6"];
     const wood = paint.wood(s.wood);
@@ -779,7 +764,6 @@ export const BUILDS = {
     });
   }),
 
-  /** Two wagon wheels as the sides of a bench. */
   wheels: define({ wood: "#8a5a35", iron: "#4a4744" }, (k, { w, d, h }, s) => {
     const [wood, iron] = [paint.roughWood(s.wood), paint.castIron(s.iron)];
     const r = Math.min(h * 0.47, d / 2);
@@ -802,7 +786,6 @@ export const BUILDS = {
     k.within([0, seat, rear], [-lean, 0, 0], () => { for (const e of [-1, 0, 1]) k.box([e * (inner / 2 - 0.07), -0.1, -0.035], [0.07, long + 0.05, 0.035], wood); for (let i = 0; i < 3; i++) k.box([0, 0.09 + (i * (long - 0.09)) / 3, 0], [inner, (long - 0.09) / 3 - 0.02, 0.032], wood); });
   }),
 
-  /** A bench with a wheel on one side and handles on the other, to be pushed to the sun. */
   barrow: define({ wood: "#b98450", wheel: "#33383d" }, (k, { w, d, h }, s) => {
     const wood = paint.wood(s.wood);
     const r = 0.22;
@@ -834,7 +817,6 @@ export const BUILDS = {
     k.deck([(left + right) / 2, seat - 0.018, (d / 2 + rear) / 2 + 0.004], [right - left - 0.115, d / 2 - rear - 0.01], { board: 0.07, gap: 0.012, thick: 0.024 }, wood);
   }),
 
-  /** A bench over a stack of firewood. */
   firewood: define({ frame: "#33383d", wood: "#b07a47" }, (k, { w, d, h }, s) => {
     const metal = paint.metal(s.frame);
     const t = 0.04;
@@ -854,7 +836,6 @@ export const BUILDS = {
     }
   }),
 
-  /** A mountain farmhouse bench: thick planks, wedged legs that spread, a back cut to a pattern. */
   highland: define({ wood: "#c08650" }, (k, { w, d, h }, s) => {
     const wood = paint.wood(s.wood);
     const seat = seatOf(h);

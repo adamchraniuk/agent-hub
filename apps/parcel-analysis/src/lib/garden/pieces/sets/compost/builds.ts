@@ -32,7 +32,6 @@ const grip = (k: Kit, at: At, wide: number, high: number, cover: Paint, r = 0.01
 const ringAt = (r: number, y: number, count: number, [sx, sz]: [number, number] = [1, 1]): At[] => Array.from({ length: count }, (_, i) => { const a = (i / count) * Math.PI * 2; return [Math.sin(a) * r * sx, y, Math.cos(a) * r * sz]; });
 
 export const BUILDS = {
-  /** Bays side by side between walls of boards with gaps. The boards of the front slide out from above. */
   "slatted-bays": define({ bays: 3, wood: "#b98a5a", posts: "#94683f", lid: false as boolean }, (k, { w, d, h }, s) => {
     const post = 0.07;
     const board = paint.roughWood(s.wood);
@@ -62,7 +61,6 @@ export const BUILDS = {
     }
   }),
 
-  /** A closed plastic bin, narrower at the top, with a round lid and a hatch at the bottom. */
   "thermo-bin": define({ body: "#33483a", lid: "#25352b", ribs: 5 }, (k, { w, d, h }, s) => {
     const [body, lid] = [paint.plastic(s.body), paint.plastic(s.lid)];
     const top = h * 0.86;
@@ -102,7 +100,6 @@ export const BUILDS = {
     });
   }),
 
-  /** A drum on an axle that is turned by hand, in a frame of pipe. */
   tumbler: define({ drum: "#2f3335", hatch: "#6d9a3c", frame: "#8d9498", panels: 8 }, (k, { w, d, h }, s) => {
     const [drum, hatch, pipe] = [paint.plastic(s.drum), paint.plastic(s.hatch), paint.metal(s.frame)];
     const r = Math.min(d / 2 - 0.03, h * 0.36);
@@ -132,7 +129,6 @@ export const BUILDS = {
     for (const z of [-1, 1]) k.pole([-x + 0.02, y * 0.32, z * (d / 2) * 0.67], [x - 0.02, y * 0.32, z * (d / 2) * 0.67], 0.014, pipe);
   }),
 
-  /** Old pallets that stand on edge. */
   pallets: define({ bays: 1, front: false as boolean, wood: "#b39a78" }, (k, { w, d, h }, s) => {
     const wood = paint.roughWood(s.wood);
     const thick = 0.13;
@@ -156,7 +152,6 @@ export const BUILDS = {
     }
   }),
 
-  /** Welded wire: a ring around stakes, or flat panels. */
   "wire-cage": define({ form: "round" as "round" | "square" | "stakes", wire: "#7f8a84", leaves: true as boolean }, (k, { w, d, h }, s) => {
     const steel = paint.metal(s.wire);
     const [x, z] = [w / 2 - 0.02, d / 2 - 0.02];
@@ -189,7 +184,6 @@ export const BUILDS = {
     scraps(k, [0, 0], [w * 0.5, d * 0.5], h * (s.form === "round" ? 0.79 : 0.62), 14);
   }),
 
-  /** Round poles laid across each other like the corner of a log house. */
   "log-crib": define({ bays: 1, wood: "#a97e52" }, (k, { w, d, h }, s) => {
     const log = paint.roughWood(s.wood);
     const ends = paint.logEnd();
@@ -205,7 +199,6 @@ export const BUILDS = {
     for (let b = 0; b < s.bays; b++) { const wide = (2 * x) / s.bays; const c = -x + (b + 0.5) * wide; const full = h * [0.74, 0.5][b % 2]!; heap(k, c, [wide - r, 2 * z - r], full, b % 2 ? "#a08a74" : "#ffffff"); if (!b) scraps(k, [c, -0.05], [wide * 0.5, z], full * 0.98); }
   }),
 
-  /** Boards with notches that hook into each other at the corners. */
   "notched-boards": define({ top: "open" as "open" | "flat" | "raised", planed: true as boolean, wood: "#c99a63", sides: 4 }, (k, { w, d, h }, s) => {
     const wood = s.planed ? paint.wood(s.wood) : paint.roughWood(s.wood);
     const lid = s.top === "open" ? 0 : 0.05;
@@ -230,7 +223,6 @@ export const BUILDS = {
     }
   }),
 
-  /** Bays of bricks, blocks or field stones, with air holes. */
   masonry: define({ wall: "brick" as "brick" | "stone" | "block" | "timber", bays: 2, gate: true as boolean, thick: 0.12 }, (k, { w, d, h }, s) => {
     const cover = { brick: paint.redBrick(), stone: paint.masonry(), block: paint.concrete(), timber: paint.roughWood("#8a6d50") }[s.wall];
     const wood = paint.roughWood("#a98256");
@@ -283,7 +275,6 @@ export const BUILDS = {
     }
   }),
 
-  /** A round closed bin: a cone, a hive of rings or a bell. */
   "round-bin": define({ form: "cone" as "cone" | "hive" | "ribbed", body: "#3a5a3f", lid: "#2f4a34" }, (k, { w, d, h }, s) => {
     const [body, lid] = [paint.plastic(s.body), paint.plastic(s.lid)];
     const r = (w / 2 - 0.004) / (s.form === "ribbed" ? 1.07 : 1);
@@ -312,7 +303,6 @@ export const BUILDS = {
     }
   }),
 
-  /** Plastic panels with slots that clip together. */
   "clip-panels": define({ lid: true as boolean, body: "#2f3634", bays: 1 }, (k, { w, d, h }, s) => {
     const body = paint.plastic(s.body);
     const top = s.lid ? h - 0.06 : h;
@@ -326,7 +316,6 @@ export const BUILDS = {
     if (s.lid) for (const e of [-1, 1]) { k.box([(e * w) / 4, top, 0], [w / 2 - 0.006, 0.03, d], body); k.box([(e * w) / 4, top + 0.03, 0], [w * 0.36, 0.012, d * 0.8], body); grip(k, [(e * w) / 4, top + 0.036, d * 0.24], 0.12, 0.024, paint.plastic("#7da044"), 0.007); }
   }),
 
-  /** Trays on top of each other for worms, with a tap below. */
   "worm-tower": define({ round: true as boolean, trays: 4, body: "#8a5a3c", lid: "#3a4a3f" }, (k, { w, d, h }, s) => {
     const [body, lid] = [paint.plastic(s.body), paint.plastic(s.lid)];
     const r = w / 2 - 0.004;
@@ -345,7 +334,6 @@ export const BUILDS = {
     k.pole([0, legs + 0.05, deep * 0.78], [0, legs + 0.05, deep * 0.94], 0.016, lid); k.pole([0, legs + 0.05, deep * 0.92], [0, legs - 0.01, deep * 0.92], 0.012, lid); k.box([0, legs + 0.065, deep * 0.9], [0.07, 0.014, 0.018], paint.plastic("#c8442f"));
   }),
 
-  /** Painted wooden tiers like an old beehive. */
   "bee-hive": define({ tiers: 4, wall: "#e6e2d4", roof: "#7d8f86", legs: true as boolean, flat: false as boolean }, (k, { w, d, h }, s) => {
     const [wall, roof] = [paint.paintedWood(s.wall), paint.paintedWood(s.roof)];
     const low = s.legs ? 0.16 : 0;
@@ -368,7 +356,6 @@ export const BUILDS = {
     else { k.roof("gable", { at: [0, top, 0], size: [ra, rb], rise: rise - 0.045, paint: roof, thickness: 0.025, gable: wall, ridge: "z" }); k.box([0, h - 0.035, 0], [0.06, 0.035, rb], roof); }
   }),
 
-  /** A box with a sloping lid on hinges and boards at the front that lift out. */
   "lidded-chest": define({ bays: 1, open: false as boolean, felt: false as boolean, wood: "#b98a5a", painted: false as boolean }, (k, { w, d, h }, s) => {
     const wood = s.painted ? paint.paintedWood(s.wood) : paint.wood(s.wood);
     const lift = s.open ? 0.62 : 1;
@@ -410,7 +397,6 @@ export const BUILDS = {
     }
   }),
 
-  /** Woven willow or hazel between stakes. */
   wattle: define({ round: true as boolean, wood: "#94724e", bays: 1 }, (k, { w, d, h }, s) => {
     const rod = paint.roughWood(s.wood);
     const [x, z] = [w / 2 - 0.035, d / 2 - 0.035];
@@ -429,7 +415,6 @@ export const BUILDS = {
     for (let i = 0; i < s.bays; i++) { const wide = (2 * x) / s.bays; const c = -x + (i + 0.5) * wide; hurdle([c - wide / 2, z], [c + wide / 2, z], h * 0.45); const full = h * (i ? 0.48 : 0.72); heap(k, c, [wide - 0.04, 2 * z - 0.04], full, i ? "#a08a74" : "#ffffff"); scraps(k, [c, 0], [wide * 0.5, z], full * 0.98, 8); }
   }),
 
-  /** Baskets of wire full of stones. */
   gabion: define({ bays: 2, stone: "#aaa59b" }, (k, { w, d, h }, s) => {
     const t = 0.24;
     const steel = paint.galvanised();
@@ -446,7 +431,6 @@ export const BUILDS = {
     for (let i = 0; i < s.bays; i++) { const x = -w / 2 + t / 2 + (i + 0.5) * step; const full = h * (i ? 0.45 : 0.76); heap(k, x, [step - t, d - t], full, i ? "#a08a74" : "#ffffff"); scraps(k, [x, 0.1], [step * 0.4, d * 0.4], full * 0.98, 8); for (let j = 0; j < (i ? 2 : 4); j++) k.box([x, 0.01 + j * 0.15, d / 2 - 0.05], [step - t, 0.13, 0.03], paint.wood("#a98256")); }
   }),
 
-  /** Sheet steel: a corrugated ring or a box. */
   "steel-bin": define({ form: "ring" as "ring" | "box", rust: false as boolean, lid: false as boolean }, (k, { w, d, h }, s) => {
     const sheet = s.rust ? paint.rustedSteel() : paint.corrugated("#b7bdc0");
     const edge = s.rust ? paint.rustedSteel("#8f5230") : paint.galvanised();
@@ -470,7 +454,6 @@ export const BUILDS = {
     scraps(k, [0, 0], [x, d * 0.5], h * 0.784);
   }),
 
-  /** A barrel that tips over its middle, end over end, in a wooden or a steel frame. */
   "tipping-barrel": define({ timber: true as boolean, barrel: "#3f6b8a", frame: "#b07c49", tilt: 0.35 }, (k, { w, d, h }, s) => {
     const body = paint.plastic(s.barrel);
     const frame = s.timber ? paint.wood(s.frame) : paint.metal(s.frame);
@@ -495,7 +478,6 @@ export const BUILDS = {
     if (s.timber) k.box([0, y * 0.12, -d / 2 + 0.09], [2 * x, 0.08, 0.035], frame); else for (const f of [-1, 1]) k.pole([-x, 0.018, f * (d / 2 - 0.05)], [x, 0.018, f * (d / 2 - 0.05)], 0.016, frame, { sides: 6 });
   }),
 
-  /** A ball that rolls on a low stand. */
   "rolling-ball": define({ body: "#3b4245", stand: "#6d9a3c" }, (k, { w, d, h }, s) => {
     const [body, stand] = [paint.plastic(s.body), paint.plastic(s.stand)];
     const base = 0.16;
@@ -513,7 +495,6 @@ export const BUILDS = {
     for (const e of [-1, 1]) for (const f of [-1, 1]) k.wheel([e * q * 0.55, base * 0.9, f * q * 0.55], 0.05, 0.04, paint.rubber(), stand);
   }),
 
-  /** Bales of straw around a hot heap. */
   bales: define({ rows: 2, straw: "#e0c078" }, (k, { w, d, h }, s) => {
     const straw = paint.thatch(s.straw);
     const t = Math.min(0.4, w * 0.24);
@@ -535,7 +516,6 @@ export const BUILDS = {
     heap(k, 0, [w - 2 * t + 0.02, d - t], h * 0.84); scraps(k, [0, 0], [w * 0.3, d * 0.3], h * 0.82, 18);
   }),
 
-  /** A sack of tough cloth. */
   sack: define({ square: false as boolean, cloth: "#5f7a55", band: "#33413a", leaves: true as boolean }, (k, { w, d, h }, s) => {
     const [cloth, band] = [paint.fabric(s.cloth), paint.fabric(s.band)];
     const n = s.square ? 4 : 2;
@@ -553,7 +533,6 @@ export const BUILDS = {
     scraps(k, [0, 0], [w * 0.4, d * 0.4], y + 0.09 * top, 14);
   }),
 
-  /** A raised bed with a basket for scraps in its middle and a notch to reach it. */
   keyhole: define({ wall: "stone" as "stone" | "wood", plants: 5 }, (k, { w, d, h }, s) => {
     const r = w / 2 - 0.02;
     const ratio = d / w;
@@ -575,7 +554,6 @@ export const BUILDS = {
     for (let i = 0; i < s.plants; i++) { const a = gap + 0.35 + (i / Math.max(1, s.plants - 1)) * (turn - 2 * gap - 0.7); const q = (inner + r) / 2 + 0.02; const kind = (["herbs", "hosta", "daisies"] as const)[i % 3]!; k.plant([Math.sin(a) * q, bed * 0.9, Math.cos(a) * q * ratio], kind, { spread: Math.min(0.45, (r - inner) * 0.95), height: h * 0.32 }); }
   }),
 
-  /** Rings of concrete, as for a well. */
   "concrete-rings": define({ rings: 2 }, (k, { w, d, h }, s) => {
     const grey = paint.concrete();
     const r = w / 2 - 0.004;
@@ -594,7 +572,6 @@ export const BUILDS = {
     k.box([0, 0.02, r * stretch[1] - 0.015], [0.3, 0.26, 0.04], wood); k.box([0, 0.2, r * stretch[1] + 0.008], [0.1, 0.025, 0.012], paint.rubber());
   }),
 
-  /** A screen of boards with a planted trough as its lid. */
   "planted-lid": define({ wood: "#8f6a48", trim: "#5d4a3a", bays: 2 }, (k, { w, d, h }, s) => {
     const [wood, trim] = [paint.wood(s.wood), paint.wood(s.trim)];
     const top = h * 0.68;
@@ -612,7 +589,6 @@ export const BUILDS = {
     for (let i = 0; i < n; i++) k.plant([((i + 0.5) / n - 0.5) * (w - 0.1), top + trough - 0.04, i % 2 ? -d * 0.12 : d * 0.1], (["lavender", "daisies", "grass"] as const)[i % 3]!, { spread: Math.min(0.36, d * 0.5), height: h - top - trough + 0.02 });
   }),
 
-  /** An oil drum on a stand, turned with a crank. */
   "steel-drum": define({ drum: "#4f7466", frame: "#a47a4e" }, (k, { w, d, h }, s) => {
     const [drum, frame] = [paint.metal(s.drum), paint.wood(s.frame)];
     const r = Math.min(h * 0.32, d * 0.42);
@@ -631,7 +607,6 @@ export const BUILDS = {
     k.box([cx, y * 0.28 + 0.07, 0], [long + 0.2, 0.035, 0.1], frame);
   }),
 
-  /** Two bays under a small roof that keeps the rain off. */
   "roofed-bays": define({ bays: 2, wood: "#a9794a", posts: "#7d5836" }, (k, { w, d, h }, s) => {
     const [wood, post] = [paint.wood(s.wood), paint.wood(s.posts)];
     const [x, z] = [w / 2 - 0.14, d / 2 - 0.16];

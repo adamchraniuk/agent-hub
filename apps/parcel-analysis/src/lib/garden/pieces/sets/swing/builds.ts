@@ -266,7 +266,6 @@ function slide(k: Kit, x: number, top: number, from: number, to: number, colour:
 const HOLDS = ["#c9443b", "#e0a63a", "#3f7f9c", "#5f9150"];
 
 export const BUILDS = {
-  /** Two pairs of round logs that cross under a long log. */
   "log-frame": define({ items: "plank plank", chain: false as boolean, ladder: false as boolean, wood: "#c69560", seat: "#b3432f" }, (k, { w, d, h }, s) => {
     const r = Math.min(0.06, h * 0.03);
     const log = paint.roughWood(s.wood);
@@ -291,7 +290,6 @@ export const BUILDS = {
     hangAll(k, s.items, beam - r, 2 * x - 0.4, s);
   }),
 
-  /** Squared timber: legs that hold the beam between them, with steel shoes. */
   "square-frame": define({ items: "plank baby plank", chain: true as boolean, painted: false as boolean, wood: "#c79a63", seat: "#2f6f8f" }, (k, { w, d, h }, s) => {
     const post = 0.09;
     const wood = s.painted ? paint.paintedWood(s.wood) : paint.wood(s.wood);
@@ -304,13 +302,11 @@ export const BUILDS = {
     hangAll(k, s.items, h - 0.13, 2 * x - 0.35, s);
   }),
 
-  /** Legs and beam of one bent steel pipe. */
   "pipe-frame": define({ items: "nest", chain: true as boolean, frame: "#4f7f8c", seat: "#e0a63a" }, (k, { w, d, h }, s) => {
     const beam = pipeFrame(k, { w, d, h }, s.frame);
     hangAll(k, s.items, beam, w - 0.55, s);
   }),
 
-  /** A steel frame with a chute and its ladder at one end. */
   "pipe-slide": define({ items: "belt gondola", frame: "#3f6f9c", seat: "#d8a02e", chute: "#c9443b" }, (k, { w, d, h }, s) => {
     const side = 0.62;
     const pipe = paint.metal(s.frame);
@@ -330,7 +326,6 @@ export const BUILDS = {
     k.pole([w / 2 - side - 0.05, h * 0.33, 0], [x - 0.24, h * 0.33, 0], 0.018, pipe);
   }),
 
-  /** One end of the frame is a slope to climb: boards with holds, a net or rungs. */
   "climbing-frame": define({ items: "plank plank", slope: "holds" as "holds" | "net" | "rungs", wood: "#c38d55", seat: "#4d7f3f" }, (k, { w, d, h }, s) => {
     const post = 0.09;
     const wood = paint.wood(s.wood);
@@ -357,7 +352,6 @@ export const BUILDS = {
     hangAll(k, s.items, h - 0.13, w - wide - 0.55, { seat: s.seat, chain: false });
   }),
 
-  /** A little tower with a platform and a chute, and an arm with swings. */
   tower: define({ items: "plank plank", roof: "gable" as "gable" | "tent" | "none", way: "ladder" as "ladder" | "holds", sand: true as boolean, wood: "#c08f58", accent: "#4d7f3f", chute: "#d8a02e" }, (k, { w, d, h }, s) => {
     const wood = paint.wood(s.wood);
     const colour = paint.paintedWood(s.accent);
@@ -403,7 +397,6 @@ export const BUILDS = {
     });
   }),
 
-  /** Two upright posts with a beam across, on cross feet or straight in the ground. */
   gate: define({ items: "disc", make: "log" as "log" | "steel" | "timber", wood: "#a9794c", seat: "#e8dcc4" }, (k, { w, d, h }, s) => {
     const steel = s.make === "steel";
     const post = steel ? 0.08 : s.make === "log" ? 0.13 : 0.11;
@@ -430,7 +423,6 @@ export const BUILDS = {
     hangAll(k, s.items, beam, 2 * x - 0.45, { seat: s.seat, chain: false });
   }),
 
-  /** Four poles that cross at the top like those of a tepee. */
   tepee: define({ items: "nest", canvas: false as boolean, wood: "#b98a55", seat: "#4d8a8f" }, (k, { w, d, h }, s) => {
     const r = 0.05;
     const pole = paint.roughWood(s.wood);
@@ -453,7 +445,6 @@ export const BUILDS = {
     else hangAll(k, s.items, cross - 0.05, 0.9, { seat: s.seat });
   }),
 
-  /** Two bows of one bent pipe that lean on each other. */
   arch: define({ bench: true as boolean, frame: "#3d4245", wood: "#b07a45", ring: "#7c8f76" }, (k, { w, d, h }, s) => {
     const pipe = paint.metal(s.frame);
     const r = 0.03;
@@ -471,7 +462,6 @@ export const BUILDS = {
     if (!s.bench) k.pole([-0.4, top - 0.01, 0], [0.4, top - 0.01, 0], 0.02, pipe);
   }),
 
-  /** A bench of slats on chains in an open wooden frame. */
   "bench-frame": define({ make: "timber" as "timber" | "log", stand: false as boolean, heart: false as boolean, painted: false as boolean, cushions: false as boolean, wood: "#b07a45", cloth: "#e4dccb" }, (k, { w, d, h }, s) => {
     const wide = Math.min(1.5, w - 0.7);
     const log = s.make === "log";
@@ -495,7 +485,6 @@ export const BUILDS = {
     hangBench(k, swingBench(k, { wide, deep: 0.5, wood: s.wood, stand: s.stand, heart: s.heart, painted: s.painted, cloth: s.cushions ? s.cloth : undefined }), h - 0.12, log);
   }),
 
-  /** A bench on chains under a roof of its own. */
   "roofed-bench": define({ cover: "shakes" as "shakes" | "boards" | "shingles" | "cloth", sides: "open" as "open" | "lattice", cushions: false as boolean, wood: "#a8713f", roof: "#8a6a4c", cloth: "#7c8f76" }, (k, { w, d, h }, s) => {
     const wood = paint.wood(s.wood);
     const over = 0.18;
@@ -535,7 +524,6 @@ export const BUILDS = {
     hangBench(k, swingBench(k, { wide: Math.min(1.6, 2 * x - 0.32), deep: 0.52, wood: s.wood, stand: s.cover === "shingles", cloth: s.cushions ? s.cloth : undefined }), eaves - 0.02);
   }),
 
-  /** A bench between the four posts of a small pergola. */
   "pergola-bench": define({ trellis: false as boolean, green: false as boolean, painted: false as boolean, metal: false as boolean, cushions: true as boolean, wood: "#a8713f", cloth: "#e8dfcd" }, (k, { w, d, h }, s) => {
     const wood = s.metal ? paint.metal(s.wood) : s.painted ? paint.paintedWood(s.wood) : paint.wood(s.wood);
     const post = s.metal ? 0.08 : 0.1;
@@ -558,7 +546,6 @@ export const BUILDS = {
     hangBench(k, swingBench(k, { wide: Math.min(1.6, 2 * x - 0.35), deep: 0.54, wood: s.metal ? "#a8713f" : s.wood, painted: s.painted, stand: s.painted, cloth: s.cushions ? s.cloth : undefined }), h - 0.23);
   }),
 
-  /** A hanging bed in a cube of square pipe. */
   daybed: define({ top: "slats" as "slats" | "curtains", frame: "#383c3f", cloth: "#e9e3d6", accent: "#b7774a" }, (k, { w, d, h }, s) => {
     const pipe = paint.metal(s.frame);
     const post = 0.07;
@@ -582,7 +569,6 @@ export const BUILDS = {
     for (const a of SIDES) for (const b of SIDES) { k.rope([a * (bw / 2 - 0.02), y + 0.08, b * (bd / 2 - 0.06)], [a * (bw / 2 - 0.02), h - post, b * (z - 0.01)], paint.ropes(), { radius: 0.014 }); k.lathe([a * (bw / 2 - 0.02), y + 0.1, b * (bd / 2 - 0.05)], [[0, 0], [0.03, 0.015], [0.03, 0.05], [0, 0.065]], paint.ropes(), { sides: 7 }); }
   }),
 
-  /** A sofa for two or three under a cloth roof, in a frame of bent pipe. */
   "canopy-sofa": define({ places: 3, frame: "#3b4043", cloth: "#7c8f76", trim: "#efe8d8", cushion: "#e8dabb" }, (k, { w, d, h }, s) => {
     const pipe = paint.metal(s.frame);
     const r = 0.021;
@@ -635,7 +621,6 @@ export const BUILDS = {
     for (const side of [-1, 1]) k.cushion([side * (wide / 2 - 0.2), seat + 0.13, back + 0.17], [0.34, 0.32, 0.1], paint.fabric(s.cloth), { turn: [-0.45, side * -0.25, 0], puff: 0.05 });
   }),
 
-  /** A sofa in a square frame of aluminium under a flat roof. */
   "cube-sofa": define({ roof: "louvre" as "louvre" | "sail", weave: false as boolean, frame: "#3a3f42", cushion: "#d8d4ca", accent: "#c27a4a" }, (k, { w, d, h }, s) => {
     const pipe = paint.metal(s.frame);
     const post = 0.06;
@@ -666,7 +651,6 @@ export const BUILDS = {
     for (const b of SIDES) k.box([0, h - 0.125, b * (deep / 2 - 0.05) * 0.8 - 0.02], [w - 0.1, 0.05, 0.03], pipe);
   }),
 
-  /** A deep shell to sit in, on the hook of a bent pole. */
   "egg-chair": define({ shell: "closed" as "closed" | "basket" | "bubble", places: 1, frame: "#3a3e41", weave: "#8a6a4c", cushion: "#e6ddca" }, (k, { w, d, h }, s) => {
     const pipe = paint.metal(s.frame);
     const base = Math.min(w, d) / 2 - 0.03;
@@ -706,7 +690,6 @@ export const BUILDS = {
     }
   }),
 
-  /** A large upright hoop with a net to sit in. */
   "ring-chair": define({ make: "net" as "net" | "wood", frame: "#c2a35a", cloth: "#d9d2c3", accent: "#4f6f63" }, (k, { w, d, h }, s) => {
     const wooden = s.make === "wood";
     const body = wooden ? paint.wood(s.frame) : paint.metal(s.frame);
@@ -731,7 +714,6 @@ export const BUILDS = {
     for (const e of SIDES) k.cushion([e * half * 0.5, y + 0.11, -rail * 0.45], [0.42, 0.4, 0.13], paint.fabric(e > 0 ? s.accent : s.cloth), { turn: [-0.3, -e * 0.25, 0], puff: 0.06 });
   }),
 
-  /** Two benches face to face on one floor that swings as a whole. */
   "face-to-face": define({ cover: "shingles" as "shingles" | "cloth" | "none", make: "wood" as "wood" | "steel", frame: "#a8713f", wood: "#a8713f", roof: "#7a4a3c" }, (k, { w, d, h }, s) => {
     const steel = s.make === "steel";
     const body = steel ? paint.metal(s.frame) : paint.wood(s.frame);
@@ -761,7 +743,6 @@ export const BUILDS = {
     if (s.cover !== "none" && !steel) { for (const a of SIDES) k.pole([a * 0.1, 0.62, 0], [a * 0.1, 0.62, 0.001], 0.01, body); }
   }),
 
-  /** A bench that glides on short links over a low base. */
   "glider-bench": define({ stand: false as boolean, wood: "#a8713f", cushions: true as boolean, cloth: "#6f8794" }, (k, { w, d, h }, s) => {
     const wood = paint.wood(s.wood);
     const x = w / 2 - 0.05;
@@ -782,7 +763,6 @@ export const BUILDS = {
     for (const a of SIDES) { k.beam([a * (wide / 2 - 0.05), 0.16, -deep / 2], [a * (wide / 2 - 0.05), 0.16, deep / 2], [0.045, 0.06], wood); for (const b of SIDES) k.beam([a * (wide / 2 - 0.05), 0.16, b * deep * 0.4], [a * (wide / 2 - 0.05), 0.42, b * deep * 0.4], [0.045, 0.045], wood); }
   }),
 
-  /** A beam over a stand in the middle: one goes up when the other goes down. */
   seesaw: define({ make: "log" as "log" | "steel", places: 2, wood: "#b98a55", seat: "#b3432f" }, (k, { w, d, h }, s) => {
     const steel = s.make === "steel";
     const body = steel ? paint.metal(s.wood) : paint.roughWood(s.wood);
@@ -808,7 +788,6 @@ export const BUILDS = {
     });
   }),
 
-  /** A low frame of thick plastic pipe for the smallest. */
   toddler: define({ make: "plastic" as "plastic" | "wood", frame: "#5b9a8b", joint: "#e8c35a", seat: "#d9694a" }, (k, { w, d, h }, s) => {
     const wooden = s.make === "wood";
     const body = wooden ? paint.wood(s.frame) : paint.plastic(s.frame);
@@ -829,7 +808,6 @@ export const BUILDS = {
     babySeat(k, [0, h - r * 2.2, 0], h - r * 2.2 - 0.32, { seat: s.seat });
   }),
 
-  /** Trunks as they grew, with forks that carry a crooked beam. */
   branches: define({ items: "log", wood: "#8b7258" }, (k, { w, d, h }, s) => {
     const bark = paint.bark(s.wood);
     const x = w / 2 - 0.3;

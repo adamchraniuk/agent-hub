@@ -76,7 +76,6 @@ const oval = (rx: number, rz: number) => (t: number): Flat => [Math.sin(t * TURN
 const SEAT = 0.03;
 
 export const BUILDS = {
-  /** A square of boards. */
   "board-box": define({ seats: "corners" as "corners" | "edge" | "none", cover: "none" as "none" | "tarp", wood: "#c79a63", accent: "#4f7f9c" }, (k, { w, d, h }, s) => {
     const wood = paint.wood(s.wood);
     const flat = s.seats === "none" ? 0 : SEAT;
@@ -105,7 +104,6 @@ export const BUILDS = {
     if (s.cover === "none") toys(k, level(rim), [0, 0], Math.min(w, d) * 0.6, undefined, h);
   }),
 
-  /** The two halves of the lid fold out to benches. */
   "folding-lid": define({ open: true as boolean, wood: "#b98a55" }, (k, { w, d, h }, s) => {
     const wood = paint.wood(s.wood);
     const box = Math.min(0.28, h * 0.6);
@@ -129,7 +127,6 @@ export const BUILDS = {
     }
   }),
 
-  /** A square box under a cloth roof on two posts. */
   "cloth-roof": define({ roof: "tilt" as "tilt" | "arch" | "tent", wood: "#c79a63", cloth: "#5f8f9c", trim: "#f0ead8" }, (k, { w, d, h }, s) => {
     const wood = paint.wood(s.wood);
     const box = 0.24;
@@ -164,7 +161,6 @@ export const BUILDS = {
     toys(k, box * 0.6, [0, 0], Math.min(w, d) * 0.5);
   }),
 
-  /** A little open house over the sand. */
   house: define({ counter: false as boolean as boolean, roof: "boards" as "boards" | "shingles", wood: "#c08f58", accent: "#b3432f" }, (k, { w, d, h }, s) => {
     const wood = paint.wood(s.wood);
     const accent = paint.paintedWood(s.accent);
@@ -190,7 +186,6 @@ export const BUILDS = {
     toys(k, box * 0.6, [0, s.counter ? -0.1 : 0], Math.min(w, d) * 0.45);
   }),
 
-  /** Boards around more than four sides, with a seat on each. */
   "many-sided": define({ sides: 6, layers: 2, wide: 0.2, wood: "#b57f49" }, (k, { w, d, h }, s) => {
     const wood = paint.wood(s.wood);
     const outer = cornersOf(s.sides, w / 2, d / 2);
@@ -211,7 +206,6 @@ export const BUILDS = {
     toys(k, level(h), [0, 0], Math.min(w, d) * 0.55, ["#e0a63a", "#5f9150"], h);
   }),
 
-  /** A quarter of a circle for a corner. */
   corner: define({ wood: "#a8713f", bench: true as boolean }, (k, { w, d, h }, s) => {
     const wood = paint.wood(s.wood);
     const low = Math.min(0.3, h * 0.6);
@@ -228,7 +222,6 @@ export const BUILDS = {
     toys(k, low * 0.6, [-w * 0.02, -d * 0.02], Math.min(w, d) * 0.42);
   }),
 
-  /** Short posts side by side around the sand. */
   palisade: define({ shape: "round" as "round" | "bean", wave: 0, wood: "#b98a55" }, (k, { w, d, h }, s) => {
     const r = 0.055;
     const log = paint.roughWood(s.wood);
@@ -248,7 +241,6 @@ export const BUILDS = {
     toys(k, sand, [0, s.shape === "bean" ? -d * 0.14 : 0], Math.min(w, d) * 0.5, ["#4f8f9c", "#d08a2e"], h);
   }),
 
-  /** Lying logs that cross at the corners. */
   logs: define({ layers: 2, stumps: false as boolean as boolean, wood: "#b98a55" }, (k, { w, d, h }, s) => {
     const log = paint.roughWood(s.wood);
     const ends = paint.logEnd();
@@ -266,7 +258,6 @@ export const BUILDS = {
     toys(k, level(low), [0, 0], Math.min(x, z) * 1.2, undefined, h);
   }),
 
-  /** Boulders in a ring. */
   boulders: define({ grasses: 2, stone: "#aaa498" }, (k, { w, d, h }, s) => {
     const count = Math.max(9, Math.round((Math.PI * (w + d)) / 2 / 0.42));
     const at = (t: number, inset: number): Flat => { const q = 1 + 0.05 * Math.sin(t * TURN * 3 + 1); return [Math.sin(t * TURN) * (w / 2 - inset) * Math.min(1, q), Math.cos(t * TURN) * (d / 2 + 0.03 - inset) * Math.min(1, q)]; };
@@ -276,7 +267,6 @@ export const BUILDS = {
     toys(k, h * 0.42, [0, 0.1], Math.min(w, d) * 0.42, undefined, h);
   }),
 
-  /** A round wall of masonry, bricks or one cast ring. */
   "round-wall": define({ wall: "stone" as "stone" | "brick" | "concrete" | "corten", wood: "#a8713f" }, (k, { w, d, h }, s) => {
     const [rx, stretch] = [w / 2, [1, d / w] as [number, number]];
     const deep = s.wall === "corten" ? 0.06 : s.wall === "concrete" ? 0.11 : 0.22;
@@ -295,7 +285,6 @@ export const BUILDS = {
     toys(k, level(h), [0.04, 0.05], Math.min(w, d) * 0.5, undefined, h);
   }),
 
-  /** A square of concrete or steel with a wooden bench on one side. */
   "modern-square": define({ body: "concrete" as "concrete" | "corten" | "gabion", wood: "#a8713f" }, (k, { w, d, h }, s) => {
     const thick = s.body === "corten" ? 0.05 : s.body === "gabion" ? 0.24 : 0.12;
     const low = s.body === "gabion" ? h - SEAT - 0.012 : Math.min(0.3, h * 0.68);
@@ -326,7 +315,6 @@ export const BUILDS = {
     toys(k, level(low), [-0.05, 0.12], Math.min(w, d) * 0.45, ["#4f8f9c", "#e0a63a"], h);
   }),
 
-  /** A hull of boards with a mast. The bow is on the right. */
   ship: define({ sail: "square" as "square" | "flags", cabin: false as boolean as boolean, wood: "#a8713f", cloth: "#f0ead8", accent: "#c9443b" }, (k, { w, d, h }, s) => {
     const wood = paint.wood(s.wood);
     const side = Math.min(0.5, h * 0.26);
@@ -374,7 +362,6 @@ export const BUILDS = {
     bucket(k, [w * 0.18, side * 0.5, d * 0.12], "#e0a63a"); 
   }),
 
-  /** An old rowing boat full of sand. */
   "rowing-boat": define({ paint: "#4f7f9c", inside: "#e6dfce" }, (k, { w, d, h }, s) => {
     const outer = paint.paintedWood(s.paint);
     const shape = (u: number, v: number): At => {
@@ -397,7 +384,6 @@ export const BUILDS = {
     for (const e of SIDES) for (const z of SIDES) k.beam([e * w * 0.24, 0, z * d * 0.4], [e * w * 0.24, h * 0.42, z * d * 0.26], [0.05, 0.05], paint.roughWood("#8f7a62"));
   }),
 
-  /** A timber gantry with a pulley and a bucket, and a funnel with a chute. */
   hoist: define({ wood: "#b98a55", accent: "#c9443b" }, (k, { w, d, h }, s) => {
     const wood = paint.wood(s.wood);
     const box = 0.26;
@@ -431,7 +417,6 @@ export const BUILDS = {
     sandCastle(k, [-w * 0.24, box * 0.66, d * 0.22], 0.8);
   }),
 
-  /** Two curved steps of seats at the back, a round of sand in front. */
   amphitheatre: define({ wood: "#a8713f" }, (k, { w, d, h }, s) => {
     const wood = paint.wood(s.wood);
     const [inner, middle, outer] = [0.6, 0.8, 1] as const;
@@ -456,7 +441,6 @@ export const BUILDS = {
     k.within([0, 0, cz], 0, () => { sandDisc(k, oval(rx * inner, rz * inner - 0.03), 0.11, 28); toys(k, 0.11, [0, 0.08], Math.min(rx, rz) * 0.85); });
   }),
 
-  /** Plastic shells: an open scallop, a turtle, a flower. */
   shell: define({ make: "scallop" as "scallop" | "turtle" | "flower", tone: "#4f8f9c", accent: "#e0a63a" }, (k, { w, d, h }, s) => {
     const body = paint.plastic(s.tone);
     const accent = paint.plastic(s.accent);
@@ -510,7 +494,6 @@ export const BUILDS = {
     }
   }),
 
-  /** A box on legs, to stand at. */
   table: define({ make: "sand" as "sand" | "kitchen", wood: "#c79a63", accent: "#5f8f7c" }, (k, { w, d, h }, s) => {
     const wood = paint.wood(s.wood);
     const kitchen = s.make === "kitchen";
@@ -545,7 +528,6 @@ export const BUILDS = {
     if (kitchen) { sandCastle(k, [-w * 0.3, top - 0.06, 0], 0.4); }
   }),
 
-  /** A lorry or a train of boxes on wheels. */
   vehicle: define({ make: "lorry" as "lorry" | "train" | "tractor", body: "#c9443b", accent: "#e0a63a", wood: "#c79a63" }, (k, { w, d, h }, s) => {
     const [body, accent, wood] = [paint.paintedWood(s.body), paint.paintedWood(s.accent), paint.wood(s.wood)];
     const cab = s.make === "tractor" ? w * 0.42 : Math.min(0.85, w * 0.34);
@@ -606,7 +588,6 @@ export const BUILDS = {
     }
   }),
 
-  /** A box with a digger that turns and lifts. */
   digger: define({ steel: "#e0a63a", wood: "#b98a55" }, (k, { w, d, h }, s) => {
     const wood = paint.wood(s.wood);
     const box = 0.24;
@@ -634,7 +615,6 @@ export const BUILDS = {
     k.lathe([w * 0.27, box * 0.55, d * 0.2], [[0.3, 0], [0.16, 0.1], [0.04, 0.17], [0, 0.175]], paint.sand("#dcc692"), { sides: 14 });
   }),
 
-  /** Sunk into the ground or a terrace, with a cover that rolls off on rails. */
   "rolling-lid": define({ wood: "#9d8f7c", half: 0.5 }, (k, { w, d, h }, s) => {
     const wood = paint.wood(s.wood);
     const low = h - 0.12;
@@ -653,7 +633,6 @@ export const BUILDS = {
     toys(k, low * 0.66, [-w / 2 + box * 0.42, 0.06], Math.min(box, d) * 0.5, undefined, h);
   }),
 
-  /** Two boxes at two heights joined to a corner. */
   "two-levels": define({ wood: "#c08650", accent: "#5f7f6a" }, (k, { w, d, h }, s) => {
     const wood = paint.wood(s.wood);
     const low = h * 0.55;
@@ -672,7 +651,6 @@ export const BUILDS = {
     toys(k, low * 0.62, [w * 0.24, -d / 2 + deep / 2], deep * 0.6, undefined, h);
   }),
 
-  /** A pump, a stepped channel and a sand basin below. */
   "water-play": define({ wood: "#a9794c", steel: "#6f777b" }, (k, { w, d, h }, s) => {
     const wood = paint.wood(s.wood);
     const box = 0.26;
@@ -701,7 +679,6 @@ export const BUILDS = {
     bucket(k, [w / 2 - 0.35, box * 0.62, d * 0.25], "#e0a63a"); sandCastle(k, [w / 2 - 0.4, box * 0.64, -d * 0.2], 0.8);
   }),
 
-  /** Four corner towers of posts with battlements between them. */
   castle: define({ wood: "#b98a55", flag: "#c9443b" }, (k, { w, d, h }, s) => {
     const wood = paint.wood(s.wood);
     const t = 0.34;
@@ -727,7 +704,6 @@ export const BUILDS = {
     toys(k, 0.17, [0, 0], Math.min(w, d) * 0.45);
   }),
 
-  /** Willow rods woven around stakes. */
   willow: define({ rows: 6, cane: "#94683f" }, (k, { w, d, h }, s) => {
     const n = Math.max(14, Math.round((Math.PI * (w + d)) / 2 / 0.3)) & ~1;
     const [rx, rz] = [w / 2 - 0.035, d / 2 - 0.035];
@@ -739,7 +715,6 @@ export const BUILDS = {
     toys(k, level(h), [0, 0], Math.min(w, d) * 0.5, ["#5f9150", "#c9443b"], h);
   }),
 
-  /** Open shade over a sandpit: rafters, a sail or a parasol. */
   shade: define({ make: "pergola" as "pergola" | "sail" | "parasol" | "tepee", wood: "#a8713f", cloth: "#e6dcc4" }, (k, { w, d, h }, s) => {
     const wood = paint.wood(s.wood);
     const box = 0.26;
@@ -779,7 +754,6 @@ export const BUILDS = {
     }
   }),
 
-  /** Half of an oak barrel. */
   barrel: define({ wood: "#9a6b42" }, (k, { w, d, h }, s) => {
     const r = w / 2;
     const stretch: [number, number] = [1, d / w];
@@ -790,7 +764,6 @@ export const BUILDS = {
     toys(k, h * 0.62, [0, 0], w * 0.6, ["#4f8f9c", "#c9443b"], h);
   }),
 
-  /** A box inside a low picket fence with a gate. */
   fenced: define({ wood: "#efece4", box: "#c79a63" }, (k, { w, d, h }, s) => {
     const white = paint.paintedWood(s.wood);
     const wood = paint.wood(s.box);

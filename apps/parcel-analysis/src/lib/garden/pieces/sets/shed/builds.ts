@@ -243,7 +243,6 @@ export type Cover = keyof typeof COVER;
 const about = (w: number, d: number, side = 0.14, front = 0.16): Body => ({ x0: -w / 2 + side, x1: w / 2 - side, z0: -d / 2 + side, z1: d / 2 - front });
 
 export const BUILDS = {
-  /** The common garden house with a pitched roof. */
   "gable-house": define({ gableFront: true as boolean, clad: "stand" as Clad, finish: "oiled" as Finish, wall: paint.WOOD.spruce as string, trim: "#f1ece0", cover: "shingles" as Cover, roof: "#6b4038", door: "ledged" as DoorKind, leaf: "#c99a63", leaves: 1, windows: "none" as "none" | "front" | "sides", shutters: false as boolean, flowers: false as boolean, steep: 0.3 }, (k, { w, d, h }, s) => {
     const [wall, trim] = [FINISH[s.finish](s.wall), FINISH[s.finish](s.trim)];
     const eave = h * (1 - s.steep);
@@ -261,7 +260,6 @@ export const BUILDS = {
     k.box([aside, 0, d / 2 - 0.08], [dw + 0.2, 0.05, 0.15], paint.roughWood("#6f655a"));
   }),
 
-  /** A big door that slides on a steel rail in front of the wall. */
   "sliding-barn": define({ clad: "batten" as Clad, wall: "#a39d92", leaf: "#a06a42", roof: "#4a4f53" }, (k, { w, d, h }, s) => {
     const wall = paint.roughWood(s.wall);
     const under = profileRoof(k, "gable", { across: "x", size: [w, d], eave: h * 0.68, top: h, paint: paint.metal(s.roof), seams: true, trim: paint.metal(s.roof) });
@@ -285,7 +283,6 @@ export const BUILDS = {
     });
   }),
 
-  /** One roof slope, to the back, to the front or to a side. */
   "lean-to": define({ high: "front" as "front" | "back" | "left", clad: "lie" as Clad, finish: "painted" as Finish, wall: "#3b3f42", trim: "#3b3f42", leaf: "#b98350", cover: "felt" as Cover, roof: "#55585a", pitch: 0.18, door: "flush" as DoorKind, leaves: 1, glass: "strip" as "none" | "strip" | "window" | "tall", doorAt: 0 }, (k, { w, d, h }, s) => {
     const [wall, trim] = [FINISH[s.finish](s.wall), FINISH[s.finish](s.trim)];
     const eave = h * (1 - s.pitch);
@@ -303,7 +300,6 @@ export const BUILDS = {
     if (s.high !== "left") k.beam([-w / 2 + 0.02, under(0, -d / 2) - 0.05, -d / 2 + 0.03], [w / 2 - 0.02, under(0, -d / 2) - 0.05, -d / 2 + 0.03], [0.05, 0.05], trim);
   }),
 
-  /** A modern box with a flat roof. */
   "flat-box": define({ clad: "slats" as Clad, wall: "#a8713f", frame: "#383d41", door: "hidden" as "hidden" | "glass" | "double", canopy: 0, plain: "wood" as "wood" | "plaster" }, (k, { w, d, h }, s) => {
     const metal = paint.metal(s.frame);
     const top = h - 0.16;
@@ -334,7 +330,6 @@ export const BUILDS = {
     if (s.canopy) k.deck([0, 0, d / 2 - 0.04 - (s.canopy * d) / 2], [w - 0.02, s.canopy * d + 0.06], { board: 0.14, thick: 0.06 }, paint.wood(s.wall));
   }),
 
-  /** A roof with four slopes. */
   "hip-house": define({ clad: "lap" as Clad, finish: "painted" as Finish, wall: "#dfe3da", trim: "#ffffff", leaf: "#54707a", cover: "tiles" as Cover, roof: "#a9563c", pitch: 0.28, leaves: 1, windows: 2, finial: false as boolean }, (k, { w, d, h }, s) => {
     const [wall, trim] = [FINISH[s.finish](s.wall), FINISH[s.finish](s.trim)];
     const crest = h - (s.finial ? 0.2 : 0.02);
@@ -350,7 +345,6 @@ export const BUILDS = {
     if (s.windows > 0) for (const f of ["left", "right"] as const) on(k, body, f, 0, 1.05, () => windowIn(k, Math.min(0.8, d * 0.35), 0.7, trim));
   }),
 
-  /** A roof bent into an arch over straight walls. */
   "arched-roof": define({ clad: "stand" as Clad, wall: "#c08650", trim: "#5a4636", cover: "shakes" as Cover, roof: "#a58262" }, (k, { w, d, h }, s) => {
     const [wall, trim] = [paint.wood(s.wall), paint.wood(s.trim)];
     const under = profileRoof(k, "round", { across: "x", size: [w, d], eave: h * 0.66, top: h, paint: COVER[s.cover](s.roof), trim });
@@ -371,7 +365,6 @@ export const BUILDS = {
     for (const f of ["left", "right"] as const) on(k, body, f, 0, 0.95, () => windowIn(k, d * 0.3, 0.45, trim));
   }),
 
-  /** A small barn: a broken roof with a loft, large doors with crosses. */
   "gambrel-barn": define({ clad: "stand" as Clad, wall: "#8f3a2e", trim: "#f3efe6", roof: "#4d5052", leaves: 2, hatch: true as boolean, store: false as boolean, sideDoor: false as boolean }, (k, { w, d, h }, s) => {
     const [wall, trim] = [paint.paintedWood(s.wall), paint.paintedWood(s.trim)];
     const extra = s.store ? w * 0.28 : 0;
@@ -395,7 +388,6 @@ export const BUILDS = {
     }
   }),
 
-  /** A long slope to the back and a short one to the front. */
   saltbox: define({ clad: "lap" as Clad, wall: "#7e8f86", trim: "#efeade", leaf: "#b35f3a", roof: "#5b5552" }, (k, { w, d, h }, s) => {
     const [wall, trim] = [paint.paintedWood(s.wall), paint.paintedWood(s.trim)];
     const crest = h * 0.82;
@@ -413,7 +405,6 @@ export const BUILDS = {
     k.pointedRoof([0, h - 0.24, z], 0.4, 0.2, 4, paint.shingles(s.roof), 0.025);
   }),
 
-  /** Round logs that cross at the corners. */
   "log-cabin": define({ wood: "#c08a52", roof: "#7b6a55", cover: "shakes" as Cover, thick: 0.15, gableFront: true as boolean, chimney: false as boolean }, (k, { w, d, h }, s) => {
     const log = paint.wood(s.wood);
     const crest = s.chimney ? h - 0.24 : h;
@@ -429,7 +420,6 @@ export const BUILDS = {
     if (s.chimney) { k.box([w * 0.22, h * 0.7, -d * 0.18], [0.3, h * 0.3 - 0.05, 0.3], paint.stone("#b3aa9b")); k.box([w * 0.22, h - 0.05, -d * 0.18], [0.36, 0.05, 0.36], paint.stone()); }
   }),
 
-  /** Thin pressed steel sheets with sliding doors. */
   "sheet-metal": define({ profile: "gable" as Profile, wall: "#6d7f72", trim: "#e4e4dc", doors: 2, window: false as boolean, ribs: 0.16, side: false as boolean }, (k, { w, d, h }, s) => {
     const [wall, trim] = [paint.metal(s.wall), paint.metal(s.trim)];
     const under = profileRoof(k, s.profile, { across: s.side ? "z" : "x", size: [w, d], eave: h * (s.profile === "gable" ? 0.84 : 0.88), top: h, paint: wall, thick: 0.02, trim, seams: true });
@@ -463,7 +453,6 @@ export const BUILDS = {
     if (s.window) on(k, body, "right", 0, 1.1, () => windowIn(k, d * 0.36, 0.4, trim, { panes: [2, 1] }), 0.024);
   }),
 
-  /** Moulded plastic panels with rounded edges. */
   resin: define({ profile: "gable" as Profile, wall: "#cfc8b8", trim: "#6f665c", roof: "#5d5a56", planks: true as boolean, skylight: false as boolean, window: true as boolean, across: "x" as "x" | "z" }, (k, { w, d, h }, s) => {
     const [wall, trim, roof] = [paint.plastic(s.wall), paint.plastic(s.trim), paint.plastic(s.roof)];
     const under = profileRoof(k, s.profile, { across: s.across, size: [w, d], eave: h * 0.8, top: h, paint: roof, thick: 0.05, trim: roof, seams: s.profile !== "round" });
@@ -485,7 +474,6 @@ export const BUILDS = {
     if (s.skylight) for (const e of [-1, 1]) { const x = (e * w) / 4; k.within([x, under(x, 0) + 0.075, 0], [0, 0, -e * Math.atan2(h * 0.2, w / 2)], () => k.box([0, 0, 0], [w * 0.22, 0.012, d * 0.4], paint.polycarbonate())); }
   }),
 
-  /** Walls of brick or stone under a real roof. */
   "masonry-house": define({ wall: "red" as "red" | "yellow" | "dark" | "stone", profile: "gable" as Profile, gableFront: true as boolean, cover: "tiles" as Cover, roof: "#a9563c", trim: "#6b4a33", leaf: "#5a7060", arch: true as boolean, window: true as boolean }, (k, { w, d, h }, s) => {
     const wall = { red: paint.redBrick(), yellow: paint.yellowBrick(), dark: paint.darkBrick(), stone: paint.masonry() }[s.wall];
     const trim = paint.wood(s.trim);
@@ -506,7 +494,6 @@ export const BUILDS = {
     k.box([off, 0, d / 2 - 0.07], [dw + 0.24, 0.1, 0.14], paint.stone());
   }),
 
-  /** Dark beams with braces and light panels between them. */
   "timber-frame": define({ fill: "plaster" as "plaster" | "brick", beams: "#4a3527", roof: "#9d4f38", plaster: "#f0eadb" }, (k, { w, d, h }, s) => {
     const timber = paint.roughWood(s.beams);
     const wall = s.fill === "brick" ? paint.redBrick() : paint.concrete(s.plaster);
@@ -537,7 +524,6 @@ export const BUILDS = {
     }, 0.026);
   }),
 
-  /** A glazed front with a bench for pots, a closed part behind. */
   "potting-shed": define({ wood: "#8f9f8a", half: false as boolean, roof: "#5b5f61", brick: false as boolean }, (k, { w, d, h }, s) => {
     const timber = paint.paintedWood(s.wood);
     const eave = h * 0.7;
@@ -596,7 +582,6 @@ export const BUILDS = {
     for (let i = 0; i < pots; i++) { const x = a + ((i + 0.5) * (b - a)) / pots; k.lathe([x, sill + 0.058, z1 - 0.24], [[0.06, 0], [0.09, 0.14], [0.1, 0.14], [0.1, 0.17], [0.085, 0.17], [0.08, 0.14], [0, 0.14]], paint.plastic("#b5653f"), { sides: 10 }); if (i < 3) k.plant([x, sill + 0.19, z1 - 0.24], i % 2 ? "herbs" : "geranium", { spread: 0.28, height: 0.28 }); }
   }),
 
-  /** A closed part for tools beside an open one for firewood. */
   "wood-store": define({ share: 0.5, high: "front" as "front" | "gable", clad: "stand" as Clad, wall: "#b98a5a", trim: "#8a6240", cover: "felt" as Cover, roof: "#5d6062", tiers: 1, leaves: 1 }, (k, { w, d, h }, s) => {
     const [wall, trim] = [paint.roughWood(s.wall), paint.roughWood(s.trim)];
     const under = profileRoof(k, s.high === "gable" ? "gable" : "up", { across: "z", size: [w, d], eave: h * (s.high === "gable" ? 0.76 : 0.84), top: h, paint: COVER[s.cover](s.roof), trim });
@@ -619,7 +604,6 @@ export const BUILDS = {
     }
   }),
 
-  /** The roof goes on over a deck with posts and a railing. */
   veranda: define({ deep: 0.32, clad: "lie" as Clad, wall: "#c9995f", trim: "#f2ede2", leaf: "#5f7f86", cover: "shingles" as Cover, roof: "#4f5a52", gableFront: true as boolean, rail: true as boolean, bench: false as boolean }, (k, { w, d, h }, s) => {
     const [wall, trim] = [paint.wood(s.wall), paint.paintedWood(s.trim)];
     const under = profileRoof(k, "gable", { across: s.gableFront ? "x" : "z", size: [w, d], eave: h * 0.7, top: h, paint: COVER[s.cover](s.roof), trim });
@@ -654,7 +638,6 @@ export const BUILDS = {
     if (s.bench) { const x = wide * 0.27; k.deck([x, base + 0.4, body.z1 + 0.24], [1, 0.36], { board: 0.11 }, wall); for (const e of [-1, 1]) k.box([x + e * 0.4, base, body.z1 + 0.24], [0.06, 0.4, 0.32], wall); }
   }),
 
-  /** A narrow cupboard for tools, closed or with open doors. */
   cupboard: define({ open: false as boolean, profile: "up" as Profile, clad: "stand" as Clad, finish: "oiled" as Finish, wall: "#c08650", trim: "#8f6038", cover: "felt" as Cover, roof: "#55585a", leaves: 2, louvre: false as boolean }, (k, { w, d, h }, s) => {
     const [wall, trim] = [FINISH[s.finish](s.wall), FINISH[s.finish](s.trim)];
     const deep = s.open ? Math.max(d * 0.3, d - w * 0.32) : d;
@@ -687,7 +670,6 @@ export const BUILDS = {
     for (const [i, y] of [0.475, 0.875, 1.275].entries()) if (y < tall) for (const e of [-1, 1]) k.lathe([inner * (0.32 + e * 0.08), y, (body.z0 + body.z1) / 2], [[0.055, 0], [0.075, 0.13], [0.065, 0.13], [0, 0.1]], paint.plastic(["#b5653f", "#3f6b58", "#d0a13c"][i]), { sides: 10 });
   }),
 
-  /** A little house for children that also keeps their toys. */
   playhouse: define({ stilts: 0, crooked: false as boolean, wall: "#8fb3b8", trim: "#ffffff", leaf: "#e0a040", roof: "#b5483f", slide: false as boolean }, (k, { w, d, h }, s) => {
     const [wall, trim] = [paint.paintedWood(s.wall), paint.paintedWood(s.trim)];
     const floor = s.stilts ? Math.max(0.5, h * s.stilts) : 0.1;
@@ -727,7 +709,6 @@ export const BUILDS = {
     for (const f of ["left", "right"] as const) on(k, body, f, 0, floor + 0.45, () => windowIn(k, 0.42, 0.42, trim));
   }),
 
-  /** Stonecrop and grass on the roof. */
   "living-roof": define({ slope: 0.1, clad: "pickets" as Clad, wall: "#b58a5e", frame: "#6d5a48", glass: true as boolean, hut: false as boolean }, (k, { w, d, h }, s) => {
     const [wall, frame] = [paint.wood(s.wall), paint.wood(s.frame)];
     const crest = h - 0.13;
@@ -748,7 +729,6 @@ export const BUILDS = {
     if (s.glass) on(k, body, "front", wide * 0.24, 0.9, () => windowIn(k, wide * 0.32, tall - 0.95, frame, { panes: [2, 1] }));
   }),
 
-  /** Low, for bicycles: an open shelter or a box with a lid. */
   "bike-store": define({ clad: "slats" as Clad, wall: "#a8713f", frame: "#3a3f43", bikes: 2, arch: false as boolean }, (k, { w, d, h }, s) => {
     const [wall, frame] = [paint.wood(s.wall), paint.metal(s.frame)];
     const under = profileRoof(k, s.arch ? "round" : "up", { across: s.arch ? "x" : "z", size: [w, d], eave: h * (s.arch ? 0.72 : 0.84), top: h, paint: s.arch ? paint.polycarbonate("#b9c9cc") : frame, thick: s.arch ? 0.012 : 0.03, trim: frame, seams: !s.arch, cap: false });
@@ -771,7 +751,6 @@ export const BUILDS = {
     }
   }),
 
-  /** Five walls: it stands in a corner of the garden and its door looks out of it. */
   "corner-house": define({ clad: "stand" as Clad, finish: "oiled" as Finish, wall: "#c49461", trim: "#7a5a3f", roof: "#59645a" }, (k, { w, d, h }, s) => {
     const [wall, trim] = [FINISH[s.finish](s.wall), FINISH[s.finish](s.trim)];
     const eave = h * 0.72;
@@ -787,7 +766,6 @@ export const BUILDS = {
     for (const e of [-1, 1]) { const [a, b] = [inner[1]!, inner[2]!]; const turn = Math.atan2(-(b[1] - a[1]), b[0] - a[0]); k.within([(e * (a[0] + b[0])) / 2, 1, (a[1] + b[1]) / 2], e * turn, () => k.within([0, 0, 0.013], 0, () => windowIn(k, 0.42, 0.62, trim, { panes: [1, 2] }))); }
   }),
 
-  /** The roof reaches the ground. */
   "a-frame": define({ wall: "#d3a266", trim: "#75563d", cover: "shingles" as Cover, roof: "#8a5f4a" }, (k, { w, d, h }, s) => {
     const [wall, trim] = [paint.wood(s.wall), paint.wood(s.trim)];
     const under = profileRoof(k, "gable", { across: "x", size: [w, d], eave: 0.09, top: h, paint: COVER[s.cover](s.roof), trim, thick: 0.05 });
@@ -801,7 +779,6 @@ export const BUILDS = {
     on(k, body, "front", 0, h * 0.73, () => windowIn(k, 0.24, 0.24, trim));
   }),
 
-  /** A steel box like a sea container. */
   container: define({ wall: "#3f6472" }, (k, { w, d, h }, s) => {
     const steel = paint.metal(s.wall);
     const post = 0.1;
@@ -824,7 +801,6 @@ export const BUILDS = {
     });
   }),
 
-  /** A shepherd's hut on wheels. */
   wagon: define({ wall: "#5f7f78", trim: "#efe9da", roof: "#9aa1a3" }, (k, { w, d, h }, s) => {
     const [wall, trim] = [paint.paintedWood(s.wall), paint.paintedWood(s.trim)];
     const floor = 0.55;
@@ -847,7 +823,6 @@ export const BUILDS = {
     k.lathe([w * 0.24, h - 0.08, cz - long * 0.25], [[0.11, 0], [0, 0.08]], iron, { sides: 10 });
   }),
 
-  /** A low screen house for waste bins. */
   "bin-store": define({ bins: 2, clad: "slats" as Clad, wall: "#8f6a48", frame: "#3a3f43" }, (k, { w, d, h }, s) => {
     const frame = paint.metal(s.frame);
     const wood = paint.wood(s.wall);
@@ -883,7 +858,6 @@ export const BUILDS = {
     greenRoof(k, [0, 0], [w - 0.06, d - 0.06], () => top + 0.05, 7, 0.12);
   }),
 
-  /** Eight walls under a pointed roof. */
   octagon: define({ wall: "#e6e1d3", trim: "#7f8f7c", cover: "shakes" as Cover, roof: "#8c7358" }, (k, { w, d, h }, s) => {
     const [wall, trim] = [paint.paintedWood(s.wall), paint.paintedWood(s.trim)];
     const eave = h * 0.6;

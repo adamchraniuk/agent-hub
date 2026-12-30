@@ -253,7 +253,6 @@ const woodenChair = (k: Kit, kind: "folding" | "arm" | "farm", wood: Paint, soft
 };
 
 export const BUILDS = {
-  /** A small table for two with light folding or curled chairs. */
   bistro: define({ top: "metal" as "metal" | "slats" | "mosaic", colour: "#5f8a6a", wood: "#b98450" }, (k, { w, d }, s) => {
     const iron = paint.metal(s.colour);
     const high = 0.72;
@@ -290,7 +289,6 @@ export const BUILDS = {
     for (const e of [-1, 1]) k.within([e * (w / 2 - CHAIR / 2), 0, 0], (-e * Math.PI) / 2, () => bistroChair(k, iron, s.top === "metal" ? iron : paint.metal("#4b4f50"), s.top === "mosaic"));
   }),
 
-  /** A slatted wooden table with wooden chairs. */
   timber: define({ form: "long" as "long" | "round" | "oval", chairs: "folding" as "folding" | "arm" | "farm", seats: 6, parasol: false as boolean, wood: "#b07a47", soft: "#d9d2c3" }, (k, { w, d, h }, s) => {
     const wood = paint.wood(s.wood);
     const high = 0.74;
@@ -324,7 +322,6 @@ export const BUILDS = {
     if (s.parasol) parasol(k, [w / 2 * 0.98, d / 2 * 0.98], h, s.soft, wood, { sides: 4 });
   }),
 
-  /** Woven armchairs around a table with a glass top. */
   rattan: define({ form: "long" as "long" | "cube" | "round" | "pair", colour: "#6d5444", soft: "#e4ddce" }, (k, { w, d }, s) => {
     const [weave, soft, glass] = [paint.rattan(s.colour), paint.fabric(s.soft), paint.glass("#b9d3d6")];
     const high = 0.74;
@@ -360,7 +357,6 @@ export const BUILDS = {
     if (pair) for (const e of [-1, 1]) k.within([e * (w / 2 - CHAIR / 2), 0, 0], (-e * Math.PI) / 2, chair(true)); else circle(k, [w, d], 4, chair(true));
   }),
 
-  /** A table and benches that are one piece of carpentry. */
   picnic: define({ form: "classic" as "classic" | "backs" | "round" | "square" | "roof", wood: "#b98450", top: "#5d6062" }, (k, { w, d, h }, s) => {
     const wood = paint.wood(s.wood);
     const small = h < 0.66;
@@ -427,7 +423,6 @@ export const BUILDS = {
     }
   }),
 
-  /** A long table with benches instead of chairs, on one side or on both. */
   benches: define({ base: "trestle" as "trestle" | "loop" | "cross" | "beer" | "posts", chairs: "none" as "none" | "farm" | "shell" | "folding", top: "wood" as "wood" | "concrete", wood: "#b07a47", metal: "#33383d", colour: "#e8e4da" }, (k, { w, d, h }, s) => {
     const beer = s.base === "beer";
     const wood = beer ? paint.wood(s.wood) : s.base === "trestle" ? paint.roughWood(s.wood) : paint.wood(s.wood);
@@ -473,7 +468,6 @@ export const BUILDS = {
     else sides(k, [w, d], { long: Math.max(2, Math.round(w / 0.68)), only: "front" }, () => { if (s.chairs === "farm") farmChair(k, paint.wood(s.wood)); else if (s.chairs === "folding") foldingChair(k, metal, true); else shellChair(k, paint.plastic(s.colour), paint.wood("#c9a06c")); });
   }),
 
-  /** A bench around a corner with a table in front of it. */
   corner: define({ body: "wood" as "wood" | "rattan", colour: "#b98450", soft: "#c9cfc6" }, (k, { w, d, h }, s) => {
     const woven = s.body === "rattan";
     const body = woven ? paint.rattan(s.colour) : paint.wood(s.colour);
@@ -506,7 +500,6 @@ export const BUILDS = {
     });
   }),
 
-  /** Light metal frames with cloth: garden chairs that stack. */
   sling: define({ seats: 6, form: "long" as "long" | "round", top: "glass" as "glass" | "slats", parasol: false as boolean, frame: "#4a5055", cloth: "#6f767a", wood: "#9b7350" }, (k, { w, d, h }, s) => {
     const [pipe, cloth] = [paint.metal(s.frame), paint.fabric(s.cloth)];
     const high = 0.73;
@@ -528,7 +521,6 @@ export const BUILDS = {
     sides(k, [w, d], { long: (s.seats - 2) / 2, ends: 1, span: tw * 0.97 }, chair);
   }),
 
-  /** Cast aluminium with an openwork pattern, painted. */
   lace: define({ seats: 4, colour: "#f1efe8" }, (k, { w, d }, s) => {
     const metal = paint.metal(s.colour);
     const high = 0.72;
@@ -547,7 +539,6 @@ export const BUILDS = {
     circle(k, [w, d], s.seats, () => laceChair(k, metal));
   }),
 
-  /** Slabs of rock as a table, with blocks or benches of the same stone. */
   stone: define({ form: "round" as "round" | "long" | "brick", colour: "#a8a49b" }, (k, { w, d }, s) => {
     const stone = paint.stone(s.colour);
     const high = 0.74;
@@ -585,7 +576,6 @@ export const BUILDS = {
     for (const e of [-1, 1]) for (const f of [-1, 1]) k.box([e * (w / 2 - 0.36), high - 0.135, f * (d - 0.86) * 0.29], [0.3, 0.075, 0.12], brick);
   }),
 
-  /** Parts of tree trunks. */
   logs: define({ form: "slice" as "slice" | "long", wood: "#cf9f66" }, (k, { w, d }, s) => {
     const [bark, end, inside] = [paint.bark(), paint.logEnd(), paint.roughWood(s.wood)];
     const high = 0.74;
@@ -618,7 +608,6 @@ export const BUILDS = {
     }
   }),
 
-  /** Old things that became tables: a cable drum, a barrel, a sewing machine, pallets. */
   reused: define({ from: "drum" as "drum" | "barrel" | "sewing" | "pallets", wood: "#b08a5e", metal: "#33383d", soft: "#7f8f7a" }, (k, { w, d, h }, s) => {
     const [wood, metal] = [paint.roughWood(s.wood), paint.metal(s.metal)];
     if (s.from === "drum") {
@@ -681,7 +670,6 @@ export const BUILDS = {
     }
   }),
 
-  /** High tables with bar stools. */
   bar: define({ form: "square" as "square" | "counter" | "steel", wood: "#a8713f", metal: "#3a3f43" }, (k, { w, d }, s) => {
     const [wood, metal] = [paint.wood(s.wood), paint.metal(s.metal)];
     const high = 1.05;
@@ -715,7 +703,6 @@ export const BUILDS = {
     sides(k, [w, d], { long: Math.max(2, Math.round(w / 0.62)), only: "front", deep }, chair(false));
   }),
 
-  /** Clean modern tables with moulded, woven or sheet metal chairs. */
   modern: define({ base: "legs" as "legs" | "tulip" | "sculpture" | "hairpin", chairs: "shell" as "shell" | "rope" | "cafe" | "mesh", seats: 6, colour: "#efece4", top: "#c4c1ba", frame: "#3a3f43" }, (k, { w, d }, s) => {
     const metal = paint.metal(s.frame);
     const high = 0.74;
@@ -762,7 +749,6 @@ export const BUILDS = {
     sides(k, [w, d], { long: tw < w ? (s.seats - 2) / 2 : s.seats / 2, ends: tw < w ? 1 : 0, span: tw * 0.97 }, chair);
   }),
 
-  /** White plastic furniture, the cheapest there is. */
   plastic: define({ seats: 4, parasol: true as boolean, colour: "#f3f2ec", cloth: "#4f8a5c" }, (k, { w, d, h }, s) => {
     const p = paint.plastic(s.colour);
     const high = 0.72;
@@ -774,7 +760,6 @@ export const BUILDS = {
     if (s.parasol) parasol(k, [w / 2, d / 2], h, s.cloth, paint.metal("#e9e9e6"));
   }),
 
-  /** Low tables for children. */
   small: define({ form: "toadstools" as "toadstools" | "crayons", wood: "#d9b27c" }, (k, { w, d }, s) => {
     if (s.form === "toadstools") {
       const spots = paint.paintedWood("#f7f3e8");
@@ -800,7 +785,6 @@ export const BUILDS = {
     for (const e of [-1, 1]) { const z = e * (d / 2 - 0.13); k.deck([0, 0.31, z], [w * 0.92, 0.26], { board: 0.128, gap: 0.004, thick: 0.03 }, paint.paintedWood(e > 0 ? "#f1cf45" : "#6fb0cf")); for (const x of [-1, 1]) crayon(x * (w * 0.46 - 0.1), z, 0.31, 0.05, colours[(i++ + 1) % 4]!); }
   }),
 
-  /** A table with plants, ice or a cloth in its middle, to sit long at. */
   feast: define({ middle: "herbs" as "herbs" | "cloth", wood: "#a9764a", cloth: "#eee8db", metal: "#33383d" }, (k, { w, d }, s) => {
     const wood = paint.wood(s.wood);
     const high = 0.75;

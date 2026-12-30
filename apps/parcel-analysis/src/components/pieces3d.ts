@@ -35,6 +35,14 @@ function skyToMirror() {
   return texture;
 }
 
+const drawn = new Map<Surface, ReturnType<typeof drawSurface>>();
+/** Drawing one takes tens of milliseconds, and every opening of the 3D view needs them again. */
+function drawnSurface(surface: Surface) {
+  let pixels = drawn.get(surface);
+  if (!pixels) drawn.set(surface, (pixels = drawSurface(surfaceKind(surface))));
+  return pixels;
+}
+
 /** The materials of one WebGL context, each made when the first Piece needs it. */
 export class PieceMaterials {
   private readonly made = new Map<Surface, THREE.MeshStandardMaterial>();
@@ -49,7 +57,7 @@ export class PieceMaterials {
 
   private make(surface: Surface) {
     const kind = surfaceKind(surface);
-    const { colour, normal } = drawSurface(kind);
+    const { colour, normal } = drawnSurface(surface);
     const map = picture(colour, true);
     const material = new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: kind.roughness, metalness: kind.metalness ?? 0, side: kind.twoSided ? THREE.DoubleSide : THREE.FrontSide });
     if (normal) material.normalMap = picture(normal, false);

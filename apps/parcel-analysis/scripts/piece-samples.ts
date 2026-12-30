@@ -7,7 +7,7 @@ import { BUILDS } from "@/lib/garden/pieces/sets/builds";
 
 const sample = (id: string, [width, depth, height]: [number, number, number], draw: (k: Kit) => void): Piece => {
   BUILDS.planter[id] = define({}, draw);
-  return { id, set: "planter", name: { pl: id, en: id }, style: "classic", materials: ["wood"], width, depth, height, build: id, settings: {}, description: "" };
+  return { id, set: "planter", name: { pl: id, en: id }, style: "classic", materials: ["wood"], width, depth, height, build: id, settings: {}, traits: {}, description: "" };
 };
 
 const surfaces = Object.entries(paint).flatMap(([name, make]) => (typeof make !== "function" || name === "chains" ? [] : [sample(name, [1.4, 0.9, 1], (k) => {

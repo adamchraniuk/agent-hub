@@ -2,7 +2,7 @@ import { knownPieces } from "../garden/pieces/known";
 import { type Piece, PIECE_SETS, placeOfSet, setOf, type Style, STYLES } from "../garden/pieces/piece";
 import type { LayoutElement } from "../types";
 
-const line = (p: Piece) => `${p.id} ${p.width}x${p.depth}x${p.height} ${p.materials.join("+")}`;
+const line = (p: Piece) => `${p.id} ${p.width}x${p.depth}x${p.height} ${p.materials.join("+")}${p.traits.full ? " full" : ""}`;
 
 /** As short as it can be, because every design carries it whole. */
 export const pieceList = () => PIECE_SETS.flatMap((set) => STYLES.flatMap((style) => {

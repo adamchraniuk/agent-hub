@@ -1,6 +1,6 @@
 import type { Both } from "language";
 import { useLanguage, useSay } from "language/react";
-import { memo, type ReactNode, useDeferredValue, useEffect, useRef, useState } from "react";
+import { memo, type ReactNode, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { findPieces, MATERIAL_NAMES, SET_NAMES, STYLE_NAMES } from "@/lib/garden/pieces/find";
 import { knownPieces } from "@/lib/garden/pieces/known";
 import { type Material, type Piece, PIECE_SETS, type PieceSet, type Style } from "@/lib/garden/pieces/piece";
@@ -29,6 +29,36 @@ const Picture = memo(function Picture({ piece, studio, onDraw }: { piece: Piece;
   return near && studio !== false ? <PieceOnTile studio={studio} piece={piece} /> : <i ref={place} />;
 });
 
+interface TilesProps {
+  shown: Piece[];
+  chosen: string | null;
+  disabled: boolean;
+  studio: LookStudio | null | false;
+  draggable: boolean;
+  onDraw: (needed: true) => void;
+  onChoose: (piece: Piece, byKey: boolean) => void;
+  onDrag: () => void;
+}
+
+/** Kept apart, because up to 800 tiles must not be made again at each step of a drag on the drawing. */
+const Tiles = memo(function Tiles({ shown, chosen, disabled, studio, draggable, onDraw, onChoose, onDrag }: TilesProps) {
+  const language = useLanguage();
+  return (
+    <ul className={draggable ? "palette things" : "palette grid"}>
+      {shown.map((p) => (
+        <li key={p.id}>
+          <button type="button" draggable={draggable && !disabled} disabled={disabled} aria-pressed={chosen === p.id} data-piece={p.id} onClick={(e) => onChoose(p, e.detail === 0)}
+            onDragStart={draggable ? (e) => { e.dataTransfer.setData(PLANT_DRAG, p.id); e.dataTransfer.effectAllowed = "copy"; onDrag(); } : undefined}>
+            <Picture piece={p} studio={studio} onDraw={onDraw} />
+            <span>{p.name[language]}</span>
+            <small>{num(p.width, 1)} × {num(p.depth, 1)} × {num(p.height, 1)} m, {p.materials.map((m) => MATERIAL_NAMES[m][language].toLowerCase()).join(", ")}</small>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+});
+
 interface Props {
   /** Only this Set. Without it a person chooses the Set too. */
   set?: PieceSet;
@@ -50,8 +80,14 @@ export function PieceGallery({ set: only, chosen, disabled, onChoose, onDrag, ch
   const [text, setText] = useState("");
   const [drawing, setDrawing] = useState(false);
   const studio = useStudio(drawing);
-  const here = knownPieces().filter((p) => !only || p.set === only);
-  const shown = findPieces(here, { set: set || undefined, style: style || undefined, material: material || undefined, text: useDeferredValue(text) });
+  const known = knownPieces();
+  const words = useDeferredValue(text);
+  const here = useMemo(() => known.filter((p) => !only || p.set === only), [known, only]);
+  const shown = useMemo(() => findPieces(here, { set: set || undefined, style: style || undefined, material: material || undefined, text: words }), [here, set, style, material, words]);
+  const latest = useRef({ onChoose, onDrag });
+  useEffect(() => { latest.current = { onChoose, onDrag }; });
+  const choose = useCallback((piece: Piece, byKey: boolean) => latest.current.onChoose(piece, byKey), []);
+  const drag = useCallback(() => latest.current.onDrag?.(), []);
   const choice = <T extends string>(label: string, all: string, value: T | "", names: Record<T, Both>, has: (key: T) => boolean, onValue: (v: T | "") => void) => (
     <select aria-label={label} value={value} onChange={(e) => onValue(e.target.value as T | "")}>
       <option value="">{all}</option>
@@ -68,18 +104,7 @@ export function PieceGallery({ set: only, chosen, disabled, onChoose, onDrag, ch
         {children}
       </div>
       {!shown.length && <p role="status"><small>{say("Nic nie pasuje. Zmień filtry albo szukane słowo.", "Nothing fits. Change the filters or the word.")}</small></p>}
-      <ul className={onDrag ? "palette things" : "palette grid"}>
-        {shown.map((p) => (
-          <li key={p.id}>
-            <button type="button" draggable={!!onDrag && !disabled} disabled={disabled} aria-pressed={chosen === p.id} data-piece={p.id} onClick={(e) => onChoose(p, e.detail === 0)}
-              onDragStart={onDrag && ((e) => { e.dataTransfer.setData(PLANT_DRAG, p.id); e.dataTransfer.effectAllowed = "copy"; onDrag(); })}>
-              <Picture piece={p} studio={studio} onDraw={setDrawing} />
-              <span>{p.name[language]}</span>
-              <small>{num(p.width, 1)} × {num(p.depth, 1)} × {num(p.height, 1)} m, {p.materials.map((m) => MATERIAL_NAMES[m][language].toLowerCase()).join(", ")}</small>
-            </button>
-          </li>
-        ))}
-      </ul>
+      <Tiles shown={shown} chosen={chosen} disabled={disabled} studio={studio} draggable={!!onDrag} onDraw={setDrawing} onChoose={choose} onDrag={drag} />
     </>
   );
 }

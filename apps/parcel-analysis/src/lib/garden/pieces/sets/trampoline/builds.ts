@@ -118,7 +118,6 @@ function boardSides(k: Kit, [w, d]: [number, number], height: number, wood: Pain
 }
 
 export const BUILDS = {
-  /** On legs, with a net on poles. */
   "safety-net": define({ shape: "round" as Shape, poles: 8, way: "foam" as "foam" | "curved" | "hoop", steps: false as boolean, skirt: false as boolean, frame: "#aeb5b9", pads: "#3f7f5f", pads2: "", foam: "#3f7f5f" }, (k, { w, d, h }, s) => {
     const pipe = paint.metal(s.frame);
     const room = s.steps ? 0.24 : 0;
@@ -140,7 +139,6 @@ export const BUILDS = {
     if (s.steps) ladder(k, w / 2 - 0.26, y, pipe, paint.plastic(s.foam));
   }),
 
-  /** On legs, without a net. */
   "open-legs": define({ shape: "round" as Shape, springs: false as boolean, steps: false as boolean, frame: "#aeb5b9", pads: "#3f6f9c", pads2: "" }, (k, { w, d, h }, s) => {
     const pipe = paint.galvanised(s.frame);
     const room = s.steps ? 0.24 : 0;
@@ -156,7 +154,6 @@ export const BUILDS = {
     if (s.steps) ladder(k, w / 2 - 0.26, h - 0.03, pipe);
   }),
 
-  /** Level with the lawn over a pit. */
   "in-ground": define({ shape: "round" as Shape, net: false as boolean, edge: "pad" as "pad" | "stones" | "tiles", pads: "#4f7f52", foam: "#33383d" }, (k, { w, d, h }, s) => {
     const border = s.edge === "pad" ? 0.012 : 0.24;
     const rim = rimOf(s.shape, w / 2 - border, d / 2 - border);
@@ -170,7 +167,6 @@ export const BUILDS = {
     if (s.net) safetyNet(k, rim, { y, top: h, inset: 0.34, poles: s.shape === "rect" ? 8 : 6, way: "curved", foam: s.foam, frame: paint.metal(s.foam), low: 0 });
   }),
 
-  /** On a low bank of earth with boulders and grasses. */
   bank: define({ boulders: 13, pads: "#6b7f52" }, (k, { w, d, h }, s) => {
     const y = h - 0.27;
     const [rx, rz] = [w / 2 - 0.01, d / 2 - 0.01];
@@ -183,7 +179,6 @@ export const BUILDS = {
     for (let i = 0; i < 4; i++) { const a = ((i * 2 + (i > 1 ? 1.5 : 0.5)) / 8) * TURN + 0.25; k.plant([Math.sin(a) * (rx - 0.27), y * 0.55, Math.cos(a) * (rz - 0.27)], "grass", { spread: 0.42, height: h - y * 0.55 }); }
   }),
 
-  /** Let into a wooden terrace of its own. */
   deck: define({ shape: "round" as Shape, bench: false as boolean, rail: false as boolean, wood: "#b57f49", pads: "#3b4447" }, (k, { w, d, h }, s) => {
     const wood = paint.wood(s.wood);
     const back = s.bench || s.rail ? 0.55 : 0.3;
@@ -217,7 +212,6 @@ export const BUILDS = {
     k.box([0, 0, d / 2 - 0.04], [Math.min(1.3, w * 0.56), y / 2 - 0.028, 0.028], wood);
   }),
 
-  /** A little one with a bar to hold. */
   "with-handle": define({ shape: "round" as Shape, bar: "arc" as "arc" | "tee" | "ears", frame: "#e8e4da", pads: "#e0a63a", pads2: "#d9694a", foam: "#4f8f9c" }, (k, { w, d, h }, s) => {
     const pipe = paint.metal(s.frame);
     const rim = rimOf(s.shape, w / 2, d / 2);
@@ -251,7 +245,6 @@ export const BUILDS = {
     }
   }),
 
-  /** Without springs: bent rods carry the mat from below. */
   springless: define({ shape: "round" as Shape, frame: "#33383d", rods: 24, accent: "#5f9150" }, (k, { w, d, h }, s) => {
     const dark = paint.metal(s.frame);
     const rim = rimOf(s.shape, w / 2, d / 2);
@@ -268,7 +261,6 @@ export const BUILDS = {
     ring(k, rim, h - 0.05, 0.19, 0.016, paint.fabric(s.accent));
   }),
 
-  /** A mat laced with rope into a frame of logs. */
   "log-frame": define({ shape: "six" as "six" | "rect", posts: false as boolean, wood: "#b98a55" }, (k, { w, d, h }, s) => {
     const log = paint.roughWood(s.wood);
     const ends = paint.logEnd();
@@ -295,7 +287,6 @@ export const BUILDS = {
     for (let i = 0; i < laces; i++) { const [[x, z], [a, b]] = [rim.at(i / laces, 0.02), rim.at((i + 0.5) / laces, inner)]; k.rope([x, y + r * 0.7, z], [a, y, b], paint.ropes(), { radius: 0.008, sides: 3 }); const [c, e] = rim.at((i + 1) / laces, 0.02); k.rope([a, y, b], [c, y + r * 0.7, e], paint.ropes(), { radius: 0.008, sides: 3 }); }
   }),
 
-  /** A mat in a square case of boards. */
   "timber-box": define({ step: true, fence: false as boolean, wood: "#c08f58", pads: "#d8d0bd" }, (k, { w, d, h }, s) => {
     const wood = paint.wood(s.wood);
     const y = s.fence ? Math.min(0.45, h * 0.35) : h;
@@ -317,7 +308,6 @@ export const BUILDS = {
     if (s.step) { k.deck([0, y * 0.5 - 0.03, d / 2 - room / 2], [w * 0.5, room], { board: 0.15, thick: 0.03 }, wood); for (const x of SIDES) k.box([x * w * 0.22, 0, d / 2 - room / 2], [0.04, y * 0.5 - 0.03, room - 0.05], wood); }
   }),
 
-  /** Hard-wearing mats of slats in a hard floor, as on a playground. */
   playground: define({ mats: 1, floor: "concrete" as "concrete" | "rubber", shape: "rect" as Shape, tone: "#c9643f" }, (k, { w, d, h }, s) => {
     const rubber = s.floor === "rubber";
     const base = rubber ? paint.plastic(s.tone) : paint.concrete();
@@ -346,7 +336,6 @@ export const BUILDS = {
     }
   }),
 
-  /** Blown up with air: a ring, or a castle with towers. */
   inflatable: define({ make: "ring" as "ring" | "castle" | "arch", tone: "#4f8f9c", tone2: "#e0a63a", tone3: "#d9694a" }, (k, { w, d, h }, s) => {
     const [a, b, c] = [paint.plastic(s.tone), paint.plastic(s.tone2), paint.plastic(s.tone3)];
     if (s.make === "ring") {
@@ -378,7 +367,6 @@ export const BUILDS = {
     k.sheet((u, v) => [(u - 0.5) * 2 * (x - r), floor + 0.1 + v * (wall - floor - 0.05), z1], paint.net(), { parts: [1, 1] });
   }),
 
-  /** A long mat full of air for tumbling. */
   "air-track": define({ make: "track" as "track" | "spot", tone: "#4f8f9c", side: "#e6e2d8" }, (k, { w, d, h }, s) => {
     const [top, side] = [paint.plastic(s.tone), paint.plastic(s.side)];
     const pump = 0.3;
@@ -402,7 +390,6 @@ export const BUILDS = {
     }
   }),
 
-  /** Two mats next to each other in one frame, with padding between. */
   "twin-bed": define({ net: true, pads: "#4b5054", pads2: "#d9694a", frame: "#8f979b" }, (k, { w, d, h }, s) => {
     const pipe = paint.metal(s.frame);
     const y = s.net ? Math.min(0.8, h * 0.32) : h;
@@ -415,7 +402,6 @@ export const BUILDS = {
     if (s.net) safetyNet(k, rim, { y, top: h, inset: 0.13, poles: 8, way: "foam", foam: s.pads, frame: pipe });
   }),
 
-  /** With a roof of cloth over the net. */
   roofed: define({ roof: "tent" as "tent" | "sail", poles: 6, frame: "#e6e2d8", tone: "#c9443b", tone2: "#f0ead8" }, (k, { w, d, h }, s) => {
     const pipe = paint.metal(s.frame);
     const y = Math.min(0.7, h * 0.25);
@@ -437,7 +423,6 @@ export const BUILDS = {
     }
   }),
 
-  /** Bows that cross over the mat and carry a dome of net. */
   dome: define({ bows: 3, frame: "#e0a63a", pads: "#3f6f9c" }, (k, { w, d, h }, s) => {
     const pipe = paint.metal(s.frame);
     const y = Math.min(0.55, h * 0.25);
@@ -456,7 +441,6 @@ export const BUILDS = {
     k.sheet((u, v) => over(u, v * 0.985, 0.03), paint.net("#4b5054"), { parts: [24, 6], size: [w * 3, h * 1.4] });
   }),
 
-  /** With a chute down one side and steps up the back. */
   "with-slide": define({ frame: "#4f7f52", pads: "#e0a63a", chute: "#c9443b" }, (k, { w, d, h }, s) => {
     const pipe = paint.metal(s.frame);
     const out = Math.min(1.45, w * 0.36);
@@ -478,7 +462,6 @@ export const BUILDS = {
     });
   }),
 
-  /** A woven net to jump and lie on, in an open frame. */
   "net-bed": define({ make: "steel" as "steel" | "posts", tone: "#3a3f42", cord: "#c9643f" }, (k, { w, d, h }, s) => {
     const posts = s.make === "posts";
     const y = posts ? Math.min(0.6, h * 0.5) : h - 0.03;
@@ -507,7 +490,6 @@ export const BUILDS = {
     } else for (const a of SIDES) for (const b of SIDES) k.rope(at(a, b), [a * x, y, b * z], cord, { radius: 0.018 });
   }),
 
-  /** A mat laced over the opening of a tractor tyre. */
   tyre: define({ cord: "#e0a63a" }, (k, { w, d, h }, s) => {
     const r = w / 2;
     const tyre = paint.rubber("#3f4142");
@@ -519,7 +501,6 @@ export const BUILDS = {
     for (let i = 0; i < 20; i++) { const [[x, z], [a, b]] = [rim.at(i / 20, 0.05), rim.at((i + 0.5) / 20, -r * 0.2)]; const [c, e] = rim.at((i + 1) / 20, 0.05); k.rope([x, h - 0.03, z], [a, h - 0.004, b], paint.ropes(s.cord), { radius: 0.01, sides: 4 }); k.rope([a, h - 0.004, b], [c, h - 0.03, e], paint.ropes(s.cord), { radius: 0.01, sides: 4 }); }
   }),
 
-  /** On a round wall, laid of stones or bricks. */
   "wall-ring": define({ wall: "stone" as "stone" | "brick", pads: "#8a9a7c" }, (k, { w, d, h }, s) => {
     const deep = 0.24;
     const room = 0.34;
@@ -536,7 +517,6 @@ export const BUILDS = {
     else k.box([0, 0, d / 2 - 0.19], [0.9, h * 0.5, 0.36], paint.redBrick());
   }),
 
-  /** A long bed with a net, and a basket on a board at one end. */
   court: define({ frame: "#4b5054", pads: "#c9743a", board: "#f0ead8" }, (k, { w, d, h }, s) => {
     const pipe = paint.metal(s.frame);
     const y = Math.min(0.8, h * 0.28);
@@ -557,7 +537,6 @@ export const BUILDS = {
     });
   }),
 
-  /** Tall masts with elastic ropes that hold a harness. */
   bungee: define({ frame: "#e6e2d8", pads: "#3f6f9c", cord: "#d9694a" }, (k, { w, d, h }, s) => {
     const pipe = paint.metal(s.frame);
     const y = Math.min(0.75, h * 0.24);

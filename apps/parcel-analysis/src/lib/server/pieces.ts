@@ -12,7 +12,7 @@ export interface PieceStore {
 const pieceFrom = ({ piece_set, name_pl, name_en, round, ...row }: PieceRow): Piece => ({ ...row, set: piece_set, name: { pl: name_pl, en: name_en }, ...(round && { round }) });
 
 export const pieceStore = (db: Pick<Queries, "all">): PieceStore => ({
-  all: async () => (await db.all<PieceRow>("SELECT id, piece_set, name_pl, name_en, style, materials, width, depth, height, round, build, settings, description FROM pieces ORDER BY position, id")).map(pieceFrom),
+  all: async () => (await db.all<PieceRow>("SELECT id, piece_set, name_pl, name_en, style, materials, width, depth, height, round, build, settings, description, traits FROM pieces ORDER BY position, id")).map(pieceFrom),
 });
 
 const shared = globalThis as typeof globalThis & { [KNOWN_PIECES]?: AsyncLocalStorage<Piece[]> };

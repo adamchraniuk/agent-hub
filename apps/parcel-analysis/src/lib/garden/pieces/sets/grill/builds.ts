@@ -128,7 +128,6 @@ function cabinet(k: Kit, [x, y, z]: At, [w, h, d]: At, doors: number, front: Pai
 }
 
 export const BUILDS = {
-  /** A round bowl with a domed lid. */
   kettle: define({ stand: "legs" as "legs" | "cart", colour: "#33383d" }, (k, { w, d, h }, s) => {
     const steel = paint.steel("#aeb4b8");
     const r = s.stand === "cart" ? min(d / 2 - 0.05, 0.3) : w / 2 - 0.05;
@@ -162,7 +161,6 @@ export const BUILDS = {
     }
   }),
 
-  /** A gas grill on a trolley, with a lid, knobs and side shelves. */
   "gas-trolley": define({ burners: 3, bottle: false as boolean, body: "#3a3f44", lid: "#3a3f44" }, (k, { w, d, h }, s) => {
     const [body, steel] = [paint.metal(s.body), paint.steel()];
     const shelf = s.bottle ? 0.05 : min(0.42, w * 0.25);
@@ -195,7 +193,6 @@ export const BUILDS = {
     }
   }),
 
-  /** A box for charcoal with a lid, on a light trolley with two wheels. */
   "charcoal-trolley": define({ colour: "#33383d" }, (k, { w, d, h }, s) => {
     const [body, pipe] = [paint.metal(s.colour), paint.metal("#5b6165")];
     const side = w * 0.3;
@@ -221,7 +218,6 @@ export const BUILDS = {
     grip(k, [w / 2 - 0.03, y - 0.03, z - bd * 0.35], [w / 2 - 0.03, y - 0.03, z + bd * 0.35], [0.02, -0.03, 0], 0.01, pipe);
   }),
 
-  /** The cheapest one: a tray for charcoal on thin legs. */
   tray: define({ legs: "crossed" as "crossed" | "straight", screen: false as boolean, colour: "#33383d" }, (k, { w, d, h }, s) => {
     const [body, pipe] = [paint.metal(s.colour), paint.steel("#aeb4b8")];
     const y = s.screen ? h - 0.24 : h - 0.03;
@@ -241,7 +237,6 @@ export const BUILDS = {
     }
   }),
 
-  /** An oil drum that lies in a frame and is sawn open. */
   drum: define({ second: false as boolean, shelf: true as boolean, colour: "#3d4246", base: "legs" as "legs" | "cross" }, (k, { w, d, h }, s) => {
     const [skin, frame] = [paint.metal(s.colour), paint.metal("#5a5f63")];
     const front = s.shelf ? 0.2 : 0.05;
@@ -274,7 +269,6 @@ export const BUILDS = {
     if (s.base === "legs") for (const a of [-1, 1]) grip(k, [a * long / 2, y - 0.07, z - 0.08], [a * long / 2, y - 0.07, z + 0.08], [a * 0.055, 0, 0], 0.012, frame);
   }),
 
-  /** A smoker: a long pipe for the meat and a firebox lower at its side. */
   "offset-smoker": define({ colour: "#3a3d40" }, (k, { w, d, h }, s) => {
     const [skin, steel] = [paint.metal(s.colour), paint.steel("#aeb4b8")];
     const r = min(0.25, d * 0.3);
@@ -307,7 +301,6 @@ export const BUILDS = {
       grate(k, [(left + right) / 2, 0.24, z], [right - left - 0.18, r * 1.75], skin);
   }),
 
-  /** An upright round smoker or a tall round grill in rings. */
   bullet: define({ colour: "#33383d" }, (k, { w, h }, s) => {
     const skin = paint.metal(s.colour);
     const r = w / 2 - 0.06;
@@ -325,7 +318,6 @@ export const BUILDS = {
     k.around(4, r * 0.85, ([x, , z], turn) => { k.within([x, 0, z], turn, () => { k.beam([0, 0, 0.065], [0, low + 0.13, 0.03], [0.035, 0.012], skin); k.box([0, 0, 0.062], [0.05, 0.012, 0.06], skin); }); });
   }),
 
-  /** Burns pellets: a round body, a hopper on the left and a chimney on the right. */
   "pellet-grill": define({ colour: "#3f4448", lid: "#7d3b2b" }, (k, { w, d, h }, s) => {
     const [body, lid, steel] = [paint.metal(s.colour), paint.metal(s.lid), paint.steel()];
     const hopper = 0.28;
@@ -347,7 +339,6 @@ export const BUILDS = {
     k.lathe([x + long * 0.25, y - r - 0.2, z + 0.02], [[0.06, 0], [0.075, 0.12], [0.07, 0.12], [0.055, 0.01], [0, 0.01]], paint.galvanised(), { sides: 12 }); k.pole([x + long * 0.25, y - r - 0.09, z + 0.02], [x + long * 0.25, y - r + 0.02, z + 0.02], 0.012, steel);
   }),
 
-  /** A kamado: a thick ceramic egg. */
   "ceramic-egg": define({ stand: "trolley" as "trolley" | "table", colour: "#47624f" }, (k, { w, d, h }, s) => {
     const steel = paint.metal("#4a4f53");
     const wood = paint.wood(paint.WOOD.larch);
@@ -377,7 +368,6 @@ export const BUILDS = {
     logs(k, [(from + w / 2) / 2, y, 0], [w / 2 - from - 0.1, 0.2, d * 0.6], 0.055);
   }),
 
-  /** A fireplace of brick or stone in the garden, open to the front. */
   "masonry-hearth": define({ wall: "red" as Wall, above: "chimney" as "chimney" | "stepped" | "low" | "roof", counter: false as boolean, arch: true as boolean, store: true as boolean, top: "#bdbab3" }, (k, { w, d, h }, s) => {
     const [wall, slab] = [walls(s.wall), paint.concrete(s.top)];
     const [inside, bd] = [w - 0.06, d - 0.06];
@@ -435,7 +425,6 @@ export const BUILDS = {
     });
   }),
 
-  /** Loose blocks in a U, with a grate on top: made in an hour without mortar. */
   "stacked-blocks": define({ block: "concrete" as "concrete" | "gabion", colour: "#bdbab3" }, (k, { w, d, h }, s) => {
     const steel = paint.steel();
     if (s.block === "gabion") {
@@ -471,7 +460,6 @@ export const BUILDS = {
     logs(k, [0, 0, 0.05], [w - 2 * bw - 0.05, high * 1.2, d - 0.35]);
   }),
 
-  /** A small house for smoking meat over a brick firebox. */
   smokehouse: define({ body: "boards" as "boards" | "barrel", roof: "gable" as "gable" | "mono", channel: false as boolean, wood: "#a9744a", brick: "red" as Wall }, (k, { w, d, h }, s) => {
     const [wood, wall, iron] = [paint.wood(s.wood), walls(s.brick), paint.castIron()];
     const x = s.channel ? w / 2 - 0.5 : 0;
@@ -517,7 +505,6 @@ export const BUILDS = {
     k.pole([c, eave + rise * 0.3, -bd * 0.2], [c, h - 0.05, -bd * 0.2], 0.05, paint.galvanised(), { sides: 12 }); k.lathe([c, h - 0.06, -bd * 0.2], [[0.09, 0], [0.09, 0.01], [0, 0.06]], paint.galvanised(), { sides: 12 });
   }),
 
-  /** A steel cupboard for smoking, with a chimney on its top. */
   "smoking-cupboard": define({ window: true as boolean, colour: "#5b6165" }, (k, { w, d, h }, s) => {
     const [body, steel] = [paint.metal(s.colour), paint.steel()];
     const [y, top, bd] = [0.22, h - 0.26, d - 0.075];
@@ -533,7 +520,6 @@ export const BUILDS = {
     for (const e of [-1, 1]) for (let i = 0; i < 4; i++) k.box([e * (w / 2 - 0.004), y + 0.08 + i * 0.03, z], [0.008, 0.012, bd * 0.4], paint.rubber());
   }),
 
-  /** An oven for pizza and bread, with a mouth at the front. */
   "pizza-oven": define({ shape: "dome" as "dome" | "vault" | "house", base: "brick" as "brick" | "stone" | "timber", skin: "#e6ddcb", chimney: true as boolean }, (k, { w, d, h }, s) => {
     const dark = paint.concrete("#3d3834");
     const steel = paint.metal("#4a4f53");
@@ -589,7 +575,6 @@ export const BUILDS = {
     }
   }),
 
-  /** A light steel oven with a round back, on a trolley. */
   "steel-oven": define({ colour: "#a8432f" }, (k, { w, d, h }, s) => {
     const [skin, steel, frame] = [paint.metal(s.colour), paint.steel(), paint.metal("#4a4f53")];
     const t = 0.92;
@@ -614,7 +599,6 @@ export const BUILDS = {
     logs(k, [0, 0.22, 0], [ow - 0.12, 0.26, d - 0.2], 0.05);
   }),
 
-  /** A kitchen in the garden: a long worktop with a grill let into it. */
   "outdoor-kitchen": define({ front: "stone" as "stone" | "wood" | "concrete" | "brick", gear: "gas" as "gas" | "egg" | "charcoal", sink: true as boolean, corner: false as boolean, roof: false as boolean, top: "#8f8b84" }, (k, { w, d, h }, s) => {
     const deep = s.corner ? 0.68 : min(0.75, d - (s.roof ? 0.3 : 0.02));
     const z = s.corner ? -d / 2 + deep / 2 : s.roof ? -0.02 : 0;
@@ -667,7 +651,6 @@ export const BUILDS = {
     }
   }),
 
-  /** A wide steel plate round an open fire: food is fried on the ring. */
   "fire-plate": define({ base: "block" as "block" | "cone" | "store", square: false as boolean, rust: true as boolean }, (k, { w, h }, s) => {
     const body = s.rust ? paint.rustedSteel() : paint.metal("#43484c");
     const plate = paint.castIron("#55514d");
@@ -693,7 +676,6 @@ export const BUILDS = {
     }
   }),
 
-  /** A flat hot plate for gas, without a lid. */
   plancha: define({ colour: "#c9c2b2" }, (k, { w, d, h }, s) => {
     const [body, steel, frame] = [paint.metal(s.colour), paint.steel(), paint.metal("#4a4f53")];
     const pw = w * 0.62;
@@ -714,7 +696,6 @@ export const BUILDS = {
     grip(k, [w / 2 - 0.02, t - 0.1, -d * 0.3], [w / 2 - 0.02, t - 0.1, d * 0.3], [0.02, 0.02, 0], 0.011, steel);
   }),
 
-  /** Three poles over a fire, with a grate or a pot on a chain. */
   tripod: define({ camp: false as boolean }, (k, { w, h }, s) => {
     const r = w / 2 / sin(PI / 3) - 0.012;
     const z = -r / 4;
@@ -734,7 +715,6 @@ export const BUILDS = {
     else { const p = min(0.17, r * 0.3); cauldron(k, [0, y, z], p, false); k.tube([[-p * 1.05, y + p * 1.15, z], [-p * 0.75, y + p * 2, z], [0, y + p * 2.35, z], [p * 0.75, y + p * 2, z], [p * 1.05, y + p * 1.15, z]], 0.008, paint.steel(), { sides: 5, curve: 2 }); k.chain([0, y + p * 2.33, z], [0, top * 0.93, z], paint.chains()); }
   }),
 
-  /** A grate on an arm that turns away from the fire, on one post. */
   "swing-arm": define({}, (k, { w, d, h }) => {
     const iron = paint.metal("#45494d");
     const r = min(w - 0.08, d) / 2;
@@ -750,7 +730,6 @@ export const BUILDS = {
     const t = h * 0.93; k.tube([[post, t, 0], [post + r * 0.4, t, -r * 0.35], [post + r * 0.75, t - 0.01, -r * 0.6]], 0.012, iron); const p: At = [post + r * 0.75, t - 0.3, -r * 0.6]; k.chain([p[0], t, p[2]], [p[0], p[1] + 0.1, p[2]], paint.chains()); cauldron(k, [p[0], p[1] - 0.12, p[2]], 0.11, true);
   }),
 
-  /** A cast-iron pot with its own legs, over a small fire. */
   "hunter-pot": define({}, (k, { w, h }) => {
     const r = w / 2 - 0.05;
     const y = h - r * 1.46 - 0.05;
@@ -761,7 +740,6 @@ export const BUILDS = {
     k.around(9, r * 0.98, ([x, , z]) => k.rock([x, 0, z], [r * 0.42, 0.09, r * 0.34], paint.stone())); k.disc([0, 0, 0], r * 0.85, 0.02, paint.ash("#8f8a83"), { sides: 14 }); k.fire([0, 0.015, 0], r * 0.6, y * 0.95, { logs: 5, flames: 6 });
   }),
 
-  /** A long trough of coals with a spit above it. */
   spit: define({}, (k, { w, d, h }) => {
     const [iron, steel] = [paint.metal("#484d51"), paint.steel()];
     const long = w - 0.3;
@@ -786,7 +764,6 @@ export const BUILDS = {
     for (const e of [-1, 1]) for (const b of [-1, 1]) k.beam([e * long * 0.38, bar + b * 0.03, 0], [e * long * 0.26, bar + b * 0.03, 0], [0.008, 0.008], steel);
   }),
 
-  /** A grate that a wheel moves up and down over the coals. */
   "wheel-grate": define({}, (k, { w, d, h }) => {
     const [iron, steel] = [paint.metal("#454a4e"), paint.steel()];
     const t = 0.72;
@@ -807,7 +784,6 @@ export const BUILDS = {
     k.within([c + 0.055, t + 0.55, pz], [0, 0, PI / 2], () => { k.tube(Array.from({ length: 16 }, (_, i): At => [sin((i / 16) * PI * 2) * 0.13, 0, cos((i / 16) * PI * 2) * 0.13]), 0.01, steel, { sides: 5, closed: true }); for (let i = 0; i < 3; i++) { const a = (i / 3) * PI; k.pole([sin(a) * 0.13, 0, cos(a) * 0.13], [-sin(a) * 0.13, 0, -cos(a) * 0.13], 0.007, steel, { sides: 5 }); } k.pole([0, -0.02, 0], [0, 0.06, 0], 0.016, iron); });
   }),
 
-  /** A small grill on one leg, or a small cast-iron one on a side table. */
   pedestal: define({ kind: "electric" as "electric" | "hibachi" | "column", colour: "#8d3a2b" }, (k, { w, d, h }, s) => {
     const [body, steel, dark] = [paint.metal(s.colour), paint.steel(), paint.metal("#45494d")];
     if (s.kind === "electric") {
@@ -838,7 +814,6 @@ export const BUILDS = {
     }
   }),
 
-  /** A table with a grill in its middle and seats along both sides. */
   "grill-table": define({ round: false as boolean, wood: "#a8713f" }, (k, { w, d, h }, s) => {
     const [wood, iron, steel] = [paint.wood(s.wood), paint.metal("#454a4e"), paint.steel()];
     const t = h - 0.03;
@@ -861,7 +836,6 @@ export const BUILDS = {
     k.beam([-w / 2 + 0.25, 0.3, 0], [w / 2 - 0.25, 0.3, 0], [0.04, 0.09], wood);
   }),
 
-  /** A tall clay jar in which bread and meat are baked over coals. */
   "clay-oven": define({ clay: "#c07b50" }, (k, { w, h }, s) => {
     const r = w / 2 - 0.04;
     const clay = paint.stone(s.clay);

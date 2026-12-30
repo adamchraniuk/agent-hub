@@ -80,6 +80,18 @@ describe("the agent", () => {
     expect(prompts[0]).toContain("dining, classic:\ndining-oval 2.4x1.9x0.9 wood+metal\n\ndining, modern:\ndining-black 2.2x1.8x0.85 wood\n");
   });
 
+  test("sees which gazebo is full, and hears about furniture under it", async () => {
+    await db.run("INSERT INTO pieces VALUES (90, 'gazebo-own-table', 'gazebo', 'Altana ze stołem', 'Gazebo with a table', 'classic', '[\"wood\"]', 4, 4, 3, false, 'x', '{}', 'x', '{\"full\":true}')");
+    try {
+      const gazebo = thing({ id: "gazebo", kind: "gazebo", label: "Altana", x: 24, y: 17, piece: "gazebo-own-table" });
+      answers(answer(gazebo, table()), answer(table()));
+      const { layout } = await design();
+      expect(prompts[0]).toContain("gazebo-own-table 4x4x3 wood full\n");
+      expect(back()[0]).toContain("Altana ma już własne wyposażenie");
+      expect(found(layout.elements, "gazebo")).toBeUndefined();
+    } finally { await db.run("DELETE FROM pieces WHERE id = 'gazebo-own-table'"); }
+  });
+
   test("chooses by id, and code writes the size, the height, the kind of thing and the circle", async () => {
     answers(answer(table({ width: 9, depth: 9, height: 3, item: "bench", rotation: 30 }), thing({ id: "fire", kind: "furniture", label: "Palenisko", x: 24, y: 29, piece: "firepit-ring" })));
     const { layout, corrections } = await design();

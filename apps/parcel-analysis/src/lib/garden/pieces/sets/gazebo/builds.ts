@@ -116,7 +116,6 @@ const boards = (k: Kit, w: number, d: number, wood: Paint, thick = 0.08, at: Spo
 const posts = (w: number, d: number, more = 0): Spot[] => [...[-1, 1].flatMap((x) => [-1, 1].map((z): Spot => [(x * w) / 2, (z * d) / 2])), ...Array.from({ length: more }, (_, i) => [-1, 1].map((z): Spot => [((i + 1) / (more + 1) - 0.5) * w, (z * d) / 2])).flat()];
 
 export const BUILDS = {
-  /** Six or eight sides under a pointed roof. */
   "many-sided": define({ sides: 6, rail: "lattice" as Rail, wood: "#c49461", rails: "#c49461", painted: false as boolean, roof: "#7a4338", lantern: false as boolean, seat: true as boolean }, (k, { w, d, h }, s) => {
     const { r, ratio } = fitRing(s.sides, w, d);
     const [wood, rail] = (s.painted ? [paint.paintedWood(s.wood), paint.paintedWood(s.rails)] : [paint.wood(s.wood), paint.wood(s.rails)]) as [Paint, Paint];
@@ -154,7 +153,6 @@ export const BUILDS = {
     }, [1, 1, ratio]);
   }),
 
-  /** Four posts under a roof with four slopes. */
   "square-pavilion": define({ curtains: false as boolean, rail: "none" as Rail, wood: "#8f5f3c", painted: false as boolean, cover: "shingles" as Cover, roof: "#4e4a47", cloth: "#f2ecdf", inside: "table" as "none" | "table" | "sofa" }, (k, { w, d, h }, s) => {
     const wood = s.painted ? paint.paintedWood(s.wood) : paint.wood(s.wood);
     const eave = h * 0.72;
@@ -175,7 +173,6 @@ export const BUILDS = {
     if (s.inside === "sofa") { sofa(k, [0, -b / 2 + 0.55], 0.08, Math.min(2.3, a - 0.5), wood, paint.fabric(s.cloth)); k.deck([0, 0.36, 0.2], [0.9, 0.55], { board: 0.12 }, wood); k.legs([0, 0.08, 0.2], [0.9, 0.28, 0.55], 0.06, wood); }
   }),
 
-  /** An aluminium frame with blades that turn. */
   bioclimatic: define({ frame: "#3b4044", blades: "#5a6166", tilt: -0.8, side: "none" as "none" | "screen" | "slats" | "glass", across: false as boolean, wood: "#a8713f", posts: 4 }, (k, { w, d, h }, s) => {
     const [frame, blade] = [paint.metal(s.frame), paint.metal(s.blades)];
     const p = 0.13;
@@ -204,7 +201,6 @@ export const BUILDS = {
     if (s.side === "glass") for (const [at, long, turn] of [[[0, 0, -z], w - 2 * p, 0], [[x, 0, 0], d - 2 * p, Math.PI / 2]] as const) k.within(at, turn, () => { const n = Math.max(2, Math.round(long / 0.95)); for (let i = 0; i < n; i++) { const c = ((i + 0.5) / n - 0.5) * long; k.box([c, 0.04, (i % 2) * 0.03], [long / n + 0.03, tall - 0.08, 0.01], paint.glass()); k.box([c + long / n / 2, 0.04, (i % 2) * 0.03], [0.02, tall - 0.08, 0.025], frame); } for (const y of [0, tall - 0.05]) k.box([0, y, 0.015], [long, 0.05, 0.08], frame); });
   }),
 
-  /** Posts, two pairs of beams and rafters over them, for climbing plants. */
   pergola: define({ climber: "none" as Climber, wood: "#b98350", painted: false as boolean, middle: 0, trellis: false as boolean, floor: false as boolean, laths: true as boolean, solid: 0.12 }, (k, { w, d, h: full }, s) => {
     const h = s.climber === "none" ? full : full - 0.09;
     const wood = s.painted ? paint.paintedWood(s.wood) : paint.wood(s.wood);
@@ -228,7 +224,6 @@ export const BUILDS = {
     climb(k, s.climber, { w, d, h: full }, [-a / 2, b / 2], beam, places, s.climber === "rose" ? 0.7 : a / 3.4, s.climber === "rose" ? 560 : 780);
   }),
 
-  /** It leans on the wall of a house: a plank at the wall and posts only in front. */
   "wall-pergola": define({ cover: "rafters" as "rafters" | "glass" | "polycarbonate", metal: false as boolean, wood: "#c08650", climber: "none" as Climber, screen: false as boolean, falls: 0.14 }, (k, { w, d, h }, s) => {
     const frame = s.metal ? paint.metal(s.wood) : paint.wood(s.wood);
     const thick = s.metal ? 0.1 : 0.13;
@@ -259,7 +254,6 @@ export const BUILDS = {
     climb(k, s.climber, { w, d, h }, [px(0), zf], low - 0.2, [[-0.42, 0.4], [-0.15, 0.36], [0.12, 0.38], [-0.38, 0.05], [-0.05, 0], [0.33, 0.3], [0.25, -0.1]].map(([x, z]): At => [x! * w, at(z! * d) - 0.02, z! * d]), 0.85);
   }),
 
-  /** Cloth stretched between leaning posts. */
   "shade-sail": define({ corners: 4, cloth: "#e9dfca", second: "#c8743f", sails: 1, post: "#8f979b", wood: false as boolean }, (k, { w, d, h }, s) => {
     const post = s.wood ? paint.roughWood(s.post) : paint.metal(s.post);
     const [x, z] = [w / 2 - 0.05, d / 2 - 0.05];
@@ -293,7 +287,6 @@ export const BUILDS = {
     boards(k, w * 0.62, d * 0.62, paint.wood("#b08a62"), 0.05);
   }),
 
-  /** A thick cone of reed on logs around it, or on one log in its middle. */
   thatched: define({ posts: 6, tiers: 1, bar: false as boolean, wood: "#8a6a4c", steep: 0.42 }, (k, { w, d, h }, s) => {
     const log = paint.roughWood(s.wood);
     const reed = paint.thatch();
@@ -318,7 +311,6 @@ export const BUILDS = {
     }
   }),
 
-  /** A steel frame with a cloth or a sheet roof that breathes at the top. */
   "steel-tent": define({ hard: false as boolean, curtains: "tied" as "none" | "tied" | "net", frame: "#5a4a3f", cloth: "#d9c8a5", drape: "#efe6d2", scrolls: true as boolean, tiers: 2 }, (k, { w, d, h }, s) => {
     const frame = paint.metal(s.frame);
     const cloth = s.hard ? paint.metal(s.cloth) : paint.fabric(s.cloth);
@@ -356,7 +348,6 @@ export const BUILDS = {
     }
   }),
 
-  /** Cloth in waves that slides along wires under a frame. */
   "sliding-canopy": define({ metal: true as boolean, frame: "#444a4e", cloth: "#eee6d6", drawn: 0.92, lounge: true as boolean }, (k, { w, d, h }, s) => {
     const frame = s.metal ? paint.metal(s.frame) : paint.wood(s.frame);
     const p = s.metal ? 0.08 : 0.12;
@@ -372,7 +363,6 @@ export const BUILDS = {
     else { boards(k, w - 0.3, d - 0.3, paint.wood("#b08a62"), 0.05); table(k, [0, 0], 0.05, Math.min(1.9, w - 1), paint.wood("#b08a62")); }
   }),
 
-  /** Hoops in a row that make a passage. */
   "arch-walk": define({ shape: "round" as "round" | "pointed" | "square", hoops: 5, climber: "rose" as Climber, frame: "#3f4744", wood: false as boolean }, (k, { w, d, h }, s) => {
     const bar = s.wood ? paint.wood(s.frame) : paint.metal(s.frame);
     const r = 0.022;
@@ -400,7 +390,6 @@ export const BUILDS = {
     zs.forEach((z, i) => climb(k, s.climber, { w, d, h }, [(i % 2 ? 1 : -1) * (x - 0.08), z * 0.96], spring, places.filter((_, j) => j % s.hoops === i), 0.62, Math.round(900 / s.hoops)));
   }),
 
-  /** Triangles of pipe that make half a ball. */
   dome: define({ skin: "glass" as "glass" | "cloth", frame: "#e8e6df", cloth: "#eee7d8" }, (k, { w, d, h }, s) => {
     const bar = paint.metal(s.frame);
     const n = 10;
@@ -456,7 +445,6 @@ export const BUILDS = {
     k.disc([0, base + 0.36, 0.02], 0.3, 0.03, paint.wood("#8a5d3a")); k.pole([0, base, 0.02], [0, base + 0.36, 0.02], 0.05, paint.wood("#8a5d3a"));
   }),
 
-  /** Heavy posts with braces and trusses under a pitched roof. */
   "gable-pavilion": define({ front: true as boolean, wood: "#a8713f", cover: "shingles" as Cover, roof: "#54504c", back: "none" as "none" | "boards" | "grill", middle: 0, table: true as boolean, steep: 0.3 }, (k, { w, d, h }, s) => {
     const wood = paint.wood(s.wood);
     const eave = h * (1 - s.steep);
@@ -502,7 +490,6 @@ export const BUILDS = {
     if (s.table) table(k, [0, s.back === "grill" ? b * 0.16 : 0], 0, Math.min(2, a - 0.8), paint.wood("#bd8f5e"));
   }),
 
-  /** One roof slope, closed at the back by slats. */
   "slope-pavilion": define({ metal: true as boolean, frame: "#3f4448", wood: "#b0804f", wing: true as boolean, seat: true as boolean }, (k, { w, d, h }, s) => {
     const frame = s.metal ? paint.metal(s.frame) : paint.wood(s.frame);
     const wood = paint.wood(s.wood);
@@ -524,7 +511,6 @@ export const BUILDS = {
     } else table(k, [0, 0.05], 0.05, Math.min(2, a - 0.6), wood);
   }),
 
-  /** Glass on all sides in a slim frame. */
   "glass-pavilion": define({ frame: "#3a3f43" }, (k, { w, d, h }, s) => {
     const bar = paint.metal(s.frame);
     const glass = paint.glass();
@@ -549,7 +535,6 @@ export const BUILDS = {
     for (const [px, pz] of [[-1, -1], [1, -1]] as const) { k.lathe([px * (x - 0.4), 0.1, pz * (z - 0.4)], [[0.17, 0], [0.24, 0.42], [0.21, 0.42], [0.2, 0.37], [0, 0.37]], paint.stone("#8c8780"), { sides: 12 }); k.plant([px * (x - 0.4), 0.47, pz * (z - 0.4)], "conifer", { spread: 0.5, height: 0.95 }); }
   }),
 
-  /** Whole round logs, joined as a carpenter does it. */
   "log-shelter": define({ wood: "#b57c46", cover: "shakes" as Cover, roof: "#8a7459" }, (k, { w, d, h }, s) => {
     const log = paint.wood(s.wood);
     const ends = paint.logEnd();
@@ -566,7 +551,6 @@ export const BUILDS = {
     for (const e of [-1, 1]) { k.pole([e * long * 0.32, 0, 0], [e * long * 0.32, 0.55, 0], 0.16, log, { sides: 9 }); k.pole([-long / 2, 0.34, e * 0.72], [long / 2, 0.34, e * 0.72], 0.13, log, { sides: 9, ends }); for (const f of [-1, 1]) k.pole([f * long * 0.33, 0, e * 0.72], [f * long * 0.33, 0.24, e * 0.72], 0.1, log, { sides: 7 }); }
   }),
 
-  /** Bent iron that closes above like a bird cage. */
   birdcage: define({ iron: "#4b5450", ribs: 12 }, (k, { w, d, h }, s) => {
     const iron = paint.metal(s.iron);
     const z = d / w;
@@ -586,7 +570,6 @@ export const BUILDS = {
     climb(k, "rose", { w, d, h }, [r * 0.92, r * 0.38 * z], spring, [[0.98, 0.35, 0.3], [0.95, 0.62, 0.35], [0.86, 0.82, 0.28], [0.55, 0.92, 0.3], [-0.92, 0.3, 0.35], [-0.95, 0.55, 0.25]].map(([x, y, q]): At => [x! * r * 0.9, y! * (h - 0.4), q! * r * z]), 0.6, 420);
   }),
 
-  /** Curved roofs with raised corners. */
   pagoda: define({ tiers: 1, posts: "#8f2f27", roof: "#5b666b", beams: "#4c3a2e", paper: false as boolean }, (k, { w, d, h }, s) => {
     const [post, beam, cover] = [paint.paintedWood(s.posts), paint.paintedWood(s.beams), paint.tiles(s.roof)];
     const roof = (a: number, b: number, low: number, top: number, end: number) => { for (let i = 0; i < 4; i++) { const [p, q] = i % 2 ? [b, a] : [a, b]; k.within([0, 0, 0], (i * Math.PI) / 2, () => { const at = (u: number, v: number): At => { const t = 1 - v * (1 - end); return [(u - 0.5) * 2 * p * t, low + (top - low) * v ** 1.45 + 0.2 * Math.abs(2 * u - 1) ** 3 * (1 - v) ** 2, q * t]; }; k.sheet(at, cover, { parts: [10, 6], thickness: 0.05 }); k.tube(Array.from({ length: 7 }, (_, j) => { const [x, y, z] = at(1, j / 6); return [x, y + 0.02, z] as At; }), 0.04, cover, { sides: 6 }); k.tube(Array.from({ length: 7 }, (_, j) => { const [x, y, z] = at(j / 6, 0); return [x, y - 0.07, z - 0.05] as At; }), 0.03, beam, { sides: 5 }); }); } };
@@ -604,7 +587,6 @@ export const BUILDS = {
     if (s.paper) { k.box([0, 0.4, 0], [1.1, 0.06, 0.7], beam); for (const e of [-1, 1]) { k.box([e * 0.45, 0.16, 0], [0.06, 0.24, 0.6], beam); k.cushion([e * 0.95, 0.16, 0], [0.5, 0.1, 0.5], paint.fabric("#7d8f6b")); } }
   }),
 
-  /** Two arms along two edges of a terrace, with a bench in the corner. */
   "corner-pergola": define({ wood: "#8f6440", arm: 0.34, climber: "grape" as Climber }, (k, { w, d, h: full }, s) => {
     const h = full - 0.09;
     const wood = paint.wood(s.wood);
@@ -627,7 +609,6 @@ export const BUILDS = {
     climb(k, s.climber, { w, d, h: full }, [x1, z0 + arm - 0.36], beam, [[0.42, -0.36], [0.2, -0.42], [-0.02, -0.34], [-0.24, -0.4], [-0.42, -0.2], [-0.36, 0.05], [-0.42, 0.28]].map(([x, z]): At => [x! * w, h, z! * d]), 0.95, 750);
   }),
 
-  /** A folding party tent. */
   "folding-tent": define({ cloth: "#3f6f8a", frame: "#d5d9da", walls: 1 }, (k, { w, d, h }, s) => {
     const [cloth, bar] = [paint.fabric(s.cloth), paint.metal(s.frame)];
     const eave = h * 0.64;
@@ -648,7 +629,6 @@ export const BUILDS = {
     for (const [px, pz] of posts(2 * x - 0.06, 2 * z - 0.06)) if (pz > 0) k.rope([px, eave, pz], [px * 0.88, 0, pz - 0.35], paint.ropes("#e8e2d2"), { radius: 0.006 });
   }),
 
-  /** A wooden cube with a large bed and curtains. */
   "day-bed": define({ wood: "#a9764a", cloth: "#f1ebdd", cushion: "#8fa3a0" }, (k, { w, d, h }, s) => {
     const wood = paint.wood(s.wood);
     const [x, z] = [w / 2 - 0.06, d / 2 - 0.06];
@@ -663,7 +643,6 @@ export const BUILDS = {
     for (const [px, pz] of posts(2 * x, 2 * z)) for (const [ox, oz] of [[-Math.sign(px), 0], [0, -Math.sign(pz)]] as const) if (pz > 0 || oz) curtain(k, [px + ox * 0.08, pz + oz * 0.08], [px + ox * w * 0.3, pz + oz * d * 0.3], h - 0.16, paint.fabric(s.cloth), true, 0.12);
   }),
 
-  /** A closed six-sided hut with a fire in its middle and a smoke hood on the roof. */
   "grill-hut": define({ wood: "#b57f4a", roof: "#5a4a40", trim: "#6d4a30" }, (k, { w, d, h }, s) => {
     const [wood, trim, cover] = [paint.wood(s.wood), paint.wood(s.trim), paint.shingles(s.roof)];
     const { r, ratio } = fitRing(6, w, d);
@@ -684,7 +663,6 @@ export const BUILDS = {
     }, [1, 1, ratio]);
   }),
 
-  /** Long poles that cross at the top, with a cloth around them. */
   tipi: define({ cloth: "#efe6d2", band: "#b5593a", poles: 10 }, (k, { w, d, h }, s) => {
     const z = d / w;
     const wood = paint.roughWood("#b99a72");
@@ -701,7 +679,6 @@ export const BUILDS = {
     k.tube([[0, cross * 0.985, 0.08], [0.08, cross * 0.985, 0], [0, cross * 0.985, -0.08], [-0.08, cross * 0.985, 0]], 0.03, paint.ropes(), { sides: 6, closed: true });
   }),
 
-  /** Pillars of stone or brick that carry a tiled roof or heavy beams. */
   "pillar-pavilion": define({ wall: "stone" as "stone" | "brick" | "plaster", roofed: true as boolean, wood: "#6d4a33", roof: "#b0593a", low: true as boolean }, (k, { w, d, h: full }, s) => {
     const h = s.roofed ? full : full - 0.09;
     const wood = paint.wood(s.wood);
@@ -720,7 +697,6 @@ export const BUILDS = {
     table(k, [0.05, 0.05], 0, Math.min(2, a - 1.2), paint.wood("#b98a5a"));
   }),
 
-  /** Living willow rods, planted in a circle and woven. */
   willow: define({ rods: 14, leaves: 1000 }, (k, { w, d, h }, s) => {
     const bark = paint.bark("#8a7a55");
     const [r, z] = [w / 2 - 0.02, d / w];
@@ -733,7 +709,6 @@ export const BUILDS = {
     k.around(2, r * 0.45, ([x, , pz]) => k.pole([x, 0, pz], [x, 0.36, pz], 0.17, bark, { sides: 10, ends: paint.logEnd() }), Math.PI / 2);
   }),
 
-  /** Columns in a circle with beams like the spokes of a wheel. */
   "round-colonnade": define({ columns: 8, stone: "#ddd5c3", wood: "#7a5a42", climber: "wisteria" as Climber }, (k, { w, d, h: full }, s) => {
     const h = full - 0.09;
     const [stone, wood] = [paint.stone(s.stone), paint.wood(s.wood)];

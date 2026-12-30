@@ -271,19 +271,15 @@ export const BUILDS = {
     for (const x of [-1, 1]) { for (const z of [-1, 1]) kit.pole([x * (a / 2 - 0.07), 0, z * (b / 2 - 0.07)], [x * (a / 2 - 0.07), 0.37, z * (b / 2 - 0.07)], r, p, { sides: 7 }); kit.pole([x * (a / 2 - 0.07), 0.12, -b / 2 + 0.07], [x * (a / 2 - 0.07), 0.12, b / 2 - 0.07], r * 0.8, p, { sides: 6 }); }
   })),
 
-  /** Seats without a frame to be seen: moulded plastic or foam in cloth. */
   blocks: define({ form: "suite" as Layout, foam: false as boolean, colour: "#ecebe6", soft: "#a9b7ba", accent: "#d9a441" }, (k, room, s) => { const p = s.foam ? paint.fabric(s.colour) : paint.plastic(s.colour); arrange(k, room, s.form, 0.86, blocks(p, s.foam ? 0.26 : 0.3), { seat: s.soft, accent: s.accent, thick: s.foam ? 0.15 : 0.11 }, (kit, [a, b], round) => { if (round) kit.lathe([0, 0, 0], [[a * 0.4, 0], [a * 0.46, 0.03], [a * 0.46, 0.33], [a * 0.42, 0.37], [0, 0.37]], p, { sides: 20 }); else { kit.cushion([0, 0, 0], [a, 0.36, b], p, { puff: 0 }); kit.box([0, 0.362, 0], [a * 0.8, 0.012, b * 0.8], paint.wood("#b98450")); } }); }),
 
-  /** A built seat with cushions and a fire or a stone table in the middle. */
   masonry: define({ form: "corner" as Layout, kind: "concrete" as "concrete" | "brick" | "gabion", fire: false as boolean, colour: "#c4c1ba", wood: "#b07a47", soft: "#8b9299", accent: "#e3d6bd" }, (k, room, s) => {
     const p = s.kind === "brick" ? paint.redBrick() : s.kind === "concrete" ? paint.concrete(s.colour) : paint.stone(s.colour);
     arrange(k, room, s.form, 0.86, walled(s.kind, s.colour, s.wood), { seat: s.soft, accent: s.accent, thick: 0.1 }, s.fire ? fireTable(p) : (kit, [a, b]) => { kit.box([0, 0, 0], [a - 0.14, 0.34, b - 0.14], p); kit.deck([0, 0.34, 0], [a, b], { board: 0.12, gap: 0.008, thick: 0.035 }, paint.wood(s.wood)); });
   }),
 
-  /** A corner sofa around a table with a gas fire. */
   "fire-lounge": define({ form: "horseshoe" as Layout, colour: "#7d7c78", body: "#4b4f52", soft: "#d5d0c5", accent: "#a5583f" }, (k, room, s) => arrange(k, room, s.form, 0.8, slim(s.body, null), { seat: s.soft, accent: s.accent }, fireTable(paint.concrete(s.colour)))),
 
-  /** A sofa under its own roof of cloth or lamellas. */
   "roofed-sofa": define({ roof: "cloth" as "cloth" | "lamellas", colour: "#b07a47", cloth: "#eee6d6", soft: "#e6dfd0", accent: "#6f8f8a" }, (k, { w, d, h }, s) => {
     const wood = paint.wood(s.colour);
     const deep = Math.min(0.85, d - 0.3);
@@ -309,7 +305,6 @@ export const BUILDS = {
     } else for (let i = 0; i < 12; i++) k.beam([-w / 2, top(i / 11) - 0.006, (i / 11 - 0.5) * (d - 0.09)], [w / 2, top(i / 11) - 0.006, (i / 11 - 0.5) * (d - 0.09)], [0.09, 0.02], wood, 0.45);
   }),
 
-  /** Beds for the day: round with a folding hood, or with posts and curtains, or low. */
   daybed: define({ form: "hood" as "hood" | "curtains" | "low" | "shell", colour: "#7a5f4a", soft: "#ece5d6", cloth: "#d9cdb8", accent: "#6f8f8a" }, (k, { w, d, h }, s) => {
     const soft = paint.fabric(s.soft);
     const accent = paint.fabric(s.accent);
@@ -359,7 +354,6 @@ export const BUILDS = {
     pillows(0.44, -d / 2 + 0.24, w * 0.24);
   }),
 
-  /** Low chairs of wide boards with a fan-shaped back and flat arms. */
   "fan-chairs": define({ seats: 2, table: true as boolean, fire: false as boolean, colour: "#7f9aa3", other: "#7f9aa3" }, (k, { w, d, h }, s) => {
     const chair = (p: Paint, wide: number, deep: number) => {
       const z = (q: number) => (0.5 - q) * deep;
@@ -391,7 +385,6 @@ export const BUILDS = {
     if (s.table) for (let i = 0; i + 1 < s.seats; i++) k.within([-w / 2 + wide / 2 + (i + 0.5) * step, 0, 0.06], 0, () => { const p = paint.paintedWood(s.colour); const t = Math.max(0.3, step - wide - 0.03); k.deck([0, 0.43, 0], [t, 0.44], { board: 0.085, gap: 0.01, thick: 0.022 }, p); k.legs([0, 0, 0], [t, 0.43, 0.44], [0.028, 0.06], p, { inset: 0.02 }); k.box([0, 0.14, 0], [t - 0.08, 0.02, 0.32], p); });
   }),
 
-  /** Two single chairs with a small table between them, each of its own construction. */
   "easy-chairs": define({ kind: "string" as "string" | "sling" | "rocking" | "dish" | "director" | "peacock" | "metal", colour: "#33383d", cloth: "#d2694a", soft: "#e9e2d3" }, (k, { w, d, h }, s) => {
     const frame = paint.metal(s.colour);
     const wide = Math.min(0.78, w * 0.39);
@@ -471,7 +464,6 @@ export const BUILDS = {
     k.within([0, 0, 0.05], 0, () => { k.lathe([0, 0.42, 0], [[r - 0.01, 0], [r, 0.008], [r, 0.022], [r - 0.01, 0.028], [0, 0.028]], p, { sides: 18 }); k.around(3, r * 0.8, ([x, , z]) => k.pole([x, 0, z], [x * 0.6, 0.42, z * 0.6], 0.012, p, { sides: 5 })); });
   }),
 
-  /** Soft things on the ground around a low table. */
   floor: define({ kind: "beanbags" as "beanbags" | "cushions" | "tyres", colour: "#d08a4a", other: "#5f8f8c", table: "#b98450", rug: "#d9cdb3" }, (k, { w, d, h }, s) => {
     const wood = paint.wood(s.table);
     if (s.kind !== "tyres") { k.lathe([0, 0, 0], [[1, 0], [1, 0.012], [0, 0.012]], paint.fabric(s.rug), { sides: 28, stretch: [w / 2, d / 2] }); k.lathe([0, 0.012, 0], [[0.86, 0], [0.86, 0.003], [0.78, 0.003]], paint.fabric(s.other), { sides: 28, stretch: [w / 2, d / 2] }); }
@@ -513,7 +505,6 @@ export const BUILDS = {
     });
   }),
 
-  /** A sofa in bent and scrolled iron. */
   iron: define({ form: "suite" as Layout, colour: "#3f4a44", soft: "#e9e1cf", accent: "#a5654f" }, (k, room, s) => {
     const iron = paint.metal(s.colour);
     const body: Body = {

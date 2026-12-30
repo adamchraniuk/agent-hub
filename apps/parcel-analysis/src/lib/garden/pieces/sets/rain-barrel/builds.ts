@@ -82,7 +82,6 @@ function level(k: Kit, [x, y, z]: At, h: number) {
 }
 
 export const BUILDS = {
-  /** A real barrel of oak staves. */
   "oak-barrel": define({ top: "open" as "open" | "lid" | "pump", foot: "ground" as "ground" | "bricks" }, (k, { w, d, h }, s) => {
     const oak = paint.wood("#9c6b40");
     const low = s.foot === "bricks" ? 0.23 : 0;
@@ -96,7 +95,6 @@ export const BUILDS = {
     else { const y = low + tall * 0.2; k.pole([0, y, z + deep * 0.4], [0, y, d / 2 - TAP + 0.01], 0.013, brass, { sides: 8 }); tap(k, [0, y, d / 2 - TAP]); }
   }),
 
-  /** A barrel that lies in a cradle, with the tap in its round end. */
   "lying-barrel": define({}, (k, { w, d, h }) => {
     const oak = paint.wood("#9c6b40");
     const r = w / 2 - 0.008;
@@ -114,7 +112,6 @@ export const BUILDS = {
     k.pole([0, y + r - 0.004, z0 + long / 2], [0, h, z0 + long / 2], 0.04, oak, { sides: 10 });
   }),
 
-  /** The usual plastic water butt with a lid, on a hollow stand. */
   butt: define({ form: "round" as "round" | "square", colour: "#3f6b4a" }, (k, { w, d, h }, s) => {
     const green = paint.plastic(s.colour);
     const black = paint.plastic("#34383a");
@@ -142,7 +139,6 @@ export const BUILDS = {
     k.pole([0, foot + 0.04, d / 2 - 0.02], [0, foot + 0.05, d / 2 - 0.0001], 0.008, paint.plastic("#212426"), { sides: 6 });
   }),
 
-  /** One, two or three drums on a timber stand, joined by a hose. */
   drums: define({ count: 1, skin: "plastic" as "plastic" | "steel", colour: "#2f62a0", pipe: false as boolean }, (k, { w, d, h }, s) => {
     const wood = paint.wood(paint.WOOD.larch);
     const drum = s.skin === "steel" ? paint.metal(s.colour) : paint.plastic(s.colour);
@@ -168,7 +164,6 @@ export const BUILDS = {
     if (s.count === 1) can(k, [-0.04, 0, z + deep * 0.05], min(1, w), paint.galvanised());
   }),
 
-  /** A clay-coloured jar with two handles. */
   amphora: define({ form: "round" as "round" | "pointed", colour: "#c47a4e", plant: true as boolean }, (k, { w, d, h }, s) => {
     const clay = paint.stone(s.colour);
     const round = s.form === "round";
@@ -192,7 +187,6 @@ export const BUILDS = {
     if (s.plant) { body(k, [0, top - 0.04, z], [m * 0.5, 0.01, deep * 0.5], [[1, 0], [0, 1]], paint.soil(), { sides: 16 }); grow(k, [0, top - 0.04, z], "geranium", min(m, deep) * 0.6, h); for (const e of [-1, 1]) grow(k, [e * m * 0.17, top - 0.05, z + 0.02], "trailing", m * 0.32, top + 0.08); }
   }),
 
-  /** A smooth tank with a bowl for plants as its lid. */
   "planter-top": define({ form: "cone" as "cone" | "square" | "waist", colour: "#4d5356" }, (k, { w, d, h }, s) => {
     const skin = s.form === "waist" ? paint.rattan(s.colour) : paint.plastic(s.colour);
     const deep = d - TAP;
@@ -218,7 +212,6 @@ export const BUILDS = {
     else { grow(k, [0, y - 0.04, z], "geranium", m * 0.6, h, "#e58fb0"); for (const e of [-1, 1]) grow(k, [e * w * 0.25, y - 0.045, z], "daisies", m * 0.45, y + 0.2); }
   }),
 
-  /** A flat tank that stands close to a house wall. */
   "wall-tank": define({ face: "smooth" as "smooth" | "stones" | "planks" | "wave" | "trellis", colour: "#565c5f" }, (k, { w, d, h }, s) => {
     const deep = d - TAP;
     const z = -TAP / 2;
@@ -260,7 +253,6 @@ export const BUILDS = {
     tap(k, [0, 0.33, face]);
   }),
 
-  /** A cube tank of 1000 litres on a pallet, bare or behind boards. */
   "cube-tank": define({ cover: "none" as "none" | "roof" | "planter" | "reed" }, (k, { w, d, h }, s) => {
     const deep = d - TAP;
     const z = -TAP / 2;
@@ -291,7 +283,6 @@ export const BUILDS = {
     tap(k, [0, 0.35, d / 2 - TAP - over / 2]); if (over) k.pole([0, 0.28, d / 2 - 0.035], [0, 0.3, d / 2 - 0.0003], 0.012, brass, { sides: 8 });
   }),
 
-  /** A fluted column of stone colour. */
   column: define({ colour: "#cdc3ae" }, (k, { w, d, h }, s) => {
     const stone = paint.stone(s.colour);
     const deep = d - TAP;
@@ -306,7 +297,6 @@ export const BUILDS = {
     tap(k, [0, 0.38, d / 2 - TAP - 0.0005]); k.pole([0, 0.38, z + deep * 0.35], [0, 0.38, d / 2 - TAP + 0.01], 0.013, brass);
   }),
 
-  /** A tank in the shape of a tree trunk. */
   trunk: define({}, (k, { w, d, h }) => {
     const bark = paint.bark("#8d7358");
     const deep = d - TAP;
@@ -319,7 +309,6 @@ export const BUILDS = {
     tap(k, [0, 0.36, d / 2 - TAP - 0.0005]); k.pole([0, 0.36, z + deep * 0.34], [0, 0.36, d / 2 - TAP + 0.01], 0.013, brass);
   }),
 
-  /** A tank that looks like a boulder. */
   boulder: define({}, (k, { w, d, h }) => {
     const deep = d - TAP;
     const z = -TAP / 2;
@@ -335,7 +324,6 @@ export const BUILDS = {
     grow(k, [-w * 0.33, 0, z + deep * 0.31], "blue-grass", w * 0.24, 0.36); grow(k, [w * 0.35, 0, z + deep * 0.34], "hosta", w * 0.24, 0.3);
   }),
 
-  /** A tank of corrugated steel sheets. */
   "steel-tank": define({ roof: true as boolean, colour: "#b7bdc0" }, (k, { w, d, h }, s) => {
     const deep = d - TAP;
     const z = -TAP / 2;
@@ -350,7 +338,6 @@ export const BUILDS = {
     tap(k, [0, 0.24, d / 2 - TAP - 0.0005]); k.pole([0, 0.24, z + deep * 0.44], [0, 0.24, d / 2 - TAP + 0.01], 0.02, iron);
   }),
 
-  /** A cistern built like a well, with a hand pump. */
   cistern: define({ wall: "brick" as "brick" | "ring" }, (k, { w, d, h }, s) => {
     const y = h - 0.68;
     if (s.wall === "brick") {
@@ -367,7 +354,6 @@ export const BUILDS = {
     }
   }),
 
-  /** A drinking trough of stone with a wall behind it. */
   "wall-trough": define({}, (k, { w, d, h }) => {
     const stone = paint.stone("#b3aa99");
     const wall = 0.24;
@@ -380,7 +366,6 @@ export const BUILDS = {
     can(k, [w * 0.27, y, z - deep / 2 + 0.05], 0.7, paint.metal("#aab1b4"));
   }),
 
-  /** An open vessel under a gutter pipe. */
   "open-tub": define({ kind: "zinc" as "zinc" | "bath" | "vat" }, (k, { w, d, h }, s) => {
     if (s.kind === "vat") {
       const wood = paint.wood(paint.WOOD.larch); const deep = d - TAP; const z = -TAP / 2; const n = 22;
@@ -421,7 +406,6 @@ export const BUILDS = {
     can(k, [-0.02, 0, 0.02], 1.1, paint.galvanised());
   }),
 
-  /** A cupboard that hides the barrel. */
   cabinet: define({ form: "gable" as "gable" | "slats" }, (k, { w, d, h }, s) => {
     const deep = d - 0.05;
     const z = -0.025;
@@ -442,7 +426,6 @@ export const BUILDS = {
     for (let i = 0; i < 3; i++) grow(k, [(i - 1) * w * 0.3, y + 0.085, z], (["daisies", "trailing", "blue-grass"] as const)[i]!, min(w * 0.36, deep * 0.9), i ? y + 0.21 : h); k.box([w * 0.36, y * 0.5, d / 2 - 0.04], [0.02, 0.16, 0.08], iron);
   }),
 
-  /** A chain of small cups that leads the rain down from a bracket. */
   "rain-chain": define({ into: "jar" as "jar" | "pebbles" }, (k, { w, d, h }, s) => {
     const copper = paint.metal("#b06a42"); const back = -d / 2 + 0.04;
     k.box([0, 0, back], [0.08, h, 0.08], paint.wood(paint.WOOD.thermo)); k.beam([0, h - 0.035, back + 0.03], [0, h - 0.035, 0.12], [0.07, 0.07], paint.wood(paint.WOOD.thermo)); k.beam([0, h - 0.34, back + 0.03], [0, h - 0.06, 0.02], [0.05, 0.05], paint.wood(paint.WOOD.thermo));
@@ -453,7 +436,6 @@ export const BUILDS = {
     else { body(k, [0, 0, z], [w, 0.22, deep], [[0.6, 0], [0.86, 0.3], [1, 0.9], [0.99, 1], [0.92, 1], [0.86, 0.7]], paint.stone("#8f8b84"), { sides: 24 }); body(k, [0, 0.165, z], [w * 0.88, 0.001, deep * 0.88], [[1, 0], [0, 1]], paint.water()); for (let i = 0; i < 16; i++) { const a = i * 2.4; const r = 0.1 + 0.27 * Math.sqrt(i / 16); k.rock([sin(a) * w * r, 0.13, z + cos(a) * deep * r], [0.13, k.random(0.06, 0.09), 0.1], paint.stone(i % 3 ? "#b9b4a9" : "#7d7a75")); } }
   }),
 
-  /** A tank of rust-brown steel that lets its water fall into a basin. */
   "corten-fall": define({}, (k, { w, d, h }) => {
     const rust = paint.rustedSteel(); const back = 0.32; const z = -d / 2 + back / 2;
     k.box([0, 0, z], [w * 0.8, h, back], rust); k.box([0, h * 0.74, z + back / 2], [w * 0.5, 0.05, 0.14], iron); k.box([0, h * 0.74 + 0.035, z + back / 2 + 0.03], [w * 0.46, 0.017, 0.13], paint.water());
@@ -463,7 +445,6 @@ export const BUILDS = {
     for (let i = 0; i < 5; i++) k.rock([-w * 0.36 + (i * w) / 26, y - 0.13, c + deep * (0.12 + 0.16 * (i % 2))], [0.17, 0.12, 0.14], paint.stone()); grow(k, [w * 0.36, y - 0.1, c + deep * 0.05], "grass", min(0.4, deep * 0.7), y + 0.5); tap(k, [-w * 0.3, h * 0.5, z + back / 2]);
   }),
 
-  /** A tank behind another skin. */
   jacket: define({ skin: "gabion" as "gabion" | "wicker" | "palisade" }, (k, { w, d, h }, s) => {
     const deep = d - TAP; const z = -TAP / 2; const black = paint.plastic("#34383a");
     if (s.skin === "gabion") {
@@ -483,7 +464,6 @@ export const BUILDS = {
     tap(k, [0, 0.3, d / 2 - TAP]);
   }),
 
-  /** A bag of fabric held up by rods. It folds away for the winter. */
   "folding-tank": define({ colour: "#4f6b4a" }, (k, { w, d, h }, s) => {
     const deep = d - TAP; const z = -TAP / 2; const cloth = paint.fabric(s.colour); const y = h - 0.03;
     const at = (u: number, r: number, q: number): At => [sin(u * TURN) * (w / 2 - 0.017) * r, q, z + cos(u * TURN) * (deep / 2 - 0.017) * r];
@@ -492,14 +472,12 @@ export const BUILDS = {
     k.lathe([0, y - 0.004, z], [[0.13, 0], [0.13, 0.022], [0.115, 0.022], [0.11, 0.012], [0, 0.012]], iron, { sides: 16 }); body(k, [0, y - 0.045, z], [w - 0.05, 0.02, deep - 0.05], [[1, 0], [1, 1]], paint.fabric("#38493a"), { sides: 24 }); tap(k, [0, 0.12, d / 2 - TAP]);
   }),
 
-  /** A smooth tank like a falling drop. */
   drop: define({ colour: "#5f8f9c" }, (k, { w, d, h }, s) => {
     const deep = d - TAP; const z = -TAP / 2; const skin = paint.plastic(s.colour);
     body(k, [0, 0, z], [w, h, deep], [[0.62, 0], [0.66, 0.012], [0.64, 0.03], [0.82, 0.1], [0.96, 0.2], [1, 0.3], [0.95, 0.42], [0.8, 0.55], [0.58, 0.68], [0.38, 0.79], [0.23, 0.88], [0.12, 0.95], [0.05, 0.99], [0, 1]], skin, { sides: 32 });
     tap(k, [0, h * 0.18, d / 2 - TAP - 0.0005]); k.pole([0, h * 0.18, z + deep * 0.42], [0, h * 0.18, d / 2 - TAP + 0.01], 0.02, paint.metal("#c9ced0")); level(k, [w * 0.12, h * 0.24, z + deep * 0.485], h * 0.12);
   }),
 
-  /** A wall of tanks that lock into each other. */
   "block-wall": define({ colour: "#8a9a86" }, (k, { w, d, h }, s) => {
     const deep = d - TAP; const z = -TAP / 2; const rows = 4; const y = h - 0.22; const high = y / rows; const dark = paint.plastic("#4a5049");
     for (let r = 0; r < rows; r++) { const odd = r % 2; const n = 2; const m = w / n; const list = odd ? [[-w / 2 + m / 4, m / 2], [0, m], [w / 2 - m / 4, m / 2]] : [[-m / 2, m], [m / 2, m]]; for (const [x, a] of list as Pair[]) { const p = paint.plastic((r + (x > 0 ? 1 : 0)) % 2 ? s.colour : "#a2af9c"); k.box([x, r * high, z], [a - 0.012, high - 0.012, deep - 0.05], p); k.box([x, r * high + 0.035, z], [a - 0.09, high - 0.08, deep], p); } }
@@ -507,7 +485,6 @@ export const BUILDS = {
     for (let i = 0; i < 4; i++) grow(k, [((i + 0.5) / 4 - 0.5) * (w - 0.04), y + 0.03, z], (["hosta", "daisies", "trailing", "daisies"] as const)[i]!, min((w - 0.04) / 4, deep), i ? y + 0.17 : h); tap(k, [0, high * 0.55, d / 2 - TAP]);
   }),
 
-  /** A wide open funnel that fills a drum in the middle of the garden. */
   funnel: define({}, (k, { w, d, h }) => {
     const cloth = paint.fabric("#e8dcc2"); const y = 0.72; const n = 8;
     k.sheet((u, v) => { const a = u * TURN; const r = 0.1 + 0.9 * v; const c = 1 - 0.05 * (1 - Math.abs(cos((u * n * TURN) / 2))) * v; return [(sin(a) * r * c * w) / 2, h - (h - y - 0.18) * (1 - v) ** 1.5 - 0.012, (cos(a) * r * c * d) / 2]; }, cloth, { parts: [32, 6], thickness: 0.004 });
@@ -515,7 +492,6 @@ export const BUILDS = {
     const [a, b] = [w * 0.42, d * 0.42]; body(k, [0, 0, 0], [a, y, b], [[0.9, 0], [0.96, 0.03], [0.96, 0.3], [1, 0.33], [0.96, 0.36], [0.96, 0.68], [1, 0.71], [0.96, 0.74], [0.94, 0.96], [0.8, 1], [0, 1]], paint.plastic("#4d6470")); k.lathe([0, y, 0], [[0.075, 0], [0.06, 0.1], [0.1, 0.2]], iron, { sides: 14 }); tap(k, [0, 0.14, b / 2 - 0.004]); for (const e of [0, 1, 2, 3]) { const q = (e + 0.5) * (PI / 2); k.beam([sin(q) * a * 0.42, y - 0.05, cos(q) * b * 0.42], [sin(q) * a * 0.75, 0.01, cos(q) * b * 0.75], [0.03, 0.03], iron); }
   }),
 
-  /** A barrel on two wheels to take the water to the beds. */
   cart: define({}, (k, { w, d, h }) => {
     const wood = paint.wood("#a9744a"); const r = 0.27; const zinc = paint.galvanised("#b9c0c3"); const z = d / 2 - 0.1 - 0.29;
     for (const e of [-1, 1]) k.wheel([e * (w / 2 - 0.03), r, z], r, 0.055, wood, iron, { axle: "x", spokes: 8 }); k.pole([-w / 2 + 0.03, r, z], [w / 2 - 0.03, r, z], 0.018, iron);
@@ -524,14 +500,12 @@ export const BUILDS = {
     k.pole([0, y + 0.1, z + 0.25], [0, y + 0.1, d / 2 - TAP + 0.01], 0.014, brass); tap(k, [0, y + 0.1, d / 2 - TAP]);
   }),
 
-  /** A giant milk churn. */
   churn: define({ colour: "#8b9498" }, (k, { w, d, h }, s) => {
     const deep = d - TAP; const z = -TAP / 2; const skin = paint.metal(s.colour);
     body(k, [0, 0, z], [w, h - 0.03, deep], [[0.92, 0], [0.95, 0.015], [0.95, 0.05], [0.92, 0.06], [0.92, 0.6], [0.95, 0.61], [0.95, 0.64], [0.9, 0.66], [0.62, 0.8], [0.57, 0.83], [0.57, 0.92], [0.72, 0.925], [0.72, 0.965], [0.6, 0.985], [0, 1]], skin, { sides: 28 });
     for (const e of [-1, 1]) k.tube([[e * w * 0.43, h * 0.6, z], [e * (w / 2 - 0.013), h * 0.68, z], [e * w * 0.42, h * 0.78, z], [e * w * 0.29, h * 0.79, z]], 0.013, skin, { sides: 7, curve: 2 }); k.tube([[-0.07, h - 0.04, z], [-0.06, h - 0.01, z], [0.06, h - 0.01, z], [0.07, h - 0.04, z]], 0.01, skin); k.pole([0, 0.2, z + deep * 0.44], [0, 0.2, d / 2 - TAP + 0.01], 0.014, brass); tap(k, [0, 0.2, d / 2 - TAP]);
   }),
 
-  /** A tank with a work top and a sink in front of it. */
   "wash-place": define({}, (k, { w, d, h }) => {
     const wood = paint.wood(paint.WOOD.larch); const y = 0.86; const back = -d / 2; const tank = 0.4;
     k.wall([-w / 2, 0, back + 0.03], [w / 2, 0, back + 0.03], h, { board: 0.14, gap: 0.01, thick: 0.02, lie: true }, wood); for (const e of [-1, 0, 1]) k.box([e * (w / 2 - 0.05), 0, back + 0.01], [0.06, h, 0.02], wood); for (const e of [-1, 1]) k.box([e * (w / 2 - 0.03), 0, d / 2 - 0.03], [0.06, y, 0.06], wood);

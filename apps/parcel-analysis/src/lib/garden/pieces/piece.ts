@@ -13,6 +13,18 @@ export type Material = (typeof MATERIALS)[number];
 
 export type Settings = Record<string, number | string | boolean>;
 
+/** What the rules and the views have to know about a Piece and cannot see from its size. */
+export interface Traits {
+  /** May stand for a thing that was saved without a Piece. */
+  plain?: boolean;
+  /** A gazebo with furniture of its own, or without room: nothing goes under it. */
+  full?: boolean;
+  /** Has an open fire, so it keeps its distance from buildings and the boundary. */
+  fire?: boolean;
+  /** Height of the floor of a gazebo in metres. */
+  floor?: number;
+}
+
 /** One concrete thing that can stand in a garden. */
 export interface Piece {
   id: string;
@@ -29,6 +41,7 @@ export interface Piece {
   /** The Build that draws it, and its settings. */
   build: string;
   settings: Settings;
+  traits: Traits;
   /** For an image model, in English: construction, materials, colours. */
   description: string;
 }
