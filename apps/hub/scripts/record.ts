@@ -40,4 +40,4 @@ await save("writing", { about: await json(`${writing}/api/agent`), translate: aw
 
 const invoices = config.invoices();
 const findings = await ask(invoices, "Czego brakuje w Kwarcowej Piekarni w zeszłym miesiącu?");
-await save("invoices", { about: await json(`${invoices}/api/agent`), findings, sums: await ask(invoices, "Jakie koszty według kategorii?", card(findings, "data-invoices")) });
+await save("invoices", { about: await json(`${invoices}/api/agent`), findings, sums: await ask(invoices, "Jakie koszty według kategorii?", card(findings, "data-invoices")), report: await ask(invoices, "Przygotuj raport Kwarcowej Piekarni za zeszły miesiąc") });

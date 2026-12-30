@@ -12,7 +12,7 @@ One chat, five AI agents. You write what you need, and the hub finds the right a
 | [Office supplies](apps/northdesk-sales-assistant) | Answers a wholesaler's customers about products, stock and prices, and takes orders. An order goes out only after a click. |
 | [PC builder](apps/pc-builder) | Chooses parts for a computer within your budget. Code checks that they fit together. |
 | [Translation and correction](apps/writing-assistant) | Translates between Polish and English and corrects texts, also in a Chrome extension. |
-| [Invoices](apps/invoice-assistant) | Answers an accountant's questions about the invoices of several made-up companies: what is missing or wrong, costs and sales. Code finds and counts, and only a person approves. |
+| [Invoices](apps/invoice-assistant) | Answers an accountant's questions about the invoices of several made-up companies: what is missing or wrong, costs and sales. Prepares a report of a month. Code finds and counts, and only a person approves. |
 
 Each agent is an app of its own and works without the hub.
 
@@ -35,7 +35,7 @@ flowchart LR
 
 - **The model decides, code checks.** Prices, stock, building rules and sums are calculated in code, not by the model. A number about invoices that code did not count never reaches you.
 - **Work goes on without you.** Close the page and come back: the answer is there. Two matters in one message go to two agents at once.
-- **Results stay.** Computer builds and texts are kept as artifacts with every version, and you can go on from any of them. A plot opens with its current project.
+- **Results stay.** Computer builds, texts and month reports are kept as artifacts with every version, and you can go on from any of them. A plot opens with its current project.
 - **One database.** Accounts, conversations, artifacts, tasks, plots, orders and invoices are in one Postgres.
 - **One login.** Guests chat, users also write their own skills for the agents, admins see everything.
 - **Polish or English.** You choose the language of the screen, and an agent answers in the language of your message.

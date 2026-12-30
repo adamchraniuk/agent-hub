@@ -4,7 +4,7 @@ The Invoices of an accounting Office in one list, whichever Source they came fro
 
 **Everything is made up:** companies, people, addresses, amounts. Tax numbers start with 00, as in Northdesk. There is no connection to KSeF or to any other real service: what the screen calls KSeF is a simulation inside this app, and it says so.
 
-A person can also ask about the Invoices: in the hub's chat, with this screen beside it, or in the field at the bottom of the screen. The agent only answers. It cannot approve, reject, correct, send or delete anything.
+A person can also ask about the Invoices: in the hub's chat, with this screen beside it, or in the field at the bottom of the screen. The agent only answers and prepares the Month Report. It cannot approve, reject, correct, send or delete anything.
 
 ![What needs attention, and an Invoice open at the place where its VAT is wrong](docs/screen.png)
 
@@ -50,11 +50,14 @@ flowchart LR
 - **Login:** a page of its own needs an account. In the hub's frame (`?embed=1`) a guest is enough. Only the hub may show the frame.
 - **Every row belongs to a person.** Data of somebody else looks like something that does not exist.
 - **Money is in whole grosze**, in the database and in the API. Only the price of one unit may have a part of a grosz, as in the price of energy. Only the screen turns it into złoty.
-- **The address of the page** holds the filters and the open Invoice (`?company=…&month=2026-12&state=to_check&source=ksef&invoice=…`), so a link shows the same view.
+- **The Month Report** is counted by code, the same for the chat and the screen. Nothing of it is kept here: the hub keeps the versions as Artifacts, and alone the screen shows only the numbers of now. Its key is the Company and the month, which stay the same after a restore of the data and after the Office moves to an account. Values that a model did not read are shown as "?", and the report says that its sums may be too low.
+- **The address of the page** holds the filters, the open Invoice and the open report (`?company=…&month=2026-12&state=to_check&source=ksef&invoice=…&report=1`), so a link shows the same view.
 
 | Address | What it does |
 |---|---|
 | `GET /api/agent`, `POST /api/agent/chat` | the agent, in the [protocol of the hub](../hub/docs/protocol.md). Its own screen uses the same one |
+| `GET /api/agent/artifact?kind=monthReport&key=` | for the hub only: a Month Report by its key, when a person saves it in the panel |
+| `GET /api/reports?company=&month=` | the Month Report with the numbers of now: Invoices, sums by category and by VAT rate, open Findings. 404 when the month has nothing |
 | `GET /api/office` | the Companies, and the months that have Invoices; the first visit makes the Office |
 | `GET /api/invoices?company=&month=&state=&source=` | the list from the newest, with sums of sales and of costs; rejected Invoices and those out of scope are not in the sums. Each says which kinds of Findings it has open |
 | `GET /api/invoices/:id` | one Invoice with its sides, lines and Findings |
