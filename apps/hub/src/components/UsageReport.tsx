@@ -19,7 +19,7 @@ export function UsageReport({ report: { total, evalCalls, by }, me, evals, onEva
     router: say("wybór agenta", "choice of the agent"), answer: say("ułożenie odpowiedzi", "writing the answer"), command: say("zrozumienie wiadomości", "understanding a message"), place: say("szukanie miejsca", "finding a place"),
     drawing: say("odczyt rysunku planu", "reading a plan's drawing"), zoning: say("odczyt uchwały", "reading a resolution"), skill: say("rodzaj projektu", "kind of project"), layout: say("układanie wariantów", "laying out variants"),
     revise: say("poprawki wariantu", "changes of a variant"), plants: say("nazwy roślin", "names of plants"), picture: say("obraz ogrodu", "picture of a garden"),
-    question: say("zrozumienie pytania", "understanding a question"), letter: say("szkic wiadomości", "draft of a message"), document: say("odczyt dokumentu", "reading a document"),
+    question: say("zrozumienie pytania", "understanding a question"), letter: say("szkic wiadomości", "draft of a message"), contents: say("odpowiedź z dokumentów", "answer from the documents"), document: say("odczyt dokumentu", "reading a document"),
     needs: say("odczyt potrzeb", "reading the needs"), build: say("dobór części", "choosing the parts"), translate: say("tłumaczenie", "translation"), correct: say("korekta", "correction"),
     cartridge: say("kody tonera", "codes of a cartridge"), judge: say("ocena rozmów", "judging conversations"), rules: say("propozycje reguł", "suggesting rules"), scenario: say("scenariusze", "scenarios"),
   };

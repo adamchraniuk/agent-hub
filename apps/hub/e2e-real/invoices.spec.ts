@@ -41,6 +41,22 @@ test("the real screen of invoices stands beside the chat, shows what the answer 
   await expect(waiting).toHaveCount(before);
 });
 
+test("a question about what stands in the documents is answered with the Invoice, which opens in the panel", async ({ page }) => {
+  await page.goto("/");
+  await send(page, "Co jest napisane o reklamacji pudełek?");
+  const card = page.getByRole("region", { name: "Wszystkie firmy" });
+  await expect(page.getByText(/^W dokumencie jest: „Reklamacje uszkodzonych pudełek/)).toBeVisible();
+  const screen = page.frameLocator("iframe");
+  await card.getByRole("button", { name: /^OZ\// }).click();
+  await expect(screen.getByRole("heading", { name: /^OZ\// })).toBeVisible();
+  await screen.getByRole("region", { name: "Treść dokumentu" }).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: "test-results/real-contents.png" });
+  await page.setViewportSize({ width: 390, height: 800 });
+  await card.scrollIntoViewIfNeeded();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: "test-results/real-contents-phone.png" });
+});
+
 test("on a phone the panel of invoices opens over the chat", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto("/");

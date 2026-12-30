@@ -11,6 +11,8 @@ import { places } from "../core/places.ts";
 import { polishDay } from "../core/polishDay.ts";
 import type { Settings } from "../core/settings.ts";
 import { type Clock, CLOCK, MODEL, SETTINGS } from "../core/tokens.ts";
+import { ContentsService } from "../contents/contents.service.ts";
+import { wordsToFind } from "../contents/words.ts";
 import { FindingsService } from "../findings/findings.service.ts";
 import { InvoicesService } from "../invoices/invoices.service.ts";
 import { earlierLetter, type Letter, type Matters, plainLetter, refusalOf, tidy, writeLetter } from "../messages/letter.ts";
@@ -18,6 +20,7 @@ import { MessagesService } from "../messages/messages.service.ts";
 import { OfficeService } from "../office/office.service.ts";
 import { ReportsService } from "../reports/reports.service.ts";
 import { ANSWERS, type Books, unknownCompany } from "./answers.ts";
+import { cardOf, type Found, type Quoted, sourcesOf, strangeAnswer, tellPassages, writeFromPassages } from "./contents.ts";
 import { liveGraph } from "./graph.ts";
 import { strangeClaim, strangeNumber } from "./guard.ts";
 import { NO_FILTERS, type Question, question, readQuestion } from "./question.ts";
@@ -44,6 +47,7 @@ interface Telling {
   status: (words: string) => void;
   step: (title: string, detail: string, path: string[], started?: number, tone?: Step["tone"]) => void;
   keep: (made: Made) => void;
+  show: (card: Omit<InvoicesCard, "asked">, asked: Question) => void;
   tell: (words: string) => void;
   asking: <T>(purpose: string, ask: () => Promise<{ value: T }>) => Promise<T>;
 }
@@ -65,6 +69,7 @@ export class AgentService {
     private readonly findings: FindingsService,
     private readonly reports: ReportsService,
     private readonly messages: MessagesService,
+    private readonly contents: ContentsService,
   ) {}
 
   private readonly results: Record<MadeKind, (owner: string, key: string) => Promise<Made>> = {
@@ -113,7 +118,7 @@ export class AgentService {
         const alive = setInterval(() => status(doing), SIGN_OF_LIFE_MS);
         try {
           let started = performance.now();
-          const books = await this.books(owner);
+          const books = await this.books(owner, signal);
           step(say("Dane biura", "Data of the office"), `${say("Faktury", "Invoices")}: ${books.invoices.length}, ${say("uwagi", "findings")}: ${books.findings.length}.`, ["hub", "guard", "chat", "books", "store"], started);
           const { model } = this;
           if (!model) {
@@ -124,19 +129,20 @@ export class AgentService {
           status(say("Sprawdzam, o co pytasz.", "Checking what you ask about."));
           started = performance.now();
           const { data: previous = null } = question.nullable().safeParse(last?.asked ? { ...NO_FILTERS, ...last.asked } : null);
-          const asked = this.known(await asking("question", () => readQuestion(model, text, { today: polishDay(this.clock()), companies: books.office.companies, months: books.office.months, invoices: books.invoices, previous }, signal)), books);
+          const asked = this.known(await asking("question", () => readQuestion(model, text, { today: polishDay(this.clock()), companies: books.office.companies, months: books.office.months, invoices: books.invoices, previous }, signal)), books, text);
           step(say("Model rozumie pytanie", "The model understands the question"), `${asked.wants}${[asked.company, asked.month, asked.by].filter(Boolean).map((one) => ` · ${one}`).join("")}`, ["chat", "readQuestion", "model"], started);
 
           started = performance.now();
           const answer = asked.company === "unknown" && asked.wants !== "tax" && asked.wants !== "other" ? unknownCompany(books) : await ANSWERS[asked.wants](asked, books);
-          const card = answer.card?.();
+          const card = answer.found ? undefined : answer.card?.();
           const language = answerLanguage(text);
           const sheet = new Sheet(language);
           const facts = inLanguage(language, () => answer.tell(sheet));
-          step(say("Program liczy i szuka", "The program counts and searches"), card ? `${card.title}. ${card.label}.` : answer.made ? `${answer.made.name}.` : answer.letter ? `${say("Sprawy do wiadomości", "Matters for the message")}: ${answer.letter.findings.length}.` : say("To pytanie nie sięga do danych.", "This question does not reach the data."), ["chat", "answers", ...(card || answer.made || answer.letter ? ["books"] : [])], started);
+          step(say("Program liczy i szuka", "The program counts and searches"), card ? `${card.title}. ${card.label}.` : answer.made ? `${answer.made.name}.` : answer.letter ? `${say("Sprawy do wiadomości", "Matters for the message")}: ${answer.letter.findings.length}.` : answer.found ? `${say("Fragmenty dokumentów", "Passages of documents")}: ${answer.found.given.length}.` : say("To pytanie nie sięga do danych.", "This question does not reach the data."), answer.found ? ["chat", "answers", "search", "store"] : ["chat", "answers", ...(card || answer.made || answer.letter ? ["books"] : [])], started);
           if (card) show(card, asked);
           if (answer.made) keep(answer.made);
-          if (answer.letter) return await this.writeMessage(answer.letter, facts, { owner, text, last, skills, asked, language, signal }, { status, step, keep, tell, asking });
+          if (answer.letter) return await this.writeMessage(answer.letter, facts, { owner, text, last, skills, asked, language, signal }, { status, step, keep, show, tell, asking });
+          if (answer.found) return await this.answerFrom(answer.found, facts, answer.card!, books, { text, skills, asked, language, signal }, { status, step, keep, show, tell, asking });
           if (answer.fixed) return tell(facts);
 
           status(say("Układam odpowiedź.", "Putting the answer into words."));
@@ -162,6 +168,40 @@ export class AgentService {
         }
       }),
     });
+  }
+
+  /** The card comes last here, because only then it is known on which Invoices the answer rests. */
+  private async answerFrom(found: Found, nothing: string, nothingCard: () => Omit<InvoicesCard, "asked">, { office }: Books, { text, skills, asked, language, signal }: Pick<ChatRequest, "text" | "skills"> & { asked: Question; language: Language; signal: AbortSignal }, { status, step, show, tell, asking }: Telling): Promise<void> {
+    const companyOf = ({ companyId }: { companyId: string }) => office.companies.find(({ id }) => id === companyId)?.name ?? "";
+    const { given } = found;
+    const showPassages = () => {
+      show(cardOf(given, found), asked);
+      tell(inLanguage(language, () => tellPassages(given)));
+    };
+    status(say("Czytam znalezione fragmenty.", "Reading the passages that were found."));
+    const started = performance.now();
+    let said: Quoted;
+    try {
+      said = await asking("contents", () => inLanguage(language, () => writeFromPassages(this.model!, text, given, companyOf, language, skills, signal)));
+    } catch (error) {
+      if (signal.aborted || !(error instanceof ModelFailure || error instanceof ProviderFailure)) throw error;
+      step(say("Model nie ułożył odpowiedzi", "The model wrote no answer"), say("Pokazuję same fragmenty.", "The passages themselves are shown."), ["chat", "writeAnswer", "model"], started, "error");
+      return showPassages();
+    }
+    step(say("Model odpowiada z fragmentów", "The model answers from the passages"), said.used.length ? `${say("Użyte fragmenty", "Passages used")}: ${said.used.length}.` : say("Żaden nie odpowiada na pytanie.", "None of them answers the question."), ["chat", "writeAnswer", "model"], started);
+    if (!said.used.length) {
+      show(nothingCard(), asked);
+      return tell(nothing);
+    }
+    const words = said.answer.trim();
+    if (!words || inLanguage(language, () => strangeAnswer(said, given, companyOf, new Sheet(language))) !== null) {
+      step(say("Odpowiedź modelu odrzucona", "The model's answer is refused"), say("Miała coś, czego nie ma w podanych fragmentach. Pokazuję same fragmenty.", "It had something that is not in the passages that it names. The passages themselves are shown."), ["writeAnswer", "check", "chat"], undefined, "denied");
+      return showPassages();
+    }
+    step(say("Odpowiedź zgadza się z fragmentami", "The answer agrees with the passages"), say("Są w nich wszystkie jej liczby i cytaty.", "They have each of its numbers and quotes."), ["writeAnswer", "check", "chat"]);
+    const used = given.filter(({ id }) => said.used.includes(id));
+    show(cardOf(used, found), asked);
+    tell([unbroken(words), inLanguage(language, () => sourcesOf(words, used, found))].filter(Boolean).join("\n"));
   }
 
   private async writeMessage(matters: Matters, facts: string, { owner, text, last, skills, asked, language, signal }: Pick<ChatRequest, "text" | "last" | "skills"> & { owner: string; asked: Question; language: Language; signal: AbortSignal }, { status, step, keep, tell, asking }: Telling): Promise<void> {
@@ -194,19 +234,22 @@ export class AgentService {
     ].filter(Boolean).join("\n")));
   }
 
-  private async books(owner: string): Promise<Books> {
+  private async books(owner: string, signal: AbortSignal): Promise<Books> {
     const office = await this.offices.show(owner);
     const [{ invoices }, { findings }] = await Promise.all([this.invoices.list(owner, {}), this.findings.list(owner, {})]);
-    return { office, invoices, findings, open: (id) => this.invoices.one(owner, id), report: (company, month) => this.reports.find(owner, company, month), unsent: (company) => this.messages.unsent(owner, company), today: polishDay(this.clock()) };
+    const ready = () => this.contents.catchUp(owner, signal);
+    return { office, invoices, findings, open: (id) => this.invoices.one(owner, id),
+      search: (ids, things) => ready().then(() => this.contents.search(owner, ids, things)), everything: (ids) => ready().then(() => this.contents.everything(owner, ids)), report: (company, month) => this.reports.find(owner, company, month), unsent: (company) => this.messages.unsent(owner, company), today: polishDay(this.clock()) };
   }
 
   /** The model may write a name in its own way. What the Office does not have is no filter, or an unknown Company. */
-  private known(asked: Question, { office, invoices }: Books): Question {
+  private known(asked: Question, { office, invoices }: Books, text: string): Question {
     const like = (name: string, names: string[]) => names.find((one) => one === name) ?? names.find((one) => one.toLowerCase().includes(name.trim().toLowerCase()));
     return {
       ...asked,
       company: asked.company && (like(asked.company, office.companies.map(({ name }) => name)) ?? "unknown"),
       partner: asked.partner?.trim() ? (like(asked.partner, invoices.map(({ partner }) => partner)) ?? asked.partner) : null,
+      search: asked.wants !== "contents" ? null : asked.search?.some((forms) => forms.some((one) => one.trim())) ? asked.search : wordsToFind(text),
     };
   }
 }

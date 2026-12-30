@@ -6,6 +6,8 @@ import type { Invoice, Source as SourceName } from "../../../shared/types.ts";
 export type ReadInvoice = Pick<Invoice, "number" | "issuedOn" | "soldOn" | "dueOn" | "seller" | "buyer" | "lines" | "net" | "vat" | "gross"> & Partial<Pick<Invoice, "currency" | "outOfScope" | "paidOn" | "byModel" | "unsure" | "pages">> & {
   /** The same Invoice read again from the same Source has the same one. */
   key: string;
+  /** What the document says besides the values. */
+  texts?: string[];
 };
 
 export const XML = "application/xml";

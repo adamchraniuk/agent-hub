@@ -51,6 +51,7 @@ const form = z.object({
   net: text("Total net"),
   vat: text("Total VAT"),
   gross: text("Total gross, the whole amount and not what is left to pay"),
+  notes: z.array(z.string()).describe("Only for pages in pictures: each sentence or note that is printed besides the values above, such as terms of payment, complaints, returns, delivery or a guarantee, copied word for word in its language. Leave out the headings, the table, the names and the bank account. Empty when there are none or when every page came as text"),
 });
 export type Form = z.infer<typeof form>;
 
@@ -85,7 +86,7 @@ function lineOf({ name, quantity, unit, unitPrice, vatRate, ...amounts }: Form["
 }
 
 /** What code makes of an answer of the model. A value that is not there gets an empty one in its place and is named in `unsure`. */
-export function invoiceFrom(said: Form, { key, today, pages }: { key: string; today: string; pages: number }): ReadInvoice {
+export function invoiceFrom(said: Form, { key, today, pages, texts = [] }: { key: string; today: string; pages: number; texts?: string[] }): ReadInvoice {
   const { kind } = said;
   if (kind === "other") return refuse("Model nie znalazł w tym pliku faktury.", "The model did not find an invoice in this file.");
   const unsure = new Set<Unsure>();
@@ -121,17 +122,17 @@ export function invoiceFrom(said: Form, { key, today, pages }: { key: string; to
     net: known(money(said.net), "net", 0), vat: known(money(said.vat), "vat", 0), gross: known(money(said.gross), "gross", 0),
   };
   const isKnown = invoice.number && (seller.taxId || seller.name);
-  return { key: isKnown ? invoiceKey(invoice) : key, byModel: true, pages, unsure: [...unsure], ...invoice };
+  return { key: isKnown ? invoiceKey(invoice) : key, byModel: true, pages, texts, unsure: [...unsure], ...invoice };
 }
 
 /** The text of the document stands between marks that nobody could write into it in advance. */
-export async function askAbout({ content, type }: Pick<Original, "content" | "type">, model: ModelCall, signal: AbortSignal): Promise<{ said: Form; pages: number }> {
+export async function askAbout({ content, type }: Pick<Original, "content" | "type">, model: ModelCall, signal: AbortSignal): Promise<{ said: Form; pages: number; texts: string[] }> {
   const pages = await pagesOf(content, type, signal);
   const mark = randomUUID();
   const shown = pages.map((page, at) => ("text" in page ? `Page ${at + 1}:\n<document ${mark}>\n${page.text}\n</document ${mark}>` : `Page ${at + 1} is in a picture.`)).join("\n\n");
   const images = pages.flatMap((page) => ("image" in page ? [{ data: Buffer.from(page.image, "base64"), mediaType: "image/jpeg" }] : []));
   const { value } = await asUsage({ purpose: "document" }, () => model({ system: SYSTEM, prompt: `Copy the values of the invoice from this document.\n\n${shown}`, images, schema: form, signal }));
-  return { said: value, pages: pages.length };
+  return { said: value, pages: pages.length, texts: [...pages.flatMap((page) => ("text" in page ? [page.text] : [])), ...(images.length ? value.notes : [])] };
 }
 
 export async function readDocument(original: Original, model: ModelCall | null, today: string, signal: AbortSignal): Promise<ReadInvoice> {
@@ -142,8 +143,8 @@ export async function readDocument(original: Original, model: ModelCall | null, 
     });
   }
   try {
-    const { said, pages } = await askAbout(original, model, signal);
-    return invoiceFrom(said, { key: original.key, today, pages });
+    const { said, pages, texts } = await askAbout(original, model, signal);
+    return invoiceFrom(said, { key: original.key, today, pages, texts });
   } catch (error) {
     if (!(error instanceof ProviderFailure) || signal.aborted) throw error;
     console.error("Model:", error.message);

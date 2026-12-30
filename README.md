@@ -12,7 +12,7 @@ One chat, five AI agents. You write what you need, and the hub finds the right a
 | [Office supplies](apps/northdesk-sales-assistant) | Answers a wholesaler's customers about products, stock and prices, and takes orders. An order goes out only after a click. |
 | [PC builder](apps/pc-builder) | Chooses parts for a computer within your budget. Code checks that they fit together. |
 | [Translation and correction](apps/writing-assistant) | Translates between Polish and English and corrects texts, also in a Chrome extension. |
-| [Invoices](apps/invoice-assistant) | Answers an accountant's questions about the invoices of several made-up companies: what is missing or wrong, costs and sales. They come from accepted orders of office supplies, from a simulated KSeF, and from XML, PDFs and photos. Prepares a report of a month and drafts a message to a company, which only a person sends, simulated. Code finds and counts, and only a person approves. |
+| [Invoices](apps/invoice-assistant) | Answers an accountant's questions about the invoices of several made-up companies: what is missing or wrong, costs and sales, and what stands in the documents. They come from accepted orders of office supplies, from a simulated KSeF, and from XML, PDFs and photos. Prepares a report of a month and drafts a message to a company, which only a person sends, simulated. Code finds and counts, and only a person approves. |
 
 Each agent is an app of its own and works without the hub.
 

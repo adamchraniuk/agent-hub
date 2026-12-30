@@ -6,6 +6,8 @@ import { shifted } from "../findings/find.ts";
 import { aboutOf, findingRow, openOf, readCopy } from "../findings/findingRow.ts";
 import { isCounted, isWaiting, sumsOf } from "../invoices/sums.ts";
 import { canBeNamed, type Matters } from "../messages/letter.ts";
+import { choose, type Found } from "./contents.ts";
+import type { Passage } from "../contents/contents.service.ts";
 import type { Question, Wanted } from "./question.ts";
 import type { Sheet } from "./sheet.ts";
 import { dayOf, isAmountUnread, isUnread, mayBeFrom, mayMatch, monthOf, notRead, numberOf, partnerOf, waitsFor } from "../invoices/unread.ts";
@@ -16,6 +18,10 @@ export interface Books {
   invoices: InvoiceSummary[];
   findings: Finding[];
   open: (id: string) => Promise<Invoice>;
+  /** Places in the contents of these Invoices, the best first. */
+  search: (invoiceIds: string[], things: string[][]) => Promise<Passage[]>;
+  /** All that stands in these Invoices, in its order. */
+  everything: (invoiceIds: string[]) => Promise<Passage[]>;
   /** Null when the month has nothing to report. */
   report: (companyId: string, month: string) => Promise<Made<MonthReport> | null>;
   /** The message to a Company, or to any, that waits for a person to send it. */
@@ -34,8 +40,10 @@ export interface Answer {
   made?: Made;
   /** A letter to write about these matters. It becomes the card of the answer, and `tell` speaks about it. */
   letter?: Matters;
+  /** Places in the documents. The model answers from them, and `tell` is what is said when it finds no answer there. */
+  found?: Found;
   /** The words of the code are the answer, and no model writes another one. */
-  fixed?: true;
+  fixed?: true | undefined;
 }
 type Answering = (question: Question, books: Books) => Answer | Promise<Answer>;
 
@@ -214,6 +222,25 @@ const invoices: Answering = async (question, books) => {
   };
 };
 
+const contents: Answering = async (question, books) => {
+  const { partner, direction, category, state } = question;
+  const isNumber = (word: string) => /\d/.test(word) && word.length > 3 && books.invoices.some((one) => same(one.number) === same(word));
+  const number = question.number ?? question.search?.flat().find(isNumber);
+  const wanted = number && same(number);
+  const things = (question.search ?? []).filter((forms) => !forms.some(isNumber));
+  const scope: Scope = wanted ? { month: null } : scopeOf(question, books);
+  const all = books.invoices.filter((one) => one.state !== "rejected" && (!scope.company || one.companyId === scope.company.id) && mayMatch(one, "issuedOn", !scope.month || monthOf(one) === scope.month)
+    && (!wanted || same(one.number) === wanted) && mayBeFrom(one, partner) && (!direction || one.direction === direction) && (!category || one.category === category) && (!state || one.state === state));
+  const ids = all.map(({ id }) => id);
+  const passages = wanted && !things.length ? await books.everything(ids) : await books.search(ids, things);
+  const nothing: Answer = {
+    fixed: true,
+    tell: (sheet) => `${told(sheet, scope)}. ${say("Nie znalazłem tego w treści faktur. Odrzuconych nie przeszukuję.", "I did not find this in the contents of the invoices. I do not search the rejected ones.")}`,
+    card: () => ({ title: titleOf(scope), label: say("Nic nie znaleziono", "Nothing found"), attention: false, rows: [], basis: [], more: "", view: viewOf(scope) }),
+  };
+  return passages.length ? { ...nothing, fixed: undefined, found: { ...choose(passages, all), title: titleOf(scope), view: viewOf(scope) } } : nothing;
+};
+
 const report: Answering = async (question, books) => {
   const company = companyOf(question, books);
   // The card brings the question back, so that the next message may be only the name of a Company.
@@ -283,9 +310,9 @@ const decision: Answering = async (question, books) => ({
 
 /** An answer for each thing that a person may want. A new ability is a new entry. */
 export const ANSWERS: Record<Wanted, Answering> = {
-  findings, sums, invoices, report, message, send, decision,
+  findings, sums, invoices, contents, report, message, send, decision,
   tax: () => ({ fixed: true, tell: () => say("Nie doradzam w sprawach podatków. Taką decyzję podejmuje księgowy albo doradca podatkowy. Mogę za to pokazać kwoty, brakujące faktury i to, co wymaga wyjaśnienia.", "I give no tax advice. An accountant or a tax adviser decides about that. What I can show are the amounts, the missing invoices and what has to be looked into.") }),
-  other: () => ({ fixed: true, tell: () => say("Odpowiadam na pytania o faktury firm z Twojego biura: czego brakuje, co wymaga wyjaśnienia, jakie są koszty i sprzedaż według kategorii, dostawcy albo miesiąca. Przygotuję też raport miesiąca i szkic wiadomości do firmy. Napisz na przykład: „Czego brakuje w Kwarcowej Piekarni w zeszłym miesiącu?”", "I answer questions about the invoices of the companies in your office: what is missing, what has to be looked into, and the costs and sales by category, supplier or month. I also prepare a report of a month and a draft of a message to a company. For example: “What is missing for Kwarcowa Piekarnia last month?”") }),
+  other: () => ({ fixed: true, tell: () => say("Odpowiadam na pytania o faktury firm z Twojego biura: czego brakuje, co wymaga wyjaśnienia, jakie są koszty i sprzedaż według kategorii, dostawcy albo miesiąca, i co jest napisane w dokumentach. Przygotuję też raport miesiąca i szkic wiadomości do firmy. Napisz na przykład: „Czego brakuje w Kwarcowej Piekarni w zeszłym miesiącu?”", "I answer questions about the invoices of the companies in your office: what is missing, what has to be looked into, the costs and sales by category, supplier or month, and what the documents say. I also prepare a report of a month and a draft of a message to a company. For example: “What is missing for Kwarcowa Piekarnia last month?”") }),
 };
 
 export const unknownCompany = ({ office }: Books): Answer => ({

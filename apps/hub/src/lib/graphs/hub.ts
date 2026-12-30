@@ -33,7 +33,7 @@ export const hubGraph: AgentGraph = define({
     { id: "pc-builder", label: "Computers", sub: "pc-builder · 3030", kind: "tool", x: X[5], y: 190, what: "Chooses parts, and code checks that they fit together." },
     { id: "parcel", label: "Plots", sub: "parcel-analysis · 3020", kind: "tool", x: X[5], y: 300, what: "Analyses a plot and lays out buildings or a garden on it." },
     { id: "writing", label: "Translation", sub: "writing-assistant · 3010", kind: "tool", x: X[5], y: 420, what: "Translates and corrects texts. It also works as a browser extension." },
-    { id: "invoices", label: "Invoices", sub: "invoice-assistant · 3060", kind: "tool", x: X[5], y: 540, what: "Answers questions about the invoices of the companies of an accounting office, prepares month reports and drafts messages to the companies. A person approves invoices and sends messages on its screen." },
+    { id: "invoices", label: "Invoices", sub: "invoice-assistant · 3060", kind: "tool", x: X[5], y: 540, what: "Answers questions about the invoices of the companies of an accounting office and about what stands in them, prepares month reports and drafts messages to the companies. A person approves invoices and sends messages on its screen." },
   ],
   edges: [
     ["user", "chat", "message"], ["chat", "chatRoute", "message, live view"], ["chatRoute", "auth", "who writes"], ["chatRoute", "db", "task before the start"], ["chatRoute", "queue", "task, live progress"], ["queue", "worker", "task, progress"], ["worker", "rules", "last message"], ["rules", "router", "when rules are not enough"], ["worker", "db", "result and status"],

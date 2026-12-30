@@ -133,6 +133,18 @@ const MIGRATIONS = [
   `
   ALTER TABLE invoices ALTER COLUMN sold_on DROP NOT NULL;
   `,
+  `
+  CREATE TABLE passages (
+    invoice_id UUID NOT NULL REFERENCES invoices ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('line', 'text')),
+    position INTEGER NOT NULL,
+    text TEXT NOT NULL,
+    words TSVECTOR NOT NULL,
+    PRIMARY KEY (invoice_id, kind, position)
+  );
+  -- Those saved before get their passages when somebody first asks, because code reads them from the originals.
+  ALTER TABLE invoices ADD COLUMN has_passages BOOLEAN NOT NULL DEFAULT false;
+  `,
 ];
 
 export const openInvoicesDatabase = (url?: string): Database => openDatabase({ schema: "invoices", migrations: MIGRATIONS, url });
