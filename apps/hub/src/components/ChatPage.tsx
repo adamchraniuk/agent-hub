@@ -20,7 +20,8 @@ export function ChatPage({ parcelAgent, invoicesAgent }: { parcelAgent: string; 
   const show = useCallback((next: { id: string; exists: boolean }) => {
     setOpen(next);
     setListed(false);
-    writeAddress(next.exists ? `/?c=${encodeURIComponent(next.id)}` : "/");
+    // The window in the history belongs to the conversation that is left.
+    history.replaceState(null, "", next.exists ? `/?c=${encodeURIComponent(next.id)}` : "/");
   }, []);
   const fresh = useCallback(() => show({ id: generateId(), exists: false }), [show]);
   useEffect(() => {
