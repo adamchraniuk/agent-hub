@@ -7,6 +7,7 @@ const POLISH = "https://pl.wikipedia.org/w/api.php";
 const ENGLISH = "https://en.wikipedia.org/w/api.php";
 /** One of the widths that Wikimedia keeps ready. */
 const WIDTH = 500;
+const LARGEST = 5_000_000;
 const LONGEST_WAIT = 60;
 /** Without a pause Wikimedia refuses after about ten requests. */
 const PAUSE = 1000;
@@ -21,7 +22,7 @@ export interface Picture {
 }
 interface Info { mime: string; thumburl?: string; descriptionurl: string; extmetadata?: Record<string, { value: string } | undefined> }
 interface Page { title: string; index?: number; pageimage?: string; imageinfo?: Info[] }
-interface Answer { query?: { pages?: Page[]; normalized?: Moved[]; redirects?: Moved[] } }
+interface Answer { error?: { info: string }; query?: { pages?: Page[]; normalized?: Moved[]; redirects?: Moved[] } }
 interface Moved { from: string; to: string }
 
 const free = new Map<string, number>();
@@ -32,19 +33,23 @@ async function turn(host: string): Promise<void> {
 }
 
 const headers = { "User-Agent": "parcel-demo/1.0" };
-async function get(url: string): Promise<Response> {
+async function get(url: string, redirect: "follow" | "error" = "follow"): Promise<Response> {
   const host = new URL(url).hostname;
   for (let attempt = 0; ; attempt++) {
     await turn(host);
-    const response = await fetch(url, { headers, signal: AbortSignal.timeout(15_000) });
+    const response = await fetch(url, { headers, redirect, signal: AbortSignal.timeout(15_000) });
     if (response.ok) return response;
     const wait = Number(response.headers.get("retry-after") ?? 5);
     if (response.status !== 429 || attempt === 2 || !(wait <= LONGEST_WAIT)) throw new Error(`${host}: HTTP ${response.status}`);
     free.set(host, Date.now() + wait * 1000);
   }
 }
-const ask = async (base: string, query: Record<string, string | number>) =>
-  ((await (await get(withQuery(base, { action: "query", format: "json", formatversion: 2, ...query }))).json()) as Answer).query ?? {};
+async function ask(base: string, query: Record<string, string | number>) {
+  const answer = (await (await get(withQuery(base, { action: "query", format: "json", formatversion: 2, ...query }))).json()) as Answer;
+  // Wikimedia refuses with status 200, for example when its search is busy.
+  if (answer.error) throw new Error(`${new URL(base).hostname}: ${answer.error.info}`);
+  return answer.query ?? {};
+}
 
 const IMAGE = { prop: "imageinfo", iiprop: "url|mime|extmetadata", iiurlwidth: WIDTH, iiextmetadatafilter: "Artist|LicenseShortName" };
 const plain = (html: string) => html.replace(/<[^>]*>/g, "").replace(/&amp;/g, "&").replace(/&[a-z#\d]+;/g, " ").replace(/\s+/g, " ").trim();
@@ -120,7 +125,42 @@ export async function findPictures(names: string[], latin: Map<string, LatinName
   } catch { /* Not reported, as promised above. */ }
 }
 
+const isFile = (url: string) => /^https:\/\/(?:upload|thumb)\.wikimedia\.org\//.test(url);
+
+/** Free photos that an admin can choose from. Only titles are searched, because Commons often refuses a search in whole texts as too busy. */
+export async function picturesNamed(latin: string): Promise<Picture[]> {
+  const { pages = [] } = await ask(COMMONS, { generator: "search", gsrnamespace: 6, gsrlimit: 30, gsrsearch: `intitle:"${latin.replaceAll('"', "")}" filetype:bitmap`, ...IMAGE });
+  return pages.toSorted((a, b) => (a.index ?? 0) - (b.index ?? 0)).flatMap((p) => pictureOf(p, true) ?? []).filter((p) => isFile(p.url));
+}
+
+/** The title of a file from the address of its page on Commons. Null for any other address. */
+export function fileTitle(page: string): string | null {
+  const found = /^https:\/\/commons\.wikimedia\.org\/wiki\/(File:[^?#]{1,500})$/.exec(page)?.[1];
+  try {
+    const title = found && decodeURIComponent(found).replaceAll("_", " ");
+    // The sign "|" would ask for more files at once.
+    return title && !/[|#<>[\]{}\p{C}]/u.test(title) ? title : null;
+  } catch { return null; }
+}
+
+/** One file with its author and licence, asked for by title. */
+export async function pictureTitled(title: string): Promise<Picture | null> {
+  const { pages = [] } = await ask(COMMONS, { titles: title, ...IMAGE });
+  return pages[0] ? pictureOf(pages[0], true) : null;
+}
+
 export async function download(url: string): Promise<Uint8Array> {
-  if (!/^https:\/\/(?:upload|thumb)\.wikimedia\.org\//.test(url)) throw new Error(say("Zdjęcie spoza Wikimedia Commons.", "A picture from outside Wikimedia Commons."));
-  return new Uint8Array(await (await get(url)).arrayBuffer());
+  if (!isFile(url)) throw new Error(say("Zdjęcie spoza Wikimedia Commons.", "A picture from outside Wikimedia Commons."));
+  const reader = (await get(url, "error")).body?.getReader();
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  for (let next = await reader?.read(); next && !next.done; next = await reader!.read()) {
+    size += next.value.length;
+    if (size > LARGEST) {
+      await reader!.cancel();
+      throw new Error(say("Zdjęcie jest za duże.", "The picture is too large."));
+    }
+    parts.push(next.value);
+  }
+  return new Uint8Array(Buffer.concat(parts));
 }

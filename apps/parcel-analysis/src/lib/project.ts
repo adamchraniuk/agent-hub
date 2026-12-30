@@ -59,6 +59,7 @@ const text = (max: number) => z.string().max(max);
 const limit = z.number().finite().min(0).max(100_000).nullable();
 const wall = z.enum(["front", "right", "back", "left"]);
 
+export const MAX_NOTES = 4000;
 /** Metres from the corner of the plot. */
 const place = z.number().min(-10_000).max(10_000);
 const part = z.number().min(-1).max(1);
@@ -71,11 +72,12 @@ export const elementsSchema: z.ZodType<LayoutElement[]> = z.array(z.object({
     openings: z.array(wall).max(8).optional(), spaces: z.number().int().positive().max(500).optional(),
     round: z.boolean().optional(), outline: z.array(z.tuple([part, part])).min(3).max(400).optional(), existing: z.boolean().optional(),
     item: z.enum(FURNITURE).optional(),
-    plants: z.array(z.object({ name: text(80), count: z.number().int().positive().max(500), spread: z.number().positive().max(20), height: z.number().positive().max(40) })).max(12).optional(),
+    plants: z.array(z.object({ species: text(80).min(1).optional(), name: text(80), count: z.number().int().positive().max(500), spread: z.number().positive().max(20), height: z.number().positive().max(40) })).max(12).optional(),
   })).max(LARGEST.elements, tooLarge).refine((all) => cornersOf(all) <= LARGEST.corners && plantsIn(all) <= LARGEST.plants, tooLarge);
 
 export const layoutSchema: z.ZodType<Layout> = z.object({
   name: text(80), priority: text(400), rationale: text(1500),
+  about: z.object({ language: z.enum(["pl", "en"]), safeFor: z.array(z.enum(["children", "pets"])).max(2), notes: text(MAX_NOTES) }).optional(),
   elements: elementsSchema.refine((all) => crossingsOf(all, LARGEST.crossings) <= LARGEST.crossings, tooLarge),
 });
 

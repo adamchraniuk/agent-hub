@@ -2,12 +2,15 @@ import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { say } from "language";
 import { latinNames, type LatinName } from "../agent/latin";
+import { type Photo, speciesOf } from "../garden/catalogue";
 import { isJpeg } from "../sources/orthophoto";
-import { download, findPictures, type Picture } from "../sources/pictures";
+import { download, fileTitle, findPictures, type Picture, pictureTitled } from "../sources/pictures";
 import { writeWhole } from "./files";
 import { owner } from "./owner";
 import { commandModel, isFakeModel } from "./service";
+import { withSpecies } from "./store";
 
 const FOLDER = join(process.cwd(), ".local", "cache", "plants");
 const RETRY_MS = 600_000;
@@ -18,7 +21,10 @@ const REMEMBERED = 5000;
 /** The screen asks again every few seconds while it waits. Names that nobody asks about any more are not looked for. */
 const LEFT_MS = 30_000;
 
-export type PlantPhoto = Omit<Picture, "url">;
+export interface PlantPhoto extends Omit<Picture, "url"> {
+  /** Changes when an admin chooses another photo, so that a browser does not show the one it kept. */
+  version?: string;
+}
 export interface PlantPictures {
   found: Record<string, PlantPhoto>;
   pending: string[];
@@ -28,11 +34,41 @@ const holder = globalThis as { plantSearch?: { running: Map<string, { person: st
 const search = () => (holder.plantSearch ??= { running: new Map(), without: new Map(), last: Promise.resolve() });
 const file = (name: string, kind: "json" | "jpg") => join(FOLDER, `${createHash("sha256").update(name.toLowerCase()).digest("hex").slice(0, 24)}.${kind}`);
 
-export const photoFile = async (name: string): Promise<Uint8Array | null> => (existsSync(file(name, "jpg")) ? new Uint8Array(await readFile(file(name, "jpg"))) : null);
+const chosenFile = (path: string) => (/^chosen-[0-9a-f]{24}\.jpg$/.test(path) ? join(FOLDER, path) : null);
+/** The photo that an admin chose for the Species of this name. A variety keeps a photo of its own. */
+const chosenFor = (name: string): Photo | null => (/\s['‘„"]/u.test(name) ? null : speciesOf(name)?.photo ?? null);
 
-async function find(names: string[]): Promise<void> {
+export async function photoFile(name: string): Promise<Uint8Array | null> {
+  const chosen = await withSpecies(async () => chosenFor(name));
+  const path = chosen ? chosenFile(chosen.path) : file(name, "jpg");
+  return path && existsSync(path) ? new Uint8Array(await readFile(path)) : null;
+}
+
+export class PhotoRefused extends Error {}
+
+/** Fetches the photo from its page on Wikimedia Commons. The author and the licence come from there too. */
+export async function keepPhoto(page: string): Promise<Photo> {
+  const title = fileTitle(page);
+  if (!title) throw new PhotoRefused(say("Zdjęcie może pochodzić tylko z Wikimedia Commons.", "A photo can come only from Wikimedia Commons."));
+  const failed = () => new PhotoRefused(say("Nie udało się pobrać tego zdjęcia z Wikimedia. Wybierz inne albo spróbuj za chwilę.", "This photo could not be fetched from Wikimedia. Choose another one or try again in a moment."));
+  const picture = await pictureTitled(title).catch(() => null);
+  const image = picture && (await download(picture.url).catch(() => null));
+  if (!image || !isJpeg(image)) throw failed();
+  const path = `chosen-${createHash("sha256").update(title).digest("hex").slice(0, 24)}.jpg`;
+  await writeWhole(join(FOLDER, path), image);
+  return { path, author: picture.author, license: picture.license, page };
+}
+
+async function find(all: string[]): Promise<void> {
+  const names: string[] = [];
+  const chosen = await withSpecies(async () => all.map(chosenFor));
+  for (const [i, name] of all.entries()) {
+    if (!chosen[i]) names.push(name);
+    else if (await keepPhoto(chosen[i].page).catch(() => null)) search().running.delete(name);
+  }
+  if (!names.length) return;
   // Without the Latin names a variety is not found, so those pictures would be kept as worse than they can be.
-  const latin = await latinNames(commandModel(), names).catch(() => null);
+  const latin = await withSpecies(() => latinNames(commandModel(), names)).catch(() => null);
   await findPictures(latin ? names : names.filter((n) => !/['‘„"]/u.test(n)), latin ?? new Map<string, LatinName>(), async (name, picture) => {
     if (!picture) return;
     const image = await download(picture.url).catch(() => null);
@@ -48,7 +84,9 @@ async function find(names: string[]): Promise<void> {
 export async function plantPictures(names: string[]): Promise<PlantPictures> {
   const { running, without } = search();
   const found: PlantPictures["found"] = {};
-  for (const name of names) if (existsSync(file(name, "json"))) found[name] = JSON.parse(await readFile(file(name, "json"), "utf8")) as PlantPhoto;
+  const chosen = new Map(await withSpecies(async () => names.flatMap((name): [string, Photo][] => { const photo = chosenFor(name); return photo ? [[name, photo]] : []; })));
+  for (const [name, { path, author, license, page }] of chosen) if (existsSync(chosenFile(path) ?? "")) found[name] = { author, license, page, ofVariety: true, version: path };
+  for (const name of names) if (!chosen.has(name) && existsSync(file(name, "json"))) found[name] = JSON.parse(await readFile(file(name, "json"), "utf8")) as PlantPhoto;
   for (const [name, at] of without) if (Date.now() - at >= RETRY_MS || without.size > REMEMBERED) without.delete(name);
   for (const n of names) if (running.has(n)) running.get(n)!.asked = Date.now();
   const unknown = names.filter((n) => !found[n] && !running.has(n) && !without.has(n));

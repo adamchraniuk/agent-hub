@@ -5,6 +5,7 @@ import { checkedByUser, discrepancies, discrepancyText } from "../agent/zoning";
 import { bounds, type Point, type Ring } from "../geo/polygon";
 import { decimal, named, skillTitle, variantName, VERDICTS } from "../names";
 import type { Project, Variant } from "../project";
+import { designText } from "../garden/designText";
 import { plantList, plantsOf } from "../garden/plants";
 import { allSides, dimensionText, placeSides } from "../garden/dimensions";
 import { labelPoints, sizeText } from "../garden/labels";
@@ -116,7 +117,7 @@ export async function toPdf({ card, project, skill, variant }: { card: ParcelCar
   heading(say("Układ", "Layout"));
   if (m.garden) line(say(`Trawnik ${n(m.garden.lawn, 1)} m², rabaty i żywopłoty ${n(m.garden.planted, 1)} m², nawierzchnie ${n(m.garden.paved, 1)} m², zadaszenia ${n(m.garden.roofed, 1)} m², zieleń ${n(m.green, 1)}%`, `Lawn ${n(m.garden.lawn, 1)} m², beds and hedges ${n(m.garden.planted, 1)} m², paving ${n(m.garden.paved, 1)} m², roofs ${n(m.garden.roofed, 1)} m², green area ${n(m.green, 1)}%`));
   else line(say(`Zabudowa ${n(m.coverage, 1)}%, intensywność ${n(m.floorAreaRatio)}, zieleń ${n(m.green, 1)}%, miejsca postojowe ${m.spaces}${m.requiredSpaces === null ? "" : ` (wymagane ${m.requiredSpaces})`}`, `Coverage ${n(m.coverage, 1)}%, floor area ratio ${n(m.floorAreaRatio)}, green area ${n(m.green, 1)}%, parking spaces ${m.spaces}${m.requiredSpaces === null ? "" : ` (required ${m.requiredSpaces})`}`));
-  line(variant.layout.rationale);
+  line(designText(variant.layout));
   if (garden) {
     heading(say("Elementy (numery na rysunku)", "Elements (numbers on the drawing)"));
     variant.layout.elements.forEach((e, i) => line(`${i + 1}. ${e.label}: ${dimensionText(e)}${e.existing ? say(" (istnieje)", " (exists)") : ""}`));
