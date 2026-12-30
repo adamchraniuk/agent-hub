@@ -190,7 +190,9 @@ test.describe(() => {
     await expect(failed).toContainText("Nieprawidłowa wartość pola P_12.");
     await expect(rows(page)).toHaveCount(before + 10);
     await shoot(page, "import");
+    const refused = page.waitForResponse(async (r) => /\/imports(\?|$)/.test(r.url()) && r.request().method() === "GET" && (await r.json()).imports.some((one: { name: string; state: string }) => one.name === "stawka.xml" && one.state === "failed"));
     await failed.getByRole("button", { name: "Spróbuj ponownie" }).click();
+    await refused;
     await expect(failed).toContainText("P_12");
     await failed.getByRole("button", { name: "Usuń" }).click();
     await expect(failed).toHaveCount(0);
