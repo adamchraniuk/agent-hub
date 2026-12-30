@@ -15,6 +15,8 @@ export interface Times {
   hold: number;
   /** Before the second try; twice as long before the third one. */
   pause: number;
+  /** For how long an answer in the chat waits for the files of its message. */
+  answer: number;
 }
 export const TIMES = Symbol("TIMES");
 

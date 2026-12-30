@@ -11,10 +11,11 @@ export const GRAPH: AgentGraph = define({
   ],
   nodes: [
     { id: "user", label: "You", sub: "ask and decide", kind: "actor", x: X[0], y: 80, what: "You ask about the invoices of your office. Only you approve, reject, correct and close findings, on the screen." },
-    { id: "hub", label: "Agent Hub", sub: "one chat for all agents", kind: "outside", x: X[0], y: 200, what: "A separate app on this computer. It passes on a message from the chat and shows the steps and the card. This app also works without it." },
+    { id: "hub", label: "Agent Hub", sub: "one chat for all agents", kind: "outside", x: X[0], y: 200, what: "A separate app on this computer. It passes on a message from the chat, with its files, and shows the steps and the card. This app also works without it." },
     { id: "screen", label: "Invoices", sub: "list, findings, decisions", kind: "ui", x: X[0], y: 440, what: "The app's own screen. In the hub it stands in a frame beside the chat and shows the company and the month of the answer. Alone it has a field to ask the agent.", code: ["web/src/components/Workspace.tsx", "web/src/components/Ask.tsx"] },
     { id: "guard", label: "Access", sub: "account, address", kind: "route", x: X[1], y: 80, what: "Checks the person with the login service. A guest gets to the agent only through the hub.", code: ["api/src/core/core.module.ts"] },
-    { id: "chat", label: "/api/agent/chat", sub: "one answer", kind: "route", x: X[1], y: 200, what: "Reads the question, lets the program find the facts, and lets the model put them into words. It changes no invoice and sends nothing. The only thing that it keeps is the draft of a message to a company.", code: ["api/src/agent/agent.service.ts"] },
+    { id: "chat", label: "/api/agent/chat", sub: "one answer", kind: "route", x: X[1], y: 200, what: "Reads the question, lets the program find the facts, and lets the model put them into words. When the message has files, it first waits until they are read, and code says what became of each. It changes no invoice and sends nothing. The only thing that it keeps is the draft of a message to a company.", code: ["api/src/agent/agent.service.ts"] },
+    { id: "files", label: "/api/agent/files", sub: "a file of a message", kind: "route", x: X[1], y: 320, what: "Takes a file from the chat. It becomes the same import as one from the dialog on the screen: a worker reads it, with the model when it is a PDF or a picture, and the invoice then waits for a person.", code: ["api/src/agent/agent.controller.ts", "api/src/imports/imports.service.ts"] },
     { id: "api", label: "Routes of the screen", sub: "invoices, findings, messages", kind: "route", x: X[1], y: 440, what: "What a person does by clicking: import, approve, reject, close a finding, edit and send a message. The agent cannot reach them.", code: ["api/src/invoices/invoices.controller.ts", "api/src/messages/messages.controller.ts"] },
     { id: "readQuestion", label: "readQuestion", sub: "message → filter", kind: "agent", x: X[2], y: 80, what: "Asks the model to turn the message into a fixed form: what is wanted, the company, the month, the grouping. Every field of it is only a filter.", code: ["api/src/agent/question.ts"] },
     { id: "answers", label: "answers", sub: "code finds and counts", kind: "agent", x: X[2], y: 200, what: "One function for each thing that a person may want. It gives the facts in words of its own and the card. A month report and a message to a company are cards that the hub keeps as artifacts. Requests for a decision or for tax advice end here with a fixed answer.", code: ["api/src/agent/answers.ts"] },
@@ -25,10 +26,10 @@ export const GRAPH: AgentGraph = define({
     { id: "store", label: "Postgres", sub: "schema invoices", kind: "storage", x: X[4], y: 440, what: "Companies, invoices with lines, original files, imports, closed findings and messages to companies, separate for each person.", code: ["api/src/core/database.ts"] },
   ],
   edges: [
-    ["user", "hub", "message"], ["user", "screen", "decisions", "rare"], ["hub", "guard", "message"], ["hub", "screen", "frame", "rare"], ["screen", "guard", "request", "rare"],
+    ["user", "hub", "message"], ["user", "screen", "decisions", "rare"], ["hub", "guard", "message"], ["hub", "screen", "frame", "rare"], ["hub", "files", "file"], ["screen", "guard", "request", "rare"],
     ["guard", "chat", "message"], ["guard", "api", "click", "rare"], ["chat", "readQuestion", "message"], ["chat", "answers", "question"], ["chat", "writeAnswer", "facts"], ["chat", "books", "whose office"],
     ["readQuestion", "model", "message, names"], ["writeAnswer", "model", "facts, message"], ["answers", "books", "filter"], ["writeAnswer", "check", "answer"], ["check", "chat", "answer or refusal"],
-    ["books", "store", "read, save a draft"], ["api", "store", "changes", "rare", 510],
+    ["books", "store", "read, save a draft"], ["files", "store", "import", "rare", 380], ["api", "store", "changes", "rare", 510],
   ],
 });
 

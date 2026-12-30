@@ -1,23 +1,28 @@
+import { setTimeout as pause } from "node:timers/promises";
 import { Inject, Injectable } from "@nestjs/common";
 import { type ModelCall, ModelFailure, ProviderFailure } from "agent-models";
 import { PlaceRefused } from "agent-models/places";
-import { createUIMessageStream, generateId, type InferUIMessageChunk, type UIMessage } from "ai";
-import { type Language, localeOf, say } from "language";
+import { createUIMessageStream, generateId, type InferUIMessageChunk, type UIMessage, type UIMessageStreamWriter } from "ai";
+import { type Language, localeOf, say, spoken } from "language";
 import { inLanguage } from "language/server";
 import { asUsage } from "model-usage";
 import { formatsIn } from "../../../shared/formats.ts";
-import type { CompanyMessage, InvoicesCard, Made, MadeKind, MonthReport } from "../../../shared/types.ts";
+import { type CompanyMessage, type Import, type InvoicesCard, type Made, type MadeKind, type MonthReport, TAKES } from "../../../shared/types.ts";
 import { places } from "../core/places.ts";
 import { polishDay } from "../core/polishDay.ts";
 import type { Settings } from "../core/settings.ts";
 import { type Clock, CLOCK, MODEL, SETTINGS } from "../core/tokens.ts";
 import { FindingsService } from "../findings/findings.service.ts";
+import { ImportsService } from "../imports/imports.service.ts";
+import type { Asking } from "../imports/source.ts";
+import { type Times, TIMES } from "../imports/worker.ts";
 import { InvoicesService } from "../invoices/invoices.service.ts";
 import { earlierLetter, type Letter, type Matters, plainLetter, refusalOf, tidy, writeLetter } from "../messages/letter.ts";
 import { MessagesService } from "../messages/messages.service.ts";
 import { OfficeService } from "../office/office.service.ts";
 import { ReportsService } from "../reports/reports.service.ts";
 import { ANSWERS, type Books, unknownCompany } from "./answers.ts";
+import { aboutFiles, fileId, importsOf, isAtWork, onlyThese } from "./files.ts";
 import { liveGraph } from "./graph.ts";
 import { strangeClaim, strangeNumber } from "./guard.ts";
 import { NO_FILTERS, type Question, question, readQuestion } from "./question.ts";
@@ -28,6 +33,7 @@ import { unbroken, writeAnswer } from "./write.ts";
 
 /** Next.js gives up on an answer without a sign of life after 30 seconds, and a model or the queue for it may take longer. */
 const SIGN_OF_LIFE_MS = 10_000;
+const LOOK_MS = 300;
 
 interface Step {
   title: string;
@@ -60,7 +66,9 @@ export class AgentService {
     @Inject(MODEL) private readonly model: ModelCall | null,
     @Inject(SETTINGS) private readonly settings: Settings,
     @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(TIMES) private readonly times: Times,
     private readonly offices: OfficeService,
+    private readonly imports: ImportsService,
     private readonly invoices: InvoicesService,
     private readonly findings: FindingsService,
     private readonly reports: ReportsService,
@@ -81,14 +89,41 @@ export class AgentService {
   /** What another app needs to know to talk to this agent and to draw how it works. */
   about() {
     const name = this.model ? (this.settings.model ?? "") : "";
-    return { protocol: 1, id: "invoices", name: say("Faktury", "Invoices"), model: { ready: !!this.model, name, message: this.model ? "" : noModel() }, skills: true, graph: liveGraph(name), example: null };
+    return { protocol: 1, id: "invoices", name: say("Faktury", "Invoices"), model: { ready: !!this.model, name, message: this.model ? "" : noModel() }, skills: true, files: TAKES, graph: liveGraph(name), example: null };
+  }
+
+  /** A file of a message. It is the same import as one from the dialog, also when the message is never sent. */
+  async take(asking: Omit<Asking, "openedOn">): Promise<{ id: string }> {
+    const { imports: [file], fresh } = await this.imports.add("file", asking);
+    return { id: fileId(file!.id, !fresh && file!.state === "done") };
+  }
+
+  /** Waits until the files are read. The reading is the import's own, so it goes on when nobody waits for it any more. */
+  private async read(owner: string, files: ChatRequest["files"], writer: UIMessageStreamWriter<ChatMessage>, signal: AbortSignal): Promise<Import[]> {
+    if (!files.length) return [];
+    const started = performance.now();
+    const ids = importsOf(files);
+    for (let said = 0, before = -1; ; ) {
+      const { imports } = await this.imports.list(owner, ids);
+      const left = imports.filter(isAtWork).length;
+      const now = performance.now();
+      if (!left || now - started >= this.times.answer) {
+        writer.write({ type: "data-step", data: { title: left ? say("Nie wszystkie pliki są przeczytane", "Not all files are read") : say("Pliki przeczytane", "The files are read"), detail: `${imports.length - left} ${say("z", "of")} ${ids.length}.`, path: ["hub", "guard", "chat", "books", "store"], ms: Math.round(now - started) }, transient: true });
+        return imports;
+      }
+      if (left !== before || now - said >= SIGN_OF_LIFE_MS) {
+        writer.write({ type: "data-status", data: { text: `${say("Czytam pliki. Zostało", "Reading the files. Left")}: ${left}.` }, transient: true });
+        [said, before] = [now, left];
+      }
+      await pause(LOOK_MS, undefined, { signal });
+    }
   }
 
   /** One answer in a chat: what is being done, the card and the text. */
-  turn(owner: string, { text, last, skills }: ChatRequest, signal: AbortSignal): ReadableStream<InferUIMessageChunk<ChatMessage>> {
+  turn(owner: string, { text, files, last, skills }: ChatRequest, signal: AbortSignal): ReadableStream<InferUIMessageChunk<ChatMessage>> {
     return createUIMessageStream<ChatMessage>({
       onError: shown,
-      execute: ({ writer }) => places.forPerson(owner, async () => {
+      execute: ({ writer }) => this.read(owner, files, writer, signal).then((imports) => places.forPerson(owner, async () => {
         let doing = "";
         const status = (words: string) => {
           doing = words;
@@ -116,7 +151,15 @@ export class AgentService {
           const books = await this.books(owner);
           step(say("Dane biura", "Data of the office"), `${say("Faktury", "Invoices")}: ${books.invoices.length}, ${say("uwagi", "findings")}: ${books.findings.length}.`, ["hub", "guard", "chat", "books", "store"], started);
           const { model } = this;
+          const sent = files.length ? aboutFiles(files, imports, books) : null;
+          if (sent) {
+            show(sent.card(), sent.asked);
+            const said = () => sent.tell(new Sheet(spoken()));
+            tell(text ? inLanguage(answerLanguage(text), said) : said());
+            if (!text) return;
+          }
           if (!model) {
+            if (sent) throw new NoModel(noModel());
             show((await ANSWERS.findings(EVERYTHING, books)).card!(), EVERYTHING);
             throw new NoModel(noModel());
           }
@@ -124,15 +167,19 @@ export class AgentService {
           status(say("Sprawdzam, o co pytasz.", "Checking what you ask about."));
           started = performance.now();
           const { data: previous = null } = question.nullable().safeParse(last?.asked ? { ...NO_FILTERS, ...last.asked } : null);
-          const asked = this.known(await asking("question", () => readQuestion(model, text, { today: polishDay(this.clock()), companies: books.office.companies, months: books.office.months, invoices: books.invoices, previous }, signal)), books);
+          const { files: about, ...understood } = await asking("question", () => readQuestion(model, text, { today: polishDay(this.clock()), companies: books.office.companies, months: books.office.months, invoices: books.invoices, previous, sent: sent && sent.invoices.map(({ number }) => number).filter(Boolean) }, signal));
+          const asked = this.known(understood, books);
           step(say("Model rozumie pytanie", "The model understands the question"), `${asked.wants}${[asked.company, asked.month, asked.by].filter(Boolean).map((one) => ` · ${one}`).join("")}`, ["chat", "readQuestion", "model"], started);
 
           started = performance.now();
-          const answer = asked.company === "unknown" && asked.wants !== "tax" && asked.wants !== "other" ? unknownCompany(books) : await ANSWERS[asked.wants](asked, books);
-          const card = answer.card?.();
+          if (sent && (about === "done" || (about === "about" && !sent.invoices.length))) return;
+          const these = sent && about === "about" && ["findings", "sums", "invoices"].includes(asked.wants) ? onlyThese(books, sent.invoices) : null;
+          const answer = asked.company === "unknown" && asked.wants !== "tax" && asked.wants !== "other" ? unknownCompany(books) : await ANSWERS[asked.wants](asked, these ?? books);
+          const found = answer.card?.();
+          const card = found && these ? { ...found, title: say("Faktury z wysłanych plików", "Invoices from the sent files") } : found;
           const language = answerLanguage(text);
           const sheet = new Sheet(language);
-          const facts = inLanguage(language, () => answer.tell(sheet));
+          const facts = inLanguage(language, () => `${these ? `${say("Tylko faktury z wysłanych plików.", "Only the invoices from the sent files.")}\n` : ""}${answer.tell(sheet)}`);
           step(say("Program liczy i szuka", "The program counts and searches"), card ? `${card.title}. ${card.label}.` : answer.made ? `${answer.made.name}.` : answer.letter ? `${say("Sprawy do wiadomości", "Matters for the message")}: ${answer.letter.findings.length}.` : say("To pytanie nie sięga do danych.", "This question does not reach the data."), ["chat", "answers", ...(card || answer.made || answer.letter ? ["books"] : [])], started);
           if (card) show(card, asked);
           if (answer.made) keep(answer.made);
@@ -160,7 +207,7 @@ export class AgentService {
         } finally {
           clearInterval(alive);
         }
-      }),
+      })),
     });
   }
 

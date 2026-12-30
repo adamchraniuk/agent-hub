@@ -49,7 +49,7 @@ export async function openInvoices({ today = "2026-11-20", database, sources, ti
     .overrideProvider(SETTINGS).useValue(settings)
     .overrideProvider(CLOCK).useValue(() => now)
     .overrideProvider(MODEL).useValue(model)
-    .overrideProvider(TIMES).useValue({ look: 50, hold: 5000, pause: 10, ...times });
+    .overrideProvider(TIMES).useValue({ look: 50, hold: 5000, pause: 10, answer: 15_000, ...times });
   if (sources) building.overrideProvider(SOURCES).useValue(sources);
   const testing = await building.compile();
   const app = testing.createNestApplication<NestExpressApplication>({ logger: false });
@@ -84,7 +84,7 @@ export async function openInvoices({ today = "2026-11-20", database, sources, ti
     }
     const fromHub = async () => ({ authorization: `Bearer ${await login.sign({ id, role, name: id, guests, viaHub: true })}` });
     /** The message as the hub sends it, which works for this person, or as the screen does. */
-    async function chat(text: string, { last = null, viaHub = true, language = "pl", run, ...rest }: { run?: string; last?: InvoicesCard | MonthReport | CompanyMessage | null; viaHub?: boolean; language?: string; skills?: object[] } = {}): Promise<Answer> {
+    async function chat(text: string, { last = null, viaHub = true, language = "pl", run, ...rest }: { run?: string; last?: InvoicesCard | MonthReport | CompanyMessage | null; viaHub?: boolean; language?: string; skills?: object[]; files?: { id: string; name: string }[] } = {}): Promise<Answer> {
       const headers = viaHub ? await fromHub() : session;
       const response = await request("agent/chat", { ...headers, "content-type": "application/json", "accept-language": language, ...(run && { "x-hub-run": run }) }, "POST", JSON.stringify({ text, last, ...rest }));
       const body = await response.text();
@@ -95,6 +95,11 @@ export async function openInvoices({ today = "2026-11-20", database, sources, ti
     }
     return {
       chat,
+      /** A file of a message, as the hub passes it on. */
+      attach: async (name: string, content: string | Uint8Array<ArrayBuffer>, headers?: Record<string, string>): Promise<[status: number, body: { id: string; name: string; error?: string }]> => {
+        const response = await request(`agent/files?name=${encodeURIComponent(name)}`, { ...(headers ?? await fromHub()), "content-type": "application/octet-stream" }, "POST", content);
+        return [response.status, { ...((await response.json()) as { id: string; error?: string }), name }];
+      },
       /** What the hub reads for this person. */
       viaHub: async (path: string): Promise<[status: number, body: unknown]> => {
         const response = await request(path, await fromHub());
@@ -106,6 +111,7 @@ export async function openInvoices({ today = "2026-11-20", database, sources, ti
       northdesk: () => ask<Imported>("imports/northdesk", "POST"),
       add: (name: string, content: string | Uint8Array<ArrayBuffer>) => ask<Imported>(`imports/file?name=${encodeURIComponent(name)}`, "POST", content),
       session,
+      address: (path: string) => `${base}${path}`,
       ask,
       send,
       status: async (path: string, method = "GET") => (await request(path, session, method)).status,

@@ -18,10 +18,11 @@ import { ImportWorker, TIMES, type Times } from "./worker.ts";
   controllers: [ImportsController],
   providers: [
     { provide: SOURCES, useFactory: (settings: Settings, model: ModelCall | null, clock: Clock): Sources => ({ northdesk: northdesk(settings.northdesk), ksef, file: files(model, () => polishDay(clock())) }), inject: [SETTINGS, MODEL, CLOCK] },
-    { provide: TIMES, useValue: { look: 2000, hold: 60_000, pause: 2000 } satisfies Times },
+    { provide: TIMES, useValue: { look: 2000, hold: 60_000, pause: 2000, answer: 180_000 } satisfies Times },
     ImportWorker,
     ImportsService,
     CompaniesService,
   ],
+  exports: [ImportsService, TIMES],
 })
 export class ImportsModule {}

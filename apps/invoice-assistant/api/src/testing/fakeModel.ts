@@ -1,7 +1,7 @@
 import type { ModelCall } from "agent-models";
 
 const between = (text: string, tag: string) => new RegExp(`<${tag}>\\n([\\s\\S]*?)\\n</${tag}>`).exec(text)?.[1] ?? "";
-const NOTHING = { wants: "findings", company: null, month: null, direction: null, by: null, category: null, partner: null, number: null, state: null, finding: null };
+const NOTHING = { wants: "findings", company: null, month: null, direction: null, by: null, category: null, partner: null, number: null, state: null, finding: null, files: "other" };
 
 /** What the agent asks a model: to understand a message, and then to put the facts into words or to write a letter about them. */
 export type Asked = { system: string } & ({ kind: "read"; message: string; prompt: string } | { kind: "write"; message: string; facts: string } | { kind: "draft"; message: string; matters: string; prompt: string; /** The letter that it is to go on from. */ earlier: string | null });
@@ -47,6 +47,7 @@ export const fakeModel: ModelCall = modelThat({
       company: (/piekarn|bakery/.test(text) ? "Kwarcowa Piekarnia" : /northdesk/.test(text) ? "Northdesk" : /studi|trzmiel/.test(text) ? "Studio Trzmiel" : before.company) ?? null,
       month: (last ? months[1] : month ? months.find((one) => Number(one.slice(5)) === month) : before.month) ?? null,
       direction: /sprzeda|sales/.test(text) ? "sales" : null,
+      files: /^(?:dodaj|wczytaj|add|read)/.test(text) ? "done" : /razem|\btych\b|plik|together|these/.test(text) ? "about" : "other",
       by: /kategori|categor/.test(text) ? "category" : /dostawc|supplier/.test(text) ? "partner" : null,
     };
   },

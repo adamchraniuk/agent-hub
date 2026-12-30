@@ -41,7 +41,7 @@ type Answering = (question: Question, books: Books) => Answer | Promise<Answer>;
 
 const MAX_ROWS = 12;
 const MAX_NAMED = 12;
-const formats = () => formatsIn(localeOf(spoken()));
+export const formats = () => formatsIn(localeOf(spoken()));
 const same = (text: string) => text.normalize("NFKD").replace(/[^\p{L}\p{N}]/gu, "").toLowerCase();
 const companyOf = ({ company }: Question, { office }: Books): Company | undefined => office.companies.find(({ name }) => name === company);
 
@@ -51,8 +51,8 @@ interface Scope {
 }
 const scopeOf = (question: Question, books: Books): Scope => ({ company: companyOf(question, books), month: question.month });
 const isIn = ({ company, month }: Scope) => (one: { companyId: string }, of: string | null) => (!company || one.companyId === company.id) && (!month || of === month);
-const titleOf = ({ company, month }: Scope) => [company?.name ?? say("Wszystkie firmy", "All companies"), month && formats().month(month)].filter(Boolean).join(" · ");
-const viewOf = ({ company, month }: Scope): View => ({ ...(company && { company: company.id }), ...(month && { month }) });
+export const titleOf = ({ company, month }: Scope) => [company?.name ?? say("Wszystkie firmy", "All companies"), month && formats().month(month)].filter(Boolean).join(" · ");
+export const viewOf = ({ company, month }: Scope): View => ({ ...(company && { company: company.id }), ...(month && { month }) });
 const told = (sheet: Sheet, { company, month }: Scope) => `${company ? sheet.name(company.name) : say("Wszystkie firmy", "All companies")}, ${month ? sheet.month(month) : say("wszystkie miesiące", "all months")}`;
 const nameOf = (books: Books, id: string) => books.office.companies.find((one) => one.id === id)?.name ?? "";
 const heading = (direction: Direction) => (direction === "sales" ? say("Sprzedaż", "Sales") : say("Koszty", "Costs"));
@@ -67,7 +67,7 @@ const waitingIn = ({ company, month }: Scope, { partner, direction, category }: 
     && mayMatch(one, "issuedOn", !month || monthOf(one) === month) && mayBeFrom(one, partner) && mayMatch(one, "lines", !category || one.category === category));
 
 
-function findingLine(sheet: Sheet, one: Finding, books: Books): string {
+export function findingLine(sheet: Sheet, one: Finding, books: Books): string {
   const about = aboutOf(books.invoices, one);
   const name = (text: string) => sheet.name(text);
   const from = partnerOf(about, name);
@@ -177,6 +177,19 @@ function soldLine(sheet: Sheet, one: Invoice): string {
   return one.soldOn ? `${say("data sprzedaży", "date of sale")} ${sheet.day(one.soldOn)}` : say("daty sprzedaży nie podano, przyjęto datę wystawienia", "no date of sale is given, so the date of issue is taken");
 }
 
+/** One Invoice in one line. `full` is the same one when all of it was read. */
+export function invoiceLine(sheet: Sheet, one: InvoiceSummary, full?: Invoice | null): string {
+  return `**${numberOf(one, (text) => sheet.name(text))}**, ${directionName(say)[one.direction]}, ${partnerOf(one, (text) => sheet.name(text))}, ${isUnread(one, "issuedOn") ? "" : `${say("z dnia", "of")} `}${dayOf(one, (iso) => sheet.day(iso))}: ${isUnread(one, "currency") ? notRead("currency") : amountsOf(sheet, one)}. ${[
+    `${say("Stan", "State")}: ${stateName(say)[one.state]}`, `${say("źródło", "source")}: ${sourceName(say)[one.source]}`,
+    one.direction === "cost" && (one.paidOn ? `${say("zapłacona", "paid on")} ${sheet.day(one.paidOn)}` : say("nie jest oznaczona jako zapłacona", "is not marked as paid")),
+    isUnread(one, "dueOn") ? notRead("dueOn") : one.dueOn ? `${say("termin", "due")} ${sheet.day(one.dueOn)}` : say("terminu płatności nie podano", "no payment date is given"),
+    full && soldLine(sheet, full),
+    waitsFor(one),
+    one.outOfScope.length > 0 && `${say("poza zakresem", "out of scope")}: ${one.outOfScope.map((why) => outOfScopeName(say)[why]).join(", ")}`,
+    one.attention.length > 0 && `${say("do wyjaśnienia", "to look into")}: ${one.attention.map((kind) => findingName(say)[kind]).join(", ")}`,
+      ].filter(Boolean).join(", ")}.`;
+}
+
 const invoices: Answering = async (question, books) => {
   const { number, partner, direction, category, state } = question;
   const wanted = number && same(number);
@@ -192,15 +205,7 @@ const invoices: Answering = async (question, books) => {
     tell: (sheet) => [
       `${told(sheet, at)}. ${say("Znalezione faktury", "Invoices found")}: ${sheet.count(all.length)}.`,
       wanted && !all.length && say("W biurze nie ma faktury o takim numerze.", "The office has no invoice with this number."),
-      ...shown.map((one) => `- **${numberOf(one, (text) => sheet.name(text))}**, ${directionName(say)[one.direction]}, ${partnerOf(one, (text) => sheet.name(text))}, ${isUnread(one, "issuedOn") ? "" : `${say("z dnia", "of")} `}${dayOf(one, (iso) => sheet.day(iso))}: ${isUnread(one, "currency") ? notRead("currency") : amountsOf(sheet, one)}. ${[
-        `${say("Stan", "State")}: ${stateName(say)[one.state]}`, `${say("źródło", "source")}: ${sourceName(say)[one.source]}`,
-        one.direction === "cost" && (one.paidOn ? `${say("zapłacona", "paid on")} ${sheet.day(one.paidOn)}` : say("nie jest oznaczona jako zapłacona", "is not marked as paid")),
-        isUnread(one, "dueOn") ? notRead("dueOn") : one.dueOn ? `${say("termin", "due")} ${sheet.day(one.dueOn)}` : say("terminu płatności nie podano", "no payment date is given"),
-        only && soldLine(sheet, only),
-        waitsFor(one),
-        one.outOfScope.length > 0 && `${say("poza zakresem", "out of scope")}: ${one.outOfScope.map((why) => outOfScopeName(say)[why]).join(", ")}`,
-        one.attention.length > 0 && `${say("do wyjaśnienia", "to look into")}: ${one.attention.map((kind) => findingName(say)[kind]).join(", ")}`,
-      ].filter(Boolean).join(", ")}.`),
+      ...shown.map((one) => `- ${invoiceLine(sheet, one, only)}`),
       ...(only && !isUnread(only, "lines", "currency") ? only.lines.slice(0, MAX_ROWS).map((line) => `- ${say("pozycja", "line")}: ${sheet.name(line.name)}, ${sheet.money(line.net)} ${say("netto", "net")}, ${sheet.money(line.gross)} ${say("brutto", "gross")}`) : []),
       ...(only ? openOf(books.invoices, only.findings).map((one) => `- **${findingName(say)[one.kind]}**: ${findingLine(sheet, one, books)}`) : []),
       all.length > shown.length && `${say("Pozostałe są w panelu", "The others are in the panel")}: ${sheet.count(all.length - shown.length)}.`,

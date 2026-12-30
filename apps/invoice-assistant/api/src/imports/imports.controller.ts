@@ -1,10 +1,10 @@
-import { Body, Controller, Delete, Get, Param, PayloadTooLargeException, Post, Query, Req } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, Post, Query, Req } from "@nestjs/common";
 import type { Identity } from "auth-client";
 import { Access, Who } from "auth-client/nest";
 import type { Request } from "express";
-import { say } from "language";
-import { type Imports, type Joined, MAX_FILE_BYTES, SOURCES } from "../../../shared/types.ts";
+import { type Imports, type Joined, SOURCES } from "../../../shared/types.ts";
 import { headersOf } from "../core/headers.ts";
+import { bodyOf } from "./body.ts";
 import { CompaniesService } from "./companies.service.ts";
 import { ImportsService } from "./imports.service.ts";
 import { seesOrders } from "./northdesk.ts";
@@ -45,17 +45,4 @@ export class ImportsController {
   remove(@Who() { id: owner }: Identity, @Param("id") id: string) {
     return this.imports.remove(owner, id);
   }
-}
-
-async function bodyOf(request: Request): Promise<Uint8Array> {
-  const tooLarge = () => new PayloadTooLargeException(say("Plik jest za duży. Limit to 8 MB.", "The file is too large. The limit is 8 MB."));
-  if (Number(request.headers["content-length"]) > MAX_FILE_BYTES) throw tooLarge();
-  const parts: Buffer[] = [];
-  let size = 0;
-  for await (const part of request as AsyncIterable<Buffer>) {
-    size += part.length;
-    if (size > MAX_FILE_BYTES) throw tooLarge();
-    parts.push(part);
-  }
-  return Buffer.concat(parts);
 }

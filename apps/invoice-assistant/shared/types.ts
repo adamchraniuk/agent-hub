@@ -189,6 +189,8 @@ export interface FindingList {
 export const MAX_XML_BYTES = 1_000_000;
 /** A PDF or a picture. Next.js passes on at most 10 MB. */
 export const MAX_FILE_BYTES = 8_000_000;
+/** What the agent takes with a message, as it says to the hub. */
+export const TAKES = { kinds: [{ extensions: [".pdf", ".jpg", ".jpeg", ".png", ".webp"], maxBytes: MAX_FILE_BYTES }, { extensions: [".xml"], maxBytes: MAX_XML_BYTES }], atOnce: 10 };
 
 /** "held" needs a model, which is not there. It goes on when a person asks for it. "no_company" was read, but no side of it is a Company of the Office. */
 export type ImportState = "waiting" | "reading" | "done" | "failed" | "held" | "no_company";
@@ -262,7 +264,8 @@ export interface InvoicesCard {
   label: string;
   /** Something in it needs a person. */
   attention: boolean;
-  rows: { title: string; detail: string; amount: string; tag?: string; invoice?: string }[];
+  /** One with `import` waits for a Company, which a person picks on the screen. */
+  rows: { title: string; detail: string; amount: string; tag?: string; invoice?: string; import?: string }[];
   /** The Invoices behind the numbers. */
   basis: { invoice: string; number: string; partner: string; amount: string }[];
   /** What the card leaves out. */
