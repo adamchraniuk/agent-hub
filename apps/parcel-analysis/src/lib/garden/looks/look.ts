@@ -1,5 +1,5 @@
 import type { BufferGeometry } from "three";
-import type { Form, Species } from "../catalogue";
+import type { Form, Named, Species } from "../catalogue";
 import { GROWN, grownPart, lookOf, NEUTRAL } from "../growth";
 import { APPROXIMATE } from "./approximate";
 import { type Colour, Mesh, mix, random, tone, v } from "./mesh";
@@ -16,8 +16,8 @@ export interface Season {
 }
 
 /** The Season State of a month. It follows `lookOf`, so the 3D garden, the drawing from above and the shade agree. */
-export function seasonAt(name: string, month: number, form: Form): Season {
-  const { blooming, bare, gone } = lookOf(name, month, form);
+export function seasonAt(plant: Named, month: number, form: Form): Season {
+  const { blooming, bare, gone } = lookOf(plant, month, form);
   const winter = month <= 3 || month >= 11;
   return {
     state: gone ? "winter" : blooming ? "bloom" : bare || winter ? "winter" : month >= 10 ? "autumn" : "leaves",

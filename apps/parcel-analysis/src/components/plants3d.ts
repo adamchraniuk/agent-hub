@@ -4,6 +4,7 @@ import { type Asked, buildLook, seasonAt } from "@/lib/garden/looks/look";
 import { plantPictures } from "./plantPictures";
 
 export interface Standing {
+  species?: string;
   name: string;
   form: Form;
   spread: number;
@@ -35,9 +36,9 @@ export class Plants3D {
   private shown: THREE.InstancedMesh[] = [];
 
   add(plant: Standing) {
-    const { name, form, spread, height, month, years } = plant;
-    const species = speciesOf(name);
-    const season = seasonAt(name, month, form);
+    const { form, spread, height, month, years } = plant;
+    const species = speciesOf(plant);
+    const season = seasonAt(plant, month, form);
     const key = JSON.stringify([species?.id, form, spread, height, season, years]);
     const kind = this.kinds.get(key);
     if (kind) kind.standing.push(plant);

@@ -1,14 +1,20 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { gardenAnswer, gardenText, toGarden } from "../agent/garden";
+import { describeGarden, gardenAnswer, gardenText, toGarden } from "../agent/garden";
 import { area, areaOf, bounds, dist, type Point, rectangle, subtract } from "../geo/polygon";
 import { placePlants, plantList } from "../garden/plants";
 import { sizeText } from "../garden/labels";
 import { parseSkill } from "../skills";
 import type { LayoutElement } from "../types";
+import { emptyStore } from "@/testing/store";
+import { PlantBook } from "../agent/plants";
+import { showSpecies } from "../garden/catalogue";
 import { brief, layoutOf, squareCard, zoning } from "@/testing/cards";
 import { checkLayout, shapeOf } from "./check";
 import { frame, smooth, trimBeds } from "./garden";
+
+beforeAll(async () => showSpecies(await (await emptyStore()).species.all()));
+afterAll(() => showSpecies(null));
 
 const skill = parseSkill("garden", readFileSync("skills/garden/SKILL.md", "utf8"), readFileSync("skills/garden/rules.json", "utf8"));
 const house = rectangle(20, 20, 10, 8, 0);
@@ -42,6 +48,14 @@ describe("garden rules", () => {
     expect(status([el({ plants: shrubs(40) })], "plants-fit")).toBe("fail");
     expect(status([el({ plants: shrubs(2) })], "beds-full")).toBe("fail");
     expect(status([el({})], "plants-named")).toBe("fail");
+  });
+  test("plants with opposite needs in one bed are a question, and unknown or existing ones are not", () => {
+    const bed = (names: string[], over: Partial<LayoutElement> = {}) => status([el({ plants: names.map((name) => ({ name, count: 1, spread: 0.5, height: 0.5 })), ...over })], "plants-together");
+    expect(bed(["Różanecznik", "Lawenda wąskolistna"])).toBe("verify");
+    expect(bed(["Różanecznik", "Lawenda wąskolistna"], { existing: true })).toBe("pass");
+    expect(bed(["Róża okrywowa", "Lawenda wąskolistna"])).toBe("pass");
+    expect(bed(["Różanecznik", "Magnolia"])).toBe("pass");
+    expect(bed(["Paproć", "Rozchodnik okazały"])).toBe("verify");
   });
   test("a carport needs a way in for the car", () => {
     const carport = el({ id: "c", kind: "carport", x: 20, y: 10, width: 3, depth: 5 });
@@ -96,10 +110,19 @@ describe("plants", () => {
   });
 });
 
+test("the task says how much sun there is beside each wall of the house", () => {
+  const text = describeGarden(card({ origin: [8445081, 5891422] }), zoning(), skill, brief, { access: null }, skill.variants[0]!, false);
+  const hours = (at: string) => Number(new RegExp(`\\(${at}\\) (\\d+) h`).exec(text)?.[1]);
+  expect(hours("20, 15")).toBeGreaterThan(hours("20, 25"));
+  expect(hours("20, 25")).toBeLessThan(9);
+});
+
 test("a design survives the way to the model and back", () => {
   const variant = { name: "A", priority: "B" };
   const elements = [el({ ...frame([[5, 28], [12, 28], [8, 33]]), plants: shrubs(4) }), el({ id: "t", kind: "tree", round: true, x: 30, y: 33, width: 3, depth: 3, height: 5, plants: shrubs(1, 3) })];
-  const back = toGarden(gardenAnswer.parse({ rationale: "", elements: JSON.parse(gardenText(elements)) }), card(), variant);
+  const book = new PlantBook(elements);
+  const { layout: back } = toGarden(gardenAnswer.parse({ rationale: "", language: "pl", ground: null, safeFor: [], missing: [], elements: JSON.parse(gardenText(elements, book)) }), card(), variant, book);
   expect(back.elements).toHaveLength(2);
+  expect(back.elements.map((e) => e.plants)).toEqual(elements.map((e) => e.plants));
   back.elements.forEach((e, i) => expect(area([shapeOf(e)])).toBeCloseTo(area([shapeOf(elements[i]!)]), 1));
 });

@@ -132,6 +132,10 @@ test.describe(() => {
     });
     const live = () => page.evaluate(() => (window as unknown as { live: { buffers: number; textures: number; broken: string[] } }).live);
     await garden(page);
+    // The palette draws its tiles with a context of its own, which stays.
+    await expect(page.locator(".palette canvas[data-painted]").first()).toBeAttached();
+    await page.waitForTimeout(1_000);
+    const before = await live();
     await page.getByRole("button", { name: "Spacer 3D" }).click();
     const canvas = page.getByTestId("walk");
     await expect(canvas).toHaveAttribute("data-ready", "true");
@@ -146,7 +150,7 @@ test.describe(() => {
     await page.keyboard.press("Escape");
     await expect(canvas).toHaveCount(0);
     const after = await live();
-    expect(after.buffers).toBeLessThan(5);
+    expect(after.buffers - before.buffers).toBeLessThan(5);
     expect(after.textures).toBeLessThan(june.textures);
     expect(after.broken).toEqual([]);
   });
@@ -192,7 +196,7 @@ test.describe(() => {
     await page.screenshot({ path: "test-results/18-sizes.png" });
     await parts.getByRole("button", { name: /Rabata/ }).first().click();
     await expect(page.locator(".side").first()).toBeVisible();
-    for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Przybliż" }).click();
+    for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Przybliż", exact: true }).click();
     await page.screenshot({ path: "test-results/19-sizes-near.png" });
     const file = page.waitForEvent("download");
     await page.getByRole("button", { name: "Pobierz PDF" }).click();

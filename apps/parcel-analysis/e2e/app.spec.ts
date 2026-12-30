@@ -143,7 +143,7 @@ test.describe.serial("on the first demo parcel", () => {
     await page.mouse.wheel(0, -300);
     await expect.poll(width).toBeLessThan(whole);
     const zoomed = await width();
-    await page.getByRole("button", { name: "Przybliż" }).click();
+    await page.getByRole("button", { name: "Przybliż", exact: true }).click();
     await expect.poll(width).toBeLessThan(zoomed);
     await page.getByRole("button", { name: "Cała działka" }).click();
     await expect.poll(width).toBe(whole);

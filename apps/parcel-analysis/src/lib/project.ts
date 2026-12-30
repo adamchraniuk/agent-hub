@@ -71,7 +71,7 @@ export const elementsSchema: z.ZodType<LayoutElement[]> = z.array(z.object({
     openings: z.array(wall).max(8).optional(), spaces: z.number().int().positive().max(500).optional(),
     round: z.boolean().optional(), outline: z.array(z.tuple([part, part])).min(3).max(400).optional(), existing: z.boolean().optional(),
     item: z.enum(FURNITURE).optional(),
-    plants: z.array(z.object({ name: text(80), count: z.number().int().positive().max(500), spread: z.number().positive().max(20), height: z.number().positive().max(40) })).max(12).optional(),
+    plants: z.array(z.object({ species: text(80).min(1).optional(), name: text(80), count: z.number().int().positive().max(500), spread: z.number().positive().max(20), height: z.number().positive().max(40) })).max(12).optional(),
   })).max(LARGEST.elements, tooLarge).refine((all) => cornersOf(all) <= LARGEST.corners && plantsIn(all) <= LARGEST.plants, tooLarge);
 
 export const layoutSchema: z.ZodType<Layout> = z.object({

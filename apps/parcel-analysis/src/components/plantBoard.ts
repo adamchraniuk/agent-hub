@@ -78,7 +78,7 @@ function drawn(plants: Shown[], images: (ImageBitmap | null)[], found: Record<st
     const photo = images[i] ? found[p.name] : undefined;
     if (photo) photos[p.name] = photo;
     const lines: Line[] = [{ text: `${p.tile}. ${p.title}`, size: 21, style: "bold", color: INK }];
-    if (p.species) lines.push({ text: p.species.latin, size: 17, style: "italic", color: INK });
+    if (p.known) lines.push({ text: p.known.latin, size: 17, style: "italic", color: INK });
     lines.push({ text: photo ? `Photo: ${sourceOf(photo)}` : "Drawing: the garden program", size: 14, color: QUIET });
     if (photo && !photo.ofVariety) lines.push({ text: "Shows the species, not the variety", size: 14, color: QUIET });
     return wrapped(on, lines);
@@ -100,7 +100,7 @@ function drawn(plants: Shown[], images: (ImageBitmap | null)[], found: Record<st
     const column = i % columns;
     if (i && !column) top += rows[i / columns - 1]!;
     const x = GAP + column * (TILE + GAP);
-    const image = images[i] ?? studio?.picture({ species: p.species ?? unknown(p), state: "bloom", years: GROWN }, TILE, TILE);
+    const image = images[i] ?? studio?.picture({ species: p.known ?? unknown(p), state: "bloom", years: GROWN }, TILE, TILE);
     if (image) {
       const side = Math.min(image.width, image.height);
       on.drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, x, top, TILE, TILE);

@@ -1,4 +1,4 @@
-import type { LayoutElement } from "../types";
+import type { Furniture, LayoutElement } from "../types";
 import { type Species, speciesOf } from "./catalogue";
 import { formOf, grownPart, lookOf, type Moment } from "./growth";
 import { plantList, type PlantTotal } from "./plants";
@@ -6,6 +6,10 @@ import { plantList, type PlantTotal } from "./plants";
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const THINGS: Partial<Record<LayoutElement["kind"], string>> = {
   terrace: "terrace", path: "paved path", drive: "paved drive", parking: "parking space", carport: "carport", gazebo: "wooden gazebo", shed: "garden shed", hedge: "hedge", water: "pond",
+};
+
+const FURNITURE: Partial<Record<Furniture, string>> = {
+  dining: "dining table with chairs", lounge: "garden sofa set", lounger: "sun lounger", firepit: "fire pit", sandbox: "sandpit", planter: "plant pot", compost: "compost bin", "rain-barrel": "rain barrel", other: "garden furniture",
 };
 
 /** The names of the files in the package for a chat. The text calls the pictures by them. */
@@ -29,7 +33,7 @@ export interface Shown extends PlantTotal {
   tile: number;
   existing: boolean;
   tree: boolean;
-  species: Species | null;
+  known: Species | null;
   title: string;
 }
 
@@ -50,8 +54,8 @@ export function plantsInView(elements: LayoutElement[]): { plants: Shown[]; more
   const plants = all.slice(0, MOST).map((p): Shown => {
     const key = p.name.toLowerCase();
     if (!tiles.has(key)) tiles.set(key, tiles.size + 1);
-    const species = speciesOf(p.name);
-    return { ...p, tile: tiles.get(key)!, tree: trees.has(p.name), species, title: species ? `${species.name.en}${varietyOf(p.name, species)}` : `"${plain(p.name)}"` };
+    const known = speciesOf(p);
+    return { ...p, tile: tiles.get(key)!, tree: trees.has(p.name), known, title: known ? `${known.name.en}${varietyOf(p.name, known)}` : `"${plain(p.name)}"` };
   });
   return { plants, more: all.length - plants.length };
 }
@@ -61,27 +65,27 @@ const size = (height: number, spread: number) => `${metres(height)} tall and ${m
 
 function plantLine(p: Shown, { month, years }: Moment, board: boolean): string {
   const form = formOf(p, p.tree);
-  const look = lookOf(p.name, month, form);
+  const look = lookOf(p, month, form);
   const part = p.existing ? 1 : grownPart(form, years);
-  const state = !p.species ? "as usual for the month" : look.gone ? "died back for the winter, nothing above the ground" : look.blooming ? "in flower" : look.bare ? "without leaves" : "in leaf";
+  const state = !p.known ? "as usual for the month" : look.gone ? "died back for the winter, nothing above the ground" : look.blooming ? "in flower" : look.bare ? "without leaves" : "in leaf";
   return [
-    `- ${p.species ? `${p.species.latin} (${p.species.name.en})${varietyOf(p.name, p.species)}` : p.title}`,
+    `- ${p.known ? `${p.known.latin} (${p.known.name.en})${varietyOf(p.name, p.known)}` : p.title}`,
     ...(board ? [`tile ${p.tile}`] : []),
     `${p.count} ${p.count === 1 ? "plant" : "plants"}`,
     ...(p.existing ? ["already growing there"] : []),
     `${p.count === 1 ? "" : "each "}${part < 1 ? "now " : ""}about ${size(p.height * part, p.spread * part)}`,
     ...(part < 1 ? [`grown ${size(p.height, p.spread)}`] : []),
     state,
-  ].join(", ") + (p.species?.description ? `. Looks: "${plain(p.species.description, 600)}"` : "");
+  ].join(", ") + (p.known?.description ? `. Looks: "${plain(p.known.description, 600)}"` : "");
 }
 
 const VIEW = `THE VIEW (${FILES.view}) shows the garden, drawn by a simple 3D program. It is the picture to repaint, so keep it: the camera, the framing, and the place, number, size and outline of every object exactly as they are there. Do not add, move, remove or merge anything. Only make materials, plants and light real.`;
-const BOARD = `THE PLANT BOARD (${FILES.board}) is a sheet of numbered tiles with the title "${BOARD_TITLE}". It only shows what each plant looks like: its leaves, flowers, colours and habit. It is not a part of the garden. Take no positions, sizes, numbers of plants, season, light or background from it, and put no tile, number or lettering of it into the photograph. A tile marked "drawing" comes from the 3D program: take its colours and habit, not its style.`;
+const BOARD = `THE PLANT BOARD (${FILES.board}) is a sheet of numbered tiles with the title "${BOARD_TITLE}". It only shows what each plant looks like: its leaves, flowers, colours and habit. It is not a part of the garden. Take no positions, sizes, numbers of plants, season, light or background from it, and put no tile, number or lettering of it into the photograph. A tile marked "drawing" comes from the 3D program: take its colours and habit, not its style. Where a tile shows the species and not the variety, the colours of the view and of the list below are right.`;
 
 /** The words sent with the view. The view decides where things stand, the words and the board say what they are. */
 export function pictureText(elements: LayoutElement[], moment: Moment, board?: Credits): string {
   const { month, hour, years } = moment;
-  const things = [...new Set(elements.flatMap((e) => (e.kind === "furniture" ? [e.item && e.item !== "other" ? e.item.replace("-", " ") : "garden furniture"] : THINGS[e.kind] ? [THINGS[e.kind]!] : [])))];
+  const things = [...new Set(elements.flatMap((e) => (e.kind === "furniture" ? [FURNITURE[e.item ?? "other"] ?? e.item!] : THINGS[e.kind] ? [THINGS[e.kind]!] : [])))];
   const { plants, more } = plantsInView(elements);
   const tiles = plants.filter((p, i) => plants.findIndex((o) => o.tile === p.tile) === i);
   const credits = tiles.map(({ name, tile }) => {

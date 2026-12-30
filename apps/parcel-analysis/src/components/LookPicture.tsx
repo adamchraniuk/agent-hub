@@ -4,7 +4,7 @@ import { type PointerEvent, useEffect, useRef, useState } from "react";
 import type { Species } from "@/lib/garden/catalogue";
 import { GROWN } from "@/lib/garden/growth";
 import { SEASON_STATES, type SeasonState } from "@/lib/garden/looks/look";
-import type { LookStudio } from "./lookStudio";
+import type { LookStudio, Shot } from "./lookStudio";
 import { borrowStudio } from "./sharedStudio";
 
 export const STATE_NAMES: Record<SeasonState, Both> = { leaves: { pl: "Liście", en: "Leaves" }, bloom: { pl: "Kwitnienie", en: "Bloom" }, autumn: { pl: "Jesień", en: "Autumn" }, winter: { pl: "Zima", en: "Winter" } };
@@ -12,23 +12,21 @@ export interface Time { state: SeasonState; years: number }
 
 const ageOf = (years: number, say: Say) => (years === 0 ? say("po posadzeniu", "just planted") : years >= GROWN ? say("dorosły", "grown") : say(`${years} ${years === 1 ? "rok" : years < 5 ? "lata" : "lat"}`, `${years} ${years === 1 ? "year" : "years"}`));
 
-/** One studio for the whole page. Null until it is ready, false when the browser has no WebGL. */
-export function useStudio(): LookStudio | null | false {
+/** One studio for the whole page, made when it is needed. Null until it is ready, false when the browser has no WebGL. */
+export function useStudio(needed = true): LookStudio | null | false {
   const [studio, setStudio] = useState<LookStudio | null | false>(null);
   useEffect(() => {
+    if (!needed) return;
     let open = true;
     const { studio: shared, giveBack } = borrowStudio();
     shared.then((s) => { if (open) setStudio(s); }).catch((e: unknown) => { console.error(e); if (open) setStudio(false); });
-    return () => { open = false; giveBack(); };
-  }, []);
+    return () => { open = false; giveBack(); setStudio(null); };
+  }, [needed]);
   return studio;
 }
 
-export function LookPicture({ studio, species, time: { state, years }, turn, onTurn }: { studio: LookStudio | null | false; species: Species; time: Time; turn?: number; onTurn?: (by: number) => void }) {
-  const language = useLanguage();
-  const say = useSay();
+function useShot(studio: LookStudio | null | false, { species, state, years, turn }: Shot) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const held = useRef<number | null>(null);
   useEffect(() => {
     const here = canvas.current;
     if (!studio || !here) return;
@@ -38,6 +36,19 @@ export function LookPicture({ studio, species, time: { state, years }, turn, onT
     resized.observe(here);
     return () => { resized.disconnect(); studio.forget(here); };
   }, [studio, species, state, years, turn]);
+  return canvas;
+}
+
+/** Only for the eye: what stands around it names the plant. */
+export function LookOnTile({ studio, species }: { studio: LookStudio | null | false; species: Species }) {
+  return <canvas ref={useShot(studio, { species, state: species.bloom ? "bloom" : "leaves", years: GROWN })} aria-hidden="true" />;
+}
+
+export function LookPicture({ studio, species, time: { state, years }, turn, onTurn }: { studio: LookStudio | null | false; species: Species; time: Time; turn?: number; onTurn?: (by: number) => void }) {
+  const language = useLanguage();
+  const say = useSay();
+  const canvas = useShot(studio, { species, state, years, turn });
+  const held = useRef<number | null>(null);
   const move = (e: PointerEvent) => {
     if (held.current === null) return;
     onTurn?.((e.clientX - held.current) * 0.012);
