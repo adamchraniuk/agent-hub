@@ -176,6 +176,8 @@ export interface Zoning {
   unread?: string;
   /** Limits of the other zones of a site, by the id of their ZoneArea. They are confirmed together with the main ones. */
   others?: { area: string; zoning: Zoning }[];
+  /** The main zone of the site has changed and nobody has read or typed the limits of the new one. */
+  toRead?: true;
 }
 
 export const ELEMENT_KINDS = [

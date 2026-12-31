@@ -3,12 +3,13 @@
 import { useSay } from "language/react";
 import { useRef, useState } from "react";
 import { useUnsaved } from "ui/react";
-import { EMPTY_VALUES } from "@/lib/agent/zoning";
+import { EMPTY_VALUES, movedLimits } from "@/lib/agent/zoning";
 import { alike } from "@/lib/alike";
 import { emptyGarden } from "@/lib/garden/handmade";
 import { variantName } from "@/lib/names";
 import { zoneAllows } from "@/lib/rules/check";
-import type { Project } from "@/lib/project";
+import type { Project, ProjectPatch } from "@/lib/project";
+import { planAreas } from "@/lib/zoneAreas";
 import { siteTitle } from "@/lib/site";
 import { api, num } from "./api";
 import { BriefTab } from "./BriefTab";
@@ -69,7 +70,7 @@ export function Workspace({ hub }: { hub: string }) {
     const show = () => { if (card || !host.pick(main)) void plot.open(main); };
     if (map === "site") void site.change(plots, false, opened);
     else if (plots.length === 1) show();
-    else void site.change(plots, false, show);
+    else void site.change(plots, false, show, true);
   };
   const frame = host.framed ? "workspace framed" : "workspace";
   if (app && plot.start && !card) return (
@@ -107,7 +108,7 @@ export function Workspace({ hub }: { hub: string }) {
   };
   const askToReplace = (then: () => void, maybe = false) => (project.variants.length ? setReplacing({ then, maybe }) : then());
   /** On a site another symbol can also change which zone is the main one, and so which limits were confirmed. */
-  const unconfirmed = card.plots.length > 1 && project.zoning?.confirmed ? { zoning: { ...project.zoning, confirmed: false, acceptedBy: undefined } } : {};
+  const saveSymbol = (patch: Partial<Pick<ProjectPatch, "zoneSymbol" | "zoneSymbols">>) => save({ ...patch, ...(card.plots.length > 1 && project.zoning && { zoning: movedLimits(project.zoning, planAreas(card), planAreas(plot.withPatch(patch)!)) }) });
   const gardenSkill = app.skills.find((s) => s.rules.use === "garden" && zoneAllows(card, s.rules.zones));
   const byHand = gardenSkill && (() => askToReplace(() => {
     save({ skillId: gardenSkill.id, skillReason: say("Wybór użytkownika.", "Chosen by the user."), variants: [emptyGarden()] });
@@ -119,7 +120,7 @@ export function Workspace({ hub }: { hub: string }) {
   const check = checks[active];
   const side = {
     card: <CardTab card={card} tasks={project.tasks} busy={busy !== null} site={<SitePlots card={card} within={plot.within} onOpen={(id) => void plot.open(id)} locked={busy !== null || host.busy} working={busy === "site"} onChange={(plots) => void site.change(plots, card.plots.length === 1, opened)} onMap={() => setMap("site")} />} onRefresh={() => void plot.open(card.id, true)} onTask={addTask} onNext={() => go("plan")} />,
-    plan: <PlanTab card={card} zoneSymbol={project.zoneSymbol ?? ""} onZone={(zoneSymbol) => save({ zoneSymbol, ...unconfirmed })} zoneSymbols={project.zoneSymbols ?? {}} onZones={(zoneSymbols) => save({ zoneSymbols, ...unconfirmed })} withLines={!project.withoutReadLines} onLines={(on) => save({ withoutReadLines: !on })} zoning={project.zoning} buildingType={project.brief.buildingType} canRead={app.model.ready} message={app.model.message} busy={busy === "zoning"}
+    plan: <PlanTab card={card} zoneSymbol={project.zoneSymbol ?? ""} onZone={(zoneSymbol) => saveSymbol({ zoneSymbol })} zoneSymbols={project.zoneSymbols ?? {}} onZones={(zoneSymbols) => saveSymbol({ zoneSymbols })} withLines={!project.withoutReadLines} onLines={(on) => save({ withoutReadLines: !on })} zoning={project.zoning} buildingType={project.brief.buildingType} canRead={app.model.ready} message={app.model.message} busy={busy === "zoning"}
       onRead={() => void plot.readZoning()} onChange={(zoning) => save({ zoning })} onNext={() => go("brief")}
       onManual={() => save({ zoning: { origin: "manual", quotes: [], conditions: [], allowedBuildings: [], values: EMPTY_VALUES, confirmed: false } })} />,
     brief: <BriefTab app={app} card={card} project={project} skill={skill} busy={busy} picking={picking !== null} onSave={save} onPicking={(on, byKey) => setPicking(on ? { byKey } : null)} onTask={addTask}

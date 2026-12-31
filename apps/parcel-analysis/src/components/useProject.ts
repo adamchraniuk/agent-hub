@@ -41,6 +41,8 @@ export function useProject(events: Events) {
   const shown = useRef(project);
   shown.current = project;
   const [start, setStart] = useState<MapStart | null>(null);
+  /** The card as it will be with these symbols. */
+  const withPatch = (patch: Partial<Pick<ProjectPatch, "zoneSymbol" | "zoneSymbols">>) => plain && project && withUser(plain, { ...project, ...patch } as Project);
   const card = useMemo(() => plain && (project ? withUser(plain, project) : plain), [plain, project?.zoneSymbol, project?.zoneSymbols, project?.withoutReadLines, project?.assumptions]);
   const current = useRef("");
   const wanted = useRef("");
@@ -221,5 +223,5 @@ export function useProject(events: Events) {
   const download = (variant: number, kind: "dxf" | "pdf") => saved().then(() => api.download(current.current, variant, kind)).catch(fail);
   const isOpen = useCallback(() => current.current, []);
 
-  return { app, setApp, card, within, project, busy, error, setError, unsaved, start, save, flush, saved, open, work, readZoning, download, isOpen, checkSite, changeSite };
+  return { app, setApp, card, withPatch, within, project, busy, error, setError, unsaved, start, save, flush, saved, open, work, readZoning, download, isOpen, checkSite, changeSite };
 }

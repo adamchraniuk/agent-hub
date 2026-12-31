@@ -1,3 +1,4 @@
+import type { ZoneArea } from "../zoneAreas";
 import { say } from "language";
 import { z } from "zod";
 import type { GeneralPlanZone, Zoning, ZoningKey, ZoningQuote, ZoningValues } from "../types";
@@ -97,6 +98,18 @@ export function zoningFromGeneralPlan(general: GeneralPlanZone | null): Zoning {
     },
     confirmed: false,
   };
+}
+
+/** The limits after the plots or the symbols of a site changed. Each zone keeps its own, whichever is the main one now, and all have to be confirmed again. */
+export function movedLimits(zoning: Zoning, before: ZoneArea[], after: ZoneArea[]): Zoning {
+  const { others = [], ...main } = { ...zoning, confirmed: false, acceptedBy: undefined };
+  const [was, is] = [before[0]!, after[0]!];
+  const known = others.find((o) => o.area === is.id);
+  const renamed = !known && !after.some((a) => a.id === was.id) && is.plots.some((p) => was.plots.includes(p));
+  if (was.id === is.id || renamed) return { ...main, ...(others.length && { others }) };
+  const rest = [...(zoning.toRead ? [] : [{ area: was.id, zoning: main }]), ...others.filter((o) => o.area !== is.id && o.area !== was.id)]
+    .toSorted((a, b) => Number(after.some((x) => x.id === b.area)) - Number(after.some((x) => x.id === a.area))).slice(0, 5);
+  return { ...(known?.zoning ?? { ...zoningFromGeneralPlan(is.general), toRead: true as const }), ...(rest.length && { others: rest }) };
 }
 
 /** A garden needs no confirmed plan; without a reading, the limits of the general plan are the best known. */

@@ -221,6 +221,23 @@ describe("rules on a site", () => {
   const results = (card: ParcelCard, zones: Zoning, elements: LayoutElement[]) => checkLayout(card, zones, skill.rules, { access: null }, { name: "", priority: "", rationale: "", elements }, { buildingType: "", minArea: null, wishes: "" });
   const typed = (east: string) => withUser(zoned(east), { zoneSymbol: "1MN", zoneSymbols: { [EAST]: east }, assumptions: { access: null } });
 
+  test("a typed symbol is of its own plot, and a plot whose zone nobody knows is a zone of its own", () => {
+    const card = typed("");
+    expect(card.plots.map((p) => p.zone)).toEqual(["1MN", ""]);
+    expect(planAreas(card).map((a) => a.zone)).toEqual(["1MN", ""]);
+    const plans = (id: string) => [{ id, title: id, inForce: true, status: "", share: 1, documentUrl: null }];
+    const two = withUser(site({ polygon: [rectangle(60, 20, 60, 40, 0)], zones: [], localPlans: plans("8TEST") }, { zones: [], localPlans: plans("7TEST") }), { zoneSymbol: "1MN", assumptions: { access: null } });
+    expect(two.plots.map((p) => [p.plan, p.zone])).toEqual([["7", "1MN"], ["8", ""]]);
+    expect(two.localPlan).toMatchObject({ plan: "8", zone: "" });
+  });
+
+  test("the main zone is one in which a plot lies, also when a small part of each plot makes the largest zone", () => {
+    const of = (symbol: string, x: number, width: number) => ({ plan: "7", symbol, description: "", polygon: [rectangle(x, 20, width, 40, 0)] });
+    const zones = [of("X", 20, 22), of("Y", 42, 36), of("Z", 78, 22)];
+    const card = site({ zones }, { zones });
+    expect(planAreas(card).map((a) => a.zone)).toContain(card.localPlan!.zone);
+  });
+
   test("each zone has its own limits, counted from its own plots, with the whole site beside", () => {
     const card = typed("2MN");
     const [main, other] = planAreas(card);

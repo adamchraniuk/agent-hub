@@ -70,7 +70,7 @@ export function PlanTab({ card, zoning, buildingType, canRead, message, busy, zo
   const change = (next: Zoning) => onChange({ ...next, confirmed: false, acceptedBy: undefined });
   const typed = card.plots.length > 1 ? card.plots.filter((p) => p.plan && p.zoneByUser && !p.road) : [];
   const numbers = plotNumbers(card.plots.map((p) => p.id));
-  const confirm = () => { onChange({ ...zoning!, confirmed: true, acceptedBy: undefined, rateUse: buildingType.trim() }); onNext(); };
+  const confirm = () => { onChange({ ...zoning!, confirmed: true, toRead: undefined, acceptedBy: undefined, rateUse: buildingType.trim() }); onNext(); };
   return (
     <StepView next={(
       <>
@@ -107,7 +107,8 @@ export function PlanTab({ card, zoning, buildingType, canRead, message, busy, zo
             <p key={d.label} className="note" data-testid="discrepancy">{discrepancyText(d)} {say("Trzeba ustalić, który limit obowiązuje.", "It has to be settled which limit applies.")}</p>
           ))}
           {others.length > 0 && <h3>{first(areaName(card, main!))}</h3>}
-          <Limits zoning={zoning} onChange={(next) => change(next)} />
+          {zoning.toRead && <p className="note">{say("Limitów tej strefy jeszcze nie odczytano. Odczytaj plan ponownie albo wpisz je.", "The limits of this zone have not been read. Read the plan again, or type them.")}</p>}
+          <Limits zoning={zoning} onChange={(next) => change({ ...next, toRead: undefined })} />
           {zoning.allowedBuildings.length > 0 && <>
             <h3>{say("Dopuszczone formy zabudowy", "Forms of building allowed")}</h3>
             <p><span lang="pl">{zoning.allowedBuildings.join(", ")}</span> <small>{say("(odczyt modelu bez cytatu, sprawdź w uchwale)", "(read by the model without a quote, in the words of the plan; check in the resolution)")}</small></p>

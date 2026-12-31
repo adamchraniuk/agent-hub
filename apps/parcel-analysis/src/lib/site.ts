@@ -147,7 +147,7 @@ export function buildSiteCard(parts: SitePart[]): ParcelCard {
   const { localPlan } = card;
   const split = plots.some((p) => p.plan === localPlan?.plan && p.zoneShare !== undefined);
   const site: ParcelCard = {
-    ...card, ...(localPlan?.zoneByUser && { localPlan: { ...localPlan, zone: largestZone(plots, localPlan.plan) || localPlan.zone, ...(!split && { zoneShare: undefined }) } }), polygon: joined.polygon, plots, joins: joined.lines,
+    ...card, ...(localPlan && { localPlan: { ...localPlan, zone: largestZone(plots, localPlan.plan) || localPlan.zone, ...(!split && { zoneShare: undefined }) } }), polygon: joined.polygon, plots, joins: joined.lines,
   };
   const n = (v: number) => v.toFixed(1);
   const gaps: Note[] = [{ id: "one-site", title: "Kilka działek jako jeden teren", detail: say(`Liczę działki ${numbers.join(", ")} jako jeden teren inwestycji. Nie sprawdzam, czyje są. Potrzebne jest prawo do wszystkich i jedno pozwolenie.`, `Plots ${numbers.join(", ")} count as one building site. Who owns them is not checked. You need the right to all of them and one permit.`) }];
@@ -164,6 +164,6 @@ export function buildSiteCard(parts: SitePart[]): ParcelCard {
   const unknownArea = plots.flatMap((p, i) => (p.registeredArea ? [] : [numbers[i]!]));
   return {
     ...site,
-    gaps: [...gaps, ...card.gaps.map((g) => (g.id === "registered-area" ? { ...g, detail: `${g.detail} (${unknownArea.join(", ")})` } : g))],
+    gaps: [...gaps, ...card.gaps.filter((g) => split || g.id !== "mixed-zones").map((g) => (g.id === "registered-area" ? { ...g, detail: `${g.detail} (${unknownArea.join(", ")})` } : g))],
   };
 }
