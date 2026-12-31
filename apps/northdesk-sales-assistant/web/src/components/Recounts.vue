@@ -26,7 +26,7 @@ const nameOf = ({ sku, productName: name }: StockRequest) => {
 };
 
 watch(open, ([first]) => { if (!selected.value && first) selected.value = first.id; }, { immediate: true });
-useUnsaved(() => open.value.some(({ id }) => typeof counts[id] === "number"), true);
+useUnsaved(() => open.value.some(({ id }) => typeof counts[id] === "number"));
 
 function show(id: string) {
   selected.value = id;

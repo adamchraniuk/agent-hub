@@ -4,7 +4,7 @@ import { nextTick, useTemplateRef, watch } from "vue";
 import Icon from "./Icon.vue";
 
 /** A list beside the details of one item. Where there is no room for both, `open` says that the details are on the screen. */
-const props = defineProps<{ label: string; current?: string }>();
+const props = defineProps<{ label: string; current?: string; narrow?: boolean }>();
 const open = defineModel<boolean>("open", { required: true });
 const list = useTemplateRef("list");
 const details = useTemplateRef("details");
@@ -19,7 +19,7 @@ watch([open, () => props.current], async ([isOpen], [wasOpen]) => {
 </script>
 
 <template>
-  <div class="desk" :class="{ has: open }">
+  <div class="desk" :class="{ has: open, narrow }">
     <section ref="list" class="list" :aria-label="label"><slot name="list" /></section>
     <div ref="details" class="details">
       <button type="button" class="back" @click="open = false"><Icon name="back" />{{ say("Lista", "List") }}</button>
@@ -31,7 +31,7 @@ watch([open, () => props.current], async ([isOpen], [wasOpen]) => {
 <style scoped>
 .desk { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
 .list { overflow: auto; padding: 12px 10px; background: var(--side); }
-.details { display: none; overflow: auto; }
+.details { display: none; overflow: auto; container: details / size; }
 .has > .list { display: none; }
 .has > .details { display: block; }
 .back { display: inline-flex; align-items: center; gap: 6px; margin: 12px 16px 0; }
@@ -43,6 +43,7 @@ watch([open, () => props.current], async ([isOpen], [wasOpen]) => {
 .list :deep(li > button[aria-current]) { border-color: var(--act); background: var(--pick); }
 @media (min-width: 900px) {
   .desk { grid-template-columns: minmax(320px, 2fr) minmax(0, 4fr); }
+  .desk.narrow { grid-template-columns: 340px minmax(0, 1fr); }
   .desk > .list { display: block; border-right: 1px solid var(--line); }
   .desk > .details { display: block; }
   .back { display: none; }

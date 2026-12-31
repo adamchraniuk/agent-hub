@@ -19,7 +19,7 @@ const items = computed(() => {
 const requested = computed(() => new Set(openStockRequests.value.map(({ sku }) => sku)));
 const isSending = (sku: string) => backOffice.pending.has(`recount:${sku}`);
 
-useUnsaved(() => Object.values(reasons).some((reason) => reason.trim() !== ""), true);
+useUnsaved(() => Object.values(reasons).some((reason) => reason.trim() !== ""));
 
 async function openForm(sku: string) {
   editing.value = sku;
