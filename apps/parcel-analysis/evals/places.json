@@ -11,5 +11,7 @@
   { "text": "Poznań, plac Kolegiacki 17, chcę mały sklep", "city": "Poznań", "street": "plac Kolegiacki", "number": "17", "onlyPlace": false },
   { "text": "Find the plot: Szczecin, Jagiellońska 1", "city": "Szczecin", "street": "Jagiellońska", "number": "1", "onlyPlace": true },
   { "text": "Plot 12, district Pogodno 5", "precinct": "Pogodno 5", "plot": "12", "onlyPlace": true },
-  { "text": "Design a garden at 20 Krupówki Street in Zakopane", "city": "Zakopane", "street": "Krupówki", "number": "20", "onlyPlace": false }
+  { "text": "Design a garden at 20 Krupówki Street in Zakopane", "city": "Zakopane", "street": "Krupówki", "number": "20", "onlyPlace": false },
+  { "text": "Pokaż działki 16/9 i 16/10, obręb Dąbie 119, Szczecin", "city": "Szczecin", "precinct": "Dąbie 119", "plot": "16/9", "others": ["16/10"], "onlyPlace": true },
+  { "text": "Zaprojektuj dom na działkach 137, 138 i 139 w Krzewicy", "city": "Krzewica", "plot": "137", "others": ["138", "139"], "onlyPlace": false }
 ]

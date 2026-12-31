@@ -19,6 +19,7 @@ export function factsOf(card: ParcelCard, project: Project, selected: number, sk
   return [
     card.plots.length > 1 && `A site of ${card.plots.length} plots that count as one: ${card.plots.map((p) => `${p.id}, ${num(p.area, 0)} m²`).join("; ")}. The user says they belong together; nobody checked who owns them`,
     `${card.plots.length > 1 ? "The whole site" : `Plot ${card.id}`}: ${num(card.measurements.area, 0)} m², perimeter ${num(card.measurements.perimeter)} m, narrowest width ${num(card.measurements.narrowestWidth)} m`,
+    card.around.length > 0 && `Plots that touch it: ${card.around.map((p) => `${p.id.split(".").at(-1)}${p.road ? " (road)" : ""}`).join(", ")}`,
     `Buildings on the plot: ${card.buildings.filter((b) => b.onParcel).length}`,
     `Zone: ${card.localPlan?.zone ? `${card.localPlan.zone} (local plan)${card.localPlan.zoneShare === undefined ? "" : `, the main one of several zones on the plot, about ${Math.round(card.localPlan.zoneShare)}% of it`}` : card.generalPlan?.symbol ? `${card.generalPlan.symbol} (general plan, no local plan)` : "unknown"}`,
     zoning ? `Plan parameters, ${checkedByUser(zoning) ? "confirmed by the user" : zoning.confirmed ? "accepted by the agent, NOT checked by the user" : "NOT confirmed yet"}:\n${(Object.keys(PARAMETERS) as ZoningKey[]).map((key) => `- ${inSpoken(PARAMETERS[key])}: ${zoning.values[key] ?? "not given"}`).join("\n")}` : "Plan parameters: not read yet",

@@ -3,7 +3,7 @@ import { inSpoken, say, spoken } from "language";
 import { inLanguage } from "language/server";
 import { createUIMessageStream, generateId, type InferUIMessageChunk, type UIMessage } from "ai";
 import { z } from "zod";
-import { BUTTONS, buttonWish, type Command, fromButton, showWords, wantsReplaced, withoutAgain } from "../agent/command";
+import { BUTTONS, buttonWish, changesSite, type Command, fromButton, fromSiteButton, showWords, siteWords, wantsReplaced, withoutAgain } from "../agent/command";
 import { hubSkills, withHubSkills } from "agent-models/skills";
 import type { Note, Step } from "../flow/trace";
 import type { FilePlace } from "../agent/document";
@@ -12,16 +12,17 @@ import { designText, poisonText } from "../garden/designText";
 import { coordinates } from "../locate";
 import { editsSince, takenBack } from "../edits";
 import { variantName } from "../names";
-import { PARCEL_IN_TEXT } from "../parcelId";
+import { PARCEL_ID, parcelsIn, precinctOf, withoutParcels } from "../parcelId";
 import type { Project, ProjectPatch } from "../project";
 import { FILES } from "../server/messageFiles";
 import { asTask } from "../server/gate";
 import { shownError } from "../server/respond";
-import { command, generateLayouts, LayoutRefused, loadCard, locate, locateFiles, loadProject, patchProject, readZoning, reviseLayout, suggest } from "../server/service";
+import { changeSite, command, generateLayouts, LayoutRefused, loadCard, locate, locateFiles, loadProject, patchProject, ParcelNotFound, readZoning, reviseLayout, suggest } from "../server/service";
 import { withCatalogue } from "../server/store";
+import { ONE_SITE, plotNumbers, plotsOf, SiteRefused, siteTitle } from "../site";
 import { loadSkills } from "../skills";
 import { replyLanguage } from "../textLanguage";
-import type { Layout, ZoningKey } from "../types";
+import type { Layout, ParcelCard, ZoningKey } from "../types";
 import { num, PARAMETERS } from "./facts";
 
 const MAX_REQUEST = 1000;
@@ -40,7 +41,10 @@ export const chatRequest = z.strictObject({
   skills: hubSkills,
 }).refine(({ text, files }) => text || files.length, { error: () => say("Wiadomość jest pusta.", "The message is empty.") });
 export interface ParcelCardData {
+  /** The main plot of a site. */
   parcelId: string;
+  /** All plots of a site of several, the main one first. */
+  plots?: string[];
   area: number;
   zone: string | null;
   variants: number;
@@ -90,9 +94,12 @@ function readFrom(files: FilePlace[]): string {
 }
 
 /** One answer in a chat about a plot. It uses the same functions as the editor, so both see the same project. */
-export function chatTurn({ text, files, last, selected = 0, skills: fromHub }: z.infer<typeof chatRequest>, signal: AbortSignal): ReadableStream<Chunk> {
+export function chatTurn({ text: message, files, last, selected = 0, skills: fromHub }: z.infer<typeof chatRequest>, signal: AbortSignal): ReadableStream<Chunk> {
   let doing = say("Pracuję.", "Working.");
   let noteChange = async () => {};
+  const pressed = fromSiteButton(message);
+  /** What to do. The plots that a button names are read from it once, so they do not stay in the wish. */
+  const text = pressed ? pressed.wish : message;
   return createUIMessageStream<ChatMessage>({
     onError: shownError,
     execute: ({ writer }) => withHubSkills(fromHub, () => asTask(async () => {
@@ -101,7 +108,7 @@ export function chatTurn({ text, files, last, selected = 0, skills: fromHub }: z
         writer.write({ type: "data-status", data: { text: words }, transient: true });
       };
       const live: Note = (step) => writer.write({ type: "data-step", data: step, transient: true });
-      const language = replyLanguage(withoutAgain(text) || text);
+      const language = replyLanguage(withoutAgain(text) || message);
       const sameLanguage = language === spoken();
       /** The whole reply is in the language of the message, and everything around it in that of the screen. */
       const reply = (words: () => string) => {
@@ -112,7 +119,12 @@ export function chatTurn({ text, files, last, selected = 0, skills: fromHub }: z
       };
       const choose = (data: { label: string; send: string }[]) => writer.write({ type: "data-choices", data });
 
-      let id = PARCEL_IN_TEXT.exec(text)?.[0] ?? (coordinates(text) ? undefined : last?.parcelId);
+      const inText = parcelsIn(text);
+      const aboutOpen = !!last && inText.length > 0 && !inText.includes(last.parcelId) && changesSite(text);
+      /** The plots that are to be one site. */
+      let site = pressed?.ids ?? (inText.length > 1 && !aboutOpen ? inText : null);
+      let id = aboutOpen ? last.parcelId : (site ?? inText)[0] ?? (coordinates(text) ? undefined : last?.parcelId);
+      const ONLY_SHOW: Command = { action: "show", skill: null, variant: null, answer: "" };
       let read: Command | null = null;
       const known = await loadSkills();
       /** Names of variants, tabs and buttons are those on the screen, or the person would not find them. */
@@ -126,7 +138,8 @@ export function chatTurn({ text, files, last, selected = 0, skills: fromHub }: z
         const { read: inFiles, found, missing } = await locateFiles(files, { signal, live });
         const said = () => readFrom(inFiles);
         const absent = () => (missing.length ? ` ${say(`W rejestrze nie znalazłem: ${missing.join(", ")}.`, `I did not find in the register: ${missing.join(", ")}.`)}` : "");
-        if (found.places.length !== 1 || (missing.length && text)) {
+        const together = !!found.together && !missing.length;
+        if ((found.places.length !== 1 && !together) || (missing.length && text)) {
           if (found.places.length) {
             choose(found.places.map((p) => ({ label: inSpoken(p.label), send: text ? `${p.id}: ${text}` : inSpoken(showWords(p.id)) })));
             return reply(() => `${said()}${absent()} ${say("O którą działkę chodzi?", "Which plot do you mean?")}`);
@@ -136,19 +149,30 @@ export function chatTurn({ text, files, last, selected = 0, skills: fromHub }: z
         }
         const [place] = found.places;
         id = place!.id;
-        intro = () => `${said()}${absent()} ${say(`W rejestrze to ${place!.id}, ${place!.where.pl}. Sprawdź, czy to ta działka.`, `In the register it is ${place!.id}, ${place!.where.en}. Check that it is the right one.`)} `;
+        if (together) site = found.places.map((p) => p.id);
+        intro = () => `${said()}${absent()} ${together ? say("Sprawdź, czy to te działki.", "Check that they are the right ones.") : say(`W rejestrze to ${place!.id}, ${place!.where.pl}. Sprawdź, czy to ta działka.`, `In the register it is ${place!.id}, ${place!.where.en}. Check that it is the right one.`)} `;
         named = true;
-        if (!text) read = { action: "show", skill: null, variant: null, answer: "" };
+        if (!text) read = ONLY_SHOW;
+      }
+      if (site && !read) {
+        named = true;
+        if (!withoutParcels(text).replace(/(?<!\p{L})(?:pokaż|otwórz|połącz|działk\p{L}*|teren|show|open|join|the|plots?|site|and|i|oraz|z|with)(?!\p{L})|[\s,.;:!+&]/giu, "")) read = ONLY_SHOW;
       }
       const button = id && !files.length ? fromButton(text, id) : null;
-      if (id && !button && !read) {
+      if (id && !site && !button && !read) {
         status(say("Sprawdzam, czego dotyczy wiadomość.", "Checking what the message is about."));
         read = await command(id, text, selected, signal, live, named);
       }
-      if (!id || (read?.action === "find" && !named && !PARCEL_IN_TEXT.test(text))) {
+      if (aboutOpen && read?.action === "find") {
+        id = inText[0]!;
+        site = inText.length > 1 ? inText : null;
+        named = true;
+        read = null;
+      }
+      if (!id || (read?.action === "find" && !named && !inText.length)) {
         status(say("Szukam działki.", "Looking for the plot."));
-        const found = await locate(text, { signal, live });
-        if (found.places.length !== 1) {
+        const found = await locate(text, { near: id, signal, live });
+        if (found.places.length !== 1 && !found.together) {
           if (found.places.length) {
             choose(found.places.map((p) => ({ label: inSpoken(p.label), send: inSpoken(showWords(p.id)) })));
             return reply(() => say("Pasuje kilka działek. O którą chodzi?", "Several plots match. Which one do you mean?"));
@@ -158,28 +182,72 @@ export function chatTurn({ text, files, last, selected = 0, skills: fromHub }: z
         }
         const [place] = found.places;
         id = place!.id;
-        intro = () => say(`${place!.label.pl}: to działka ${place!.id}, ${place!.where.pl}. `, `${place!.label.en}: this is plot ${place!.id}, ${place!.where.en}. `);
+        if (found.together) site = found.places.map((p) => p.id);
+        else intro = () => say(`${place!.label.pl}: to działka ${place!.id}, ${place!.where.pl}. `, `${place!.label.en}: this is plot ${place!.id}, ${place!.where.en}. `);
         named = true;
-        read = found.onlyPlace ? { action: "show", skill: null, variant: null, answer: "" } : null;
+        read = found.onlyPlace ? ONLY_SHOW : null;
       }
 
+      if (site) {
+        const same = (a: string[]) => a.length === site!.length && a.every((p) => site!.includes(p));
+        // The same plots may already be a project under another main plot.
+        const owned = await Promise.all(site.map(async (p) => same(plotsOf(await loadProject(p)))));
+        const main = pressed?.sure ? site[0]! : site[owned.indexOf(true)] ?? (last && site.includes(last.parcelId) ? last.parcelId : site[0]!);
+        id = main;
+        site = [main, ...site.filter((p) => p !== main)];
+      }
       const started = performance.now();
-      const { card } = await loadCard(id);
+      let card: ParcelCard = (await loadCard(id)).card;
       live({ title: say("Karta działki", "Plot card"), detail: say("Wymiary liczy kod.", "Code computes the dimensions."), path: ["hub", "chat", "loadCard", "cache", "loadCard", "chat"], ms: Math.round(performance.now() - started) });
       const plot = id;
+      const title = () => siteTitle(card.plots.map((p) => p.id));
       let project: Project = await loadProject(plot);
       const show = () => writer.write({
         type: "data-parcel", id: `parcel-${plot}`,
-        data: { parcelId: plot, area: card.measurements.area, zone: (card.localPlan?.zone || card.generalPlan?.symbol) ?? null, variants: project.variants.length, zoningRead: !!project.zoning, zoningConfirmed: !!project.zoning?.confirmed },
+        data: { parcelId: plot, ...(card.plots.length > 1 && { plots: card.plots.map((p) => p.id) }), area: card.measurements.area, zone: (card.localPlan?.zone || card.generalPlan?.symbol) ?? null, variants: project.variants.length, zoningRead: !!project.zoning, zoningConfirmed: !!project.zoning?.confirmed },
       });
-      show();
       const before = seen(project);
       let noted = false;
       noteChange = async () => {
         if (noted || isDeepStrictEqual(seen(await loadProject(plot)), before)) return;
         noted = true;
-        writer.write({ type: "data-artifact", data: { kind: "parcel", key: plot, name: say(`Działka ${plot}`, `Plot ${plot}`) } });
+        writer.write({ type: "data-artifact", data: { kind: "parcel", key: plot, name: card.plots.length > 1 ? `${title()}, ${card.region}` : title() } });
       };
+      /** Makes the plots one site, and says so. The answer is null when it was said why not, or when the person has to decide first. */
+      const joinPlots = async (plots: string[], wish: string): Promise<true | null> => {
+        const now = plotsOf(project);
+        if (now.length === plots.length && now.every((p) => plots.includes(p))) return true;
+        status(say("Sprawdzam, czy działki się stykają.", "Checking that the plots touch."));
+        const began = performance.now();
+        try {
+          const sure = pressed?.sure || !project.variants.length;
+          const changed = await changeSite(plot, plots, project.version ?? "", !sure);
+          const numbers = plotNumbers(plots).join(", ");
+          if (!sure) {
+            show();
+            const { outside, zone } = changed;
+            choose([{ label: plots.length > 1 ? say("Zmień działki terenu", "Change the plots of the site") : say(`Zostaw tylko ${numbers}`, `Keep only ${numbers}`), send: inSpoken(siteWords(plots, true, wish)) }]);
+            reply(() => `${intro()}${say(`Ten projekt ma już ułożone warianty. Po zmianie obejmie działki: ${numbers}. Warianty zostaną, ale reguły policzę od nowa.`, `This project already has variants. After the change it will have the plots: ${numbers}. The variants stay, but the rules will be counted again.`)}${outside.length ? ` ${say(`Poza terenem znajdą się: ${outside.join(", ")}.`, `These will be outside the site: ${outside.join(", ")}.`)}` : ""}${zone ? ` ${say("Zmienią się też parametry planu do zatwierdzenia.", "The parameters of the plan will also have to be confirmed again.")}` : ""} ${say("Zmienić?", "Change it?")}`);
+            return null;
+          }
+          card = changed.card;
+          project = changed.project;
+          live({ title: say("Działki terenu", "Plots of the site"), detail: numbers, path: ["chat", "patchProject", "store", "patchProject", "chat"], ms: Math.round(performance.now() - began) });
+          const start = intro;
+          intro = () => `${start()}${plots.length > 1 ? `${say(`Połączyłem w jeden teren działki ${plotNumbers(plots).join(", ")}.`, `I joined the plots ${plotNumbers(plots).join(", ")} into one site.`)} ${ONE_SITE()}` : say(`Teren to teraz tylko działka ${plot}.`, `The site is now only plot ${plot}.`)} `;
+          if (plots.length > now.length) choose([{ label: say(`Tylko działka ${plotNumbers([plot])[0]}`, `Only plot ${plotNumbers([plot])[0]}`), send: inSpoken(siteWords(now, false)) }]);
+          return true;
+        } catch (error) {
+          if (!(error instanceof SiteRefused || error instanceof ParcelNotFound)) throw error;
+          if (!named) show();
+          const reason = error.message;
+          if (named) choose(plots.map((p) => ({ label: say(`Działka ${plotNumbers([p])[0]}`, `Plot ${plotNumbers([p])[0]}`), send: wish ? `${p}: ${wish}` : inSpoken(showWords(p)) })));
+          reply(() => `${intro()}${sameLanguage ? reason : say("Tych działek nie można połączyć w jeden teren.", "These plots cannot be one site.")}${named ? ` ${say("Którą otworzyć osobno?", "Which one shall I open alone?")}` : ""}`);
+          return null;
+        }
+      };
+      if (site && !(await joinPlots(site, withoutParcels(text).replace(/^[\s,:.]+/, "").trim()))) return;
+      show();
 
       const carried = button ? buttonWish(text) : "";
       if (button) {
@@ -191,12 +259,25 @@ export function chatTurn({ text, files, last, selected = 0, skills: fromHub }: z
         status(say("Sprawdzam, czego dotyczy wiadomość.", "Checking what the message is about."));
         read = await command(plot, text, selected, signal, live, named);
       }
+      if (read.action === "site") {
+        const now = plotsOf(project);
+        const find = (number: string) => PARCEL_ID.test(number) ? number : [...now, ...card.around.map((p) => p.id)].find((p) => p.endsWith(`.${number}`)) ?? `${precinctOf(plot)}.${number}`;
+        const gone = (read.remove ?? []).map(find);
+        const wanted = [...new Set([...now.filter((p) => !gone.includes(p)), ...(read.add ?? []).map(find)])];
+        if (wanted.length === now.length && wanted.every((p) => now.includes(p))) {
+          return reply(() => intro() + (read!.add?.length || gone.length ? say("Teren ma już takie działki.", "The site already has these plots.") : say("Napisz numer działki, którą mam dodać albo odłączyć.", "Write the number of the plot to add or to take out.")) + ` ${title()}.`);
+        }
+        if (!(await joinPlots(wanted, ""))) return;
+        show();
+        await noteChange();
+        read = ONLY_SHOW;
+      }
       if (read.action === "question") {
         const { answer } = read;
         return reply(() => intro() + answer);
       }
       if (read.action === "show" || read.action === "find")
-        return reply(() => `${intro() || say(`Działka ${plot}: `, `Plot ${plot}: `)}${num(card.measurements.area, 0)} m², ${say("obwód", "perimeter")} ${num(card.measurements.perimeter)} m. ${project.variants.length ? say(`Ma już ułożone warianty: ${project.variants.length}. Napisz, co w nich zmienić.`, `It already has variants: ${project.variants.length}. Write what to change in them.`) : say("Napisz, co ma na niej powstać.", "Write what to put on it.")}`);
+        return reply(() => `${intro() || `${title()}: `}${num(card.measurements.area, 0)} m², ${say("obwód", "perimeter")} ${num(card.measurements.perimeter)} m. ${project.variants.length ? say(`Ma już ułożone warianty: ${project.variants.length}. Napisz, co w nich zmienić.`, `It already has variants: ${project.variants.length}. Write what to change in them.`) : say("Napisz, co ma na niej powstać.", "Write what to put on it.")}`);
 
       const readPlan = async () => {
         status(say("Czytam plan i wyciągam z niego parametry.", "Reading the plan and taking its parameters."));
@@ -220,7 +301,7 @@ export function chatTurn({ text, files, last, selected = 0, skills: fromHub }: z
 
       if (read.action === "layout") {
         const replaced = wantsReplaced(text);
-        const wish = button ? carried : withoutAgain(text.replace(PARCEL_IN_TEXT, ""));
+        const wish = button ? carried : withoutAgain(withoutParcels(text).replace(/^[\s,:.]+/, ""));
         const wouldLose = () => !replaced && project.variants.some((v) => v.edited);
         const askFirst = () => {
           choose([{ label: say("Ułóż od nowa i zastąp obecne", "Lay out from scratch and replace the present ones"), send: button ? inSpoken(BUTTONS.again) : `${inSpoken(BUTTONS.again)}: ${wish}` }]);

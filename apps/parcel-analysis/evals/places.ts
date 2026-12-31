@@ -8,13 +8,13 @@ const spec = process.env.COMMAND_MODEL?.trim() || "claude-code:haiku";
 evalUsage();
 const call = resolveCall(spec, process.env, "place");
 const KEYS = ["city", "street", "number", "precinct", "plot", "onlyPlace"] as const;
-const jobs = [...cases, ...cases] as (Partial<Record<(typeof KEYS)[number], string | boolean>> & { text: string })[];
+const jobs = [...cases, ...cases] as (Partial<Record<(typeof KEYS)[number], string | boolean>> & { text: string; others?: string[] })[];
 const total = jobs.length;
 let right = 0;
 await Promise.all(Array.from({ length: 4 }, async () => {
   for (let c = jobs.shift(); c; c = jobs.shift()) {
     const got = await readPlace(call, c.text).catch((e: Error) => e.message);
-    const ok = typeof got !== "string" && KEYS.every((k) => (got[k] ?? null) === (c[k] ?? null));
+    const ok = typeof got !== "string" && (got.others ?? []).join() === (c.others ?? []).join() && KEYS.every((k) => (got[k] ?? null) === (c[k] ?? null));
     if (ok) right++;
     else console.log("WRONG", JSON.stringify(c), "=>", JSON.stringify(got));
   }
