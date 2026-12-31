@@ -9,6 +9,15 @@ type Part = { type: string; state?: string; toolCallId?: string; text?: string; 
 
 const ORDER = "call-order";
 const NEW_PC = /nowy komputer/i;
+/** A text with a change of each kind: other words, only an added comma, and one that would lose an address. */
+const INVITATION = {
+  title: "Poprawiony tekst", result: "Zapraszamy na warsztaty ceramiczne, które odbędą się 14 stycznia o 17:00. Udział kosztuje 120 zł, a liczba miejsc jest ograniczona. Zapisy: zapisy@example.com.", notes: "Potwierdź, że godzina jest aktualna.", warnings: [],
+  changes: [
+    { before: "odbendą", after: "odbędą", reason: "błąd ortograficzny", blocked: "" }, { before: "", after: ",", reason: "przecinek przed „a”", blocked: "" }, { before: "ilość", after: "liczba", reason: "miejsca da się policzyć", blocked: "" },
+    { before: "zapisy@example.com", after: "strona warsztatów", reason: "prostszy zapis", blocked: "Pominięta, bo zniknęłoby: e-mail „zapisy@example.com”" },
+  ],
+};
+const INVITATION_EN = { title: "Tłumaczenie na angielski", result: "Join our pottery workshop on 14 January at 17:00. Places are limited. Sign up: zapisy@example.com.", notes: "", changes: [], warnings: ["liczba „120”"] };
 const say = (text: string): Chunk[] => [{ type: "start-step" }, { type: "text-start", id: "t" }, { type: "text-delta", id: "t", delta: text }, { type: "text-end", id: "t" }, { type: "finish-step" }];
 
 /** The agents with recorded answers, so that tests need neither a model nor the real agents. */
@@ -60,7 +69,7 @@ export function startFakeAgents(port = 0) {
     }
     if (type !== "data-text") return [];
     const { title, result } = data as { title: string; result: string };
-    return [{ type: "data-artifact", data: { kind: "text", ...(/^a teraz/i.test(text) && { key: artifact }), name: `${title}: ${result}` } }];
+    return [{ type: "data-artifact", data: { kind: "text", ...(/^(a teraz|popraw to)/i.test(text) && { key: artifact }), name: `${title}: ${result}` } }];
   };
   /** Answers after which the project of the plot is not the same. */
   const CHANGES: unknown[] = [parcel.zoning, parcel.layouts, parcel.change];
@@ -91,6 +100,12 @@ export function startFakeAgents(port = 0) {
     if (last?.proposals && !NEW_PC.test(text)) return /\?/.test(text) ? pc.question : pc.change;
     const budget = Number(/(\d+) zł/.exec(text)?.[1] ?? 0);
     return !budget ? pc.noBudget : budget < 2000 ? pc.shortage : pc.builds;
+  };
+  const writingAnswer = ({ text, last }: { text: string; last: { result: string } | null }) => {
+    const again = /^(a teraz|popraw to)/i.test(text) && last;
+    const card = (data: object) => [{ type: "data-text", data }, ...say("Gotowe.")];
+    if (/warsztaty/.test(again ? last.result : text)) return card(again && /^popraw/i.test(text) ? { ...INVITATION, changes: [], notes: "" } : again ? INVITATION_EN : INVITATION);
+    return /popraw/i.test(text) ? writing.correct : writing.translate;
   };
   const parcelAnswer = ({ text, last }: { text: string; last: object | null }) => {
     if (/inną działkę/i.test(text) || (!last && !/326201_1/.test(text))) return parcel.which;
@@ -160,7 +175,7 @@ export function startFakeAgents(port = 0) {
         case "/parcel/confirm": stats.plan = "confirmed"; return Response.json({});
         case "/parcel/": case "/": return new Response(Bun.file(new URL("./editor.html", import.meta.url)));
         case "/writing/api/agent": return Response.json({ ...writing.about, skills: true });
-        case "/writing/api/agent/chat": return local(body, /popraw/i.test(body.text) ? writing.correct : writing.translate, request.signal);
+        case "/writing/api/agent/chat": return local(body, writingAnswer(body), request.signal);
         case "/invoices/api/agent": return Response.json({ ...invoices.about, files: stats.takes });
         case "/invoices/large": stats.takes = { ...stats.takes, kinds: stats.takes.kinds.map((kind) => ({ ...kind, maxBytes: 20_000_000 })) }; return Response.json({});
         case "/invoices/api/agent/chat": return local(body, invoicesAnswer(body), request.signal);

@@ -44,10 +44,12 @@ test("a text is corrected on a card, and the graph of the run comes from the age
   await say(page, "Popraw błędy: Wczoraj poszłem do sklepu po 2 chleby i masło");
   const card = page.getByRole("region", { name: "Poprawiony tekst" });
   await expect(card).toContainText("Wczoraj poszedłem do sklepu");
-  await expect(card.locator("del")).toHaveText("poszłem");
   await card.getByRole("button", { name: "Kopiuj" }).click();
   await expect(card.getByRole("button", { name: "Skopiowane" })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("Wczoraj poszedłem do sklepu po 2 chleby i masło");
+  await card.getByRole("button", { name: "Zobacz różnice" }).click();
+  await expect(page.getByRole("dialog", { name: "Okno tekstu" }).locator(".prose del")).toHaveText("poszłem");
+  await page.keyboard.press("Escape");
   await page.getByRole("link", { name: "Przebieg", exact: true }).click();
   await page.getByRole("link", { name: "Pokaż na grafie" }).click();
   await page.getByRole("button", { name: /^Poprawianie / }).click();

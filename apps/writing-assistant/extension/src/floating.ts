@@ -1,19 +1,16 @@
 import { say } from "./language.ts";
+import { lookOf } from "./look.ts";
 import type { Action, FloatingOffMessage, RunMessage } from "./messages.ts";
 import { clamp, createOverlay, showOverlay } from "./overlay.ts";
 import { isTextField } from "./selection.ts";
 
 const STYLE = `
   :host { all: initial; }
-  .bar {
-    display: flex; gap: 2px; padding: 3px; background: #fff; border: 1px solid #d0d5dd; border-radius: 8px;
-    box-shadow: 0 4px 12px rgba(16, 24, 40, 0.18);
-  }
-  button {
-    font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: #1d2433;
-    padding: 4px 10px; border: 0; border-radius: 6px; background: none; cursor: pointer;
-  }
-  button:hover { background: #f2f4f7; }
+  ${lookOf(".bar")}
+  .bar { display: flex; gap: 2px; padding: 3px; background: var(--bg); border: 1px solid var(--edge); border-radius: var(--r2); box-shadow: var(--lift); }
+  button { font: 13px/1.4 var(--font); color: var(--ink); padding: 4px 10px; border: 0; border-radius: var(--r1); background: none; cursor: pointer; }
+  button:hover { background: var(--pick); }
+  button:focus-visible { outline: var(--ring) solid var(--act); outline-offset: -2px; }
 `;
 
 const { host, root } = createOverlay("fixed");
