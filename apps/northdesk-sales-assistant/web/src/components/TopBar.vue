@@ -42,7 +42,7 @@ watch(view, async () => {
 </template>
 
 <style scoped>
-.top { flex: none; display: flex; align-items: center; gap: 0 14px; padding: 0 16px; background: var(--side); border-bottom: 1px solid var(--line); }
+.top { flex: none; display: flex; align-items: center; gap: 0 14px; min-height: 53px; padding: 0 16px; background: var(--side); border-bottom: 1px solid var(--line); }
 h1 { font-size: var(--t3); }
 .tabs { flex: 1; align-self: end; margin-bottom: -1px; border: 0; padding: 0; }
 .tabs > button { min-height: 52px; }
