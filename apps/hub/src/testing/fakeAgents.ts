@@ -2,10 +2,11 @@ import invoices from "./recorded/invoices.json";
 import northdesk from "./recorded/northdesk.json";
 import parcel from "./recorded/parcel.json";
 import pc from "./recorded/pc.json";
+import { shopAnswer, shopResult } from "./northdeskShop";
 import writing from "./recorded/writing.json";
 
 type Chunk = Record<string, unknown> & { type: string };
-type Part = { type: string; state?: string; toolCallId?: string; text?: string; approval?: { id: string; approved?: boolean } };
+type Part = { type: string; state?: string; toolCallId?: string; text?: string; input?: { requestId?: string; proof?: string; lines?: { sku: string; quantity: number }[] }; approval?: { id: string; approved?: boolean } };
 
 const ORDER = "call-order";
 const NEW_PC = /nowy komputer/i;
@@ -33,12 +34,18 @@ export function startFakeAgents(port = 0) {
     const last = body.messages.at(-1)!;
     const text = last.role === "user" ? last.parts.map((p) => p.text ?? "").join(" ") : "";
     const answered = last.parts.find((p) => p.state === "approval-responded");
+    const inShop = last.role === "user" ? shopAnswer(text, body.messages.length, say) : null;
     let chunks: Chunk[];
-    if (answered) {
+    if (inShop) chunks = inShop;
+    else if (answered && answered.toolCallId !== ORDER) {
+      const yes = answered.approval?.approved;
+      if (yes) stats.orders++;
+      chunks = [yes ? { type: "tool-output-available", toolCallId: answered.toolCallId, output: shopResult(answered.type.slice(5), answered.input!) } : { type: "tool-output-denied", toolCallId: answered.toolCallId }, ...say(yes ? "Prośba wysłana." : "Dobrze, nic nie wysyłam.")];
+    } else if (answered) {
       if (answered.approval?.approved) stats.orders++;
       const said = JSON.stringify(body.messages);
       if (/wolno/i.test(said)) chunks = [];
-      else      chunks = [answered.approval?.approved ? { type: "tool-output-available", toolCallId: ORDER, output: northdesk.requestOrder.output } : { type: "tool-output-denied", toolCallId: ORDER }, ...say(answered.approval?.approved ? "Prośba wysłana." : "Dobrze, nic nie wysyłam.")];
+      else chunks = [answered.approval?.approved ? { type: "tool-output-available", toolCallId: ORDER, output: northdesk.requestOrder.output } : { type: "tool-output-denied", toolCallId: ORDER }, ...say(answered.approval?.approved ? "Prośba wysłana." : "Dobrze, nic nie wysyłam.")];
     } else if (/zamawiam|i order/i.test(text)) {
       chunks = [{ type: "start-step" }, { type: "tool-input-available", toolCallId: ORDER, toolName: "requestOrder", input: northdesk.requestOrder.input }, { type: "tool-approval-request", approvalId: "approval-1", toolCallId: ORDER }, { type: "finish-step" }];
     } else if (/wolno/i.test(text)) chunks = [];
