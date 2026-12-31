@@ -1,3 +1,4 @@
+export { closeMenu } from "./closeMenu";
 export { holdUnsaved, isLostInPage, isUnsaved, watchUnsaved } from "./unsaved";
 import { type Mode, MODE_COOKIE, modeInCookies } from "./index";
 
@@ -25,4 +26,14 @@ export function watchMode(changed: () => void): () => void {
   page.observe(document.documentElement, { attributeFilter: ["data-mode"] });
   system.addEventListener("change", changed);
   return () => { page.disconnect(); system.removeEventListener("change", changed); };
+}
+
+/** For the buttons of the mode: says the shown mode now and each time it changes outside them, also in another tab. Returns the way to stop. */
+export function followMode(shown: (mode: Mode) => void): () => void {
+  const system = matchMedia("(prefers-color-scheme: dark)");
+  const look = () => { applyMode(); shown(shownMode()); };
+  look();
+  system.addEventListener("change", look);
+  addEventListener("focus", look);
+  return () => { system.removeEventListener("change", look); removeEventListener("focus", look); };
 }

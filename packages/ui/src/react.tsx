@@ -2,11 +2,12 @@
 
 import { useSay } from "language/react";
 import { useEffect, useState } from "react";
-import { applyMode, chooseMode, shownMode } from "./browser";
+import { chooseMode, followMode } from "./browser";
 import type { Mode } from "./index";
 import { holdUnsaved } from "./unsaved";
 
-export { Icon, type IconName } from "./icons";
+export { Icon } from "./icon";
+export type { IconName } from "./icons";
 export { Menu } from "./menu";
 
 /** For a form with typed text. `kept` when the page itself keeps the text in another view. */
@@ -18,14 +19,7 @@ export function useUnsaved(typed: boolean, kept = false): void {
 export function ModeSwitch({ chosen, className }: { chosen?: Mode; className?: string }) {
   const say = useSay();
   const [mode, setMode] = useState(chosen);
-  useEffect(() => {
-    const look = () => { applyMode(); setMode(shownMode()); };
-    const system = matchMedia("(prefers-color-scheme: dark)");
-    look();
-    system.addEventListener("change", look);
-    addEventListener("focus", look);
-    return () => { system.removeEventListener("change", look); removeEventListener("focus", look); };
-  }, []);
+  useEffect(() => followMode(setMode), []);
   const choose = (next: Mode) => { chooseMode(next); setMode(next); };
   return (
     <span className={className} role="group" aria-label={say("Tryb", "Mode")}>
