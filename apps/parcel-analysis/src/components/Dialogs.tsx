@@ -20,11 +20,11 @@ export function Replace({ edited, maybe, onReplace, onClose }: { edited: boolean
   );
 }
 
-export function MapDialog({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+export function MapDialog({ site, onClose, children }: { /** The map changes the open site. Otherwise it opens another plot. */ site: boolean; onClose: () => void; children: ReactNode }) {
   const say = useSay();
   const box = useRef<HTMLDialogElement>(null);
   useEffect(() => { if (!box.current?.open) box.current?.showModal(); }, []);
-  const title = say("Inna działka", "Another plot");
+  const title = site ? say("Działki terenu", "Plots of the site") : say("Inna działka", "Another plot");
   return (
     <dialog ref={box} className="map-dialog" aria-label={title} onClose={onClose}>
       <header><h2>{title}</h2><button type="button" className="s shut" aria-label={say("Zamknij", "Close")} onClick={() => box.current?.close()}><Icon name="close" /></button></header>
