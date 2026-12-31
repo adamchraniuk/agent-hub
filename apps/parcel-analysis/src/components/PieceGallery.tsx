@@ -12,7 +12,7 @@ import { PLANT_DRAG } from "./Palette";
 /** Tiles this close to the visible part of the list are drawn before they are scrolled to. */
 const AHEAD = "150px";
 
-const Picture = memo(function Picture({ piece, studio, onDraw }: { piece: Piece; studio: LookStudio | null | false; onDraw: (needed: true) => void }) {
+export const Picture = memo(function Picture({ piece, studio, onDraw }: { piece: Piece; studio: LookStudio | null | false; onDraw: (needed: true) => void }) {
   const [near, setNear] = useState(false);
   const place = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -22,7 +22,7 @@ const Picture = memo(function Picture({ piece, studio, onDraw }: { piece: Piece;
       if (!entries.some((e) => e.isIntersecting)) return;
       setNear(true);
       onDraw(true);
-    }, { root: here.closest(".palette, .details"), rootMargin: AHEAD });
+    }, { root: here.closest(".palette, .details, .choices"), rootMargin: AHEAD });
     seen.observe(here);
     return () => seen.disconnect();
   }, [near, onDraw]);

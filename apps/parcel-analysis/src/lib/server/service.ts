@@ -402,7 +402,7 @@ async function revise(id: string, index: number, request: string, signal?: Abort
     return { variants: latest.variants.map((v, i) => (i === index ? { ...run, edited: variant.edited } : v)) };
   });
   live?.({ title: say("Zapis wariantu", "Saving the variant"), path: SAVED, ms: null, tone: "ok" });
-  return { ...saved, notice: takenBack(edits, run.layout.elements) };
+  return { ...saved, notice: takenBack(edits, run.layout.elements, variant.layout.elements) };
 }
 
 export async function exportInput(id: string, index: number) {

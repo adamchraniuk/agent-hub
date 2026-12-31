@@ -5,7 +5,9 @@ import { useRef, useState } from "react";
 import { useUnsaved } from "ui/react";
 import { EMPTY_VALUES } from "@/lib/agent/zoning";
 import { alike } from "@/lib/alike";
+import { emptyGarden } from "@/lib/garden/handmade";
 import { variantName } from "@/lib/names";
+import { zoneAllows } from "@/lib/rules/check";
 import type { Project } from "@/lib/project";
 import { api, num } from "./api";
 import { BriefTab } from "./BriefTab";
@@ -92,6 +94,14 @@ export function Workspace({ hub }: { hub: string }) {
     return made;
   };
   const askToReplace = (then: () => void, maybe = false) => (project.variants.length ? setReplacing({ then, maybe }) : then());
+  const gardenSkill = app.skills.find((s) => s.rules.use === "garden" && zoneAllows(card, s.rules.zones));
+  const byHand = gardenSkill && (() => askToReplace(() => {
+    save({ skillId: gardenSkill.id, skillReason: say("Wybór użytkownika.", "Chosen by the user."), variants: [emptyGarden()] });
+    variants.forget();
+    setActive(0);
+    setVisit((v) => v + 1);
+    go("design");
+  }));
   const check = checks[active];
   const side = {
     card: <CardTab card={card} tasks={project.tasks} busy={busy !== null} onRefresh={() => void plot.open(card.id, true)} onTask={addTask} onNext={() => go("plan")} />,
@@ -99,12 +109,13 @@ export function Workspace({ hub }: { hub: string }) {
       onRead={() => void plot.readZoning()} onChange={(zoning) => save({ zoning })} onNext={() => go("brief")}
       onManual={() => save({ zoning: { origin: "manual", quotes: [], conditions: [], allowedBuildings: [], values: EMPTY_VALUES, confirmed: false } })} />,
     brief: <BriefTab app={app} card={card} project={project} skill={skill} busy={busy} picking={picking !== null} onSave={save} onPicking={(on, byKey) => setPicking(on ? { byKey } : null)} onTask={addTask}
-      onSkill={(s) => askToReplace(() => save({ skillId: s.id, skillReason: say("Wybór użytkownika.", "Chosen by the user."), variants: [] }))} onSuggest={() => askToReplace(() => void plot.work("suggest", api.suggest), true)} onDesign={() => askToReplace(() => void generate())} />,
+      onSkill={(s) => askToReplace(() => save({ skillId: s.id, skillReason: say("Wybór użytkownika.", "Chosen by the user."), variants: [] }))} onSuggest={() => askToReplace(() => void plot.work("suggest", api.suggest), true)} onDesign={() => askToReplace(() => void generate())} onByHand={byHand} />,
     design: check ? null : (
       <div className="content">
         <h2>{say("Nie ma jeszcze projektu", "There is no design yet")}</h2>
         <p>{say("Opisz, co ma powstać, a agent ułoży dwa warianty.", "Describe what to build, and the agent will lay out two variants.")}</p>
         <button type="button" className="main" onClick={() => go("brief")}>{say("Przejdź do zamierzenia", "Go to the brief")}</button>
+        {byHand && <button type="button" disabled={busy !== null} onClick={byHand}>{say("Ułóż ogród ręcznie", "Lay out a garden by hand")}</button>}
       </div>
     ),
     decision: <DecisionTab project={project} team={app.team} variant={check && variants.variant ? { name: variantName(variants.variant.layout.name, app.skills), broken: countOf(check, "fail"), toCheck: countOf(check, "verify") } : null} onDecision={(decision) => save({ decision })} onTasks={(tasks) => save({ tasks })} />,

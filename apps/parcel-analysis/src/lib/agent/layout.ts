@@ -212,7 +212,7 @@ export async function runLayout(
       continue;
     }
     const check = checkLayout(card, zoning, skill.rules, assumptions, layout, brief);
-    const lost = words ? [] : lostEdits(edits, layout.elements);
+    const lost = words ? [] : lostEdits(edits, layout.elements, change?.layout.elements);
     const wrong = [...problems(removed.size ? checkLayout(card, zoning, asked, assumptions, layout, brief) : check), ...omitted(layout), ...found, ...gone, ...lost];
     const tooLarge = !savable(layout);
     if (tooLarge) {
