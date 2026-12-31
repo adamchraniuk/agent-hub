@@ -61,6 +61,7 @@ test("closing a tab: another one stays where it is, and the current one gives it
   }
   await shut(page, "Potrzebuję 41 ryz papieru A4").click();
   await expect(tabs(page).getByRole("link")).toHaveCount(2);
+  await expect(tab(page, "Potrzebuję 43 ryz papieru A4")).toBeFocused();
   await expect(page).toHaveURL(`/?c=${third}`);
   await shut(page, "Potrzebuję 43 ryz papieru A4").focus();
   await page.keyboard.press("Enter");
@@ -70,7 +71,7 @@ test("closing a tab: another one stays where it is, and the current one gives it
   await expect(page).toHaveURL("/");
   await expect(tabs(page)).toBeHidden();
   await main(page, "Rozmowy").click();
-  await expect(page.getByRole("list", { name: "Lista rozmów" }).getByRole("link", { name: "Potrzebuję 42 ryz papieru A4" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Lista rozmów" }).getByRole("link", { name: "Potrzebuję 42 ryz papieru A4" }).first()).toBeVisible();
 });
 
 test("a deleted conversation and a deleted artifact lose their tabs, and a new name comes to the tab", async ({ page }) => {

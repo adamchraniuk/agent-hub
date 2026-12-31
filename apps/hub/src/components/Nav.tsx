@@ -29,6 +29,9 @@ const openAt = (path: string, talk: string | null): Pick<Tab, "kind" | "id"> | n
   return id ? { kind: "artifact", id: decodeURIComponent(id) } : null;
 };
 
+/** The address changes before the page is drawn again, so a quick second click has to ask it and not the last drawing. */
+const openNow = () => openAt(location.pathname, new URLSearchParams(location.search).get("c"));
+
 /** `login` is the address of the login service, `home` the hub's own: a person comes back to the page they left. */
 export function Nav({ login, home, mode }: { login: string; home: string; mode?: Mode }) {
   const path = usePathname();
@@ -47,7 +50,7 @@ export function Nav({ login, home, mode }: { login: string; home: string; mode?:
 
   useEffect(() => guardLinks(say), [say]);
   useEffect(() => {
-    if (!current) return;
+    if (!current || !same(openNow(), current)) return;
     if (known) visit(current);
     else (current.kind === "chat" ? talks : artifacts).reload();
   }, [here, known, visit]);
@@ -64,7 +67,7 @@ export function Nav({ login, home, mode }: { login: string; home: string; mode?:
   const { shown, rest } = split(named, room);
 
   const shut = (tab: Tab) => {
-    const own = same(current, tab);
+    const own = same(openNow(), tab);
     if (own && !mayLeave(say)) return;
     const at = named.indexOf(tab);
     const next = named[at + 1] ?? named[at - 1];
@@ -72,8 +75,10 @@ export function Nav({ login, home, mode }: { login: string; home: string; mode?:
     const to = next ? addressOf(next) : "/";
     if (own && !goInPage(to)) router.push(to);
     requestAnimationFrame(() => {
+      // The closed button took the focus with it, unless the person has already put it somewhere else.
+      if (document.activeElement !== document.body) return;
       const links = place.current?.checkVisibility() ? place.current : place.current?.previousElementSibling;
-      links?.querySelector<HTMLElement>("a[aria-current], summary, a")?.focus();
+      (links?.querySelector<HTMLElement>("a[aria-current]") ?? links?.querySelector<HTMLElement>("summary, a"))?.focus();
     });
   };
   const row = (tab: Tab) => (
