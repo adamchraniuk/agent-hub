@@ -4,7 +4,7 @@ import type { Say } from "language";
 import { useSay } from "language/react";
 import { generateId } from "ai";
 import Link from "next/link";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { api, messageOf, seconds, useApi } from "./api";
 import { ArtifactWindow } from "./ArtifactWindow";
 import { BadForm } from "./BadForm";
@@ -19,15 +19,17 @@ import { PlotFrame } from "./PlotFrame";
 import { PlotLine } from "./PlotLine";
 import { Text } from "./Text";
 import { TextCard } from "./TextCard";
+import { TextWindow } from "./TextWindow";
 import { type Files, useFiles } from "./useFiles";
 import { useWindow } from "./useWindow";
 import { useWho } from "./Who";
 import { useTalk } from "./useTalk";
 import { isUnsaved } from "ui/browser";
 import type { SalesMessage, SalesPart } from "@/lib/agents/vendor/northdesk/salesChat";
-import { AGENT_IDS, orderSent, agentNames, type AgentId, type ArtifactSaved, linkTo, type HubMessage, type InvoicesView, type MapData, type PcBuildsData, type RunRecord, type TaskView } from "@/lib/contract";
+import { AGENT_IDS, orderSent, agentNames, type AgentId, type ArtifactSaved, linkTo, type HubMessage, type InvoicesView, type MapData, type PcBuildsData, type RunRecord, type TaskView, type TextData } from "@/lib/contract";
 import { limitsOf } from "@/lib/files";
 import { filesOf, textOf, threadOf } from "@/lib/stream/thread";
+import { artifactIn, beforeAnswer } from "@/lib/textChanges";
 
 const examplesIn = (say: Say) => [
   say("Potrzebuję 30 ryz papieru A4", "I need 30 reams of A4 paper"), say("Komputer do gier w 1440p do 9000 zł", "A gaming PC for 1440p, up to 9000 zł"), say("Znajdź działkę: Szczecin, Jagiellońska 1", "Find the plot: Szczecin, Jagiellońska 1"),
@@ -41,7 +43,9 @@ const waits = (message: HubMessage) => message.parts.some((p) => "state" in p &&
 const latest = (messages: HubMessage[]) => new Set(messages.slice(messages.findLastIndex((m) => m.role === "user") + 1).map((m) => m.id));
 
 /** What the window shows. `key` makes it anew for a plot, and for Invoices shows the view again. */
-type Shown = { key: string } & ({ plot: { id: string | null; map?: MapData } } | { view: InvoicesView; title: string } | { builds: PcBuildsData });
+type Shown = { key: string } & ({ plot: { id: string | null; map?: MapData } } | { view: InvoicesView; title: string } | { builds: PcBuildsData } | { text: TextData; answer: string; picked?: number });
+/** A screen of an agent stands in a frame. The hub draws the others itself. */
+const placeOf = (shown: Shown | null) => (!shown ? "none" : "builds" in shown ? "builds" : "text" in shown ? "text" : "frame");
 
 interface Props {
   id: string;
@@ -90,21 +94,26 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
     if (p.type === "data-parcel") return [{ key: p.data.parcelId, plot: { id: p.data.parcelId } }];
     if (p.type === "data-map") return [{ key, plot: { id: null, map: p.data } }];
     if (p.type === "data-pcBuilds") return p.data.cards?.length ? [{ key, builds: p.data }] : [];
+    if (p.type === "data-text") return [{ key, text: p.data, answer: m.id }];
     return isInvoicesPart(p) ? [{ key, view: p.data.view, title: invoicesCardOf(p).titleOf(p.data) }] : [];
   }));
-  /** Builds are asked about only in their own window, so in another one they do not take its place. */
-  const followable = forWindow.filter((one) => "builds" in one === (!!shown && "builds" in shown));
+  /** Builds and texts are asked about only in their own window, so in another one they do not take its place. */
+  const followable = forWindow.filter((one) => placeOf(one) === placeOf(shown));
   const cards = followable.length;
   const newest = followable.at(-1);
   const lastBuilds = forWindow.findLast((one) => "builds" in one);
+  const lastText = forWindow.findLast((one) => "text" in one);
   const lastPlot = forWindow.findLast((one) => "plot" in one);
   const plot = shown && "plot" in shown ? shown : null;
   const invoices = shown && "view" in shown ? shown : null;
   const builds = shown && "builds" in shown ? shown : null;
+  const text = shown && "text" in shown ? shown : null;
+  const textAnswer = useMemo(() => messages.find((m) => m.id === text?.answer), [messages, text?.answer]);
+  const textBefore = useMemo(() => (textAnswer ? beforeAnswer(messages, textAnswer) : null), [messages, textAnswer]);
   /** The agent changes the last plot of the conversation, and the window may show an earlier one. */
   const plotIsCurrent = plot?.key === lastPlot?.key;
   /** Another plot or another agent has a frame of its own, and the one that is there goes away. */
-  const takesFrame = (next: Shown) => !!shown && !("builds" in shown) && ("builds" in next || "plot" in shown !== "plot" in next || ("plot" in next && next.key !== shown.key));
+  const takesFrame = (next: Shown) => !!shown && placeOf(shown) === "frame" && (placeOf(next) !== "frame" || "plot" in shown !== "plot" in next || ("plot" in next && next.key !== shown.key));
   const show = (next: Shown) => {
     if (takesFrame(next) && !mayLeave(say)) return;
     followed.current = null;
@@ -150,6 +159,8 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
   useEffect(() => { if (!running) setStopping(new Set()); }, [running]);
 
   const pcWork = work("pc-builder");
+  const textWork = work("writing");
+  const textIsCurrent = !!text && !text.picked && text.key === lastText?.key;
   const choose = (name: string) => setVariants((v) => ({ ...v, pc: { card: pcCard!, name } }));
   const invoicesWork = work("invoices");
   const files = useFiles(place !== "full" || !!invoices);
@@ -239,7 +250,7 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
       const { Card, titleOf } = invoicesCardOf(p);
       return <Card key={i} data={p.data} chat={{ onShow: (view) => showInvoices(key, view, titleOf(p.data)) }} />;
     }
-    if (p.type === "data-text") return <TextCard key={i} data={p.data} />;
+    if (p.type === "data-text") return <TextCard key={i} data={p.data} onOpen={() => show({ key: `${message.id}${i}`, text: p.data, answer: message.id })} />;
     if (p.type === "data-artifact") return p.data.id ? <p key={i} className="quiet">{say("Artefakt:", "Artifact:")} <Link href={`/artifacts/${p.data.id}?v=${p.data.version}`}>{p.data.name}</Link>{!linkTo[p.data.kind] && ` · v${p.data.version}`}</p> : null;
     if (p.type === "data-parcel") return <PlotLine key={i} data={p.data} onOpen={p.data.parcelId === lastPlot?.key ? () => show(lastPlot) : undefined} />;
     if (p.type === "data-map") return (
@@ -329,6 +340,13 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
           field={say("Co zmienić", "What to change")} example={say("Napisz, co zmienić, np. mniejsza obudowa albo tańsza karta", "Write what to change, e.g. a smaller case or a cheaper card")} note={pcWork.note} onAsk={(text) => ask(text, "pc-builder", undefined, true)}
           instead={lastBuilds && builds.key !== lastBuilds.key && <p>{say("W rozmowie są już nowsze zestawy.", "The conversation has newer builds now.")} <button type="button" onClick={() => show(lastBuilds)}>{say("Pokaż je", "Show them")}</button></p>}>
           <div className="pane"><PcCompare data={builds.builds} chosen={pcVariant} onChoose={pcMessage && builds.key.startsWith(pcMessage.id) ? choose : undefined} /></div>
+        </ArtifactWindow>
+      )}
+      {text && (
+        <ArtifactWindow key="window" {...inWindow} name={say("Okno tekstu", "Text window")} title={text.picked ? say(`Tekst, wersja ${text.picked}`, `Text, version ${text.picked}`) : text.text.title}
+          field={say("Co zrobić z tekstem", "What to do with the text")} example={say("Np. a teraz po angielsku", "E.g. now in English")} note={textWork.note} onAsk={(asked) => ask(asked, "writing", undefined, true)}
+          instead={!textIsCurrent && lastText && <p>{say("Agent pracuje na ostatnim tekście z rozmowy.", "The agent works on the last text of the conversation.")} <button type="button" onClick={() => show(lastText)}>{say("Pokaż go", "Show it")}</button></p>}>
+          <div className="pane"><TextWindow key={text.key} data={text.text} artifact={textAnswer && artifactIn(textAnswer)} before={textBefore} picked={text.picked} onPick={(picked) => setShown({ ...text, picked })} onAsk={textIsCurrent && !textWork.busy && !sending ? (asked) => void ask(asked, "writing", undefined, true) : undefined} /></div>
         </ArtifactWindow>
       )}
       {invoices && (

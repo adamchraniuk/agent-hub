@@ -1,21 +1,32 @@
 "use client";
 
-import { say } from "language";
+import { useSay } from "language/react";
 import { useState } from "react";
 import type { TextData } from "@/lib/contract";
 
-export function TextCard({ data }: { data: TextData }) {
-  const [copied, setCopied] = useState("");
-  const copy = () => navigator.clipboard.writeText(data.result).then(() => setCopied(say("Skopiowane", "Copied")), () => setCopied(say("Nie udało się skopiować", "Could not copy")));
+export function CopyText({ text }: { text: string }) {
+  const say = useSay();
+  const [copied, setCopied] = useState<{ text: string; done: boolean } | null>(null);
+  const copy = () => navigator.clipboard.writeText(text).then(() => setCopied({ text, done: true }), () => setCopied({ text, done: false }));
+  return <button type="button" className="main" onClick={() => void copy()}><span aria-live="polite">{copied?.text !== text ? say("Kopiuj", "Copy") : copied.done ? say("Skopiowane", "Copied") : say("Nie udało się skopiować", "Could not copy")}</span></button>;
+}
+
+export function Lacking({ warnings }: Pick<TextData, "warnings">) {
+  const say = useSay();
+  return warnings.length > 0 && <p className="issue bad">{say("W wyniku brakuje:", "The result lacks:")} {warnings.join(", ")}.</p>;
+}
+
+export function TextCard({ data, onOpen }: { data: TextData; onOpen: () => void }) {
+  const say = useSay();
+  const blocked = data.changes.filter((c) => c.blocked).length;
+  const made = data.changes.length - blocked;
   return (
-    <section className={`card ${data.warnings.length ? "warn" : ""}`} aria-label={data.title}>
-      <header><span className="card-title">{data.title}</span><button type="button" onClick={() => void copy()}>{copied || say("Kopiuj", "Copy")}</button></header>
+    <section className="card text-card" aria-label={data.title}>
+      <header><span className="card-title">{data.title}</span>{data.changes.length > 0 && <span className="quiet">{say("Zmiany:", "Changes:")} {made}</span>}</header>
       <p className="written">{data.result}</p>
-      {data.warnings.length > 0 && <p className="refusal">{say("W wyniku brakuje:", "The result lacks:")} {data.warnings.join(", ")}.</p>}
-      {data.changes.length > 0 && <details open={data.changes.length <= 5}><summary>{say("Zmiany:", "Changes:")} {data.changes.length}</summary><ul className="lines">{data.changes.map((c, i) => (
-        <li key={i}><span>{c.before && <del>{c.before}</del>} {c.after && <ins>{c.after}</ins>}{c.reason && <small>{c.reason}</small>}{c.blocked && <small className="refusal">{c.blocked}</small>}</span></li>
-      ))}</ul></details>}
-      {data.notes && <p className="quiet">{data.notes}</p>}
+      <Lacking warnings={data.warnings} />
+      {blocked > 0 && <p className="issue">{say("Zmiany pominięte, bo coś by zniknęło:", "Changes left out, because something would be lost:")} {blocked}</p>}
+      <div className="actions"><CopyText text={data.result} /><button type="button" onClick={onOpen}>{data.changes.length ? say("Zobacz różnice", "See the differences") : say("Otwórz tekst", "Open the text")}</button></div>
     </section>
   );
 }
