@@ -6,6 +6,7 @@ import { z } from "zod";
 import { BUTTONS, buttonWish, type Command, fromButton, showWords, wantsReplaced, withoutAgain } from "../agent/command";
 import { hubSkills, withHubSkills } from "agent-models/skills";
 import type { Note, Step } from "../flow/trace";
+import type { FilePlace } from "../agent/document";
 import type { Point } from "../geo/polygon";
 import { designText, poisonText } from "../garden/designText";
 import { coordinates } from "../locate";
@@ -13,9 +14,10 @@ import { editsSince, takenBack } from "../edits";
 import { variantName } from "../names";
 import { PARCEL_IN_TEXT } from "../parcelId";
 import type { Project, ProjectPatch } from "../project";
+import { FILES } from "../server/messageFiles";
 import { asTask } from "../server/gate";
 import { shownError } from "../server/respond";
-import { command, generateLayouts, LayoutRefused, loadCard, locate, loadProject, patchProject, readZoning, reviseLayout, suggest } from "../server/service";
+import { command, generateLayouts, LayoutRefused, loadCard, locate, locateFiles, loadProject, patchProject, readZoning, reviseLayout, suggest } from "../server/service";
 import { withCatalogue } from "../server/store";
 import { loadSkills } from "../skills";
 import { replyLanguage } from "../textLanguage";
@@ -26,7 +28,9 @@ const MAX_REQUEST = 1000;
 const MAX_WISHES = 1500;
 
 export const chatRequest = z.strictObject({
-  text: z.string().trim().min(1).max(4000),
+  /** Empty when the message has only files. */
+  text: z.string().trim().max(4000),
+  files: z.array(z.object({ id: z.string().max(200), name: z.string().max(255) })).max(FILES.atOnce, { error: () => say(`Najwyżej ${FILES.atOnce} pliki naraz.`, `At most ${FILES.atOnce} files at once.`) }).default([]),
   /** The data of the last card that this agent sent in the conversation. */
   last: z.object({ parcelId: z.string().max(60) }).nullable(),
   /** The layout that is open in the editor. */
@@ -34,7 +38,7 @@ export const chatRequest = z.strictObject({
   /** The key of the Artifact that the last card is. */
   artifact: z.string().max(200).optional(),
   skills: hubSkills,
-});
+}).refine(({ text, files }) => text || files.length, { error: () => say("Wiadomość jest pusta.", "The message is empty.") });
 export interface ParcelCardData {
   parcelId: string;
   area: number;
@@ -72,8 +76,21 @@ function reasons(variants: { name: string; layout: Layout }[]): string {
   }).join("\n\n");
 }
 
+/** What was read from the files, so that a person can see a wrong digit. */
+function readFrom(files: FilePlace[]): string {
+  const named = files.flatMap(({ plots, town, municipality, street, building }) => {
+    const where = town ?? municipality;
+    if (!plots.length) return street || building ? [[where, [street, building].filter(Boolean).join(" ")].filter(Boolean).join(", ")] : [];
+    return plots.map(({ number, precinctNumber, precinctName }) => {
+      const precinct = [precinctNumber, precinctName].filter(Boolean).join(" ");
+      return [say(`działka ${number}`, `plot ${number}`), precinct && say(`obręb ${precinct}`, `precinct ${precinct}`), where].filter(Boolean).join(", ");
+    });
+  });
+  return named.length ? `${say("Odczytałem z pliku", "I read from the file")}: ${named.join("; ")}.` : "";
+}
+
 /** One answer in a chat about a plot. It uses the same functions as the editor, so both see the same project. */
-export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<typeof chatRequest>, signal: AbortSignal): ReadableStream<Chunk> {
+export function chatTurn({ text, files, last, selected = 0, skills: fromHub }: z.infer<typeof chatRequest>, signal: AbortSignal): ReadableStream<Chunk> {
   let doing = say("Pracuję.", "Working.");
   let noteChange = async () => {};
   return createUIMessageStream<ChatMessage>({
@@ -104,12 +121,31 @@ export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<
       const [planTab, briefTab, pointButton] = [say("Plan", "Plan"), say("Zamierzenie", "Brief"), say("Wskaż na rysunku", "Point on the drawing")];
       let intro = () => "";
       let named = false;
-      const button = id ? fromButton(text, id) : null;
-      if (id && !button) {
-        status(say("Sprawdzam, czego dotyczy wiadomość.", "Checking what the message is about."));
-        read = await command(id, text, selected, signal, live);
+      if (files.length) {
+        status(say("Czytam plik i szukam działki.", "Reading the file and looking for the plot."));
+        const { read: inFiles, found, missing } = await locateFiles(files, { signal, live });
+        const said = () => readFrom(inFiles);
+        const absent = () => (missing.length ? ` ${say(`W rejestrze nie znalazłem: ${missing.join(", ")}.`, `I did not find in the register: ${missing.join(", ")}.`)}` : "");
+        if (found.places.length !== 1 || (missing.length && text)) {
+          if (found.places.length) {
+            choose(found.places.map((p) => ({ label: inSpoken(p.label), send: text ? `${p.id}: ${text}` : inSpoken(showWords(p.id)) })));
+            return reply(() => `${said()}${absent()} ${say("O którą działkę chodzi?", "Which plot do you mean?")}`);
+          }
+          writer.write({ type: "data-map", data: found.area ? { ...found.area, label: inSpoken(found.area.label) } : { label: "", at: null, zoom: 6 } });
+          return reply(() => `${said() || say("Nie znalazłem w pliku numeru działki ani jej adresu.", "I found no plot number and no address of the plot in the file.")} ${found.problem[spoken()]} ${say("Wskaż działkę na mapie albo napisz jej numer z obrębem i miejscowością.", "Point to the plot on the map, or write its number with the precinct and the town.")}`.replace(/ {2,}/g, " "));
+        }
+        const [place] = found.places;
+        id = place!.id;
+        intro = () => `${said()}${absent()} ${say(`W rejestrze to ${place!.id}, ${place!.where.pl}. Sprawdź, czy to ta działka.`, `In the register it is ${place!.id}, ${place!.where.en}. Check that it is the right one.`)} `;
+        named = true;
+        if (!text) read = { action: "show", skill: null, variant: null, answer: "" };
       }
-      if (!id || (read?.action === "find" && !PARCEL_IN_TEXT.test(text))) {
+      const button = id && !files.length ? fromButton(text, id) : null;
+      if (id && !button && !read) {
+        status(say("Sprawdzam, czego dotyczy wiadomość.", "Checking what the message is about."));
+        read = await command(id, text, selected, signal, live, named);
+      }
+      if (!id || (read?.action === "find" && !named && !PARCEL_IN_TEXT.test(text))) {
         status(say("Szukam działki.", "Looking for the plot."));
         const found = await locate(text, { signal, live });
         if (found.places.length !== 1) {
@@ -170,7 +206,7 @@ export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<
       };
       const askToConfirm = () => {
         choose([{ label: say("Zatwierdzone, ułóż warianty", "Confirmed, lay out variants"), send: inSpoken(BUTTONS.layout) }]);
-        return reply(() => say(`Parametry planu zmieniły się w trakcie mojej pracy, więc zostawiam Twoje. Zatwierdź je w zakładce „${planTab}” i wyślij wiadomość ponownie.`, `The parameters of the plan changed while I was working, so yours stay. Confirm them in the “${planTab}” tab and send the message again.`));
+        return reply(() => intro() + say(`Parametry planu zmieniły się w trakcie mojej pracy, więc zostawiam Twoje. Zatwierdź je w zakładce „${planTab}” i wyślij wiadomość ponownie.`, `The parameters of the plan changed while I was working, so yours stay. Confirm them in the “${planTab}” tab and send the message again.`));
       };
       if (read.action === "zoning") {
         const kept = !(await readPlan());
@@ -188,7 +224,7 @@ export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<
         const wouldLose = () => !replaced && project.variants.some((v) => v.edited);
         const askFirst = () => {
           choose([{ label: say("Ułóż od nowa i zastąp obecne", "Lay out from scratch and replace the present ones"), send: button ? inSpoken(BUTTONS.again) : `${inSpoken(BUTTONS.again)}: ${wish}` }]);
-          return reply(() => say("W wariantach są Twoje ręczne zmiany, a nowe układanie je skasuje. Mam układać od nowa? Możesz też opisać zmianę w obecnym wariancie.", "The variants hold changes that you made by hand, and a new layout will delete them. Shall I lay out from scratch? You can also describe a change in the present variant."));
+          return reply(() => intro() + say("W wariantach są Twoje ręczne zmiany, a nowe układanie je skasuje. Mam układać od nowa? Możesz też opisać zmianę w obecnym wariancie.", "The variants hold changes that you made by hand, and a new layout will delete them. Shall I lay out from scratch? You can also describe a change in the present variant."));
         };
         if (wouldLose()) return askFirst();
         const wanted = read.skill;
@@ -261,7 +297,7 @@ export function chatTurn({ text, last, selected = 0, skills: fromHub }: z.infer<
       show();
       const { layout } = project.variants[index]!;
       const design = await withCatalogue(async () => designText(layout));
-      reply(() => `${isDeepStrictEqual(layout.elements, old.elements) ? say(`Rysunek wariantu „${shownName(layout.name)}” zostaje bez zmian.`, `The drawing of the variant “${shownName(layout.name)}” stays as it was.`) : say(`Zmieniłem wariant „${shownName(layout.name)}”.`, `I have changed the variant “${shownName(layout.name)}”.`)} ${[takenBack(editsSince(base, old.elements), layout.elements), design].filter(Boolean).join(" ")}`);
+      reply(() => `${intro()}${isDeepStrictEqual(layout.elements, old.elements) ? say(`Rysunek wariantu „${shownName(layout.name)}” zostaje bez zmian.`, `The drawing of the variant “${shownName(layout.name)}” stays as it was.`) : say(`Zmieniłem wariant „${shownName(layout.name)}”.`, `I have changed the variant “${shownName(layout.name)}”.`)} ${[takenBack(editsSince(base, old.elements), layout.elements), design].filter(Boolean).join(" ")}`);
     }, (waits) => writer.write({ type: "data-status", data: { text: waits ? say("Czekam na wolny model.", "Waiting for a free model.") : doing }, transient: true })).finally(() => noteChange().catch((error: unknown) => console.error("The change of the plot was not noted:", error)))),
   });
 }

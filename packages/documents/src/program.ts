@@ -3,7 +3,7 @@ import { GlobalFonts } from "@napi-rs/canvas";
 import sharp from "sharp";
 import { extractTextItems, getDocumentProxy, inspectPages, renderPageAsImage } from "unpdf";
 import { textOf } from "./columns.ts";
-import type { Answer, Page } from "./pages.ts";
+import type { Answer, Opening, Page } from "./index.ts";
 
 /** The longest side of a page as a picture. Models make a larger one smaller anyway. */
 const SIDE = 2000;
@@ -14,6 +14,8 @@ const MAX_CANVAS_PIXELS = 2 ** 28;
 const WARNINGS = 1;
 /** A page with less text than that is a scan, perhaps with a stamp of the scanner. */
 const TEXT = 40;
+/** A little more than the longer side of A4, in points. */
+const SHEET = 860;
 
 const jpeg = async (picture: Uint8Array) =>
   Buffer.from(await sharp(picture, { limitInputPixels: MAX_PIXELS }).rotate().resize(SIDE, SIDE, { fit: "inside", withoutEnlargement: true }).flatten({ background: "white" }).jpeg({ quality: 85 }).toBuffer()).toString("base64");
@@ -35,17 +37,17 @@ function lendFonts() {
   }
 }
 
-async function work(content: Uint8Array, type: string, maxPages: number, only: number | null): Promise<Answer> {
+async function work(content: Uint8Array, type: string, { maxPages, only, sheets }: Opening): Promise<Answer> {
   if (type !== "application/pdf") return { pages: [{ image: await jpeg(content) }] };
   const pdf = await getDocumentProxy(content, { verbosity: WARNINGS, maxImageSize: MAX_PIXELS });
   if (pdf.numPages > maxPages) return { refused: "long" };
-  const picture = async (number: number): Promise<Page> => {
+  const picture = async (number: number): Promise<{ image: string }> => {
     const { width, height } = (await pdf.getPage(number)).getViewport({ scale: 1 });
     lendFonts();
     const image = await renderPageAsImage(pdf, number, { canvasImport: () => import("@napi-rs/canvas"), maxCanvasPixels: MAX_CANVAS_PIXELS, ...(width > height ? { width: SIDE } : { height: SIDE }) });
     return { image: await jpeg(image as Uint8Array) };
   };
-  if (only !== null) return { pages: only <= pdf.numPages ? [await picture(only)] : [] };
+  if (only !== undefined) return { pages: only <= pdf.numPages ? [await picture(only)] : [] };
   const { pages } = await inspectPages(pdf);
   const { items } = await extractTextItems(pdf);
   const scan = async (number: number) => {
@@ -55,12 +57,19 @@ async function work(content: Uint8Array, type: string, maxPages: number, only: n
     return page;
   };
   const read: Page[] = [];
-  for (const [at, { textLength, invisibleTextLength }] of pages.entries()) read.push(textLength - invisibleTextLength >= TEXT ? { text: textOf(items[at]!) } : await scan(at + 1));
+  for (const [at, { textLength, invisibleTextLength }] of pages.entries()) {
+    if (textLength - invisibleTextLength < TEXT) {
+      read.push(await scan(at + 1));
+      continue;
+    }
+    const { width, height } = (await pdf.getPage(at + 1)).getViewport({ scale: 1 });
+    read.push({ text: textOf(items[at]!), ...(sheets && Math.max(width, height) > SHEET && (await picture(at + 1).catch(() => null))) });
+  }
   return { pages: read };
 }
 
-const [type, maxPages, only] = process.argv.slice(2) as [string, string, string?];
-const answer = await work(await Bun.stdin.bytes(), type, Number(maxPages), only ? Number(only) : null).catch((error: Error): Answer => {
+const [type, how] = process.argv.slice(2) as [string, string];
+const answer = await work(await Bun.stdin.bytes(), type, JSON.parse(how) as Opening).catch((error: Error): Answer => {
   const isLarge = error instanceof TooLarge || /maxCanvasPixels|exceeds pixel limit/.test(error.message);
   return { refused: error.name === "PasswordException" ? "locked" : isLarge ? "large" : "broken", why: `${error.name}: ${error.message}` };
 });

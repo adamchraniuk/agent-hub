@@ -8,7 +8,7 @@ One chat, five AI agents. You write what you need, and the hub finds the right a
 
 | | What it does |
 |---|---|
-| [Plots of land](apps/parcel-analysis) | Finds any plot in Poland, reads its zoning and lays out a house or a garden on it. A garden gets real plants and 800 pieces to choose from, such as sheds, swings and furniture, and you can walk through it in 3D. Code checks each layout against the law. |
+| [Plots of land](apps/parcel-analysis) | Finds any plot in Poland, also from a PDF or a photo of an extract from the land register, reads its zoning and lays out a house or a garden on it. A garden gets real plants and 800 pieces to choose from, such as sheds, swings and furniture, and you can walk through it in 3D. Code checks each layout against the law. |
 | [Office supplies](apps/northdesk-sales-assistant) | Answers a wholesaler's customers about products, stock and prices, and takes orders. An order goes out only after a click. |
 | [PC builder](apps/pc-builder) | Chooses parts for a computer within your budget. Code checks that they fit together. |
 | [Translation and correction](apps/writing-assistant) | Translates between Polish and English and corrects texts, also in a Chrome extension. |
@@ -38,7 +38,7 @@ flowchart LR
 ```
 
 - **The model decides, code checks.** Prices, stock, building rules and sums are calculated in code, not by the model. A number about invoices that code did not count never reaches you.
-- **Files go in with the message.** Drop invoices into the chat as PDFs, pictures or XML. The invoice agent reads them and says what became of each. The hub keeps only their names.
+- **Files go in with the message.** Drop invoices into the chat as PDFs, pictures or XML, and the invoice agent says what became of each. Drop a document of a plot, and the plot agent finds the plot. When nothing tells whom a file is for, the page asks. The hub keeps only the names.
 - **Work goes on without you.** Close the page and come back: the answer is there. Two matters in one message go to two agents at once.
 - **Results stay.** Computer builds, texts, month reports and messages to companies are kept as artifacts with every version, and you can go on from any of them. A plot opens with its current project.
 - **One database.** Accounts, conversations, artifacts, tasks, plots, orders and invoices are in one Postgres, each app in a schema of its own.
@@ -81,7 +81,7 @@ apps/northdesk-sales-assistant  office supplies                          :3006, 
 apps/pc-builder                 PC builder                               :3030
 apps/writing-assistant          translation, Chrome extension            :3010
 apps/invoice-assistant          invoices of an accounting office         :3060, API :3070
-packages/                       database, login check, graphs, languages, models, model costs, evaluations, look: shared by the apps
+packages/                       database, login check, graphs, languages, models, model costs, evaluations, opening of documents, look: shared by the apps
 ```
 
 `bun run test`, `bun run typecheck` and `bun run test:e2e` check everything, and so does GitHub Actions in every pull request and after every push to `staging` and `main`. It also builds the Docker image and starts it.

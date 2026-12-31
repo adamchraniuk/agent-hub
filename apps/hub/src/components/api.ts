@@ -2,12 +2,12 @@
 
 import { localeOf, say, spoken } from "language";
 import { useCallback, useEffect, useState } from "react";
-import type { FileRef } from "@/lib/contract";
+import type { AgentId, FileRef } from "@/lib/contract";
 
 export const api = <T,>(url: string, init?: { method: string; body?: unknown }): Promise<T> =>
   reach(url, init && { method: init.method, headers: { "Content-Type": "application/json" }, body: init.body === undefined ? undefined : JSON.stringify(init.body) });
 
-export const passFile = (file: File): Promise<FileRef> => reach(`/api/files?name=${encodeURIComponent(file.name)}`, { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file });
+export const passFile = (file: File, agent: AgentId): Promise<FileRef> => reach(`/api/files?${new URLSearchParams({ name: file.name, agent })}`, { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file });
 
 async function reach<T>(url: string, init?: RequestInit): Promise<T> {
   let response: Response;

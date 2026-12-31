@@ -10,6 +10,7 @@ import { readDrawing } from "../agent/drawing";
 import { skilled } from "agent-models/skills";
 import { LayoutRefused, runLayout, suggestSkill } from "../agent/layout";
 import { DEFAULT_MODEL, type ModelCall, ModelUnavailable, type Purpose, resolveCall } from "../agent/model";
+import type { FilePlace } from "../agent/document";
 import { readPlace } from "../agent/place";
 import { extractZoning, gardenZoning, zoningFromGeneralPlan } from "../agent/zoning";
 import { mainPlan, withUser } from "../card";
@@ -20,7 +21,8 @@ import { editsSince, takenBack } from "../edits";
 import type { Note } from "../flow/trace";
 import { bounds } from "../geo/polygon";
 import { named, variantName } from "../names";
-import { findExact, findQuery, type Located, locateExact, locateQuery, locateTyped } from "../locate";
+import { findExact, findFromFile, findQuery, type Located, locateExact, locateQuery, locateTyped } from "../locate";
+import { placeOfFile } from "./messageFiles";
 import { emptyProject, type Project, type ProjectPatch, savable } from "../project";
 import { loadSkills } from "../skills";
 import { inBialystok, PARCEL_ID } from "../parcelId";
@@ -147,10 +149,10 @@ export async function loadDrawing(id: string): Promise<{ image: string; box: Dra
   return { image: `data:image/png;base64,${Buffer.from(image).toString("base64")}`, box: { minX: box.minX - ox, maxX: box.maxX - ox, minY: box.minY - oy, maxY: box.maxY - oy } };
 }
 
-/** Lines on a drawing need a better eye than the smallest model has. */
-const drawingModel = (): ModelCall => {
+/** Lines on a drawing, and digits on a scan, need a better eye than the smallest model has. */
+const drawingModel = (purpose: "drawing" | "file" = "drawing"): ModelCall => {
   const spec = process.env.DRAWING_MODEL?.trim() || (modelName() === "claude-code:haiku" ? "claude-code:sonnet" : modelName());
-  return inTurn(spec === "fake:demo" ? fakeCall : resolveCall(spec, process.env, "drawing"));
+  return inTurn(spec === "fake:demo" ? fakeCall : resolveCall(spec, process.env, purpose));
 };
 
 /** Finds the zone and the building lines on the official drawing, where the municipality gives them in no other form. */
@@ -411,3 +413,14 @@ export async function exportInput(id: string, index: number) {
 }
 
 export { LayoutRefused, ModelUnavailable, ParcelNotFound };
+
+/** Finds the plots that added files are about. The model only copies the place out, the registers search. */
+export async function locateFiles(files: { id: string }[], { signal, live }: { signal?: AbortSignal; live?: Note } = {}): Promise<{ read: FilePlace[]; found: Located<Both>; missing: string[] }> {
+  const started = performance.now();
+  const read = await Promise.all(files.map(({ id }) => placeOfFile(id, drawingModel("file"), signal)));
+  const all = await Promise.all(read.map(findFromFile));
+  const places = all.flatMap((one) => one.places);
+  const found = { places: places.filter(({ id }, at) => places.findIndex((other) => other.id === id) === at), area: all.find(({ area }) => area)?.area ?? null, problem: all.find(({ problem }) => problem.pl)?.problem ?? { pl: "", en: "" } };
+  live?.({ title: say("Szukanie działki z pliku", "Finding the plot from a file"), detail: found.places.map(({ id }) => id).join(", ") || inSpoken(found.problem) || say("Plik nie podaje działki.", "The file names no plot."), path: ["chat", "readFile", "model", "readFile", "chat", "locate", "sources", "locate", "chat"], ms: Math.round(performance.now() - started) });
+  return { read, found, missing: all.flatMap((one) => one.missing) };
+}

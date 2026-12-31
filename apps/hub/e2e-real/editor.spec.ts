@@ -87,3 +87,23 @@ test.describe(() => {
     await page.screenshot({ path: "test-results/real-artifact.png" });
   });
 });
+
+/** Without a plot in it, so that nothing asks the public registers. */
+const LETTER = `%PDF-1.4
+1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj
+2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj
+3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj
+4 0 obj<</Length 91>>stream
+BT /F1 12 Tf 50 700 Td (Dear neighbours, the garden party starts on Saturday at noon.) Tj ET\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n
+endstream endobj
+5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj
+trailer<</Root 1 0 R>>`;
+
+test("the real plot agent opens a file from the chat, and offers the map when the file names no plot", async ({ page }) => {
+  await page.goto("/");
+  await page.getByTestId("files").setInputFiles([{ name: "skan.pdf", mimeType: "application/pdf", buffer: Buffer.from(LETTER) }]);
+  await page.getByRole("button", { name: "Wyślij" }).click();
+  await page.getByRole("group", { name: "Dla kogo są te pliki?" }).getByRole("button", { name: "Działki" }).click();
+  await expect(page.getByRole("article", { name: "Działki" })).toContainText("Nie znalazłem w pliku numeru działki ani jej adresu.");
+  await expect(page.getByRole("button", { name: "Otwórz mapę" })).toBeVisible();
+});
