@@ -11,7 +11,7 @@ const DEFLATE = [8, 32946];
 const YCBCR = 6;
 /** Unpacked bytes. Some towns have strips 22,000 pixels wide, so the size counts and not the side. */
 const MAX_TILE = 16_000_000;
-const MAX_READ = 400_000_000;
+export const MAX_READ = 400_000_000;
 const MAX_TILES = 10_000;
 /** Unpacked bytes that are asked for together. All of them have to fit in the cache of the source at once. */
 const MAX_GROUP = 16_000_000;
