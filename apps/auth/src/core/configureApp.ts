@@ -6,7 +6,7 @@ import { inLanguage } from "language/server";
 import { type Accounts, ACCOUNTS } from "../accounts/accounts.ts";
 import { type Settings, SETTINGS } from "./settings.ts";
 
-const POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
+const POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
 
 /** What the server and the tests set up the same way. */
 export function configureApp(app: NestExpressApplication): void {
