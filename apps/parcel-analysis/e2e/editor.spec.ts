@@ -65,8 +65,24 @@ test.describe(() => {
     const bench = page.getByTestId("element-bench-1");
     await expect(bench).toBeVisible();
 
+    await bench.focus();
     await page.keyboard.press("ControlOrMeta+d");
-    await expect(page.getByTestId("element-bench-2")).toBeVisible();
+    const second = page.getByTestId("element-bench-2");
+    await expect(second).toBeFocused();
+    await page.keyboard.press("Delete");
+    await expect(second).toHaveCount(0);
+    await expect(bench).toBeVisible();
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(second).toBeVisible();
+    await bench.focus();
+    await page.keyboard.press("Shift+F10");
+    await menu(page).getByRole("button", { name: "Obróć o 90°" }).press("Enter");
+    await expect(menu(page)).toHaveCount(0);
+    await expect(bench).toBeFocused();
+    await page.mouse.click(...await middle(bench), { button: "right" });
+    await menu(page).locator("h3").click();
+    await page.keyboard.press("Escape");
+    await expect(menu(page)).toHaveCount(0);
     await page.mouse.click(...await middle(bench), { button: "right" });
     await menu(page).getByRole("button", { name: /^Kopiuj/ }).click();
     await page.mouse.click(...await place(page, 0.42, 0.7), { button: "right" });

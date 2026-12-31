@@ -27,12 +27,12 @@ export function refusedAt(card: ParcelCard, elements: LayoutElement[], at: Point
   return null;
 }
 
-export function placePiece(card: ParcelCard, elements: LayoutElement[], piece: Piece, at: Point): Placed {
+export function placePiece(card: ParcelCard, elements: LayoutElement[], piece: Piece, at: Point, base: LayoutElement[] = []): Placed {
   const problem = refusedAt(card, elements, at);
   if (problem) return { problem };
   const under = elements.findLast((e) => (e.kind === "terrace" || e.kind === "gazebo") && !e.outline && pointInPolygon(at, [shapeOf(e)]));
   let n = 1;
-  while (elements.some((e) => e.id === `${piece.set}-${n}`)) n++;
+  while ([...elements, ...base].some((e) => e.id === `${piece.set}-${n}`)) n++;
   const id = `${piece.set}-${n}`;
   const round = (v: number) => Math.round(v * 100) / 100;
   return { id, elements: [...elements, without({ id, label: nameOf(piece), x: round(at[0]), y: round(at[1]), rotation: under?.rotation ?? 0, ...bodyOf(piece) } as LayoutElement)] };

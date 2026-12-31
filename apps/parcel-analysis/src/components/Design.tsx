@@ -79,7 +79,7 @@ export function Design({ plot, variants, checks, skill, garden, step, host, side
   const drawing = useRef<DrawingHandle>(null);
   const width = useWidth(box, true);
   const [selected, setSelected] = useState<string | null>(null);
-  const [panel, setPanel] = useState<{ kind: PanelKind; byButton: boolean; fromParts?: boolean; choosing?: boolean } | null>(null);
+  const [panel, setPanel] = useState<{ kind: PanelKind; byButton: boolean; fromParts?: boolean; choosing?: number } | null>(null);
   const [mark, setMark] = useState<string | null>(null);
   const [palette, setPalette] = useState<"plants" | "pieces" | null>(null);
   const [moment, setMoment] = useState<Moment | null>(null);
@@ -95,6 +95,13 @@ export function Design({ plot, variants, checks, skill, garden, step, host, side
   const [menu, setMenu] = useState<{ screen: Point; at: Point | null; element: string | null; above: boolean } | null>(null);
   /** What was copied stays when another variant is opened, so it can be pasted there. */
   const [copied, setCopied] = useState<LayoutElement | null>(null);
+  /** What gets the focus after the next drawing. The menu that had it is gone by then. */
+  const [toFocus, setToFocus] = useState<{ id: string | undefined } | null>(null);
+  useEffect(() => {
+    if (!toFocus) return;
+    drawing.current?.focus(toFocus.id);
+    setToFocus(null);
+  }, [toFocus]);
   const inHand = species ?? piece;
   const letGo = () => { setSpecies(null); setPiece(null); setSurface(null); };
   const planLayer = usePlanLayer(card, layers.plan);
@@ -159,7 +166,7 @@ export function Design({ plot, variants, checks, skill, garden, step, host, side
     setPanel((p) => (p?.kind !== "element" ? p : p.fromParts ? { kind: "parts", byButton: true } : null));
     drawing.current?.focus();
   };
-  const put = (id: string, at: Point) => {
+  const put = (id: string, at: Point): string | void => {
     if (locked || !variant) return;
     const chosen = knownPieces().find((p) => p.id === id);
     if (!chosen) return plant(id, at);
@@ -168,8 +175,9 @@ export function Design({ plot, variants, checks, skill, garden, step, host, side
     letGo();
     show(next.id);
     setNotice(say(`Dodano: ${chosen.name.pl}.`, `Added: ${chosen.name.en}.`));
+    return next.id;
   };
-  const plant = (id: string, at: Point) => {
+  const plant = (id: string, at: Point): string | void => {
     const species = speciesById(id);
     if (!species || locked || !variant) return;
     const next = variants.plant(species, at);
@@ -177,6 +185,7 @@ export function Design({ plot, variants, checks, skill, garden, step, host, side
     letGo();
     show(next.id);
     setNotice(say(`Posadzono: ${species.name.pl}, ${next.count} szt.`, `Planted: ${species.name.en}, ${next.count} pcs.`));
+    return next.id;
   };
   const draw = (from: Point, to: Point) => {
     if (locked || !variant || !surface) return;
@@ -194,6 +203,7 @@ export function Design({ plot, variants, checks, skill, garden, step, host, side
     else {
       setMark(null);
       setSelected(next.id);
+      setToFocus({ id: next.id });
       setNotice(say(`Dodano kopię: ${e.label}.`, `Added a copy: ${e.label}.`));
     }
     return true;
@@ -212,7 +222,8 @@ export function Design({ plot, variants, checks, skill, garden, step, host, side
     setMenu({ screen, at, element: id, above: false });
   };
   const inMenu = menu && elements.find((e) => e.id === menu.element) || null;
-  const chosen = (go: () => void) => () => { setMenu(null); go(); };
+  const chosen = (go: () => void) => () => { setMenu(null); setToFocus({ id: menu?.element ?? undefined }); go(); };
+  useEffect(() => { if (menu?.element && !inMenu) setMenu(null); }, [menu, inMenu]);
   const step2 = (go: () => void) => { setMark(null); setNotice(""); go(); };
   const work = (i: number) => {
     variants.setActive(i);
@@ -225,7 +236,8 @@ export function Design({ plot, variants, checks, skill, garden, step, host, side
 
   useShortcuts({
     onEscape: () => {
-      if (inHand || surface) letGo();
+      if (menu) { setMenu(null); setToFocus({ id: menu.element ?? undefined }); }
+      else if (inHand || surface) letGo();
       else if (picking) onPicked(null);
       else if (mark) setMark(null);
       else if (comparison) onComparing(false);
@@ -291,7 +303,7 @@ export function Design({ plot, variants, checks, skill, garden, step, host, side
             </div>
             {shown && check && variant && (
               <Panel key={shown.kind} title={titles[shown.kind]} takesFocus={shown.byButton} back={shown.fromParts ? { label: say("Wszystkie elementy", "All elements"), onClick: () => { setSelected(null); setPanel({ kind: "parts", byButton: true }); } } : undefined} onClose={shut}>
-                {shown.kind === "element" && element && <ElementPanel key={shown.choosing ? element.id : "any"} choosing={shown.choosing} element={element} busy={busy} onMove={variants.move} onReplace={variants.replace} onRemove={remove} onCount={(id, i, by) => setNotice(variants.count(id, i, by) ? "" : say("Rabata jest pełna, więcej roślin się nie zmieści.", "The bed is full, no more plants fit in it."))} />}
+                {shown.kind === "element" && element && <ElementPanel key={shown.choosing ?? 0} choosing={shown.choosing !== undefined} element={element} busy={busy} onMove={variants.move} onReplace={variants.replace} onRemove={remove} onCount={(id, i, by) => setNotice(variants.count(id, i, by) ? "" : say("Rabata jest pełna, więcej roślin się nie zmieści.", "The bed is full, no more plants fit in it."))} />}
                 {shown.kind === "rules" && <RulesPanel garden={garden} zoning={project.zoning} check={check} misplaced={misplaced} onShow={(id) => { show(id); drawing.current?.focus(id); }} onTask={task} />}
                 {shown.kind === "parts" && <PartsPanel garden={garden} variant={variant} selected={selected} onSelect={(id) => show(id, true)} />}
                 {shown.kind === "edits" && <EditsPanel edits={edits} busy={busy} ready={app.model.ready} withWords={words.trim() !== ""} onRestore={variants.restore} onFit={() => void revise()} />}
@@ -345,14 +357,14 @@ export function Design({ plot, variants, checks, skill, garden, step, host, side
               return;
             }
             const id = "piece" in choice ? choice.piece.id : choice.species.id;
-            if (at) return put(id, at);
+            if (at) return setToFocus({ id: put(id, at) || undefined });
             only("palette");
             if ("piece" in choice) setPiece(choice.piece);
             else setSpecies(choice.species);
             if (byKey) queueMicrotask(() => drawing.current?.aim(element ? insideOf(element) : undefined));
           }}
           onDuplicate={chosen(() => copyOf(inMenu))} onCopy={chosen(() => copy(inMenu!))} onPaste={chosen(() => copyOf(copied, menu.at ?? undefined))} onTurn={chosen(() => variants.turn(inMenu!.id))}
-          onDetails={chosen(() => show(inMenu!.id))} onModel={chosen(() => { show(inMenu!.id); setPanel({ kind: "element", byButton: true, choosing: true }); })} onRestack={(to) => { setMenu(null); variants.restack(inMenu!.id, to); }} onRemove={chosen(() => remove(inMenu!.id))}
+          onDetails={chosen(() => show(inMenu!.id))} onModel={chosen(() => { show(inMenu!.id); setPanel((p) => ({ kind: "element", byButton: true, choosing: (p?.choosing ?? 0) + 1 })); })} onRestack={(to) => { setMenu(null); variants.restack(inMenu!.id, to); }} onRemove={chosen(() => remove(inMenu!.id))}
           onClose={(byKey) => { setMenu(null); if (byKey) drawing.current?.focus(menu.element ?? undefined); }} />
       )}
       {walk && variant && <Walk card={card} elements={variant.layout.elements} variant={active} moment={moment ?? START} pictures={app.pictures} photo={walk.photo} onMoment={setMoment} onFlush={plot.saved} onClose={() => setWalk(null)} />}

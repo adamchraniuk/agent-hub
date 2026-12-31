@@ -19,8 +19,8 @@ describe("changes by hand", () => {
   test("an answer that takes them back is refused, a small shift is not", () => {
     const edits = editsSince(base, mine);
     expect(lostEdits(edits, mine)).toEqual([]);
-    expect(takenBack(edits, mine)).toBe("");
-    expect(takenBack(edits, base)).toContain(edits.map((e) => e.label).join(", "));
+    expect(takenBack(edits, mine, mine)).toBe("");
+    expect(takenBack(edits, base, mine)).toContain(edits.map((e) => e.label).join(", "));
     expect(lostEdits(edits, move(mine, "terrace", { x: 27.4 }))).toEqual([]);
     expect(lostEdits(edits, base)).toHaveLength(2);
     expect(lostEdits(edits, [...mine, { ...base.find((e) => e.id === "path")!, id: "path-2" }])).toHaveLength(1);

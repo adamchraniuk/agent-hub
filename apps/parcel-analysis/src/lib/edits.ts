@@ -81,15 +81,16 @@ const middle = (e: LayoutElement): Point => {
 };
 
 /** What the user set by hand and the answer changed, with names for the user. A request in words may ask for it, so it is told and not refused. */
-export function takenBack(edits: Edit[], answer: LayoutElement[]): string {
-  const names = [...new Set(edits.filter((e) => lostEdits([e], answer).length).map((e) => e.label))].join(", ");
+export function takenBack(edits: Edit[], answer: LayoutElement[], sent: LayoutElement[]): string {
+  const names = [...new Set(edits.filter((e) => lostEdits([e], answer, sent).length).map((e) => e.label))].join(", ");
   return names && say(`Tych ręcznych zmian agent nie zachował: ${names}. Jeśli mają zostać, napisz to w kolejnej prośbie.`, `The agent did not keep these changes made by hand: ${names}. If they should stay, say so in the next request.`);
 }
 
-/** Changes that the answer took back. Beds and hedges are left out, because code trims them to what stands next to them. */
-export function lostEdits(edits: Edit[], answer: LayoutElement[]): string[] {
+/** Changes that the answer took back. `sent` is the layout that the agent got: a thing of the same name in it is not the removed one. Beds and hedges are left out, because code trims them to what stands next to them. */
+export function lostEdits(edits: Edit[], answer: LayoutElement[], sent: LayoutElement[] = []): string[] {
+  const known = new Set(sent.map((e) => e.id));
   return edits.flatMap(({ id, label, before, after }) => {
-    const found = answer.find((e) => e.id === id) ?? (after ? undefined : answer.find((e) => e.kind === before!.kind && e.label === before!.label));
+    const found = answer.find((e) => e.id === id) ?? (after ? undefined : answer.find((e) => !known.has(e.id) && e.kind === before!.kind && e.label === before!.label));
     if (!after) return found ? [`- ${found.id}: the user removed ${label}, so leave it out`] : [];
     if (!found) return [`- ${id}: the user placed ${label} by hand, so it must stay, with the same id`];
     const gone = (after.plants ?? []).filter((p) => !before?.plants?.some((q) => q.name === p.name && q.count === p.count) && !found.plants?.some((q) => q.name === p.name));

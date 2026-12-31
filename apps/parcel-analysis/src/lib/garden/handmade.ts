@@ -3,6 +3,7 @@ import { dist, overlapArea, type Point, pointInPolygon, pointToSegment, type Rin
 import { OWN_GARDEN } from "../names";
 import type { Variant } from "../project";
 import { shapeOf } from "../rules/check";
+import { LARGEST } from "../rules/size";
 import type { LayoutElement, ParcelCard } from "../types";
 import { sameLayer } from "./order";
 import { type Placed, refusedAt } from "./pieces/placing";
@@ -57,25 +58,28 @@ export function cornerOf(e: Box, [u, v]: Corner): Point {
 /** Things that are bought or grow have a size of their own, which the panel changes. */
 export const hasCorners = (e: LayoutElement) => !e.piece && !["tree", "furniture", "shed", "gazebo", "carport"].includes(e.kind);
 
-export function drawSurface(card: ParcelCard, elements: LayoutElement[], kind: Surface, from: Point, to: Point): Placed {
+export function drawSurface(card: ParcelCard, elements: LayoutElement[], kind: Surface, from: Point, to: Point, base: LayoutElement[] = []): Placed {
   const box = between(from, to, directionAt(card, from));
   if (!largeEnough(box)) return { problem: say("Za mały kształt. Przeciągnij od rogu do rogu.", "The shape is too small. Drag from corner to corner.") };
   const problem = refusedAt(card, elements, [box.x, box.y]);
   if (problem) return { problem };
-  const id = newId(elements, kind);
+  const id = newId([...elements, ...base], kind);
   return { id, elements: [...elements, { id, kind, label: say(SURFACE_NAMES[kind].pl, SURFACE_NAMES[kind].en), ...box }] };
 }
 
 /** A copy at the given place, or beside the first one where there is room. */
-export function copyTo(card: ParcelCard, elements: LayoutElement[], { existing: _, ...e }: LayoutElement, at?: Point): Placed {
-  const moved = (x: number, y: number): LayoutElement => ({ ...e, id: newId(elements, e.id.replace(/-\d+$/, "").slice(0, 50) || e.kind), x: cm(x), y: cm(y) });
+export function copyTo(card: ParcelCard, elements: LayoutElement[], source: LayoutElement, at?: Point, base: LayoutElement[] = []): Placed {
+  const { existing, ...rest } = source;
+  // A tree that grows there may have no species, and only an existing one is allowed to have none.
+  const e: LayoutElement = existing && rest.kind === "tree" && !rest.plants?.length ? source : rest;
+  const moved = (x: number, y: number): LayoutElement => ({ ...e, id: newId([...elements, ...base], e.id.replace(/-\d+$/, "").slice(0, 50) || e.kind), x: cm(x), y: cm(y) });
   const t = (e.rotation * Math.PI) / 180;
   const beside = ([[1, 0], [-1, 0], [0, -1], [0, 1]] as const).map(([u, v]) => {
     const [a, b] = [u * (e.width + BESIDE), v * (e.depth + BESIDE)];
     return moved(e.x + a * Math.cos(t) - b * Math.sin(t), e.y + a * Math.sin(t) + b * Math.cos(t));
   });
   const free = (c: LayoutElement) => shapeOf(c).every((p) => pointInPolygon(p, card.polygon)) && !card.buildings.some((b) => b.onParcel && overlapArea([[shapeOf(c)]], [b.polygon]) > 0.01) && !elements.some((o) => sameLayer(o, c) && meeting(shapeOf(o), shapeOf(c)) > 0.01);
-  const copy = at ? moved(...at) : beside.find(free) ?? moved(e.x + 0.5, e.y - 0.5);
+  const copy = at ? moved(...at) : beside.find(free) ?? Array.from({ length: LARGEST.elements }, (_, i) => moved(e.x + 0.5 * (i + 1), e.y - 0.5 * (i + 1))).find((c) => !elements.some((o) => o.x === c.x && o.y === c.y))!;
   const problem = refusedAt(card, elements, [copy.x, copy.y]);
   return problem ? { problem } : { id: copy.id, elements: [...elements, copy] };
 }
@@ -94,4 +98,4 @@ export function restacked(elements: LayoutElement[], id: string, to: "front" | "
 }
 
 /** Everything in it is a change by hand, so the agent keeps it when it is asked for help later. */
-export const emptyGarden = (): Variant => ({ corrections: 0, edited: true, base: [], layout: { name: OWN_GARDEN.pl, priority: "Ogród układany ręcznie przez użytkownika.", rationale: "", elements: [] } });
+export const emptyGarden = (): Variant => ({ corrections: 0, edited: false, base: [], layout: { name: OWN_GARDEN.pl, priority: "Ogród układany ręcznie przez użytkownika.", rationale: "", elements: [] } });

@@ -297,7 +297,7 @@ export function chatTurn({ text, files, last, selected = 0, skills: fromHub }: z
       show();
       const { layout } = project.variants[index]!;
       const design = await withCatalogue(async () => designText(layout));
-      reply(() => `${intro()}${isDeepStrictEqual(layout.elements, old.elements) ? say(`Rysunek wariantu „${shownName(layout.name)}” zostaje bez zmian.`, `The drawing of the variant “${shownName(layout.name)}” stays as it was.`) : say(`Zmieniłem wariant „${shownName(layout.name)}”.`, `I have changed the variant “${shownName(layout.name)}”.`)} ${[takenBack(editsSince(base, old.elements), layout.elements), design].filter(Boolean).join(" ")}`);
+      reply(() => `${intro()}${isDeepStrictEqual(layout.elements, old.elements) ? say(`Rysunek wariantu „${shownName(layout.name)}” zostaje bez zmian.`, `The drawing of the variant “${shownName(layout.name)}” stays as it was.`) : say(`Zmieniłem wariant „${shownName(layout.name)}”.`, `I have changed the variant “${shownName(layout.name)}”.`)} ${[takenBack(editsSince(base, old.elements), layout.elements, old.elements), design].filter(Boolean).join(" ")}`);
     }, (waits) => writer.write({ type: "data-status", data: { text: waits ? say("Czekam na wolny model.", "Waiting for a free model.") : doing }, transient: true })).finally(() => noteChange().catch((error: unknown) => console.error("The change of the plot was not noted:", error)))),
   });
 }

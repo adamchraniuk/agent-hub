@@ -17,6 +17,8 @@ const STEP_M = 0.5;
 const FINE_STEP_M = 0.1;
 const TURN_DEG = 5;
 const ARROWS: Record<string, Point> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
+/** On a Mac a click with Ctrl is the right button. */
+const mainButton = (e: PointerEvent) => e.button === 0 && !(e.ctrlKey && navigator.platform.startsWith("Mac"));
 const cm = (v: number) => Math.round(v * 100) / 100;
 
 export interface DrawingHandle {
@@ -151,12 +153,13 @@ export function Drawing({ ref, editable, covered, picking, armed, surface, onZoo
   }, []);
 
   const start = (e: PointerEvent, element: LayoutElement, mode: "move" | "turn" | "size", [u, v]: Corner = [1, 1]) => {
-    if (!editable || e.button !== 0 || waiting || fingers.current.size > 0) return;
+    if (!editable || !mainButton(e) || waiting || fingers.current.size > 0) return;
     e.stopPropagation();
     fingers.current.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
     const p = toParcel(e);
     gestures.current++;
-    drag.current = { id: element.id, mode, dx: element.x - p[0], dy: element.y - p[1], from: [e.clientX, e.clientY], moved: false, fixed: cornerOf(element, [u === 1 ? -1 : 1, v === 1 ? -1 : 1]) };
+    const [x, y] = mode === "size" ? cornerOf(element, [u, v]) : [element.x, element.y];
+    drag.current = { id: element.id, mode, dx: x - p[0], dy: y - p[1], from: [e.clientX, e.clientY], moved: false, fixed: cornerOf(element, [u === 1 ? -1 : 1, v === 1 ? -1 : 1]) };
     svg.current?.setPointerCapture(e.pointerId);
   };
   const move = (e: PointerEvent) => {
@@ -186,12 +189,12 @@ export function Drawing({ ref, editable, covered, picking, armed, surface, onZoo
     const gesture = `drag-${gestures.current}`;
     if (d.mode === "move") onMove(d.id, { x: cm(p[0] + d.dx), y: cm(p[1] + d.dy) }, gesture);
     else if (d.mode === "size") {
-      const box = between(d.fixed, p, element.rotation);
+      const box = between(d.fixed, [p[0] + d.dx, p[1] + d.dy], element.rotation);
       if (largeEnough(box)) onMove(d.id, box, gesture);
     } else onMove(d.id, { rotation: Math.round(((Math.atan2(p[1] - element.y, p[0] - element.x) * 180) / Math.PI - 90) * 2) / 2 }, gesture);
   };
   const press = (e: PointerEvent) => {
-    if (e.button !== 0) return;
+    if (!mainButton(e)) return;
     if (picking) return onPick(nearestEdge(toParcel(e)));
     fingers.current.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
     svg.current?.setPointerCapture(e.pointerId);
@@ -204,6 +207,7 @@ export function Drawing({ ref, editable, covered, picking, armed, surface, onZoo
     pan.current = fingers.current.size === 1 ? { from: [e.clientX, e.clientY], moved: false, element: (e.target as Element).closest<SVGGElement>("[data-element]")?.dataset.element ?? null } : null;
   };
   const stop = (e: PointerEvent) => {
+    if (!fingers.current.has(e.pointerId)) return;
     const held = drag.current;
     if (span) {
       setSpan(null);
@@ -223,11 +227,14 @@ export function Drawing({ ref, editable, covered, picking, armed, surface, onZoo
   const menu = (e: MouseEvent) => {
     if (!editable) return;
     e.preventDefault();
+    // A finger that rests before it drags is a long press, not a wish to stop.
+    if (waiting && (e.nativeEvent as globalThis.PointerEvent).pointerType === "touch") return;
     fingers.current.clear();
     drag.current = null;
     pan.current = null;
     setSpan(null);
-    const target = e.target as Element;
+    // While the drawing holds the pointer, the event names the drawing and not what lies under it.
+    const target = (e.target === svg.current && document.elementFromPoint(e.clientX, e.clientY)) || (e.target as Element);
     onMenu(toParcel(e), [e.clientX, e.clientY], target.closest(".turn, .corners") ? selected : target.closest<SVGGElement>("[data-element]")?.dataset.element ?? null);
   };
 

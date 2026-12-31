@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { demoCard } from "@/testing/demo";
 import { emptyGarden, between, cornerOf, copyTo, coveredBy, directionAt, drawSurface, hasCorners, restacked } from "./handmade";
-import { editsSince } from "../edits";
+import { editsSince, lostEdits, undoEdit } from "../edits";
 import { dist, pointInPolygon, type Point, rectangle } from "../geo/polygon";
 import { layoutSchema, projectPatch } from "../project";
 import { LARGEST } from "../rules/size";
@@ -100,4 +100,32 @@ test("an empty garden can be saved and checked, and everything put into it is a 
   const { elements } = drawn(garden.layout.elements);
   expect(layoutSchema.safeParse({ ...garden.layout, elements }).success).toBe(true);
   expect(editsSince(garden.base, elements)).toMatchObject([{ id: "terrace-1", before: null }]);
+});
+
+test("a thing drawn in the place of a removed one of the same name is a new thing, which the agent may not remove", () => {
+  const { elements: base } = drawn([]);
+  const next = drawSurface(card, [], "terrace", lawn, [lawn[0] + 3, lawn[1] + 3], base);
+  if ("problem" in next) throw new Error(next.problem);
+  expect(next.id).toBe("terrace-2");
+  const edits = editsSince(base, next.elements);
+  expect(edits.map((e) => [e.id, e.before === null, e.after === null])).toEqual([["terrace-1", false, true], ["terrace-2", true, false]]);
+  expect(lostEdits(edits, next.elements, next.elements)).toEqual([]);
+  expect(lostEdits(edits, [...next.elements, { ...base[0]!, id: "terrace-9" }], next.elements)).toHaveLength(1);
+  expect(undoEdit(base, next.elements, "terrace-1").map((e) => e.id).toSorted()).toEqual(["terrace-1", "terrace-2"]);
+});
+
+test("copies made one after another never stand on the same point", () => {
+  let { elements } = drawn([], "path", lawn, 1);
+  const first = elements[0]!;
+  for (let i = 0; i < 9; i++) {
+    const next = copyTo(card, elements, first);
+    if ("problem" in next) throw new Error(next.problem);
+    elements = next.elements;
+  }
+  expect(new Set(elements.map((e) => `${e.x},${e.y}`)).size).toBe(10);
+});
+
+test("a copy of a tree that grows there without a known species stays one that grows there", () => {
+  const tree: LayoutElement = { id: "tree-1", kind: "tree", label: "Drzewo", x: lawn[0], y: lawn[1], width: 3, depth: 3, rotation: 0, round: true, existing: true };
+  expect(copyTo(card, [tree], tree)).toMatchObject({ elements: [tree, { id: "tree-2", existing: true }] });
 });

@@ -18,6 +18,7 @@ const total = (plants: Plant[]) => plants.reduce((sum, p) => sum + p.count, 0);
 
 export type Planted = { elements: LayoutElement[]; id: string; count: number } | { problem: string };
 
+/** Ids of what the agent made count as taken too, because a removed element can come back. */
 export const newId = (elements: LayoutElement[], start: string) => {
   for (let i = 1; ; i++) if (!elements.some((e) => e.id === `${start}-${i}`)) return `${start}-${i}`;
 };
@@ -29,7 +30,7 @@ function withPlant(e: LayoutElement, plant: Plant): LayoutElement {
 }
 
 /** Puts a group of one species at a place: into the bed there, or into a new one on the lawn. */
-export function plantAt(card: ParcelCard, elements: LayoutElement[], species: Species, at: Point): Planted {
+export function plantAt(card: ParcelCard, elements: LayoutElement[], species: Species, at: Point, base: LayoutElement[] = []): Planted {
   const name = say(species.name.pl, species.name.en);
   const { id: kind, spread, height } = species;
   if (!pointInPolygon(at, card.polygon)) return { problem: say("To miejsce leży poza działką.", "This place is outside the plot.") };
@@ -40,7 +41,7 @@ export function plantAt(card: ParcelCard, elements: LayoutElement[], species: Sp
   if (species.form === "tree") {
     if (under && under.kind !== "bed") return { problem: say(`Tu jest: ${under.label}. Posadź drzewo na trawniku lub rabacie.`, `${under.label} is here. Plant the tree on the lawn or in a bed.`) };
     if (crowded) return crowded;
-    const id = newId(elements, "tree");
+    const id = newId([...elements, ...base], "tree");
     return { id, count: 1, elements: [...elements, { id, kind: "tree", label: name, x: round(at[0]), y: round(at[1]), width: spread, depth: spread, rotation: 0, round: true, height, plants: [{ species: kind, name, count: 1, spread, height }] }] };
   }
   if (under && under.kind !== "bed" && under.kind !== "hedge") return { problem: say(`Tu jest: ${under.label}. Upuść roślinę na trawnik lub rabatę.`, `${under.label} is here. Drop the plant on the lawn or a bed.`) };
@@ -56,7 +57,7 @@ export function plantAt(card: ParcelCard, elements: LayoutElement[], species: Sp
   }
   if (crowded) return crowded;
   const count = GROUP[species.form];
-  const id = newId(elements, "bed");
+  const id = newId([...elements, ...base], "bed");
   const plant = { species: kind, name, count, spread, height };
   for (let size = Math.sqrt((4 * taken(plant)) / 0.62 / Math.PI); ; size *= 1.08) {
     const width = round(size);

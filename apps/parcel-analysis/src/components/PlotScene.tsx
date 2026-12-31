@@ -25,6 +25,8 @@ export interface Layers {
 }
 
 const UNIT_PX = 12;
+/** Below this size on the screen the corners would cover the element, which could not be dragged any more. */
+const CORNERS_FROM_PX = 40;
 /** Shorter sides, in text units, get their length only after zooming in. The table of sides has them all. */
 const SHORT_SIDE = 2.6;
 const path = (rings: Polygon) => rings.map((r) => `M${r.map(([x, y]) => `${x.toFixed(3)},${(-y).toFixed(3)}`).join("L")}Z`).join("");
@@ -172,7 +174,7 @@ export function PlotScene({ card, elements, garden, layers, planLayer, zones: al
           <circle cx={handle[0]} cy={-handle[1]} r={unit * 0.85} data-testid="turn-handle"><title>{say("Obróć", "Turn")}</title></circle>
         </g>
       )}
-      {onGrab && editable && current && hasCorners(current) && (
+      {onGrab && editable && current && hasCorners(current) && Math.min(current.width, current.depth) / perPixel >= CORNERS_FROM_PX && (
         <g className="corners">{CORNERS.map((corner, i) => {
           const [x, y] = cornerOf(current, corner);
           return <rect key={i} x={x - unit * 0.45} y={-y - unit * 0.45} width={unit * 0.9} height={unit * 0.9} data-testid={`corner-${i}`} onPointerDown={(e) => onGrab(e, current, "size", corner)}><title>{say("Zmień rozmiar", "Change the size")}</title></rect>;

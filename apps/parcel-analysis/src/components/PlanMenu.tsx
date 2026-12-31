@@ -71,10 +71,13 @@ export function PlanMenu({ screen, above, element, garden, covered, canPaste, ca
   useEffect(() => {
     const outside = (e: Event) => { if (!(e.target as Element).closest?.("[data-plan-menu], [data-add]")) close.current(false); };
     const away = () => close.current(false);
+    const wide = innerWidth;
+    // The keyboard of a phone changes only the height.
+    const resized = () => { if (innerWidth !== wide) away(); };
     document.addEventListener("pointerdown", outside, true);
-    window.addEventListener("resize", away);
+    window.addEventListener("resize", resized);
     window.addEventListener("blur", away);
-    return () => { document.removeEventListener("pointerdown", outside, true); window.removeEventListener("resize", away); window.removeEventListener("blur", away); };
+    return () => { document.removeEventListener("pointerdown", outside, true); window.removeEventListener("resize", resized); window.removeEventListener("blur", away); };
   }, []);
 
   const key = (e: KeyboardEvent) => {
@@ -124,7 +127,7 @@ export function PlanMenu({ screen, above, element, garden, covered, canPaste, ca
   };
   const title = typeof view === "object" ? ("set" in view ? SET_NAMES[view.set] : FORMS[view.form])[language] : "";
   return (
-    <div ref={box} popover="manual" role="dialog" className="plan-menu" data-plan-menu data-testid="plan-menu" aria-label={view === "element" ? element!.label : say("Dodaj element", "Add an element")} onKeyDown={key} onContextMenu={(e) => e.preventDefault()}>
+    <div ref={box} popover="manual" tabIndex={-1} role="dialog" className="plan-menu" data-plan-menu data-testid="plan-menu" aria-label={view === "element" ? element!.label : say("Dodaj element", "Add an element")} onKeyDown={key} onContextMenu={(e) => e.preventDefault()}>
       {view === "element" ? (
         <div className="choices">
           <h3>{element!.label}</h3>
