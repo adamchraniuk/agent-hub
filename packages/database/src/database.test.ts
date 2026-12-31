@@ -1,7 +1,9 @@
 import { afterEach, expect, test } from "bun:test";
+import { once } from "node:events";
+import { createServer } from "node:net";
 import { type Database, DatabaseUnavailable, isDatabaseFailure, json, openDatabase } from "./index";
 import { answers } from "./server";
-import { testDatabase } from "./testing";
+import { freePort, startTestPostgres, testDatabase } from "./testing";
 
 const opened: Database[] = [];
 afterEach(async () => { await Promise.all(opened.splice(0).map((db) => db.close())); });
@@ -104,4 +106,19 @@ test("a password with signs of an address works when it comes apart from it", as
   url.username = "odd"; url.password = "";
   process.env.PGPASSWORD = password;
   try { expect(await answers(url.href)).toBe(true); } finally { delete process.env.PGPASSWORD; }
+});
+
+test("a test database finds another port when the first one is taken", async () => {
+  const taken = createServer().listen(0, "127.0.0.1");
+  await once(taken, "listening");
+  const { port } = taken.address() as { port: number };
+  const asked: number[] = [];
+  const server = await startTestPostgres(async () => { asked.push(asked.length ? await freePort() : port); return asked.at(-1)!; });
+  try {
+    expect(asked).toHaveLength(2);
+    expect(new URL(server.url).port).toBe(String(asked[1]));
+  } finally {
+    await server.stop();
+    taken.close();
+  }
 });

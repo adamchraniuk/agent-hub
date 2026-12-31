@@ -13,17 +13,30 @@ export const freePort = () => new Promise<number>((done, fail) => {
   });
 });
 
-const shared = globalThis as typeof globalThis & { testPostgres?: ReturnType<typeof start> };
+const shared = globalThis as typeof globalThis & { testPostgres?: ReturnType<typeof startTestPostgres> };
 
-async function start() {
+const PORTS_TRIED = 5;
+
+/** Tests of several apps run at once, so another one may take the port before Postgres does. */
+export async function startTestPostgres(pick = freePort) {
   const folder = mkdtempSync(join(tmpdir(), "agent-hub-postgres-"));
-  const server = await startServer({ folder: join(folder, "data"), port: await freePort(), password: randomBytes(8).toString("hex"), fast: true });
+  const password = randomBytes(8).toString("hex");
+  const attempt = async (left: number): Promise<Awaited<ReturnType<typeof startServer>>> => {
+    try {
+      return await startServer({ folder: join(folder, "data"), port: await pick(), password, fast: true });
+    } catch (error) {
+      if (left > 1 && /could not create any TCP\/IP sockets|could not bind/.test(String(error))) return attempt(left - 1);
+      rmSync(folder, { recursive: true, force: true });
+      throw error;
+    }
+  };
+  const server = await attempt(PORTS_TRIED);
   return { ...server, async stop() { await server.stop(); rmSync(folder, { recursive: true, force: true }); } };
 }
 
 /** An empty database of its own for a test. All tests of one process share one Postgres. */
 export async function testDatabase(): Promise<string> {
-  const { url } = await (shared.testPostgres ??= start());
+  const { url } = await (shared.testPostgres ??= startTestPostgres());
   const name = `test_${randomBytes(8).toString("hex")}`;
   const client = new pg.Client({ connectionString: url });
   await client.connect();
