@@ -7,6 +7,7 @@ import {
 } from "ai";
 import { say } from "language";
 import { computed, nextTick, reactive, ref, watch } from "vue";
+import { canRetry, isLost, withResults } from "../cutOff.ts";
 import { parseRefusal } from "../refusal.ts";
 import { collectKnowledge, type SalesMessage, type SalesPart } from "../salesChat.ts";
 import { useUnsaved } from "../unsaved.ts";
@@ -19,11 +20,12 @@ const emit = defineEmits<{ finished: [] }>();
 
 type OrderToolPart = Extract<SalesPart, { type: "tool-requestOrder" | "tool-amendOrderRequest" }>;
 
+const ASKS_ORDERS = say("Pokaż moje ostatnie zamówienia", "Show my recent orders");
 const EXAMPLES = [
   say("Potrzebuję 30 ryz papieru A4", "I need 30 reams of A4 paper"),
   say("Czy macie segregatory A4 75 mm?", "Do you have A4 75 mm lever arch files?"),
   say("Co zwykle kupuje się razem z tonerem?", "What do people usually buy with toner?"),
-  say("Pokaż moje ostatnie zamówienia", "Show my recent orders"),
+  ASKS_ORDERS,
 ];
 
 const TOOL_ERRORS: Record<OrderToolPart["type"], string> = {
@@ -114,6 +116,7 @@ const pendingApproval = computed(() =>
     .at(-1)
     ?.parts.find((part): part is OrderToolPart => isOrderTool(part) && awaitsCustomer(part)),
 );
+const lost = computed(() => !busy.value && (messages.value.at(-1)?.parts.some(isLost) ?? false));
 const awaitingApproval = computed(() => pendingApproval.value !== undefined);
 
 const working = computed(() => {
@@ -144,13 +147,14 @@ function failure(part: OrderToolPart & { errorText: string }): { sentence: strin
 }
 
 /** The AI SDK gives the whole body of a refused request as the message. */
-function reasonOf({ message }: Error): string {
+function refusalOf({ message }: Error): string | undefined {
   try {
-    return (JSON.parse(message) as { error?: string }).error ?? message;
+    return (JSON.parse(message) as { error?: string }).error;
   } catch {
-    return message;
+    return undefined;
   }
 }
+const refusal = computed(() => error.value && refusalOf(error.value));
 
 function scrollToEnd() {
   if (!props.active) return;
@@ -174,6 +178,7 @@ async function send(text: string) {
   const message = text.trim();
   if (!message || !props.available || busy.value || awaitingApproval.value) return;
   pinnedToBottom = true;
+  messages.value = withResults(messages.value);
   await sendMessage({ text: message });
 }
 
@@ -259,9 +264,11 @@ useUnsaved(() => draft.value.trim() !== "" || awaitingApproval.value);
                 <OrderConfirmation v-if="awaitsCustomer(part)" :part="part" :knowledge="knowledge" :sending="decided.has(part.approval.id)" @decide="approve(part.approval.id, $event)" />
                 <p v-else-if="declined(part)" class="quiet">{{ declinedWords(part) }}</p>
                 <p v-else-if="forwarding(part) && busy" class="waits" role="status">{{ say("Przekazuję Twoją decyzję…", "Passing on your decision…") }}</p>
-                <p v-else-if="forwarding(part)" class="issue">
-                  {{ say("Praca została przerwana po Twoim potwierdzeniu. Nie wiadomo, czy zamówienie doszło do Northdesk. Zapytaj o nie asystenta, zanim zamówisz jeszcze raz.", "The work was cut off after your confirmation. It is not known whether the order reached Northdesk. Ask the assistant about it before you order again.") }}
-                </p>
+                <div v-else-if="isLost(part)" class="issue">
+                  <p>{{ say("Praca została przerwana po Twoim potwierdzeniu. Nie wiadomo, czy zamówienie doszło do Northdesk. Zapytaj o nie asystenta, zanim zamówisz jeszcze raz.", "The work was cut off after your confirmation. It is not known whether the order reached Northdesk. Ask the assistant about it before you order again.") }}</p>
+                  <small v-if="lost && message === messages.at(-1) && refusal">{{ refusal }}</small>
+                  <div v-if="lost && message === messages.at(-1)"><button type="button" :disabled="!available" @click="send(ASKS_ORDERS)">{{ say("Zapytaj o ostatnie zamówienia", "Ask about recent orders") }}</button></div>
+                </div>
                 <ToolOutput v-else-if="part.state === 'output-available'" :tool="part.type.slice(5)" :output="part.output" :catalogue="knowledge.catalogue" />
                 <div v-else-if="part.state === 'output-error'" class="issue" :class="{ bad: failure(part).detail }" role="alert">
                   <p>{{ failure(part).sentence }}</p>
@@ -272,10 +279,13 @@ useUnsaved(() => draft.value.trim() !== "" || awaitingApproval.value);
           </li>
         </template>
         <li v-if="working"><p class="waits" role="status">{{ say("Sprawdzamy…", "Checking…") }}</p></li>
-        <li v-if="error">
-          <div class="issue bad" role="alert">
+        <li v-if="error && !lost">
+          <div v-if="!canRetry(messages.at(-1))" class="issue" role="alert">
+            <p>{{ say("Odpowiedź urwała się po Twojej decyzji. Napisz wiadomość, żeby rozmawiać dalej.", "The answer was cut off after your decision. Write a message to go on.") }}</p>
+          </div>
+          <div v-else class="issue bad" role="alert">
             <p><b>{{ say("Nie udało się uzyskać odpowiedzi asystenta.", "The assistant did not answer.") }}</b></p>
-            <small>{{ reasonOf(error) }}</small>
+            <small>{{ refusal ?? error.message }}</small>
             <div><button type="button" :disabled="busy" @click="regenerate()">{{ say("Ponów", "Try again") }}</button></div>
           </div>
         </li>

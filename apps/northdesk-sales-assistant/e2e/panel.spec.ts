@@ -87,6 +87,7 @@ test("a cancelled order sends nothing", async ({ page }) => {
   const before = await waiting.textContent();
   await asking(page).getByRole("button", { name: "Anuluj" }).click();
   await expect(page.getByText("Zamówienie anulowane. Nic nie zostało wysłane.")).toBeVisible();
+  await expect(page.getByText("Dobrze, nic nie wysyłam.")).toBeVisible();
   await page.reload();
   await expect(waiting).toHaveText(before!);
 });
@@ -106,13 +107,85 @@ test("the confirmation says what a change does and that a new customer gets an a
   for (const text of ["Pracownia Lipa, Kraków", "Ewa Lipa", "tel. 600 100 200", "paragon", "powstanie konto klienta", "Bez NIP-u"]) await expect(asking(page)).toContainText(text);
 });
 
-test("a connection lost after the confirmation is not shown as an order on its way", async ({ page }) => {
+const warning = (page: Page) => page.getByText("Nie wiadomo, czy zamówienie doszło do Northdesk.");
+const openRequests = async (page: Page) => ((await (await page.request.get("/api/order-requests")).json()) as { id: string }[]).map(({ id }) => id);
+
+/** Cuts the next answer after the first piece that holds the text, as a lost connection does. */
+async function cutAfter(page: Page, text: string) {
+  await page.evaluate((last) => {
+    const { fetch } = window;
+    window.fetch = async (...asked) => {
+      window.fetch = fetch;
+      const pieces = (await (await fetch(...asked)).text()).split(/(?<=\n\n)/);
+      const kept = pieces.slice(0, pieces.findIndex((piece) => piece.includes(last)) + 1);
+      return new Response(new ReadableStream({
+        async start(controller) {
+          for (const piece of kept) controller.enqueue(new TextEncoder().encode(piece));
+          await new Promise((done) => setTimeout(done, 100));
+          controller.error(new TypeError("network error"));
+        },
+      }), { headers: { "content-type": "text/event-stream" } });
+    };
+  }, text);
+}
+
+test("an order that never reached Northdesk: the warning stays, no retry, and asking about recent orders works", async ({ page }) => {
   await page.goto("/");
-  await send(page, orderOf(22));
+  await send(page, orderOf(27));
   await expect(asking(page)).toBeVisible();
-  await page.route("**/api/chat", (route) => route.abort());
+  const before = await openRequests(page);
+  await page.route("**/api/chat", (route) => route.abort(), { times: 1 });
   await asking(page).getByRole("button", { name: "Potwierdzam" }).click();
-  await expect(page.getByText("Nie wiadomo, czy zamówienie doszło do Northdesk.")).toBeVisible();
+  await expect(warning(page)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ponów" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Zapytaj o ostatnie zamówienia" }).click();
+  await expect(page.getByText(/^Otwarte prośby: /)).toBeVisible();
+  await expect(warning(page)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Zapytaj o ostatnie zamówienia" })).toHaveCount(0);
+  expect(await openRequests(page)).toEqual(before);
+});
+
+test("an order that reached Northdesk while its answer was lost is found, and no later message sends it again", async ({ page }) => {
+  await page.goto("/");
+  await send(page, orderOf(28));
+  await expect(asking(page)).toBeVisible();
+  const before = await openRequests(page);
+  await page.route("**/api/chat", async (route) => { await route.fetch(); await route.abort(); }, { times: 1 });
+  await asking(page).getByRole("button", { name: "Potwierdzam" }).click();
+  await expect(warning(page)).toBeVisible();
+  const after = await openRequests(page);
+  expect(after).toHaveLength(before.length + 1);
+  await send(page, "Halo?");
+  await expect(page.getByText("W czym jeszcze pomóc?")).toBeVisible();
+  await page.getByRole("textbox", { name: "Wiadomość do asystenta" }).fill("Pokaż moje ostatnie zamówienia");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText(/^Otwarte prośby: /)).toContainText(after.find((id) => !before.includes(id))!);
+  expect(await openRequests(page)).toEqual(after);
+});
+
+test("an answer cut after the order was made keeps its card, offers no retry, and the talk goes on", async ({ page }) => {
+  await page.goto("/");
+  await send(page, orderOf(29));
+  await expect(asking(page)).toBeVisible();
+  await cutAfter(page, "tool-output-available");
+  await asking(page).getByRole("button", { name: "Potwierdzam" }).click();
+  await expect(page.getByRole("alert")).toContainText("Odpowiedź urwała się");
+  await expect(page.getByRole("heading", { name: /^Prośba o zamówienie OR-/ })).toBeVisible();
+  await expect(warning(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Ponów" })).toHaveCount(0);
+  const sent = await openRequests(page);
+  await send(page, "Halo?");
+  await expect(page.getByText("W czym jeszcze pomóc?")).toBeVisible();
+  expect(await openRequests(page)).toEqual(sent);
+});
+
+test("an answer cut in the middle of a look-up can be tried again or left for another message", async ({ page }) => {
+  await page.goto("/");
+  await cutAfter(page, "tool-input-available");
+  await send(page, orderOf(31));
+  await expect(page.getByRole("button", { name: "Ponów" })).toBeVisible();
+  await send(page, "Halo?");
+  await expect(asking(page)).toBeVisible();
 });
 
 test("staff accept and reject requests beside the list, and the decided one stays on the screen", async ({ page }) => {
