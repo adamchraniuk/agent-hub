@@ -12,7 +12,7 @@ const button = (where: Where, name: string) => finding(queue(where), "Kwoty się
 const start = async (where: Where) => {
   await companyOf(where).selectOption({ label: "Kwarcowa Piekarnia" });
   await monthOf(where).selectOption({ index: 2 });
-  await where.getByRole("button", { name: /^Zacznij po kolei/ }).click();
+  await where.getByRole("button", { name: "Zacznij po kolei, sprawy: 4" }).click();
   await expect(queue(where)).toContainText("Sprawa 1 z 4");
 };
 const WRITES = "Agent pisze szkic…";
