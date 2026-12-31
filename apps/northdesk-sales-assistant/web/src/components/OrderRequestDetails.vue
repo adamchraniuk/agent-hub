@@ -1,13 +1,26 @@
 <script setup lang="ts">
 import { say } from "language";
-import { computed } from "vue";
+import { computed, nextTick, ref, useTemplateRef } from "vue";
 import type { OrderRequest } from "../../../shared/types.ts";
 import { vat } from "../format.ts";
 import { date, dateTime, money, otherName, productName } from "../localFormat.ts";
 import { STATUS } from "../requestWords.ts";
 
 const props = defineProps<{ request: OrderRequest; busy: boolean; hasNext: boolean }>();
-defineEmits<{ decide: [decision: "accepted" | "rejected"]; next: [] }>();
+const emit = defineEmits<{ decide: [decision: "accepted" | "rejected"]; next: [] }>();
+
+const rejecting = ref(false);
+const no = useTemplateRef("no");
+const reject = useTemplateRef("reject");
+async function askReject(asks: boolean) {
+  rejecting.value = asks;
+  await nextTick();
+  (asks ? no : reject).value?.focus();
+}
+function confirmReject() {
+  rejecting.value = false;
+  emit("decide", "rejected");
+}
 
 const SOURCES = {
   planned_restock: say("z dostawy w drodze", "from incoming delivery"),
@@ -114,9 +127,14 @@ const notes = computed(() => {
       </dl>
     </div>
     <footer>
-      <template v-if="request.status === 'open'">
+      <div v-if="request.status === 'open' && rejecting" class="ask" role="group" :aria-label="say('Odrzucenie prośby', 'Rejecting the request')" @keydown.esc="askReject(false)">
+        <p>{{ say(`Odrzucić prośbę ${request.id}?`, `Reject the request ${request.id}?`) }}</p>
+        <button type="button" class="no" :disabled="busy" @click="confirmReject">{{ say("Tak, odrzuć", "Yes, reject") }}</button>
+        <button ref="no" type="button" @click="askReject(false)">{{ say("Nie", "No") }}</button>
+      </div>
+      <template v-else-if="request.status === 'open'">
         <button type="button" class="main" :disabled="busy" @click="$emit('decide', 'accepted')">{{ say("Przyjmij", "Accept") }}</button>
-        <button type="button" class="no" :disabled="busy" @click="$emit('decide', 'rejected')">{{ say("Odrzuć", "Reject") }}</button>
+        <button ref="reject" type="button" class="no" :disabled="busy" @click="askReject(true)">{{ say("Odrzuć", "Reject") }}</button>
       </template>
       <template v-else>
         <p role="status">
@@ -145,6 +163,8 @@ td b { font-weight: 600; }
 .sums dd { text-align: right; }
 .sums .pay { font-size: var(--t5); font-weight: 700; line-height: 1.2; }
 footer { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-height: 67px; padding: 11px clamp(16px, 2.6vw, 34px); background: var(--bg); border-top: 1px solid var(--line); }
+.ask { display: contents; }
+.ask p { font-weight: 600; }
 footer button { min-height: var(--tap); padding-inline: 20px; }
 @media (max-width: 700px) {
   .lines, .lines tbody { display: block; }

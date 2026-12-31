@@ -245,6 +245,12 @@ test("a recount goes from the stock to the count, and what is typed stays until 
   await expect(shown).toContainText("Półka wygląda na pustą");
   await shown.getByRole("spinbutton", { name: "Policzona ilość" }).fill("12");
   await shown.getByRole("button", { name: "Zapisz wynik" }).click();
+  await expect(other.getByText(`Odrzucić prośbę ${second}?`)).toBeVisible();
+  await other.getByRole("button", { name: "Nie", exact: true }).click();
+  await expect(other.getByRole("button", { name: "Odrzuć" })).toBeFocused();
+  expect(sent).toHaveLength(1);
+  await other.getByRole("button", { name: "Odrzuć" }).click();
+  await other.getByRole("button", { name: "Tak, odrzuć" }).click();
   await expect(shown.getByRole("status")).toContainText("policzono 12");
 });
 
