@@ -4,6 +4,7 @@ import { useUnsaved } from "ui/react";
 import { type Finding, type FindingKind, STOPS_APPROVAL, type Sums } from "../../../shared/types";
 import { useActs } from "./acts";
 import { leave } from "./leaving";
+import type { Letter } from "./useLetters";
 import { countedFrom, findingTitle, formats, sourceName } from "./words";
 
 interface Props {
@@ -15,10 +16,10 @@ interface Props {
   /** Goes to its place in the Invoice. */
   onPoint?: (kind: FindingKind) => void;
   onCorrect?: () => void;
-  onWrite?: () => void;
+  letter?: Letter;
 }
 
-export function FindingCard({ finding, here, large = false, onPoint, onCorrect, onWrite }: Props) {
+export function FindingCard({ finding, here, large = false, onPoint, onCorrect, letter }: Props) {
   const say = useSay();
   const format = formats(useLanguage());
   const acts = useActs();
@@ -46,7 +47,11 @@ export function FindingCard({ finding, here, large = false, onPoint, onCorrect, 
       {closing ? <ReasonForm busy={acts.busy} onClose={(reason) => void change(acts.close(id, reason))} onCancel={() => setClosing(false)} /> : (
         <div className="row">
           {isCorrectable && <button type="button" className="main" onClick={onCorrect}>{say("Popraw wartości", "Correct the values")}</button>}
-          {onWrite && !closed && <button type="button" className={isCorrectable ? undefined : "main"} onClick={onWrite}>{say("Napisz do firmy", "Write to the company")}</button>}
+          {letter && !closed && (
+            <button type="button" className={isCorrectable || letter.state === "writing" ? undefined : "main"} aria-disabled={letter.state === "writing"} onClick={letter.onWrite}>
+              {letter.state === "writing" ? say("Agent pisze szkic…", "The agent is writing a draft…") : letter.state === "draft" ? say("Otwórz szkic", "Open the draft") : say("Napisz do firmy", "Write to the company")}
+            </button>
+          )}
           {kind === "unpaid" && !closed && here && <button type="button" disabled={acts.busy} onClick={() => void change(acts.pay(here, true))}>{say("Jest zapłacona", "It is paid")}</button>}
           {others.map(({ invoiceId, source }) => <button key={invoiceId} type="button" onClick={() => acts.open(invoiceId, kind)}>{say("Pokaż drugą", "Show the other one")}: {sourceName(say)[source]}</button>)}
           {kind === "missing" && finding.earlier.slice(0, 1).map(({ invoiceId }) => <button key={invoiceId} type="button" onClick={() => acts.open(invoiceId)}>{say("Pokaż ostatnią", "Show the last one")}</button>)}
@@ -56,6 +61,12 @@ export function FindingCard({ finding, here, large = false, onPoint, onCorrect, 
             ? <button type="button" disabled={acts.busy} onClick={() => void change(acts.reopen(id))}>{say("Otwórz ponownie", "Open again")}</button>
             : <button type="button" onClick={() => setClosing(true)}>{say("To jest w porządku…", "This is fine…")}</button>}
         </div>
+      )}
+      {letter && !closed && (
+        <p role="status">
+          {letter.state === "writing" && <small>{say("Możesz przejść do następnej sprawy. Powiem, gdy szkic będzie gotowy.", "You can go on to the next matter. I will tell you when the draft is ready.")}</small>}
+          {letter.state === "missing" && <small>{say("Nie ma nowego szkicu. Zobacz odpowiedź agenta albo spróbuj ponownie.", "There is no new draft. See the answer of the agent, or try again.")}</small>}
+        </p>
       )}
     </section>
   );

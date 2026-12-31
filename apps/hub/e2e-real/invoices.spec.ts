@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { chip, companyOf, finding, history, invoices, monthOf, rows, tab, viewOf } from "../../invoice-assistant/e2e/screen";
+import { chip, companyOf, finding, history, invoices, monthOf, rows, said, tab, viewOf } from "../../invoice-assistant/e2e/screen";
 
 const send = async (page: Page, text: string) => {
   await page.getByRole("textbox", { name: "Wiadomość", exact: true }).fill(text);
@@ -172,6 +172,26 @@ test("a message to a company: drafted in the chat, edited and sent in the real p
   await card.last().getByRole("button").last().click();
   await expect(letter.getByText(/Nic nie opuściło tego komputera/)).toBeVisible();
   await page.screenshot({ path: "test-results/real-message-phone.png" });
+});
+
+test("a person asks for a message in a matter, goes on, and opens the draft when it is ready", async ({ page }) => {
+  await page.goto("/");
+  await send(page, "Czego brakuje w fakturach Kwarcowej Piekarni w zeszłym miesiącu?");
+  await expect(page.getByRole("region", { name: /^Kwarcowa Piekarnia/ }).getByText(/^Do wyjaśnienia: /)).toBeVisible();
+  await beside(page);
+  const screen = page.frameLocator("iframe");
+  await tab(screen, "Po kolei").click();
+  const matter = screen.getByRole("region", { name: "Po kolei", exact: true });
+  const card = finding(matter, "Kwoty się nie zgadzają");
+  await card.getByRole("button", { name: "Napisz do firmy" }).click();
+  await expect(said(screen, /^Szkic wiadomości jest gotowy: Kwarcowa Piekarnia/)).toBeVisible();
+  await expect(matter).toContainText("Sprawa 1 z");
+  await page.screenshot({ path: "test-results/real-letter-ready.png" });
+  await card.getByRole("button", { name: "Otwórz szkic" }).click();
+  const message = screen.getByRole("region", { name: "Wiadomość do firmy" });
+  await expect(message.getByLabel("Treść")).toHaveValue(/Biuro rachunkowe$/);
+  await message.getByRole("button", { name: "Wróć do sprawy" }).click();
+  await expect(matter).toContainText("Sprawa 1 z");
 });
 
 test("the report in the chat says how many Invoices wait for a person, also those without a read date", async ({ page }) => {

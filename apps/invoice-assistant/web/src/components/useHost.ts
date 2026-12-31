@@ -20,8 +20,8 @@ export interface Host {
   kept: Kept | undefined;
 }
 interface Asks {
-  /** The agent has answered, so the data may be new. */
-  onAnswer: () => void;
+  /** The agent has answered, so the data may be new, or the hub could not ask it. `busy`: it still works on something. */
+  onAnswer: (busy: boolean) => void;
   /** The hub shows another answer, or the person clicked an Invoice in one. */
   onView: (view: View) => void;
 }
@@ -36,12 +36,14 @@ export function useHost(host: string | null, asks: Asks): Host | null {
   useEffect(() => {
     if (!host) return;
     let version: string | undefined;
+    let refused: unknown;
     let shown: string | undefined;
     const listen = ({ source, origin, data }: MessageEvent) => {
       if (source !== parent || origin !== host || data?.type !== "host") return;
       if (isMode(data.mode)) applyMode(data.mode);
-      if (version !== undefined && version !== data.version) latest.current.onAnswer();
+      if (version !== undefined && (version !== data.version || refused !== data.refused)) latest.current.onAnswer(data.busy === true);
       version = textOf(data.version);
+      refused = data.refused;
       setKept(data.kept);
       if (typeof data.showing?.key !== "string" || data.showing.key === shown) return;
       shown = data.showing.key;

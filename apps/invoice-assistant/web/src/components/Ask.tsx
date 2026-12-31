@@ -19,10 +19,12 @@ interface Props {
   wanted: { text: string } | null;
   onOpen: Open;
   onView: (view: View, report: boolean) => void;
+  /** The agent has answered or could not. `busy`: a question from a button still waits. */
+  onAnswer: (busy: boolean) => void;
 }
 
 /** The field to ask the agent, for the screen without the hub. It shows the last answer. */
-export function Ask({ wanted, onOpen, onView }: Props) {
+export function Ask({ wanted, onOpen, onView, onAnswer }: Props) {
   const say = useSay();
   const [draft, setDraft] = useState("");
   const [status, setStatus] = useState("");
@@ -31,6 +33,7 @@ export function Ask({ wanted, onOpen, onView }: Props) {
   /** Goes with the next message, also after an answer without a card. */
   const card = useRef<Card | null>(null);
   const gone = useRef<AbortController | null>(null);
+  const waiting = useRef<string[]>([]);
   useEffect(() => () => gone.current?.abort(), []);
 
   const send = (event: FormEvent) => { event.preventDefault(); void put(draft, true); };
@@ -38,8 +41,11 @@ export function Ask({ wanted, onOpen, onView }: Props) {
   latest.current = put;
   useEffect(() => { if (wanted) void latest.current(wanted.text, false); }, [wanted]);
 
+  useEffect(() => { if (!status && waiting.current.length) void latest.current(waiting.current.shift()!, false); }, [status]);
+
   async function put(text: string, isTyped: boolean) {
     const question = text.trim();
+    if (status && !isTyped) waiting.current.push(text);
     if (!question || status) return;
     const own = (gone.current = new AbortController());
     if (isTyped) setDraft("");
@@ -50,11 +56,13 @@ export function Ask({ wanted, onOpen, onView }: Props) {
     if (own.signal.aborted) return;
     setStatus("");
     setLast({ question, ...answer });
+    onAnswer(waiting.current.length > 0);
     if (answer.problem) return isTyped ? setDraft(question) : undefined;
     const shown = answer.message ?? answer.report ?? answer.card;
     if (!shown) return;
     card.current = shown;
-    onView(shown.view, !!answer.report);
+    // The person who pressed a button goes on with the matter in which it is.
+    if (isTyped) onView(shown.view, !!answer.report);
   }
 
   const { basis = [], rows = [] } = last?.card ?? {};
