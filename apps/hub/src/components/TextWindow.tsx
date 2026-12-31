@@ -33,8 +33,7 @@ export function TextWindow({ data, artifact, before, picked, onPick, onAsk }: Pr
     <>
       {onAsk && <section aria-label={say("Nowa wersja", "New version")}><h3>{say("Nowa wersja", "New version")}</h3><div className="row">
         <button type="button" onClick={() => onAsk(say("Popraw to jeszcze raz", "Correct it again"))}>{say("Popraw jeszcze raz", "Correct again")}</button>
-        <button type="button" onClick={() => onAsk(say("A teraz po polsku", "Now in Polish"))}>{say("Po polsku", "In Polish")}</button>
-        <button type="button" onClick={() => onAsk(say("A teraz po angielsku", "Now in English"))}>{say("Po angielsku", "In English")}</button>
+        <button type="button" onClick={() => onAsk(say("A teraz przetłumacz to", "Now translate it"))}>{say("Przetłumacz", "Translate")}</button>
       </div></section>}
       {artifact?.id && <section aria-label={say("Wersje", "Versions")}><h3>{say("Wersje", "Versions")}</h3>
         {list.error && <p className="quiet">{list.error}</p>}

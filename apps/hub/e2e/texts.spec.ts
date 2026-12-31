@@ -63,9 +63,9 @@ test("the card is short and says that a change was left out, and only a click op
 
 test("a new version made in the window takes its place, says what is missing, and an older one can be seen", async ({ page }) => {
   await open(page);
-  await shown(page).getByRole("button", { name: "Po angielsku" }).click();
+  await shown(page).getByRole("button", { name: "Przetłumacz" }).click();
   await expect(shown(page).getByRole("heading", { level: 2 })).toHaveText("Tłumaczenie na angielski");
-  expect(await lastBody(page)).toMatchObject({ text: "A teraz po angielsku", last: { result: READY }, artifact: expect.any(String) });
+  expect(await lastBody(page)).toMatchObject({ text: "A teraz przetłumacz to", last: { result: READY }, artifact: expect.any(String) });
   await expect(versions(page)).toHaveCount(2);
   await expect(shown(page)).toContainText("W wyniku brakuje: liczba „120”.");
   await expect(view(page, "Różnice")).toHaveCount(0);
@@ -75,7 +75,7 @@ test("a new version made in the window takes its place, says what is missing, an
   await versions(page).filter({ hasText: "Wersja 1" }).getByRole("button").click();
   await expect(shown(page).getByRole("heading", { level: 2 })).toHaveText("Tekst, wersja 1");
   await expect(shown(page).locator(".prose del")).toHaveText(["odbendą", "ilość"]);
-  await expect(shown(page).getByRole("button", { name: "Po angielsku" })).toHaveCount(0);
+  await expect(shown(page).getByRole("button", { name: "Przetłumacz" })).toHaveCount(0);
   await expect(shown(page).getByRole("textbox")).toHaveCount(0);
   await shown(page).getByRole("button", { name: "Pokaż go" }).click();
   await expect(shown(page).getByRole("heading", { level: 2 })).toHaveText("Tłumaczenie na angielski");
