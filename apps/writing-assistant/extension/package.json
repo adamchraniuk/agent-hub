@@ -10,6 +10,7 @@
     "@types/chrome": "*"
   },
   "dependencies": {
-    "language": "workspace:*"
+    "language": "workspace:*",
+    "ui": "workspace:*"
   }
 }

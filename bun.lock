@@ -250,6 +250,7 @@
       "name": "writing-assistant-extension",
       "dependencies": {
         "language": "workspace:*",
+        "ui": "workspace:*",
       },
       "devDependencies": {
         "@types/chrome": "*",

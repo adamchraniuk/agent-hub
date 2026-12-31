@@ -67,7 +67,7 @@ Each question to the model is saved with its tokens and cost, never its words, t
 - `GET /api/agent`: name, model state and the graph of the agent.
 - `POST /api/agent/chat` with `{ text, last, selected, artifact, skills }`: one answer as an AI SDK UI message stream, with a `data-text` card. `last` is the data of the last card or `null`. `selected` is optional and not used here. Each card is an Artifact in the hub (`data-artifact`): work on the previous result gives back the key from `artifact`, and a text of its own in the message makes a new one. `skills` is an optional list of at most ten instructions from the hub, each `{ name, description, content }`, that are added to the rules for the text.
 
-A model finds which words of a message are the request. Code cuts them off, so the model cannot change the text before the work starts. A change that would lose a number, an address or a name is left out of the corrected text and shown on the card. The hub sends a signed token of the person for whom it works. The chat address answers only programs on this computer: a request with an `Origin` header, which every website and extension sends, is refused.
+A model finds which words of a message are the request. Code cuts them off, so the model cannot change the text before the work starts. A change that would lose a number, an address or a name is left out of the corrected text, and the card and its window say so. The hub sends a signed token of the person for whom it works. The chat address answers only programs on this computer: a request with an `Origin` header, which every website and extension sends, is refused.
 
 ## Polish and English
 
@@ -75,6 +75,10 @@ The [language package](../../packages/language) holds the choice, and both texts
 
 - **Chat in the hub:** steps, cards and fixed replies follow the choice in the hub. The reasons and notes that the model writes follow the language of your request: "Correct the mistakes: ..." gets English reasons, also for a Polish text.
 - **Extension:** everything in the bubble, with the model's reasons and the server's errors, follows the language of the browser: Polish in a Polish one, English in any other. It does not follow the choice in the hub, because reading that cookie needs one more permission.
+
+## Look
+
+The buttons and the bubble have the colours of [ui](../../packages/ui), copied into the extension when it is built. They stay in a closed shadow root, so the page and the extension do not change each other. The setting of the computer decides about the light or the dark mode, not the choice in the hub, which would need one more permission.
 
 ## Limits of the demo
 
