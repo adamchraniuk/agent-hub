@@ -5,7 +5,6 @@ import { showSpecies } from "@/lib/garden/catalogue";
 import type { Project, ProjectPatch } from "@/lib/project";
 import type { ParcelCard } from "@/lib/types";
 import { showPieces } from "@/lib/garden/pieces/known";
-import type { SiteChange } from "@/lib/server/service";
 import { api, type AppState, Refused } from "./api";
 import type { MapStart } from "./MapPicker";
 
@@ -171,14 +170,13 @@ export function useProject(events: Events) {
     }
   };
 
-  /** Says what would change when the site had these plots. A plot that was never opened is fetched for it, which takes a while. */
-  const checkSite = async (plots: string[]): Promise<SiteChange | null> => {
+  /** Work on a site whose main plot need not be the open one. */
+  const onSite = async <T,>(action: () => Promise<T>): Promise<T | null> => {
     const id = current.current;
     setBusy("site");
     setError("");
     try {
-      await saved();
-      return await api.site(id, plots, versions.current.get(id) ?? "", true);
+      return await action();
     } catch (e) {
       if (current.current === id) fail(e);
       return null;
@@ -186,11 +184,23 @@ export function useProject(events: Events) {
       if (current.current === id) setBusy(null);
     }
   };
-  const changeSite = (plots: string[]) => work("site", async (id) => {
-    const { card: joined, project: next } = await api.site(id, plots, versions.current.get(id) ?? "", false);
-    if (current.current === id) setCard(joined);
-    return next;
+  /** Says what would change when the main plot, the first one, had this site. A plot that was never opened is fetched for it, which takes a while. */
+  const checkSite = (plots: string[]) => onSite(async () => {
+    const id = plots[0]!;
+    if (id === current.current) await saved();
+    else versions.current.set(id, (await api.parcel(id)).project.version ?? "");
+    return api.site(id, plots, versions.current.get(id) ?? "", true);
   });
+  const changeSite = async (plots: string[]): Promise<boolean> => {
+    const id = plots[0]!;
+    const save = () => api.site(id, plots, versions.current.get(id) ?? "", false);
+    if (id !== current.current) return (await onSite(async () => { versions.current.set(id, (await save()).project.version ?? ""); return true; })) ?? false;
+    return work("site", async () => {
+      const { card: joined, project: next } = await save();
+      if (current.current === id) setCard(joined);
+      return next;
+    });
+  };
 
   const readZoning = () => work("zoning", async (id) => {
     const next = await api.zoning(id, project?.zoning != null);
