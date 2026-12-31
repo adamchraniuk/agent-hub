@@ -23,7 +23,7 @@ async function order(page: Page, reams: number) {
   return /OR-\w+/.exec((await heading.textContent())!)![0];
 }
 
-const isTooWide = (page: Page) => page.evaluate(() => [document.documentElement, ...document.querySelectorAll("main, main *")].some((box) => box.scrollWidth > box.clientWidth + 1 && ["auto", "scroll"].includes(getComputedStyle(box).overflowX) && !box.matches(".chips, .tabs")) || document.documentElement.scrollWidth > innerWidth);
+const isTooWide = (page: Page) => page.evaluate(() => [document.documentElement, ...document.querySelectorAll("main, main *")].some((box) => box.scrollWidth > box.clientWidth + 1 && ["auto", "scroll"].includes(getComputedStyle(box).overflowX) && !box.matches(".chips, .tabs, .canvas, .legend")) || document.documentElement.scrollWidth > innerWidth);
 
 test("a guest is asked to sign in, and a customer sees the assistant without the back office", async ({ browser }) => {
   const guest = await (await browser.newContext({ storageState: { cookies: [], origins: [] } })).newPage();
@@ -315,5 +315,138 @@ test("a phone shows the list, then the details, then the list again, and nothing
   await expect(list(page).getByRole("button", { name: id })).toBeFocused();
   await page.getByRole("button", { name: "Magazyn" }).click();
   await expect(page.getByRole("searchbox")).toBeVisible();
+  expect(await isTooWide(page)).toBe(false);
+});
+
+const areas = (page: Page, label: string, name: string | RegExp) => page.getByRole("navigation", { name: label }).getByRole("button", { name });
+
+test("a recorded conversation stands beside the judge's verdicts, and a verdict shows the turns it rests on", async ({ page }) => {
+  const paid: string[] = [];
+  page.on("request", (request) => { if (/evaluate|suggestions/.test(request.url())) paid.push(request.url()); });
+  await page.route(/\/api\/quality\/conversations\/[^/?]+$/, async (route) => {
+    const response = await route.fetch();
+    const detail = await response.json();
+    const [rule] = await (await page.request.get("/api/quality/rules")).json();
+    detail.evaluations = [{ id: "EV-1", conversationId: detail.conversation.id, judge: { provider: "test", model: "sędzia" }, judgedAt: "2026-12-30T10:00:00.000Z", score: 0, verdicts: [{ ruleId: rule.id, ruleVersion: rule.version, outcome: "broken", probability: 0.9, evidenceTurns: [2] }] }];
+    await route.fulfill({ response, json: detail });
+  });
+  await page.goto("/");
+  await section(page, "Jakość").click();
+  await list(page, "Rozmowy").getByRole("button").nth(1).click();
+  const verdicts = page.getByRole("region", { name: "Oceny sędziego" });
+  const talk = page.getByRole("region", { name: "Zapis rozmowy" });
+  await expect(talk).toBeVisible();
+  await expect(verdicts).toContainText("Złamane: 1, dotrzymane: 0");
+  await verdicts.getByRole("button", { name: "wypowiedź 2" }).click();
+  await expect(talk.locator(".marked")).toHaveCount(1);
+  await expect(talk.locator(".marked")).toHaveAttribute("data-turn", "2");
+  const answer = verdicts.getByRole("group", { name: /^Poprawna odpowiedź/ }).first().getByRole("button", { name: "złamana" });
+  const was = await answer.getAttribute("aria-pressed");
+  if (was !== "true") await answer.click();
+  await expect(answer).toHaveAttribute("aria-pressed", "true");
+  expect(paid).toEqual([]);
+});
+
+test("unsaved edits of a rule and a scenario live through a change of section, and nothing drops them without a question", async ({ page }) => {
+  const asked: string[] = [];
+  let agree = false;
+  page.on("dialog", (dialog) => { asked.push(dialog.type() === "beforeunload" ? "closing" : dialog.message()); void (agree ? dialog.accept() : dialog.dismiss()); });
+  await page.goto("/");
+  await section(page, "Jakość").click();
+  await areas(page, "Części jakości", /^Złote zasady/).click();
+  const rules = list(page, "Złote zasady");
+  await page.getByRole("article").getByRole("button", { name: "Edytuj" }).click();
+  const ruleTitle = page.getByRole("textbox", { name: "Tytuł" });
+  await ruleTitle.fill("Zmieniona zasada");
+  await rules.locator("li button").nth(3).click();
+  expect(asked.splice(0)).toEqual([expect.stringContaining("niezapisane zmiany")]);
+  await areas(page, "Części jakości", "Rozmowy").click();
+  await section(page, "Scenariusze").click();
+
+  await list(page, "Scenariusze").getByRole("button", { name: /SCN-002/ }).click();
+  await page.getByRole("button", { name: "Edytuj" }).click();
+  const title = page.getByRole("textbox", { name: "Tytuł", exact: true });
+  await title.fill("Zmieniony scenariusz");
+  await list(page, "Scenariusze").getByRole("button", { name: /SCN-003/ }).click();
+  await page.getByRole("button", { name: "Nowy", exact: true }).click();
+  await page.getByRole("button", { name: "Anuluj" }).click();
+  expect(asked.splice(0)).toHaveLength(3);
+  await areas(page, "Części scenariuszy", /^Serie/).click();
+  await areas(page, "Części scenariuszy", "Scenariusze").click();
+  await section(page, "Jakość").click();
+  await areas(page, "Części jakości", /^Złote zasady/).click();
+  await expect(ruleTitle).toHaveValue("Zmieniona zasada");
+  await section(page, "Scenariusze").click();
+  await expect(title).toHaveValue("Zmieniony scenariusz");
+  expect(asked).toEqual([]);
+
+  await page.close({ runBeforeUnload: true });
+  await expect.poll(() => asked.splice(0)).toEqual(["closing"]);
+  agree = true;
+  await list(page, "Scenariusze").getByRole("button", { name: /SCN-003/ }).click();
+  await expect(page.getByRole("heading", { level: 2, name: /^5 tonerów magenta/ })).toBeVisible();
+  await list(page, "Scenariusze").getByRole("button", { name: /SCN-002/ }).click();
+  await expect(page.getByRole("heading", { level: 2, name: /^3 niszczarki/ })).toBeVisible();
+  expect(asked).toHaveLength(1);
+});
+
+test("a scenario is checked, reviewed and saved, and a talk with the model starts only after a yes", async ({ page }) => {
+  const runs: string[] = [];
+  page.on("request", (request) => { if (/\/runs?$/.test(request.url()) && request.method() === "POST") runs.push(request.postData()!); });
+  const questions: string[] = [];
+  page.on("dialog", (dialog) => { questions.push(dialog.message()); void dialog.dismiss(); });
+  await page.goto("/");
+  await section(page, "Scenariusze").click();
+  await page.getByRole("searchbox", { name: "Szukaj scenariusza" }).fill("SCN-004");
+  const row = list(page, "Scenariusze").getByRole("button");
+  await expect(row).toHaveCount(1);
+  await row.click();
+  const note = page.getByRole("textbox", { name: /^Notatka/ });
+  await note.fill("Termin jest dobry");
+  await page.getByRole("button", { name: "Sprawdź narzędzia" }).click();
+  await expect(row).toContainText("narzędzia: zaliczone");
+  await expect(note).toHaveValue("Termin jest dobry");
+  await page.getByText("Sprawdź rozmowę", { exact: true }).click();
+  await page.getByRole("button", { name: /^Rozmowa z modelem/ }).click();
+  expect(questions).toEqual([expect.stringContaining("Kontynuować?")]);
+  expect(runs).toHaveLength(1);
+  expect(runs[0]).not.toContain("model");
+  await page.getByRole("button", { name: "Zatwierdź" }).click();
+  await expect(row).toContainText("zatwierdzony");
+
+  await page.getByRole("button", { name: "Edytuj" }).click();
+  await page.getByRole("textbox", { name: "Tytuł", exact: true }).fill("30 ryz papieru, dostawa w drodze");
+  await page.getByRole("button", { name: "Zapisz i sprawdź narzędzia" }).click();
+  await expect(page.getByRole("heading", { level: 2, name: "30 ryz papieru, dostawa w drodze" })).toBeVisible();
+  await expect(row).toContainText("30 ryz papieru, dostawa w drodze");
+});
+
+test("on a phone quality, scenarios and the diagram fit, and a box of the diagram shows its details", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await section(page, "Jakość").click();
+  await list(page, "Rozmowy").getByRole("button").first().click();
+  await page.getByRole("button", { name: "Oceny sędziego" }).click();
+  await expect(page.getByRole("region", { name: "Oceny sędziego" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Zapis rozmowy" })).toBeHidden();
+  expect(await isTooWide(page)).toBe(false);
+  await section(page, "Scenariusze").click();
+  expect(await isTooWide(page)).toBe(false);
+  await list(page, "Scenariusze").getByRole("button", { name: /SCN-005/ }).click();
+  expect(await isTooWide(page)).toBe(false);
+  await page.getByRole("button", { name: "Edytuj" }).click();
+  await expect(page.getByRole("textbox", { name: "Tytuł", exact: true })).toBeVisible();
+  expect(await isTooWide(page)).toBe(false);
+
+  await section(page, "Przepływ").click();
+  const canvas = page.getByRole("group", { name: /^Schemat/ });
+  await expect(canvas.locator("svg")).toBeVisible();
+  expect(await canvas.evaluate((box) => box.scrollWidth > box.clientWidth)).toBe(true);
+  await canvas.getByRole("button", { name: /^requestOrder/ }).click();
+  const details = page.getByRole("heading", { level: 2, name: "requestOrder" });
+  await expect(details).toBeInViewport();
+  await page.getByRole("button", { name: "Przebieg", exact: true }).click();
+  await page.getByRole("button", { name: "Dalej" }).click();
+  await expect(page.locator("[aria-current=step]")).toBeInViewport();
   expect(await isTooWide(page)).toBe(false);
 });
