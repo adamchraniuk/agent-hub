@@ -5,7 +5,10 @@ import { useNarrow } from "./useNarrow";
 const MARK = "artifactWindow";
 
 /** The entry of the window in the history stays one while the hub writes another address into it. */
-export const writeAddress = (address: string) => history.replaceState(history.state?.[MARK] ? { [MARK]: true } : null, "", address);
+export const writeAddress = (address: string) => {
+  // Next.js drops a page that is on its way when the history is written, so a link clicked at that moment would do nothing.
+  if (location.pathname + location.search !== address) history.replaceState(history.state?.[MARK] ? { [MARK]: true } : null, "", address);
+};
 
 /** Opens and closes the window of an artifact. `field` gets the focus when the button that opened it is gone. */
 export function useWindow(ready: boolean, field: RefObject<HTMLElement | null>) {
