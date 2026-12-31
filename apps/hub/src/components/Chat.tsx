@@ -15,6 +15,7 @@ import { mayLeave } from "./leaving";
 import { InvoicesFrame, type MadeInWindow } from "./InvoicesFrame";
 import { PcCard } from "./PcCard";
 import { PcCompare } from "./PcCompare";
+import { ShopWindow } from "./ShopWindow";
 import { PlotFrame } from "./PlotFrame";
 import { PlotLine } from "./PlotLine";
 import { Text } from "./Text";
@@ -28,6 +29,7 @@ import { isUnsaved } from "ui/browser";
 import type { SalesMessage, SalesPart } from "@/lib/agents/vendor/northdesk/salesChat";
 import { AGENT_IDS, orderSent, agentNames, type AgentId, type ArtifactSaved, linkTo, type HubMessage, type InvoicesView, type MapData, type PcBuildsData, type RunRecord, type TaskView, type TextData } from "@/lib/contract";
 import { limitsOf } from "@/lib/files";
+import { isWaiting, partKey, shopOf, type ShopTab } from "@/lib/northdeskShop";
 import { fits } from "@/lib/router/rules";
 import { activeAgent, filesOf, textOf, threadOf } from "@/lib/stream/thread";
 import { artifactIn, beforeAnswer } from "@/lib/textChanges";
@@ -44,9 +46,9 @@ const waits = (message: HubMessage) => message.parts.some((p) => "state" in p &&
 const latest = (messages: HubMessage[]) => new Set(messages.slice(messages.findLastIndex((m) => m.role === "user") + 1).map((m) => m.id));
 
 /** What the window shows. `key` makes it anew for a plot, and for Invoices shows the view again. */
-type Shown = { key: string } & ({ plot: { id: string | null; map?: MapData } } | { view: InvoicesView; title: string } | { builds: PcBuildsData } | { text: TextData; answer: string; picked?: number });
+type Shown = { key: string } & ({ plot: { id: string | null; map?: MapData } } | { view: InvoicesView; title: string } | { builds: PcBuildsData } | { text: TextData; answer: string; picked?: number } | { shop: ShopTab; request?: string });
 /** A screen of an agent stands in a frame. The hub draws the others itself. */
-const placeOf = (shown: Shown | null) => (!shown ? "none" : "builds" in shown ? "builds" : "text" in shown ? "text" : "frame");
+const placeOf = (shown: Shown | null) => (!shown ? "none" : "builds" in shown ? "builds" : "text" in shown ? "text" : "shop" in shown ? "shop" : "frame");
 
 interface Props {
   id: string;
@@ -76,6 +78,8 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
   const [marks, setMarks] = useState<Record<string, Mark | null>>({});
   const [problem, setProblem] = useState("");
   const [sending, setSending] = useState(false);
+  /** The cards with a decision on its way. The card in the chat and the one in the window share it. */
+  const [deciding, setDeciding] = useState<ReadonlySet<string>>(new Set());
   const [stopping, setStopping] = useState<ReadonlySet<string>>(new Set());
   const list = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -85,17 +89,22 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
   const { messages, tasks, offline, connect } = useTalk(id, exists);
   const history = useApi<RunRecord[]>(exists ? `/api/runs?conversation=${encodeURIComponent(id)}` : null);
 
+  /** An answer written again has a new run, and its card is a new one. */
+  const cardOf = (messageId: string, approvalId: string) => `${messageId} ${messages.find((m) => m.id === messageId)?.metadata?.runId} ${approvalId}`;
   const taskOf = (message: HubMessage): TaskView | undefined => tasks.find((t) => t.messageId === message.id);
   const recent = latest(messages);
   const pcMessage = messages.findLast((m) => m.parts.some((p) => p.type === "data-pcBuilds"));
   const pcCard = pcMessage && `${pcMessage.id}${pcMessage.metadata?.runId}`;
   const pcVariant = variants.pc?.card === pcCard ? variants.pc?.name : undefined;
+  const shopThread = useMemo(() => threadOf(messages, "northdesk") as unknown as SalesMessage[], [messages]);
+  const shop = useMemo(() => shopOf(shopThread), [shopThread]);
   const forWindow = messages.flatMap((m) => m.parts.flatMap((p, i): Shown[] => {
     const key = `${m.id}${i}`;
     if (p.type === "data-parcel") return [{ key: p.data.parcelId, plot: { id: p.data.parcelId } }];
     if (p.type === "data-map") return [{ key, plot: { id: null, map: p.data } }];
     if (p.type === "data-pcBuilds") return p.data.cards?.length ? [{ key, builds: p.data }] : [];
     if (p.type === "data-text") return [{ key, text: p.data, answer: m.id }];
+    if (p.type.startsWith("tool-")) return shop.cards.flatMap(({ key: own, tab }) => ("toolCallId" in p && own === partKey(m, p) ? [{ key: own, shop: tab }] : []));
     return isInvoicesPart(p) ? [{ key, view: p.data.view, title: invoicesCardOf(p).titleOf(p.data) }] : [];
   }));
   /** Builds and texts are asked about only in their own window, so in another one they do not take its place. */
@@ -109,12 +118,13 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
   const invoices = shown && "view" in shown ? shown : null;
   const builds = shown && "builds" in shown ? shown : null;
   const text = shown && "text" in shown ? shown : null;
+  const shopping = shown && "shop" in shown ? shown : null;
   const textAnswer = useMemo(() => messages.find((m) => m.id === text?.answer), [messages, text?.answer]);
   const textBefore = useMemo(() => (textAnswer ? beforeAnswer(messages, textAnswer) : null), [messages, textAnswer]);
   /** The agent changes the last plot of the conversation, and the window may show an earlier one. */
   const plotIsCurrent = plot?.key === lastPlot?.key;
-  /** Another plot or another agent has a frame of its own, and the one that is there goes away. */
-  const takesFrame = (next: Shown) => !!shown && placeOf(shown) === "frame" && (placeOf(next) !== "frame" || "plot" in shown !== "plot" in next || ("plot" in next && next.key !== shown.key));
+  /** Another plot or another agent has a frame of its own, and the one that is there goes away. So do the typed quantities. */
+  const takesFrame = (next: Shown) => !!shown && placeOf(shown) === "shop" ? placeOf(next) !== "shop" : !!shown && placeOf(shown) === "frame" && (placeOf(next) !== "frame" || "plot" in shown !== "plot" in next || ("plot" in next && next.key !== shown.key));
   const show = (next: Shown) => {
     if (takesFrame(next) && !mayLeave(say)) return;
     followed.current = null;
@@ -161,6 +171,8 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
 
   const pcWork = work("pc-builder");
   const textWork = work("writing");
+  const shopWork = work("northdesk");
+  const showShop = (tab: ShopTab, request?: string) => show({ key: "shop", shop: tab, request });
   const textIsCurrent = !!text && !text.picked && text.key === lastText?.key;
   const choose = (name: string) => setVariants((v) => ({ ...v, pc: { card: pcCard!, name } }));
   const invoicesWork = work("invoices");
@@ -199,10 +211,15 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
     setPicked(null);
     void ask(say(`Pokaż działkę ${picked}`, `Show plot ${picked}`), "parcel", undefined, true);
   }, [picked, parcelBusy, sending]);
-  const decide = (messageId: string, approvalId: string, approved: boolean) => {
+  const decide = async (messageId: string, approvalId: string, approved: boolean) => {
     pinned.current = true;
-    return act(() => api("/api/decisions", { method: "POST", body: { conversationId: id, messageId, approvalId, approved } }));
+    const card = cardOf(messageId, approvalId);
+    if (deciding.has(card)) return;
+    setDeciding((all) => new Set(all).add(card));
+    if (!(await act(() => api("/api/decisions", { method: "POST", body: { conversationId: id, messageId, approvalId, approved } })))) setDeciding((all) => new Set([...all].filter((one) => one !== card)));
   };
+  const decisionOf = (messageId: string, approvalId: string) => ({ sending: deciding.has(cardOf(messageId, approvalId)), decide: (approved: boolean) => void decide(messageId, approvalId, approved) });
+  const lostIn = (message: HubMessage | undefined) => !!message && !taskOf(message) && (!!message.metadata?.stopped || message.parts.some((p) => p.type === "data-problem"));
   const again = (runId: string, agentId?: AgentId) => act(() => api(`/api/runs/${encodeURIComponent(runId)}/again`, { method: "POST", body: { agentId } }));
   const halt = async (task: TaskView) => {
     setStopping((all) => new Set(all).add(task.id));
@@ -260,7 +277,7 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
     if (p.type === "data-choices") return <div key={i} className="row">{p.data.map((c) => <button type="button" className="round" key={c.send} disabled={!open} onClick={() => void ask(c.send, c.agentId ?? (message.metadata?.agentId === "hub" ? undefined : message.metadata?.agentId))}>{c.label}</button>)}</div>;
     if (p.type.startsWith("tool-")) {
       const thread = threadOf(messages, "northdesk", message.id) as unknown as SalesMessage[];
-      return <NorthdeskPart key={i} part={p as unknown as SalesPart} thread={thread} onDecide={(approvalId, approved) => void decide(message.id, approvalId, approved)} />;
+      return <NorthdeskPart key={i} part={p as unknown as SalesPart} message={message as unknown as SalesMessage} thread={thread} shop={shop} lost={lostIn(message)} decisionOf={(approvalId) => decisionOf(message.id, approvalId)} onOpen={showShop} />;
     }
     if (p.type === "data-route" || p.type === "step-start" || p.type === "data-status") return null;
     return <Fields key={i} title={p.type} value={p} />;
@@ -348,6 +365,12 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
           field={say("Co zrobić z tekstem", "What to do with the text")} example={say("Np. a teraz po angielsku", "E.g. now in English")} note={textWork.note} onAsk={(asked) => ask(asked, "writing", undefined, true)}
           instead={!textIsCurrent && lastText && <p>{say("Agent pracuje na ostatnim tekście z rozmowy.", "The agent works on the last text of the conversation.")} <button type="button" onClick={() => show(lastText)}>{say("Pokaż go", "Show it")}</button></p>}>
           <div className="pane"><TextWindow key={text.key} data={text.text} artifact={textAnswer && artifactIn(textAnswer)} before={textBefore} picked={text.picked} onPick={(picked) => setShown({ ...text, picked })} onAsk={textIsCurrent && !textWork.busy && !sending ? (asked) => void ask(asked, "writing", undefined, true) : undefined} /></div>
+        </ArtifactWindow>
+      )}
+      {shopping && (
+        <ArtifactWindow key="window" {...inWindow} name={say("Okno zamówienia", "Order window")} title={say("Artykuły biurowe z Northdesk, ceny netto", "Office supplies from Northdesk, net prices")}
+          field={say("Zapytaj o produkty albo zamówienie", "Ask about products or an order")} example={say("Np. czy macie zamiennik tonera?", "E.g. do you have a substitute for the toner?")} note={shop.order && isWaiting(shop.order.part) ? say("Zamówienie czeka na Twoją decyzję.", "The order waits for your decision.") : shopWork.note} onAsk={(text) => ask(text, "northdesk", undefined, true)}>
+          <ShopWindow shop={shop} thread={shopThread} tab={shopping.shop} request={shopping.request} onTab={showShop} busy={shopWork.busy || sending} lost={lostIn(messages.find((m) => m.id === shop.order?.messageId))} decisionOf={decisionOf} onAsk={(text) => ask(text, "northdesk", undefined, true)} />
         </ArtifactWindow>
       )}
       {invoices && (
