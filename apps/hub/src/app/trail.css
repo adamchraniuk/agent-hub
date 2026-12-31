@@ -1,0 +1,87 @@
+.trail { display: flex; flex-direction: column; height: 100%; overflow-y: auto; }
+.trail :focus-visible { outline-color: var(--on-desk); }
+.trail .doc :focus-visible { outline-color: var(--act); }
+.trail.empty { gap: 14px; padding: 24px; }
+.trail > :is(header, footer) { flex: none; display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 28px; padding: 20px 24px 12px; }
+.trail > header > div:first-child { flex: 1 1 380px; }
+.trail > header h1 { font-size: var(--t5); overflow-wrap: anywhere; }
+.trail > header p { color: var(--on-desk-2); }
+.trail > .problem { margin: 0 24px 10px; }
+.follow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.trail :is(.follow, .acts, .silent) button { min-height: 40px; border: 1.5px solid var(--on-desk-2); border-radius: var(--pill); background: none; color: var(--on-desk); }
+.trail :is(.follow, .acts, .silent) button:hover:not(:disabled) { border-color: var(--on-desk); color: var(--on-desk); }
+.trail .follow button[aria-pressed=true] { border-color: var(--thread); background: var(--thread); color: var(--on-thread); font-weight: 600; }
+.trail .follow button[aria-pressed=true]:hover { color: var(--on-thread); }
+.silent { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 24px 10px; padding: 10px 14px; border: 1.5px dashed var(--on-desk-2); border-radius: 3px; }
+.silent p { flex: 1 1 300px; margin: 0; }
+
+.axis { flex: none; display: flex; padding: 0 24px; overflow-x: auto; }
+.axis li { flex: 1 0 148px; }
+.axis button { position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; padding: 27px 10px 8px 0; border: 0; border-radius: 0; background: none; color: var(--on-desk-2); font-size: var(--t2); line-height: 1.25; text-align: left; vertical-align: top; }
+.axis button:hover:not(:disabled), .axis [aria-current] { color: var(--on-desk); }
+.axis :is(b, span) { display: block; }
+.axis button::before { content: ""; position: absolute; left: 0; right: 0; top: 11px; height: 3px; background: var(--thread); }
+.axis button::after { content: ""; position: absolute; left: 0; top: 5px; width: 15px; height: 15px; border: 3px solid var(--thread); border-radius: 50%; background: var(--desk); }
+.axis [aria-current]::after { background: var(--thread); }
+.axis li:last-child button::before { display: none; }
+.axis button:focus-visible { outline-offset: -3px; }
+
+.stage { flex: 1 0 auto; min-height: 380px; overflow-x: auto; overflow-y: hidden; }
+.stage:focus-visible { outline-offset: -3px; }
+/* The line is only drawn smaller, so its place has to be made smaller too. */
+.fits { width: calc(var(--w) * var(--scale)); height: calc(var(--h) * var(--scale)); margin: 0 auto; }
+.line { position: relative; display: flex; align-items: center; gap: 56px; width: max-content; padding: 40px; transform: scale(var(--scale)); transform-origin: 0 0; }
+.near .line { align-items: flex-start; padding: 16px 24px 28px; }
+.line > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; fill: none; stroke: var(--thread); stroke-width: 3; stroke-linecap: round; }
+.line > .back { z-index: 0; stroke-width: 4; }
+.line > .front { z-index: 2; }
+.line circle { fill: var(--thread); stroke: none; }
+.moment { position: relative; z-index: 1; flex: none; width: 310px; }
+.near .moment { max-width: calc(100vw - 48px); }
+.doc { padding: 20px 22px; border-radius: 2px; background: var(--paper); color: var(--ink); box-shadow: var(--rest); overflow-wrap: anywhere; }
+.doc small { display: block; color: var(--soft); font-size: var(--t1); }
+.doc h2 { margin: 0 0 8px; font-size: var(--t4); }
+.doc.asked { background: var(--note); border-radius: 2px 2px 26px 2px; }
+.doc.order { border-top: 10px solid var(--act); }
+.said-words, .letter-body { white-space: pre-line; }
+.doc [data-v] { white-space: nowrap; }
+.letter-body [data-v] { margin-inline: 6px; }
+.doc [data-v=company] { white-space: normal; }
+.doc table { margin-top: 12px; font-size: var(--t2); }
+.doc td { padding: 7px 0; border: 0; border-top: 1px solid var(--line); }
+.doc td:last-child { padding-left: 10px; text-align: right; white-space: nowrap; }
+.doc .sum td { border-top: 2px solid var(--ink); font-weight: 700; }
+.doc .sum small { font-weight: 400; }
+.doc dl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin-top: 10px; font-size: var(--t2); }
+.doc dt { color: var(--soft); font-size: var(--t1); }
+.doc dd { font-weight: 600; }
+.doc details { margin: 0; }
+.stamp { width: fit-content; margin: 16px 0 8px; padding: 7px 13px; border: 3px solid var(--act); border-radius: 4px; color: var(--act); font-size: var(--t4); font-weight: 800; line-height: 1.15; transform: rotate(-4deg); }
+.stamp span { display: block; font-size: var(--t1); font-weight: 600; }
+.stamp.bad { border-color: var(--bad); color: var(--bad); }
+.stamp.off { border-color: var(--soft); color: var(--soft); }
+.doc .margin { margin: 12px -22px 0; padding: 10px 22px; background: var(--mark); font-size: var(--t2); }
+.doc .margin b { display: block; }
+.doc .margin.off { background: none; box-shadow: inset 0 1px var(--line); }
+.doc .margin del { color: var(--soft); }
+.needless { color: var(--soft); text-decoration: line-through; }
+.doc .ends { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 12px 0 0; }
+.doc .ends :is(a, .txt) { display: inline-flex; align-items: center; min-height: 28px; font-size: var(--t2); }
+
+.trail > footer { align-items: center; padding-block: 10px 18px; }
+.trail > footer > div:first-child { flex: 1 1 340px; max-width: 90ch; }
+.trail .trial { width: fit-content; padding: 6px 12px; border-radius: 3px; background: var(--mark); color: var(--ink); }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.trail .acts .back-to { border-color: var(--mark); background: var(--mark); color: var(--ink); }
+.trail .acts .back-to:hover:not(:disabled) { border-color: var(--on-desk); color: var(--ink); }
+@media (prefers-reduced-motion: no-preference) {
+  .sew { stroke-dasharray: 1; animation: sew .9s ease-out; }
+}
+@keyframes sew { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@media (max-width: 760px) {
+  .trail > :is(header, footer) { padding-inline: 16px; }
+  .trail > .problem, .silent { margin-inline: 16px; }
+  .axis { padding-inline: 16px; }
+  .line { gap: 34px; }
+  .near .line { padding-inline: 16px; }
+}

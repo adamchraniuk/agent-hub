@@ -1,11 +1,11 @@
 "use client";
 
-import { createContext, type ReactNode, useContext, useEffect, useMemo } from "react";
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { ArtifactRow } from "@/lib/contract";
 import { type Loaded, useApi } from "./api";
 
 export interface TalkRow { id: string; title: string; updatedAt: string; active: boolean }
-interface Things { talks: Loaded<TalkRow[]>; artifacts: Loaded<ArtifactRow[]> }
+interface Things { talks: Loaded<TalkRow[]>; artifacts: Loaded<ArtifactRow[]>; /** Trails that a page has found, with the number of an invoice. Nothing of them is stored. */ trails: Record<string, string>; foundTrail: (id: string, number: string) => void }
 const Known = createContext<Things | null>(null);
 const POLL_MS = 3000;
 
@@ -19,7 +19,9 @@ export function ThingsProvider({ children }: { children: ReactNode }) {
     const timer = setInterval(talks.reload, POLL_MS);
     return () => clearInterval(timer);
   }, [working, talks.reload]);
-  const things = useMemo(() => ({ talks, artifacts }), [talks.data, talks.error, artifacts.data, artifacts.error]);
+  const [trails, setTrails] = useState<Record<string, string>>({});
+  const foundTrail = useCallback((id: string, number: string) => setTrails((now) => (now[id] === number ? now : { ...now, [id]: number })), []);
+  const things = useMemo(() => ({ talks, artifacts, trails, foundTrail }), [trails, talks.data, talks.error, artifacts.data, artifacts.error]);
   return <Known.Provider value={things}>{children}</Known.Provider>;
 }
 

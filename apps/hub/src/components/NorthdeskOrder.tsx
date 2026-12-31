@@ -1,3 +1,4 @@
+import { TrailLink } from "./TrailLink";
 import { say } from "language";
 import type { ReactNode } from "react";
 import { vat } from "@/lib/agents/vendor/northdesk/format";
@@ -148,7 +149,7 @@ export function RequestSheet({ past: { request, status }, knowledge, children }:
       <Sheet
         facts={<><div><dt>{say("Zamawiający", "Ordered by")}</dt><dd><b>{request.customer.company}</b>{request.customer.city}</dd></div><Delivery to={request.delivery} fromAccount={request.deliveryFromAccount} /><Paper receipt={!!request.receipt} /></>}
         lines={<OrderLines lines={data.lines} />}
-        side={<><Sums data={data} /><p className="quiet">{statusLine(status)}</p><div className="actions">{children}</div></>} />
+        side={<><Sums data={data} /><p className="quiet">{statusLine(status)}</p><div className="actions">{children}<TrailLink className="button" kind="order" id={request.id} /></div></>} />
     </Card>
   );
 }

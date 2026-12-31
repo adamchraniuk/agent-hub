@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 
-/** An open thing. Only its id is kept in the browser: its name comes from the hub, which tells it to the owner alone. */
-export interface Tab { kind: "chat" | "artifact"; id: string; at: number }
+/** An open thing. The id of a trail is where it starts, such as `order/OR-QZC2VU`. Only its id is kept in the browser: its name comes from the hub, which tells it to the owner alone. */
+export interface Tab { kind: "chat" | "artifact" | "trail"; id: string; at: number }
 
 const MOST = 40;
 const CHANGED = "agent-hub.tabs";
@@ -14,7 +14,7 @@ const read = (owner: string) => {
 const parse = (text: string): Tab[] => {
   try {
     const kept: unknown = JSON.parse(text || "[]");
-    return Array.isArray(kept) ? kept.filter((t): t is Tab => (t?.kind === "chat" || t?.kind === "artifact") && typeof t.id === "string" && typeof t.at === "number") : [];
+    return Array.isArray(kept) ? kept.filter((t): t is Tab => ["chat", "artifact", "trail"].includes(t?.kind) && typeof t.id === "string" && typeof t.at === "number") : [];
   } catch {
     return [];
   }

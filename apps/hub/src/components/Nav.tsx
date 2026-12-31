@@ -22,9 +22,11 @@ const TAB = 150;
 const REST = 88;
 const NOBODY: string[] = [];
 
-const addressOf = ({ kind, id }: Pick<Tab, "kind" | "id">) => (kind === "chat" ? `/?c=${encodeURIComponent(id)}` : `/artifacts/${encodeURIComponent(id)}`);
+const addressOf = ({ kind, id }: Pick<Tab, "kind" | "id">) => (kind === "chat" ? `/?c=${encodeURIComponent(id)}` : kind === "trail" ? `/trails/${id.split("/").map(encodeURIComponent).join("/")}` : `/artifacts/${encodeURIComponent(id)}`);
 const openAt = (path: string, talk: string | null): Pick<Tab, "kind" | "id"> | null => {
   if (path === "/") return talk ? { kind: "chat", id: talk } : null;
+  const trail = path.match(/^\/trails\/((?:order|invoice)\/[^/]+)$/)?.[1];
+  if (trail) return { kind: "trail", id: decodeURIComponent(trail) };
   const id = path.match(/^\/artifacts\/([^/]+)$/)?.[1];
   return id ? { kind: "artifact", id: decodeURIComponent(id) } : null;
 };
@@ -39,20 +41,21 @@ export function Nav({ login, home, mode }: { login: string; home: string; mode?:
   const router = useRouter();
   const say = useSay();
   const { who, may } = useWho();
-  const { talks, artifacts } = useThings();
+  const { talks, artifacts, trails } = useThings();
   const { tabs, visit, close } = useTabs(who?.id ?? "", who?.guests ?? NOBODY);
   const place = useRef<HTMLElement>(null);
   const [width, setWidth] = useState(0);
   const current = openAt(path, talk);
-  const nameOf = ({ kind, id }: Pick<Tab, "kind" | "id">) => (kind === "chat" ? talks.data?.find((one) => one.id === id)?.title : artifacts.data?.find((one) => one.id === id)?.name);
+  const trailName = (id: string) => (id.startsWith("order/") ? say(`Nić ${id.slice("order/".length)}`, `Trail ${id.slice("order/".length)}`) : trails[id] ? say(`Nić ${trails[id]}`, `Trail ${trails[id]}`) : say("Nić faktury", "Trail of an invoice"));
+  const nameOf = ({ kind, id }: Pick<Tab, "kind" | "id">) => (kind === "chat" ? talks.data?.find((one) => one.id === id)?.title : kind === "trail" ? trailName(id) : artifacts.data?.find((one) => one.id === id)?.name);
   const here = path + (talk ?? "");
-  const known = !!current && nameOf(current) !== undefined;
+  const known = !!current && (current.kind === "trail" ? current.id in trails : nameOf(current) !== undefined);
 
   useEffect(() => guardLinks(say), [say]);
   useEffect(() => {
     if (!current || !same(openNow(), current)) return;
     if (known) visit(current);
-    else (current.kind === "chat" ? talks : artifacts).reload();
+    else if (current.kind !== "trail") (current.kind === "chat" ? talks : artifacts).reload();
   }, [here, known, visit]);
   const named = tabs.filter((tab) => nameOf(tab) !== undefined);
   const some = named.length > 0;
@@ -83,7 +86,7 @@ export function Nav({ login, home, mode }: { login: string; home: string; mode?:
   };
   const row = (tab: Tab) => (
     <li key={tab.kind + tab.id} className={same(current, tab) ? "here" : undefined}>
-      <TalkLink href={addressOf(tab)} title={nameOf(tab)} aria-current={same(current, tab) ? "page" : undefined}><Icon name={tab.kind === "chat" ? "chat" : "artifacts"} /><span>{nameOf(tab)}</span></TalkLink>
+      <TalkLink href={addressOf(tab)} title={nameOf(tab)} aria-current={same(current, tab) ? "page" : undefined}><Icon name={tab.kind === "artifact" ? "artifacts" : tab.kind} /><span>{nameOf(tab)}</span></TalkLink>
       <button type="button" aria-label={say(`Zamknij kartę: ${nameOf(tab)}`, `Close the tab: ${nameOf(tab)}`)} onClick={() => shut(tab)}><Icon name="close" /></button>
     </li>
   );

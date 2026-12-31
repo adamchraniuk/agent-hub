@@ -19,8 +19,12 @@ The first place in the hub, where a new conversation starts. In Polish "Biurko".
 _Avoid_: Home, dashboard, start page
 
 **Tab**:
-An open conversation or **Artifact** at the top of the hub. Closing it deletes nothing.
+An open conversation, **Artifact** or **Trail** at the top of the hub. Closing it deletes nothing.
 _Avoid_: Card, window, page
+
+**Trail**:
+The way of one matter through its documents, from the request and the order to the **Invoice**, the **Month Report** and the **Company Message**. It follows only stored links, and nothing of it is saved. In Polish "Nić".
+_Avoid_: Case, history, timeline, thread
 
 ### Accounting
 
