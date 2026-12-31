@@ -3,6 +3,7 @@ import { type CSSProperties, type PointerEvent, useDeferredValue, useId, useMemo
 import type { Light } from "@/lib/garden/catalogue";
 import { allSides, dimensionText, placeSides } from "@/lib/garden/dimensions";
 import { lookOf, type Moment } from "@/lib/garden/growth";
+import { CORNERS, type Corner, cornerOf, hasCorners } from "@/lib/garden/handmade";
 import { labelPoints, sizeText } from "@/lib/garden/labels";
 import { lowFirst } from "@/lib/garden/order";
 import { plantList } from "@/lib/garden/plants";
@@ -55,7 +56,7 @@ export interface SceneProps {
 interface Props extends SceneProps {
   perPixel: number;
   /** Absent in a picture that nobody edits. */
-  onGrab?: (e: PointerEvent, element: LayoutElement, mode: "move" | "turn") => void;
+  onGrab?: (e: PointerEvent, element: LayoutElement, mode: "move" | "turn" | "size", corner?: Corner) => void;
   editable?: boolean;
 }
 
@@ -170,6 +171,12 @@ export function PlotScene({ card, elements, garden, layers, planLayer, zones: al
           <line x1={current.x} y1={-current.y} x2={handle[0]} y2={-handle[1]} />
           <circle cx={handle[0]} cy={-handle[1]} r={unit * 0.85} data-testid="turn-handle"><title>{say("Obróć", "Turn")}</title></circle>
         </g>
+      )}
+      {onGrab && editable && current && hasCorners(current) && (
+        <g className="corners">{CORNERS.map((corner, i) => {
+          const [x, y] = cornerOf(current, corner);
+          return <rect key={i} x={x - unit * 0.45} y={-y - unit * 0.45} width={unit * 0.9} height={unit * 0.9} data-testid={`corner-${i}`} onPointerDown={(e) => onGrab(e, current, "size", corner)}><title>{say("Zmień rozmiar", "Change the size")}</title></rect>;
+        })}</g>
       )}
       {access && <g className="access"><circle cx={access[0]} cy={-access[1]} r={unit * 0.8} /><title>{say("Założone miejsce zjazdu", "Assumed access point")}</title></g>}
     </g>

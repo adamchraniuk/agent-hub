@@ -21,7 +21,8 @@ export interface Wanted {
   text?: string;
 }
 
-const plain = (text: string) => text.toLowerCase().replaceAll("ł", "l").normalize("NFD").replace(/\p{M}+/gu, "");
+/** Letters as people type them in a search. */
+export const plain = (text: string) => text.toLowerCase().replaceAll("ł", "l").normalize("NFD").replace(/\p{M}+/gu, "");
 
 export function findPieces(pieces: Piece[], { set, style, material, text = "" }: Wanted): Piece[] {
   const words = plain(text).split(/\s+/).filter(Boolean);

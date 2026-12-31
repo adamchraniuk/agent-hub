@@ -21,9 +21,11 @@ interface Props {
   onPicking: (on: boolean, byKey: boolean) => void;
   onTask: (title: string, about: string) => void;
   onDesign: () => void;
+  /** Absent where the zone allows no garden. */
+  onByHand?: () => void;
 }
 
-export function BriefTab({ app, card, project, skill, busy, picking, onSave, onSkill, onSuggest, onPicking, onTask, onDesign }: Props) {
+export function BriefTab({ app, card, project, skill, busy, picking, onSave, onSkill, onSuggest, onPicking, onTask, onDesign, onByHand }: Props) {
   const say = useSay();
   const { brief, assumptions } = project;
   const garden = skill?.rules.use === "garden";
@@ -34,6 +36,7 @@ export function BriefTab({ app, card, project, skill, busy, picking, onSave, onS
     <StepView next={(
       <>
         <button type="button" className="main" disabled={busy !== null || (!confirmed && !garden) || !skill || !allowed.includes(skill) || !app.model.ready} onClick={onDesign}>{garden ? (busy === "layouts" ? say("Projektuję dwa ogrody…", "Designing two gardens…") : say("Zaprojektuj dwa warianty ogrodu", "Design two garden variants")) : busy === "layouts" ? say("Układam dwa warianty…", "Laying out two variants…") : say("Ułóż dwa warianty", "Lay out two variants")}</button>
+        {garden && onByHand && <button type="button" disabled={busy !== null} onClick={onByHand}>{say("Ułóż ręcznie", "Lay out by hand")}</button>}
         {!confirmed && !garden && <small>{say("Najpierw zatwierdź parametry w zakładce „Plan”.", "First confirm the parameters in the “Plan” tab.")}</small>}
         {!app.model.ready && <small>{app.model.message}</small>}
         {garden && <small>{say("Zajmuje zwykle 2–4 minuty. Zdjęcie działki trafia do modelu.", "Usually takes 2–4 minutes. The photo of the plot goes to the model.")}</small>}

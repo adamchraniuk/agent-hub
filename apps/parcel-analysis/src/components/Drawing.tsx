@@ -1,8 +1,9 @@
 "use client";
 
 import { useSay } from "language/react";
-import { type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type RefObject, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { bounds, closestOnSegment, dist, type Point } from "@/lib/geo/polygon";
+import { between, type Corner, cornerOf, directionAt, largeEnough, type Surface } from "@/lib/garden/handmade";
 import { shapeOf } from "@/lib/rules/check";
 import type { LayoutElement } from "@/lib/types";
 import { num } from "./api";
@@ -40,8 +41,13 @@ interface Props extends SceneProps {
   covered: number;
   picking: boolean;
   armed: { id: string; spread: number } | null;
+  /** Drawn from corner to corner. */
+  surface: Surface | null;
   onZoom: (zoom: number) => void;
   onPlant: (id: string, at: Point) => void;
+  onDraw: (from: Point, to: Point) => void;
+  /** `screen` is where the menu opens, `at` the same place on the plot. */
+  onMenu: (at: Point, screen: Point, element: string | null) => void;
   /** `done` is false while the pointer still holds the element. */
   onSelect: (id: string | null, done: boolean, moved?: boolean) => void;
   onMove: (id: string, change: Partial<LayoutElement>, gesture?: string) => void;
@@ -50,17 +56,18 @@ interface Props extends SceneProps {
   children?: (place: Place) => ReactNode;
 }
 
-export function Drawing({ ref, editable, covered, picking, armed, onZoom, onPlant, onSelect, onMove, onRemove, onPick, children, ...scene }: Props) {
+export function Drawing({ ref, editable, covered, picking, armed, surface, onZoom, onPlant, onDraw, onMenu, onSelect, onMove, onRemove, onPick, children, ...scene }: Props) {
   const { card, elements, garden, selected } = scene;
   const say = useSay();
   const box = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
-  const drag = useRef<{ id: string; mode: "move" | "turn"; dx: number; dy: number; from: Point; moved: boolean } | null>(null);
+  const drag = useRef<{ id: string; mode: "move" | "turn" | "size"; dx: number; dy: number; from: Point; moved: boolean; fixed: Point } | null>(null);
   const gestures = useRef(0);
   const fingers = useRef(new Map<number, { clientX: number; clientY: number }>());
   const pan = useRef<{ from: Point; moved: boolean; element: string | null } | null>(null);
   const [over, setOver] = useState(false);
   const [aim, setAim] = useState<Point | null>(null);
+  const [span, setSpan] = useState<{ from: Point; to: Point } | null>(null);
   const [size, setSize] = useState<Point>([960, 640]);
   useEffect(() => {
     const seen = new ResizeObserver(([entry]) => {
@@ -111,8 +118,9 @@ export function Drawing({ ref, editable, covered, picking, armed, onZoom, onPlan
     const found = element && [...svg.current!.querySelectorAll<SVGGElement>("[data-element]")].find((e) => e.dataset.element === element);
     (found || svg.current)?.focus({ preventScroll: true });
   };
-  const waiting = picking || armed !== null;
+  const waiting = picking || armed !== null || surface !== null;
   useEffect(() => { if (!waiting) setAim(null); }, [waiting]);
+  useEffect(() => setSpan(null), [surface]);
   useImperativeHandle(ref, () => ({
     zoom: (factor) => zoomAt(camera.at, factor),
     whole: () => setCamera({ at: whole.at, zoom: 1 }),
@@ -142,13 +150,13 @@ export function Drawing({ ref, editable, covered, picking, armed, onZoom, onPlan
     return () => node?.removeEventListener("wheel", listen);
   }, []);
 
-  const start = (e: PointerEvent, element: LayoutElement, mode: "move" | "turn") => {
-    if (!editable || picking || armed || fingers.current.size > 0) return;
+  const start = (e: PointerEvent, element: LayoutElement, mode: "move" | "turn" | "size", [u, v]: Corner = [1, 1]) => {
+    if (!editable || e.button !== 0 || waiting || fingers.current.size > 0) return;
     e.stopPropagation();
     fingers.current.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
     const p = toParcel(e);
     gestures.current++;
-    drag.current = { id: element.id, mode, dx: element.x - p[0], dy: element.y - p[1], from: [e.clientX, e.clientY], moved: false };
+    drag.current = { id: element.id, mode, dx: element.x - p[0], dy: element.y - p[1], from: [e.clientX, e.clientY], moved: false, fixed: cornerOf(element, [u === 1 ? -1 : 1, v === 1 ? -1 : 1]) };
     svg.current?.setPointerCapture(e.pointerId);
   };
   const move = (e: PointerEvent) => {
@@ -158,6 +166,10 @@ export function Drawing({ ref, editable, covered, picking, armed, onZoom, onPlan
       const other = [...fingers.current].find(([id]) => id !== e.pointerId)![1];
       const apart = (p: { clientX: number; clientY: number }) => Math.hypot(p.clientX - other.clientX, p.clientY - other.clientY) || 1;
       return zoomAt(toParcel({ clientX: (e.clientX + other.clientX) / 2, clientY: (e.clientY + other.clientY) / 2 }), apart(e) / apart(before));
+    }
+    if (before && span) {
+      const to = toParcel(e);
+      return setSpan((s) => s && { ...s, to });
     }
     if (before && pan.current) {
       const [from, to] = [toParcel(before), toParcel(e)];
@@ -173,18 +185,30 @@ export function Drawing({ ref, editable, covered, picking, armed, onZoom, onPlan
     const p = toParcel(e);
     const gesture = `drag-${gestures.current}`;
     if (d.mode === "move") onMove(d.id, { x: cm(p[0] + d.dx), y: cm(p[1] + d.dy) }, gesture);
-    else onMove(d.id, { rotation: Math.round(((Math.atan2(p[1] - element.y, p[0] - element.x) * 180) / Math.PI - 90) * 2) / 2 }, gesture);
+    else if (d.mode === "size") {
+      const box = between(d.fixed, p, element.rotation);
+      if (largeEnough(box)) onMove(d.id, box, gesture);
+    } else onMove(d.id, { rotation: Math.round(((Math.atan2(p[1] - element.y, p[0] - element.x) * 180) / Math.PI - 90) * 2) / 2 }, gesture);
   };
   const press = (e: PointerEvent) => {
+    if (e.button !== 0) return;
     if (picking) return onPick(nearestEdge(toParcel(e)));
     fingers.current.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
     svg.current?.setPointerCapture(e.pointerId);
     drag.current = null;
+    if (surface) {
+      const at = toParcel(e);
+      pan.current = null;
+      return setSpan(fingers.current.size === 1 ? { from: at, to: at } : null);
+    }
     pan.current = fingers.current.size === 1 ? { from: [e.clientX, e.clientY], moved: false, element: (e.target as Element).closest<SVGGElement>("[data-element]")?.dataset.element ?? null } : null;
   };
   const stop = (e: PointerEvent) => {
     const held = drag.current;
-    if (held) {
+    if (span) {
+      setSpan(null);
+      if (e.type === "pointerup") onDraw(span.from, toParcel(e));
+    } else if (held) {
       drag.current = null;
       onSelect(held.id, true, held.moved);
       focus(held.id);
@@ -196,6 +220,17 @@ export function Drawing({ ref, editable, covered, picking, armed, onZoom, onPlan
     pan.current = null;
   };
 
+  const menu = (e: MouseEvent) => {
+    if (!editable) return;
+    e.preventDefault();
+    fingers.current.clear();
+    drag.current = null;
+    pan.current = null;
+    setSpan(null);
+    const target = e.target as Element;
+    onMenu(toParcel(e), [e.clientX, e.clientY], target.closest(".turn, .corners") ? selected : target.closest<SVGGElement>("[data-element]")?.dataset.element ?? null);
+  };
+
   const key = (e: KeyboardEvent) => {
     const way = ARROWS[e.key];
     const by = e.shiftKey ? FINE_STEP_M : STEP_M;
@@ -203,17 +238,25 @@ export function Drawing({ ref, editable, covered, picking, armed, onZoom, onPlan
     if (waiting) {
       if (way) {
         e.preventDefault();
-        setAim((at) => { const [x, y] = at ?? camera.at; return [x + way[0] * by, y + way[1] * by]; });
+        const [x, y] = aim ?? camera.at;
+        const to: Point = [x + way[0] * by, y + way[1] * by];
+        setAim(to);
+        setSpan((s) => s && { ...s, to });
       } else if ((e.key === "Enter" || e.key === " ") && aim) {
         e.preventDefault();
-        if (armed) onPlant(armed.id, aim);
+        if (surface && !span) setSpan({ from: aim, to: aim });
+        else if (span) { setSpan(null); onDraw(span.from, aim); }
+        else if (armed) onPlant(armed.id, aim);
         else onPick(nearestEdge(aim));
       }
       return;
     }
     const element = editable && elements.find((x) => x.id === (e.target as Element).closest<SVGGElement>("[data-element]")?.dataset.element);
     if (!element) return;
-    if (e.key === "Enter" || e.key === " ") onSelect(element.id, true);
+    if (e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey)) {
+      const box = (e.target as Element).getBoundingClientRect();
+      onMenu([element.x, element.y], [box.x + box.width / 2, box.y + box.height / 2], element.id);
+    } else if (e.key === "Enter" || e.key === " ") onSelect(element.id, true);
     else if (way || e.key.toLowerCase() === "r") {
       if (!e.repeat) gestures.current++;
       if (selected !== element.id) onSelect(element.id, true);
@@ -223,15 +266,22 @@ export function Drawing({ ref, editable, covered, picking, armed, onZoom, onPlan
     e.preventDefault();
   };
 
+  const ghost = span && between(span.from, span.to, directionAt(card, span.from));
   const target = aim && (picking ? nearestEdge(aim) : aim);
   return (
     <div className="drawing" ref={box}>
       <svg ref={svg} viewBox={`${left} ${top} ${width} ${height}`} data-testid="drawing" role="group" tabIndex={-1} className={waiting || over ? "plot picking" : "plot"}
-        aria-label={`${say(`Rzut działki ${card.id}`, `Drawing of plot ${card.id}`)}${editable && elements.length ? say(". Tab przechodzi po elementach, strzałki przesuwają o pół metra, z Shift o 10 cm, R obraca, Delete usuwa.", ". Tab goes through the elements, arrows move by half a metre, with Shift by 10 cm, R turns, Delete removes.") : ""}`}
+        aria-label={`${say(`Rzut działki ${card.id}`, `Drawing of plot ${card.id}`)}${editable && elements.length ? say(". Tab przechodzi po elementach, strzałki przesuwają o pół metra, z Shift o 10 cm, R obraca, Shift z F10 otwiera menu, Delete usuwa.", ". Tab goes through the elements, arrows move by half a metre, with Shift by 10 cm, R turns, Shift with F10 opens the menu, Delete removes.") : ""}`}
         onDragOver={(e) => { if (garden && e.dataTransfer.types.includes(PLANT_DRAG)) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; setOver(true); } }} onDragLeave={() => setOver(false)}
         onDrop={(e) => { const id = e.dataTransfer.getData(PLANT_DRAG); setOver(false); if (id) { e.preventDefault(); onPlant(id, toParcel(e)); } }}
-        onKeyDown={key} onPointerDown={press} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop}>
+        onKeyDown={key} onContextMenu={menu} onPointerDown={press} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop}>
         <PlotScene {...scene} perPixel={perPixel} onGrab={start} editable={editable} />
+        {ghost && (
+          <g className="ghost" data-testid="ghost">
+            <polygon points={shapeOf({ id: "", kind: surface!, label: "", ...ghost }).map(([x, y]) => `${x},${-y}`).join(" ")} />
+            <text x={ghost.x} y={-ghost.y} fontSize={unit * 1.15} strokeWidth={unit * 0.28} textAnchor="middle" dominantBaseline="central">{num(ghost.width, 1)} × {num(ghost.depth, 1)} m</text>
+          </g>
+        )}
         {target && (
           <g className="aim" data-testid="aim" transform={`translate(${target[0]} ${-target[1]})`}>
             <circle r={Math.max((armed?.spread ?? 0) / 2, unit * 0.8)} />

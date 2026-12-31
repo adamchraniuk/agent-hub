@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
 import { undoEdit } from "@/lib/edits";
 import type { Piece } from "@/lib/garden/pieces/piece";
-import { placePiece, withPiece } from "@/lib/garden/pieces/placing";
+import { copyTo, drawSurface, restacked, type Surface } from "@/lib/garden/handmade";
+import { type Placed, placePiece, withPiece } from "@/lib/garden/pieces/placing";
 import { changeCount, plantAt } from "@/lib/garden/planting";
 import type { Species } from "@/lib/garden/catalogue";
 import type { Point } from "@/lib/geo/polygon";
@@ -31,6 +32,10 @@ export function useVariant({ card, project, active, setActive, locked, save }: P
     keep(recorded(kept.current, { at: active, state: variant }, gesture));
     put(active, { ...variant, edited: true, base: variant.base ?? variant.layout.elements, layout: { ...variant.layout, elements: change(variant.layout.elements, variant) } });
   };
+  const added = (next: Placed) => {
+    if (!("problem" in next)) edit(() => next.elements);
+    return next;
+  };
   const step = (to: "past" | "next") => {
     if (locked || !project) return;
     const found = stepped(kept.current, to, (at) => project.variants[at]!);
@@ -57,11 +62,11 @@ export function useVariant({ card, project, active, setActive, locked, save }: P
       if (!("problem" in next)) edit(() => next.elements);
       return next;
     },
-    place: (piece: Piece, at: Point) => {
-      const next = placePiece(card!, variant!.layout.elements, piece, at);
-      if (!("problem" in next)) edit(() => next.elements);
-      return next;
-    },
+    place: (piece: Piece, at: Point) => added(placePiece(card!, variant!.layout.elements, piece, at)),
+    draw: (kind: Surface, from: Point, to: Point) => added(drawSurface(card!, variant!.layout.elements, kind, from, to)),
+    copy: (element: LayoutElement, at?: Point) => added(copyTo(card!, variant!.layout.elements, element, at)),
+    turn: (id: string) => edit((all) => all.map((e) => (e.id === id ? { ...e, rotation: (e.rotation + 90) % 360 } : e))),
+    restack: (id: string, to: "front" | "back") => edit((all) => restacked(all, id, to)),
     replace: (id: string, piece: Piece) => edit((all) => all.map((e) => (e.id === id ? withPiece(e, piece) : e))),
     count: (id: string, plant: number, by: number) => {
       const next = changeCount(variant!.layout.elements, id, plant, by);

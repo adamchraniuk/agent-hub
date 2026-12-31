@@ -18,7 +18,7 @@ const total = (plants: Plant[]) => plants.reduce((sum, p) => sum + p.count, 0);
 
 export type Planted = { elements: LayoutElement[]; id: string; count: number } | { problem: string };
 
-const newId = (elements: LayoutElement[], start: string) => {
+export const newId = (elements: LayoutElement[], start: string) => {
   for (let i = 1; ; i++) if (!elements.some((e) => e.id === `${start}-${i}`)) return `${start}-${i}`;
 };
 
