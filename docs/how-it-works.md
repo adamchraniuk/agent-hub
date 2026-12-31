@@ -104,7 +104,7 @@ flowchart LR
 
 The pages, statuses, errors and names of steps are in Polish or English. The buttons PL and EN are in the hub's menu under "Account" and on the login page, and one choice works in every app. Until somebody chooses, the browser's language counts. An agent answers in the language of the message. Texts inside graphs are always in English. New texts are written in both languages with [language](../packages/language).
 
-The look comes from [ui](../packages/ui): colours for a light and a dark mode, type and controls. The hub, the plot editor, the screen of invoices, the PC builder and the Chrome extension use it, and the other screens follow one by one. The choice of the mode is a cookie for the whole system, and until somebody chooses, the setting of the computer counts. The buttons are in the hub's menu under "Account", and the hub tells an open frame about a change, so the screen in it changes without loading again.
+The look comes from [ui](../packages/ui): colours for a light and a dark mode, type and controls. The hub, the plot editor, the screen of invoices, the PC builder, Northdesk's panel and the Chrome extension use it, and the other screens follow one by one. The choice of the mode is a cookie for the whole system, and until somebody chooses, the setting of the computer counts. The buttons are in the hub's menu under "Account", and the hub tells an open frame about a change, so the screen in it changes without loading again.
 
 ## Adding an agent
 
@@ -127,7 +127,7 @@ bun run build
 bun run test:e2e    # after the build: every app in a real browser, with a fake model; the hub also with the real plot editor, invoices and Northdesk
 ```
 
-The browser tests need Chromium once: `bunx playwright install chromium` in `apps/hub`. Northdesk has none of its own: its panel is tested in the story that goes through the whole hub, from an order to a message to a company (`apps/hub/e2e-real/story.spec.ts`). Those of writing-assistant use its fixed port 3010, so stop that agent first. `bun run e2e` in the folder of an app runs only its own, and `bun run e2e:real` in `apps/hub` only the ones with real agents. Those start the plot editor on port 3021, as the tests of parcel-analysis do; `PLOTS_TEST_PORT` gives them another one.
+The browser tests need Chromium once: `bunx playwright install chromium` in `apps/hub`. Northdesk's panel has its own, and it also takes part in the story that goes through the whole hub, from an order to a message to a company (`apps/hub/e2e-real/story.spec.ts`); both use the ports 3048 and 3049, so run them one after the other. Those of writing-assistant use its fixed port 3010, so stop that agent first. `bun run e2e` in the folder of an app runs only its own, and `bun run e2e:real` in `apps/hub` only the ones with real agents. Those start the plot editor on port 3021, as the tests of parcel-analysis do; `PLOTS_TEST_PORT` gives them another one.
 
 GitHub Actions runs all of this in every pull request and after every push to `staging` and `main`, the browser tests of each app in a job of its own. A branch without a pull request is not tested there. One more job builds the Docker image, starts it without a model and waits until every app answers. When one fails, its screenshots and Playwright traces (writing-assistant has only screenshots) are kept with the run for 7 days; `bunx playwright show-trace trace.zip` opens a trace.
 

@@ -1,0 +1,199 @@
+import { expect, type Page, test } from "@playwright/test";
+import { answers, CHANGED_ORDER, NEW_CUSTOMER } from "./answers.ts";
+import { AUTH_URL, CUSTOMER } from "./setup.ts";
+
+/** The same order twice would be refused as already open, so each test asks for another number of reams. */
+const orderOf = (reams: number) => `Zamawiam ${reams} ryz papieru z recyklingu A4 80 g, dostawa na adres firmy. Wilk Consulting, marek.wilk@wilk-consulting.example.com`;
+const section = (page: Page, name: string) => page.getByRole("navigation", { name: "Sekcje" }).getByRole("button", { name });
+const asking = (page: Page) => page.getByRole("region", { name: "Czy wysłać to zamówienie?" });
+const list = (page: Page, name = "Prośby o zamówienie") => page.getByRole("region", { name, exact: true });
+const box = (page: Page) => page.getByRole("textbox", { name: "Wiadomość do asystenta" });
+
+async function send(page: Page, text: string) {
+  await box(page).fill(text);
+  await box(page).press("Enter");
+}
+
+async function order(page: Page, reams: number) {
+  await page.goto("/");
+  await send(page, orderOf(reams));
+  await asking(page).getByRole("button", { name: "Potwierdzam" }).click();
+  const heading = page.getByRole("heading", { name: /^Prośba o zamówienie OR-/ });
+  await expect(heading).toBeVisible();
+  return /OR-\w+/.exec((await heading.textContent())!)![0];
+}
+
+const isTooWide = (page: Page) => page.evaluate(() => [document.documentElement, ...document.querySelectorAll("main, main *")].some((box) => box.scrollWidth > box.clientWidth + 1 && ["auto", "scroll"].includes(getComputedStyle(box).overflowX) && !box.matches(".chips, .tabs")) || document.documentElement.scrollWidth > innerWidth);
+
+test("a guest is asked to sign in, and a customer sees the assistant without the back office", async ({ browser }) => {
+  const guest = await (await browser.newContext({ storageState: { cookies: [], origins: [] } })).newPage();
+  await guest.goto("/");
+  await expect(guest.getByRole("link", { name: "Przejdź do logowania" })).toHaveAttribute("href", new RegExp(`^${AUTH_URL}/login\\?to=`));
+  const customer = await (await browser.newContext({ storageState: CUSTOMER })).newPage();
+  await customer.goto("/");
+  await expect(box(customer)).toBeEnabled();
+  await expect(customer.getByRole("navigation")).toHaveCount(0);
+});
+
+test("a panel that did not open says why and opens at the next try", async ({ page }) => {
+  await page.route("**/api/config", (route) => route.fulfill({ status: 503, json: { error: "Baza nie odpowiada" } }), { times: 1 });
+  await page.goto("/");
+  await expect(page.getByRole("alert")).toHaveText("Baza nie odpowiada");
+  await page.getByRole("button", { name: "Spróbuj ponownie" }).click();
+  await expect(box(page)).toBeEnabled();
+});
+
+test("the mode chosen in another app holds here, a new one shows at once, and the language changes the whole page", async ({ page, context, baseURL }) => {
+  await context.addCookies([{ name: "agent-hub.mode", value: "dark", url: baseURL! }]);
+
+  await page.goto("/");
+  const root = page.locator("html");
+  await expect(root).toHaveAttribute("data-mode", "dark");
+  await expect(root).toHaveAttribute("lang", "pl");
+  await page.getByText("Konto", { exact: true }).click();
+  await expect(page.getByRole("button", { name: "Ciemny" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Jasny" }).click();
+  await expect(root).toHaveAttribute("data-mode", "light");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await page.getByRole("button", { name: "English" }).click();
+  await expect(root).toHaveAttribute("lang", "en");
+  await expect(page.getByRole("button", { name: "Back office" })).toBeVisible();
+  await expect(root).toHaveAttribute("data-mode", "light");
+});
+
+test("the confirmation shows the whole order, waits through a change of section, and a double click sends one decision", async ({ page }) => {
+  await page.goto("/");
+  await send(page, orderOf(20));
+  const card = asking(page);
+  for (const text of ["Wilk Consulting, Warszawa", "marek.wilk@wilk-consulting.example.com", "adres firmy z konta", "faktura VAT", "Papier ksero z recyklingu A4 80 g", "20 ryz × 20,40 zł", "408,00 zł", "501,84 zł", "Do wysłania"]) await expect(card).toContainText(text);
+  await expect(box(page)).toBeDisabled();
+  await section(page, "Przepływ").click();
+  await expect(card).toBeHidden();
+  await section(page, "Asystent zamówień").click();
+  await expect(card).toBeVisible();
+
+  const decisions: string[] = [];
+  page.on("request", (request) => { if (request.url().endsWith("/api/chat")) decisions.push(request.postData()!); });
+  await card.getByRole("button", { name: "Potwierdzam" }).evaluate((button: HTMLButtonElement) => { button.click(); button.click(); });
+  await expect(page.getByText("Prośba o zamówienie jest wysłana.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Prośba o zamówienie OR-/ })).toHaveCount(1);
+  expect(decisions).toHaveLength(1);
+});
+
+test("a cancelled order sends nothing", async ({ page }) => {
+  await page.goto("/");
+  await send(page, orderOf(21));
+  const waiting = section(page, "Zaplecze").getByLabel(/^otwarte/);
+  const before = await waiting.textContent();
+  await asking(page).getByRole("button", { name: "Anuluj" }).click();
+  await expect(page.getByText("Zamówienie anulowane. Nic nie zostało wysłane.")).toBeVisible();
+  await page.reload();
+  await expect(waiting).toHaveText(before!);
+});
+
+test("the confirmation says what a change does and that a new customer gets an account and a receipt", async ({ page }) => {
+  await page.route("**/api/chat", answers(CHANGED_ORDER));
+  await page.goto("/");
+  await send(page, "Dopisz 5 markerów i wyślij na Prostą 5");
+  const change = page.getByRole("region", { name: "Czy zmienić zamówienie OR-TEST01?" });
+  for (const text of ["Nowy adres dostawy", "Prosta 5, 00-838 Warszawa", "Dotychczas:", "Dochodzi", "Marker permanentny", "Już w prośbie", "Papier ksero A4", "zamiast 04.01.2027"]) await expect(change).toContainText(text);
+  await expect(change.getByRole("button")).toHaveText(["Potwierdzam zmianę", "Nie zmieniaj"]);
+
+  await page.unroute("**/api/chat");
+  await page.route("**/api/chat", answers(NEW_CUSTOMER));
+  await page.getByRole("button", { name: "Nowa rozmowa" }).click();
+  await send(page, "Zamawiam 2 ryzy");
+  for (const text of ["Pracownia Lipa, Kraków", "Ewa Lipa", "tel. 600 100 200", "paragon", "powstanie konto klienta", "Bez NIP-u"]) await expect(asking(page)).toContainText(text);
+});
+
+test("a connection lost after the confirmation is not shown as an order on its way", async ({ page }) => {
+  await page.goto("/");
+  await send(page, orderOf(22));
+  await expect(asking(page)).toBeVisible();
+  await page.route("**/api/chat", (route) => route.abort());
+  await asking(page).getByRole("button", { name: "Potwierdzam" }).click();
+  await expect(page.getByText("Nie wiadomo, czy zamówienie doszło do Northdesk.")).toBeVisible();
+});
+
+test("staff accept and reject requests beside the list, and the decided one stays on the screen", async ({ page }) => {
+  const [first, second] = [await order(page, 23), await order(page, 24)];
+  await section(page, "Zaplecze").click();
+  const desk = list(page);
+  await expect(desk.getByRole("button", { name: /OR-/ }).first()).toHaveAttribute("aria-current", "true");
+  await desk.getByRole("button", { name: first }).click();
+  const shown = page.getByRole("article", { name: `Prośba o zamówienie ${first}` });
+  for (const text of ["Wilk Consulting", "CUS-0000", "e-mail jest na koncie", "ul. Złota 44, 00-120 Warszawa", "wszystko z magazynu", "PAP-A4-R80", "577,12 zł"]) await expect(shown).toContainText(text);
+  const sent: string[] = [];
+  page.on("request", (request) => { if (request.url().endsWith("/decide")) sent.push(request.url()); });
+  await shown.getByRole("button", { name: "Przyjmij" }).dblclick();
+  await expect(shown.getByRole("status")).toContainText("przyjęta");
+  expect(sent).toHaveLength(1);
+
+  await desk.getByRole("button", { name: second }).click();
+  const other = page.getByRole("article", { name: `Prośba o zamówienie ${second}` });
+  await other.getByRole("button", { name: "Odrzuć" }).click();
+  await expect(other.getByRole("status")).toContainText("odrzucona");
+  await other.getByRole("button", { name: "Następna prośba" }).click();
+  await expect(page.getByRole("article").getByRole("button", { name: "Przyjmij" })).toBeVisible();
+});
+
+test("a request that changed meanwhile is not decided", async ({ page }) => {
+  const id = await order(page, 25);
+  await section(page, "Zaplecze").click();
+  await list(page).getByRole("button", { name: id }).click();
+  await page.route("**/decide", (route) => route.fulfill({ status: 409, json: { error: "Klient zmienił prośbę" } }), { times: 1 });
+  await page.getByRole("article").getByRole("button", { name: "Przyjmij" }).click();
+  await expect(page.getByRole("alert")).toContainText("Klient zmienił prośbę");
+  await expect(page.getByRole("article").getByRole("button", { name: "Przyjmij" })).toBeEnabled();
+});
+
+test("a recount goes from the stock to the count, and what is typed stays until it is sent", async ({ page }) => {
+  await page.goto("/");
+  await section(page, "Zaplecze").click();
+  const part = (name: string | RegExp) => page.getByRole("navigation", { name: "Części zaplecza" }).getByRole("button", { name });
+  await part("Magazyn").click();
+  await page.getByRole("searchbox").fill("WRI-HL-YEL");
+  await expect(page.getByText("produkty: 1", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: /^Zgłoś przeliczenie/ }).click();
+  const reason = page.getByRole("textbox", { name: /Dlaczego trzeba przeliczyć/ });
+  await reason.fill("Półka wygląda na pustą");
+  await section(page, "Asystent zamówień").click();
+  await section(page, "Zaplecze").click();
+  await expect(reason).toHaveValue("Półka wygląda na pustą");
+  let asked = false;
+  page.once("dialog", (dialog) => { asked = dialog.type() === "beforeunload"; void dialog.dismiss(); });
+  await page.close({ runBeforeUnload: true });
+  await expect.poll(() => asked).toBe(true);
+  await page.getByRole("button", { name: "Wyślij zgłoszenie" }).click();
+  await expect(page.getByText("zgłoszono przeliczenie")).toBeVisible();
+
+  await part("Przeliczenia: 1").click();
+  const shown = page.getByRole("article");
+  await expect(shown).toContainText("Półka wygląda na pustą");
+  await shown.getByRole("spinbutton", { name: "Policzona ilość" }).fill("12");
+  await shown.getByRole("button", { name: "Zapisz wynik" }).click();
+  await expect(shown.getByRole("status")).toContainText("policzono 12");
+});
+
+test("a phone shows the list, then the details, then the list again, and nothing scrolls sideways", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  expect(await isTooWide(page)).toBe(false);
+  await send(page, orderOf(26));
+  await expect(asking(page)).toBeVisible();
+  expect(await isTooWide(page)).toBe(false);
+  await asking(page).getByRole("button", { name: "Potwierdzam" }).click();
+  const id = /OR-\w+/.exec((await page.getByRole("heading", { name: /^Prośba o zamówienie OR-/ }).textContent())!)![0];
+  await section(page, "Zaplecze").click();
+  await expect(page.getByRole("article")).toBeHidden();
+  expect(await isTooWide(page)).toBe(false);
+  await list(page).getByRole("button", { name: id }).click();
+  await expect(page.getByRole("heading", { name: "Wilk Consulting" })).toBeFocused();
+  await expect(list(page)).toBeHidden();
+  expect(await isTooWide(page)).toBe(false);
+  await page.getByRole("button", { name: "Lista" }).click();
+  await expect(list(page).getByRole("button", { name: id })).toBeFocused();
+  await page.getByRole("button", { name: "Magazyn" }).click();
+  await expect(page.getByRole("searchbox")).toBeVisible();
+  expect(await isTooWide(page)).toBe(false);
+});

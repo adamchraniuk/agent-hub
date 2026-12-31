@@ -34,13 +34,14 @@ export async function startNorthdesk({ env, port = 0, now = () => new Date(), ch
 }
 
 const EMAIL = "marek.wilk@wilk-consulting.example.com";
-/** Whatever a customer writes, it looks up the same account and paper, asks for the same order, and after the click says that it went. */
+/** Whatever a customer writes, it looks up the same account and paper, asks for an order of as many reams as they said, or 20, and after the click says that it went. */
 const chat = new MockLanguageModelV4({
   doStream: async ({ prompt }) => {
     const used = new Set(prompt.flatMap(({ role, content }) => (role === "tool" ? content.flatMap((part) => (part.type === "tool-result" ? [part.toolName] : [])) : [])));
+    const quantity = Number(/(\d+) ryz/.exec(prompt.flatMap(({ role, content }) => (role === "user" ? content.flatMap((part) => (part.type === "text" ? [part.text] : [])) : [])).join(" "))?.[1] ?? 20);
     const chunks = used.has("requestOrder") ? says("Prośba o zamówienie jest wysłana. Northdesk potwierdzi ją i termin.")
-      : used.has("identifyCustomer") ? callsTool("requestOrder", { customerId: "CUS-0000", proof: EMAIL, delivery: { accountAddress: true }, lines: [{ sku: "PAP-A4-R80", quantity: 20 }] } satisfies Asked)
-      : callsTools([["identifyCustomer", { email: EMAIL }], ["checkAvailability", { product: "papier z recyklingu A4 80 g", quantity: 20 }]]);
+      : used.has("identifyCustomer") ? callsTool("requestOrder", { customerId: "CUS-0000", proof: EMAIL, delivery: { accountAddress: true }, lines: [{ sku: "PAP-A4-R80", quantity }] } satisfies Asked)
+      : callsTools([["identifyCustomer", { email: EMAIL }], ["checkAvailability", { product: "papier z recyklingu A4 80 g", quantity }]]);
     return { stream: simulateReadableStream({ chunks }) };
   },
 });

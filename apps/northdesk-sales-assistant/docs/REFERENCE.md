@@ -4,7 +4,7 @@ A customer-facing sales assistant for product lookup, availability, pricing, and
 
 The data is synthetic: a fictional Polish office-supplies wholesaler, "Northdesk". Its catalogue, sample conversations and scenarios are in Polish, the language most of its customers speak; code and documentation are in English.
 
-The panel, the customer's cards, errors and refusals are in Polish or English. The PL/EN switch in the header sets the cookie `agent-hub.language`; without it the browser's `accept-language` decides, and a request with neither gets Polish. The assistant itself answers in the language of the customer's last message. Saved text (recorded chats, results of scenario runs, rules, titles) stays in the language it was written in, and scenario runs name products in Polish.
+The panel, the customer's cards, errors and refusals are in Polish or English. The PL/EN choice in the account menu sets the cookie `agent-hub.language`; without it the browser's `accept-language` decides, and a request with neither gets Polish. The assistant itself answers in the language of the customer's last message. Saved text (recorded chats, results of scenario runs, rules, titles) stays in the language it was written in, and scenario runs name products in Polish.
 
 ## Run
 
@@ -384,7 +384,8 @@ data/      Northdesk products, stock, supply terms, customers and orders; agent 
 scripts/   data generator; `tool.ts`, which runs one chat tool from the command line
 shared/    types used by the API and the panel
 api/       NestJS server on Bun: sales agent and its back-office stores, scenarios, conversation quality and its judges, evaluations, the Flow graph
-web/       Vue 3 panel: sales chat, back office, Quality, Scenarios and Flow views
+web/       Vue 3 panel: sales chat, back office, Quality, Scenarios and Flow views; the look comes from packages/ui, and `legacy.css` holds what Quality, Scenarios and Flow still have of their own
+e2e/       browser tests of the panel
 evals/     generated results
 ```
 
