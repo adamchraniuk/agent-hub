@@ -407,6 +407,7 @@ test("a confirmation stopped halfway is not sent again by itself", async ({ page
   await expect(page.getByText("Zatrzymane.")).toBeVisible();
   await page.reload();
   await expect(page.getByText("Zatrzymane.")).toBeVisible();
+  await expect(answers(page, "Zamówienia z hurtowni")).toContainText("Nie wiadomo, czy zamówienie doszło do Northdesk.");
   await page.waitForTimeout(500);
   expect((await stats(page)).orders).toBe(1);
 });
