@@ -20,4 +20,5 @@ The look of every app: colours for the light and the dark mode, type, spacing an
 The mode is the choice of the person, kept in the cookie `agent-hub.mode`, which the browser sends to every app on this host. Without it the system decides.
 
 - A colour is always a variable, and each has both modes in one place. A test checks that text and borders of controls can be seen in both.
+- `--desk`, `--on-desk`, `--paper`, `--thread`, `--mark` and `--note` are the colours of a desk with papers on it: the ground, the text straight on it, a sheet, the thread between things, a marker and a note in the margin. `--thread` is too bright for text on paper, so use `--thread-ink` there. The hub stands on them, and the screens of the agents keep the other colours.
 - `--d-…` are the colours of a plot seen from above.

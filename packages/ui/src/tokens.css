@@ -22,6 +22,20 @@
   --shade: light-dark(rgb(16 28 22/.45), rgb(0 0 0/.6));
   --lift: 0 18px 50px light-dark(rgb(16 28 22/.26), rgb(0 0 0/.6));
 }
+/* A desk with papers on it. */
+:root {
+  --desk: light-dark(#2b5c4b, #0c1814);
+  --desk-2: light-dark(#234e3f, #08110e);
+  --on-desk: light-dark(#f3faf6, #e4efe9);
+  --on-desk-2: light-dark(#c3dccf, #9db3a8);
+  --paper: light-dark(#ffffff, #1f2a26);
+  --thread: light-dark(#ff5b35, #ff7350);
+  --on-thread: light-dark(#2a0b02, #2a0b02);
+  --thread-ink: light-dark(#b52f0e, #ff9a7e);
+  --mark: light-dark(#ffe683, #5d4c10);
+  --note: light-dark(#fff6cf, #38321a);
+  --rest: 0 1px 0 rgb(0 0 0/.12), 0 10px 24px rgb(0 0 0/.24);
+}
 /* A plot seen from above. */
 :root {
   --d-out: light-dark(#dfe5dc, #1a221d);
