@@ -241,6 +241,8 @@ export function chatTurn({ text: message, files, last, selected = 0, skills: fro
           if (!(error instanceof SiteRefused || error instanceof ParcelNotFound)) throw error;
           if (!named) show();
           const reason = error.message;
+          const { between } = error instanceof SiteRefused ? error : {};
+          if (between) choose([{ label: say(`Dodaj też ${plotNumbers([between])[0]}`, `Add ${plotNumbers([between])[0]} too`), send: inSpoken(siteWords([...plots, between], false, wish)) }]);
           if (named) choose(plots.map((p) => ({ label: say(`Działka ${plotNumbers([p])[0]}`, `Plot ${plotNumbers([p])[0]}`), send: wish ? `${p}: ${wish}` : inSpoken(showWords(p)) })));
           reply(() => `${intro()}${sameLanguage ? reason : say("Tych działek nie można połączyć w jeden teren.", "These plots cannot be one site.")}${named ? ` ${say("Którą otworzyć osobno?", "Which one shall I open alone?")}` : ""}`);
           return null;

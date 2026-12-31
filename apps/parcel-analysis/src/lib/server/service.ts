@@ -234,6 +234,9 @@ const fresh = (id: string) => emptyProject(id, DEMO_PARCELS.find((p) => p.id ===
 
 export const loadProject = async (id: string): Promise<Project> => (await store().get(owner(), id)) ?? fresh(id);
 
+/** Other sites of this person that have the plot. */
+export const sitesWith = (id: string): Promise<string[][]> => store().sitesWith(owner(), id);
+
 export class ProjectChanged extends Error {}
 
 /** `seen` is the version that the person changed. Without the check an old window would write over what the agent or another window saved. */

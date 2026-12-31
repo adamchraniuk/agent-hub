@@ -11,19 +11,25 @@ interface Props {
   working: boolean;
   onChange: (plots: string[]) => void;
   onMap: () => void;
+  /** Other sites of this person that have this plot. */
+  within: string[][];
+  onOpen: (id: string) => void;
 }
 
 /** The plots that the person counts as one site, and the ones beside it that can join. */
-export function SitePlots({ card, locked, working, onChange, onMap }: Props) {
+export function SitePlots({ card, within, locked, working, onChange, onMap, onOpen }: Props) {
   const say = useSay();
   const ids = card.plots.map((p) => p.id);
   const numbers = plotNumbers([...ids, ...card.around.map((p) => p.id)]);
   const zones = plotZones(card);
   const full = ids.length >= MAX_PLOTS;
+  const shared = card.around.find((p) => p.sharesBuilding && !p.road);
   return (
     <section data-testid="site-plots">
       <h3>{say("Działki terenu", "Plots of the site")}</h3>
       {ids.length > 1 && <p className="fine">{say("Liczę je jako jeden teren inwestycji. Nie sprawdzam, czyje są.", "They count as one building site. Who owns them is not checked.")}</p>}
+      {within.map((plots) => <p key={plots[0]} className="note">{say(`Ta działka jest też w Twoim terenie: ${plotNumbers(plots).join(", ")}.`, `This plot is also in your site: ${plotNumbers(plots).join(", ")}.`)} <button type="button" className="s" disabled={locked} onClick={() => onOpen(plots[0]!)}>{say("Otwórz teren", "Open the site")}</button></p>)}
+      {shared && !full && <p className="note">{say(`Budynek z ewidencji stoi na tym terenie i na działce ${plotNumbers([shared.id])[0]}. Jeśli też do Ciebie należy, dodaj ją.`, `A building of the register stands on this site and on plot ${plotNumbers([shared.id])[0]}. If it is yours too, add it.`)} <button type="button" className="s" disabled={locked} onClick={() => onChange([...ids, shared.id])}>{say(`Dołącz ${plotNumbers([shared.id])[0]}`, `Join ${plotNumbers([shared.id])[0]}`)}</button></p>}
       <ul className="plots">
         {card.plots.map((p, i) => (
           <li key={p.id}>

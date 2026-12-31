@@ -150,6 +150,13 @@ describe("plots that differ", () => {
     expect(other.gaps.find((g) => g.id === "plots-differ")?.detail).toContain("2: plan 8");
   });
 
+  test("a building on this plot and on the next one is told", () => {
+    const next = { id: EAST, polygon: eastOf().polygon };
+    const around = (x: number) => buildSiteCard([part(squareSources({ neighbours: [next], buildings: [{ id: "b", kind: "m", storeys: 1, polygon: [rectangle(x, 20, 8, 8, 0)] }] }))]).around;
+    expect(around(40)).toMatchObject([{ id: EAST, sharesBuilding: true }]);
+    expect(around(25)).toMatchObject([{ id: EAST, sharesBuilding: false }]);
+  });
+
   test("a road is told, and does not make the zones differ", () => {
     const road = site({ zones: [], landUse: [{ code: "dr", polygon: [rectangle(60, 20, 40, 40, 0)] }] });
     expect(road.gaps.map((g) => g.id)).toContain("road-in-site");
@@ -161,6 +168,10 @@ describe("plots that differ", () => {
     expect(refused({ polygon: [rectangle(60, 60, 40, 40, 0)] })).toContain("tylko narożnikiem");
     expect(refused({ polygon: [rectangle(80, 20, 40, 40, 0)] })).toContain("nie mają wspólnej granicy");
     expect(refused({ polygon: [rectangle(65, 20, 40, 40, 0)] }, { neighbours: [{ id: "326201_1.0001.3", polygon: [rectangle(42.5, 20, 5, 40, 0)] }] })).toContain("działka 3");
+    const ditch = [rectangle(42.5, 20, 5, 40, 0)];
+    const apart = (landUse: ParcelSources["landUse"]) => { try { site({ polygon: [rectangle(65, 20, 40, 40, 0)] }, { landUse, neighbours: [{ id: "326201_1.0001.3", polygon: ditch }] }); } catch (error) { return error as SiteRefused; } throw new Error("joined"); };
+    expect(apart([]).between).toBe("326201_1.0001.3");
+    expect(apart([{ code: "dr", polygon: ditch }])).toMatchObject({ between: undefined, message: expect.stringContaining("rozdziela je droga, działka 3") });
     expect(refused({ crs: "EPSG:2176" })).toContain("strefach układu");
     expect(refused({ polygon: [rectangle(240, 20, 400, 40, 0)] })).toContain("400 m");
   });

@@ -97,6 +97,16 @@ test("refusals: the main plot, the same plot twice, too many, plots apart, an ol
   expect((await opened()).project.plots).toEqual(BOTH);
 });
 
+test("another plot of the site says that it is in it", async () => {
+  await change(BOTH);
+  const beside = (await (await get(parcel, DEMO_BESIDE)).json()) as { within: string[][] };
+  expect(beside.within).toEqual([BOTH]);
+  expect(((await (await get(parcel, NARROW)).json()) as { within: string[][] }).within).toEqual([]);
+  signedInAs({ ...OLA, id: "ewa" });
+  expect(((await (await get(parcel, DEMO_BESIDE)).json()) as { within: string[][] }).within).toEqual([]);
+  signedInAs(OLA);
+});
+
 test("the browser cannot write the plots by itself", async () => {
   await send(project, { id: NARROW, patch: { plots: [NARROW, RECT], brief: { buildingType: "dom", minArea: null, wishes: "" } } });
   expect((await opened()).project.plots).toBeUndefined();

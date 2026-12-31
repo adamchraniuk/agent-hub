@@ -10,7 +10,7 @@ import type { Project } from "./project";
 import { largestZone } from "./zoneAreas";
 import type { Edge, Note, ParcelCard, ParcelSources, PlanReading, PlotBeside, SitePlot, SourceName } from "./types";
 
-const ROAD_USE = /^(dr|Tp)$/;
+export const ROAD_USE = /^(dr|Tp)$/;
 const ROAD_ZONE = /KD|KR|KX|KPR/;
 const EDGE_STEP = 0.5;
 const SAMPLE = 0.1;
