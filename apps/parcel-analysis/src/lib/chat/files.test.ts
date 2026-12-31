@@ -173,6 +173,14 @@ test("a digit read wrong does not lead to a plot of the same number far away", a
     expect(await findFromFile({ ...PLACE, ...place })).toMatchObject({ places: [], missing: ["16/9"] });
 });
 
+test("a name of a precinct with a number in it is found when the reader takes them apart", async () => {
+  const asked = register(OTHER);
+  const plot = { ...PLOT, number: "111/4", precinctNumber: "114", precinctName: "Dąbie" };
+  globalThis.fetch = ((inner) => async (url: string) => (decodeURIComponent(String(url).replaceAll("+", " ")).includes("id=Dąbie 111/4&") ? new Response("-1 brak wyników") : inner(url as never)))(globalThis.fetch) as never;
+  expect(await findFromFile({ ...PLACE, plots: [plot], town: "Szczecin" })).toMatchObject({ places: [{ id: OTHER }], missing: [] });
+  expect(asked.some((words) => words.includes("id=Dąbie 114 111/4&"))).toBe(true);
+});
+
 test("a plot that the register does not have is named, and a wish waits for the choice", async () => {
   register(ID);
   const { id } = await send(await pdf("Wypis z rejestru gruntów. 326201_1, obręb 4119, działka nr 16/9 oraz działka nr 16/10"));

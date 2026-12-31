@@ -119,7 +119,10 @@ async function findFilePlot(plot: FilePlot, { town, municipality }: FilePlace): 
   const tried = new Set<string>();
   // A digit read wrong must not lead to a plot of the same number in another part of the country.
   const cities = town || municipality ? [town, municipality].filter((city) => city !== null) : [null];
-  for (const city of cities) for (const precinct of precinctNumber || precinctName ? [precinctNumber, precinctName] : [null]) {
+  // Cities number the precincts inside a name, as in "Dąbie 114", and there the reader gives the name and the number apart.
+  const whole = precinctNumber && precinctName && !/\d$/.test(precinctName) ? `${precinctName} ${Number(precinctNumber)}` : null;
+  const precincts = [whole, precinctNumber, precinctName].filter((name) => name !== null);
+  for (const city of cities) for (const precinct of precincts.length ? precincts : [null]) {
     if ((!city && precinct !== precinctName) || (!precinct && (precinctNumber || precinctName)) || (!city && !precinct) || tried.has(`${city}|${precinct}`)) continue;
     tried.add(`${city}|${precinct}`);
     const found = await byPlot({ city, precinct, plot: number, street: null, number: null, onlyPlace: true }, true);
