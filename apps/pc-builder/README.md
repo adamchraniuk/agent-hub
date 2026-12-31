@@ -8,15 +8,20 @@ This is a proof of concept that runs on your own computer.
 
 - **The model chooses, code checks.** The model returns part ids only. Sockets, sizes, watts, plugs, the sum and the budget are calculated in code, so the model cannot invent a price or a specification.
 - **Unknown is never "fits".** A missing value gives the result "to check", with the reason.
+- **You see the price of a change before you make it.** Each part you could take instead says how much more or less it costs, and whether it fits or which rule it breaks.
 - **Your decisions stay.** Swap a part and the agent changes the rest around it.
 - **You can watch it work.** The architecture page replays your last run step by step: which code ran, when the model was asked, what the checks said.
 - **An honest no.** When the budget is too small, the app shows the cheapest build that works and how much is missing.
 
-![Two builds for a 1440p gaming computer](docs/images/builds.png)
+![Two builds for a 1440p gaming computer, side by side](docs/images/builds.png)
+
+![The parts of one build, with other graphics cards to choose from](docs/images/parts.png)
 
 | Architecture: what is connected, and a replay of your last run | Quality: results of the evaluation |
 |---|---|
 | ![Architecture](docs/images/architecture.png) | ![Quality](docs/images/quality.png) |
+
+The pictures of the builds come from the built-in test model (`fake:demo`).
 
 Latest evaluation: [16 descriptions on Claude Haiku](evals/results.md), one run each. It checks rules and budget, not whether an expert would choose the same parts.
 
@@ -57,16 +62,22 @@ Sources and licences: [NOTICE.md](NOTICE.md).
 
 ## Privacy
 
-- The server saves nothing that you write. Your description and builds stay in the browser tab until you close it or press "Zacznij od nowa" ("Start again").
+- The server saves nothing that you write. Your description and builds stay in the browser tab until you close it or press "Zacznij od nowa" ("Start again"), which asks first.
 - Prices that you type stay in this browser until you remove them, separately for each account. They go to the local server and, as part prices, to the model.
 - The record of a run for the architecture page has no text of yours and stays in the tab.
 - The description goes to the model provider that you chose, and to nobody else. Do not write personal data in it.
 - The app has no analytics and loads nothing from other websites.
 - It listens only on this computer and answers only people with an account. Do not put it on the internet as it is. See [SECURITY.md](SECURITY.md).
 
+## Screen
+
+- **Needs first, then builds.** When the builds are there, the description and the needs fold to one line. "Zmień potrzeby" ("Change the needs") opens them again.
+- **Two views of the builds:** "Porównaj" ("Compare") has a row for each part and a column for each build. "Zmień części" ("Change parts") has the parts of one build, and beside them the sum, the rules, the request to the agent and the shopping list.
+- **The look** comes from [ui](../../packages/ui), in a light and a dark mode. The mode, the language and the account are in the menu with your name.
+
 ## Languages
 
-Screens, errors, checks and steps are in Polish or English, as the person chose with "PL" and "EN" ([language](../../packages/language)). The model writes the reasons and the summary in the language of the person's own words, also when the screens are in the other one. A build keeps one name as its key, so it is found again after a switch. What was already written stays in its language.
+Screens, errors, checks and steps are in Polish or English, as the person chose in the menu ([language](../../packages/language)). The model writes the reasons and the summary in the language of the person's own words, also when the screens are in the other one. A build keeps one name as its key, so it is found again after a switch. What was already written stays in its language.
 
 ## Use from another app
 

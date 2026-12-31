@@ -23,11 +23,16 @@ test("every screen is in English, and a build is still there after a switch to P
   await page.getByRole("button", { name: "Choose two builds" }).click();
   const builds = page.getByTestId("build");
   await expect(builds).toHaveCount(2);
-  const slot = builds.first().getByTestId("slot-gpu");
+  expect(await leftovers(page)).toEqual([]);
+  await page.getByRole("button", { name: "Change parts: Most power for the budget" }).click();
+  const editor = (name: string) => page.getByRole("article", { name });
+  const slot = editor("Most power for the budget").getByTestId("slot-gpu");
   await slot.getByRole("button", { name: /Enter a price/ }).click();
   await slot.getByLabel("My price in złoty").fill("3,100.50");
   await slot.getByRole("button", { name: "Save" }).click();
   await expect(slot.locator(".price")).toHaveText("3,100.5 zł");
+  await slot.getByRole("button", { name: "Change: Graphics card" }).click();
+  await expect(slot.getByRole("list", { name: "Graphics card: options" })).toContainText("Breaks a rule: Picture on the monitor");
   expect(await leftovers(page)).toEqual([]);
 
   await page.getByRole("link", { name: "Architecture" }).click();
@@ -42,11 +47,16 @@ test("every screen is in English, and a build is still there after a switch to P
   expect(await leftovers(page)).toEqual([]);
 
   await page.getByRole("link", { name: "Builder" }).click();
+  await page.getByText("Ola", { exact: true }).click();
   await page.getByRole("button", { name: "Polski" }).click();
   await expect(page.getByRole("heading", { name: "Złóż komputer" })).toBeVisible();
+  await page.getByRole("button", { name: "Porównaj" }).click();
   await expect(builds.nth(1).getByRole("heading", { name: "Cichy i z zapasem" })).toBeVisible();
-  await builds.nth(1).getByLabel("Co zmienić").fill("Ciszej");
-  await builds.nth(1).getByRole("button", { name: "Zmień zestaw" }).click();
-  await expect(builds.nth(1)).toContainText("Odpowiedź testowa");
-  await expect(builds.first()).toContainText("A test answer");
+  await page.getByRole("button", { name: "Zmień części: Cichy i z zapasem" }).click();
+  const second = editor("Cichy i z zapasem");
+  await second.getByLabel("Co zmienić").fill("Ciszej");
+  await second.getByRole("button", { name: "Zmień zestaw" }).click();
+  await expect(second).toContainText("Odpowiedź testowa");
+  await page.getByRole("group", { name: "Zestaw", exact: true }).getByRole("button", { name: "Najwięcej mocy w budżecie" }).click();
+  await expect(editor("Najwięcej mocy w budżecie")).toContainText("A test answer");
 });

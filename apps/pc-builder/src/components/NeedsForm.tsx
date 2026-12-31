@@ -18,7 +18,7 @@ export function NeedsForm({ catalog, needs, owned, disabled, onNeeds, onOwned }:
   const [problem, setProblem] = useState<string | null>(null);
   const set = (change: Partial<Needs>) => onNeeds({ ...needs, ...change });
   const amount = (id: string, label: string, key: "budget" | "ramGb" | "storageGb", min: number, max: number, hint: string) => (
-    <label htmlFor={id}>{label}
+    <label className="f" htmlFor={id}>{label}
       <input id={id} type="number" min={min} max={max} placeholder={hint} defaultValue={needs[key] ?? ""} key={`${id}-${needs[key] ?? ""}`}
         onBlur={(e) => {
           const v = Math.round(Number(e.target.value));
@@ -43,11 +43,11 @@ export function NeedsForm({ catalog, needs, owned, disabled, onNeeds, onOwned }:
   return (
     <fieldset className="needs" disabled={disabled}>
       <div className="grid">
-        <label htmlFor="use">{say("Do czego", "Purpose")}
+        <label className="f" htmlFor="use">{say("Do czego", "Purpose")}
           <select id="use" value={needs.use} onChange={(e) => set({ use: e.target.value as Needs["use"] })}>{USES.map((u) => <option key={u} value={u}>{useName(u)}</option>)}</select>
         </label>
         {amount("budget", say("Budżet (zł)", "Budget (zł)"), "budget", BUDGET.min, BUDGET.max, say("nie podano", "not given"))}
-        <label htmlFor="resolution">Monitor
+        <label className="f" htmlFor="resolution">Monitor
           <select id="resolution" value={needs.resolution ?? ""} onChange={(e) => set({ resolution: (e.target.value || null) as Needs["resolution"] })}>
             <option value="">{say("nie podano", "not given")}</option>{RESOLUTIONS.map((r) => <option key={r}>{r}</option>)}
           </select>
@@ -55,11 +55,11 @@ export function NeedsForm({ catalog, needs, owned, disabled, onNeeds, onOwned }:
         {amount("ram", say("Pamięć, min. (GB)", "Memory, min. (GB)"), "ramGb", 8, 256, say("dobierz", "choose for me"))}
         {amount("disk", say("Dysk, min. (GB)", "Disk, min. (GB)"), "storageGb", 250, 16_000, say("dobierz", "choose for me"))}
       </div>
-      {problem && needs.budget === null && <p className="warn" role="alert">{problem}</p>}
+      {problem && needs.budget === null && <p className="issue" role="alert">{problem}</p>}
       <div className="row">
-        {([["quiet", say("Cichy", "Quiet")], ["small", say("Mała obudowa", "Small case")], ["wifi", "Wi-Fi"]] as const).map(([key, label]) => <label key={key} className="check"><input type="checkbox" checked={needs[key]} onChange={(e) => set({ [key]: e.target.checked })} /> {label}</label>)}
+        {([["quiet", say("Cichy", "Quiet")], ["small", say("Mała obudowa", "Small case")], ["wifi", "Wi-Fi"]] as const).map(([key, label]) => <label key={key} className="c"><input type="checkbox" checked={needs[key]} onChange={(e) => set({ [key]: e.target.checked })} /> {label}</label>)}
       </div>
-      <label htmlFor="wishes">{say("Inne życzenia", "Other wishes")}<textarea id="wishes" rows={2} maxLength={600} value={needs.wishes} onChange={(e) => set({ wishes: e.target.value })} /></label>
+      <label className="f" htmlFor="wishes">{say("Inne życzenia", "Other wishes")}<textarea id="wishes" rows={2} maxLength={600} value={needs.wishes} onChange={(e) => set({ wishes: e.target.value })} /></label>
       <h3>{say("Już mam", "I already have")}</h3>
       <ul className="owned" data-testid="owned">
         {KINDS.filter((k) => owned[k]).map((k) => {

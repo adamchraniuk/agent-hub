@@ -57,7 +57,7 @@ export function QualityView({ quality }: { quality: Quality | null }) {
         <ul className="legend">{names().map((n, i) => <li key={n}><span className={`dot v${i}`} />{n}</li>)}<li><span className="limit" />{say("Budżet", "Budget")}</li></ul>
         <Chart rows={priced} max={top} ticks={Array.from({ length: top / 5000 + 1 }, (_, i) => i * 5000)} unit={(v) => say(`${v / 1000} tys. zł`, `${v / 1000}k zł`)} label={say("Cena obu zestawów i budżet dla każdego opisu", "Price of both builds and the budget for each description")}
           tip={(c) => `${say("Budżet", "Budget")} ${zl(c.budget!)}. ${c.prices.map((p, i) => `${names()[i]}: ${zl(p)}`).join(". ")}.`}
-          draw={(c, x) => <><line className="budget" x1={x(c.budget!)} x2={x(c.budget!)} y1={4} y2={ROW - 4} />{c.prices.map((p, i) => <circle key={i} className={`v${i}`} cx={x(p)} cy={i ? 20 : 10} r={4.5} />)}</>} />
+          draw={(c, x) => <><line className="budget" x1={x(c.budget!)} x2={x(c.budget!)} y1={4} y2={ROW - 4} />{c.prices.map((p, i) => i ? <rect key={i} className="v1" x={x(p) - 4} y={16} width={8} height={8} /> : <circle key={i} className="v0" cx={x(p)} cy={10} r={4.5} />)}</>} />
       </section>
       <section className="ask">
         <h2>{say("Czas odpowiedzi", "Time to answer")}</h2>
