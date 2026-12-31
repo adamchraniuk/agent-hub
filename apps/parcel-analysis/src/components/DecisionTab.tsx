@@ -3,6 +3,7 @@ import { useLanguage, useSay } from "language/react";
 import { type FormEvent, useState } from "react";
 import { named, VERDICTS } from "@/lib/names";
 import type { Decision, Project, Task } from "@/lib/project";
+import { forOtherPlots, OTHER_PLOTS } from "@/lib/site";
 import { StepView } from "./StepView";
 
 const CHOICES = Object.keys(VERDICTS) as Decision["verdict"][];
@@ -39,7 +40,7 @@ export function DecisionTab({ project, team, variant, onDecision, onTasks }: Pro
           <label className="f">{say("Kto decyduje", "Who decides")}<select value={person} onChange={(e) => setPerson(e.target.value)}>{team.map((t) => <option key={t} value={t}>{named(t)}</option>)}</select></label>
           <button type="submit" className="main" disabled={!reason.trim()}>{say("Zapisz decyzję", "Save the decision")}</button>
         </form>
-        {project.decision && <p className="good" role="status">{say("Zapisano:", "Saved:")} {VERDICTS[project.decision.verdict][language]}, {named(project.decision.person)}, {new Date(project.decision.at).toLocaleString(localeOf(language))}.</p>}
+        {project.decision && <p className="good" role="status">{say("Zapisano:", "Saved:")} {VERDICTS[project.decision.verdict][language]}, {named(project.decision.person)}, {new Date(project.decision.at).toLocaleString(localeOf(language))}.{forOtherPlots(project) && ` ${OTHER_PLOTS()}`}</p>}
       </section>
       <section>
         <h3>{say("Zadania", "Tasks")}</h3>

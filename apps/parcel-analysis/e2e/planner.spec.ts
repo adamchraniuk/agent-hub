@@ -118,7 +118,7 @@ test.describe(() => {
     const [sent] = await Promise.all([page.waitForRequest("**/api/garden-picture"), panel.getByRole("button", { name: "Zrób obraz z tego widoku" }).click()]);
     expect(sent.postDataJSON()).toMatchObject({ view: expect.stringMatching(/^data:image\/jpeg/), board: { image: expect.stringMatching(/^data:image\/jpeg/), photos: [] } });
     await expect(panel.getByRole("img", { name: "Ogród jak na zdjęciu" })).toBeVisible();
-    const [view] = await Promise.all([page.waitForEvent("download"), panel.getByRole("button", { name: "Pobierz widok" }).click()]);
+    const [view] = await Promise.all([page.waitForEvent("download", { timeout: 30_000 }), panel.getByRole("button", { name: "Pobierz widok" }).click()]);
     expect(view.suggestedFilename()).toBe("widok-ogrodu.jpg");
     await page.screenshot({ path: "test-results/17-photo.png" });
     await page.keyboard.press("Escape");

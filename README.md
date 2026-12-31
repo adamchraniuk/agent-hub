@@ -8,7 +8,7 @@ One chat, five AI agents. You write what you need, and the hub finds the right a
 
 | | What it does |
 |---|---|
-| [Plots of land](apps/parcel-analysis) | Finds any plot in Poland, also from a PDF or a photo of an extract from the land register, reads its zoning and lays out a house or a garden on it. A garden gets real plants and 800 pieces to choose from, such as sheds, swings and furniture, and you can walk through it in 3D. You can also lay it out by hand, with a right click on the plan. Code checks each layout against the law. |
+| [Plots of land](apps/parcel-analysis) | Finds any plot in Poland, also from a PDF or a photo of an extract from the land register, reads its zoning and lays out a house or a garden on it. Neighbouring plots can be joined into one site. A garden gets real plants and 800 pieces to choose from, such as sheds, swings and furniture, and you can walk through it in 3D. You can also lay it out by hand, with a right click on the plan. Code checks each layout against the law. |
 | [Office supplies](apps/northdesk-sales-assistant) | Answers a wholesaler's customers about products, stock and prices, and takes orders. An order goes out only after a click. |
 | [PC builder](apps/pc-builder) | Chooses parts for a computer within your budget. Code checks that they fit together. |
 | [Translation and correction](apps/writing-assistant) | Translates between Polish and English and corrects texts, also in a Chrome extension. |

@@ -6,6 +6,7 @@ import type { Piece } from "@/lib/garden/pieces/piece";
 import type { SpeciesDraft } from "@/lib/garden/speciesDraft";
 import type { Skill } from "@/lib/skills";
 import type { PlantPictures } from "@/lib/server/pictures";
+import type { SiteChange } from "@/lib/server/service";
 import type { ManagedSpecies } from "@/lib/server/manageSpecies";
 import type { Picture } from "@/lib/sources/pictures";
 import type { Located } from "@/lib/locate";
@@ -44,6 +45,7 @@ export const api = {
   state: () => fetch("/api/state").then((r) => read<AppState>(r)),
   parcel: (id: string, refresh = false) =>
     fetch(`/api/parcel?id=${encodeURIComponent(id)}${refresh ? "&refresh=1" : ""}`).then((r) => read<{ card: ParcelCard; stale: string | null; project: Project }>(r)),
+  site: (id: string, plots: string[], version: string, check: boolean) => send<SiteChange & { card: ParcelCard; project: Project }>("POST", "site", { id, plots, version, check }),
   drawing: (id: string) => fetch(`/api/drawing?id=${encodeURIComponent(id)}`).then((r) => read<PlanLayer>(r)),
   parcelAt: (lng: number, lat: number) => fetch(`/api/parcel-at?lng=${lng}&lat=${lat}`).then((r) => read<Located["places"][number]>(r)),
   find: (text: string) => fetch(`/api/find?q=${encodeURIComponent(text)}`).then((r) => read<Located>(r)),

@@ -7,7 +7,7 @@ import { chosenPiece } from "../garden/pieces/known";
 import { plantsOf } from "../garden/plants";
 import { area, areaOf, capsule, dist, intersect, overlapArea, type Polygon, polygonDistance, segmentDistance, segments, subtract, union } from "../geo/polygon";
 import type { Assumptions, ElementKind, Layout, LayoutElement, ParcelCard, Zoning } from "../types";
-import { type Add, checkCompany, type CheckResult, m, pct, reachable, type RuleResult, shapeOf, sqm } from "./check";
+import { type Add, checkCompany, checkInnerLines, checkSeveralPlans, type CheckResult, m, pct, reachable, type RuleResult, shapeOf, sqm } from "./check";
 import type { SkillRules } from "./skillRules";
 
 export const GARDEN_NOT_CHECKED: Both<string[]> = {
@@ -152,6 +152,7 @@ export function checkGarden(card: ParcelCard, zoning: Zoning, skill: SkillRules,
     const bad = closer(roofs, 3);
     add("law", "boundary-roof", "§ 11", "Wiata, altana i domek min. 3 m od granicy", bad.length ? "verify" : "pass",
       bad.length ? say(`${bad.map((x) => `${x.e.label}: ${m(x.d)}`).join("; ")}. Sprawdź wyjątki dla małych obiektów albo zgodę sąsiada.`, `${bad.map((x) => `${x.e.label}: ${m(x.d)}`).join("; ")}. Check the exceptions for small structures or ask the neighbour for consent.`) : say("Zachowane.", "Kept."), bad.map((x) => x.e.id));
+    checkInnerLines(card, roofs, add);
   }
   const fires = elements.filter((e) => isFire(e));
   if (fires.length) {
@@ -190,6 +191,7 @@ export function checkGarden(card: ParcelCard, zoning: Zoning, skill: SkillRules,
 
   const buildings: LayoutElement[] = [];
   skill.rules.forEach((rule, i) => checkCompany(rule, `company-${i}`, elements.filter((e) => !e.existing), buildings, add));
+  if (results.some((r) => r.level === "plan")) checkSeveralPlans(card, results, card.localPlan ? `plan nr ${card.localPlan.plan}` : "plan ogólny", add);
   return { results, metrics, ok: !results.some((r) => r.status === "fail") };
 }
 

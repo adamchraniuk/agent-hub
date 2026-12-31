@@ -8,10 +8,11 @@ import { bounds, dist, type Point, type Ring } from "../geo/polygon";
 import { named } from "../names";
 import type { Project, Variant } from "../project";
 import { checkLayout, shapeOf } from "../rules/check";
+import { insideOf, ONE_SITE, plotNumbers, siteTitle } from "../site";
 import type { Skill } from "../skills";
 import type { ElementKind, ParcelCard } from "../types";
 
-const LAYERS: Record<string, number> = { PARCEL: 1, NEIGHBOURS: 8, BUILDING_LINES: 6, EXISTING: 9, BUILDING: 5, PARKING: 4, DRIVE: 3, PATH: 2, TERRACE: 30, WASTE: 34, BED: 82, HEDGE: 96, TREE: 94, WATER: 140, CARPORT: 14, GAZEBO: 32, SHED: 36, FURNITURE: 40, PLANTS: 72, DIMENSIONS: 7, LABELS: 7, NOTES: 1 };
+const LAYERS: Record<string, number> = { PARCEL: 1, PARCEL_PARTS: 9, NEIGHBOURS: 8, BUILDING_LINES: 6, EXISTING: 9, BUILDING: 5, PARKING: 4, DRIVE: 3, PATH: 2, TERRACE: 30, WASTE: 34, BED: 82, HEDGE: 96, TREE: 94, WATER: 140, CARPORT: 14, GAZEBO: 32, SHED: 36, FURNITURE: 40, PLANTS: 72, DIMENSIONS: 7, LABELS: 7, NOTES: 1 };
 const LAYER_OF: Record<ElementKind, string> = { building: "BUILDING", parking: "PARKING", drive: "DRIVE", path: "PATH", terrace: "TERRACE", waste: "WASTE",
   bed: "BED", hedge: "HEDGE", tree: "TREE", water: "WATER", carport: "CARPORT", gazebo: "GAZEBO", shed: "SHED", furniture: "FURNITURE" };
 
@@ -34,6 +35,7 @@ function notes(card: ParcelCard, project: Project, skill: Skill, variant: Varian
   const by = (status: string, prefix: string) =>
     check.results.filter((r) => r.status === status).map((r) => `${prefix}: ${named(r.title)} (${named(r.source)}). ${r.detail}`);
   return [
+    ...(card.plots.length > 1 ? [`${siteTitle(card.plots.map((p) => p.id))}. ${ONE_SITE()}`] : []),
     say(`Układ współrzędnych: PL-2000, ${card.crs}.`, `Coordinate system: PL-2000, ${card.crs}.`),
     say("To nie jest pomiar ani mapa do celów projektowych. Wymaga potwierdzenia przez geodetę.", "This is not a survey or a map for design. A surveyor must confirm it."),
     ...(checkedByUser(project.zoning) || skill.rules.use === "garden" ? [] : [say(`Parametry zabudowy ${project.zoning!.confirmed ? "przyjął agent i nikt ich nie sprawdził" : "nie są zatwierdzone"}. Wynik sprawdzenia jest wstępny.`, `The parameters of the plan ${project.zoning!.confirmed ? "were accepted by the agent and nobody has checked them" : "are not confirmed"}. The result of the check is preliminary.`)]),
@@ -75,6 +77,13 @@ export function toDxf({ card, project, skill, variant }: { card: ParcelCard; pro
   for (const b of card.buildings) poly(b.polygon[0]!, "EXISTING", true);
   for (const l of card.buildingLines) poly(l.points, "BUILDING_LINES", false);
   for (const ring of card.polygon) poly(ring, "PARCEL", true);
+  if (card.plots.length > 1) {
+    const numbers = plotNumbers(card.plots.map((p) => p.id));
+    card.plots.forEach((p, i) => {
+      for (const ring of p.polygon) poly(ring, "PARCEL_PARTS", true);
+      label(insideOf(p.polygon), 0.8, numbers[i]!, "PARCEL_PARTS");
+    });
+  }
   const ring = card.polygon[0]!;
   for (const { from, to } of card.measurements.sides) {
     const [a, b] = [ring[from]!, ring[to]!];

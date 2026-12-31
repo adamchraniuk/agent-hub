@@ -21,7 +21,7 @@ The page needs an account of the [system's login](../auth). Each person has thei
 
 `MODEL=claude-code:opus`, the default, uses the Claude Code login on this computer. It needs no key, counts towards the limits of your subscription, and is only for your own local work: an app that serves other people needs an API key. `anthropic:<model>`, `google:<model>`, `openai:<model>` and `xai:<model>` use the key of that provider. The setting comes from [agent-models](../../packages/agent-models), shared with the other apps of this repository.
 
-`MODEL=fake:demo` needs no key. It answers from saved files, only for the four demo parcels, and the app shows that it is a test model.
+`MODEL=fake:demo` needs no key. It answers from saved files, only for the demo parcels, and the app shows that it is a test model.
 
 ```sh
 bun run test              # geometry, card, rules, extraction, agent loop, API, exports
@@ -39,6 +39,8 @@ bun run eval --model fake:demo   # dry run of the eval, no key and no report fil
 The eval needs the key of every model in `evals/config.json`, or choose one with `--model google:gemini-4-neon`. The config also holds the prices, the number of runs and the cost limit. No new call starts above the limit.
 
 ## Path through the app
+
+**Several plots:** a property is often more than one plot of the register. In the step **Plot**, "Add a neighbouring plot" lists the plots that touch the open one. An added plot joins it into one site: one outline, one design, and shares counted from the whole area. The old boundaries stay on the drawing as thin dashed lines. The app does not check who owns the plots. How a site is counted: [docs/data-and-rules.md](docs/data-and-rules.md#several-plots-as-one-site).
 
 **Garden:** for a parcel with a house choose the skill **Ogród**. The agent gets the aerial photo and returns a terrace, paths, beds, trees, furniture and a carport at real size. Every element has its sizes: sides, greatest length and width of irregular shapes, and height, on the drawing (zoom in for the small ones), in the list, in the PDF and in the DXF. Code refuses things of unreal size, such as a 0.5 m table. Beds have a plant list with the number and the grown width of each plant, and code checks that they fit. The agent plants only species from the database: it answers with the id of a species, a count and an optional variety, and code writes the name and the size. An unknown or hidden species goes back to the model, and one that is still wrong at the end is left out, which the design says. Plants that already grow on the plot, or that a saved garden already has, stay as they are. Furniture, gazebos, sheds and carports are **pieces**: concrete things with a name, a real size, a style and materials. The agent answers with the id of a piece, and code writes its size and height. An unknown id and a mix of more than two styles go back to the model. The Plan tab is not needed. The list of plants to buy shows a picture of each one, with its author and license.
 

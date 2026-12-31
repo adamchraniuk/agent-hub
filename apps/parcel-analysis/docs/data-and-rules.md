@@ -16,6 +16,8 @@ Four plots in Szczecin with saved data, so that the demo works when a public ser
 - **93/7:** the zone has the letters U and MN, but the resolution allows a flat only together with services, and none in the strip that separates the cemetery. The app offers houses there and asks the user to check the form of the building. The plans also differ: floor area ratio 0.8 and 1.4, height 12.5 m and 12 m.
 - **111/4:** without a local plan the values come from the general plan, and the parking rate stays a gap.
 
+- **16/10** (`326201_1.4119.16/10`) is saved too, as the neighbour of 16/9, to show a site of two plots. It is not in the list of demo plots. Its zone and building line were read from the drawing by a model, like the others.
+
 `bun run fixtures` fetches the plots again. It keeps saved resolutions and readings of drawings; delete a `.plan.json` to have that drawing read by a model again.
 
 The saved resolutions leave out the annexes, because those name private persons who objected to a plan.
@@ -68,5 +70,15 @@ Legal rules checked:
 | § 32 | Green area | only for the building types it names; otherwise the plan value applies |
 
 The values were read in the text of the regulation.
+
+### Several plots as one site
+
+A person can join up to 6 plots that share a boundary into one site of at most 400 m. The project stays under its first plot, the main one, which cannot be taken out.
+
+- **Joining:** the outlines come from ULDK. Corners closer than 5 cm become one. Plots that share less than 1 m of boundary are refused with the reason, also when a road or another plot lies between them. A hole under 1 m² is closed, and a larger one is a plot of somebody else, with a boundary like any other.
+- **Distances** (§ 11, 16, 20) are measured only to the outer boundary, and **shares** are counted from the whole site. § 11 speaks of the boundary of the building plot, and courts count several plots of the register as one when one permit covers them (NSA II OSK 2133/20). Some offices still ask to join the plots first. So a building on or near an inner boundary (3 m, or 4 m with a window or door) is always "to check", never broken and never fine.
+- **Different plans or zones:** the limits come from the zone that takes most of the site, and every rule of the plan that passes becomes "to check".
+- **Adding or taking out a plot** never moves or removes an element. What ends up outside is marked. When the main plan or zone changes, the parameters have to be confirmed again.
+- **Not checked:** who owns the plots, and the exceptions for small structures, which may count per plot of the register.
 
 Fire safety, sunlight, utilities and everything else are listed as "not checked". The app says "meets the checked rules", never "compliant with the law".

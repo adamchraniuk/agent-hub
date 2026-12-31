@@ -27,10 +27,14 @@ export interface Decision {
   reason: string;
   person: string;
   at: string;
+  /** The plots that it was made for, when there were several. */
+  plots?: string[];
 }
 
 export interface Project {
   parcelId: string;
+  /** The plots of the site, the main one first. Missing for a site of one plot. Only the server changes it, after it has joined them. */
+  plots?: string[];
   brief: Brief;
   assumptions: Assumptions;
   zoning: Zoning | null;
@@ -110,7 +114,7 @@ export const projectPatch = z.object({
   zoneSymbol: text(40), withoutReadLines: z.boolean(),
   skillId: text(80).nullable(), skillReason: text(500),
   variants: z.array(z.object({ layout: layoutSchema, corrections: z.number().int().min(0), edited: z.boolean(), base: elementsSchema.optional() })).max(4),
-  decision: z.object({ verdict: z.enum(["continue", "hold", "reject"]), reason: text(1500).trim().min(1, { error: () => say("Podaj powód decyzji.", "Give a reason for the decision.") }), person: text(100), at: text(40) }).nullable(),
+  decision: z.object({ verdict: z.enum(["continue", "hold", "reject"]), reason: text(1500).trim().min(1, { error: () => say("Podaj powód decyzji.", "Give a reason for the decision.") }), person: text(100), at: text(40), plots: z.array(text(60)).max(6).optional() }).nullable(),
   tasks: z.array(z.object({ id: text(60), title: text(300).trim().min(1, { error: () => say("Zadanie musi mieć treść.", "A task needs a text.") }), person: text(100), due: text(20), about: text(200), done: z.boolean(), result: text(1500) })
     .refine((t) => !t.done || t.result.trim(), { error: () => say("Zamknięcie zadania wymaga wpisania wyniku.", "A task closes only with a result.") })).max(100),
 }).partial();

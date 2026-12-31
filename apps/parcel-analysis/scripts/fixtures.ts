@@ -4,9 +4,11 @@ import { endUsage, evalUsage } from "model-usage";
 import { readDrawing } from "../src/lib/agent/drawing";
 import { resolveCall } from "../src/lib/agent/model";
 import { mainPlan } from "../src/lib/card";
-import { DEMO_PARCELS, fixtureName, resolutionName } from "../src/lib/demo";
+import { DEMO_BESIDE, DEMO_PARCELS, fixtureName, resolutionName } from "../src/lib/demo";
 import { bounds } from "../src/lib/geo/polygon";
 import type { SavedCuts } from "../src/lib/server/service";
+import { siteName } from "../src/lib/server/cards";
+import { joinSources } from "../src/lib/site";
 import { fetchParcel } from "../src/lib/sources/fetchParcel";
 import { fetchOrthophoto } from "../src/lib/sources/orthophoto";
 import { cutDrawing, VIEWS } from "../src/lib/sources/planDrawing";
@@ -55,11 +57,27 @@ async function saveDrawing(sources: ParcelSources, name: string) {
   throw new Error(`${name}: the plot is on no sheet of the plan`);
 }
 
+/** The photo and the plan's drawing around the two plots of the demo site. */
+async function saveSite(ids: string[]) {
+  const parts = await Promise.all(ids.map(async (id) => ({ sources: (await Bun.file(`fixtures/parcels/${fixtureName(id)}.json`).json()) as ParcelSources, fromFixture: true, reading: null })));
+  const { sources } = joinSources(parts);
+  const file = `fixtures/parcels/${siteName(ids)}`;
+  await Bun.write(`${file}.jpg`, (await fetchOrthophoto(bounds(sources.polygon[0]!), sources.crs!)).image);
+  const act = mainPlan(sources)!;
+  for (const sheet of act.drawings!) {
+    const [layer] = (await cutDrawing(sheet, sources.polygon, sources.crs!, [VIEWS.layer])) ?? [];
+    if (!layer) continue;
+    await Bun.write(`${file}.plan-layer.png`, layer.image);
+    await Bun.write(`${file}.plan-cuts.json`, `${JSON.stringify({ plan: act.id, drawing: sheet.url, places: { layer: { box: layer.box, width: layer.width, height: layer.height } } })}\n`);
+    return;
+  }
+}
+
 if (import.meta.main) {
   evalUsage();
   await mkdir("fixtures/parcels", { recursive: true });
   await mkdir("fixtures/resolutions", { recursive: true });
-  for (const [i, { id }] of DEMO_PARCELS.entries()) {
+  for (const [i, id] of [...DEMO_PARCELS.map((p) => p.id), DEMO_BESIDE].entries()) {
     if (i) await Bun.sleep(PAUSE_MS);
     const sources = await fetchParcel(id);
     if (sources.failures.length) throw new Error(`${id}: ${JSON.stringify(sources.failures)}`);
@@ -70,5 +88,6 @@ if (import.meta.main) {
     for (const plan of sources.localPlans) if (plan.documentUrl) await saveResolution(plan.documentUrl);
     await saveDrawing(sources, name);
   }
+  await saveSite([DEMO_BESIDE.replace("/10", "/9"), DEMO_BESIDE]);
   await endUsage();
 }

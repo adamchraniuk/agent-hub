@@ -19,11 +19,13 @@ import { plantFacts } from "../chat/plantFacts";
 import { DEMO_PARCELS, fixtureName, resolutionName } from "../demo";
 import { editsSince, takenBack } from "../edits";
 import type { Note } from "../flow/trace";
-import { bounds } from "../geo/polygon";
+import { areaOf, bounds, subtract } from "../geo/polygon";
 import { named, variantName } from "../names";
 import { findExact, findFromFile, findQuery, type Located, locateExact, locateQuery, locateTyped } from "../locate";
 import { placeOfFile } from "./messageFiles";
 import { emptyProject, type Project, type ProjectPatch, savable } from "../project";
+import { shapeOf } from "../rules/check";
+import { joinSources, MAX_PLOTS, plotsOf, SiteRefused } from "../site";
 import { loadSkills } from "../skills";
 import { inBialystok, PARCEL_ID } from "../parcelId";
 import { fetchParcel } from "../sources/fetchParcel";
@@ -31,8 +33,8 @@ import { fetchOrthophoto, isBlank, isJpeg } from "../sources/orthophoto";
 import { cutDrawing, type DrawingCut, VIEWS } from "../sources/planDrawing";
 import { readResolution } from "../sources/resolution";
 import { ParcelNotFound } from "../sources/uldk";
-import type { ParcelCard, ParcelSources, PlanReading, Zoning } from "../types";
-import { cardFrom } from "./cards";
+import type { LayoutElement, ParcelCard, ParcelSources, PlanReading, Zoning } from "../types";
+import { cardFrom, partOf, type SavedPlot, siteName } from "./cards";
 import { writeWhole } from "./files";
 import { asTask, inTurn, shared, type Size } from "./gate";
 import { countFetch } from "./limits";
@@ -66,20 +68,23 @@ export function requireParcelId(id: string): void {
   if (!PARCEL_ID.test(id)) throw new ParcelNotFound(say("Podaj pełny identyfikator działki, np. 326201_1.4119.16/9.", "Give the full id of the plot, such as 326201_1.4119.16/9."));
 }
 
-export async function loadCard(id: string, refresh = false): Promise<{ card: ParcelCard; stale: string | null }> {
-  requireParcelId(id);
+async function savedPlot(id: string): Promise<SavedPlot | null> {
   const [cached, fixed] = dataFiles(id);
-  const known = await loadProject(id);
   const reading = (await text(join(CACHE, `${fixtureName(id)}.plan.json`))) ?? (await text(join(FIXTURES, "parcels", `${fixtureName(id)}.plan.json`)));
-  const cardOf = (data: string, fromFixture: boolean) => withUser(cardFrom(data, fromFixture, reading), known);
-  const saved = async () => {
-    const live = await text(cached);
-    if (live) return cardOf(live, false);
-    const fixture = await text(fixed);
-    return fixture ? cardOf(fixture, true) : null;
-  };
-  const before = await saved();
-  if (before && !refresh) return { card: before, stale: null };
+  const live = await text(cached);
+  if (live) return { data: live, fromFixture: false, reading };
+  const fixture = await text(fixed);
+  return fixture ? { data: fixture, fromFixture: true, reading } : null;
+}
+
+type Loaded = SavedPlot & { stale: string | null };
+
+/** The data of one plot. One that was never opened is fetched. */
+async function loadPlot(id: string, refresh = false): Promise<Loaded> {
+  requireParcelId(id);
+  const [cached] = dataFiles(id);
+  const before = await savedPlot(id);
+  if (before && !refresh) return { ...before, stale: null };
   try {
     countFetch(owner());
     const data = await shared(`parcel ${id}`, async () => {
@@ -89,45 +94,79 @@ export async function loadCard(id: string, refresh = false): Promise<{ card: Par
       if (!before) await writeWhole(cached, fetched);
       return fetched;
     });
-    const card = cardOf(data, false);
-    if (before && card.failed.length > before.failed.length) return { card: before, stale: say("Nie odświeżono: ", "Not refreshed: ") + (JSON.parse(data) as ParcelSources).failures.map((f) => named(f.message)).join("; ") };
+    const fetched = { data, fromFixture: false, reading: before?.reading ?? null };
+    if (before && cardFrom(fetched).failed.length > cardFrom(before).failed.length)
+      return { ...before, stale: say("Nie odświeżono: ", "Not refreshed: ") + (JSON.parse(data) as ParcelSources).failures.map((f) => named(f.message)).join("; ") };
     if (before) await writeWhole(cached, data);
-    return { card, stale: null };
+    return { ...fetched, stale: null };
   } catch (error) {
     if (error instanceof ParcelNotFound || !before) throw error;
-    return { card: before, stale: say(`Nie odświeżono: ${error instanceof Error ? error.message : String(error)}`, `Not refreshed: ${error instanceof Error ? error.message : String(error)}`) };
+    return { ...before, stale: say(`Nie odświeżono: ${error instanceof Error ? error.message : String(error)}`, `Not refreshed: ${error instanceof Error ? error.message : String(error)}`) };
   }
 }
 
-const savedSources = async (id: string) => {
-  const [cached, fixed] = dataFiles(id);
-  return (await json<ParcelSources>(cached)) ?? json<ParcelSources>(fixed);
-};
+/** One after another, because every new plot asks the public services about fifteen times. */
+async function loadPlots(ids: string[], refresh = false): Promise<Loaded[]> {
+  const plots: Loaded[] = [];
+  for (const id of ids) {
+    try {
+      plots.push(await loadPlot(id, refresh));
+    } catch (error) {
+      const saved = error instanceof ParcelNotFound && ids.length > 1 && refresh ? await savedPlot(id) : null;
+      if (!saved) throw error;
+      plots.push({ ...saved, stale: say(`Rejestr nie ma już działki ${id}. Zostaje jej zapisany obrys.`, `The register has plot ${id} no more. Its saved outline stays.`) });
+    }
+  }
+  return plots;
+}
+
+/** The card of one plot alone, without what a person typed. */
+const plotCard = async (id: string): Promise<ParcelCard> => cardFrom(await loadPlot(id));
+
+export async function loadCard(id: string, refresh = false): Promise<{ card: ParcelCard; stale: string | null }> {
+  requireParcelId(id);
+  const known = await loadProject(id);
+  const plots = await loadPlots(plotsOf(known), refresh);
+  const stale = [...new Set(plots.flatMap((p) => p.stale ?? []))].join(" ") || null;
+  try {
+    return { card: withUser(cardFrom(...plots), known), stale };
+  } catch (error) {
+    // The register can change under a saved site, and then its project must still open.
+    if (!(error instanceof SiteRefused)) throw error;
+    return { card: withUser(cardFrom(plots[0]!), known), stale: say(`Terenu nie da się już złożyć, więc widać samą główną działkę. ${error.message}`, `The site cannot be put together any more, so only the main plot is shown. ${error.message}`) };
+  }
+}
+
+/** The data of a site as if it was one plot. */
+async function sourcesOf(ids: string[]): Promise<ParcelSources> {
+  const parts = (await loadPlots(ids)).map(partOf);
+  return parts.length > 1 ? joinSources(parts).sources : parts[0]!.sources;
+}
 
 type Cuts = Record<keyof typeof VIEWS, DrawingCut>;
+const ALL_VIEWS = Object.keys(VIEWS) as (keyof Cuts)[];
 type Placed = Omit<DrawingCut, "image">;
 
 export interface SavedCuts { plan: string; drawing: string; places: Record<keyof Cuts, Placed> }
 
 /** Each cut is made once and kept for the same drawing of the same plan: the servers of municipalities refuse a computer that asks for much at a time. */
-const planCuts = (id: string) =>
-  shared(`plan ${id}`, async (): Promise<Cuts & { drawing: string }> => {
-    const names = Object.keys(VIEWS) as (keyof Cuts)[];
-    const file = (folder: string, end: string) => join(folder, `${fixtureName(id)}.plan-${end}`);
-    const { card } = await loadCard(id);
-    let act = mainPlan((await savedSources(id))!);
+const planCuts = <K extends keyof Cuts>(ids: string[], names: K[]) =>
+  shared(`plan ${ids.join(" ")}`, async (): Promise<Pick<Cuts, K> & { drawing: string }> => {
+    const file = (folder: string, end: string) => join(folder, `${siteName(ids)}.plan-${end}`);
+    let sources = await sourcesOf(ids);
+    let act = mainPlan(sources);
     for (const folder of [CACHE, join(FIXTURES, "parcels")]) {
       const saved = await json<SavedCuts>(file(folder, "cuts.json"));
       if (saved?.plan && saved.plan === act?.id && (!act.drawings || act.drawings.some((d) => d.url === saved.drawing)) && names.every((n) => existsSync(file(folder, `${n}.png`))))
-        return { ...(Object.fromEntries(await Promise.all(names.map(async (n) => [n, { ...saved.places[n], image: new Uint8Array(await readFile(file(folder, `${n}.png`))) }]))) as Cuts), drawing: saved.drawing };
+        return { ...(Object.fromEntries(await Promise.all(names.map(async (n) => [n, { ...saved.places[n], image: new Uint8Array(await readFile(file(folder, `${n}.png`))) }]))) as Pick<Cuts, K>), drawing: saved.drawing };
     }
     // The saved demo data is the same for everybody, so looking at a layer must not replace it.
-    if (act && !act.drawings && !card.fromFixture) {
-      await loadCard(id, true);
-      act = mainPlan((await savedSources(id))!);
+    if (act && !act.drawings && !(await loadPlots(ids)).every((p) => p.fromFixture)) {
+      await loadPlots(ids, true);
+      sources = await sourcesOf(ids);
+      act = mainPlan(sources);
       if (act && !act.drawings) throw new Error(say("Rejestr Urbanistyczny nie odpowiada", "the planning register does not answer"));
     }
-    const sources = (await savedSources(id))!;
     if (act?.drawings?.length) countFetch(owner());
     for (const sheet of act?.drawings ?? []) {
       const cuts = await cutDrawing(sheet, sources.polygon, sources.crs ?? "EPSG:2179", names.map((n) => VIEWS[n]));
@@ -135,16 +174,18 @@ const planCuts = (id: string) =>
       const places = Object.fromEntries(names.map((n, i) => [n, { box: cuts[i]!.box, width: cuts[i]!.width, height: cuts[i]!.height }])) as SavedCuts["places"];
       await Promise.all(names.map((n, i) => writeWhole(file(CACHE, `${n}.png`), cuts[i]!.image)));
       await writeWhole(file(CACHE, "cuts.json"), JSON.stringify({ plan: act!.id, drawing: sheet.url, places } satisfies SavedCuts));
-      return { ...(Object.fromEntries(names.map((n, i) => [n, cuts[i]!])) as Cuts), drawing: sheet.url };
+      return { ...(Object.fromEntries(names.map((n, i) => [n, cuts[i]!])) as Pick<Cuts, K>), drawing: sheet.url };
     }
     throw new DrawingMissing(say("rejestr nie podaje rysunku planu dla tej działki", "the register gives no drawing of the plan for this plot"));
   });
+/** Of one plot all the cuts are made at once, for the reading too. Of a site only the layer, because each plot is read by itself. */
+const layerOf = async (ids: string[]) => (ids.length === 1 ? (await planCuts(ids, ALL_VIEWS)).layer : (await planCuts(ids, ["layer"])).layer);
 
 /** The plan's drawing around the plot, to lay under the editor. */
 export async function loadDrawing(id: string): Promise<{ image: string; box: DrawingCut["box"] }> {
   requireParcelId(id);
   const { card } = await loadCard(id);
-  const { image, box } = (await planCuts(id)).layer;
+  const { image, box } = await layerOf(card.plots.map((p) => p.id));
   const [ox, oy] = card.origin;
   return { image: `data:image/png;base64,${Buffer.from(image).toString("base64")}`, box: { minX: box.minX - ox, maxX: box.maxX - ox, minY: box.minY - oy, maxY: box.maxY - oy } };
 }
@@ -158,8 +199,8 @@ const drawingModel = (purpose: "drawing" | "file" = "drawing"): ModelCall => {
 /** Finds the zone and the building lines on the official drawing, where the municipality gives them in no other form. */
 async function readPlanDrawing(id: string, plan: string, documentUrl: string | null, signal?: AbortSignal, live?: Note): Promise<void> {
   const started = performance.now();
-  const { near, wide, drawing } = await planCuts(id);
-  const sources = (await savedSources(id))!;
+  const { near, wide, drawing } = await planCuts([id], ALL_VIEWS);
+  const sources = await sourcesOf([id]);
   const act = mainPlan(sources)!;
   const pages = documentUrl ? await resolutionPages(documentUrl).then((all) => (all.some((p) => p.trim().length > 200) ? all : null), () => null) : null;
   const { reading, rejected } = await readDrawing(drawingModel(), act.id, sources.polygon, near, wide, pages, signal);
@@ -173,8 +214,9 @@ const DAY_MS = 86_400_000;
 
 export async function loadOrthophoto(id: string): Promise<Uint8Array> {
   const { card } = await loadCard(id);
-  const name = `${fixtureName(id)}.jpg`;
-  const standard = join(CACHE, `${fixtureName(id)}.standard.jpg`);
+  const site = siteName(card.plots.map((p) => p.id));
+  const name = `${site}.jpg`;
+  const standard = join(CACHE, `${site}.standard.jpg`);
   const recent = existsSync(standard) && Date.now() - (await stat(standard)).mtimeMs < DAY_MS;
   for (const path of [join(FIXTURES, "parcels", name), join(CACHE, name), ...(recent ? [standard] : [])]) {
     const saved = existsSync(path) ? new Uint8Array(await readFile(path)) : null;
@@ -182,7 +224,7 @@ export async function loadOrthophoto(id: string): Promise<Uint8Array> {
   }
   const [ox, oy] = card.origin;
   const b = bounds(card.polygon[0]!);
-  const { image, detailed } = await shared(`photo ${id}`, () => fetchOrthophoto({ minX: b.minX + ox, minY: b.minY + oy, maxX: b.maxX + ox, maxY: b.maxY + oy }, card.crs));
+  const { image, detailed } = await shared(`photo ${site}`, () => fetchOrthophoto({ minX: b.minX + ox, minY: b.minY + oy, maxX: b.maxX + ox, maxY: b.maxY + oy }, card.crs));
   await writeWhole(detailed ? join(CACHE, name) : standard, image);
   return image;
 }
@@ -196,16 +238,66 @@ export class ProjectChanged extends Error {}
 /** `seen` is the version that the person changed. Without the check an old window would write over what the agent or another window saved. */
 export const saveChanges = (id: string, patch: ProjectPatch, seen: string | undefined): Promise<Project> =>
   patchProject(id, (now) => {
-    if (seen !== undefined && seen !== (now.version ?? "")) throw new ProjectChanged(say("Projekt zmienił się w międzyczasie w innym oknie albo w czacie. Pokazuję aktualny, a ostatnia zmiana stąd nie została zapisana.", "The project was changed meanwhile in another window or in the chat. This is the present one, and the last change from here was not saved."));
+    requireSeen(now, seen);
     return patch;
   });
 
+function requireSeen(now: Project, seen: string | undefined): void {
+  if (seen !== undefined && seen !== (now.version ?? "")) throw new ProjectChanged(say("Projekt zmienił się w międzyczasie w innym oknie albo w czacie. Pokazuję aktualny, a ostatnia zmiana stąd nie została zapisana.", "The project was changed meanwhile in another window or in the chat. This is the present one, and the last change from here was not saved."));
+}
+
+type ServerPatch = ProjectPatch & Pick<Project, "plots">;
+
 /** A patch that depends on the project gets the one that is saved at that moment, and may refuse by throwing. */
-export const patchProject = async (id: string, patch: ProjectPatch | ((now: Project) => ProjectPatch)): Promise<Project> =>
+export const patchProject = async (id: string, patch: ServerPatch | ((now: Project) => ServerPatch)): Promise<Project> =>
   store().change(owner(), id, (saved) => {
     const now = saved ?? fresh(id);
     return { ...now, ...(typeof patch === "function" ? patch(now) : patch) } as Project;
   }, fresh(id));
+
+const sameSite = (a: Project, b: Project) => isDeepStrictEqual(plotsOf(a), plotsOf(b));
+const SITE_CHANGED = () => say("Działki terenu zmieniły się w trakcie pracy agenta, więc jej wynik pominięto. Zleć ją ponownie.", "The plots of the site changed while the agent was working, so its result was left out. Ask for it again.");
+
+export interface SiteChange {
+  /** Labels of elements that end up outside the site. They stay where they are. */
+  outside: string[];
+  /** Set when other rules of the plan apply to most of the site, so the parameters have to be confirmed again. */
+  zone: { before: string; after: string } | null;
+}
+
+const outsideOf = (card: ParcelCard, element: LayoutElement) => areaOf(subtract([[shapeOf(element)]], [card.polygon])) > 0.1;
+const zoneOf = (card: ParcelCard) => card.localPlan ? say(`plan ${card.localPlan.plan}, strefa ${card.localPlan.zone || "nieznana"}`, `plan ${card.localPlan.plan}, zone ${card.localPlan.zone || "unknown"}`) : card.generalPlan ? say(`plan ogólny ${card.generalPlan.zone}`, `general plan ${card.generalPlan.zone}`) : say("bez planu", "no plan");
+
+/** Makes the site of these plots, the main one first. With `check` it only says what would change. */
+export async function changeSite(id: string, wanted: string[], seen: string | undefined, check: boolean): Promise<SiteChange & { card: ParcelCard; project: Project }> {
+  requireOpened(id);
+  wanted.forEach(requireParcelId);
+  if (wanted[0] !== id) throw new SiteRefused(say("Projekt jest zapisany pod swoją główną działką, więc nie można jej odłączyć. Aby ją pominąć, zacznij projekt od innej działki.", "The project is saved under its main plot, so that plot cannot be taken out. To leave it out, start a project from another plot."));
+  if (new Set(wanted).size < wanted.length) throw new SiteRefused(say("Ta działka już należy do terenu.", "This plot is already part of the site."));
+  if (wanted.length > MAX_PLOTS) throw new SiteRefused(say(`Teren może mieć najwyżej ${MAX_PLOTS} działek.`, `A site can have at most ${MAX_PLOTS} plots.`));
+  const project = await loadProject(id);
+  const { card: before } = await loadCard(id);
+  const plain = cardFrom(...(await loadPlots(wanted)));
+  const samePlan = plain.localPlan?.plan === before.localPlan?.plan;
+  // A symbol that somebody typed is of the plan that applied then.
+  const typed = samePlan ? project : { ...project, zoneSymbol: undefined };
+  const card = withUser(plain, typed);
+  const [was, is] = [zoneOf(before), zoneOf(card)];
+  const change: SiteChange = {
+    outside: [...new Set(project.variants.flatMap((v) => v.layout.elements).filter((e) => !e.existing && outsideOf(card, e) && !outsideOf(before, e)).map((e) => e.label))],
+    zone: project.zoning && was !== is ? { before: was, after: is } : null,
+  };
+  if (check) return { ...change, card, project };
+  const saved = await patchProject(id, (now) => {
+    requireSeen(now, seen);
+    return {
+      plots: wanted.length > 1 ? wanted : undefined,
+      ...(!samePlan && now.zoneSymbol && { zoneSymbol: "" }),
+      ...(change.zone && now.zoning && { zoning: { ...now.zoning, confirmed: false, acceptedBy: undefined } }),
+    };
+  });
+  return { ...change, card, project: saved };
+}
 
 export class DrawingMissing extends Error {
   override name = "DrawingMissing";
@@ -283,24 +375,33 @@ export async function command(id: string, text: string, selected: number, signal
 
 /** `again` reads the drawing also when somebody has read it before. */
 export async function readZoning(id: string, signal?: AbortSignal, live?: Note, again = false): Promise<Project & { notice: string }> {
-  let { card } = await loadCard(id);
-  let unread = "";
-  if (card.localPlan?.drawing && (!card.localPlan.zone || (again && card.localPlan.zoneRead && !(await loadProject(id)).zoneSymbol?.trim()))) {
+  const before = await loadProject(id);
+  const unreads: string[] = [];
+  const ids = before.zoneSymbol?.trim() ? [] : plotsOf(before);
+  for (const plot of ids) {
+    const { localPlan } = await plotCard(plot);
+    if (!localPlan?.drawing || (localPlan.zone && !(again && localPlan.zoneRead))) continue;
     try {
-      await readPlanDrawing(id, card.localPlan.plan, card.localPlan.documentUrl, signal, live);
-      ({ card } = await loadCard(id));
+      await readPlanDrawing(plot, localPlan.plan, localPlan.documentUrl, signal, live);
     } catch (error) {
       if (signal?.aborted || error instanceof ModelUnavailable) throw error;
       if (!(error instanceof DrawingMissing)) console.error(error);
-      unread = say(`Nie udało się odczytać rysunku planu: ${error instanceof Error ? error.message : String(error)}`, `The drawing of the plan could not be read: ${error instanceof Error ? error.message : String(error)}`).slice(0, 300);
+      const which = ids.length > 1 ? ` (${plot})` : "";
+      unreads.push(say(`Nie udało się odczytać rysunku planu${which}: ${error instanceof Error ? error.message : String(error)}`, `The drawing of the plan could not be read${which}: ${error instanceof Error ? error.message : String(error)}`));
     }
   }
+  const unread = unreads.join(" ").slice(0, 300);
+  const { card } = await loadCard(id);
   const project = await loadProject(id);
   const started = performance.now();
   const done = (path: string[]) => live?.({ title: say("Odczyt planu", "Reading the plan"), detail: say("Kod sprawdza, czy cytaty są w uchwale.", "Code checks that the quotes are in the resolution."), path: ["chat", "extractZoning", ...path, "store", "extractZoning", "chat"], ms: Math.round(performance.now() - started), tone: "ok" });
   const save = async (zoning: Zoning) => {
     let notice = "";
     const saved = await patchProject(id, (now) => {
+      if (!sameSite(now, project)) {
+        notice = SITE_CHANGED();
+        return {};
+      }
       if (isDeepStrictEqual(now.zoning, project.zoning)) return { zoning };
       notice = say("Parametry planu zmieniły się w trakcie odczytu. Zostały takie, jakie są teraz, a odczyt pominięto.", "The parameters of the plan changed during the reading. They stay as they are now, and the reading was left out.");
       return {};
@@ -379,6 +480,7 @@ async function generate(id: string, signal?: AbortSignal, live?: Note): Promise<
   const lost = runs.flatMap((r, i) => (r.status === "rejected" ? [{ name: skill.variants[i]!.name, reason: r.reason as unknown }] : []));
   if (!done.length) throw lost[0]!.reason;
   const project = await patchProject(id, (now) => {
+    if (!sameSite(now, before)) throw new LayoutRefused(SITE_CHANGED());
     if (now.skillId !== skill.id) throw new LayoutRefused(say("W trakcie układania zmieniono skill. Ułóż warianty ponownie.", "The skill was changed during the work. Lay out the variants again."));
     if (!isDeepStrictEqual(now.variants, before.variants)) throw new LayoutRefused(say("Warianty zmieniły się w trakcie układania. Zostały takie, jakie są teraz, a nowe pominięto. Ułóż warianty ponownie.", "The variants changed while new ones were being laid out. They stay as they are now, and the new ones were left out. Lay out the variants again."));
     return { variants: done };
@@ -397,6 +499,7 @@ async function revise(id: string, index: number, request: string, signal?: Abort
   if (request.length < 3 && !edits.length) throw new LayoutRefused(say("Opisz zmianę albo zmień coś na rysunku.", "Describe a change or change something on the drawing."));
   const run = await runLayout(skilled(model("revise")), { ...base, variant: { name: variant.layout.name, priority: variant.layout.priority }, change: { layout: variant.layout, request, edits }, signal, note: live }).then(savableRun);
   const saved = await patchProject(id, (latest) => {
+    if (!sameSite(latest, project)) throw new LayoutRefused(SITE_CHANGED());
     if (latest.skillId !== project.skillId || !isDeepStrictEqual(latest.variants[index], variant))
       throw new LayoutRefused(say("Układ zmienił się w trakcie pracy agenta. Twoja zmiana została, a odpowiedź agenta pominięto. Wyślij polecenie ponownie.", "The layout changed while the agent was working. Your change stays, and the agent's answer was left out. Send the request again."));
     return { variants: latest.variants.map((v, i) => (i === index ? { ...run, edited: variant.edited } : v)) };

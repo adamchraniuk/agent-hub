@@ -33,6 +33,6 @@ export async function showAsPhoto(page: Page | FrameLocator, words: [string, str
 
 export async function download(page: Page, kind: "DXF" | "PDF", words: [string, string] = ["Więcej", "Pobierz"]) {
   await page.locator(".design-bar summary", { hasText: words[0] }).click();
-  const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: `${words[1]} ${kind}` }).click()]);
+  const [file] = await Promise.all([page.waitForEvent("download", { timeout: 30_000 }), page.getByRole("button", { name: `${words[1]} ${kind}` }).click()]);
   return file;
 }
