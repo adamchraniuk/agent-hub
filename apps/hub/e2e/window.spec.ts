@@ -298,3 +298,13 @@ test("a person who drops the text goes on, also to another artifact, and Back as
   await expect(shown(page)).toBeVisible();
   await expect(editor(page).getByRole("heading")).toHaveText("Edytor 326201_1.4119.16/9");
 });
+
+test("a link clicked just before an answer ends still leads to its page", async ({ page }) => {
+  await say(page, "papier wolno");
+  await expect(page.getByRole("status")).toContainText("agent pracuje");
+  await page.route((url) => url.pathname === "/artifacts", async (route) => { await new Promise((next) => setTimeout(next, 1_500)); await route.continue(); });
+  await page.getByRole("link", { name: "Artefakty" }).click();
+  await page.getByRole("button", { name: /^Zatrzymaj/ }).click();
+  await expect(page.getByText("Zatrzymane. Ta odpowiedź może być niepełna.")).toBeVisible({ timeout: 1_400 });
+  await expect(page).toHaveURL("/artifacts");
+});
