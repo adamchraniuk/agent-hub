@@ -1,320 +1,159 @@
 <script setup lang="ts">
 import { say } from "language";
-import { computed, ref } from "vue";
+import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
 import type { RunAllSummary, ScenarioStatus } from "../../../../api/src/scenarios/types.ts";
 import { api } from "../../api.ts";
-import RunBadge from "./RunBadge.vue";
-import { attempt, fold, scenarios, STATUS_LABELS } from "./state.ts";
-import StatusChip from "./StatusChip.vue";
+import Desk from "../shared/Desk.vue";
+import Icon from "../shared/Icon.vue";
+import ScenarioDetail from "./ScenarioDetail.vue";
+import ScenarioEditor from "./ScenarioEditor.vue";
+import { attempt, categoryName, fold, resultsOf, scenarios, STATUS_LABELS, STATUS_TONES } from "./state.ts";
 
-const emit = defineEmits<{ open: [id: string]; add: [] }>();
+const STATUSES = ["proposed", "reviewed", "disputed"] as const;
 
-const category = ref("all");
-const status = ref<ScenarioStatus | "all">("all");
-const outcome = ref<"all" | "failing">("all");
+const category = ref("");
+const status = ref<ScenarioStatus | "">("");
+const onlyFailing = ref(false);
 const query = ref("");
 const runAll = ref<RunAllSummary>();
 const running = ref(false);
 
-const categories = computed(() => [...new Set(scenarios.summaries.map((item) => item.category))].sort());
-const counts = computed(() => {
-  const byStatus = { proposed: 0, reviewed: 0, disputed: 0 } as Record<ScenarioStatus, number>;
-  for (const item of scenarios.summaries) byStatus[item.status] += 1;
-  return byStatus;
-});
-const failing = (item: (typeof scenarios.summaries)[number]) =>
-  Object.values(item.latest).some((run) => run?.status === "fail");
+const selected = ref<string>();
+const isOpen = ref(false);
+/** `new` has no scenario behind it yet. */
+const editing = ref<"new" | "chosen">();
+const shown = useTemplateRef<{ mayLeave: () => boolean }>("shown");
+const box = useTemplateRef("box");
 
-const visible = computed(() =>
-  scenarios.summaries.filter(
+const categories = computed(() => [...new Set(scenarios.summaries.map((item) => item.category))].sort((a, b) => categoryName(a).localeCompare(categoryName(b))));
+const countOf = (value: ScenarioStatus) => scenarios.summaries.filter((item) => item.status === value).length;
+const visible = computed(() => {
+  const asked = fold(query.value.trim());
+  return scenarios.summaries.filter(
     (item) =>
-      (category.value === "all" || item.category === category.value) &&
-      (status.value === "all" || item.status === status.value) &&
-      (outcome.value === "all" || failing(item)) &&
-      (!query.value.trim() || fold(`${item.id} ${item.title}`).includes(fold(query.value.trim()))),
-  ),
-);
+      (!category.value || item.category === category.value) &&
+      (!status.value || item.status === status.value) &&
+      (!onlyFailing.value || Object.values(item.latest).some((run) => run?.status === "fail")) &&
+      (!asked || fold(`${item.id} ${item.title}`).includes(asked)),
+  );
+});
+watch(() => scenarios.summaries[0]?.id, (first) => { selected.value ??= first; }, { immediate: true });
+
+const mayLeave = () => shown.value?.mayLeave() ?? true;
+
+function show(id: string): boolean {
+  if (id !== selected.value || editing.value === "new") {
+    if (!mayLeave()) return false;
+    selected.value = id;
+    editing.value = undefined;
+  }
+  isOpen.value = true;
+  return true;
+}
+
+function add() {
+  if (editing.value !== "new" && !mayLeave()) return;
+  editing.value = "new";
+  isOpen.value = true;
+}
+
+function edit() {
+  if (mayLeave()) editing.value = "chosen";
+}
+
+function cancel() {
+  if (!mayLeave()) return;
+  if (editing.value === "new") isOpen.value = false;
+  editing.value = undefined;
+}
+
+function saved(id: string) {
+  selected.value = id;
+  editing.value = undefined;
+}
+
+function deleted() {
+  editing.value = undefined;
+  selected.value = scenarios.summaries[0]?.id;
+  isOpen.value = false;
+}
 
 async function runAllChecks() {
   running.value = true;
   await attempt(async () => {
-    const summary = await api.scenarios.runAll();
-    runAll.value = summary;
-    scenarios.summaries = summary.summaries;
+    runAll.value = await api.scenarios.runAll();
+    scenarios.summaries = runAll.value.summaries;
   });
   running.value = false;
 }
+
+async function scrollToChosen() {
+  await nextTick();
+  box.value?.querySelector(".list [aria-current]")?.scrollIntoView({ block: "nearest" });
+}
+defineExpose({ show, scrollToChosen });
 </script>
 
 <template>
-  <section class="panel list-panel" aria-labelledby="scenario-list-title">
-    <header class="list-head">
-      <div>
-        <h2 id="scenario-list-title">{{ say("Scenariusze", "Scenarios") }}</h2>
-        <p class="hint">
-          {{ say("Scenariusz to wiadomości klienta i to, co mają dla nich znaleźć narzędzia asystenta. Sprawdzenia narzędzi działają od razu na prawdziwym katalogu; przebieg na modelu lub zaimportowany zapis sprawdza rozmowę.", "A scenario is what a customer writes and what the assistant's tools must find for it. Tool checks run instantly against the real catalogue; a model run or an imported transcript checks the conversation.") }}
-        </p>
-      </div>
-      <div class="head-actions">
-        <button type="button" :disabled="running" @click="runAllChecks">
-          {{ running ? say("Uruchamianie…", "Running…") : say("Uruchom sprawdzenia narzędzi", "Run all tool checks") }}
-        </button>
-        <button type="button" class="primary add" @click="emit('add')">{{ say("+ Dodaj scenariusz", "+ Add scenario") }}</button>
-      </div>
-    </header>
-
-    <p v-if="runAll" class="run-all" role="status">
-      {{ say(`Sprawdzone scenariusze: ${runAll.ran};`, `Tool checks on ${runAll.ran} scenarios:`) }}
-      <strong class="ok">{{ say(`zaliczone: ${runAll.passed}`, `${runAll.passed} passed`) }}</strong>,
-      <strong :class="runAll.failed ? 'bad' : ''">{{ say(`niezaliczone: ${runAll.failed}`, `${runAll.failed} failed`) }}</strong>,
-      {{ say(`bez sprawdzeń narzędzi: ${runAll.noChecks}.`, `${runAll.noChecks} with nothing to check at tool level.`) }}
-      <button v-if="runAll.failed" type="button" class="link" @click="outcome = 'failing'">{{ say("Pokaż niezaliczone", "Show failing") }}</button>
-    </p>
-
-    <div class="filters" role="group" :aria-label="say('Filtruj scenariusze', 'Filter scenarios')">
-      <label class="field">
-        <span>{{ say("Kategoria", "Category") }}</span>
-        <select v-model="category">
-          <option value="all">{{ say("Wszystkie kategorie", "All categories") }}</option>
-          <option v-for="name in categories" :key="name" :value="name">{{ name }}</option>
-        </select>
-      </label>
-      <label class="field grow">
-        <span>{{ say("Szukaj", "Search") }}</span>
-        <input v-model="query" type="search" :placeholder="say('Tytuł lub SCN-…', 'Title or SCN-…')" />
-      </label>
-      <div class="chips" role="group" :aria-label="say('Stan przeglądu', 'Review status')">
-        <button type="button" :class="{ on: status === 'all' }" :aria-pressed="status === 'all'" @click="status = 'all'">
-          {{ say(`Wszystkie ${scenarios.summaries.length}`, `All ${scenarios.summaries.length}`) }}
-        </button>
-        <button
-          v-for="value in (['proposed', 'reviewed', 'disputed'] as const)"
-          :key="value"
-          type="button"
-          :class="[value, { on: status === value }]"
-          :aria-pressed="status === value"
-          @click="status = value"
-        >
-          {{ STATUS_LABELS[value] }} {{ counts[value] }}
-        </button>
-        <button type="button" :class="{ on: outcome === 'failing' }" :aria-pressed="outcome === 'failing'" @click="outcome = outcome === 'failing' ? 'all' : 'failing'">
-          {{ say("Tylko niezaliczone", "Failing only") }}
-        </button>
-      </div>
+  <div ref="box" class="scenarios" :class="{ reading: isOpen }">
+    <div class="filters" role="group" :aria-label="say('Filtry scenariuszy', 'Scenario filters')">
+      <input v-model="query" type="search" :aria-label="say('Szukaj scenariusza', 'Search scenarios')" :placeholder="say('Tytuł lub numer', 'Title or number')" />
+      <select v-model="category" :aria-label="say('Kategoria', 'Category')">
+        <option value="">{{ say("Każda kategoria", "Any category") }}</option>
+        <option v-for="name in categories" :key="name" :value="name">{{ categoryName(name) }}</option>
+      </select>
+      <select v-model="status" :aria-label="say('Stan', 'Status')">
+        <option value="">{{ say("Każdy stan", "Any status") }}</option>
+        <option v-for="value in STATUSES" :key="value" :value="value">{{ STATUS_LABELS[value] }} ({{ countOf(value) }})</option>
+      </select>
+      <label class="c"><input v-model="onlyFailing" type="checkbox" />{{ say("Tylko niezaliczone", "Failed only") }}</label>
+      <button type="button" class="push" :disabled="running" @click="runAllChecks">{{ running ? say("Sprawdzam…", "Checking…") : say("Sprawdź wszystkie", "Check all") }}</button>
+      <button type="button" class="add" @click="add"><Icon name="plus" />{{ say("Nowy", "New") }}</button>
     </div>
-
-    <p v-if="!scenarios.summaries.length" class="empty">{{ say("Wczytywanie scenariuszy…", "Loading scenarios…") }}</p>
-    <p v-else-if="!visible.length" class="empty">{{ say("Żaden scenariusz nie pasuje do filtrów.", "No scenario matches these filters.") }}</p>
-    <ul v-else class="scenario-list">
-      <li v-for="item in visible" :key="item.id">
-        <button type="button" class="row" @click="emit('open', item.id)">
-          <span class="ident">
-            <span class="sku">{{ item.id }}</span>
-            <StatusChip :status="item.status" />
-            <span v-if="item.origin === 'added'" class="origin">{{ say("dodany", "added") }}</span>
-            <span
-              v-if="item.seedChanged"
-              class="seed-changed"
-               :title="say('Wersja tego scenariusza w repozytorium różni się od Twojej edytowanej kopii. Kopia zostaje; porównaj ją z data/agent-scenarios.json.', `The repo's version of this scenario differs from your edited copy. Your copy is kept; compare it with data/agent-scenarios.json.`)"
-            >{{ say("oryginał zmieniono po Twojej edycji", "seed updated since your edit") }}</span>
-          </span>
-          <span class="title">{{ item.title }}</span>
-          <span class="meta">
-            {{ item.category }} ·
-            {{
-              say(
-                `wiadomości: ${item.turns} · sprawdzenia narzędzi: ${item.toolExpectations} · sprawdzenia rozmowy: ${item.conversationExpectations}`,
-                `${item.turns} ${item.turns === 1 ? "message" : "messages"} · ${item.toolExpectations} tool ${item.toolExpectations === 1 ? "check" : "checks"} · ${item.conversationExpectations} conversation ${item.conversationExpectations === 1 ? "check" : "checks"}`,
-              )
-            }}
-            <span v-if="item.suggested" class="suggested">{{ say(`· proponowane przez narzędzia: ${item.suggested}`, `· ${item.suggested} proposed by the tools`) }}</span>
-          </span>
-          <span class="runs">
-            <RunBadge mode="tools" :run="item.latest.tools" compact />
-            <RunBadge mode="model" :run="item.latest.model" compact />
-            <RunBadge mode="transcript" :run="item.latest.transcript" compact />
-          </span>
-        </button>
-      </li>
-    </ul>
-  </section>
+    <Desk v-model:open="isOpen" narrow :label="say('Scenariusze', 'Scenarios')" :current="editing === 'new' ? undefined : selected">
+      <template #list>
+        <p v-if="runAll" class="ran" role="status">
+          {{ say(`Narzędzia sprawdzone. Zaliczone: ${runAll.passed}, niezaliczone: ${runAll.failed}, bez sprawdzeń: ${runAll.noChecks}.`, `Tools checked. Passed: ${runAll.passed}, failed: ${runAll.failed}, nothing to check: ${runAll.noChecks}.`) }}
+        </p>
+        <p v-if="!scenarios.config" class="waits">{{ say("Wczytuję scenariusze…", "Loading scenarios…") }}</p>
+        <p v-else-if="!visible.length" class="none">{{ say("Żaden scenariusz nie pasuje do filtrów.", "No scenario matches the filters.") }}</p>
+        <h3 v-else>{{ say(`Scenariusze: ${visible.length}`, `Scenarios: ${visible.length}`) }}</h3>
+        <ul>
+          <li v-for="item in visible" :key="item.id">
+            <button type="button" :aria-current="(editing !== 'new' && item.id === selected) || undefined" @click="show(item.id)">
+              <b>{{ item.title }}</b>
+              <small class="wide">{{ item.id }}, {{ categoryName(item.category) }}<template v-if="!resultsOf(item.latest).length">{{ say(", jeszcze niesprawdzony", ", not checked yet") }}</template></small>
+              <span v-if="resultsOf(item.latest).length || item.status !== 'proposed' || item.seedChanged" class="tags">
+                <span v-if="item.status !== 'proposed'" class="tag" :class="STATUS_TONES[item.status]">{{ STATUS_LABELS[item.status] }}</span>
+                <span v-for="result in resultsOf(item.latest)" :key="result.id" class="tag" :class="result.tone">{{ result.text }}</span>
+                <span v-if="item.seedChanged" class="tag warn">{{ say("jest nowszy oryginał", "a newer original exists") }}</span>
+              </span>
+            </button>
+          </li>
+        </ul>
+      </template>
+      <ScenarioEditor v-if="editing" ref="shown" :id="editing === 'new' ? undefined : selected" :key="editing === 'new' ? 'new' : selected" @saved="saved" @cancel="cancel" @deleted="deleted" />
+      <ScenarioDetail v-else-if="selected" :id="selected" ref="shown" :key="selected" @edit="edit" />
+    </Desk>
+  </div>
 </template>
 
 <style scoped>
-.list-panel {
-  display: grid;
-  gap: 0.75rem;
-}
-
-.list-head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 0.75rem 1.5rem;
-}
-
-.list-head h2 {
-  margin-bottom: 0.25rem;
-}
-
-.list-head .hint {
-  max-width: 44rem;
-  margin: 0;
-}
-
-.head-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.add {
-  font-weight: 650;
-  padding: 0.5rem 1rem;
-}
-
-.run-all {
-  margin: 0;
-  padding: 0.45rem 0.7rem;
-  border-radius: 8px;
-  background: var(--bg);
-  font-size: 0.9rem;
-}
-
-.run-all .ok {
-  color: var(--accent);
-}
-
-.run-all .bad {
-  color: var(--danger);
-}
-
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 0.6rem 1rem;
-}
-
-.field {
-  display: grid;
-  gap: 0.2rem;
-  font-size: 0.8rem;
-  color: var(--muted);
-}
-
-.field.grow {
-  flex: 1 1 12rem;
-}
-
-.field select,
-.field input {
-  color: var(--ink);
-  min-width: 0;
-}
-
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-}
-
-.chips button {
-  border-radius: 999px;
-  padding: 0.25rem 0.7rem;
-  font-size: 0.85rem;
-}
-
-.chips button.on {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-ink);
-}
-
-.scenario-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 0.4rem;
-}
-
-.row {
-  width: 100%;
-  text-align: left;
-  display: grid;
-  grid-template-columns: 11rem minmax(0, 1fr) auto;
-  grid-template-areas:
-    "ident title runs"
-    "ident meta runs";
-  gap: 0.1rem 1rem;
-  align-items: center;
-  padding: 0.55rem 0.8rem;
-  border-radius: 8px;
-}
-
-.row:hover {
-  border-color: var(--accent);
-}
-
-.ident {
-  grid-area: ident;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.3rem;
-  align-items: center;
-}
-
-.title {
-  grid-area: title;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-.meta {
-  grid-area: meta;
-  font-size: 0.8rem;
-  color: var(--muted);
-}
-
-.suggested {
-  color: var(--gap-ink);
-}
-
-.runs {
-  grid-area: runs;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 0.3rem;
-}
-
-.seed-changed {
-  font-size: 0.72rem;
-  color: var(--gap-ink);
-  background: var(--gap);
-  border-radius: 999px;
-  padding: 0 0.45rem;
-}
-
-.origin {
-  font-size: 0.72rem;
-  color: var(--muted);
-  border: 1px dashed var(--line);
-  border-radius: 999px;
-  padding: 0 0.45rem;
-}
-
-@media (max-width: 900px) {
-  .row {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "ident" "title" "meta" "runs";
-  }
-
-  .runs {
-    justify-content: flex-start;
-    margin-top: 0.25rem;
-  }
+.scenarios { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.filters { flex: none; display: flex; align-items: center; gap: 8px; padding: 9px 14px; border-bottom: 1px solid var(--line); }
+.filters > input { flex: 0 1 300px; }
+.filters > select { flex: 0 1 200px; }
+.filters > :is(.c, button) { flex: none; }
+.c { font-size: var(--t2); }
+.add { display: inline-flex; align-items: center; gap: 6px; }
+.ran { margin-bottom: 8px; padding: 8px 12px; border-radius: var(--r2); background: var(--pick); font-size: var(--t2); }
+.none { padding: 4px 8px; color: var(--soft); font-size: var(--t2); }
+.wide { grid-column: 1 / -1; }
+@media (max-width: 899px) {
+  .reading .filters { display: none; }
+  .filters { flex-wrap: wrap; }
+  .filters > input { order: -2; flex: 1 1 60%; }
+  .filters > .add { order: -1; }
+  .filters > select { flex: 1 1 130px; }
 }
 </style>

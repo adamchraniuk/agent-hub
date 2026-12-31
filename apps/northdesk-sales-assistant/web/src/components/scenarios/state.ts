@@ -4,6 +4,7 @@ import type { Names } from "../../../../api/src/scenarios/describe.ts";
 import type {
   RunMode,
   RunStatus,
+  RunSummary,
   ScenarioStatus,
   ScenariosConfig,
   ScenarioSummary,
@@ -54,25 +55,66 @@ export function names(nameOf: (item: ScenariosConfig["products"][number]) => str
 }
 
 export const STATUS_LABELS: Record<ScenarioStatus, string> = {
-  proposed: say("Proponowany", "Proposed"),
-  reviewed: say("Zatwierdzony", "Reviewed"),
-  disputed: say("Zakwestionowany", "Disputed"),
+  proposed: say("do przejrzenia", "to review"),
+  reviewed: say("zatwierdzony", "reviewed"),
+  disputed: say("zakwestionowany", "disputed"),
 };
+export const STATUS_TONES: Record<ScenarioStatus, string> = { proposed: "", reviewed: "ok", disputed: "bad" };
 
 export const MODE_LABELS: Record<RunMode, string> = {
-  tools: say("Sprawdzenia narzędzi", "Tool checks"),
-  model: "Model",
-  transcript: say("Zapis rozmowy", "Transcript"),
+  tools: say("Sprawdzenie narzędzi", "Tool check"),
+  model: say("Rozmowa z modelem", "Talk with the model"),
+  transcript: say("Wczytana rozmowa", "Imported talk"),
 };
+
+const CATEGORIES: Record<string, string> = {
+  "add-ons": "dodatki",
+  ambiguous: "niejasne pytania",
+  availability: "dostępność",
+  compatibility: "zgodność z drukarką",
+  delivery: "dostawa",
+  devices: "urządzenia",
+  formats: "formaty",
+  identification: "rozpoznanie klienta",
+  language: "język",
+  "multi-product": "kilka produktów",
+  "no-quantity": "bez ilości",
+  "not-sold": "czego nie ma w ofercie",
+  "order-request": "prośba o zamówienie",
+  "past-orders": "wcześniejsze zamówienia",
+  "post-order": "po zamówieniu",
+  prices: "ceny",
+  security: "bezpieczeństwo",
+  synonyms: "potoczne nazwy",
+  "top-up": "dopisanie do prośby",
+  units: "jednostki",
+  unknown: "nieznane produkty",
+  variants: "odmiany produktu",
+};
+export const categoryName = (category: string) => say(CATEGORIES[category] ?? category, category.replaceAll("-", " "));
 
 export const playedByName = (playedBy: string) => (playedBy === "deterministic tools" ? say("same narzędzia", playedBy) : playedBy);
 
 export const RUN_LABELS: Record<RunStatus, string> = {
-  pass: say("zaliczone", "pass"),
-  fail: say("niezaliczone", "fail"),
+  pass: say("zaliczone", "passed"),
+  fail: say("niezaliczone", "failed"),
   "not run": say("nie uruchomiono", "not run"),
   "no checks": say("brak sprawdzeń", "nothing to check"),
 };
+
+export const RUN_TONES: Record<RunStatus, string> = { pass: "ok", fail: "bad", "not run": "warn", "no checks": "" };
+
+const SHORT: Record<RunMode, string> = { tools: say("narzędzia", "tools"), model: say("rozmowa z modelem", "talk with the model"), transcript: say("wczytana rozmowa", "imported talk") };
+
+/** What the last run of each kind gave, in words; a kind that never ran is left out. */
+export function resultsOf(latest: Partial<Record<RunMode, RunSummary>>): { id: RunMode; text: string; tone: string }[] {
+  return (["tools", "model", "transcript"] as const).flatMap((id) => {
+    const run = latest[id];
+    if (!run || run.status === "no checks") return [];
+    const count = run.status === "fail" ? say(` ${run.failed} z ${run.passed + run.failed}`, ` ${run.failed} of ${run.passed + run.failed}`) : "";
+    return [{ id, text: `${SHORT[id]}: ${RUN_LABELS[run.status]}${count}`, tone: RUN_TONES[run.status] }];
+  });
+}
 
 export function fold(text: string): string {
   return text
@@ -80,8 +122,4 @@ export function fold(text: string): string {
     .replace(/ł/g, "l")
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "");
-}
-
-export function when(iso: string): string {
-  return iso.slice(0, 16).replace("T", " ");
 }
