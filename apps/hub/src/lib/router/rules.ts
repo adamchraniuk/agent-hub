@@ -43,7 +43,7 @@ const FOR_ORDER = /z fakturą|na fakturę|wystaw\p{L}*(?: \p{L}+)? faktur\p{L}*|
 const WORDS: Record<AgentId, RegExp> = {
   northdesk: /papier|\bryz|toner|tusz|segregator|zszywk|długopis|koper|biurow|hurtown|zamówieni|zamawiam|dostaw(?!c)|notes|etykiet|laminat|drukark|niszczark|\bpaper|\breams?\b|\bink\b|binder|staple|envelope|office suppl|wholesale|\border(?:s|ed)?\b(?! to)|deliver|notebook|\blabels?\b|printer|shredder/giu,
   "pc-builder": /komputer|\bpc\b|procesor|kart[aęy] graficzn|do gier|zasilacz|płyt[aęy] główn|\bram\b|\brtx\b|\bssd\b|obudow|chłodzeni|gaming|computer|processor|\b[cg]pu\b|graphics card|power supply|motherboard/giu,
-  parcel: /dział(?:k|c|ek)|ogr[oó]d|zabudow|plan miejscow|plan[uy]? zagospodarowania|dom woln|bliźniak|taras|podjazd|warunki zabudowy|geodez|\bplots?\b|\bgardens?\b|zoning|detached house|\bterrace|driveway|building permit/giu,
+  parcel: /dział(?:k|c|ek)|ogr[oó]d|zabudow|plan miejscow|plan[uy]? zagospodarowania|dom woln|bliźniak|taras|podjazd|warunki zabudowy|geodez|\bwypis|\bwyrys|\bmap[aęy] (?:do celów|zasadnicz|ewidencyjn)|\bplots?\b|\bgardens?\b|zoning|detached house|\bterrace|driveway|building permit/giu,
   writing: /tłumacz|ortograf|pisowni|interpunkc|literów|korekt|popraw (?:błędy|tekst)|(?:po|na) angielsk|na polski|translat|spelling|punctuation|proofread|\btypos?\b|(?:correct|fix) (?:the |my )?(?:mistakes|errors|text)|(?:in|into) (?:english|polish)\b/giu,
   invoices: /faktur|\bksef\b|księgow|kontrahent|dostawc|niezapłacon|nieopłacon|przeterminowan|po terminie|duplikat|wydatk|koszt(?:y|ów|ach|ami)(?! (?:dostaw|wysyłki|przesyłki|budowy))|(?<!na )sprzedaż|\binvoices?\b|supplier|unpaid|overdue|expenses|\bcosts (?:by|for|in|last|this)\b|bookkeep|accountant|co (?:jest |było )?(?:na)?pisan\p{L}* o\b|(?:w|z) (?:treści )?dokument(?:ach|cie|ów)\b|warunk\p{L}* (?:płatności|reklamacji|gwarancji)|(?:the|our) documents?\b|(?:napisz|przygotuj|zrób|ułóż|write|draft|prepare)\s(?:(?:[\p{L}-]+\s){0,2}?(?:wiadomoś|(?:e-?)?mail|list\b|message|letter)\p{L}*\s)?(?:do|to)\s(?:the\s)?(?:firm|spółk|compan|northdesk|kwarcow|studi)|raport\p{L}* miesi|raport[^.!?:]{1,60} za |month(?:ly)? report|\breport[^.!?:]{1,60} for (?:last month|january|february|march|april|may|june|july|august|september|october|november|december)/giu,
 };
@@ -59,6 +59,9 @@ const scoresOf = (text: string) => {
 };
 /** The one agent that the words fit best; null when none does or two fit equally. */
 const best = (text: string) => { const [first, second] = scoresOf(text); return first!.score > second!.score ? first! : null; };
+
+/** The agent that the words fit, for the page, which has to know it before a file is sent. */
+export const fits = (text: string): AgentId | null => best(text)?.id ?? null;
 
 /** "a" and "i" join clauses in Polish, but in English they are an article and a pronoun. */
 const JOINS = { pl: "i|oraz|a|potem|plus", en: "and|then|also|plus" };

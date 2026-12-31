@@ -42,7 +42,7 @@ export const hubGraph: AgentGraph = define({
     ["router", "to-northdesk", "part of the conversation"], ["router", "to-agents", "part of the conversation"],
     ["rules", "self", "question to the hub"], ["router", "self", "question to the hub"], ["self", "db", "status of tasks"], ["self", "queue", "stop", "rare"],
     ["to-northdesk", "northdesk", "POST /api/chat"], ["to-agents", "pc-builder", "message"], ["to-agents", "parcel", "message"], ["to-agents", "writing", "message"], ["to-agents", "invoices", "message"],
-    ["chat", "filesRoute", "files"], ["filesRoute", "invoices", "bytes of a file", "rare", 440], ["panel", "parcel", "editor in a frame"], ["panel", "invoices", "screen in a frame"],
+    ["chat", "filesRoute", "files"], ["filesRoute", "invoices", "bytes of a file", "rare", 440], ["filesRoute", "parcel", "bytes of a file", "rare"], ["panel", "parcel", "editor in a frame"], ["panel", "invoices", "screen in a frame"],
     ["pages", "views", "read"], ["views", "db", "runs"], ["views", "to-agents", "graphs and evals", "rare", 420],
   ],
 });

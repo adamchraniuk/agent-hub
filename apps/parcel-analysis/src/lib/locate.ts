@@ -1,4 +1,5 @@
 import { type Both, inSpoken } from "language";
+import { type FilePlace, type FilePlot, idOf } from "./agent/document";
 import type { PlaceQuery } from "./agent/place";
 import type { Point } from "./geo/polygon";
 import { PARCEL_IN_TEXT } from "./parcelId";
@@ -106,6 +107,32 @@ export async function findQuery(query: PlaceQuery): Promise<Located<Both>> {
   if (!city) return nothing(street ? both(`W jakiej miejscowości jest ${street}${number ? ` ${number}` : ""}?`, `In which town is ${street}${number ? ` ${number}` : ""}?`) : NONE);
   const road = street && !same(street, city) ? `${city}, ${street}` : city;
   return byAddress(number ? `${road} ${number}` : road, [...new Set(number ? [road, city] : [city])]);
+}
+
+async function findFilePlot(plot: FilePlot, { town, municipality }: FilePlace): Promise<Located<Both>> {
+  const { number, precinctNumber, precinctName } = plot;
+  const id = idOf(plot);
+  const place = id && await placeById(id);
+  if (place) return { places: [{ ...place, label: both(`działka ${number}, ${place.where.pl}`, `plot ${number}, ${place.where.en}`) }], area: null, problem: NONE };
+  let last: Located<Both> | null = null;
+  const tried = new Set<string>();
+  for (const city of [town, municipality, null]) for (const precinct of [precinctNumber, precinctName, null]) {
+    // A number of a precinct needs a town, and a town alone is tried only when the document names no precinct.
+    if ((!city && precinct !== precinctName) || (!city && !precinct) || (!precinct && (precinctNumber || precinctName)) || tried.has(`${city}|${precinct}`)) continue;
+    tried.add(`${city}|${precinct}`);
+    const found = await byPlot({ city, precinct, plot: number, street: null, number: null, onlyPlace: true });
+    if (found.places.length) return found;
+    last ??= found;
+  }
+  return last ?? byPlot({ city: null, precinct: null, plot: number, street: null, number: null, onlyPlace: true });
+}
+
+/** The plots that a document is about. Its address counts only when it names no plot, because it may be somebody's home. */
+export async function findFromFile(place: FilePlace): Promise<Located<Both>> {
+  if (!place.plots.length) return place.street || place.building ? findQuery({ city: place.town ?? place.municipality, street: place.street, number: place.building, precinct: null, plot: null, onlyPlace: true }) : nothing(NONE);
+  const found = await Promise.all(place.plots.map((plot) => findFilePlot(plot, place)));
+  const places = found.flatMap((one) => one.places);
+  return { places: places.filter(({ id }, at) => places.findIndex((other) => other.id === id) === at), area: found.find(({ area }) => area)?.area ?? null, problem: found.find((one) => !one.places.length)?.problem ?? NONE };
 }
 
 /** People write the street first, and the register wants the town first. */

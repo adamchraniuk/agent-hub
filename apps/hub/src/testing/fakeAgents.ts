@@ -26,7 +26,7 @@ export function startFakeAgents(port = 0) {
   const REJECTED = 63_827;
   const { key: reportKey, name: reportName } = invoices.report.find((c) => c.type === "data-artifact")!.data as { key: string; name: string };
   const { key: messageKey, name: messageName } = invoices.message.find((c) => c.type === "data-artifact")!.data as { key: string; name: string };
-  const fresh = () => ({ rejected: false, message: {} as { body?: string; edited?: true; sentAt?: string }, orders: 0, aborted: 0, bodies: [] as { path: string; body: any }[], files: [] as { name: string; size: number; hash: string; person: string | null }[], begun: [] as string[], takes: invoices.about.files, runs: [] as (string | null)[], plan: "none" as "none" | "read" | "confirmed", layouts: false });
+  const fresh = () => ({ rejected: false, message: {} as { body?: string; edited?: true; sentAt?: string }, orders: 0, aborted: 0, bodies: [] as { path: string; body: any }[], files: [] as { name: string; size: number; hash: string; person: string | null }[], begun: [] as string[], takes: invoices.about.files, runs: [] as (string | null)[], plan: "none" as "none" | "read" | "confirmed", layouts: false, plotFiles: false });
   let stats = fresh();
 
   const chat = (body: { messages: { role: string; parts: Part[] }[] }, signal: AbortSignal) => {
@@ -107,7 +107,8 @@ export function startFakeAgents(port = 0) {
     if (/warsztaty/.test(again ? last.result : text)) return card(again && /^popraw/i.test(text) ? { ...INVITATION, changes: [], notes: "" } : again ? INVITATION_EN : INVITATION);
     return /popraw/i.test(text) ? writing.correct : writing.translate;
   };
-  const parcelAnswer = ({ text, last }: { text: string; last: object | null }) => {
+  const parcelAnswer = ({ text, last, files }: { text: string; last: object | null; files?: object[] }) => {
+    if (files) return parcel.show;
     if (/inną działkę/i.test(text) || (!last && !/326201_1/.test(text))) return parcel.which;
     if (/^Pokaż/.test(text)) return parcel.show;
     if (/odczytaj/i.test(text) || stats.plan === "none") { stats.plan = "read"; return parcel.zoning; }
@@ -151,7 +152,7 @@ export function startFakeAgents(port = 0) {
     port, hostname: "127.0.0.1", idleTimeout: 0,
     async fetch(request) {
       const { pathname } = new URL(request.url);
-      if (pathname === "/invoices/api/agent/files") return takeFile(request);
+      if (pathname === "/invoices/api/agent/files" || pathname === "/parcel/api/agent/files") return takeFile(request);
       const body = request.method === "GET" ? null : await request.json().catch(() => null);
       if (body) {
         stats.bodies.push({ path: pathname, body });
@@ -170,7 +171,8 @@ export function startFakeAgents(port = 0) {
         case "/pc/api/state": return !request.headers.get("authorization") ? Response.json({ error: "Zaloguj się." }, { status: 401 }) : Response.json({ quality: pc.quality });
         case "/pc/api/agent/chat": return local(body, pcAnswer(body), request.signal);
         // This one stands for an agent from before the skills.
-        case "/parcel/api/agent": return Response.json(parcel.about);
+        case "/parcel/api/agent": return Response.json({ ...parcel.about, ...(stats.plotFiles && { files: { kinds: invoices.about.files.kinds.slice(0, 1), atOnce: 3 } }) });
+        case "/parcel/files": stats.plotFiles = true; return Response.json({});
         case "/parcel/api/agent/chat": return local(body, parcelAnswer(body), request.signal);
         case "/parcel/confirm": stats.plan = "confirmed"; return Response.json({});
         case "/parcel/": case "/": return new Response(Bun.file(new URL("./editor.html", import.meta.url)));

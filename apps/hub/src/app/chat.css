@@ -103,6 +103,7 @@
 .picked li small { display: block; color: var(--bad); }
 .picked li.bad { border-color: var(--bad); }
 .picked li button { flex: none; min-width: 28px; min-height: 28px; padding: 0; border: 0; background: none; color: var(--soft); }
+.picked .row { align-items: center; margin-top: 8px; }
 .picked p { margin-top: 5px; font-size: var(--t1); color: var(--soft); }
 .dropping .composer-box { outline: 2px dashed var(--act); outline-offset: 2px; }
 .under { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 14px; margin-top: 6px; font-size: var(--t1); color: var(--soft); }

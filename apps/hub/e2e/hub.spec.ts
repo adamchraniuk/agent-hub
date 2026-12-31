@@ -192,6 +192,34 @@ test("files are added with the button, by dropping and by pasting, and go withou
   await expect(page.getByRole("complementary", { name: "Rozmowy" }).getByRole("button", { name: /^faktura\.xml, zepsuta\.xml, obca\.xml/ }).first()).toBeVisible();
 });
 
+test("a file that two agents take goes by its words or its name, and otherwise the page asks before it sends anything", async ({ page }) => {
+  await page.request.get(`${AGENTS}/parcel/files`);
+  await page.reload();
+  await expect(page.getByText(/Pliki: PDF, JPG, JPEG, PNG, WEBP do 8 MB, XML do 1 MB$/)).toBeVisible();
+  await page.getByTestId("files").setInputFiles([file("skan.pdf")]);
+  await page.getByRole("button", { name: "Wyślij" }).click();
+  const asked = page.getByRole("group", { name: "Dla kogo są te pliki?" });
+  await expect(asked.getByRole("button")).toHaveText(["Działki", "Faktury"]);
+  await page.screenshot({ path: "test-results/files-asked.png" });
+  expect((await stats(page)).files).toEqual([]);
+  await expect(page.getByRole("article")).toHaveCount(0);
+  await asked.getByRole("button", { name: "Działki" }).click();
+  await expect(answers(page, "Działki").getByRole("button", { name: "Otwórz działkę" })).toBeVisible();
+  expect((await stats(page)).bodies.at(-1)).toMatchObject({ path: "/parcel/api/agent/chat", body: { text: "", files: [{ name: "skan.pdf" }] } });
+
+  await page.getByTestId("files").setInputFiles([file("faktura maj.pdf")]);
+  await page.getByRole("button", { name: "Wyślij" }).click();
+  await expect(answers(page, "Faktury")).toHaveCount(1);
+  await page.getByTestId("files").setInputFiles([file("inny.pdf")]);
+  await say(page, "Zaprojektuj ogród na tej działce");
+  await expect(page.getByRole("list", { name: "Wysłane pliki" })).toHaveCount(3);
+  await expect.poll(async () => (await stats(page)).bodies.at(-1)).toMatchObject({ path: "/parcel/api/agent/chat", body: { text: "Zaprojektuj ogród na tej działce", files: [{ name: "inny.pdf" }] } });
+
+  await page.getByTestId("files").setInputFiles(["1", "2", "3", "4"].map((at) => file(`mapa ${at}.pdf`)));
+  await page.getByRole("button", { name: "Wyślij" }).click();
+  await expect(page.getByRole("list", { name: "Pliki do wysłania" }).getByRole("listitem").first()).toContainText("Najwyżej naraz: 3");
+});
+
 test("the largest file reaches its agent whole", async ({ page }) => {
   await page.getByTestId("files").setInputFiles([{ name: "skan.pdf", mimeType: "application/pdf", buffer: Buffer.alloc(8_000_000, "made up ") }]);
   await page.getByRole("button", { name: "Wyślij" }).click();

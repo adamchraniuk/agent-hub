@@ -28,7 +28,8 @@ import { isUnsaved } from "ui/browser";
 import type { SalesMessage, SalesPart } from "@/lib/agents/vendor/northdesk/salesChat";
 import { AGENT_IDS, orderSent, agentNames, type AgentId, type ArtifactSaved, linkTo, type HubMessage, type InvoicesView, type MapData, type PcBuildsData, type RunRecord, type TaskView, type TextData } from "@/lib/contract";
 import { limitsOf } from "@/lib/files";
-import { filesOf, textOf, threadOf } from "@/lib/stream/thread";
+import { fits } from "@/lib/router/rules";
+import { activeAgent, filesOf, textOf, threadOf } from "@/lib/stream/thread";
 import { artifactIn, beforeAnswer } from "@/lib/textChanges";
 
 const examplesIn = (say: Say) => [
@@ -181,12 +182,12 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
     followed.current = inWindow ? cards : null;
     setSending(true);
     const own = text === draft;
-    const refs = added?.ready ? await added.pass() : [];
+    const agentId = chosen ?? (agent || undefined);
+    const refs = added?.ready ? await added.pass({ chosen: agentId, worded: fits(text), present: place && plot ? "parcel" : activeAgent(messages) }) : [];
     if (added?.ready && !refs.length) {
       setSending(false);
       return false;
     }
-    const agentId = chosen ?? (agent || undefined);
     const sent = await act(() => api("/api/chat", { method: "POST", body: { id, text: text.trim(), files: refs, context: { agentId, pcVariant, parcelVariant: variants.parcel && variants.parcel.key === lastPlot?.key ? variants.parcel.at : 0, parcelOpen: !!place && !!plot && plotIsCurrent } } }));
     if (sent && own) setDraft("");
     if (sent) added?.sent(refs);
@@ -317,12 +318,12 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
           {problem && <p className="problem">{problem}</p>}
         </div></div>
         <form className="composer" onSubmit={submit}>
-          <PickedFiles files={files} />
+          <PickedFiles files={files} onTaker={(taker) => void ask(draft, taker, files)} />
           <div className="composer-box"><AddFiles files={files} /><textarea ref={input} aria-label={say("Wiadomość", "Message")} rows={1} maxLength={4000} value={draft} placeholder={say("Napisz wiadomość…", "Write a message…")} onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void ask(draft, undefined, files); } }} onPaste={pasteFiles(files)} />
             <button type="submit" className="main" disabled={(!draft.trim() && !files.ready) || sending}>{say("Wyślij", "Send")}</button>
           </div>
-          <div className="under"><span>{say("Enter wysyła · Shift+Enter to nowa linia", "Enter sends · Shift+Enter makes a new line")}{!files.picked.length && files.offers.map((one) => <span key={one.agentId} className="limits"> · {say("Pliki", "Files")}: {limitsOf(say, one)}</span>)}</span>
+          <div className="under"><span>{say("Enter wysyła · Shift+Enter to nowa linia", "Enter sends · Shift+Enter makes a new line")}{!files.picked.length && files.offers.length > 0 && <span className="limits"> · {say("Pliki", "Files")}: {limitsOf(say, ...files.offers)}</span>}</span>
             <label>Agent: <select value={agent} onChange={(e) => setAgent(e.target.value as AgentId | "")}><option value="">{say("wybierz automatycznie", "choose automatically")}</option>{AGENT_IDS.map((a) => <option key={a} value={a}>{names[a]}</option>)}</select></label>
           </div>
         </form>

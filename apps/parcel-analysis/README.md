@@ -111,6 +111,7 @@ skills/<id>/SKILL.md + rules.json ───────────────�
 - `src/lib/geo/`: polygon operations and measurements.
 - `src/lib/sources/`: ULDK, EGiB, NMT and orthophoto from GUGiK, the planning register with the drawings of plans, and one city's plan layers. Addresses taken from a register go through `publicHttp.ts`, which refuses local networks at every redirect.
 - `src/lib/locate.ts`: from an address, a point or a number to a plot. In the chat the model only copies the place out of the message, and the registers search. Several matches are offered, none opens the map.
+- `src/lib/agent/document.ts`: from a document to a plot. A program of its own ([documents](../../packages/documents)) opens the file, the model copies out only where the plot lies, code drops values of a wrong form and numbers that the text of the document does not have, and the registers search.
 - `src/lib/rules/check.ts`: every rule. The same code runs in the agent loop and in the browser.
 - `src/lib/agent/`: zoning extraction, the layout loop, the eval. `plants.ts` turns the plants of an answer into plants of the garden and back, and `pieces.ts` the ids of pieces into things of a real size.
 - `src/lib/garden/`: plant species, their needs, spacing, growth, seasons, position of the sun and shadows. `src/components/scene3d.ts` builds the 3D garden from the same data.
@@ -135,6 +136,7 @@ A rule passes only when its data is there. When a source did not answer, or the 
 
 - `GET /api/agent`: name, model state, graph of the agent and the address of the editor.
 - `POST /api/agent/chat` with `{ text, last, selected, skills }`: one answer as an AI SDK UI message stream. `data-step` parts come while the work goes on. Each model call, also one from the editor or an eval, is saved with [model-usage](../../packages/model-usage), and the hub shows the costs.
+- `POST /api/agent/files?name=`: a file of a message, up to 8 MB, PDF (at most 10 pages), JPEG, PNG or WebP, at most three at once. The chat then gets its number in `files`. The words of the message are done on the plot that was found. Several plots are offered to choose from, and a file without a plot opens the map. The answer says what was read, so that a wrong digit can be seen.
 - `/?embed=1&at=<lng>,<lat>,<zoom>`: the map in a frame, without `at` the whole country. The picked plot goes to the hub as `{ type: "pick", parcel }`. A `data-map` part asks the hub to show it.
 - `/?embed=1&parcel=<id>`: the editor in a frame. Only the hub may show it, at the address in `HUB_URL` (`http://127.0.0.1:3040` without the setting). The setting is read when the app runs, not when it is built. When you give the hub another port, set `HUB_URL` too. The frame tells the hub which layout is open, waits while the agent works on the plot, and takes the light or dark mode of the hub without loading again. An Escape that it does not need goes to the hub, which closes its window.
 
@@ -159,6 +161,7 @@ A model reads what a message asks for (`COMMAND_MODEL`). Words sent by buttons a
 - Demo parcels use saved data until you refresh them. Other parcels are saved after the first fetch, with the gaps they had. Refresh to try the missing sources again.
 - Terms of use of the city services were not found. Check them before you publish an app that uses them.
 - The resolution text, the parcel geometry, your brief, the part of the plan's drawing around the plot (to `DRAWING_MODEL`) and, for a garden, the aerial photo go to the model provider in `MODEL`. A realistic picture sends the 3D view, the list of plants and the board of plants to `IMAGE_MODEL`. Neither these nor the package for a chat contain the address, the number of the plot, the names of beds and buildings, your wishes or your name. Parcel ids, addresses and coordinates go to the public services, names of garden plants go to Wikimedia Commons and Wikipedia, an admin who chooses a photo loads the offered ones straight from Wikimedia, and the overview map comes from OpenStreetMap.
+- A file added in the chat goes whole to the model provider (to `DRAWING_MODEL`), also with the names of owners that stand in it. The app asks only for the place of the plot, keeps the file in memory until it is read, an hour at most, and never writes it down. Small print on a scan of a large map can be too small to read, and a map that does not say which plot it is about gives none.
 - An element that you removed by hand can come back after a new request when the agent gives it another id and names it in the other language.
 - The app listens only on 127.0.0.1.
 

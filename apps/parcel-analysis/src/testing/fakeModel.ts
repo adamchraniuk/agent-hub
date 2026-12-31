@@ -33,6 +33,14 @@ const worded = <T extends { label: string }>(elements: T[]): T[] =>
  */
 export const fakeCall: ModelCall = async ({ prompt, schema }) => {
   const answer = (value: unknown) => ({ value: schema.parse(value), usage: { input: 1000, output: 500 } });
+  if (prompt.startsWith("<document>")) {
+    const unit = /(\d{6}_\d)/.exec(prompt)?.[1] ?? null;
+    const precinct = /obręb (?:(\d{1,4})(?!\d) ?)?(\p{Lu}\p{L}+)?/u.exec(prompt);
+    return answer({
+      plots: [...prompt.matchAll(/działka (?:nr )?(\d+(?:\/\d+)?)/g)].map(([, number]) => ({ unit, precinctNumber: precinct?.[1] ?? null, precinctName: precinct?.[2] ?? null, sheet: null, number })),
+      municipality: null, town: /miejscowość (\p{Lu}\p{L}+)/u.exec(prompt)?.[1] ?? null, street: null, building: null,
+    });
+  }
   if (prompt.startsWith("<place>")) {
     const plot = englishPlot(prompt.replace(/<\/?place>/g, "").trim());
     if (plot) return answer({ street: null, number: null, onlyPlace: true, ...plot });

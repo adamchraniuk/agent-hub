@@ -1,8 +1,8 @@
 import { useSay } from "language/react";
 import { generateId } from "ai";
 import { useEffect, useRef, useState } from "react";
-import type { FileRef, FilesOffer } from "@/lib/contract";
-import { refusalOf, takerOf } from "@/lib/files";
+import type { AgentId, FileRef, FilesOffer } from "@/lib/contract";
+import { type Hints, mostAtOnce, refusalOf, takersFor } from "@/lib/files";
 import { api, messageOf, passFile, useApi } from "./api";
 
 export interface Picked {
@@ -25,17 +25,20 @@ export function useFiles(active: boolean) {
   const [picked, setPicked] = useState<Picked[]>([]);
   const [over, setOver] = useState(false);
   const [sending, setSending] = useState(false);
+  /** Agents of which the person has to choose one, because nothing tells whom the files are for. */
+  const [between, setBetween] = useState<AgentId[]>([]);
   /** The list of now, for work that goes on while the page draws an older one. */
   const all = useRef(picked);
   const asking = useRef<Promise<void>>(Promise.resolve());
   const change = (next: Picked[]) => { all.current = next; setPicked(next); };
+  const tooMany = (atOnce: number) => `${say("Za dużo plików. Najwyżej naraz", "Too many files. At most at once")}: ${atOnce}.`;
 
   const check = (known: FilesOffer[]) => {
     const next: Picked[] = [];
     for (const { key, file, ref, problem: before, refused } of all.current) {
       const one: Picked = { key, file, ref, problem: refused ? undefined : before };
-      const atOnce = takerOf(known, one.file.name)?.atOnce ?? 0;
-      const problem = refusalOf(say, known, one.file) ?? (next.filter(({ refused }) => !refused).length >= atOnce ? `${say("Za dużo plików. Najwyżej naraz", "Too many files. At most at once")}: ${atOnce}.` : null);
+      const atOnce = mostAtOnce(known.filter((offer) => takersFor([offer], [one.file.name], {}).length));
+      const problem = refusalOf(say, known, one.file) ?? (next.filter(({ refused }) => !refused).length >= atOnce ? tooMany(atOnce) : null);
       next.push(problem ? { ...one, problem, refused: true } : one);
     }
     change(next);
@@ -43,24 +46,38 @@ export function useFiles(active: boolean) {
   const add = (files: File[]) => {
     const fresh = files.filter((file) => !all.current.some((one) => same(one.file, file)));
     if (!fresh.length) return;
+    setBetween([]);
     change([...all.current, ...fresh.map((file) => ({ key: generateId(), file }))]);
     if (offers.data?.length) return check(offers.data);
     asking.current = api<FilesOffer[]>("/api/files").catch(() => []).then((known) => { offers.set(known); check(known); });
   };
   const remove = (key: string) => {
+    setBetween([]);
     change(all.current.filter((one) => one.key !== key));
     if (offers.data?.length) check(offers.data);
   };
   /** Passes the files on to their agent. One that the agent refuses stays here with the reason, and the others go. */
-  const pass = async (): Promise<FileRef[]> => {
+  const pass = async (hints: Hints): Promise<FileRef[]> => {
     setSending(true);
     await asking.current;
+    const known = await api<FilesOffer[]>("/api/files").catch(() => []);
+    if (known.length) offers.set(known);
+    const good = all.current.filter(({ refused }) => !refused);
+    const takers = takersFor(known, good.map(({ file }) => file.name), hints);
+    setBetween(takers.length > 1 ? takers : []);
+    const [taker] = takers;
+    const offer = known.find(({ agentId }) => agentId === taker);
+    if (!taker || !offer || takers.length > 1 || good.length > offer.atOnce) {
+      if (takers.length < 2) change(all.current.map((one) => (one.refused ? one : { ...one, problem: refusalOf(say, known, one.file) ?? (offer ? tooMany(offer.atOnce) : say("Te pliki są dla różnych agentów. Wyślij je osobno.", "These files are for different agents. Send them separately.")) })));
+      setSending(false);
+      return [];
+    }
     const refs: FileRef[] = [];
     for (const { key, file, ref, refused } of all.current) {
       if (refused) continue;
       const now = (more: Partial<Picked>) => change(all.current.map((one) => (one.key === key ? { ...one, ...more } : one)));
       try {
-        const passed = ref ?? (await passFile(file));
+        const passed = ref?.agentId === taker ? ref : await passFile(file, taker);
         refs.push(passed);
         now({ ref: passed, problem: undefined });
       } catch (error) {
@@ -95,5 +112,5 @@ export function useFiles(active: boolean) {
     };
   }, [active]);
 
-  return { offers: offers.data ?? [], picked, ready: picked.some((one) => !one.refused), over, sending, add, remove, pass, sent };
+  return { offers: offers.data ?? [], picked, ready: picked.some((one) => !one.refused), over, sending, between, add, remove, pass, sent };
 }

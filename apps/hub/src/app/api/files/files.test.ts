@@ -5,6 +5,7 @@ import { startFakeAgents } from "../../../testing/fakeAgents";
 import recorded from "../../../testing/recorded/invoices.json";
 import { startRedis } from "../../../testing/redis";
 import type { FileRef, FilesOffer, HubMessage, RunRecord } from "../../../lib/contract";
+import { takersFor } from "../../../lib/files";
 import { tasks } from "../../../lib/queue/shared";
 import { startWorker } from "../../../lib/queue/work";
 import { hubPrompt } from "../../../lib/hub";
@@ -67,6 +68,7 @@ function somebody(id: string, role: TestPerson["role"] = "user") {
 }
 const chats = () => agents.stats().bodies.filter(({ path }) => path.endsWith("/chat"));
 const PDF = "%PDF-1.7 tajna treść faktury";
+const plotsTakeFiles = () => fetch(`${agents.urls.PARCEL_URL}/files`);
 
 test("the hub says which files can be sent, as their agent does, and nothing when that agent is down or older", async () => {
   const ola = somebody("ola");
@@ -203,4 +205,33 @@ test("no case is made from an answer about files, because the hub does not have 
   const { run } = await admin.send({ files: [(await admin.attach("a.pdf", PDF)).body] });
   await store().mark(run.id, "bad");
   expect(await admin.call("POST", `runs/${run.id}/case`)).toMatchObject({ status: 409, body: { error: expect.stringContaining("nie ma plików") } });
+});
+
+test("a kind that two agents take goes to the one that the page names, and to nobody when it names none", async () => {
+  await plotsTakeFiles();
+  const ola = somebody("ola");
+  expect((await ola.offers()).map(({ agentId }) => agentId)).toEqual(["parcel", "invoices"]);
+  expect(await ola.attach("skan.pdf", PDF)).toMatchObject({ status: 400, body: { error: expect.stringContaining("Kilku agentów") } });
+  expect(agents.stats().files).toEqual([]);
+  expect((await ola.attach("a.xml", "<a/>")).body.agentId).toBe("invoices");
+  const { body: file } = await ola.call<FileRef>("POST", "files?name=skan.pdf&agent=parcel", PDF, { "Content-Type": "application/octet-stream", "Content-Length": String(Buffer.byteLength(PDF)) });
+  expect(file.agentId).toBe("parcel");
+  const { run } = await ola.send({ files: [file] });
+  expect(run).toMatchObject({ agentId: "parcel", status: "ok" });
+  expect(chats().at(-1)).toMatchObject({ path: "/parcel/api/agent/chat", body: { text: "", files: [{ id: file.id, name: "skan.pdf" }] } });
+});
+
+test("what tells whom files are for: the only taker, the choice of the person, the words, the names, the open screen", () => {
+  const kinds = [{ extensions: [".pdf", ".jpg"], maxBytes: 1 }];
+  const offers: FilesOffer[] = [{ agentId: "parcel", kinds, atOnce: 3 }, { agentId: "invoices", kinds: [...kinds, { extensions: [".xml"], maxBytes: 1 }], atOnce: 10 }];
+  const to = (names: string[], hints = {}) => takersFor(offers, names, hints);
+  expect(to(["skan.pdf"])).toEqual(["parcel", "invoices"]);
+  expect(to(["skan.pdf", "a.xml"], { chosen: "parcel" })).toEqual(["invoices"]);
+  expect(to(["a.docx"])).toEqual([]);
+  expect(to(["faktura.pdf"], { chosen: "parcel", worded: "invoices" })).toEqual(["parcel"]);
+  expect(to(["skan.pdf"], { chosen: "writing", worded: "parcel", present: "invoices" })).toEqual(["parcel"]);
+  for (const name of ["faktura_05.pdf", "FV-12-2026.pdf", "rachunek.jpg"]) expect([name, to([name], { present: "parcel" })]).toEqual([name, ["invoices"]]);
+  for (const name of ["wypis i wyrys.pdf", "dzialka.jpg", "mapa_do_celow.pdf", "MDCP.pdf"]) expect([name, to([name], { present: "invoices" })]).toEqual([name, ["parcel"]]);
+  expect(to(["mapa.pdf", "faktura.pdf"])).toEqual(["parcel", "invoices"]);
+  expect(to(["skan.pdf"], { present: "parcel" })).toEqual(["parcel"]);
 });
