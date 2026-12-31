@@ -14,6 +14,8 @@ a { color: var(--act); text-underline-offset: 3px; }
 
 .top { flex: none; display: flex; align-items: center; gap: 0 16px; min-height: 53px; padding: 6px 16px; background: var(--side); border-bottom: 1px solid var(--line); }
 .top .menu { margin-left: auto; }
+.top > .row { flex-wrap: nowrap; }
+.top > .row button { min-height: var(--ctl-s); }
 .menu p { padding: 6px 8px 0; font-weight: 600; overflow-wrap: anywhere; }
 .menu > div > a { display: flex; align-items: center; min-height: var(--ctl); padding: 0 8px; }
 .menu > div > div { display: grid; gap: 4px; padding: 8px; }

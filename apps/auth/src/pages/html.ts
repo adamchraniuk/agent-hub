@@ -13,8 +13,8 @@ export const passwordField = (label: string, attributes: string) => `<div class=
 </div>`;
 
 const pressed = (is: boolean) => `aria-pressed="${is}"`;
-const modes = (mode?: Mode) => ([["light", say("Jasny", "Light")], ["dark", say("Ciemny", "Dark")]] as const).map(([id, name]) => `<button type="button" data-mode-of="${id}" ${pressed(id === mode)}>${name}</button>`).join("");
-const languages = () => LANGUAGES.map((l) => `<button type="button" lang="${l}" data-language="${l}" aria-label="${{ pl: "Polski", en: "English" }[l]}" ${pressed(l === spoken())}>${l.toUpperCase()}</button>`).join("");
+const modeButtons = (mode?: Mode) => `<span class="seg" role="group" aria-label="${say("Tryb", "Mode")}">${([["light", say("Jasny", "Light")], ["dark", say("Ciemny", "Dark")]] as const).map(([id, name]) => `<button type="button" data-mode-of="${id}" ${pressed(id === mode)}>${name}</button>`).join("")}</span>`;
+const languageButtons = () => `<span class="seg" role="group" aria-label="Język / Language">${LANGUAGES.map((l) => `<button type="button" lang="${l}" data-language="${l}" aria-label="${{ pl: "Polski", en: "English" }[l]}" ${pressed(l === spoken())}>${l.toUpperCase()}</button>`).join("")}</span>`;
 
 interface Page {
   title: string;
@@ -22,7 +22,7 @@ interface Page {
   /** What the person chose. Without it the system decides. */
   mode?: Mode;
   main: string;
-  /** Shown in the menu of a page that is not about the account itself. */
+  /** Gives the page a menu of the account. Without it the buttons of the mode and the language stand in the bar, in sight of a person who does not know the language. */
   who?: Identity;
   /** In the bar, beside the name of the system. */
   link?: string;
@@ -40,11 +40,11 @@ export const page = ({ title, script, mode, main, who, link = "" }: Page) => `<!
 <body>
 <header class="top">
 <b>Agent Hub</b>${link}
-<details class="menu"><summary>${icon("account")}${who ? say("Konto", "Account") : say("Ustawienia", "Settings")}</summary><div>
-${who ? `<p>${escape(who.name)}</p><a href="/login?to=%2Faccounts">${say("Konto i wylogowanie", "Account and sign out")}</a>` : ""}
-<div><small>${say("Wygląd", "Look")}</small><span class="seg" role="group" aria-label="${say("Tryb", "Mode")}">${modes(mode)}</span></div>
-<div><small>${say("Język", "Language")}</small><span class="seg" role="group" aria-label="Język / Language">${languages()}</span></div>
-</div></details>
+${who ? `<details class="menu"><summary>${icon("account")}${say("Konto", "Account")}</summary><div>
+<p>${escape(who.name)}</p><a href="/login?to=%2Faccounts">${say("Konto i wylogowanie", "Account and sign out")}</a>
+<div><small>${say("Wygląd", "Look")}</small>${modeButtons(mode)}</div>
+<div><small>${say("Język", "Language")}</small>${languageButtons()}</div>
+</div></details>` : `<span class="push row">${modeButtons(mode)}${languageButtons()}</span>`}
 </header>
 ${main}
 </body>

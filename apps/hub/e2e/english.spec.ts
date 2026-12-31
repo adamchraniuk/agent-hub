@@ -45,7 +45,6 @@ test("the login speaks the same language, and a choice made there counts in the 
   await page.getByLabel("Password").fill("a wrong password");
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("alert")).toHaveText("The e-mail or the password is wrong.");
-  await page.getByText("Settings", { exact: true }).click();
   await page.getByRole("button", { name: "Polski" }).click();
   await expect(page.getByRole("heading", { name: "Zaloguj się" })).toBeVisible();
   await page.goto("/");

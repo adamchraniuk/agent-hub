@@ -6,7 +6,8 @@ import { chooseMode, closeMenu, followMode } from "ui/browser";
 const modes = [...document.querySelectorAll<HTMLButtonElement>("[data-mode-of]")];
 const show = (mode: string) => { for (const button of modes) button.ariaPressed = String(button.dataset.modeOf === mode); };
 followMode(show);
-closeMenu(document.querySelector<HTMLDetailsElement>("details.menu")!, true);
+const menu = document.querySelector<HTMLDetailsElement>("details.menu");
+if (menu) closeMenu(menu, true);
 
 document.addEventListener("click", ({ target }) => {
   const { modeOf, language, show: shows } = (target as Element).closest("button")?.dataset ?? {};

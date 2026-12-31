@@ -93,7 +93,6 @@ test("the mode and the language of the cookies are on the page before any script
   expect(await page.evaluate(async () => (await document.fonts.load("16px 'Hanken Grotesk Variable'")).length)).toBeGreaterThan(0);
   await page.unroute("**/assets/*.js");
   await page.reload();
-  await page.getByText("Settings").click();
   await expect(page.getByRole("button", { name: "Dark" })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Light" }).click();
   expect(await background()).toBe("rgb(255, 255, 255)");
