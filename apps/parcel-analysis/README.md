@@ -42,6 +42,8 @@ The eval needs the key of every model in `evals/config.json`, or choose one with
 
 **Garden:** for a parcel with a house choose the skill **Ogród**. The agent gets the aerial photo and returns a terrace, paths, beds, trees, furniture and a carport at real size. Every element has its sizes: sides, greatest length and width of irregular shapes, and height, on the drawing (zoom in for the small ones), in the list, in the PDF and in the DXF. Code refuses things of unreal size, such as a 0.5 m table. Beds have a plant list with the number and the grown width of each plant, and code checks that they fit. The agent plants only species from the database: it answers with the id of a species, a count and an optional variety, and code writes the name and the size. An unknown or hidden species goes back to the model, and one that is still wrong at the end is left out, which the design says. Plants that already grow on the plot, or that a saved garden already has, stay as they are. Furniture, gazebos, sheds and carports are **pieces**: concrete things with a name, a real size, a style and materials. The agent answers with the id of a piece, and code writes its size and height. An unknown id and a mix of more than two styles go back to the model. The Plan tab is not needed. The list of plants to buy shows a picture of each one, with its author and license.
 
+![The garden of a demo plot in 3D](docs/garden-3d.png)
+
 On the finished garden you can:
 
 - **drag plants from a palette** of common species, 45 at the start, into a bed or onto the lawn. A tile without a photo shows the plant as drawn in 3D, in bloom, or in leaf when it has no showy flowers. Code sets the number and the spacing, and refuses what does not fit;
@@ -147,7 +149,7 @@ A model reads what a message asks for (`COMMAND_MODEL`). Words sent by buttons a
 - Some counties do not publish which plots are roads. Then the app takes the axis of the street from the address register: 14 of 15 plots picked this way were roads, but only 14 of 31 roads were found (6 towns, 2026-12-29). When it finds none, you point to the access.
 - "No local plan" is said only when the municipality has entered plans in the national register. Otherwise the card asks to check with the municipality.
 - The building register can lag behind reality. New houses may be on the photo and not in the data.
-- Drawings of plans are read when they are packed with LZW or Deflate, or not packed, with 8 bits for a color. Those packed as JPEG are not: 2 of about 30 in a sample from different towns.
+- Drawings of plans are read when they are packed with LZW, Deflate or JPEG, or not packed, with 8 bits for a color. One is refused when the area around the plot takes more than 400 MB unpacked, or when it is saved as a single tile of more than 16 MB.
 - Resolutions and drawings of plans are read only from public `https` addresses, also after a redirect. A resolution may have 80 MB.
 - A saved layout holds at most 70 elements, 4000 corners, 6000 crossings of their sides and 12,000 plants, so that a check takes about a second at most. When the agent makes a larger one, code sends it back to be made simpler.
 - One person can have six tasks for the agent at once, and twenty people can have tasks at the same time; the next task is refused until one ends. One person has at most four questions to the model at a time and all people together eight; more of them wait, and the chat says so. Short questions, such as reading a message, have four places of their own. `.env.example` lists the settings.
