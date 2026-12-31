@@ -55,6 +55,7 @@ jobs:
       matrix:
         include:
           - { app: hub, browser: --only-shell }
+          - { app: auth, browser: --only-shell }
           - { app: pc-builder, browser: --only-shell }
           - { app: parcel-analysis, browser: --only-shell }
           - { app: invoice-assistant, browser: --only-shell }
@@ -73,7 +74,9 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bunx playwright install --with-deps ${{ matrix.browser }} chromium
         working-directory: apps/${{ matrix.app }}
-      - run: bun run --cwd apps/${{ matrix.app }} build
+      # The login puts its pages together when it starts.
+      - if: matrix.app != 'auth'
+        run: bun run --cwd apps/${{ matrix.app }} build
       # The hub is also tested with the real plot editor, invoices and Northdesk.
       - if: matrix.app == 'hub'
         run: for app in parcel-analysis invoice-assistant northdesk-sales-assistant; do bun run --cwd apps/$app build || exit 1; done
