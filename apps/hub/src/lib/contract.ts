@@ -165,7 +165,7 @@ export interface ArtifactCompared {
   same: boolean;
 }
 
-/** The cards whose data is a lasting result. The page of an Artifact draws them as the chat does. */
+/** The cards whose data is a lasting result. The page of an Artifact draws them as the chat does, and builds as its window does. */
 export const ARTIFACT_KINDS = ["pcBuilds", "text", "parcel", "monthReport", "companyMessage"] as const satisfies (keyof HubData)[];
 export type ArtifactKind = (typeof ARTIFACT_KINDS)[number];
 export const kindNames = (say: Say): Record<ArtifactKind, string> => ({ pcBuilds: say("Zestawy", "Builds"), text: say("Tekst", "Text"), parcel: say("Projekt", "Project"), monthReport: say("Raport", "Report"), companyMessage: say("Wiadomość", "Message") });

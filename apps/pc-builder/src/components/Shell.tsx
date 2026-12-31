@@ -2,6 +2,7 @@
 
 import { LanguageSwitch, useSay } from "language/react";
 import { useEffect, useState } from "react";
+import { Menu, ModeSwitch } from "ui/react";
 import type { Step } from "@/lib/flow/trace";
 import type { AppState } from "@/lib/server/service";
 import { api } from "./api";
@@ -53,16 +54,23 @@ export function Shell() {
     setTraces({});
   };
 
-  if (!app) return <main className="loading">{error ? <p className="error" role="alert">{error}</p> : <p>{say("Wczytuję katalog…", "Loading the catalogue…")}</p>}</main>;
+  if (!app) return <main className="loading">{error ? <p className="issue bad" role="alert">{error}</p> : <p>{say("Wczytuję katalog…", "Loading the catalogue…")}</p>}</main>;
+  const { model, account } = app;
   return (
     <>
       <header className="top">
         <h1>{say("Złóż komputer", "Build a computer")}</h1>
-        <nav aria-label={say("Widoki", "Views")}>{VIEWS.map(([id, { pl, en }]) => <a key={id} href={`#${id}`} aria-current={view === id ? "page" : undefined}>{say(pl, en)}</a>)}</nav>
-        <span className={app.model.ready && !app.model.fake ? "model" : "model off"}>{app.model.fake ? say("Bez modelu: odpowiedzi testowe", "No model: test answers") : app.model.ready ? app.model.name : say("Model niedostępny", "Model not available")}</span>
-        <LanguageSwitch className="seg" />
-        <a href={app.account.url}>{app.account.name}</a>
+        {(model.fake || !model.ready) && <span className="tag warn">{model.fake ? say("Bez modelu: odpowiedzi testowe", "No model: test answers") : say("Model niedostępny", "Model not available")}</span>}
+        <Menu stays label={account.name}>
+          <div className="settings">
+            <div><small>{say("Wygląd", "Look")}</small><ModeSwitch className="seg" /></div>
+            <div><small>{say("Język", "Language")}</small><LanguageSwitch className="seg" /></div>
+            {model.ready && !model.fake && <p><small>Model: {model.name}</small></p>}
+            <a href={account.url}>{say("Konto", "Account")}</a>
+          </div>
+        </Menu>
       </header>
+      <nav className="tabs" aria-label={say("Widoki", "Views")}>{VIEWS.map(([id, { pl, en }]) => <a key={id} href={`#${id}`} aria-current={view === id ? "page" : undefined}>{say(pl, en)}</a>)}</nav>
       <main>
         <div hidden={view !== "kreator"}><Workspace app={app} mine={mine} onPrice={setPrice} onTrace={trace} onClear={clear} /></div>
         {view === "architektura" && <Architecture app={app} traces={traces} />}

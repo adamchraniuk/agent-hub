@@ -63,7 +63,7 @@ Only for an agent on whose screen a person can make a lasting result, now the mo
 
 ## A screen beside the chat
 
-An agent may have a screen of its own, which the hub shows in a frame in its window: the plot editor for `data-parcel` and `data-map`, and the list of invoices for `data-invoices`, `data-monthReport` and `data-companyMessage`. Nothing opens by itself: a click on a card opens the window on the full screen, and from there a person makes it float or docks it left or right of the chat. An open window keeps its artifact when another answer comes. It follows the answer only when the question was asked in the window itself.
+An agent may have a screen of its own, which the hub shows in a frame in its window: the plot editor for `data-parcel` and `data-map`, and the list of invoices for `data-invoices`, `data-monthReport` and `data-companyMessage`. For `data-pcBuilds` the hub draws a comparison in the same window from `cards`, without a frame. Nothing opens by itself: a click on a card opens the window on the full screen, and from there a person makes it float or docks it left or right of the chat. An open window keeps its artifact when another answer comes. It follows the answer only when the question was asked in the window itself.
 
 The frame stays in one place of the document, and only CSS changes the window, because a moved frame loads again and loses unsaved work. A closed window keeps its frame until the person opens another plot or conversation, or leaves the page.
 
