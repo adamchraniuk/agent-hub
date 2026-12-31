@@ -19,10 +19,10 @@ export const agents: AgentAdapter[] = [
   localAgent({
     id: "parcel", url: config.parcel, selected: (context) => context.parcelVariant,
     offers: {
-      pl: "znajduje dowolną działkę w Polsce po adresie, współrzędnych, numerze albo na mapie, analizuje ją i układa na niej dom, mały budynek usługowy albo ogród",
-      en: "finds any plot in Poland by address, coordinates, number or on a map, analyses it and lays out a house, a small service building or a garden on it",
+      pl: "znajduje dowolną działkę w Polsce po adresie, współrzędnych, numerze, na mapie albo z dodanego pliku, takiego jak wypis i wyrys, analizuje ją i układa na niej dom, mały budynek usługowy albo ogród",
+      en: "finds any plot in Poland by address, coordinates, number, on a map or from an added file, such as an extract from the land register, analyses it and lays out a house, a small service building or a garden on it",
     },
-    description: "Finds any plot of land in Poland by address, coordinates, plot number or on a map, and analyses it: shape, dimensions, local zoning plan. A message that is only an address or a place, with nothing to deliver there, is for it. Lays out a house, a small service building or a garden on it and changes the drawing on request.",
+    description: "Finds any plot of land in Poland by address, coordinates, plot number, on a map or from a file that the user adds (PDF or picture of an extract from the land register or of a surveyor's map), and analyses it: shape, dimensions, local zoning plan. A message that is only an address or a place, with nothing to deliver there, is for it. Lays out a house, a small service building or a garden on it and changes the drawing on request.",
     examples: {
       pl: ["Znajdź działkę: Szczecin, Jagiellońska 1", "Działka 12, obręb Pogodno 5", "Ułóż na działce dom wolnostojący z tarasem", "Przesuń podjazd na drugą stronę", "Usuń altanę i dodaj więcej kwiatów w ogrodzie"],
       en: ["Find the plot: Szczecin, Jagiellońska 1", "Plot 12, district Pogodno 5", "Lay out a detached house with a terrace on the plot", "Move the driveway to the other side", "Remove the gazebo and add more flowers to the garden"],

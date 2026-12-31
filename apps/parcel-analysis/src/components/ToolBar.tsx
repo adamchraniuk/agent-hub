@@ -8,6 +8,8 @@ interface Design {
   garden: boolean;
   palette: "plants" | "pieces" | null;
   sun: boolean;
+  adding: boolean;
+  onAdd: (at: [number, number]) => void;
   onUndo: () => void;
   onRedo: () => void;
   onPalette: (kind: "plants" | "pieces") => void;
@@ -36,6 +38,7 @@ export function ToolBar({ design, garden, hasPlan, planState, layers, zoom, onLa
     <div className="bar tools">
       {design && (
         <>
+          {design.garden && <button type="button" className="main" data-add aria-haspopup="dialog" aria-expanded={design.adding} onClick={(e) => { const { left, top } = e.currentTarget.getBoundingClientRect(); design.onAdd([left, top - 6]); }}>{text("plus", say("Dodaj", "Add"))}</button>}
           <button type="button" disabled={!design.canUndo} aria-keyshortcuts="Control+Z Meta+Z" onClick={design.onUndo}>{text("undo", say("Cofnij", "Undo"))}</button>
           <button type="button" disabled={!design.canRedo} aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z" onClick={design.onRedo}>{text("redo", say("Ponów", "Redo"))}</button>
           {design.garden && <button type="button" aria-pressed={design.palette === "plants"} onClick={() => design.onPalette("plants")}>{text("plant", say("Rośliny", "Plants"))}</button>}

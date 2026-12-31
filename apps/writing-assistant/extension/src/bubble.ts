@@ -1,6 +1,7 @@
 import type { Change, CheckWarning, CorrectResult, TranslateResult } from "../../shared/types.ts";
 import { anchorNode, anchorRect, anchorSegments, canReplace, correctedAnchor, replaceAnchor, type Anchor, type Replacement } from "./anchor.ts";
 import { say } from "./language.ts";
+import { lookOf } from "./look.ts";
 import { clamp, createOverlay, showOverlay, topFor } from "./overlay.ts";
 
 async function copy(text: string): Promise<boolean> {
@@ -31,38 +32,42 @@ const BUBBLE_WIDTH = 380;
 
 const STYLE = `
   :host { all: initial; }
+  ${lookOf(".bubble")}
   .bubble {
     box-sizing: border-box; width: min(${BUBBLE_WIDTH}px, calc(100vw - 16px)); padding: 12px 14px;
-    background: #fff; color: #1d2433; border: 1px solid #d0d5dd; border-radius: 10px;
-    box-shadow: 0 8px 24px rgba(16, 24, 40, 0.18);
-    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--bg); color: var(--ink); border: 1px solid var(--edge); border-radius: var(--r3);
+    box-shadow: var(--lift); font: var(--t2)/1.45 var(--font);
   }
-  header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 12px; color: #475467; }
-  header strong { color: #1d2433; }
+  header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: var(--t1); color: var(--soft); }
+  header strong { color: var(--ink); }
   .direction { margin-left: auto; font-weight: 600; }
-  .close { border: 0; background: none; font-size: 18px; line-height: 1; cursor: pointer; color: #475467; padding: 0 2px; }
-  .text { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 240px; overflow: auto; }
-  .muted { color: #475467; }
-  .error { color: #b42318; }
-  .note, .warning { margin-top: 8px; padding: 6px 8px; border-radius: 6px; font-size: 13px; }
-  .note { background: #f2f4f7; }
-  .warning { background: #fef3f2; color: #b42318; }
-  .actions { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
-  .actions button {
-    font: inherit; font-size: 13px; padding: 4px 12px; border-radius: 6px; cursor: pointer;
-    border: 1px solid #d0d5dd; background: #fff; color: #1d2433;
+  button {
+    box-sizing: border-box; min-height: var(--ctl-s); padding: 0 12px; border: 1px solid var(--edge); border-radius: var(--r2);
+    background: var(--raise); color: var(--ink); font: inherit; cursor: pointer;
   }
-  .actions button.primary { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
-  .actions button:disabled { opacity: 0.5; cursor: default; }
+  button:hover:not(:disabled) { border-color: var(--act); color: var(--act-2); }
+  button.primary { background: var(--act); border-color: var(--act); color: var(--on-act); font-weight: 600; }
+  button.primary:hover:not(:disabled) { background: var(--act-2); border-color: var(--act-2); color: var(--on-act); }
+  button:disabled { border-style: dashed; background: transparent; color: var(--soft); font-weight: 400; cursor: not-allowed; }
+  button.close { min-width: var(--ctl-s); padding: 0; border-color: transparent; background: none; color: var(--soft); font-size: 18px; line-height: 1; }
+  :focus-visible { outline: var(--ring) solid var(--act); outline-offset: 2px; }
+  a { color: var(--act); }
+  .text { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 240px; overflow: auto; }
+  .muted { color: var(--soft); }
+  .error { color: var(--bad); }
+  .note, .warning { margin-top: 8px; padding: 8px 10px; border-radius: var(--r2); }
+  .note { background: var(--side); }
+  .warning { background: var(--bad-bg); color: var(--bad); }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
   .changes { margin: 10px 0 0; padding: 0; list-style: none; max-height: 200px; overflow: auto; }
-  .changes label { display: flex; gap: 8px; padding: 5px 0; border-top: 1px solid #eaecf0; cursor: pointer; }
-  .changes label.blocked { cursor: default; }
-  .changes input { margin: 3px 0 0; }
-  .changes .reason { font-size: 12px; color: #475467; }
-  .changes .blocked .reason { color: #b42318; }
-  del { color: #b42318; }
-  ins { color: #067647; text-decoration: none; font-weight: 600; }
-  .status { font-size: 12px; color: #475467; }
+  .changes label { display: flex; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); cursor: pointer; }
+  .changes label.blocked { padding-inline: 8px; border-radius: var(--r2); background: var(--warn-bg); color: var(--warn); cursor: default; }
+  .changes input { flex: none; margin: 3px 0 0; accent-color: var(--act); }
+  .changes .reason { font-size: var(--t1); color: var(--soft); }
+  .changes .blocked :is(.reason, del, ins) { color: inherit; }
+  del { color: var(--bad); }
+  ins { color: var(--ok); font-weight: 600; text-underline-offset: 3px; }
+  .status { font-size: var(--t1); color: var(--soft); }
 `;
 
 /** Shows where an insertion goes: a lone comma in the list would not say it. */

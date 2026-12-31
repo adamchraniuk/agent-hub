@@ -11,7 +11,7 @@ An AI ordering assistant for a B2B office-supplies wholesaler. Customers write i
 - **Business rules live in code, not in the prompt.** Tools calculate prices, VAT, stock and dates. The model talks to the customer and picks the tools.
 - **Nothing is sent without the customer.** An order request needs a click on a confirmation card. Before the card appears, code checks the call against what the customer really wrote: address, e-mail, quantities, company.
 - **Customer data needs proof.** Past orders are shown only for the account whose registered e-mail the customer gave.
-- **Two languages.** The panel, the customer's cards and the errors are in Polish or English, by the PL/EN switch or the browser's language. The assistant answers in the language of the customer's last message.
+- **Two languages.** The panel, the customer's cards and the errors are in Polish or English, by the choice in the account menu or the browser's language. The light or dark mode chosen in the hub holds here too. The assistant answers in the language of the customer's last message.
 - **Quality is measured.** There are 110 test scenarios (106 Polish and 4 English), 103 of the Polish ones played as conversations against the real model, and a judge model checks recorded chats against 19 written rules. A person can overrule the judge, and the app shows how often the two agree.
 - **Model faults are handled in code.** Examples: an empty answer is asked for again, a made-up outage is not shown (on a Claude subscription), and add-ons are always looked up after an order.
 
@@ -74,6 +74,7 @@ The API listens only on this computer (`127.0.0.1`) and answers only the panel a
 
 ```sh
 bun run test           # unit and integration tests, no model needed; they start a Postgres of their own
+bun run e2e            # after the build: the panel in a real browser, with a fake model; uses the ports 3046 to 3049
 bun run scenarios      # tool checks of the scenarios, no model needed; --no-save runs them without the database
 bun run eval:agent     # plays every scenario on CHAT_MODEL; uses its quota
 ```

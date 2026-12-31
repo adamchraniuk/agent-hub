@@ -2,9 +2,10 @@
 import { say } from "language";
 import { computed } from "vue";
 import type { AddOnSuggestion, AgentTools } from "../../../shared/types.ts";
-import { fitsLabel } from "./customer/deviceWords.ts";
 import { plural } from "../format.ts";
-import { date, money, percent, productName, quantity, unitLabel } from "../localFormat.ts";
+import { date, percent, productName } from "../localFormat.ts";
+import ProductRows from "./customer/ProductRows.vue";
+import ResultCard from "./customer/ResultCard.vue";
 
 const props = defineProps<{ result: AgentTools["suggestAddOns"]["output"] }>();
 
@@ -17,8 +18,8 @@ const heading = computed(() => {
   const reorderOnly =
     props.result.basket.length === 0 &&
     props.result.suggestions.every((suggestion) => suggestion.reason === "reorder_due");
-  if (reorderOnly) return say("Czas uzupełnić:", "Time to restock:");
-  return props.result.context === "after_order" ? say("Do tego zamówienia mogą się przydać:", "May be useful with this order:") : say("Często kupowane razem:", "Often bought together:");
+  if (reorderOnly) return say("Czas uzupełnić", "Time to restock");
+  return props.result.context === "after_order" ? say("Może się przydać", "May be useful") : say("Często kupowane razem", "Often bought together");
 });
 
 function anchor(sku: string | undefined): string {
@@ -76,126 +77,7 @@ function reason(suggestion: AddOnSuggestion): string {
 </script>
 
 <template>
-  <section v-if="result.suggestions.length > 0" class="add-ons">
-    <p class="lead">{{ heading }}</p>
-    <ul class="list">
-      <li v-for="suggestion in result.suggestions" :key="suggestion.product.sku">
-        <div class="top">
-          <span class="name">
-            {{ productName(suggestion.product) }}
-            <span v-if="suggestion.product.cartridgeCode" class="code">{{ suggestion.product.cartridgeCode }}</span>
-            <span v-else-if="!fitsDevice(suggestion) && fitsLabel(suggestion.product)" class="code">{{ fitsLabel(suggestion.product) }}</span>
-          </span>
-          <span class="price">
-            <strong>{{ money(suggestion.product.unitPrice) }}</strong>
-            <span class="per"> {{ say(`netto / ${unitLabel(suggestion.product)}`, `net / ${unitLabel(suggestion.product)}`) }}</span>
-          </span>
-        </div>
-        <p class="meta">
-          <span v-if="shipDate(suggestion)" class="avail later">
-            {{ say(`do wysłania ${date(shipDate(suggestion)!)}`, `ships ${date(shipDate(suggestion)!)}`) }}
-          </span>
-          <span v-else-if="suggestion.product.available > 0" class="avail">
-            {{ say(`dostępne: ${quantity(suggestion.product.available, suggestion.product)}`, `available: ${quantity(suggestion.product.available, suggestion.product)}`) }}
-          </span>
-          <span v-else class="avail none">{{ say("brak w magazynie", "out of stock") }}</span>
-          <span class="why">{{ reason(suggestion) }}</span>
-        </p>
-      </li>
-    </ul>
-  </section>
+  <ResultCard v-if="result.suggestions.length > 0" :title="heading">
+    <ProductRows :items="result.suggestions.map((suggestion) => ({ item: suggestion.product, ships: shipDate(suggestion), reason: reason(suggestion) }))" />
+  </ResultCard>
 </template>
-
-<style scoped>
-.add-ons {
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface);
-  padding: 0.6rem 0.85rem 0.5rem;
-  font-size: 0.88rem;
-  min-width: 0;
-}
-
-.lead {
-  margin: 0 0 0.3rem;
-  font-weight: 600;
-}
-
-.list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.list li {
-  padding: 0.4rem 0;
-  border-top: 1px solid var(--line);
-  min-width: 0;
-}
-
-.list li:last-child {
-  padding-bottom: 0.1rem;
-}
-
-.top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0 0.75rem;
-}
-
-.name {
-  font-weight: 600;
-  overflow-wrap: anywhere;
-  min-width: 0;
-}
-
-.code {
-  margin-left: 0.3rem;
-  font-size: 0.74rem;
-  font-weight: 400;
-  color: var(--muted);
-}
-
-.price {
-  margin-left: auto;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.per {
-  font-size: 0.76rem;
-  color: var(--muted);
-  white-space: normal;
-}
-
-.meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 0.6rem;
-  margin: 0.1rem 0 0;
-  font-size: 0.78rem;
-  color: var(--muted);
-}
-
-.avail {
-  color: var(--accent);
-  font-weight: 600;
-}
-
-.avail.later {
-  color: var(--gap-ink);
-  background: var(--gap);
-  border-radius: 999px;
-  padding: 0 0.45rem;
-}
-
-.avail.none {
-  color: var(--danger);
-}
-
-.why {
-  overflow-wrap: anywhere;
-}
-</style>

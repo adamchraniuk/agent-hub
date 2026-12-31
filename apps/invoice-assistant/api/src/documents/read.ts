@@ -143,7 +143,7 @@ export async function askAbout({ content, type }: Pick<Original, "content" | "ty
   const pages = await pagesOf(content, type, signal);
   const mark = randomUUID();
   const shown = pages.map((page, at) => ("text" in page ? `Page ${at + 1}:\n<document ${mark}>\n${page.text}\n</document ${mark}>` : `Page ${at + 1} is in a picture.`)).join("\n\n");
-  const images = pages.flatMap((page) => ("image" in page ? [{ data: Buffer.from(page.image, "base64"), mediaType: "image/jpeg" }] : []));
+  const images = pages.flatMap((page) => (page.image ? [{ data: Buffer.from(page.image, "base64"), mediaType: "image/jpeg" }] : []));
   const { value } = await asUsage({ purpose: "document" }, () => model({ system: SYSTEM, prompt: `Copy the values of the invoice from this document.\n\n${shown}`, images, schema: form, signal }));
   const written = pages.flatMap((page) => ("text" in page ? [page.text] : []));
   return { said: value, pages: pages.length, written, texts: [...written, ...(images.length ? value.notes : [])] };

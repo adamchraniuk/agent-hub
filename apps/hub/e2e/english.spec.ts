@@ -62,4 +62,9 @@ test("an order is summed up with the English names of the products", async ({ pa
   const card = page.getByRole("article").filter({ has: page.getByRole("button", { name: "Confirm" }) });
   await expect(card).toContainText("Copy paper A4");
   await expect(card).not.toContainText("Papier ksero");
+  await card.getByRole("button", { name: "Open in the window" }).click();
+  const shown = page.getByRole("dialog", { name: "Order window" });
+  await expect(shown.getByRole("region", { name: "Send this order?" })).toContainText("To pay");
+  await shown.getByRole("button", { name: "Availability" }).click();
+  await expect(shown.getByRole("textbox", { name: /^Quantity: Copy paper A4/ })).toBeDisabled();
 });

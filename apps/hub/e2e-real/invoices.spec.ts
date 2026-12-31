@@ -207,6 +207,7 @@ test("real PDFs in the chat: one is read and opens beside it, the other waits un
   await page.goto("/");
   await page.getByTestId("files").setInputFiles([sample("cost-bakery.pdf"), sample("new-company.pdf")]);
   await page.getByRole("button", { name: "Wyślij" }).click();
+  await page.getByRole("group", { name: "Dla kogo są te pliki?" }).getByRole("button", { name: "Faktury" }).click();
   await expect(page.getByRole("list", { name: "Wysłane pliki" }).getByRole("listitem")).toHaveText(["cost-bakery.pdf", "new-company.pdf"]);
   const card = page.getByRole("region", { name: /^Kwarcowa Piekarnia/ });
   await expect(card).toContainText("Wczytane pliki: 1 z 2");

@@ -1,144 +1,156 @@
 <script setup lang="ts">
 import { say } from "language";
-import { reactive, ref } from "vue";
+import { computed, ref, useTemplateRef, watch } from "vue";
 import type { GoldenRule } from "../../../../shared/types.ts";
 import { api, type RulePatch } from "../../api.ts";
+import { dateTime } from "../../localFormat.ts";
 import { attempt, quality, refreshRules } from "../../quality.ts";
-import QualityRuleCard from "./QualityRuleCard.vue";
+import Desk from "../shared/Desk.vue";
+import Icon from "../shared/Icon.vue";
+import QualityRuleForm from "./QualityRuleForm.vue";
 
-const GROUPS: { status: GoldenRule["status"]; heading: string }[] = [
-  { status: "draft", heading: say("Proponowane szkice", "Suggested drafts") },
-  { status: "active", heading: say("Aktywne", "Active") },
-  { status: "disabled", heading: say("Wyłączone", "Disabled") },
+const GROUPS: { status: GoldenRule["status"]; name: string }[] = [
+  { status: "draft", name: say("Propozycje do decyzji", "Suggestions to decide on") },
+  { status: "active", name: say("Włączone", "On") },
+  { status: "disabled", name: say("Wyłączone", "Off") },
 ];
+const NEW = "new";
 
-const blank = () => ({ title: "", statement: "", question: "", kept: "", broken: "" });
-const added = reactive(blank());
+const selected = ref<string>();
+const isOpen = ref(false);
+const editing = ref(false);
+const busy = ref(false);
 const suggesting = ref(false);
 const suggested = ref<number>();
+const form = useTemplateRef("form");
 
-function rulesOf(status: GoldenRule["status"]) {
-  return quality.rules.filter((rule) => rule.status === status);
+const groups = computed(() => GROUPS.map((group) => ({ ...group, rules: quality.rules.filter(({ status }) => status === group.status) })).filter(({ rules }) => rules.length));
+const rule = computed(() => quality.rules.find(({ id }) => id === selected.value));
+watch(groups, ([first]) => { if (!selected.value) selected.value = first?.rules[0]?.id; }, { immediate: true });
+
+const mayLeave = () => form.value?.mayLeave() ?? true;
+
+function show(id: string) {
+  if (id !== selected.value) {
+    if (!mayLeave()) return;
+    selected.value = id;
+    editing.value = id === NEW;
+  }
+  isOpen.value = true;
 }
 
-function update(rule: GoldenRule, patch: RulePatch) {
-  return attempt(async () => {
-    const updated = await api.quality.updateRule(rule.id, patch);
-    quality.rules = quality.rules.map((item) => (item.id === updated.id ? updated : item));
-  });
+function cancel() {
+  if (!mayLeave()) return;
+  editing.value = false;
+  if (selected.value !== NEW) return;
+  selected.value = groups.value[0]?.rules[0]?.id;
+  isOpen.value = false;
 }
 
-function discard(rule: GoldenRule) {
-  return attempt(async () => {
-    await api.quality.discardRule(rule.id);
-    quality.rules = quality.rules.filter((item) => item.id !== rule.id);
-  });
+async function change(work: () => Promise<void>) {
+  busy.value = true;
+  await attempt(work);
+  busy.value = false;
 }
 
-function add() {
-  if (!added.title.trim() || !added.statement.trim() || !added.question.trim()) return;
-  const kept = added.kept.trim();
-  const broken = added.broken.trim();
-  if ((kept === "") !== (broken === "")) return;
-  return attempt(async () => {
-    const created = await api.quality.createRule({
-      title: added.title.trim(),
-      statement: added.statement.trim(),
-      question: added.question.trim(),
-      examples: kept ? { kept, broken } : undefined,
-    });
+const update = (id: string, patch: RulePatch) => change(async () => {
+  const updated = await api.quality.updateRule(id, patch);
+  quality.rules = quality.rules.map((one) => (one.id === id ? updated : one));
+  if (selected.value === id) editing.value = false;
+});
+
+function save({ examples, title, statement, question }: RulePatch, status?: GoldenRule["status"]) {
+  if (rule.value) return update(rule.value.id, { ...(examples && { examples }), ...(title !== undefined && { title }), ...(statement !== undefined && { statement }), ...(question !== undefined && { question }), ...(status && { status }) });
+  return change(async () => {
+    const created = await api.quality.createRule({ title: title!, statement: statement!, question: question!, examples: examples ?? undefined });
     quality.rules = [...quality.rules, created];
-    Object.assign(added, blank());
+    selected.value = created.id;
+    editing.value = false;
   });
 }
 
-function suggest() {
+function discard({ id, title }: GoldenRule) {
+  if (!confirm(say(`Usunąć propozycję „${title}”?`, `Delete the suggestion “${title}”?`))) return;
+  return change(async () => {
+    await api.quality.discardRule(id);
+    quality.rules = quality.rules.filter((one) => one.id !== id);
+    selected.value = groups.value[0]?.rules[0]?.id;
+    editing.value = false;
+    isOpen.value = false;
+  });
+}
+
+async function suggest() {
   if (suggesting.value) return;
   suggesting.value = true;
   suggested.value = undefined;
-  return attempt(async () => {
-    try {
-      suggested.value = (await api.quality.suggest()).length;
-      await refreshRules();
-    } finally {
-      suggesting.value = false;
-    }
+  await attempt(async () => {
+    suggested.value = (await api.quality.suggest()).length;
+    await refreshRules();
   });
+  suggesting.value = false;
 }
 </script>
 
 <template>
-  <div class="rules-area">
-    <section class="panel">
-      <h2>{{ say("Złote zasady", "Golden rules") }}</h2>
-      <div class="controls suggest">
-        <button :disabled="!quality.config?.suggestionsAvailable || suggesting" @click="suggest">
-          {{ suggesting ? say("Szukanie propozycji…", "Suggesting…") : say("Zaproponuj zasady z oznaczonych rozmów", "Suggest rules from marked conversations") }}
-        </button>
-        <span v-if="quality.config && !quality.config.suggestionsAvailable" class="empty">
-          {{ say("Propozycje są niedostępne: serwer nie ma ustawionego modelu.", "Suggestions are unavailable: the server has no model configured for them.") }}
-        </span>
-        <span v-else-if="suggesting" class="tool-pending" role="status">
-          {{ say("Czytanie rozmów oznaczonych jako dobre lub złe; to może potrwać kilka sekund.", "Reading the conversations marked good or bad; this can take several seconds.") }}
-        </span>
-        <span v-else-if="suggested !== undefined" class="done" role="status">
-          {{ suggested === 0 ? say("Brak nowych propozycji.", "No new suggestions.") : say(`Nowe szkice poniżej: ${suggested}.`, `${suggested} new draft${suggested === 1 ? "" : "s"} below.`) }}
-        </span>
+  <Desk v-model:open="isOpen" narrow :label="say('Złote zasady', 'Golden rules')" :current="selected">
+    <template #list>
+      <div class="tools">
+        <button type="button" @click="show(NEW)"><Icon name="plus" />{{ say("Nowa zasada", "New rule") }}</button>
+        <button type="button" :disabled="!quality.config?.suggestionsAvailable || suggesting" @click="suggest">{{ say("Zaproponuj z ocenionych rozmów", "Suggest from marked conversations") }}</button>
+        <span v-if="suggesting" class="waits" role="status">{{ say("Model czyta ocenione rozmowy…", "The model is reading the marked conversations…") }}</span>
+        <small v-else-if="quality.config && !quality.config.suggestionsAvailable">{{ say("Propozycje są niedostępne: serwer nie ma ustawionego modelu.", "Suggestions are not available: the server has no model set for them.") }}</small>
+        <small v-else-if="suggested !== undefined" role="status">{{ suggested ? say(`Nowe propozycje: ${suggested}`, `New suggestions: ${suggested}`) : say("Nie ma nowych propozycji.", "No new suggestions.") }}</small>
       </div>
-
-      <template v-for="group in GROUPS" :key="group.status">
-        <template v-if="rulesOf(group.status).length > 0">
-          <h3>{{ group.heading }} · {{ rulesOf(group.status).length }}</h3>
-          <div class="rule-grid">
-            <QualityRuleCard
-              v-for="rule in rulesOf(group.status)"
-              :key="rule.id"
-              :rule="rule"
-              @update="(patch) => update(rule, patch)"
-              @discard="discard(rule)"
-            />
-          </div>
-        </template>
+      <p v-if="quality.config && quality.rules.length === 0" class="none">{{ say("Nie ma jeszcze zasad. Dodaj pierwszą albo oceń kilka rozmów i poproś o propozycje.", "No rules yet. Add the first one, or mark a few conversations and ask for suggestions.") }}</p>
+      <template v-for="group in groups" :key="group.status">
+        <h3>{{ group.name }}: {{ group.rules.length }}</h3>
+        <ul>
+          <li v-for="one in group.rules" :key="one.id">
+            <button type="button" :aria-current="one.id === selected || undefined" @click="show(one.id)"><b>{{ one.title }}</b></button>
+          </li>
+        </ul>
       </template>
-      <p v-if="quality.rules.length === 0" class="empty">
-        {{ say("Nie ma jeszcze zasad. Dodaj pierwszą poniżej albo oznacz kilka nagranych czatów jako dobre lub złe i poproś o propozycje.", "No rules yet. Add the first one below, or mark a few recorded chats good or bad and ask for suggestions.") }}
-      </p>
-    </section>
+    </template>
 
-    <section class="panel">
-      <h2>{{ say("Dodaj zasadę", "Add a rule") }}</h2>
-      <form class="resolve" @submit.prevent="add">
-        <input v-model="added.title" :placeholder="say('Tytuł', 'Title')" :aria-label="say('Tytuł', 'Title')" required />
-        <textarea
-          v-model="added.statement"
-          rows="2"
-           :placeholder="say('Treść zasady, jak dla nowej osoby w zespole', 'Statement, as you would tell a new colleague')"
-           :aria-label="say('Treść zasady', 'Statement')"
-          required
-        />
-        <textarea
-          v-model="added.question"
-          rows="3"
-           :placeholder="say('Pytanie do sędziego; „dotrzymana” znaczy, że zasady przestrzegano', 'Question for the judge, where “kept” means the rule was followed')"
-           :aria-label="say('Pytanie do sędziego', 'Question for the judge')"
-          required
-        />
-        <textarea
-          v-model="added.kept"
-          rows="2"
-           :placeholder="say('Przykład dotrzymania zasady (opcjonalnie; podaj oba albo żadnego)', 'Example that keeps the rule (optional, give both or neither)')"
-           :aria-label="say('Przykład dotrzymania zasady', 'Example that keeps the rule')"
-          :required="added.broken.trim() !== ''"
-        />
-        <textarea
-          v-model="added.broken"
-          rows="2"
-           :placeholder="say('Przykład złamania zasady', 'Example that breaks the rule')"
-           :aria-label="say('Przykład złamania zasady', 'Example that breaks the rule')"
-          :required="added.kept.trim() !== ''"
-        />
-        <button class="primary" type="submit">{{ say("Dodaj aktywną zasadę", "Add active rule") }}</button>
-      </form>
-    </section>
-  </div>
+    <article v-if="selected === NEW || rule" :key="`${selected} ${rule?.updatedAt}`">
+      <header>
+        <h2 tabindex="-1">{{ rule?.title ?? say("Nowa zasada", "New rule") }}</h2>
+        <p v-if="rule" class="quiet">{{ rule.id }}, {{ say(`wersja ${rule.version}, zmieniona ${dateTime(rule.updatedAt)}`, `version ${rule.version}, changed ${dateTime(rule.updatedAt)}`) }}</p>
+        <p v-else class="quiet">{{ say("Jedno zachowanie asystenta, które sprawdza sędzia. Zasada działa od razu po dodaniu.", "One behaviour of the assistant that the judge checks. The rule works as soon as it is added.") }}</p>
+      </header>
+      <p v-if="rule?.suggestion">
+        <b>{{ say("Skąd ta propozycja:", "Why it is suggested:") }}</b> {{ rule.suggestion.rationale }}
+        <small>{{ say("Z rozmów:", "From conversations:") }} {{ rule.suggestion.conversationIds.join(", ") }}</small>
+      </p>
+      <QualityRuleForm v-if="!rule || editing" ref="form" :rule="rule" :busy="busy" @save="save" @cancel="cancel" />
+      <template v-else>
+        <p class="statement">{{ rule.statement }}</p>
+        <div><h3>{{ say("Pytanie do sędziego", "Question for the judge") }}</h3><p>{{ rule.question }}</p></div>
+        <template v-if="rule.examples">
+          <div><h3>{{ say("Przykład dotrzymania", "Example that keeps it") }}</h3><p>{{ rule.examples.kept }}</p></div>
+          <div><h3>{{ say("Przykład złamania", "Example that breaks it") }}</h3><p>{{ rule.examples.broken }}</p></div>
+        </template>
+        <div class="row">
+          <button v-if="rule.status !== 'active'" type="button" class="main" :disabled="busy" @click="update(rule.id, { status: 'active' })">{{ say("Włącz zasadę", "Turn the rule on") }}</button>
+          <button type="button" @click="editing = true">{{ say("Edytuj", "Edit") }}</button>
+          <button v-if="rule.status === 'active'" type="button" :disabled="busy" @click="update(rule.id, { status: 'disabled' })">{{ say("Wyłącz", "Turn off") }}</button>
+          <button v-if="rule.status === 'draft'" type="button" class="no" :disabled="busy" @click="discard(rule)">{{ say("Usuń propozycję", "Delete the suggestion") }}</button>
+        </div>
+      </template>
+    </article>
+  </Desk>
 </template>
+
+<style scoped>
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 2px 8px 12px; }
+.tools button { display: inline-flex; align-items: center; gap: 6px; font-size: var(--t2); text-align: left; }
+.none { padding: 4px 8px; color: var(--soft); font-size: var(--t2); }
+.list li > button { min-height: 46px; }
+article { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; max-width: 860px; padding: 22px clamp(16px, 2.6vw, 34px); overflow-wrap: anywhere; }
+h2 { font-size: var(--t5); }
+article h3 { margin-bottom: 4px; font-size: var(--t2); color: var(--soft); }
+article p { white-space: pre-line; }
+article p small { display: block; margin-top: 4px; }
+.statement { font-size: var(--t4); line-height: 1.4; }
+</style>

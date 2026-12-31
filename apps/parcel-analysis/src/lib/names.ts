@@ -135,9 +135,12 @@ export const named = (name: string): string => (spoken() === "pl" ? name : engli
 interface SkillNames { title: string; description: string; variants: { name: string }[]; english: { title: string; description: string; variants: string[] } }
 export const skillTitle = (s: SkillNames) => inSpoken({ pl: s.title, en: s.english.title });
 export const skillDescription = (s: SkillNames) => inSpoken({ pl: s.description, en: s.english.description });
+/** The name of a garden that a person starts without the agent. */
+export const OWN_GARDEN: Both = { pl: "Własny ogród", en: "Own garden" };
 /** A layout keeps the Polish name of its variant, also in the project. */
 export function variantName(name: string, skills: SkillNames[]): string {
   if (spoken() === "pl") return name;
+  if (name === OWN_GARDEN.pl) return OWN_GARDEN.en;
   for (const s of skills) {
     const at = s.variants.findIndex((v) => v.name === name);
     if (at >= 0) return s.english.variants[at]!;

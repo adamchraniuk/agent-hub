@@ -6,8 +6,9 @@ import type { ConversationSummary, ConversationTurn, FlowGraph as Graph, FlowSte
 import { customerLanguage } from "../../../../api/src/scenarios/text.ts";
 import { api } from "../../api.ts";
 import { codeRef, json } from "../../flow.ts";
-import { minute } from "../../format.ts";
+import { dateTime } from "../../localFormat.ts";
 import { showFirst, showMore } from "../../paging.ts";
+import Icon from "../shared/Icon.vue";
 
 const HOP_MS = 650;
 const STEP_PAUSE_MS = 900;
@@ -28,9 +29,12 @@ const playing = ref(false);
 const speed = ref(1);
 const selected = ref<string>();
 const stepList = ref<HTMLOListElement>();
+const canvas = ref<HTMLElement>();
+const side = ref<HTMLElement>();
 
 let timer: ReturnType<typeof setTimeout> | undefined;
 
+type NodeKind = Graph["nodes"][number]["kind"];
 const nodeById = computed(() => new Map(graph.value?.nodes.map((node) => [node.id, node])));
 const selectedNode = computed(() => (selected.value ? nodeById.value.get(selected.value) : undefined));
 const step = computed(() => steps.value[stepIndex.value]);
@@ -48,6 +52,39 @@ const connections = computed(() => {
       return { id: `${edge.from}-${edge.to}`, other, outgoing: edge.from === id, label: edge.label, name: nodeById.value.get(other)?.label ?? other };
     });
 });
+
+const KINDS: Record<NodeKind, string> = {
+  actor: say("Osoba", "Person"),
+  ui: say("Widok w przeglądarce", "Browser view"),
+  route: say("Adres na serwerze", "Address on the server"),
+  agent: say("Kod agenta", "Agent code"),
+  model: say("Model językowy", "Language model"),
+  tool: say("Narzędzie", "Tool"),
+  storage: say("Baza danych", "Database"),
+  state: say("Dane Northdesk", "Northdesk's data"),
+  outside: say("Usługa zewnętrzna", "Outside service"),
+};
+const LEGEND = ["ui", "route", "agent", "model", "tool", "state"] as const;
+
+/** Where the diagram does not fit, it moves so that what is active can be seen. */
+function bringToView(id: string | undefined) {
+  const [node, box, drawing] = [id && nodeById.value.get(id), canvas.value, canvas.value?.querySelector("svg")];
+  if (!node || !box || !drawing || !graph.value) return;
+  const scale = drawing.clientWidth / graph.value.width;
+  box.scrollTo({ left: node.x * scale - box.clientWidth / 2, top: node.y * scale - box.clientHeight / 2, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+}
+watch(() => walked.value.at(-1)?.to, bringToView);
+
+async function select(id: string | undefined) {
+  selected.value = id;
+  if (id) pause();
+  await nextTick();
+  side.value?.scrollTo({ top: 0 });
+}
+function follow(id: string) {
+  void select(id);
+  bringToView(id);
+}
 
 function clearTimer() {
   if (timer !== undefined) clearTimeout(timer);
@@ -80,7 +117,7 @@ function goTo(index: number) {
   hopIndex.value = 0;
   hopKey.value += 1;
   schedule();
-  void nextTick(() => stepList.value?.querySelector(".current")?.scrollIntoView({ block: "nearest" }));
+  void nextTick(() => stepList.value?.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" }));
 }
 
 function play() {
@@ -175,57 +212,58 @@ function onKey(event: KeyboardEvent) {
   event.preventDefault();
 }
 
-function speaker(current: ConversationTurn): string {
-  if (current.type === "tool") return current.tool;
-  return current.speaker === "customer" ? say("Klient", "Customer") : say("Asystent", "Assistant");
-}
 </script>
 
 <template>
   <main class="flow" @keydown="onKey">
-    <p v-if="error" class="error flow-error" role="alert">{{ error }}</p>
-
-    <section class="panel flow-canvas">
-      <header class="flow-head">
-        <h2>{{ say("Jak zbudowana jest aplikacja", "How the app is connected") }}</h2>
-        <p class="muted flow-hint">
-          {{ say("Schemat powstaje z działającego serwera: narzędzia, ich potwierdzenia i odczytywane dane pochodzą od samego agenta. Najedź na pole, aby zobaczyć połączenia, kliknij, aby zobaczyć szczegóły.", "Built from the running server: the tools, their approvals and what each one reads are the agent's own. Hover a box to see its links, click it for details.") }}
-        </p>
-      </header>
-      <div class="flow-scroll">
-        <GraphCanvas
-          v-if="graph"
-          :graph="graph"
-          :selected="selected"
-          :walked="walked"
-          :hop-key="hopKey"
-          @select="selected = $event"
-        />
-        <p v-else-if="!error" class="empty">{{ say("Wczytywanie…", "Loading…") }}</p>
+    <p v-if="error" class="error" role="alert">{{ error }}</p>
+    <section class="drawing" :aria-label="say('Jak działa agent', 'How the agent works')">
+      <div ref="canvas" class="canvas" tabindex="0" role="group" :aria-label="say('Schemat, można go przesuwać', 'Diagram, it can be scrolled')">
+        <GraphCanvas v-if="graph" :graph="graph" :selected="selected" :walked="walked" :hop-key="hopKey" @select="select" />
+        <p v-else-if="!error" class="waits" role="status">{{ say("Wczytuję schemat…", "Loading the diagram…") }}</p>
       </div>
-      <ul class="flow-legend" :aria-label="say('Legenda', 'Legend')">
-        <li><span class="swatch kind-ui" />{{ say("Widok w przeglądarce", "Browser view") }}</li>
-        <li><span class="swatch kind-route" />{{ say("Ścieżka HTTP", "HTTP route") }}</li>
-        <li><span class="swatch kind-agent" />{{ say("Kod agenta", "Agent code") }}</li>
-        <li><span class="swatch kind-model" />{{ say("Model językowy", "Language model") }}</li>
-        <li><span class="swatch kind-tool" />{{ say("Narzędzie", "Tool") }}</li>
-        <li><span class="swatch kind-state" />{{ say("W pamięci / Postgres", "In memory / Postgres") }}</li>
-        <li><span class="approval-dot" aria-hidden="true">✓</span>{{ say("Klient najpierw potwierdza", "Customer confirms first") }}</li>
-        <li><span class="dash" aria-hidden="true" />{{ say("Wywoływane tylko czasem", "Called only in some cases") }}</li>
+      <ul class="legend" :aria-label="say('Legenda', 'Legend')">
+        <li v-for="kind in LEGEND" :key="kind"><i :class="kind" />{{ KINDS[kind] }}</li>
+        <li><i class="asks" />{{ say("Klient najpierw potwierdza", "The customer confirms first") }}</li>
+        <li><i class="dash" />{{ say("Tylko czasem", "Only sometimes") }}</li>
       </ul>
     </section>
 
-    <aside class="flow-side">
-      <section class="panel">
-        <h2>{{ say("Odtwórz prawdziwy przebieg", "Replay a real flow") }}</h2>
-        <label class="flow-field">
-          <span class="muted">{{ say("Rozmowa lub przebieg", "Conversation or flow") }}</span>
+    <aside ref="side">
+      <section v-if="selectedNode" class="node">
+        <button type="button" class="s" @click="select(undefined)"><Icon name="back" />{{ say("Przebieg", "Replay") }}</button>
+        <div>
+          <small>{{ KINDS[selectedNode.kind] }}</small>
+          <h2>{{ selectedNode.label }}</h2>
+          <span v-if="selectedNode.needsApproval" class="tag warn">{{ say("klient najpierw potwierdza", "the customer confirms first") }}</span>
+        </div>
+        <p>{{ selectedNode.what }}</p>
+        <div v-if="connections.length">
+          <h3>{{ say("Połączenia", "Connected to") }}</h3>
+          <ul class="links">
+            <li v-for="link in connections" :key="link.id">
+              <button type="button" class="txt" :aria-label="link.outgoing ? say(`do: ${link.name}`, `to: ${link.name}`) : say(`od: ${link.name}`, `from: ${link.name}`)" @click="follow(link.other)">{{ link.outgoing ? "→" : "←" }} {{ link.name }}</button>
+              <small>{{ link.label }}</small>
+            </li>
+          </ul>
+        </div>
+        <details v-if="selectedNode.modelText" class="more">
+          <summary>{{ say("Co model czyta o tym narzędziu", "What the model reads about this tool") }}</summary>
+          <p class="quiet">{{ selectedNode.modelText }}</p>
+        </details>
+        <details v-if="selectedNode.code?.length" class="more">
+          <summary>{{ say("Gdzie to jest w kodzie", "Where it is in the code") }}</summary>
+          <p v-for="path in selectedNode.code" :key="path"><code>{{ codeRef(path) }}</code></p>
+        </details>
+      </section>
+
+      <section v-else>
+        <label class="f">
+          {{ say("Odtwórz rozmowę krok po kroku", "Replay a conversation step by step") }}
           <select v-model="source">
             <option value="" disabled>{{ say("Wybierz…", "Choose…") }}</option>
-            <optgroup v-if="recorded.items.length" :label="say('Czaty nagrane w tej aplikacji', 'Chats recorded in this app')">
-              <option v-for="item in recorded.items" :key="item.id" :value="`conversation:${item.id}`">
-                {{ minute(item.startedAt) }} · {{ item.title }}
-              </option>
+            <optgroup v-if="recorded.items.length" :label="say('Czaty klientów', 'Customers\' chats')">
+              <option v-for="item in recorded.items" :key="item.id" :value="`conversation:${item.id}`">{{ item.title }}, {{ dateTime(item.startedAt) }}</option>
             </optgroup>
             <optgroup v-if="samples.length" :label="say('Przykładowe rozmowy', 'Sample conversations')">
               <option v-for="item in samples" :key="item.id" :value="`conversation:${item.id}`">{{ item.title }}</option>
@@ -235,456 +273,78 @@ function speaker(current: ConversationTurn): string {
             </optgroup>
           </select>
         </label>
-        <button v-if="recorded.next" type="button" @click="showMoreRecorded">{{ say("Pokaż starsze czaty na liście", "Show older chats in the list") }}</button>
-        <p v-if="preset" class="muted">{{ preset.description }}</p>
-        <p v-else-if="!recorded.items.length && samples.length" class="muted">
-          {{ say("Czaty z Asystenta zamówień pojawiają się tutaj po pierwszej pełnej odpowiedzi.", "Chats from the order assistant appear here after their first completed answer.") }}
-        </p>
-
-        <div class="flow-controls">
-          <button type="button" :disabled="stepIndex <= 0" :aria-label="say('Poprzedni krok', 'Previous step')" @click="stepBy(-1)">◀</button>
-          <button v-if="!playing" type="button" class="primary" :disabled="!steps.length" @click="play">
-            {{ stepIndex >= steps.length - 1 && stepIndex >= 0 ? say("Odtwórz ponownie", "Replay") : say("Odtwórz", "Play") }}
-          </button>
-          <button v-else type="button" class="primary" @click="pause">{{ say("Wstrzymaj", "Pause") }}</button>
-          <button type="button" :disabled="stepIndex >= steps.length - 1" :aria-label="say('Następny krok', 'Next step')" @click="stepBy(1)">▶</button>
-          <label class="flow-speed">
-            <span class="muted">{{ say("Tempo", "Speed") }}</span>
-            <select v-model.number="speed">
-              <option :value="0.5">0.5×</option>
-              <option :value="1">1×</option>
-              <option :value="2">2×</option>
-            </select>
-          </label>
-          <span class="muted flow-count">{{ stepIndex + 1 }} / {{ steps.length }}</span>
+        <button v-if="recorded.next" type="button" class="s" @click="showMoreRecorded">{{ say("Dodaj do listy starsze czaty", "Add older chats to the list") }}</button>
+        <p v-if="preset" class="quiet">{{ preset.description }}</p>
+        <div class="row">
+          <button type="button" :disabled="stepIndex <= 0" @click="stepBy(-1)">{{ say("Wstecz", "Back") }}</button>
+          <button v-if="!playing" type="button" class="main" :disabled="!steps.length" @click="play">{{ stepIndex >= steps.length - 1 && stepIndex >= 0 ? say("Od nowa", "Again") : say("Odtwórz", "Play") }}</button>
+          <button v-else type="button" class="main" @click="pause">{{ say("Wstrzymaj", "Pause") }}</button>
+          <button type="button" :disabled="stepIndex >= steps.length - 1" @click="stepBy(1)">{{ say("Dalej", "Next") }}</button>
+          <select v-model.number="speed" class="speed push" :aria-label="say('Tempo', 'Speed')">
+            <option :value="0.5">0,5×</option>
+            <option :value="1">1×</option>
+            <option :value="2">2×</option>
+          </select>
         </div>
-
-        <p v-if="loadingReplay" class="empty">{{ say("Wczytywanie…", "Loading…") }}</p>
-        <ol v-else-if="steps.length" ref="stepList" class="flow-steps">
+        <p v-if="loadingReplay" class="waits" role="status">{{ say("Wczytuję rozmowę…", "Loading the conversation…") }}</p>
+        <ol v-else-if="steps.length" ref="stepList" class="steps">
           <li v-for="(item, index) in steps" :key="index">
-            <button
-              type="button"
-              :class="[`tone-${item.tone ?? 'ok'}`, { current: index === stepIndex, past: index < stepIndex }]"
-              :aria-current="index === stepIndex ? 'step' : undefined"
-              @click="pause(), goTo(index)"
-            >
-              <span class="step-dot" aria-hidden="true" />
-              <span class="step-title">{{ item.title }}</span>
-            </button>
+            <button type="button" :class="item.tone ?? 'ok'" :aria-current="index === stepIndex ? 'step' : undefined" @click="pause(), goTo(index)"><span class="num">{{ index + 1 }}</span>{{ item.title }}</button>
+            <div v-if="index === stepIndex" class="step">
+              <p v-if="turn?.type === 'message'" class="said" :lang="customerLanguage(turn.text)">{{ turn.text }}</p>
+              <p v-else-if="item.detail">{{ item.detail }}</p>
+              <p v-if="item.error && item.tone === 'error'" class="refused">{{ item.error }}</p>
+              <details v-if="item.input !== undefined" class="more"><summary>{{ say("Pytanie do narzędzia", "Asked of the tool") }}</summary><pre>{{ json(item.input) }}</pre></details>
+              <details v-if="item.output !== undefined" class="more"><summary>{{ say("Odpowiedź narzędzia", "The tool's answer") }}</summary><pre>{{ json(item.output) }}</pre></details>
+            </div>
           </li>
         </ol>
-      </section>
-
-      <section v-if="step" class="panel flow-step" :class="`tone-${step.tone ?? 'ok'}`">
-        <h2>{{ say(`Krok ${stepIndex + 1}`, `Step ${stepIndex + 1}`) }}</h2>
-        <p class="step-heading">{{ step.title }}</p>
-        <p v-if="turn?.type === 'message'" class="step-text" :lang="customerLanguage(turn.text)">
-          <span class="muted">{{ speaker(turn) }}:</span> {{ turn.text }}
-        </p>
-        <p v-if="step.detail && turn?.type !== 'message'">{{ step.detail }}</p>
-        <p v-if="step.error && step.tone === 'error'" class="flow-refusal">{{ step.error }}</p>
-        <details v-if="step.input !== undefined">
-          <summary>{{ say("Wejście", "Input") }}</summary>
-          <pre>{{ json(step.input) }}</pre>
-        </details>
-        <details v-if="step.output !== undefined">
-          <summary>{{ say("Wyjście", "Output") }}</summary>
-          <pre>{{ json(step.output) }}</pre>
-        </details>
-        <p v-if="step.hops.length" class="muted flow-path">
-          {{ step.hops.map((hop, index) => (index === 0 ? `${nodeById.get(hop.from)?.label} → ` : "") + nodeById.get(hop.to)?.label).join(" → ") }}
-        </p>
-      </section>
-
-      <section v-if="selectedNode" class="panel flow-node">
-        <header class="flow-node-head">
-          <h2>{{ selectedNode.kind }}</h2>
-          <button type="button" class="link" :aria-label="say('Zamknij szczegóły', 'Close details')" @click="selected = undefined">×</button>
-        </header>
-        <p class="step-heading">
-          <code v-if="selectedNode.kind === 'tool'">{{ selectedNode.label }}</code>
-          <template v-else>{{ selectedNode.label }}</template>
-          <span v-if="selectedNode.needsApproval" class="chip approval-chip">{{ say("klient najpierw potwierdza", "customer confirms first") }}</span>
-        </p>
-        <p>{{ selectedNode.what }}</p>
-        <details v-if="selectedNode.modelText">
-          <summary>{{ say("Co model czyta o tym narzędziu", "What the model reads about this tool") }}</summary>
-          <p class="model-description">{{ selectedNode.modelText }}</p>
-        </details>
-        <template v-if="connections.length">
-          <h3>{{ say("Połączenia", "Connected to") }}</h3>
-          <ul class="flow-links">
-            <li v-for="link in connections" :key="link.id">
-              <button type="button" class="link" @click="selected = link.other">
-                {{ link.outgoing ? "→" : "←" }} {{ link.name }}
-              </button>
-              <span class="muted">{{ link.label }}</span>
-            </li>
-          </ul>
-        </template>
-        <template v-if="selectedNode.code?.length">
-          <h3>{{ say("Kod", "Code") }}</h3>
-          <ul class="flow-code">
-            <li v-for="path in selectedNode.code" :key="path"><code>{{ codeRef(path) }}</code></li>
-          </ul>
-        </template>
-      </section>
-      <section v-else class="panel muted flow-node-empty">
-        <p>{{ say("Kliknij pole, aby zobaczyć, co robi, z czym się łączy i gdzie jest w kodzie.", "Click a box for what it does, what it connects to and where it is in the code.") }}</p>
-        <p>{{ say("Klawisze ← i → przechodzą po krokach.", "← and → step through the replay.") }}</p>
+        <p class="quiet">{{ say("Kliknij pole schematu, aby zobaczyć, co robi i z czym się łączy.", "Click a box of the diagram to see what it does and what it connects to.") }}</p>
       </section>
     </aside>
   </main>
 </template>
 
 <style scoped>
-.flow {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 360px;
-  align-items: start;
-  gap: 1rem;
-  padding: 1rem 1.25rem;
-}
-
-.flow-error {
-  grid-column: 1 / -1;
-  margin: 0;
-}
-
-.flow-canvas {
-  position: sticky;
-  top: calc(var(--topbar-height, 56px) + 1rem);
-}
-
-.flow-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.25rem 1rem;
-}
-
-.flow-head h2 {
-  margin: 0;
-}
-
-.flow-hint {
-  margin: 0;
-  font-size: 0.85rem;
-}
-
-.flow-scroll {
-  overflow-x: auto;
-  margin: 0.5rem -0.25rem 0;
-}
-
-.muted {
-  color: var(--muted);
-}
-
-.flow-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem 1rem;
-  margin: 0.5rem 0 0;
-  padding: 0;
-  list-style: none;
-  font-size: 0.8rem;
-  color: var(--muted);
-}
-
-.flow-legend li {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-}
-
-.swatch {
-  width: 14px;
-  height: 10px;
-  border-radius: 3px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-}
-
-.swatch.kind-ui {
-  background: var(--card);
-}
-
-.swatch.kind-agent {
-  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
-  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
-}
-
-.swatch.kind-model {
-  background: var(--gap);
-  border: 1px dashed var(--gap-ink);
-}
-
-.swatch.kind-tool {
-  border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
-}
-
-.swatch.kind-state {
-  background: color-mix(in srgb, var(--muted) 10%, var(--surface));
-}
-
-.approval-dot {
-  display: inline-grid;
-  place-items: center;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--gap-ink);
-  color: var(--gap);
-  font-size: 9px;
-  font-weight: 700;
-}
-
-.dash {
-  width: 18px;
-  border-top: 2px dashed var(--muted);
-}
-
-.flow-side {
-  display: grid;
-  gap: 1rem;
-  min-width: 0;
-}
-
-.flow-field {
-  display: grid;
-  gap: 0.25rem;
-  font-size: 0.85rem;
-}
-
-.flow-field select {
-  width: 100%;
-}
-
-.flow-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem;
-  margin: 0.75rem 0 0.5rem;
-}
-
-.flow-controls .primary {
-  min-width: 5rem;
-}
-
-.flow-speed {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  font-size: 0.85rem;
-}
-
-.flow-speed select {
-  padding: 0.25rem 0.4rem;
-}
-
-.flow-count {
-  margin-left: auto;
-  font-size: 0.85rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.flow-steps {
-  max-height: 320px;
-  overflow-y: auto;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border-top: 1px solid var(--line);
-}
-
-.flow-steps button {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  width: 100%;
-  border: 0;
-  border-bottom: 1px solid var(--line);
-  border-radius: 0;
-  background: transparent;
-  text-align: left;
-  font-size: 0.88rem;
-  padding: 0.35rem 0.4rem;
-}
-
-.flow-steps button.past {
-  color: var(--muted);
-}
-
-.flow-steps button.current {
-  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
-  font-weight: 600;
-}
-
-.step-dot {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--accent);
-}
-
-.flow-steps .tone-error .step-dot {
-  background: var(--danger);
-}
-
-.flow-steps .tone-denied .step-dot {
-  background: var(--gap-ink);
-}
-
-.step-title {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.flow-step {
-  border-left: 4px solid var(--accent);
-}
-
-.flow-step.tone-error {
-  border-left-color: var(--danger);
-}
-
-.flow-step.tone-denied {
-  border-left-color: var(--gap-ink);
-}
-
-.step-heading {
-  font-weight: 600;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  align-items: center;
-}
-
-.step-text {
-  white-space: pre-wrap;
-}
-
-.flow-refusal {
-  color: var(--danger);
-  font-size: 0.88rem;
-  overflow-wrap: anywhere;
-}
-
-.flow-path {
-  font-size: 0.8rem;
-}
-
-details {
-  margin: 0.4rem 0;
-}
-
-summary {
-  cursor: pointer;
-  font-size: 0.88rem;
-}
-
-pre {
-  max-height: 260px;
-  overflow: auto;
-  margin: 0.35rem 0 0;
-  padding: 0.5rem;
-  border-radius: 6px;
-  background: var(--bg);
-  font-size: 0.78rem;
-}
-
-.flow-node-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.flow-node-head h2 {
-  margin: 0;
-}
-
-button.link {
-  border: 0;
-  background: none;
-  padding: 0;
-  color: var(--accent);
-  text-align: left;
-}
-
-.flow-node-head button.link {
-  font-size: 1.2rem;
-  line-height: 1;
-  color: var(--muted);
-}
-
-h3 {
-  margin: 0.75rem 0 0.35rem;
-  font-size: 0.78rem;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-  color: var(--muted);
-}
-
-.flow-links,
-.flow-code {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: 0.3rem;
-  font-size: 0.88rem;
-}
-
-.flow-links li {
-  display: grid;
-}
-
-.flow-links .muted {
-  font-size: 0.8rem;
-  padding-left: 1.1rem;
-}
-
-.flow-code code {
-  font-size: 0.8rem;
-  overflow-wrap: anywhere;
-}
-
-.model-description {
-  font-size: 0.85rem;
-  color: var(--muted);
-}
-
-.approval-chip {
-  background: var(--gap);
-  color: var(--gap-ink);
-  border-color: transparent;
-  font-size: 0.78rem;
-  font-weight: 500;
-  margin: 0;
-}
-
-.flow-node-empty p {
-  margin: 0.2rem 0;
-  font-size: 0.88rem;
-}
-
-@media (max-width: 1100px) {
-  .flow {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .flow-canvas {
-    position: static;
-  }
-}
-
-@media (max-width: 700px) {
-  .flow {
-    padding: 0.75rem;
-  }
+.flow { flex: 1; min-height: 0; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 380px; }
+.error { grid-column: 1 / -1; padding: 10px 16px; background: var(--bad-bg); color: var(--bad); }
+.drawing { grid-row: 2; display: flex; flex-direction: column; min-height: 0; }
+.canvas { flex: 1; min-height: 0; overflow: auto; padding: 14px; }
+.canvas:focus-visible { outline-offset: -3px; }
+.legend { flex: none; display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 10px 16px; border-top: 1px solid var(--line); font-size: var(--t1); color: var(--soft); }
+.legend li { flex: none; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+i { width: 16px; height: 11px; border: 1px solid var(--edge); border-radius: 3px; background: var(--raise); }
+i.ui { background: var(--pick); }
+i.agent { background: color-mix(in srgb, var(--act) 16%, var(--raise)); border-color: var(--act); }
+i.model { background: var(--warn-bg); border: 1px dashed var(--warn); }
+i.tool { border-color: var(--act); }
+i.state { background: color-mix(in srgb, var(--soft) 14%, var(--raise)); }
+i.asks { width: 11px; border-radius: 50%; border: 0; background: var(--warn); }
+i.dash { height: 0; border: 0; border-top: 2px dashed var(--soft); border-radius: 0; }
+aside { grid-row: 2; overflow: auto; border-left: 1px solid var(--line); background: var(--side); }
+section:not(.drawing) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; justify-items: start; padding: 16px; overflow-wrap: anywhere; }
+section > .f, .row, .steps { width: 100%; }
+.speed { width: auto; }
+.steps li { border-top: 1px solid var(--line); }
+.steps button { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; border-radius: 0; background: none; text-align: left; }
+.steps button[aria-current] { font-weight: 600; background: var(--pick); }
+.steps .num { min-width: 22px; color: var(--soft); font-weight: 400; }
+.steps .error, .refused { color: var(--bad); }
+.steps button.error { padding: 0 14px; background: none; }
+.steps .denied { color: var(--warn); }
+.step { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 8px 14px 12px; background: var(--pick); font-size: var(--t2); }
+.said { white-space: pre-wrap; }
+pre { max-height: 260px; overflow: auto; margin: 4px 0; padding: 10px; border-radius: var(--r1); background: var(--bg); font-size: var(--t1); }
+.node > button { display: inline-flex; align-items: center; gap: 6px; }
+h2 { font-size: var(--t5); }
+h3 { margin-bottom: 6px; font-size: var(--t3); }
+.links { display: grid; gap: 6px; }
+.links small { display: block; }
+code { font-size: var(--t1); }
+@media (max-width: 899px) {
+  .flow { grid-template: auto minmax(0, 11fr) minmax(0, 10fr) / minmax(0, 1fr); }
+  .canvas { padding: 8px; overscroll-behavior: contain; }
+  .legend { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-block: 6px; }
+  aside { grid-row: 3; border-left: 0; border-top: 1px solid var(--edge); }
 }
 </style>

@@ -17,17 +17,19 @@ let visits = 0;
 interface Props {
   element: LayoutElement;
   busy: boolean;
+  /** Opens with the models to choose from. */
+  choosing?: boolean;
   onMove: (id: string, change: Partial<LayoutElement>, gesture?: string) => void;
   onCount: (id: string, plant: number, by: number) => void;
   onReplace: (id: string, piece: Piece) => void;
   onRemove: (id: string) => void;
 }
 
-export function ElementPanel({ element: e, busy, onMove, onReplace, onCount, onRemove }: Props) {
+export function ElementPanel({ element: e, busy, choosing = false, onMove, onReplace, onCount, onRemove }: Props) {
   const say = useSay();
   const language = useLanguage();
   const visit = useRef(0);
-  const [gallery, setGallery] = useState(false);
+  const [gallery, setGallery] = useState(choosing);
   const drawn = drawnPiece(e);
   const field = (key: Size, label: string, unit: string) => (
     <label key={key} className="f">{label}, {unit}

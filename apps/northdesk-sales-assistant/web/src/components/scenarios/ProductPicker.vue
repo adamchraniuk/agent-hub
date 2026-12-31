@@ -89,7 +89,7 @@ function onBlur() {
         @keydown="onKey"
         @blur="onBlur"
       />
-      <button v-if="optional && modelValue" type="button" class="clear" :aria-label="say('Wyczyść produkt', 'Clear product')" @click="choose(undefined)">×</button>
+      <button v-if="optional && modelValue" type="button" class="clear" @click="choose(undefined)">{{ say("Wyczyść", "Clear") }}</button>
     </div>
     <ul v-if="open && matches.length" :id="`${id}-list`" role="listbox" class="options">
       <li
@@ -109,69 +109,12 @@ function onBlur() {
 </template>
 
 <style scoped>
-.picker {
-  position: relative;
-  display: grid;
-  gap: 0.2rem;
-  font-size: 0.82rem;
-  color: var(--muted);
-  min-width: 0;
-}
-
-.control {
-  display: flex;
-  gap: 0.25rem;
-}
-
-.control input {
-  flex: 1;
-  min-width: 0;
-  color: var(--ink);
-}
-
-.clear {
-  padding: 0 0.55rem;
-}
-
-.options {
-  position: absolute;
-  z-index: 20;
-  top: 100%;
-  left: 0;
-  right: 0;
-  margin: 0.2rem 0 0;
-  padding: 0.25rem;
-  list-style: none;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
-  max-height: 18rem;
-  overflow-y: auto;
-}
-
-.options li {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0.35rem 0.5rem;
-  border-radius: 6px;
-  cursor: pointer;
-  color: var(--ink);
-  font-size: 0.88rem;
-}
-
-.options li.active,
-.options li:hover {
-  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
-}
-
-.name {
-  overflow-wrap: anywhere;
-}
-
-.sku {
-  color: var(--muted);
-  white-space: nowrap;
-}
+.picker { position: relative; display: grid; gap: 4px; font-size: var(--t2); color: var(--soft); }
+.control { display: flex; gap: 6px; font-size: var(--t3); }
+.control input { flex: 1; color: var(--ink); }
+.clear { flex: none; font-size: var(--t2); }
+.options { position: absolute; z-index: 9; inset: calc(100% + 4px) 0 auto; max-height: 290px; overflow-y: auto; padding: 6px; border: 1px solid var(--edge); border-radius: var(--r2); background: var(--raise); box-shadow: var(--lift); color: var(--ink); }
+.options li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: var(--ctl); padding: 4px 8px; border-radius: var(--r1); cursor: pointer; overflow-wrap: anywhere; }
+.options li:is(.active, :hover) { background: var(--pick); }
+.sku { color: var(--soft); white-space: nowrap; }
 </style>

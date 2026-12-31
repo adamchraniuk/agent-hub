@@ -30,11 +30,12 @@ test("the whole story: an order, its Invoice, Findings, a question, a Month Repo
   const desk = await context.newPage();
   await desk.goto(NORTHDESK_PANEL);
   await desk.getByRole("button", { name: /^Zaplecze/ }).click();
+  await desk.getByRole("button", { name: `OR-${order}` }).click();
   const waiting = desk.getByRole("article").filter({ hasText: `OR-${order}` });
   await expect(waiting).toContainText("Wilk Consulting");
   await shoot(desk, "2-back-office");
   await waiting.getByRole("button", { name: "Przyjmij" }).click();
-  await expect(waiting).toHaveCount(0);
+  await expect(waiting.getByRole("status")).toContainText("przyjęta");
 
   await office.bringToFront();
   await tab(office, "Dodaj faktury").click();

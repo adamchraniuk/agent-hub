@@ -1,12 +1,14 @@
+import { useSay } from "language/react";
 import { useRef, useState } from "react";
 import { undoEdit } from "@/lib/edits";
 import type { Piece } from "@/lib/garden/pieces/piece";
-import { placePiece, withPiece } from "@/lib/garden/pieces/placing";
+import { copyTo, drawSurface, restacked, type Surface } from "@/lib/garden/handmade";
+import { type Placed, placePiece, withPiece } from "@/lib/garden/pieces/placing";
 import { changeCount, plantAt } from "@/lib/garden/planting";
 import type { Species } from "@/lib/garden/catalogue";
 import type { Point } from "@/lib/geo/polygon";
 import { emptyHistory, type History, recorded, stepped } from "@/lib/history";
-import type { Project, ProjectPatch, Variant } from "@/lib/project";
+import { layoutSchema, type Project, type ProjectPatch, type Variant } from "@/lib/project";
 import type { LayoutElement, ParcelCard } from "@/lib/types";
 
 interface Props {
@@ -20,6 +22,7 @@ interface Props {
 }
 
 export function useVariant({ card, project, active, setActive, locked, save }: Props) {
+  const say = useSay();
   const [history, setHistory] = useState<History<Variant>>(emptyHistory);
   const kept = useRef(history);
   const keep = (next: History<Variant>) => { kept.current = next; setHistory(next); };
@@ -30,6 +33,12 @@ export function useVariant({ card, project, active, setActive, locked, save }: P
     if (locked || !variant) return;
     keep(recorded(kept.current, { at: active, state: variant }, gesture));
     put(active, { ...variant, edited: true, base: variant.base ?? variant.layout.elements, layout: { ...variant.layout, elements: change(variant.layout.elements, variant) } });
+  };
+  const added = (next: Placed): Placed => {
+    if ("problem" in next) return next;
+    if (!layoutSchema.safeParse({ ...variant!.layout, elements: next.elements }).success) return { problem: say("Ogród jest już zbyt złożony, żeby to dodać. Usuń któryś element.", "The garden is already too complex to add this. Remove an element.") };
+    edit(() => next.elements);
+    return next;
   };
   const step = (to: "past" | "next") => {
     if (locked || !project) return;
@@ -53,15 +62,15 @@ export function useVariant({ card, project, active, setActive, locked, save }: P
     remove: (id: string) => edit((all) => all.filter((e) => e.id !== id)),
     restore: (id: string) => edit((all, v) => undoEdit(v.base ?? all, all, id)),
     plant: (species: Species, at: Point) => {
-      const next = plantAt(card!, variant!.layout.elements, species, at);
+      const next = plantAt(card!, variant!.layout.elements, species, at, variant!.base);
       if (!("problem" in next)) edit(() => next.elements);
       return next;
     },
-    place: (piece: Piece, at: Point) => {
-      const next = placePiece(card!, variant!.layout.elements, piece, at);
-      if (!("problem" in next)) edit(() => next.elements);
-      return next;
-    },
+    place: (piece: Piece, at: Point) => added(placePiece(card!, variant!.layout.elements, piece, at, variant!.base)),
+    draw: (kind: Surface, from: Point, to: Point) => added(drawSurface(card!, variant!.layout.elements, kind, from, to, variant!.base)),
+    copy: (element: LayoutElement, at?: Point) => added(copyTo(card!, variant!.layout.elements, element, at, variant!.base)),
+    turn: (id: string) => edit((all) => all.map((e) => (e.id === id ? { ...e, rotation: (e.rotation + 90) % 360 } : e))),
+    restack: (id: string, to: "front" | "back") => edit((all) => restacked(all, id, to)),
     replace: (id: string, piece: Piece) => edit((all) => all.map((e) => (e.id === id ? withPiece(e, piece) : e))),
     count: (id: string, plant: number, by: number) => {
       const next = changeCount(variant!.layout.elements, id, plant, by);

@@ -1,4 +1,5 @@
 import { type Both, inSpoken } from "language";
+import { type FilePlace, type FilePlot, idOf } from "./agent/document";
 import type { PlaceQuery } from "./agent/place";
 import type { Point } from "./geo/polygon";
 import { PARCEL_IN_TEXT } from "./parcelId";
@@ -57,7 +58,8 @@ export async function findExact(text: string): Promise<Located<Both> | null> {
 const areaOf = (m: AddressMatch): Area<Both> => ({ label: m.label, at: toLngLat(m.at), zoom: m.kind === "city" ? 14 : 17 });
 const same = (a: string, b: string) => a.localeCompare(b, "pl", { sensitivity: "base" }) === 0;
 
-async function byPlot({ city, precinct, plot }: PlaceQuery): Promise<Located<Both>> {
+/** `strict` leaves out plots away from the town, also when there is no other. */
+async function byPlot({ city, precinct, plot }: PlaceQuery, strict = false): Promise<Located<Both>> {
   const towns = city ? await findAddress(city) : [];
   const area = towns[0] ? areaOf(towns[0]) : null;
   const numbered = precinct && /^\d{1,4}$/.test(precinct);
@@ -69,9 +71,9 @@ async function byPlot({ city, precinct, plot }: PlaceQuery): Promise<Located<Bot
   } else {
     if (!precinct && !city) return nothing(both("Sam numer działki powtarza się w całym kraju. Dopisz miejscowość i obręb.", "The number of a plot alone repeats across the country. Add the town and the precinct."));
     found = await placesByNumber(precinct ?? city!, plot!);
-    if (city && found.length > 1) {
+    if (city && (found.length > 1 || strict)) {
       const near = found.filter((p) => towns.some((t) => p.id.startsWith(t.teryt)));
-      if (near.length) found = near;
+      if (near.length || strict) found = near;
     }
   }
   if (!found.length) return nothing(precinct ? both(`Rejestr nie ma działki ${plot} w obrębie ${precinct}.`, `The register has no plot ${plot} in the precinct ${precinct}.`) : both(`Numer ${plot} powtarza się w wielu obrębach. Dopisz nazwę albo numer obrębu lub podaj adres.`, `The number ${plot} repeats in many precincts. Add the name or number of the precinct, or give an address.`), area);
@@ -106,6 +108,37 @@ export async function findQuery(query: PlaceQuery): Promise<Located<Both>> {
   if (!city) return nothing(street ? both(`W jakiej miejscowości jest ${street}${number ? ` ${number}` : ""}?`, `In which town is ${street}${number ? ` ${number}` : ""}?`) : NONE);
   const road = street && !same(street, city) ? `${city}, ${street}` : city;
   return byAddress(number ? `${road} ${number}` : road, [...new Set(number ? [road, city] : [city])]);
+}
+
+async function findFilePlot(plot: FilePlot, { town, municipality }: FilePlace): Promise<Located<Both>> {
+  const { number, precinctNumber, precinctName } = plot;
+  const id = idOf(plot);
+  const place = id && await placeById(id);
+  if (place) return { places: [{ ...place, label: both(`działka ${number}, ${place.where.pl}`, `plot ${number}, ${place.where.en}`) }], area: null, problem: NONE };
+  let last: Located<Both> | null = null;
+  const tried = new Set<string>();
+  // A digit read wrong must not lead to a plot of the same number in another part of the country.
+  const cities = town || municipality ? [town, municipality].filter((city) => city !== null) : [null];
+  // Cities number the precincts inside a name, as in "Dąbie 114", and there the reader gives the name and the number apart.
+  const whole = precinctNumber && precinctName && !/\d$/.test(precinctName) ? `${precinctName} ${Number(precinctNumber)}` : null;
+  const precincts = [whole, precinctNumber, precinctName].filter((name) => name !== null);
+  for (const city of cities) for (const precinct of precincts.length ? precincts : [null]) {
+    if ((!city && precinct !== precinctName) || (!precinct && (precinctNumber || precinctName)) || (!city && !precinct) || tried.has(`${city}|${precinct}`)) continue;
+    tried.add(`${city}|${precinct}`);
+    const found = await byPlot({ city, precinct, plot: number, street: null, number: null, onlyPlace: true }, true);
+    const places = plot.unit ? found.places.filter((one) => one.id.startsWith(plot.unit!.slice(0, 6))) : found.places;
+    if (places.length) return { ...found, places };
+    last ??= found.places.length ? nothing(both(`Rejestr nie ma działki ${number} w tej gminie.`, `The register has no plot ${number} in this municipality.`), found.area) : found;
+  }
+  return last ?? byPlot({ city: null, precinct: null, plot: number, street: null, number: null, onlyPlace: true });
+}
+
+/** The plots that a document is about. Its address counts only when it names no plot, because it may be somebody's home. */
+export async function findFromFile(place: FilePlace): Promise<Located<Both> & { missing: string[] }> {
+  if (!place.plots.length) return { ...(place.street || place.building ? await findQuery({ city: place.town ?? place.municipality, street: place.street, number: place.building, precinct: null, plot: null, onlyPlace: true }) : nothing(NONE)), missing: [] };
+  const found = await Promise.all(place.plots.map((plot) => findFilePlot(plot, place)));
+  const places = found.flatMap((one) => one.places);
+  return { places: places.filter(({ id }, at) => places.findIndex((other) => other.id === id) === at), area: found.find(({ area }) => area)?.area ?? null, problem: found.find((one) => !one.places.length)?.problem ?? NONE, missing: place.plots.filter((_, at) => !found[at]!.places.length).map(({ number }) => number) };
 }
 
 /** People write the street first, and the register wants the town first. */

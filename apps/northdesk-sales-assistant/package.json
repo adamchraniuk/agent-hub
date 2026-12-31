@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "bun run --filter northdesk-api --filter northdesk-web dev",
     "start": "bun run --filter northdesk-api --filter northdesk-web start",
-    "test": "bun --no-env-file test --timeout 30000",
+    "test": "bun --no-env-file test --timeout 30000 api web",
     "generate-data": "bun scripts/generate-data.ts",
     "tool": "bun --no-env-file scripts/tool.ts",
     "build-pl-samples": "bun --no-env-file scripts/build-pl-samples.ts",
@@ -14,11 +14,16 @@
     "scenarios:import": "bun --no-env-file api/src/scenarios/cli.ts import",
     "scenarios:export": "bun --no-env-file api/src/scenarios/cli.ts export",
     "eval:rules": "bun --env-file=.env api/src/eval/rules.ts",
-    "typecheck": "bun run --filter northdesk-api --filter northdesk-web typecheck",
-    "build": "bun run --filter northdesk-web build"
+    "typecheck": "tsc --noEmit -p e2e && bun run --filter northdesk-api --filter northdesk-web typecheck",
+    "build": "bun run --filter northdesk-web build",
+    "e2e": "playwright test"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/bun": "^1.3.0",
+    "@types/node": "^26.6.12",
+    "auth-client": "workspace:*",
+    "database": "workspace:*",
     "typescript": "~5.9.0"
   },
   "dependencies": {

@@ -2,13 +2,23 @@ import invoices from "./recorded/invoices.json";
 import northdesk from "./recorded/northdesk.json";
 import parcel from "./recorded/parcel.json";
 import pc from "./recorded/pc.json";
+import { shopAnswer, shopResult } from "./northdeskShop";
 import writing from "./recorded/writing.json";
 
 type Chunk = Record<string, unknown> & { type: string };
-type Part = { type: string; state?: string; toolCallId?: string; text?: string; approval?: { id: string; approved?: boolean } };
+type Part = { type: string; state?: string; toolCallId?: string; text?: string; input?: { requestId?: string; proof?: string; lines?: { sku: string; quantity: number }[] }; approval?: { id: string; approved?: boolean } };
 
 const ORDER = "call-order";
 const NEW_PC = /nowy komputer/i;
+/** A text with a change of each kind: other words, only an added comma, and one that would lose an address. */
+const INVITATION = {
+  title: "Poprawiony tekst", result: "Zapraszamy na warsztaty ceramiczne, które odbędą się 14 stycznia o 17:00. Udział kosztuje 120 zł, a liczba miejsc jest ograniczona. Zapisy: zapisy@example.com.", notes: "Potwierdź, że godzina jest aktualna.", warnings: [],
+  changes: [
+    { before: "odbendą", after: "odbędą", reason: "błąd ortograficzny", blocked: "" }, { before: "", after: ",", reason: "przecinek przed „a”", blocked: "" }, { before: "ilość", after: "liczba", reason: "miejsca da się policzyć", blocked: "" },
+    { before: "zapisy@example.com", after: "strona warsztatów", reason: "prostszy zapis", blocked: "Pominięta, bo zniknęłoby: e-mail „zapisy@example.com”" },
+  ],
+};
+const INVITATION_EN = { title: "Tłumaczenie na angielski", result: "Join our pottery workshop on 14 January at 17:00. Places are limited. Sign up: zapisy@example.com.", notes: "", changes: [], warnings: ["liczba „120”"] };
 const say = (text: string): Chunk[] => [{ type: "start-step" }, { type: "text-start", id: "t" }, { type: "text-delta", id: "t", delta: text }, { type: "text-end", id: "t" }, { type: "finish-step" }];
 
 /** The agents with recorded answers, so that tests need neither a model nor the real agents. */
@@ -17,19 +27,25 @@ export function startFakeAgents(port = 0) {
   const REJECTED = 63_827;
   const { key: reportKey, name: reportName } = invoices.report.find((c) => c.type === "data-artifact")!.data as { key: string; name: string };
   const { key: messageKey, name: messageName } = invoices.message.find((c) => c.type === "data-artifact")!.data as { key: string; name: string };
-  const fresh = () => ({ rejected: false, message: {} as { body?: string; edited?: true; sentAt?: string }, orders: 0, aborted: 0, bodies: [] as { path: string; body: any }[], files: [] as { name: string; size: number; hash: string; person: string | null }[], begun: [] as string[], takes: invoices.about.files, runs: [] as (string | null)[], plan: "none" as "none" | "read" | "confirmed", layouts: false });
+  const fresh = () => ({ rejected: false, message: {} as { body?: string; edited?: true; sentAt?: string }, orders: 0, aborted: 0, bodies: [] as { path: string; body: any }[], files: [] as { name: string; size: number; hash: string; person: string | null }[], begun: [] as string[], takes: invoices.about.files, runs: [] as (string | null)[], plan: "none" as "none" | "read" | "confirmed", layouts: false, plotFiles: false });
   let stats = fresh();
 
   const chat = (body: { messages: { role: string; parts: Part[] }[] }, signal: AbortSignal) => {
     const last = body.messages.at(-1)!;
     const text = last.role === "user" ? last.parts.map((p) => p.text ?? "").join(" ") : "";
     const answered = last.parts.find((p) => p.state === "approval-responded");
+    const inShop = last.role === "user" ? shopAnswer(text, body.messages.length, say) : null;
     let chunks: Chunk[];
-    if (answered) {
+    if (inShop) chunks = inShop;
+    else if (answered && answered.toolCallId !== ORDER) {
+      const yes = answered.approval?.approved;
+      if (yes) stats.orders++;
+      chunks = [yes ? { type: "tool-output-available", toolCallId: answered.toolCallId, output: shopResult(answered.type.slice(5), answered.input!) } : { type: "tool-output-denied", toolCallId: answered.toolCallId }, ...say(yes ? "Prośba wysłana." : "Dobrze, nic nie wysyłam.")];
+    } else if (answered) {
       if (answered.approval?.approved) stats.orders++;
       const said = JSON.stringify(body.messages);
       if (/wolno/i.test(said)) chunks = [];
-      else      chunks = [answered.approval?.approved ? { type: "tool-output-available", toolCallId: ORDER, output: northdesk.requestOrder.output } : { type: "tool-output-denied", toolCallId: ORDER }, ...say(answered.approval?.approved ? "Prośba wysłana." : "Dobrze, nic nie wysyłam.")];
+      else chunks = [answered.approval?.approved ? { type: "tool-output-available", toolCallId: ORDER, output: northdesk.requestOrder.output } : { type: "tool-output-denied", toolCallId: ORDER }, ...say(answered.approval?.approved ? "Prośba wysłana." : "Dobrze, nic nie wysyłam.")];
     } else if (/zamawiam|i order/i.test(text)) {
       chunks = [{ type: "start-step" }, { type: "tool-input-available", toolCallId: ORDER, toolName: "requestOrder", input: northdesk.requestOrder.input }, { type: "tool-approval-request", approvalId: "approval-1", toolCallId: ORDER }, { type: "finish-step" }];
     } else if (/wolno/i.test(text)) chunks = [];
@@ -60,7 +76,7 @@ export function startFakeAgents(port = 0) {
     }
     if (type !== "data-text") return [];
     const { title, result } = data as { title: string; result: string };
-    return [{ type: "data-artifact", data: { kind: "text", ...(/^a teraz/i.test(text) && { key: artifact }), name: `${title}: ${result}` } }];
+    return [{ type: "data-artifact", data: { kind: "text", ...(/^(a teraz|popraw to)/i.test(text) && { key: artifact }), name: `${title}: ${result}` } }];
   };
   /** Answers after which the project of the plot is not the same. */
   const CHANGES: unknown[] = [parcel.zoning, parcel.layouts, parcel.change];
@@ -92,7 +108,14 @@ export function startFakeAgents(port = 0) {
     const budget = Number(/(\d+) zł/.exec(text)?.[1] ?? 0);
     return !budget ? pc.noBudget : budget < 2000 ? pc.shortage : pc.builds;
   };
-  const parcelAnswer = ({ text, last }: { text: string; last: object | null }) => {
+  const writingAnswer = ({ text, last }: { text: string; last: { result: string } | null }) => {
+    const again = /^(a teraz|popraw to)/i.test(text) && last;
+    const card = (data: object) => [{ type: "data-text", data }, ...say("Gotowe.")];
+    if (/warsztaty/.test(again ? last.result : text)) return card(again && /^popraw/i.test(text) ? { ...INVITATION, changes: [], notes: "" } : again ? INVITATION_EN : INVITATION);
+    return /popraw/i.test(text) ? writing.correct : writing.translate;
+  };
+  const parcelAnswer = ({ text, last, files }: { text: string; last: object | null; files?: object[] }) => {
+    if (files) return parcel.show;
     if (/inną działkę/i.test(text) || (!last && !/326201_1/.test(text))) return parcel.which;
     if (/^Pokaż/.test(text)) return parcel.show;
     if (/odczytaj/i.test(text) || stats.plan === "none") { stats.plan = "read"; return parcel.zoning; }
@@ -136,7 +159,7 @@ export function startFakeAgents(port = 0) {
     port, hostname: "127.0.0.1", idleTimeout: 0,
     async fetch(request) {
       const { pathname } = new URL(request.url);
-      if (pathname === "/invoices/api/agent/files") return takeFile(request);
+      if (pathname === "/invoices/api/agent/files" || pathname === "/parcel/api/agent/files") return takeFile(request);
       const body = request.method === "GET" ? null : await request.json().catch(() => null);
       if (body) {
         stats.bodies.push({ path: pathname, body });
@@ -155,12 +178,13 @@ export function startFakeAgents(port = 0) {
         case "/pc/api/state": return !request.headers.get("authorization") ? Response.json({ error: "Zaloguj się." }, { status: 401 }) : Response.json({ quality: pc.quality });
         case "/pc/api/agent/chat": return local(body, pcAnswer(body), request.signal);
         // This one stands for an agent from before the skills.
-        case "/parcel/api/agent": return Response.json(parcel.about);
+        case "/parcel/api/agent": return Response.json({ ...parcel.about, ...(stats.plotFiles && { files: { kinds: invoices.about.files.kinds.slice(0, 1), atOnce: 3 } }) });
+        case "/parcel/files": stats.plotFiles = true; return Response.json({});
         case "/parcel/api/agent/chat": return local(body, parcelAnswer(body), request.signal);
         case "/parcel/confirm": stats.plan = "confirmed"; return Response.json({});
         case "/parcel/": case "/": return new Response(Bun.file(new URL("./editor.html", import.meta.url)));
         case "/writing/api/agent": return Response.json({ ...writing.about, skills: true });
-        case "/writing/api/agent/chat": return local(body, /popraw/i.test(body.text) ? writing.correct : writing.translate, request.signal);
+        case "/writing/api/agent/chat": return local(body, writingAnswer(body), request.signal);
         case "/invoices/api/agent": return Response.json({ ...invoices.about, files: stats.takes });
         case "/invoices/large": stats.takes = { ...stats.takes, kinds: stats.takes.kinds.map((kind) => ({ ...kind, maxBytes: 20_000_000 })) }; return Response.json({});
         case "/invoices/api/agent/chat": return local(body, invoicesAnswer(body), request.signal);

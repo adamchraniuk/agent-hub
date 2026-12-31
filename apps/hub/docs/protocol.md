@@ -9,7 +9,7 @@ Every request carries `Authorization: Bearer <token>` with the person for whom t
 `{ protocol: 1, model: { ready, name, message }, skills, files, graph, example }`
 
 - `skills: true` says that the agent accepts skills. Without it the hub does not send them.
-- `files: { kinds: [{ extensions, maxBytes }], atOnce }` says that the agent takes files with a message, which kinds, how large each may be and how many at once. Without it the hub sends none. Now only the invoices take them.
+- `files: { kinds: [{ extensions, maxBytes }], atOnce }` says that the agent takes files with a message, which kinds, how large each may be and how many at once. Without it the hub sends none. The invoices and the plots take them.
 - The hub sends `accept-language: pl` or `en` with each request. Statuses, steps, labels of cards and errors come back in this language. The answer itself is in the language of the message.
 - The hub draws the graph, but the agent describes it, so a change in the agent needs no change in the hub. The format is `AgentGraph` from [agent-graph](../../../packages/agent-graph), and its texts are in English.
 
@@ -44,9 +44,10 @@ A hub from before 30 December 2026 refuses `data-artifact` and marks the answer 
 `POST /api/agent/files?name=` takes one file. The body is its bytes, as `application/octet-stream`. The answer is `{ id }`, any text up to 200 characters by which the agent finds the file again. A file that the agent refuses gives a status of 4xx with `{ error }`, which the person reads beside the name.
 
 1. The page of the hub shows the limits from `GET /api/files` and refuses what does not fit before anything is sent.
-2. When the person sends the message, the page sends each file to `POST /api/files?name=` of the hub, one after another. The hub chooses the agent by the extension and passes the bytes on as they come, with the token of the person. **It writes no file anywhere.** A file that the agent refuses stays beside the field, and the others go.
+2. When the person sends the message, the page sends each file to `POST /api/files?name=` of the hub, one after another. `&agent=` names the agent, and the hub passes the bytes on to it as they come, with the token of the person. Without it the hub takes the only agent with this extension, and refuses when there are more. **It writes no file anywhere.** A file that the agent refuses stays beside the field, and the others go.
 3. The message has the names and the ids. Only they are saved with it, and the run has only the names.
 
+- **The page decides which agent gets the files**, before it sends any of them, because the hub would otherwise show a document to an agent that has nothing to do with it. All files of a message go to one agent that takes all of their kinds. When several do, this decides, in this order: the agent chosen by hand or in whose window the files are, the words of the message, the names of the files, the plot open on the screen or the agent that answered last (`takersFor` in `src/lib/files.ts`). When nothing decides, the page asks the person. When the one that this points to does not take files at the moment, they are not sent to another one.
 - **A message with files goes to the agent that has them**, without a question to the router, also when the person has chosen another agent. Another agent cannot take it over, and no test case is made from it.
 - **The agent keeps the files**, for the person in the token. An id of somebody else's file is for the agent like one that does not exist.
 - **Trying again sends the same ids**, so an agent must accept an id more than once. A file whose message was never sent stays with the agent.
@@ -54,6 +55,8 @@ A hub from before 30 December 2026 refuses `data-artifact` and marks the answer 
 - **The hub checks the host, the origin and the session before it reads the file.** `src/proxy.ts` leaves this one address to its route, because the proxy of Next.js would hold the whole body in memory first and cut it off at 10 MB. An agent behind such a proxy of its own has that limit, so it must not offer more.
 - **An agent has a minute to take a file.** After that the person reads that this agent does not answer.
 - **An agent from before this part** has no `files` in its description, so the hub says that nobody takes files now. **A hub from before it** ignores the field in the description, but leaves out `import` below, so the answer also says in words where to look.
+
+The plots read from a file only which plot it is about, keep it in memory until then, an hour at most, and write it nowhere. After that they keep the place, so the same message can be sent again.
 
 The invoices make of a file the same import as of one from their own screen. The answer waits up to three minutes and says which files are still being read.
 
@@ -63,7 +66,7 @@ Only for an agent on whose screen a person can make a lasting result, now the mo
 
 ## A screen beside the chat
 
-An agent may have a screen of its own, which the hub shows in a frame in its window: the plot editor for `data-parcel` and `data-map`, and the list of invoices for `data-invoices`, `data-monthReport` and `data-companyMessage`. For `data-pcBuilds` the hub draws a comparison in the same window from `cards`, without a frame. Nothing opens by itself: a click on a card opens the window on the full screen, and from there a person makes it float or docks it left or right of the chat. An open window keeps its artifact when another answer comes. It follows the answer only when the question was asked in the window itself.
+An agent may have a screen of its own, which the hub shows in a frame in its window: the plot editor for `data-parcel` and `data-map`, and the list of invoices for `data-invoices`, `data-monthReport` and `data-companyMessage`. For `data-pcBuilds` the hub draws a comparison in the same window from `cards`, without a frame. For `data-text` it draws the text beside what it was before, also without a frame. The card does not have the earlier text, so the hub finds it in the conversation: the last result, or the part of the message that `changes` turn into `result` (`src/lib/textChanges.ts`). The `changes` must therefore be in the order of the text, exact to a letter, and `blocked` ones must not be in `result`. Nothing opens by itself: a click on a card opens the window on the full screen, and from there a person makes it float or docks it left or right of the chat. An open window keeps its artifact when another answer comes. It follows the answer only when the question was asked in the window itself. The window of office supplies is drawn from the tool parts of Northdesk in the conversation (`src/lib/northdeskShop.ts`): the hub asks the agent for nothing else, and a confirmation there is the same `POST /api/decisions` as on the card.
 
 The frame stays in one place of the document, and only CSS changes the window, because a moved frame loads again and loses unsaved work. A closed window keeps its frame until the person opens another plot or conversation, or leaves the page.
 

@@ -349,6 +349,22 @@ const tests: [string, (page: Page) => Promise<void>][] = [
     await page.getByText("Tekst jest za długi dla tego pola (limit 20 znaków).").waitFor();
     expectEqual(await page.locator("#short").inputValue(), "Hej wszystkim");
   }],
+  ["the button and the bubble follow the mode of the computer, and the styles of the page do not reach them", async (page) => {
+    const look = (selector: string) => page.locator(selector).evaluate((box) => [getComputedStyle(box).backgroundColor, getComputedStyle(box).color]);
+    await page.addStyleTag({ content: "* { --bg: red; --ink: red; color-scheme: only light; } button, div { background: red !important; }" });
+    for (const [mode, ground, ink] of [["light", "rgb(255, 255, 255)", "rgb(23, 33, 28)"], ["dark", "rgb(19, 26, 23)", "rgb(233, 240, 236)"]] as const) {
+      await page.emulateMedia({ colorScheme: mode });
+      answerWith(CORRECTION);
+      await select(page, "field");
+      await button(page, "Popraw").waitFor();
+      expectEqual((await look(".bar"))[0], ground);
+      expectEqual((await look(".bar button:first-child"))[1], ink);
+      await button(page, "Popraw").click();
+      await page.getByRole("checkbox").first().waitFor();
+      expectEqual(await look(".bubble"), [ground, ink]);
+      await page.keyboard.press("Escape");
+    }
+  }],
   ["the button and the bubble work inside a modal dialog", async (page) => {
     answerWith({ sourceLanguage: "pl", translation: "See you tomorrow", notes: "" });
     await page.evaluate(() => (document.getElementById("dialog") as HTMLDialogElement).showModal());

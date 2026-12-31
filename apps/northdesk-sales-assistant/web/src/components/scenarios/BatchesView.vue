@@ -4,14 +4,17 @@ import { computed, onMounted, ref } from "vue";
 import { CLASSES } from "../../../../api/src/scenarios/compare.ts";
 import type { BatchDetail, BatchSummary, RunMeta } from "../../../../api/src/scenarios/types.ts";
 import { api } from "../../api.ts";
+import { dateTime } from "../../localFormat.ts";
+import Desk from "../shared/Desk.vue";
 import ComparisonBadge from "./ComparisonBadge.vue";
-import { attempt, when } from "./state.ts";
+import { attempt } from "./state.ts";
 
 const emit = defineEmits<{ open: [id: string] }>();
 
 const batches = ref<BatchSummary[]>([]);
 const selectedId = ref<string>();
 const detail = ref<BatchDetail>();
+const isOpen = ref(false);
 const loading = ref(true);
 const showUnchanged = ref(false);
 
@@ -27,8 +30,14 @@ async function load(keep?: string) {
 async function select(id: string) {
   selectedId.value = id;
   await attempt(async () => {
-    detail.value = await api.scenarios.batch(id);
+    const loaded = await api.scenarios.batch(id);
+    if (selectedId.value === id) detail.value = loaded;
   });
+}
+
+function show(id: string) {
+  isOpen.value = true;
+  if (id !== selectedId.value) void select(id);
 }
 
 async function setBaseline(id: string) {
@@ -53,253 +62,83 @@ onMounted(() => load());
 </script>
 
 <template>
-  <div class="batches">
-    <section class="panel list" aria-labelledby="batches-title">
-      <h2 id="batches-title">{{ say("Przebiegi na modelu", "Model runs") }}</h2>
-      <p class="hint">
-        {{ say("Jeden wpis na każde", "One entry per") }} <code>bun run eval:agent</code>. {{ say("Każdy jest porównywany z bazowym, czyli z przebiegiem, któremu ufasz.", "Each is compared with the baseline: the run you trust.") }}
+  <Desk v-model:open="isOpen" narrow :label="say('Serie rozmów z modelem', 'Batches of talks with the model')" :current="selectedId">
+    <template #list>
+      <p v-if="loading" class="waits" role="status">{{ say("Wczytuję…", "Loading…") }}</p>
+      <p v-else-if="!batches.length" class="none">
+        {{ say("Nie ma jeszcze żadnej serii. Uruchamia ją polecenie", "No batches yet. One is started by") }} <code>bun run eval:agent --repeat 3</code>{{ say(", które używa ustawionego modelu i może kosztować.", ", which uses the configured model and may cost money.") }}
       </p>
-      <p v-if="loading" class="empty">{{ say("Wczytywanie…", "Loading…") }}</p>
-      <p v-else-if="!batches.length" class="empty">
-        {{ say("Nie ma jeszcze przebiegu na modelu. Uruchom", "No model run yet. Run") }} <code>bun run eval:agent --repeat 3</code>
-        {{ say("(używa ustawionego modelu i jego limitu), a potem ustaw wynik jako bazowy.", "(it uses the configured model and its quota), then set the result as the baseline.") }}
-      </p>
-      <ul v-else class="batch-list">
+      <ul>
         <li v-for="item in batches" :key="item.id">
-          <button type="button" :class="{ on: item.id === selectedId }" :aria-pressed="item.id === selectedId" @click="select(item.id)">
-            <span class="line">
-              <strong class="sku">{{ item.id }}</strong>
-              <span v-if="item.isBaseline" class="baseline-mark">{{ say("bazowy", "baseline") }}</span>
-              <span class="muted">{{ when(item.createdAt) }}</span>
-            </span>
-            <span class="line muted small">{{ say(`${item.meta.model} · ×${item.meta.repeat} · zaliczone ${item.passed}/${item.runs}`, `${item.meta.model} · ×${item.meta.repeat} · ${item.passed}/${item.runs} runs passed`) }}</span>
-            <span v-if="item.comparison" class="line badges">
-              <template v-for="kind in CLASSES" :key="kind">
-                <ComparisonBadge v-if="kind !== 'unchanged' && item.comparison.counts[kind]" :kind="kind" :count="item.comparison.counts[kind]" />
+          <button type="button" :aria-current="item.id === selectedId || undefined" @click="show(item.id)">
+            <b>{{ dateTime(item.createdAt) }}</b><span class="money">{{ item.passed }}/{{ item.runs }}</span>
+            <small class="wide">{{ item.meta.model }}, {{ say(`powtórzenia: ${item.meta.repeat}`, `repeats: ${item.meta.repeat}`) }}</small>
+            <span class="tags">
+              <span v-if="item.isBaseline" class="tag ok">{{ say("bazowa", "baseline") }}</span>
+              <template v-if="item.comparison">
+                <template v-for="kind in CLASSES" :key="kind"><ComparisonBadge v-if="kind !== 'unchanged' && item.comparison.counts[kind]" :kind="kind" :count="item.comparison.counts[kind]" /></template>
               </template>
-              <span v-if="!CLASSES.some((kind) => kind !== 'unchanged' && item.comparison?.counts[kind])" class="muted small">{{ say("bez zmian", "no change") }}</span>
             </span>
           </button>
         </li>
       </ul>
-    </section>
+    </template>
 
-    <section v-if="detail" class="panel detail" aria-labelledby="batch-detail-title">
-      <header class="head">
-        <h2 id="batch-detail-title" class="title">{{ detail.batch.id }}</h2>
-        <span v-if="detail.isBaseline" class="baseline-mark">{{ say("bazowy", "baseline") }}</span>
-        <button v-else type="button" class="primary" @click="setBaseline(detail.batch.id)">{{ say("Ustaw jako bazowy", "Set as baseline") }}</button>
+    <article v-if="detail">
+      <header>
+        <h2 tabindex="-1">{{ say(`Seria z ${dateTime(detail.batch.createdAt)}`, `Batch of ${dateTime(detail.batch.createdAt)}`) }}</h2>
+        <p class="quiet">{{ detail.batch.meta.model }}, {{ say(`powtórzenia scenariusza: ${detail.batch.meta.repeat}`, `runs per scenario: ${detail.batch.meta.repeat}`) }}</p>
+        <p v-if="detail.isBaseline">{{ say("To jest seria bazowa: z nią porównywane są kolejne.", "This is the baseline: later batches are compared with it.") }}</p>
+        <button v-else type="button" @click="setBaseline(detail.batch.id)">{{ say("Ustaw jako bazową", "Set as the baseline") }}</button>
       </header>
-      <dl class="meta">
-        <dt>Model</dt>
-        <dd>{{ detail.batch.meta.model }}</dd>
-        <dt>{{ say("Powtórzenia scenariusza", "Runs per scenario") }}</dt>
-        <dd>{{ detail.batch.meta.repeat }}</dd>
-        <dt>{{ say("Rozpoczęto", "Started") }}</dt>
-        <dd>{{ when(detail.batch.createdAt) }}<template v-if="detail.batch.finishedAt"> – {{ when(detail.batch.finishedAt) }}</template></dd>
-        <dt>{{ say("Kod", "Code") }}</dt>
-        <dd class="sku">{{ code(detail.batch.meta) }}</dd>
-        <dt>{{ say("Prompt · narzędzia", "Prompt · tools") }}</dt>
-        <dd class="sku">{{ detail.batch.meta.promptHash }} · {{ detail.batch.meta.toolsHash }}</dd>
-        <dt>{{ say("Dni scenariuszy", "Scenario days") }}</dt>
-        <dd>{{ detail.batch.meta.today.join(", ") }}</dd>
-      </dl>
-
       <template v-if="detail.comparison">
-        <h3>{{ say(`Wobec bazowego ${detail.comparison.baselineId}`, `Against baseline ${detail.comparison.baselineId}`) }}</h3>
-        <p v-if="detail.comparison.changed.length" class="hint notice">{{ say(`Co się zmieniło: ${detail.comparison.changed.join("; ")}.`, `What changed: ${detail.comparison.changed.join("; ")}.`) }}</p>
-        <p v-else class="hint">{{ say("Prompt, narzędzia, model, kod, dni i liczba powtórzeń są takie same jak w bazowym.", "Prompt, tools, model, code, days and repeat are the same as the baseline's.") }}</p>
-        <p class="badges">
-          <ComparisonBadge v-for="kind in CLASSES" :key="kind" :kind="kind" :count="detail.comparison.counts[kind]" />
-        </p>
-        <label class="toggle"><input v-model="showUnchanged" type="checkbox" /> {{ say("Pokaż scenariusze bez zmian", "Show unchanged scenarios") }}</label>
-        <p v-if="!rows.length" class="empty">{{ say("Każdy scenariusz działa jak w bazowym.", "Every scenario behaves as in the baseline.") }}</p>
-        <ul v-else class="compare-list">
+        <h3>{{ say("Wobec serii bazowej", "Against the baseline") }}</h3>
+        <p v-if="detail.comparison.changed.length" class="issue">{{ say("Różnią się też ustawienia:", "The settings differ too:") }} {{ detail.comparison.changed.join("; ") }}</p>
+        <p class="row"><template v-for="kind in CLASSES" :key="kind"><ComparisonBadge v-if="detail.comparison.counts[kind]" :kind="kind" :count="detail.comparison.counts[kind]" /></template></p>
+        <label class="c"><input v-model="showUnchanged" type="checkbox" />{{ say("Pokaż też scenariusze bez zmian", "Show unchanged scenarios too") }}</label>
+        <p v-if="!rows.length">{{ say("Każdy scenariusz działa jak w serii bazowej.", "Every scenario behaves as in the baseline.") }}</p>
+        <ul>
           <li v-for="item in rows" :key="item.scenarioId">
-            <div class="row-head">
+            <p>
+              <button type="button" class="txt" @click="emit('open', item.scenarioId)">{{ item.title }}</button>
               <ComparisonBadge :kind="item.class" />
-              <button type="button" class="link" @click="emit('open', item.scenarioId)">{{ item.scenarioId }} {{ item.title }}</button>
-              <span class="muted small">
-                {{ item.baseline ? `${item.baseline.passed}/${item.baseline.runs}` : "–" }} →
-                {{ item.current ? `${item.current.passed}/${item.current.runs}` : "–" }}
-                <template v-if="item.scenarioEdited"> · {{ say("scenariusz później zmieniono", "scenario edited since") }}</template>
-              </span>
-            </div>
-            <ul v-if="item.expectations.length" class="changes">
-              <li v-for="change in item.expectations" :key="change.expectationId" :class="change.change">
-                {{ change.change === "started_failing" ? say("Teraz niezaliczone", "Now fails") : say("Teraz zaliczone", "Now passes") }}: {{ change.expected }}
-                <span class="muted">({{ change.baseline.passed }}/{{ change.baseline.runs }} → {{ change.current.passed }}/{{ change.current.runs }})</span>
-              </li>
-            </ul>
+            </p>
+            <small>
+              {{ item.scenarioId }}, {{ say("zaliczone", "passed") }} {{ item.baseline ? `${item.baseline.passed}/${item.baseline.runs}` : "–" }} → {{ item.current ? `${item.current.passed}/${item.current.runs}` : "–" }}<template v-if="item.scenarioEdited">{{ say(", scenariusz później zmieniono", ", the scenario was changed since") }}</template>
+            </small>
+            <p v-for="change in item.expectations" :key="change.expectationId" class="change" :class="change.change">
+              {{ change.change === "started_failing" ? say("Teraz niezaliczone:", "Now fails:") : say("Teraz zaliczone:", "Now passes:") }} {{ change.expected }} ({{ change.baseline.passed }}/{{ change.baseline.runs }} → {{ change.current.passed }}/{{ change.current.runs }})
+            </p>
           </li>
         </ul>
       </template>
       <template v-else>
-        <p class="hint">
-          {{ detail.isBaseline ? say("To jest przebieg bazowy; kolejne są z nim porównywane.", "This is the baseline; later runs are compared with it.") : say("Nie ma jeszcze przebiegu bazowego: ustaw go, aby porównywać.", "No baseline is set yet: set one to compare runs.") }}
-        </p>
-        <ul class="compare-list">
+        <p v-if="!detail.isBaseline" class="quiet">{{ say("Nie ma jeszcze serii bazowej. Ustaw ją, aby porównywać.", "There is no baseline yet. Set one to compare.") }}</p>
+        <ul>
           <li v-for="item in batchRows" :key="item.id">
-            <div class="row-head">
-              <button type="button" class="link" @click="emit('open', item.id)">{{ item.id }} {{ item.title }}</button>
-              <span class="muted small">{{ say("zaliczone", "passed") }} {{ item.passed }}/{{ item.runs }}<template v-if="item.notRun"> · {{ say("nie uruchomiono", "not run") }} {{ item.notRun }}</template></span>
-            </div>
+            <p><button type="button" class="txt" @click="emit('open', item.id)">{{ item.title }}</button></p>
+            <small>{{ item.id }}, {{ say("zaliczone", "passed") }} {{ item.passed }}/{{ item.runs }}<template v-if="item.notRun">, {{ say("nie uruchomiono", "not run") }} {{ item.notRun }}</template></small>
           </li>
         </ul>
       </template>
-    </section>
-  </div>
+      <details class="more">
+        <summary>{{ say("Wersje w tej serii", "Versions in this batch") }}</summary>
+        <small>{{ detail.batch.id }}, {{ say("kod", "code") }} {{ code(detail.batch.meta) }}, prompt {{ detail.batch.meta.promptHash }}, {{ say("narzędzia", "tools") }} {{ detail.batch.meta.toolsHash }}, {{ say("dni scenariuszy", "scenario days") }}: {{ detail.batch.meta.today.join(", ") }}<template v-if="detail.batch.finishedAt">, {{ say("koniec", "finished") }} {{ dateTime(detail.batch.finishedAt) }}</template></small>
+      </details>
+    </article>
+    <p v-else-if="!loading" class="none">{{ say("Seria odtwarza wszystkie scenariusze na modelu i porównuje wynik z serią bazową, czyli tą, której ufasz.", "A batch plays every scenario on the model and compares the result with the baseline: the batch you trust.") }}</p>
+  </Desk>
 </template>
 
 <style scoped>
-.batches {
-  display: grid;
-  grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
-  gap: 1rem;
-  align-items: start;
-}
-
-@media (max-width: 1000px) {
-  .batches {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.panel {
-  display: grid;
-  gap: 0.6rem;
-}
-
-.panel h2 {
-  margin: 0;
-}
-
-.hint {
-  margin: 0;
-}
-
-.batch-list,
-.compare-list,
-.changes {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 0.4rem;
-}
-
-.batch-list button {
-  width: 100%;
-  text-align: left;
-  display: grid;
-  gap: 0.2rem;
-  padding: 0.5rem 0.7rem;
-  border-radius: 8px;
-}
-
-.batch-list button.on {
-  border-color: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent);
-}
-
-.line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.3rem 0.5rem;
-}
-
-.badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.3rem;
-  margin: 0;
-}
-
-.muted {
-  color: var(--muted);
-}
-
-.small {
-  font-size: 0.8rem;
-}
-
-.baseline-mark {
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: var(--accent-ink);
-  background: var(--accent);
-  border-radius: 999px;
-  padding: 0 0.5rem;
-}
-
-.head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 0.8rem;
-}
-
-.title {
-  font-size: 1.1rem;
-  text-transform: none;
-  letter-spacing: 0;
-  color: var(--ink);
-}
-
-.head button {
-  margin-left: auto;
-}
-
-.meta {
-  margin: 0;
-}
-
-.meta dd {
-  overflow-wrap: anywhere;
-}
-
-h3 {
-  margin: 0.4rem 0 0;
-}
-
-.toggle {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: 0.85rem;
-}
-
-.compare-list > li {
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 0.45rem 0.65rem;
-  min-width: 0;
-}
-
-.row-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.3rem 0.6rem;
-}
-
-.row-head .link {
-  text-align: left;
-  overflow-wrap: anywhere;
-}
-
-.changes {
-  margin-top: 0.35rem;
-  gap: 0.2rem;
-  font-size: 0.85rem;
-}
-
-.changes .started_failing {
-  color: var(--danger);
-}
-
-.changes .stopped_failing {
-  color: var(--accent);
-}
+.none { padding: 16px; color: var(--soft); overflow-wrap: anywhere; }
+.wide { grid-column: 1 / -1; }
+article { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; max-width: 900px; padding: 22px clamp(16px, 2.6vw, 34px); overflow-wrap: anywhere; }
+header { display: grid; gap: 8px; justify-items: start; }
+h2 { font-size: var(--t5); }
+article li { padding: 9px 0; border-top: 1px solid var(--line); }
+article li > p:first-child { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.change { margin-top: 3px; font-size: var(--t2); }
+.started_failing { color: var(--bad); }
+.stopped_failing { color: var(--ok); }
 </style>

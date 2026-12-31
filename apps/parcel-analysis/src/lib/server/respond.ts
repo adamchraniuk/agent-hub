@@ -9,6 +9,7 @@ import { ModelFailure, ModelUnavailable } from "../agent/model";
 import { LineFull } from "../sources/line";
 import { ParcelNotFound } from "../sources/uldk";
 import { auth } from "./access";
+import { FileRefused } from "./messageFiles";
 import { Busy } from "./gate";
 import { asPerson } from "./owner";
 import { SpeciesRefused } from "./manageSpecies";
@@ -76,6 +77,7 @@ function explain(error: unknown): { status: number; shown: string } {
   const message = error instanceof Error ? error.message : String(error);
   const status =
     error instanceof BadRequest ? 400
+      : error instanceof FileRefused ? 415
       : error instanceof ParcelNotFound ? 404
         : error instanceof ProjectChanged ? 412
         : error instanceof LayoutRefused || error instanceof TooManyProjects ? 409

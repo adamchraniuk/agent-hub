@@ -6,35 +6,27 @@ import {
   lastAssistantMessageIsCompleteWithApprovalResponses,
 } from "ai";
 import { say } from "language";
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, nextTick, reactive, ref, watch } from "vue";
+import { hasConversation } from "../conversation.ts";
+import { canRetry, isLost, withResults } from "../cutOff.ts";
 import { parseRefusal } from "../refusal.ts";
-import {
-  collectKnowledge,
-  previewAmendment,
-  previewOrder,
-  previewDelivery,
-  previewOrderer,
-  salesDocument,
-  type SalesMessage,
-  type SalesPart,
-} from "../salesChat.ts";
-import AmendApproval from "./customer/AmendApproval.vue";
-import DeliveryDetails from "./customer/DeliveryDetails.vue";
-import OrdererDetails from "./customer/OrdererDetails.vue";
-import OrderSummary from "./customer/OrderSummary.vue";
-import ResultCard from "./customer/ResultCard.vue";
+import { collectKnowledge, type SalesMessage, type SalesPart } from "../salesChat.ts";
+import { useUnsaved } from "../unsaved.ts";
+import OrderConfirmation from "./customer/OrderConfirmation.vue";
 import ToolOutput from "./customer/ToolOutput.vue";
+import Icon from "./shared/Icon.vue";
 
 const props = defineProps<{ available: boolean; active: boolean }>();
 const emit = defineEmits<{ finished: [] }>();
 
 type OrderToolPart = Extract<SalesPart, { type: "tool-requestOrder" | "tool-amendOrderRequest" }>;
 
+const ASKS_ORDERS = say("Pokaż moje ostatnie zamówienia", "Show my recent orders");
 const EXAMPLES = [
   say("Potrzebuję 30 ryz papieru A4", "I need 30 reams of A4 paper"),
   say("Czy macie segregatory A4 75 mm?", "Do you have A4 75 mm lever arch files?"),
   say("Co zwykle kupuje się razem z tonerem?", "What do people usually buy with toner?"),
-  say("Pokaż moje ostatnie zamówienia", "Show my recent orders"),
+  ASKS_ORDERS,
 ];
 
 const TOOL_ERRORS: Record<OrderToolPart["type"], string> = {
@@ -54,6 +46,9 @@ const { messages, sendMessage, status, error, addToolApprovalResponse, stop, reg
 
 const draft = ref("");
 const input = ref<HTMLTextAreaElement>();
+const talk = ref<HTMLElement>();
+/** Approvals with a decision on its way, so a double click sends one. */
+const decided = reactive(new Set<string>());
 let pinnedToBottom = true;
 
 const busy = computed(() => status.value === "submitted" || status.value === "streaming");
@@ -63,7 +58,9 @@ function isOrderTool(part: SalesPart): part is OrderToolPart {
   return part.type === "tool-requestOrder" || part.type === "tool-amendOrderRequest";
 }
 
-function awaitsCustomer(part: OrderToolPart): boolean {
+type AskingPart = Extract<OrderToolPart, { state: "approval-requested" }>;
+
+function awaitsCustomer(part: OrderToolPart): part is AskingPart {
   return part.state === "approval-requested" && !part.approval.isAutomatic;
 }
 
@@ -98,11 +95,8 @@ const AMEND_DECLINED: Record<AmendChange, string> = {
   both: say("Nic nie zostało zmienione.", "Nothing was changed."),
 };
 
-const AMEND_FORWARDING: Record<AmendChange, string> = {
-  lines: say("Dopisujemy do zamówienia…", "Adding to the order…"),
-  delivery: say("Zmieniamy adres dostawy…", "Changing the delivery address…"),
-  both: say("Zmieniamy zamówienie…", "Changing the order…"),
-};
+const declinedWords = (part: OrderToolPart) =>
+  part.type === "tool-amendOrderRequest" ? AMEND_DECLINED[amendChange(part.input)] : say("Zamówienie anulowane. Nic nie zostało wysłane.", "Order cancelled. Nothing was sent.");
 
 /**
  * The customer reads products, prices and availability in the assistant's own words; the chat shows a card only
@@ -123,6 +117,7 @@ const pendingApproval = computed(() =>
     .at(-1)
     ?.parts.find((part): part is OrderToolPart => isOrderTool(part) && awaitsCustomer(part)),
 );
+const lost = computed(() => !busy.value && (messages.value.at(-1)?.parts.some(isLost) ?? false));
 const awaitingApproval = computed(() => pendingApproval.value !== undefined);
 
 const working = computed(() => {
@@ -141,14 +136,8 @@ const canSend = computed(
 
 const placeholder = computed(() => {
   if (!props.available) return say("Asystent jest chwilowo niedostępny", "The assistant is not available at the moment");
-  const pending = pendingApproval.value;
-  if (pending?.type === "tool-amendOrderRequest") {
-    return amendChange(pending.input) === "lines"
-      ? say("Proszę potwierdzić lub odrzucić dopisanie", "Please confirm or decline the added items")
-      : say("Proszę potwierdzić lub odrzucić zmianę", "Please confirm or decline the change");
-  }
-  if (awaitingApproval.value) return say("Proszę potwierdzić lub anulować zamówienie", "Please confirm or cancel the order");
-  return say("Proszę wpisać wiadomość…", "Write a message…");
+  if (awaitingApproval.value) return say("Potwierdź albo anuluj", "Confirm or cancel first");
+  return say("Napisz wiadomość…", "Write a message…");
 });
 
 /** A refusal carries its own message; anything else gets a generic sentence plus the raw text. */
@@ -159,24 +148,24 @@ function failure(part: OrderToolPart & { errorText: string }): { sentence: strin
 }
 
 /** The AI SDK gives the whole body of a refused request as the message. */
-function reasonOf({ message }: Error): string {
+function refusalOf({ message }: Error): string | undefined {
   try {
-    return (JSON.parse(message) as { error?: string }).error ?? message;
+    return (JSON.parse(message) as { error?: string }).error;
   } catch {
-    return message;
+    return undefined;
   }
 }
+const refusal = computed(() => error.value && refusalOf(error.value));
 
 function scrollToEnd() {
   if (!props.active) return;
-  window.scrollTo({ top: document.documentElement.scrollHeight });
+  talk.value?.scrollTo({ top: talk.value.scrollHeight });
   pinnedToBottom = true;
 }
 
 function onScroll() {
-  if (!props.active) return;
-  const { scrollHeight } = document.documentElement;
-  pinnedToBottom = window.innerHeight + window.scrollY >= scrollHeight - 160;
+  const { scrollHeight, scrollTop, clientHeight } = talk.value!;
+  if (props.active) pinnedToBottom = scrollTop + clientHeight >= scrollHeight - 160;
 }
 
 function resize() {
@@ -190,6 +179,7 @@ async function send(text: string) {
   const message = text.trim();
   if (!message || !props.available || busy.value || awaitingApproval.value) return;
   pinnedToBottom = true;
+  messages.value = withResults(messages.value);
   await sendMessage({ text: message });
 }
 
@@ -209,20 +199,33 @@ function onKeydown(event: KeyboardEvent) {
 }
 
 function approve(id: string, approved: boolean) {
+  if (decided.has(id)) return;
+  decided.add(id);
   pinnedToBottom = true;
   void addToolApprovalResponse({ id, approved });
 }
 
+/** What a new conversation would throw away without a trace. */
+const atRisk = computed(() => {
+  if (awaitingApproval.value) return say("Zamówienie czeka na Twoje potwierdzenie i nie zostanie wysłane.", "An order waits for your confirmation and will not be sent.");
+  if (lost.value) return say("Nie wiadomo jeszcze, czy ostatnie zamówienie doszło do Northdesk.", "It is not known yet whether the last order reached Northdesk.");
+  if (busy.value && messages.value.at(-1)?.parts.some((part) => isOrderTool(part) && forwarding(part))) return say("Właśnie przekazuję Twoją decyzję.", "Your decision is being passed on right now.");
+  if (draft.value.trim()) return say("Wpisana wiadomość zniknie.", "The message you typed will be gone.");
+  return undefined;
+});
+
 function reset() {
+  if (atRisk.value && !confirm(`${atRisk.value} ${say("Zacząć nową rozmowę?", "Start a new chat?")}`)) return;
   if (busy.value) void stop();
   chatId.value = generateId();
   draft.value = "";
   void nextTick(() => {
     resize();
-    window.scrollTo({ top: 0 });
     input.value?.focus();
   });
 }
+
+watch(() => messages.value.length > 0, (has) => { hasConversation.value = has; });
 
 watch(status, (value, previous) => {
   if (value === "ready" && previous !== "ready") emit("finished");
@@ -243,611 +246,114 @@ watch(
   },
 );
 
-onMounted(() => window.addEventListener("scroll", onScroll, { passive: true }));
-onUnmounted(() => window.removeEventListener("scroll", onScroll));
+useUnsaved(() => draft.value.trim() !== "" || awaitingApproval.value);
 </script>
 
 <template>
-  <section class="customer-chat" :aria-label="say('Asystent zamówień', 'Order assistant')">
-    <header class="chat-head">
-      <div class="chat-who">
-        <span class="avatar" aria-hidden="true">N</span>
-        <div>
-          <h2>{{ say("Asystent zamówień", "Order assistant") }}</h2>
-          <p>{{ say("Northdesk · hurtownia artykułów biurowych", "Northdesk · office supplies wholesaler") }}</p>
-        </div>
+  <main class="chat">
+    <div ref="talk" class="talk" @scroll.passive="onScroll">
+      <div v-if="messages.length === 0" class="welcome">
+        <h2>{{ say("Dzień dobry! W czym możemy pomóc?", "Hello! How can we help?") }}</h2>
+        <p v-if="!available" class="issue" role="status">
+          {{ say("Asystent jest chwilowo niedostępny. Prosimy spróbować ponownie później.", "The assistant is not available at the moment. Please try again later.") }}
+        </p>
+        <template v-else>
+          <p>{{ say("Sprawdzimy dostępność i ceny, podpowiemy zamienniki i przygotujemy zamówienie do potwierdzenia. Ceny podajemy netto.", "We check stock and prices, suggest substitutes and prepare an order for you to confirm. Prices are net.") }}</p>
+          <div class="examples" role="group" :aria-label="say('Przykładowe pytania', 'Example questions')">
+            <button v-for="example in EXAMPLES" :key="example" type="button" :disabled="busy" @click="send(example)">{{ example }}</button>
+          </div>
+        </template>
       </div>
-      <button
-        type="button"
-        class="ghost"
-        :disabled="messages.length === 0 && !busy"
-        @click="reset"
-      >
-        {{ say("Nowa rozmowa", "New chat") }}
-      </button>
-    </header>
 
-    <div v-if="messages.length === 0" class="welcome">
-      <h3>{{ say("Dzień dobry! W czym możemy pomóc?", "Hello! How can we help?") }}</h3>
-      <p>
-        {{ say("Sprawdzimy dostępność i ceny, podpowiemy zamienniki i przygotujemy zamówienie do potwierdzenia. Ceny podajemy netto.", "We check stock and prices, suggest substitutes and prepare an order for you to confirm. Prices are net.") }}
-      </p>
-      <p v-if="!available" class="unavailable" role="status">
-        {{ say("Asystent jest chwilowo niedostępny. Prosimy spróbować ponownie później.", "The assistant is not available at the moment. Please try again later.") }}
-      </p>
-      <div v-else class="chips" role="group" :aria-label="say('Przykładowe pytania', 'Example questions')">
-        <button
-          v-for="example in EXAMPLES"
-          :key="example"
-          type="button"
-          class="chip-button"
-          :disabled="busy"
-          @click="send(example)"
-        >
-          {{ example }}
-        </button>
-      </div>
-    </div>
-
-    <ol class="messages" role="log" aria-live="polite" aria-relevant="additions">
-      <template v-for="message in messages" :key="message.id">
-        <li v-if="message.role === 'user'" class="row user">
-          <p class="bubble">
-            {{
-              message.parts
-                .map((part) => (part.type === "text" ? part.text : ""))
-                .join("")
-                .trim()
-            }}
-          </p>
-        </li>
-
-        <li v-else-if="message.parts.some(shown)" class="row assistant">
-          <span class="avatar small" aria-hidden="true">N</span>
-          <div class="parts">
+      <ol class="messages" role="log" aria-live="polite" aria-relevant="additions" :aria-label="say('Rozmowa', 'Conversation')">
+        <template v-for="message in messages" :key="message.id">
+          <li v-if="message.role === 'user'" class="user">
+            <p class="text">{{ message.parts.map((part) => (part.type === "text" ? part.text : "")).join("").trim() }}</p>
+          </li>
+          <li v-else-if="message.parts.some(shown)">
             <template v-for="(part, index) in message.parts" :key="index">
-              <p v-if="part.type === 'text' && shown(part)" class="bubble">{{ part.text.trim() }}</p>
-
-              <template v-else-if="part.type === 'tool-requestOrder' && shown(part)">
-                <ResultCard
-                  v-if="part.state === 'approval-requested' && !part.approval.isAutomatic"
-                  tone="warn"
-                   :title="say('Podsumowanie zamówienia', 'Order summary')"
-                   :label="say('Czeka na potwierdzenie', 'Waits for confirmation')"
-                  class="order-approval"
-                >
-                  <OrdererDetails :orderer="previewOrderer(part.input, knowledge)" />
-                  <template v-for="preview in [previewDelivery(part.input, knowledge)]" :key="0">
-                    <DeliveryDetails
-                      v-if="preview"
-                      :delivery="preview.delivery"
-                      :from-account="preview.fromAccount"
-                      :document="salesDocument(part.input)"
-                    />
-                  </template>
-                  <OrderSummary :summary="previewOrder(part.input, knowledge)" />
-                  <p v-if="part.input.secondRequest" class="approval-note">
-                    {{ say("To druga taka sama prośba: obie trafią do Northdesk osobno.", "This is a second request just like the open one: Northdesk will get both.") }}
-                  </p>
-                  <p class="approval-note">
-                    {{ say("Po potwierdzeniu zamówienie trafi do pracownika Northdesk, który je sprawdzi i potwierdzi.", "After you confirm, a Northdesk employee will check the order and confirm it.") }}
-                  </p>
-                  <div class="approval-actions">
-                    <button
-                      type="button"
-                      class="primary big"
-                      @click="approve(part.approval.id, true)"
-                    >
-                      {{ say("Potwierdzam zamówienie", "Confirm the order") }}
-                    </button>
-                    <button type="button" class="ghost" @click="approve(part.approval.id, false)">
-                      {{ say("Anuluj", "Cancel") }}
-                    </button>
-                  </div>
-                </ResultCard>
-                <p v-else-if="declined(part)" class="note">
-                  {{ say("Zamówienie anulowane — nic nie zostało wysłane.", "Order cancelled. Nothing was sent.") }}
-                </p>
-                <p v-else-if="forwarding(part)" class="pending">{{ say("Przekazujemy zamówienie…", "Passing on the order…") }}</p>
-                <ToolOutput
-                  v-else-if="part.state === 'output-available'"
-                  tool="requestOrder"
-                  :output="part.output"
-                  :catalogue="knowledge.catalogue"
-                />
-                <div
-                  v-else-if="part.state === 'output-error'"
-                  class="tool-failure"
-                  :class="{ refusal: !failure(part).detail }"
-                  role="alert"
-                >
-                  <p>{{ failure(part).sentence }}</p>
-                  <small v-if="failure(part).detail">{{ failure(part).detail }}</small>
+              <p v-if="part.type === 'text' && shown(part)" class="text">{{ part.text.trim() }}</p>
+              <template v-else-if="isOrderTool(part) && shown(part)">
+                <OrderConfirmation v-if="awaitsCustomer(part)" :part="part" :knowledge="knowledge" :sending="decided.has(part.approval.id)" @decide="approve(part.approval.id, $event)" />
+                <p v-else-if="declined(part)" class="quiet">{{ declinedWords(part) }}</p>
+                <p v-else-if="forwarding(part) && busy" class="waits" role="status">{{ say("Przekazuję Twoją decyzję…", "Passing on your decision…") }}</p>
+                <div v-else-if="isLost(part)" class="issue">
+                  <p>{{ say("Praca została przerwana po Twoim potwierdzeniu. Nie wiadomo, czy zamówienie doszło do Northdesk. Zapytaj o nie asystenta, zanim zamówisz jeszcze raz.", "The work was cut off after your confirmation. It is not known whether the order reached Northdesk. Ask the assistant about it before you order again.") }}</p>
+                  <small v-if="lost && message === messages.at(-1) && refusal">{{ refusal }}</small>
+                  <div v-if="lost && message === messages.at(-1)"><button type="button" :disabled="!available" @click="send(ASKS_ORDERS)">{{ say("Zapytaj o ostatnie zamówienia", "Ask about recent orders") }}</button></div>
                 </div>
-              </template>
-
-              <template v-else-if="part.type === 'tool-amendOrderRequest' && shown(part)">
-                <AmendApproval
-                  v-if="part.state === 'approval-requested' && !part.approval.isAutomatic"
-                  :preview="previewAmendment(part.input, knowledge)"
-                  @approve="approve(part.approval.id, true)"
-                  @deny="approve(part.approval.id, false)"
-                />
-                <p v-else-if="declined(part)" class="note">{{ AMEND_DECLINED[amendChange(part.input)] }}</p>
-                <p v-else-if="forwarding(part)" class="pending">{{ AMEND_FORWARDING[amendChange(part.input)] }}</p>
-                <ToolOutput
-                  v-else-if="part.state === 'output-available'"
-                  tool="amendOrderRequest"
-                  :output="part.output"
-                  :catalogue="knowledge.catalogue"
-                />
-                <div
-                  v-else-if="part.state === 'output-error'"
-                  class="tool-failure"
-                  :class="{ refusal: !failure(part).detail }"
-                  role="alert"
-                >
+                <ToolOutput v-else-if="part.state === 'output-available'" :tool="part.type.slice(5)" :output="part.output" :catalogue="knowledge.catalogue" />
+                <div v-else-if="part.state === 'output-error'" class="issue" :class="{ bad: failure(part).detail }" role="alert">
                   <p>{{ failure(part).sentence }}</p>
                   <small v-if="failure(part).detail">{{ failure(part).detail }}</small>
                 </div>
               </template>
             </template>
+          </li>
+        </template>
+        <li v-if="working"><p class="waits" role="status">{{ say("Sprawdzamy…", "Checking…") }}</p></li>
+        <li v-if="error && !lost">
+          <div v-if="!canRetry(messages.at(-1))" class="issue" role="alert">
+            <p>{{ say("Odpowiedź urwała się po Twojej decyzji. Napisz wiadomość, żeby rozmawiać dalej.", "The answer was cut off after your decision. Write a message to go on.") }}</p>
+          </div>
+          <div v-else class="issue bad" role="alert">
+            <p><b>{{ say("Nie udało się uzyskać odpowiedzi asystenta.", "The assistant did not answer.") }}</b></p>
+            <small>{{ refusal ?? error.message }}</small>
+            <div><button type="button" :disabled="busy" @click="regenerate()">{{ say("Ponów", "Try again") }}</button></div>
           </div>
         </li>
-      </template>
-
-      <li v-if="working" class="row assistant">
-        <span class="avatar small" aria-hidden="true">N</span>
-        <p class="bubble typing" role="status">
-          <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
-          {{ say("Sprawdzamy…", "Checking…") }}
-        </p>
-      </li>
-    </ol>
-
-    <div v-if="error" class="chat-error" role="alert">
-      <div>
-        <p>{{ say("Nie udało się uzyskać odpowiedzi asystenta.", "The assistant did not answer.") }}</p>
-        <small>{{ reasonOf(error) }}</small>
-      </div>
-      <button type="button" class="ghost" :disabled="busy" @click="regenerate()">
-        {{ say("Ponów", "Try again") }}
-      </button>
+      </ol>
     </div>
 
-    <form class="composer-bar" @submit.prevent="submit">
-      <div class="composer-box" :class="{ locked: awaitingApproval || !available }">
+    <form class="composer" @submit.prevent="submit">
+      <button v-if="messages.length > 0" type="button" class="fresh" :aria-label="say('Nowa rozmowa', 'New chat')" @click="reset">
+        <Icon name="plus" /><span>{{ say("Nowa rozmowa", "New chat") }}</span>
+      </button>
+      <div class="box">
         <textarea
           ref="input"
           v-model="draft"
           rows="1"
           :disabled="!available || awaitingApproval"
           :placeholder="placeholder"
-           :aria-label="say('Wiadomość do asystenta', 'Message to the assistant')"
+          :aria-label="say('Wiadomość do asystenta', 'Message to the assistant')"
           @input="resize"
           @keydown="onKeydown"
         ></textarea>
-        <button v-if="busy" type="button" class="ghost" @click="stop()">{{ say("Zatrzymaj", "Stop") }}</button>
-        <button v-else type="submit" class="primary" :disabled="!canSend">{{ say("Wyślij", "Send") }}</button>
+        <button v-if="busy" type="button" @click="stop()">{{ say("Zatrzymaj", "Stop") }}</button>
+        <button v-else type="submit" class="main" :disabled="!canSend">{{ say("Wyślij", "Send") }}</button>
       </div>
-      <p class="composer-hint">{{ say("Enter — wysłanie · Shift+Enter — nowa linia", "Enter to send · Shift+Enter for a new line") }}</p>
     </form>
-  </section>
+  </main>
 </template>
 
 <style scoped>
-.customer-chat {
-  width: 100%;
-  max-width: 50rem;
-  margin: 0 auto;
-  min-height: calc(100dvh - var(--topbar-height, 3.6rem));
-  display: flex;
-  flex-direction: column;
-  padding: 1.25rem 1.25rem 0;
-}
-
-.chat-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding-bottom: 1rem;
-  border-bottom: 1px solid var(--line);
-}
-
-.chat-who {
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
-  min-width: 0;
-}
-
-.chat-who h2 {
-  margin: 0;
-  font-size: 1.1rem;
-  text-transform: none;
-  letter-spacing: 0;
-  color: var(--ink);
-}
-
-.chat-who p {
-  margin: 0;
-  font-size: 0.82rem;
-  color: var(--muted);
-}
-
-.avatar {
-  flex: none;
-  display: inline-grid;
-  place-items: center;
-  width: 2.4rem;
-  height: 2.4rem;
-  border-radius: 50%;
-  background: var(--accent);
-  color: var(--accent-ink);
-  font-weight: 800;
-  letter-spacing: 0.02em;
-}
-
-.avatar.small {
-  width: 1.75rem;
-  height: 1.75rem;
-  font-size: 0.8rem;
-  margin-top: 0.15rem;
-}
-
-button.ghost {
-  background: transparent;
-  white-space: nowrap;
-}
-
-button.ghost:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--ink) 6%, transparent);
-}
-
-button.primary:hover:not(:disabled) {
-  filter: brightness(1.08);
-}
-
-.welcome {
-  padding: 2.5rem 0 1rem;
-  text-align: center;
-}
-
-.welcome h3 {
-  margin: 0 0 0.4rem;
-  font-size: 1.35rem;
-}
-
-.welcome p {
-  margin: 0 auto;
-  max-width: 34rem;
-  color: var(--muted);
-}
-
-.welcome .unavailable {
-  margin-top: 1.25rem;
-  color: var(--gap-ink);
-  background: var(--gap);
-  border-radius: 10px;
-  padding: 0.6rem 0.9rem;
-  display: inline-block;
-}
-
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.5rem;
-  margin-top: 1.4rem;
-}
-
-.chip-button {
-  border-radius: 999px;
-  padding: 0.45rem 0.95rem;
-  background: var(--surface);
-  border-color: var(--line);
-  transition: border-color 0.15s, color 0.15s;
-}
-
-.chip-button:hover:not(:disabled) {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.messages {
-  list-style: none;
-  margin: 0;
-  padding: 1.25rem 0 1rem;
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  flex: 1;
-}
-
-.row {
-  display: flex;
-  gap: 0.6rem;
-  min-width: 0;
-}
-
-.row.user {
-  justify-content: flex-end;
-}
-
-.parts {
-  display: grid;
-  gap: 0.6rem;
-  flex: 1;
-  min-width: 0;
-}
-
-.bubble {
-  margin: 0;
-  padding: 0.6rem 0.9rem;
-  border-radius: 16px;
-  line-height: 1.5;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  max-width: 100%;
-}
-
-.assistant .bubble {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-top-left-radius: 6px;
-  justify-self: start;
-}
-
-.user .bubble {
-  max-width: min(36rem, 85%);
-  background: var(--accent);
-  color: var(--accent-ink);
-  border-bottom-right-radius: 6px;
-}
-
-.typing {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  color: var(--muted);
-  font-size: 0.88rem;
-  align-self: flex-start;
-}
-
-.dots {
-  display: inline-flex;
-  gap: 3px;
-}
-
-.dots i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--muted);
-  animation: blink 1.2s infinite ease-in-out;
-}
-
-.dots i:nth-child(2) {
-  animation-delay: 0.15s;
-}
-
-.dots i:nth-child(3) {
-  animation-delay: 0.3s;
-}
-
-@keyframes blink {
-  0%,
-  80%,
-  100% {
-    opacity: 0.25;
-  }
-  40% {
-    opacity: 1;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .dots i {
-    animation: none;
-    opacity: 0.6;
-  }
-}
-
-.pending {
-  margin: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 0.88rem;
-  color: var(--muted);
-  justify-self: start;
-}
-
-.pending::before {
-  content: "";
-  width: 0.85rem;
-  height: 0.85rem;
-  border-radius: 50%;
-  border: 2px solid var(--line);
-  border-top-color: var(--accent);
-  animation: spin 0.8s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pending::before {
-    animation: none;
-  }
-}
-
-.note {
-  margin: 0;
-  font-size: 0.88rem;
-  color: var(--muted);
-  justify-self: start;
-}
-
-.tool-failure {
-  border-radius: 10px;
-  padding: 0.55rem 0.8rem;
-  background: color-mix(in srgb, var(--danger) 9%, var(--surface));
-  border: 1px solid color-mix(in srgb, var(--danger) 35%, var(--line));
-}
-
-.tool-failure p {
-  margin: 0;
-  color: var(--danger);
-  font-weight: 600;
-}
-
-.tool-failure.refusal {
-  background: color-mix(in srgb, var(--gap) 55%, var(--surface));
-  border-color: color-mix(in srgb, var(--gap-ink) 30%, var(--line));
-}
-
-.tool-failure.refusal p {
-  color: var(--ink);
-  font-weight: 500;
-}
-
-.tool-failure small,
-.chat-error small {
-  display: block;
-  margin-top: 0.15rem;
-  font-size: 0.76rem;
-  color: var(--muted);
-  overflow-wrap: anywhere;
-}
-
-.order-approval {
-  box-shadow: inset 3px 0 0 #c98a1b, 0 6px 24px -12px color-mix(in srgb, var(--ink) 40%, transparent);
-}
-
-.approval-note {
-  margin: 0.75rem 0 0;
-  font-size: 0.82rem;
-  color: var(--muted);
-}
-
-.approval-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-top: 0.75rem;
-}
-
-button.big {
-  padding: 0.6rem 1.2rem;
-  font-weight: 700;
-}
-
-.chat-error {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
-  margin-bottom: 0.75rem;
-  padding: 0.6rem 0.8rem;
-  border-radius: 10px;
-  border: 1px solid color-mix(in srgb, var(--danger) 35%, var(--line));
-  background: color-mix(in srgb, var(--danger) 8%, var(--surface));
-}
-
-.chat-error p {
-  margin: 0;
-  color: var(--danger);
-  font-weight: 600;
-}
-
-.composer-bar {
-  position: sticky;
-  bottom: 0;
-  padding: 0.5rem 0 0.75rem;
-  background: linear-gradient(to bottom, transparent, var(--bg) 0.75rem);
-}
-
-.composer-box {
-  display: flex;
-  align-items: flex-end;
-  gap: 0.5rem;
-  padding: 0.45rem;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--surface);
-  box-shadow: 0 4px 18px -10px color-mix(in srgb, var(--ink) 35%, transparent);
-}
-
-.composer-box:has(textarea:focus-visible) {
-  border-color: var(--accent);
-  outline: 2px solid color-mix(in srgb, var(--accent) 35%, transparent);
-}
-
-.composer-box.locked {
-  background: color-mix(in srgb, var(--surface) 60%, var(--bg));
-}
-
-.composer-box textarea {
-  flex: 1;
-  min-width: 0;
-  resize: none;
-  border: none;
-  background: transparent;
-  padding: 0.45rem 0.5rem;
-  line-height: 1.45;
-  max-height: 10.5rem;
-}
-
-.composer-box textarea:focus-visible {
-  outline: none;
-}
-
-.composer-box textarea:disabled {
-  opacity: 1;
-  color: var(--muted);
-}
-
-.composer-box button {
-  flex: none;
-  border-radius: 10px;
-  padding: 0.5rem 1rem;
-  font-weight: 600;
-}
-
-.composer-box button.primary:disabled {
-  opacity: 1;
-  background: var(--line);
-  border-color: var(--line);
-  color: var(--muted);
-}
-
-.composer-hint {
-  margin: 0.3rem 0.2rem 0;
-  font-size: 0.72rem;
-  color: var(--muted);
-}
-
+.chat { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.talk { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.welcome, .messages, .composer { width: 100%; max-width: 900px; margin: 0 auto; padding-inline: 18px; }
+.welcome { display: grid; gap: 14px; justify-items: start; padding-top: 12vh; }
+.welcome h2 { font-size: var(--t5); }
+.welcome > p { max-width: 60ch; }
+.examples { display: flex; flex-wrap: wrap; gap: 8px; }
+.messages { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; padding-block: 22px; }
+.messages:empty { display: none; }
+li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.user .text { justify-self: end; max-width: min(600px, 85%); padding: 9px 14px; border-radius: 14px 14px 4px 14px; background: var(--pick); }
+.issue { overflow-wrap: anywhere; }
+.composer { display: flex; align-items: flex-end; gap: 8px; padding-block: 9px 12px; }
+.fresh { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 50px; }
+.box { flex: 1; display: flex; align-items: flex-end; gap: 6px; padding: 4px; border: 1px solid var(--edge); border-radius: var(--r2); background: var(--raise); }
+.box:focus-within { border-color: var(--act); }
+.box:has(textarea:focus-visible) { outline: var(--ring) solid var(--act); outline-offset: 1px; }
+.box:has(textarea:disabled) { background: var(--side); }
+.box textarea { flex: 1; min-height: 40px; max-height: 168px; padding: 8px 10px; border: 0; background: none; resize: none; }
+.box textarea:focus-visible { outline: none; }
+.box button { flex: none; min-height: 40px; border-radius: 7px; }
 @media (max-width: 600px) {
-  .customer-chat {
-    padding: 0.75rem 0.75rem 0;
-  }
-
-  .welcome {
-    padding-top: 1.5rem;
-  }
-
-  .composer-hint {
-    display: none;
-  }
-
-  .avatar.small {
-    display: none;
-  }
+  .welcome, .messages, .composer { padding-inline: 12px; }
+  .fresh { width: 50px; justify-content: center; padding: 0; }
+  .fresh span { display: none; }
+  .box { gap: 2px; }
 }
 </style>
