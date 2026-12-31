@@ -7,6 +7,7 @@ import {
 } from "ai";
 import { say } from "language";
 import { computed, nextTick, reactive, ref, watch } from "vue";
+import { hasConversation } from "../conversation.ts";
 import { canRetry, isLost, withResults } from "../cutOff.ts";
 import { parseRefusal } from "../refusal.ts";
 import { collectKnowledge, type SalesMessage, type SalesPart } from "../salesChat.ts";
@@ -204,7 +205,17 @@ function approve(id: string, approved: boolean) {
   void addToolApprovalResponse({ id, approved });
 }
 
+/** What a new conversation would throw away without a trace. */
+const atRisk = computed(() => {
+  if (awaitingApproval.value) return say("Zamówienie czeka na Twoje potwierdzenie i nie zostanie wysłane.", "An order waits for your confirmation and will not be sent.");
+  if (lost.value) return say("Nie wiadomo jeszcze, czy ostatnie zamówienie doszło do Northdesk.", "It is not known yet whether the last order reached Northdesk.");
+  if (busy.value && messages.value.at(-1)?.parts.some((part) => isOrderTool(part) && forwarding(part))) return say("Właśnie przekazuję Twoją decyzję.", "Your decision is being passed on right now.");
+  if (draft.value.trim()) return say("Wpisana wiadomość zniknie.", "The message you typed will be gone.");
+  return undefined;
+});
+
 function reset() {
+  if (atRisk.value && !confirm(`${atRisk.value} ${say("Zacząć nową rozmowę?", "Start a new chat?")}`)) return;
   if (busy.value) void stop();
   chatId.value = generateId();
   draft.value = "";
@@ -213,6 +224,8 @@ function reset() {
     input.value?.focus();
   });
 }
+
+watch(() => messages.value.length > 0, (has) => { hasConversation.value = has; });
 
 watch(status, (value, previous) => {
   if (value === "ready" && previous !== "ready") emit("finished");

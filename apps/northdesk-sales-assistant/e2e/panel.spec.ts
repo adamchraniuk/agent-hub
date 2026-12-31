@@ -102,9 +102,49 @@ test("the confirmation says what a change does and that a new customer gets an a
 
   await page.unroute("**/api/chat");
   await page.route("**/api/chat", answers(NEW_CUSTOMER));
+  page.once("dialog", (dialog) => void dialog.accept());
   await page.getByRole("button", { name: "Nowa rozmowa" }).click();
   await send(page, "Zamawiam 2 ryzy");
   for (const text of ["Pracownia Lipa, Kraków", "Ewa Lipa", "tel. 600 100 200", "paragon", "powstanie konto klienta", "Bez NIP-u"]) await expect(asking(page)).toContainText(text);
+});
+
+test("a new chat and a new language ask before they throw a conversation away", async ({ page }) => {
+  const asked: string[] = [];
+  let agree = false;
+  page.on("dialog", (dialog) => { asked.push(dialog.message()); void (agree ? dialog.accept() : dialog.dismiss()); });
+  const fresh = page.getByRole("button", { name: "Nowa rozmowa" });
+  await page.goto("/");
+  await send(page, orderOf(32));
+  await expect(asking(page)).toBeVisible();
+  await fresh.click();
+  expect(asked.pop()).toContain("czeka na Twoje potwierdzenie");
+  await asking(page).getByRole("button", { name: "Anuluj" }).click();
+  await expect(page.getByText("Dobrze, nic nie wysyłam.")).toBeVisible();
+
+  await page.getByText("Konto", { exact: true }).click();
+  await page.getByRole("button", { name: "English" }).click();
+  expect(asked.pop()).toContain("ta rozmowa zniknie");
+  await expect(page.locator("html")).toHaveAttribute("lang", "pl");
+  await expect(page.getByText("Dobrze, nic nie wysyłam.")).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await box(page).fill("Jeszcze jedno");
+  await fresh.click();
+  expect(asked.pop()).toContain("Wpisana wiadomość zniknie");
+  await expect(box(page)).toHaveValue("Jeszcze jedno");
+  await box(page).fill("");
+  await fresh.click();
+  expect(asked).toHaveLength(0);
+  await expect(page.getByRole("heading", { name: "Dzień dobry! W czym możemy pomóc?" })).toBeVisible();
+
+  await send(page, orderOf(33));
+  await asking(page).getByRole("button", { name: "Anuluj" }).click();
+  await expect(page.getByText("Dobrze, nic nie wysyłam.")).toBeVisible();
+  agree = true;
+  await page.getByText("Konto", { exact: true }).click();
+  await page.getByRole("button", { name: "English" }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  expect(asked).toHaveLength(1);
 });
 
 const warning = (page: Page) => page.getByText("Nie wiadomo, czy zamówienie doszło do Northdesk.");
@@ -205,6 +245,12 @@ test("staff accept and reject requests beside the list, and the decided one stay
   await desk.getByRole("button", { name: second }).click();
   const other = page.getByRole("article", { name: `Prośba o zamówienie ${second}` });
   await other.getByRole("button", { name: "Odrzuć" }).click();
+  await expect(other.getByText(`Odrzucić prośbę ${second}?`)).toBeVisible();
+  await other.getByRole("button", { name: "Nie", exact: true }).click();
+  await expect(other.getByRole("button", { name: "Odrzuć" })).toBeFocused();
+  expect(sent).toHaveLength(1);
+  await other.getByRole("button", { name: "Odrzuć" }).click();
+  await other.getByRole("button", { name: "Tak, odrzuć" }).click();
   await expect(other.getByRole("status")).toContainText("odrzucona");
   await other.getByRole("button", { name: "Następna prośba" }).click();
   await expect(page.getByRole("article").getByRole("button", { name: "Przyjmij" })).toBeVisible();
@@ -241,16 +287,11 @@ test("a recount goes from the stock to the count, and what is typed stays until 
   await expect(page.getByText("zgłoszono przeliczenie")).toBeVisible();
 
   await part("Przeliczenia: 1").click();
+  await expect(list(page, "Zgłoszenia przeliczenia")).toContainText(/na stanie \d+/);
   const shown = page.getByRole("article");
   await expect(shown).toContainText("Półka wygląda na pustą");
   await shown.getByRole("spinbutton", { name: "Policzona ilość" }).fill("12");
   await shown.getByRole("button", { name: "Zapisz wynik" }).click();
-  await expect(other.getByText(`Odrzucić prośbę ${second}?`)).toBeVisible();
-  await other.getByRole("button", { name: "Nie", exact: true }).click();
-  await expect(other.getByRole("button", { name: "Odrzuć" })).toBeFocused();
-  expect(sent).toHaveLength(1);
-  await other.getByRole("button", { name: "Odrzuć" }).click();
-  await other.getByRole("button", { name: "Tak, odrzuć" }).click();
   await expect(shown.getByRole("status")).toContainText("policzono 12");
 });
 
@@ -276,4 +317,3 @@ test("a phone shows the list, then the details, then the list again, and nothing
   await expect(page.getByRole("searchbox")).toBeVisible();
   expect(await isTooWide(page)).toBe(false);
 });
-  await expect(list(page, "Zgłoszenia przeliczenia")).toContainText(/na stanie \d+/);
