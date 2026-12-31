@@ -526,7 +526,7 @@ test("on a phone the list of conversations and the plot open over the chat", asy
   await page.screenshot({ path: "test-results/phone-plot.png" });
   await page.getByRole("button", { name: "Zamknij okno" }).click();
   await page.getByRole("link", { name: "Nowa rozmowa" }).click();
-  await expect(page.getByRole("heading", { name: /^Dzień dobry/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^(Od czego zaczniemy|Nic na Ciebie nie czeka|Czeka|Biurko)/ })).toBeVisible();
   await say(page, "Potrzebuję papieru");
   await expect(page.getByRole("region", { name: "Dostępność" })).toBeVisible();
   await page.getByRole("button", { name: "Zła odpowiedź" }).click();

@@ -15,7 +15,7 @@ test("artifacts: found on their page, opened in an earlier version, continued fr
   await say(page, "Zrób to ciszej");
   await expect(page.getByText(/^Artefakt: Komputer: .* v2$/)).toBeVisible();
   await page.getByRole("link", { name: "Nowa rozmowa" }).click();
-  await expect(page.getByRole("heading", { name: /^Dzień dobry/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^(Od czego zaczniemy|Nic na Ciebie nie czeka|Czeka|Biurko)/ })).toBeVisible();
   await say(page, "Popraw błędy: Wczoraj poszłem do sklepu po 2 chleby i masło");
   await expect(page.getByText(/^Artefakt: Poprawiony tekst: .* v1$/)).toBeVisible();
 

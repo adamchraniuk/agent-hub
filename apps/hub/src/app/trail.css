@@ -11,8 +11,8 @@
 .why { flex: none; max-width: 130ch; margin: 0; padding: 0 24px 12px; }
 .way > .problem { margin: 0 24px 10px; }
 .follow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
-.trail :is(.follow, .acts, .silent) button { min-height: 40px; border: 1.5px solid var(--on-desk-2); border-radius: var(--pill); background: none; color: var(--on-desk); }
-.trail :is(.follow, .acts, .silent) button:hover:not(:disabled) { border-color: var(--on-desk); color: var(--on-desk); }
+.trail :is(.follow, .acts) button, .silent button { min-height: 40px; border: 1.5px solid var(--on-desk-2); border-radius: var(--pill); background: none; color: var(--on-desk); }
+.trail :is(.follow, .acts) button:hover:not(:disabled), .silent button:hover:not(:disabled) { border-color: var(--on-desk); color: var(--on-desk); }
 .trail .follow button[aria-pressed=true] { border-color: var(--thread); background: var(--thread); color: var(--on-thread); font-weight: 600; }
 .trail .follow button[aria-pressed=true]:hover { color: var(--on-thread); }
 .silent { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 24px 10px; padding: 10px 14px; border: 1.5px dashed var(--on-desk-2); border-radius: 3px; }

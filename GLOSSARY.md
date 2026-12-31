@@ -15,8 +15,16 @@ One saved state of an **Artifact**. It never changes; a new state is a new versi
 _Avoid_: Revision, snapshot, copy
 
 **Desk**:
-The first place in the hub, where a new conversation starts. In Polish "Biurko".
+The first place in the hub, where a person sees every **Waiting Thing** and a new conversation starts. In Polish "Biurko".
 _Avoid_: Home, dashboard, start page
+
+**Waiting Thing**:
+Something that only the person can move on: an order without a decision, an open **Finding**, **Invoices** to check, a **Company Message** that was not sent, or an import without a **Company**. The **Desk** leads to it and decides nothing.
+_Avoid_: Task, to-do, notification
+
+**Recent Work**:
+The computer builds and texts changed last, on the **Desk**. They have no state that waits for anybody. In Polish "Ostatnio".
+_Avoid_: Waiting, history
 
 **Tab**:
 An open conversation, **Artifact** or **Trail** at the top of the hub. Closing it deletes nothing.

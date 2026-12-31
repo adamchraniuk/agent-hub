@@ -1,0 +1,48 @@
+.start { container: start / inline-size; display: flex; flex-direction: column; gap: 22px; }
+.start > header { display: grid; gap: 4px; }
+.start h1 { font-size: var(--t6); }
+.start > header p, .start .about p, .recent small { color: var(--on-desk-2); }
+.start .silent { margin: 0; }
+
+.things { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 28px 30px; }
+.thing { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.look { position: relative; height: 124px; }
+.look .sheet { position: absolute; inset: 0 22% 0 0; display: block; padding: 14px 18px; overflow: hidden; border-radius: 2px; background: var(--paper); color: var(--ink); box-shadow: var(--rest); }
+.look small { display: block; overflow: hidden; color: var(--soft); font-size: var(--t1); text-overflow: ellipsis; white-space: nowrap; }
+.look b { display: block; margin: 6px 0 10px; font-size: var(--t5); line-height: 1.3; white-space: nowrap; }
+.look i { display: block; height: 5px; margin-top: 10px; border-radius: 3px; background: var(--line); }
+.look i:last-child { width: 62%; }
+.look.pile::before, .look.pile::after { content: ""; position: absolute; inset: 4px 11% 4px 11%; border-radius: 2px; background: var(--paper); box-shadow: var(--rest); }
+.look.pile::before { inset: 10px 2% 10px 20%; }
+.look.pile .sheet { z-index: 1; }
+/* What stands out in each material: the edge of an order, a ringed value, the lines of a letter, an empty place for a name. */
+.order .sheet { border-top: 9px solid var(--act); }
+.blocking b span { padding: 1px 9px; margin-left: -9px; border: 3px solid var(--thread); border-radius: var(--pill); }
+.finding b span { background: linear-gradient(transparent 45%, var(--mark) 45%); }
+.message .sheet { background: var(--note); border-radius: 2px 2px 26px 2px; }
+.import .sheet > small { width: 60%; padding: 3px 9px; border: 2px dashed var(--thread); color: var(--ink); font-size: var(--t3); }
+.about { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.about h2 { margin: 0; font-size: var(--t4); line-height: 1.25; }
+.about p { margin: 0; font-size: var(--t2); }
+.about p strong { color: var(--on-desk); }
+.about .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-top: auto; padding-top: 8px; }
+.about .row .main { min-height: 40px; display: inline-flex; align-items: center; border-color: var(--on-desk); background: var(--on-desk); color: var(--desk-2); font-weight: 600; }
+.about .row .main:hover:not(:disabled) { border-color: var(--on-desk-2); background: var(--on-desk-2); color: var(--desk-2); }
+.about .row a:not(.button) { display: inline-flex; align-items: center; min-height: 40px; color: var(--on-desk); }
+.start > .more { align-self: flex-start; min-height: 40px; border: 1.5px solid var(--on-desk-2); border-radius: var(--pill); background: none; color: var(--on-desk); }
+
+.recent { display: grid; gap: 8px; }
+.recent h2 { margin: 0; font-size: var(--t4); }
+.recent ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 0 30px; }
+.recent a { display: grid; align-content: center; min-height: 56px; padding: 8px 0; border-top: 1px solid var(--on-desk-2); color: var(--on-desk); text-decoration: none; }
+.recent a:hover b { text-decoration: underline; }
+.recent :is(b, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.start > details > summary { width: fit-content; padding: 10px 0; color: var(--on-desk); cursor: pointer; }
+
+@container start (max-width: 560px) {
+  .things { gap: 14px; }
+  .thing { padding-left: 16px; border-left: 5px solid var(--on-desk-2); }
+  .thing:is(.order, .blocking) { border-color: var(--thread); }
+  .look { display: none; }
+  .about .row :is(.main, a:not(.button)), .start > .more, .silent button { min-height: 44px; }
+}

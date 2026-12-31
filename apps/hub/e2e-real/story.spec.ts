@@ -71,7 +71,7 @@ test("the whole story: an order, its Invoice, Findings, a question, a Month Repo
   await shoot(page, "trail");
   await page.goBack();
   await page.getByRole("link", { name: "Nowa rozmowa" }).click();
-  await expect(page.getByRole("heading", { name: /^Dzień dobry/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^(Nic na Ciebie nie czeka|Czeka)/ })).toBeVisible();
   await send(page, "Czego brakuje w fakturach Kwarcowej Piekarni w zeszłym miesiącu?");
   const findings = page.getByRole("region", { name: /^Kwarcowa Piekarnia/ });
   await expect(findings).toContainText("Brak faktury");

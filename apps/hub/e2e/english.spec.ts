@@ -5,7 +5,7 @@ const POLISH = /[ąćęłńóśźż]/i;
 
 test("the browser's language counts first, then the choice of the person, on every page and in new steps", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Hello! How can I help?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^(Where do we start|Nothing waits for you|One matter|\d+ matters|Waiting for you|Desk)/ })).toBeVisible();
   await page.getByRole("textbox", { name: "Message", exact: true }).fill("I need 30 reams of A4 paper");
   await page.getByRole("textbox", { name: "Message", exact: true }).press("Enter");
   const answer = page.getByRole("article", { name: "Office supplies" });

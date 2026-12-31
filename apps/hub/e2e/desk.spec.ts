@@ -1,0 +1,169 @@
+import { expect, type Page, test } from "@playwright/test";
+import { MANY, waits } from "../src/testing/desk";
+
+const AGENTS = "http://127.0.0.1:3042";
+const field = (page: Page) => page.getByRole("textbox", { name: "Wiadomość", exact: true });
+const say = async (page: Page, text: string) => { await field(page).fill(text); await field(page).press("Enter"); };
+const things = (page: Page) => page.getByRole("list", { name: "Co na Ciebie czeka" }).getByRole("listitem");
+const names = (page: Page) => things(page).getByRole("heading").allTextContents();
+const title = (page: Page) => page.getByRole("heading", { level: 1 });
+const example = (page: Page) => page.getByRole("button", { name: "Komputer do gier w 1440p do 9000 zł" });
+const agentHas = (page: Page, waiting: object) => page.request.post(`${AGENTS}/waiting`, { data: waiting });
+const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+/** As when the person comes back from another tab. */
+const comeBack = async (page: Page) => { await page.waitForTimeout(1100); await page.evaluate(() => window.dispatchEvent(new Event("focus"))); };
+
+const clean = async (page: Page) => {
+  for (const kind of ["conversations", "artifacts"]) for (const { id } of (await (await page.request.get(`/api/${kind}`)).json()) as { id: string }[]) await page.request.delete(`/api/${kind}/${encodeURIComponent(id)}`);
+};
+const orderInChat = async (page: Page) => {
+  await page.goto("/");
+  await say(page, "Zamawiam ten papier");
+  await expect(page.getByRole("button", { name: "Potwierdzam", exact: true })).toBeVisible();
+};
+
+test.beforeEach(async ({ page }) => { await page.request.get(`${AGENTS}/reset`); await clean(page); });
+
+test("a new guest sees how to begin, and nothing that waits", async ({ browser }) => {
+  const page = await (await browser.newContext({ storageState: { cookies: [], origins: [] } })).newPage();
+  await page.goto("/");
+  await expect(title(page)).toHaveText("Od czego zaczniemy?");
+  await expect(page.locator(".examples button")).toHaveCount(6);
+  await expect(things(page)).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Ostatnio" })).toHaveCount(0);
+  await expect(page.getByText(/nie odpowiada/)).toHaveCount(0);
+  await example(page).click();
+  await expect(page.locator(".agent-pc-builder")).toBeVisible();
+  await page.context().close();
+});
+
+test("an order without a decision waits first, and its button leads to the card, where the decision takes it off the desk", async ({ page }) => {
+  await agentHas(page, { things: MANY });
+  await orderInChat(page);
+  await page.goto("/");
+  await expect(title(page)).toHaveText("Czeka na Ciebie 9 spraw");
+  await expect(things(page)).toHaveCount(6);
+  expect(await names(page)).toEqual(["Zamówienie do potwierdzenia", "Kwoty się nie zgadzają: Opakowania Szary Zając", "Duplikat: Chmurnik Software", "Niewysłana wiadomość", "Import czeka na wybór firmy", "Brak faktury: Telekom Świerszcz"]);
+  await expect(things(page).first()).toContainText("Testowa Papiernia");
+  await expect(things(page).first().getByRole("link", { name: /nić/i })).toHaveCount(0);
+  await page.getByRole("button", { name: "Pokaż wszystkie (9)" }).click();
+  await expect(things(page)).toHaveCount(9);
+  await expect(things(page).last()).toContainText("Faktury do sprawdzenia: 9");
+
+  await things(page).first().getByRole("link", { name: /^Zobacz i zdecyduj/ }).click();
+  await expect(page).toHaveURL(/\/\?c=/);
+  expect((await (await page.request.get(`${AGENTS}/stats`)).json()).orders).toBe(0);
+  await page.getByRole("button", { name: "Potwierdzam", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Pokaż nić" })).toBeVisible();
+  await page.goto("/");
+  await expect(title(page)).toHaveText("Czeka na Ciebie 8 spraw");
+});
+
+test("the field and the hub's own card do not wait for an agent, and a silent one is named without a full number", async ({ page }) => {
+  await orderInChat(page);
+  await agentHas(page, { silent: true, things: MANY });
+  await page.goto("/");
+  await expect(things(page)).toHaveCount(1, { timeout: 2000 });
+  await expect(field(page)).toBeEditable();
+  await expect(title(page)).toHaveText("Czeka na Ciebie");
+  await expect(page.getByText("Sprawdzam, co na Ciebie czeka…")).toBeVisible();
+  const silent = page.getByRole("status").filter({ hasText: "nie odpowiada" });
+  await expect(silent).toContainText("Agent „Faktury” nie odpowiada. Nie wiem, czy coś tam czeka.");
+  await expect(page.getByText("Sprawdzam, co na Ciebie czeka…")).toHaveCount(0);
+  await expect(title(page)).toHaveText("Czeka na Ciebie");
+
+  await agentHas(page, { silent: false });
+  await silent.getByRole("button", { name: "Spróbuj ponownie" }).click();
+  await expect(title(page)).toHaveText("Czeka na Ciebie 9 spraw");
+  await expect(silent).toHaveCount(0);
+
+  await agentHas(page, { silent: true });
+  await comeBack(page);
+  await expect(silent).toContainText("Widać stan sprzed chwili.");
+  await expect(things(page)).toHaveCount(6);
+  await expect(page.getByRole("button", { name: "Pokaż wszystkie", exact: true })).toBeVisible();
+});
+
+test("a silent agent does not let the desk say that nothing waits", async ({ page }) => {
+  await say(await (async () => { await page.goto("/"); return page; })(), "Witaj, jakie usługi oferujesz?");
+  await expect(page.getByRole("article", { name: "Hub" })).toBeVisible();
+  await agentHas(page, { silent: true });
+  await page.goto("/");
+  await expect(page.getByText(/Nie wiem, czy coś tam czeka/)).toBeVisible();
+  await expect(title(page)).toHaveText("Biurko");
+  await expect(example(page)).toBeVisible();
+});
+
+test("a thing opens its place in the window beside the desk, and leaves the list when it is done there", async ({ page }) => {
+  await agentHas(page, { things: MANY });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Pokaż wszystkie (8)" }).click();
+  const all = things(page).filter({ hasText: "Faktury do sprawdzenia: 200" });
+  await all.getByRole("button", { name: /^Przejrzyj po kolei/ }).click();
+  const screen = page.frameLocator("iframe");
+  await expect(screen.getByRole("heading")).toHaveText("2026-12 po kolei");
+  await expect(page.getByRole("dialog")).toContainText("Faktury do sprawdzenia: 200 · Northdesk");
+  await agentHas(page, { things: MANY.filter(({ id }) => id !== "all") });
+  await screen.getByRole("button", { name: "Załatwione" }).click();
+  await page.keyboard.press("Escape");
+  await expect(title(page)).toHaveText("Czeka na Ciebie 7 spraw");
+  await expect(all).toHaveCount(0);
+  for (const [name, shown] of [["Brak faktury", "2026-11 uwaga missing"], ["Import czeka", "wszystkie import file"], ["Duplikat", /2026-12 faktura 0a1b/]] as const) {
+    await things(page).filter({ hasText: name }).getByRole("button").click();
+    await expect(screen.getByRole("heading")).toHaveText(shown);
+    await page.goBack();
+  }
+  await expect(page).toHaveURL("/");
+});
+
+test("what was done in another tab leaves the desk when the person comes back, and then nothing waits", async ({ page, context }) => {
+  await orderInChat(page);
+  await page.goto("/");
+  await expect(title(page)).toHaveText("Czeka na Ciebie jedna sprawa");
+  const other = await context.newPage();
+  await other.goto("/");
+  await other.getByRole("link", { name: /^Zobacz i zdecyduj/ }).click();
+  await other.getByRole("button", { name: "Anuluj", exact: true }).click();
+  await expect(other.getByText("Dobrze, nic nie wysyłam.")).toBeVisible();
+  await comeBack(page);
+  await expect(title(page)).toHaveText("Nic na Ciebie nie czeka");
+  await expect(example(page)).toBeVisible();
+});
+
+test("a computer and a text are recent and do not wait", async ({ page }) => {
+  await page.goto("/");
+  await say(page, "Komputer do gier w 1440p do 9000 zł");
+  await expect(page.getByRole("link", { name: /^Komputer: / })).toBeVisible();
+  await page.goto("/");
+  await expect(title(page)).toHaveText("Nic na Ciebie nie czeka");
+  const recent = page.getByRole("region", { name: "Ostatnio" });
+  await expect(recent.getByRole("link")).toHaveCount(1);
+  await expect(recent).not.toContainText(/czeka/i);
+  await recent.getByRole("link").click();
+  await expect(page).toHaveURL(/\/artifacts\//);
+});
+
+test("a trail begins at a Finding with an Invoice, and not where there is none", async ({ page }) => {
+  await agentHas(page, { things: MANY });
+  await page.goto("/");
+  await expect(things(page).filter({ hasText: "Brak faktury" }).getByRole("link")).toHaveCount(0);
+  await expect(things(page).filter({ hasText: "Duplikat" }).getByRole("link", { name: "Pokaż nić" })).toHaveAttribute("href", `/trails/invoice/${waits().invoice}`);
+});
+
+test("on a phone the desk is one column that does not go sideways, and the keyboard reaches each thing", async ({ page }) => {
+  await agentHas(page, { things: MANY });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(things(page)).toHaveCount(6);
+  expect(await sideways(page)).toBeLessThanOrEqual(0);
+  const first = things(page).first().getByRole("button");
+  await first.focus();
+  await page.keyboard.press("Tab");
+  await expect(things(page).first().getByRole("link", { name: "Pokaż nić" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(things(page).nth(1).getByRole("button")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.frameLocator("iframe").getByRole("heading")).toBeVisible();
+  await page.goBack();
+  await expect(things(page).nth(1).getByRole("button")).toBeFocused();
+});
