@@ -70,6 +70,12 @@ export interface TextData {
   /** What the source has and the result lost. */
   warnings: string[];
 }
+/** The text on which the agent worked. The card does not have it, so the hub takes it from the conversation. */
+export interface TextBefore {
+  text: string;
+  /** False when it is the whole message, with the request in it. */
+  exact: boolean;
+}
 
 export interface ParcelData {
   parcelId: string;
@@ -165,7 +171,7 @@ export interface ArtifactCompared {
   same: boolean;
 }
 
-/** The cards whose data is a lasting result. The page of an Artifact draws them as the chat does, and builds as its window does. */
+/** The cards whose data is a lasting result. The page of an Artifact draws them as the chat does, and builds and texts as their window does. */
 export const ARTIFACT_KINDS = ["pcBuilds", "text", "parcel", "monthReport", "companyMessage"] as const satisfies (keyof HubData)[];
 export type ArtifactKind = (typeof ARTIFACT_KINDS)[number];
 export const kindNames = (say: Say): Record<ArtifactKind, string> => ({ pcBuilds: say("Zestawy", "Builds"), text: say("Tekst", "Text"), parcel: say("Projekt", "Project"), monthReport: say("Raport", "Report"), companyMessage: say("Wiadomość", "Message") });
@@ -210,6 +216,8 @@ export interface ArtifactVersion {
   version: number;
   createdAt: string;
   content: unknown;
+  /** Only for a text. Null when its conversation is gone. */
+  before?: TextBefore | null;
 }
 
 export type HubData = {

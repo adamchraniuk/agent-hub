@@ -88,6 +88,19 @@ test("a text is an artifact, and work on the previous result is its next version
   expect(await ola.artifacts()).toHaveLength(2);
 });
 
+test("a version of a text says what the text was before, until its conversation is deleted, and the saved content does not change", async () => {
+  const ola = somebody();
+  await ola.say("Popraw błędy: Wczoraj poszłem do sklepu po 2 chleby i masło");
+  await ola.say("A teraz przetłumacz to na angielski");
+  const [{ id }] = (await ola.artifacts()) as [ArtifactRow];
+  const [first, second] = [await ola.version(id, 1), await ola.version(id, 2)];
+  expect(first.before).toEqual({ text: "Wczoraj poszłem do sklepu po 2 chleby i masło", exact: true });
+  expect(second.before).toEqual({ text: "Wczoraj poszedłem do sklepu po 2 chleby i masło", exact: true });
+  const { conversation } = (await ola.artifact(id)).versions[0]!;
+  await store().deleteConversation((conversation as { id: string }).id);
+  expect(await ola.version(id, 1)).toEqual({ ...first, before: null });
+});
+
 test("a card that came before an error is saved, because the person sees it", async () => {
   const ola = somebody();
   const answer = await ola.say("Komputer do gier do 9000 zł, usterka na końcu");
