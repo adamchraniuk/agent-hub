@@ -78,7 +78,7 @@ export function Workspace({ host }: { host: string | null }) {
   const found = useAnswer<FindingList>(`findings?${scope}`, version);
   /** Of all Companies and months, because the person goes on elsewhere while a draft is written. */
   const messages = useAnswer<MessageList>("messages", version);
-  const refresh = () => setVersion((n) => n + 1);
+  const refresh = () => { setVersion((n) => n + 1); hub?.changed(); };
   const imports = useImports(refresh);
   const files = useSending(imports.again);
   const companies = office.body?.companies ?? [];

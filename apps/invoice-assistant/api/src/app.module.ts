@@ -8,6 +8,7 @@ import { MessagesModule } from "./messages/messages.module.ts";
 import { OfficeModule } from "./office/office.module.ts";
 import { ReportsModule } from "./reports/reports.module.ts";
 import { TrailsModule } from "./trails/trails.module.ts";
+import { WaitingModule } from "./waiting/waiting.module.ts";
 
-@Module({ imports: [AgentModule, CoreModule, FindingsModule, ImportsModule, InvoicesModule, MessagesModule, OfficeModule, ReportsModule, TrailsModule] })
+@Module({ imports: [AgentModule, CoreModule, FindingsModule, ImportsModule, InvoicesModule, MessagesModule, OfficeModule, ReportsModule, TrailsModule, WaitingModule] })
 export class AppModule {}
