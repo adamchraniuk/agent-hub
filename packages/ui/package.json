@@ -8,6 +8,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./browser": "./src/browser.ts",
+    "./icons": "./src/icons.ts",
     "./react": "./src/react.tsx",
     "./style.css": "./src/style.css",
     "./tokens.css": "./src/tokens.css"

@@ -13,6 +13,7 @@ The look of every app: colours for the light and the dark mode, type, spacing an
 | A menu that a click outside, Escape or a choice closes | `Menu` from `ui/react` |
 | Text that is not saved: the browser asks before the page closes | `useUnsaved(typed)` from `ui/react`, or `holdUnsaved()`, `isUnsaved()` and `watchUnsaved()` from `ui/browser` |
 | Icons | `Icon` from `ui/react`, drawn in the colour of the text |
+| The same in an app without React | `followMode()` for the buttons of the mode, `closeMenu()` for a menu, both from `ui/browser`, and the paths of the icons from `ui/icons`. Northdesk's panel has small Vue components on top of them |
 | Tabs, segments, menus, tags, notes | classes in `style.css`: `tabs`, `seg`, `menu`, `tag`, `issue` |
 | Two things side by side | a table with the class `compare` in a box with `compare-in`. In a narrow box the name of a row stands above its cells, so write out the roles of the table. The head stays in sight. In a scrolled box with a padding at the top, set `--stick` to minus that padding. `--columns` says how many are compared when it is not two |
 

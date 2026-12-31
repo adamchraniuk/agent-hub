@@ -4,7 +4,7 @@ A customer-facing sales assistant for product lookup, availability, pricing, and
 
 The data is synthetic: a fictional Polish office-supplies wholesaler, "Northdesk". Its catalogue, sample conversations and scenarios are in Polish, the language most of its customers speak; code and documentation are in English.
 
-The panel, the customer's cards, errors and refusals are in Polish or English. The PL/EN switch in the header sets the cookie `agent-hub.language`; without it the browser's `accept-language` decides, and a request with neither gets Polish. The assistant itself answers in the language of the customer's last message. Saved text (recorded chats, results of scenario runs, rules, titles) stays in the language it was written in, and scenario runs name products in Polish.
+The panel, the customer's cards, errors and refusals are in Polish or English. The PL/EN choice in the account menu sets the cookie `agent-hub.language`; without it the browser's `accept-language` decides, and a request with neither gets Polish. The assistant itself answers in the language of the customer's last message. Saved text (recorded chats, results of scenario runs, rules, titles) stays in the language it was written in, and scenario runs name products in Polish.
 
 ## Run
 
@@ -196,9 +196,9 @@ Every run is stored with the scenario (latest first, ten per mode), with the tra
 
 | Mode | What plays the assistant | Checks | Cost |
 |---|---|---|---|
-| `tools` ("Run tool checks") | nobody: each tool-level expectation calls its tool | tool level | none, instant |
-| `model` ("Run with model") | `CHAT_MODEL` through `runAgent`, the same loop as the chat, with the confirmation round trip | conversation level | calls the provider, uses quota |
-| `transcript` ("Import transcript") | a person role-playing, or another agent, outside this app | conversation level | none |
+| `tools` ("Check the tools") | nobody: each tool-level expectation calls its tool | tool level | none, instant |
+| `model` ("Check the conversation → Talk with the model") | `CHAT_MODEL` through `runAgent`, the same loop as the chat, with the confirmation round trip | conversation level | calls the provider, uses quota |
+| `transcript` ("Check the conversation → Import a talk") | a person role-playing, or another agent, outside this app | conversation level | none |
 
 A provider rate limit or outage during a model run is recorded as "not run", never as a failure. An imported transcript whose customer messages differ from the scenario's is still checked, with a note saying so.
 
@@ -206,7 +206,7 @@ A transcript to import is JSON: `{ "scenarioId": "SCN-009", "playedBy": "role-pl
 
 ### Adding a scenario
 
-In the app: **Scenarios → + Add scenario**. Write the title and category, type each customer message in its own box ("+ Add customer message"), then press **Suggest expectations**: every message goes through the product search and availability check (and the customer lookup when it holds a NIP or an e-mail), and what the tools find comes back as readable proposals such as `"30 × papieru A4" → out of stock: Papier ksero A4 80 g, biały (PAP-A4-080); 0 available now; 30 missing; order option from planned delivery`. Confirm the ones that are right, edit the others (product picker, status, quantities) or remove them; add checks by hand if needed. Conversation-level checks are optional: per tool "must call / must not call", phrases, order request, language. Saving runs the tool checks at once.
+In the app: **Scenarios → New**. Write the title and category, type each customer message in its own box ("Add a message"), then press **Suggest from the messages**: every message goes through the product search and availability check (and the customer lookup when it holds a NIP or an e-mail), and what the tools find comes back as readable proposals such as `"30 × papieru A4" → out of stock: Papier ksero A4 80 g, biały (PAP-A4-080); 0 available now; 30 missing; order option from planned delivery`. Confirm the ones that are right, edit the others (product picker, status, quantities) or remove them; add checks by hand if needed. Conversation-level checks are optional: per tool "must call / must not call", phrases, order request, language. Saving runs the tool checks at once.
 
 By JSON: add an entry to `data/agent-scenarios.json`, or put a file of scenarios in `data/scenarios/`. Scenarios added in the app live in the workspace database; `bun run scenarios:export` writes them to `data/scenarios/added.json` so they can be committed, after which they load as seed scenarios everywhere.
 
@@ -250,10 +250,10 @@ With 2 to 5 runs per scenario no confidence interval separates two pass rates, s
 A regression check, step by step:
 
 1. `bun run eval:agent --repeat 3`: a batch on the current prompt (it uses the provider's quota).
-2. `bun run eval:agent --set-baseline latest`, or "Set as baseline" in "Model runs".
+2. `bun run eval:agent --set-baseline latest`, or "Set as the baseline" in "Batches of talks with the model".
 3. Change the prompt, a tool or the model.
 4. `bun run eval:agent --repeat 3` again: the command compares automatically.
-5. Read `evals/agent-comparison.md` or "Model runs": "What changed" names the prompt change, the table the scenarios that broke and which checks; the exit code is 1 when anything regressed.
+5. Read `evals/agent-comparison.md` or "Batches of talks with the model": "The settings differ too" names the prompt change, the table the scenarios that broke and which checks; the exit code is 1 when anything regressed.
 
 CI (`.github/workflows/ci.yml`) runs only the deterministic part on every push and pull request: install, `bun run test`, typecheck, `bun run scenarios --no-save`, `bun run build-pl-samples -- --check` and the web build. Model runs are not in CI: they need provider keys and use paid quota. To add them, a separate job triggered by hand (`workflow_dispatch`) would take `CHAT_MODEL` and its key from repository secrets, run `bun run eval:agent --repeat 3`, and upload `evals/agent-results.md` as an artifact. Comparing there would also need the baseline batch, which lives in the local workspace database, so the job would have to restore that database (for example from a cached artifact) first. That job does not exist yet.
 
@@ -313,7 +313,7 @@ Jev is a decision model: it returns an option and its probability and cannot exp
 
 ### Evidence turns
 
-Pointing at a rule in the Quality view (or focusing it with the keyboard, or clicking it to keep it) highlights the turns its verdict rests on in the transcript and scrolls the first one into view; the rule shows "shows in turns 3, 5". Turns are numbered from 1, as the judge sees them. They are stored as `RuleVerdict.evidenceTurns`, only for verdicts that came out `kept` or `broken`, at most three, in turn order.
+Each verdict in the Quality view links to the turns it rests on ("turns 3, 5"): a click marks them in the conversation and scrolls the first one into view. Turns are numbered from 1, as the judge sees them. They are stored as `RuleVerdict.evidenceTurns`, only for verdicts that came out `kept` or `broken`, at most three, in turn order.
 
 - Generative judge: the turns it lists in `supporting_turns` while deciding. Numbers that are not whole, or not a turn of the conversation, are dropped.
 - Jev: after a `kept` or `broken` verdict it gets one more `choice` question, "which single turn is the strongest evidence for that verdict on this rule", with the conversation's turns as options (message and tool turns). Jev scores every option (`Judge.choiceDistribution`); the chosen turn is kept, plus every other turn with at least half the top probability. A conversation longer than `MAX_EVIDENCE_OPTIONS` (30) turns is offered without the customer's turns, and skipped when even those are more than 30, because a list missing the real evidence would point at the wrong turn with confidence. The cap is a guess, not measured on Jev yet.
@@ -384,7 +384,8 @@ data/      Northdesk products, stock, supply terms, customers and orders; agent 
 scripts/   data generator; `tool.ts`, which runs one chat tool from the command line
 shared/    types used by the API and the panel
 api/       NestJS server on Bun: sales agent and its back-office stores, scenarios, conversation quality and its judges, evaluations, the Flow graph
-web/       Vue 3 panel: sales chat, back office, Quality, Scenarios and Flow views
+web/       Vue 3 panel: sales chat, back office, Quality, Scenarios and Flow views; the look comes from packages/ui
+e2e/       browser tests of the panel
 evals/     generated results
 ```
 

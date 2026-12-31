@@ -1,7 +1,8 @@
-const PATHS = {
+export const ICONS = {
   account: "M12 4a4 4 0 100 8 4 4 0 000-8zM4 21c1-5 4-6 8-6s7 1 8 6",
   agents: "M6 8h12v11H6zM12 4v4M9.500 12v2M14.500 12v2",
   artifacts: "M6 3h9l4 4v14H6zM9 12h7M9 16h7",
+  back: "M19 12H5M11 6l-6 6 6 6",
   chair: "M6 3v18M6 12h12v9M6 16h12M6 7h3",
   chart: "M4 4v16h16M8 15l4-5 3 3 5-7",
   chat: "M4 5h16v11H10l-4 4v-4H4z",
@@ -26,6 +27,4 @@ const PATHS = {
   walk: "M3 20h18M6 20V9l6-5 6 5v11M10 20v-6h4v6",
 } as const;
 
-export type IconName = keyof typeof PATHS;
-
-export const Icon = ({ name }: { name: IconName }) => <svg className="ic" viewBox="0 0 24 24" aria-hidden="true"><path d={PATHS[name]} /></svg>;
+export type IconName = keyof typeof ICONS;

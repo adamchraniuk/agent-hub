@@ -1,6 +1,7 @@
 import "./language.ts";
 import { createApp } from "vue";
 import App from "./App.vue";
+import "ui/style.css";
 import "agent-graph/style.css";
 import "./style.css";
 

@@ -26,8 +26,10 @@ export const OUTCOME_LABELS: Record<RuleVerdict["outcome"], string> = {
   not_judged: say("nieocenione", "not judged"),
 };
 
+export const OUTCOME_TONES: Record<RuleVerdict["outcome"], string> = { kept: "ok", broken: "bad", not_applicable: "", uncertain: "warn", not_judged: "warn" };
+
 export function judgeName(judge: { provider: string; model: string }): string {
-  return `${judge.provider} · ${judge.model}`;
+  return `${judge.model} (${judge.provider})`;
 }
 
 export const quality = reactive({
