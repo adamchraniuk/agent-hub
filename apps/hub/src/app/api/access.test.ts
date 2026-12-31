@@ -39,6 +39,8 @@ const ROUTES: Record<string, "guest" | "user" | "admin" | "owner" | "owner or ad
   "POST runs/[id]/stop": "owner or admin",
   "GET trails/invoice/[id]": "owner",
   "GET trails/order/[id]": "owner",
+  "GET waiting": "guest",
+  "GET waiting/[agentId]": "guest",
   "GET skills": "user",
   "POST skills": "user",
   "GET skills/[id]": "user",

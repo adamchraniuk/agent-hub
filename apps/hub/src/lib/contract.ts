@@ -99,6 +99,34 @@ export interface InvoicesView {
   message?: string;
   /** An import that waits for a company, which the person picks in the window. */
   import?: string;
+  finding?: string;
+  tab?: "queue" | "add";
+}
+
+/** From the first on the desk to the last. */
+export const WAITING_KINDS = ["order", "blocking", "message", "import", "finding", "invoices"] as const;
+export type WaitingKind = (typeof WAITING_KINDS)[number];
+/** The agents that the desk asks what waits for the person. The hub knows its own cards itself. */
+export const WAITING_AGENTS = ["invoices"] as const satisfies AgentId[];
+export type WaitingAgent = (typeof WAITING_AGENTS)[number];
+/** Something that only the person can move on. The texts are ready. It says where the decision is made, and never makes one. */
+export interface WaitingThing {
+  id: string;
+  kind: WaitingKind;
+  title: string;
+  /** For whom it is, or empty when nobody knows yet. */
+  company: string;
+  detail: string;
+  amount: string;
+  /** What the button does. */
+  action: string;
+  /** How many matters stand in this one row. */
+  many: number;
+  /** From when it waits, or null when nobody knows. */
+  since: string | null;
+  /** The invoice whose trail begins here. */
+  invoice?: string;
+  opens: { conversation: string } | { agentId: "invoices"; view: InvoicesView };
 }
 
 export interface InvoicesData {
