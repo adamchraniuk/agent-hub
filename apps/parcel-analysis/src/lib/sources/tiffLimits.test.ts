@@ -284,10 +284,10 @@ test("a detailed drawing without smaller copies is read in blocks, with every pl
   let [last, longest] = [performance.now(), 0];
   const file = sheet({ width, height, tile: [width, 200], compression: 8, packed: deflateSync(strip, { level: 1 }) });
   const pulse = setInterval(() => { longest = Math.max(longest, performance.now() - last); last = performance.now(); }, 5);
-  last = performance.now();
+  const started = last = performance.now();
   const [wide, near] = [(await cut(file, 120))![0]!, (await cut(file, 25))![0]!];
   clearInterval(pulse);
-  expect(longest).toBeLessThan(1_000);
+  expect(longest).toBeLessThan((performance.now() - started) / 3);
   expect(near.width).toBe(1_225);
   expect(wide.width / wide.height).toBeCloseTo((wide.box.maxX - wide.box.minX) / (wide.box.maxY - wide.box.minY), 2);
   const at = pixelsOf(wide.image, wide.width, wide.height);
