@@ -188,6 +188,11 @@ export function chatTurn({ text: message, files, last, selected = 0, skills: fro
         read = found.onlyPlace ? ONLY_SHOW : null;
       }
 
+      if (site && !pressed) {
+        // Naming some plots of a site is no wish to take the others out.
+        const all = await Promise.all([...(last ? [last.parcelId] : []), ...site].map(async (p) => plotsOf(await loadProject(p))));
+        site = all.find((plots) => plots.length > site!.length && site!.every((p) => plots.includes(p))) ?? site;
+      }
       if (site) {
         const same = (a: string[]) => a.length === site!.length && a.every((p) => site!.includes(p));
         // The same plots may already be a project under another main plot.
@@ -214,20 +219,20 @@ export function chatTurn({ text: message, files, last, selected = 0, skills: fro
         writer.write({ type: "data-artifact", data: { kind: "parcel", key: plot, name: card.plots.length > 1 ? `${title()}, ${card.region}` : title() } });
       };
       /** Makes the plots one site, and says so. The answer is null when it was said why not, or when the person has to decide first. */
-      const joinPlots = async (plots: string[], wish: string): Promise<true | null> => {
+      const joinPlots = async (plots: string[], wish: string, worded: boolean): Promise<true | null> => {
         const now = plotsOf(project);
         if (now.length === plots.length && now.every((p) => plots.includes(p))) return true;
         status(say("Sprawdzam, czy działki się stykają.", "Checking that the plots touch."));
         const began = performance.now();
         try {
-          const sure = pressed?.sure || !project.variants.length;
+          const sure = pressed?.sure || (!project.variants.length && (worded || now.every((p) => plots.includes(p))));
           const changed = await changeSite(plot, plots, project.version ?? "", !sure);
           const numbers = plotNumbers(plots).join(", ");
           if (!sure) {
             show();
             const { outside, zone } = changed;
             choose([{ label: plots.length > 1 ? say("Zmień działki terenu", "Change the plots of the site") : say(`Zostaw tylko ${numbers}`, `Keep only ${numbers}`), send: inSpoken(siteWords(plots, true, wish)) }]);
-            reply(() => `${intro()}${say(`Ten projekt ma już ułożone warianty. Po zmianie obejmie działki: ${numbers}. Warianty zostaną, ale reguły policzę od nowa.`, `This project already has variants. After the change it will have the plots: ${numbers}. The variants stay, but the rules will be counted again.`)}${outside.length ? ` ${say(`Poza terenem znajdą się: ${outside.join(", ")}.`, `These will be outside the site: ${outside.join(", ")}.`)}` : ""}${zone ? ` ${say("Zmienią się też parametry planu do zatwierdzenia.", "The parameters of the plan will also have to be confirmed again.")}` : ""} ${say("Zmienić?", "Change it?")}`);
+            reply(() => `${intro()}${project.variants.length ? say(`Ten projekt ma już ułożone warianty. Po zmianie obejmie działki: ${numbers}. Warianty zostaną, ale reguły policzę od nowa.`, `This project already has variants. After the change it will have the plots: ${numbers}. The variants stay, but the rules will be counted again.`) : say(`Ten projekt ma teraz działki: ${plotNumbers(now).join(", ")}. Po zmianie obejmie: ${numbers}.`, `This project now has the plots: ${plotNumbers(now).join(", ")}. After the change it will have: ${numbers}.`)}${outside.length ? ` ${say(`Poza terenem znajdą się: ${outside.join(", ")}.`, `These will be outside the site: ${outside.join(", ")}.`)}` : ""}${zone ? ` ${say("Zmienią się też parametry planu do zatwierdzenia.", "The parameters of the plan will also have to be confirmed again.")}` : ""} ${say("Zmienić?", "Change it?")}`);
             return null;
           }
           card = changed.card;
@@ -241,12 +246,14 @@ export function chatTurn({ text: message, files, last, selected = 0, skills: fro
           if (!(error instanceof SiteRefused || error instanceof ParcelNotFound)) throw error;
           if (!named) show();
           const reason = error.message;
+          const { between } = error instanceof SiteRefused ? error : {};
+          if (between) choose([{ label: say(`Dodaj też ${plotNumbers([between])[0]}`, `Add ${plotNumbers([between])[0]} too`), send: inSpoken(siteWords([...plots, between], false, wish)) }]);
           if (named) choose(plots.map((p) => ({ label: say(`Działka ${plotNumbers([p])[0]}`, `Plot ${plotNumbers([p])[0]}`), send: wish ? `${p}: ${wish}` : inSpoken(showWords(p)) })));
           reply(() => `${intro()}${sameLanguage ? reason : say("Tych działek nie można połączyć w jeden teren.", "These plots cannot be one site.")}${named ? ` ${say("Którą otworzyć osobno?", "Which one shall I open alone?")}` : ""}`);
           return null;
         }
       };
-      if (site && !(await joinPlots(site, withoutParcels(text).replace(/^[\s,:.]+/, "").trim()))) return;
+      if (site && !(await joinPlots(site, withoutParcels(text).replace(/^[\s,:.]+/, "").trim(), !!pressed))) return;
       show();
 
       const carried = button ? buttonWish(text) : "";
@@ -267,7 +274,7 @@ export function chatTurn({ text: message, files, last, selected = 0, skills: fro
         if (wanted.length === now.length && wanted.every((p) => now.includes(p))) {
           return reply(() => intro() + (read!.add?.length || gone.length ? say("Teren ma już takie działki.", "The site already has these plots.") : say("Napisz numer działki, którą mam dodać albo odłączyć.", "Write the number of the plot to add or to take out.")) + ` ${title()}.`);
         }
-        if (!(await joinPlots(wanted, ""))) return;
+        if (!(await joinPlots(wanted, "", true))) return;
         show();
         await noteChange();
         read = ONLY_SHOW;
@@ -334,7 +341,7 @@ export function chatTurn({ text: message, files, last, selected = 0, skills: fro
         }
         let accepted = () => "";
         if (!garden && !project.zoning?.confirmed) {
-          const mine = !!project.zoning || await readPlan();
+          const mine = (!!project.zoning && !project.zoning.toRead) || await readPlan();
           const seen = project.zoning;
           project = await patchProject(plot, (now) => (!mine || !now.zoning || !isDeepStrictEqual(now.zoning, seen) ? {} : { zoning: { ...now.zoning, confirmed: true, acceptedBy: "agent", rateUse: now.brief.buildingType.trim() } }));
           if (!project.zoning?.confirmed) {

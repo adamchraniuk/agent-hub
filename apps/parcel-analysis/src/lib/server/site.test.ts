@@ -90,11 +90,21 @@ test("refusals: the main plot, the same plot twice, too many, plots apart, an ol
   expect(await change([DEMO_BESIDE, NARROW])).toMatchObject({ status: 409 });
   expect(await change([NARROW, NARROW])).toMatchObject({ status: 409 });
   expect(await change([NARROW, ...Array.from({ length: 6 }, (_, i) => `326201_1.4119.16/${i + 20}`)])).toMatchObject({ status: 409 });
-  expect((await change([NARROW, RECT])).error).toMatch(/400 m|wspólnej granicy/);
+  expect((await change([NARROW, RECT])).error).toContain("najwyżej 400 m");
   expect(await change([NARROW, "nonsense"])).toMatchObject({ status: 404 });
   await change(BOTH);
   expect(await change([NARROW], { version: "old" })).toMatchObject({ status: 412 });
   expect((await opened()).project.plots).toEqual(BOTH);
+});
+
+test("another plot of the site says that it is in it", async () => {
+  await change(BOTH);
+  const beside = (await (await get(parcel, DEMO_BESIDE)).json()) as { within: string[][] };
+  expect(beside.within).toEqual([BOTH]);
+  expect(((await (await get(parcel, NARROW)).json()) as { within: string[][] }).within).toEqual([]);
+  signedInAs({ ...OLA, id: "ewa" });
+  expect(((await (await get(parcel, DEMO_BESIDE)).json()) as { within: string[][] }).within).toEqual([]);
+  signedInAs(OLA);
 });
 
 test("the browser cannot write the plots by itself", async () => {
@@ -114,4 +124,7 @@ test("each zone of the site is read, and one confirmation covers them all", asyn
   await send(project, { id: NARROW, patch: { zoning: { ...read.zoning!, confirmed: true } } });
   const alone = await change([NARROW], { check: true });
   expect(alone.zone).toEqual({ before: "plan 0770, strefa 3MNW; plan 0770, strefa 5U", after: "plan 0770, strefa 3MNW" });
+  const { project: left } = await change([NARROW]);
+  expect(left.zoning).toMatchObject({ confirmed: false, values: { maxCoverage: 15 } });
+  expect((await change(BOTH)).project.zoning!.others![0]!.zoning.values).toEqual(read.zoning!.others![0]!.zoning.values);
 });

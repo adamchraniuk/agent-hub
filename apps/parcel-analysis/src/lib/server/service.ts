@@ -12,7 +12,7 @@ import { LayoutRefused, runLayout, suggestSkill } from "../agent/layout";
 import { DEFAULT_MODEL, type ModelCall, ModelUnavailable, type Purpose, resolveCall } from "../agent/model";
 import type { FilePlace } from "../agent/document";
 import { readPlace } from "../agent/place";
-import { extractZoning, gardenZoning, zoningFromGeneralPlan } from "../agent/zoning";
+import { extractZoning, gardenZoning, movedLimits, zoningFromGeneralPlan } from "../agent/zoning";
 import { mainPlan, withUser } from "../card";
 import { factsOf } from "../chat/facts";
 import { plantFacts } from "../chat/plantFacts";
@@ -113,7 +113,7 @@ async function loadPlots(ids: string[], refresh = false): Promise<Loaded[]> {
     try {
       plots.push(await loadPlot(id, refresh));
     } catch (error) {
-      const saved = error instanceof ParcelNotFound && ids.length > 1 && refresh ? await savedPlot(id) : null;
+      const saved = error instanceof ParcelNotFound && ids.length > 1 ? await savedPlot(id) : null;
       if (!saved) throw error;
       plots.push({ ...saved, stale: say(`Rejestr nie ma już działki ${id}. Zostaje jej zapisany obrys.`, `The register has plot ${id} no more. Its saved outline stays.`) });
     }
@@ -127,14 +127,20 @@ const plotCard = async (id: string): Promise<ParcelCard> => cardFrom(await loadP
 export async function loadCard(id: string, refresh = false): Promise<{ card: ParcelCard; stale: string | null }> {
   requireParcelId(id);
   const known = await loadProject(id);
-  const plots = await loadPlots(plotsOf(known), refresh);
+  const ids = plotsOf(known);
+  const alone = (error: Error) => say(`Terenu nie da się już złożyć, więc widać samą główną działkę. ${error.message}`, `The site cannot be put together any more, so only the main plot is shown. ${error.message}`);
+  const plots = await loadPlots(ids, refresh).catch(async (error: unknown) => {
+    if (!(error instanceof ParcelNotFound) || ids.length === 1) throw error;
+    const [main] = await loadPlots([id], refresh);
+    return [{ ...main!, stale: alone(error) }];
+  });
   const stale = [...new Set(plots.flatMap((p) => p.stale ?? []))].join(" ") || null;
   try {
     return { card: withUser(cardFrom(...plots), known), stale };
   } catch (error) {
     // The register can change under a saved site, and then its project must still open.
     if (!(error instanceof SiteRefused)) throw error;
-    return { card: withUser(cardFrom(plots[0]!), known), stale: say(`Terenu nie da się już złożyć, więc widać samą główną działkę. ${error.message}`, `The site cannot be put together any more, so only the main plot is shown. ${error.message}`) };
+    return { card: withUser(cardFrom(plots[0]!), known), stale: alone(error) };
   }
 }
 
@@ -234,6 +240,9 @@ const fresh = (id: string) => emptyProject(id, DEMO_PARCELS.find((p) => p.id ===
 
 export const loadProject = async (id: string): Promise<Project> => (await store().get(owner(), id)) ?? fresh(id);
 
+/** Other sites of this person that have the plot. */
+export const sitesWith = (id: string): Promise<string[][]> => store().sitesWith(owner(), id);
+
 export class ProjectChanged extends Error {}
 
 /** `seen` is the version that the person changed. Without the check an old window would write over what the agent or another window saved. */
@@ -264,6 +273,8 @@ export interface SiteChange {
   outside: string[];
   /** Set when other rules of the plan apply to most of the site, so the parameters have to be confirmed again. */
   zone: { before: string; after: string } | null;
+  /** Plots that leave the site. */
+  gone: string[];
 }
 
 const outsideOf = (card: ParcelCard, element: LayoutElement) => areaOf(subtract([[shapeOf(element)]], [card.polygon])) > 0.1;
@@ -278,23 +289,19 @@ export async function changeSite(id: string, wanted: string[], seen: string | un
   if (wanted.length > MAX_PLOTS) throw new SiteRefused(say(`Teren może mieć najwyżej ${MAX_PLOTS} działek.`, `A site can have at most ${MAX_PLOTS} plots.`));
   const project = await loadProject(id);
   const { card: before } = await loadCard(id);
-  const plain = cardFrom(...(await loadPlots(wanted)));
-  const samePlan = plain.localPlan?.plan === before.localPlan?.plan;
-  // A symbol that somebody typed is of the plan that applied then.
-  const typed = samePlan ? project : { ...project, zoneSymbol: undefined };
-  const card = withUser(plain, typed);
+  const card = withUser(cardFrom(...(await loadPlots(wanted))), project);
   const [was, is] = [zonesOf(before), zonesOf(card)];
   const change: SiteChange = {
     outside: [...new Set(project.variants.flatMap((v) => v.layout.elements).filter((e) => !e.existing && outsideOf(card, e) && !outsideOf(before, e)).map((e) => e.label))],
     zone: project.zoning && was !== is ? { before: was, after: is } : null,
+    gone: plotsOf(project).filter((p) => !wanted.includes(p)),
   };
   if (check) return { ...change, card, project };
   const saved = await patchProject(id, (now) => {
     requireSeen(now, seen);
     return {
       plots: wanted.length > 1 ? wanted : undefined,
-      ...(!samePlan && now.zoneSymbol && { zoneSymbol: "" }),
-      ...(change.zone && now.zoning && { zoning: { ...now.zoning, confirmed: false, acceptedBy: undefined } }),
+      ...(change.zone && now.zoning && { zoning: movedLimits(now.zoning, planAreas(before), planAreas(card)) }),
     };
   });
   return { ...change, card, project: saved };
@@ -415,7 +422,7 @@ export async function readZoning(id: string, signal?: AbortSignal, live?: Note, 
   /** A failed reading must not replace limits that somebody typed or confirmed. */
   const kept = async (problem: string) => { done([]); return { ...(await loadProject(id)), notice: problem }; };
   if (!card.localPlan?.zone || !card.localPlan.documentUrl) {
-    if (unread && project.zoning) return kept(unread);
+    if (unread && project.zoning && !project.zoning.toRead) return kept(unread);
     const saved = await save({ ...zoningFromGeneralPlan(card.generalPlan), ...(unread && { unread }) });
     done([]);
     return saved;
@@ -429,7 +436,7 @@ export async function readZoning(id: string, signal?: AbortSignal, live?: Note, 
   } catch (error) {
     if (inBialystok(id)) throw error;
     const problem = say(`Nie udało się odczytać uchwały: ${error instanceof Error ? error.message : String(error)}`, `The resolution could not be read: ${error instanceof Error ? error.message : String(error)}`).slice(0, 300);
-    if (project.zoning) return kept([unread, problem].filter(Boolean).join(" "));
+    if (project.zoning && !project.zoning.toRead) return kept([unread, problem].filter(Boolean).join(" "));
     const saved = await save({ ...zoningFromGeneralPlan(card.generalPlan), unread: problem });
     done(["plan", "extractZoning"]);
     return saved;
@@ -478,6 +485,7 @@ const SAVED = ["runLayout", "store", "runLayout", "chat", "hub"];
 async function layoutInput(id: string, withPhoto = true) {
   const { card } = await loadCard(id);
   const project = await loadProject(id);
+  if (withPhoto && card.plots.length < plotsOf(project).length) throw new LayoutRefused(say("Terenu nie da się już złożyć z zapisanych działek, więc agent nie ułoży na nim wariantu. Zmień działki terenu.", "The site cannot be put together from its saved plots any more, so the agent cannot lay out on it. Change the plots of the site."));
   const skill = (await loadSkills()).find((s) => s.id === project.skillId);
   if (!skill) throw new LayoutRefused(say("Najpierw wybierz skill.", "First choose a skill."));
   const garden = skill.rules.use === "garden";
@@ -548,7 +556,7 @@ export async function locateFiles(files: { id: string }[], { signal, live }: { s
   const read = await Promise.all(files.map(({ id }) => placeOfFile(id, drawingModel("file"), signal)));
   const all = await Promise.all(read.map(findFromFile));
   const places = all.flatMap((one) => one.places);
-  const found = { places: places.filter(({ id }, at) => places.findIndex((other) => other.id === id) === at), area: all.find(({ area }) => area)?.area ?? null, problem: all.find(({ problem }) => problem.pl)?.problem ?? { pl: "", en: "" }, together: places.length > 1 && all.every((one) => one.places.length === 1 || one.together) };
+  const found = { places: places.filter(({ id }, at) => places.findIndex((other) => other.id === id) === at), area: all.find(({ area }) => area)?.area ?? null, problem: all.find(({ problem }) => problem.pl)?.problem ?? { pl: "", en: "" }, together: new Set(places.map((p) => p.id)).size > 1 && all.every((one) => one.places.length === 1 || one.together) };
   live?.({ title: say("Szukanie działki z pliku", "Finding the plot from a file"), detail: found.places.map(({ id }) => id).join(", ") || inSpoken(found.problem) || say("Plik nie podaje działki.", "The file names no plot."), path: ["chat", "readFile", "model", "readFile", "chat", "locate", "sources", "locate", "chat"], ms: Math.round(performance.now() - started) });
   return { read, found, missing: all.flatMap((one) => one.missing) };
 }

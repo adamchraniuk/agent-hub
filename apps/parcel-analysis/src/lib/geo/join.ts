@@ -70,7 +70,7 @@ export function join(plots: Part[]): Joined | NotJoined {
     joined.push(...left.splice(next, 1));
   }
   const pieces = union(parts.map((p) => p.polygon));
-  if (pieces.length !== 1) throw new Error("the plots did not join into one outline");
+  if (pieces.length !== 1) return { apart: parts.at(-1)!.id, rest: parts.slice(0, -1).map((p) => p.id), distance: 0 };
   const [outer, ...holes] = pieces[0]!;
   const slivers = holes.filter((h) => area([h]) < SLIVER);
   const corners = parts.flatMap((p) => p.polygon.flat());

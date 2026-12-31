@@ -1,7 +1,7 @@
 import { say } from "language";
-import { buildCard, mainPlan, originOf, readingFor, sitePlot } from "./card";
+import { buildCard, mainPlan, originOf, readingFor, ROAD_USE, sitePlot } from "./card";
 import { join, type Joined, LEAST_SHARED, sharedLength } from "./geo/join";
-import { area, bounds, type Point, type Polygon } from "./geo/polygon";
+import { area, bounds, overlapArea, type Point, type Polygon } from "./geo/polygon";
 import { largestRectangle } from "./geo/measure";
 import { translate } from "./geo/projection";
 import { named } from "./names";
@@ -15,7 +15,10 @@ export const MAX_PLOTS = 6;
 const LONGEST_SITE = 400;
 
 /** The plots do not make one site. The message says why. */
-export class SiteRefused extends Error {}
+export class SiteRefused extends Error {
+  /** `between`: the plot that has to join too before these can. */
+  constructor(message: string, readonly between?: string) { super(message); }
+}
 
 export interface SitePart {
   sources: ParcelSources;
@@ -69,9 +72,10 @@ function refusal(parts: SitePart[], apart: string, rest: string[], distance: num
     .find((n) => !members.has(n.id) && sharedLength(outline(apart), n.polygon) >= LEAST_SHARED && rest.some((id) => sharedLength(outline(id), n.polygon) >= LEAST_SHARED));
   const pair = say(`Działki ${number} nie da się połączyć z ${others.join(", ")}: `, `Plot ${number} cannot be joined with ${others.join(", ")}: `);
   if (distance <= 0.05) return new SiteRefused(pair + say("stykają się tylko narożnikiem.", "they touch only at a corner."));
+  const road = between && overlapArea(parts.flatMap((p) => p.sources.landUse).filter((u) => ROAD_USE.test(u.code)).map((u) => u.polygon), [between.polygon]) > area(between.polygon) / 2;
   const [name] = between ? plotNumbers([between.id, ...members]) : [];
-  return new SiteRefused(pair + (name ? say(`leży między nimi działka ${name}. Jeśli też należy do terenu, dodaj ją najpierw.`, `plot ${name} lies between them. If it belongs to the site too, add it first.`)
-    : say("nie mają wspólnej granicy.", "they share no boundary.")));
+  return new SiteRefused(pair + (road ? say(`rozdziela je droga, działka ${name}.`, `a road separates them, plot ${name}.`) : name ? say(`leży między nimi działka ${name}. Jeśli też należy do terenu, dodaj ją najpierw.`, `plot ${name} lies between them. If it belongs to the site too, add it first.`)
+    : say("nie mają wspólnej granicy.", "they share no boundary.")), road ? undefined : between?.id);
 }
 
 export interface SiteSources {
@@ -143,7 +147,7 @@ export function buildSiteCard(parts: SitePart[]): ParcelCard {
   const { localPlan } = card;
   const split = plots.some((p) => p.plan === localPlan?.plan && p.zoneShare !== undefined);
   const site: ParcelCard = {
-    ...card, ...(localPlan?.zoneByUser && { localPlan: { ...localPlan, zone: largestZone(plots, localPlan.plan) || localPlan.zone, ...(!split && { zoneShare: undefined }) } }), polygon: joined.polygon, plots, joins: joined.lines,
+    ...card, ...(localPlan && { localPlan: { ...localPlan, zone: largestZone(plots, localPlan.plan) || localPlan.zone, ...(!split && { zoneShare: undefined }) } }), polygon: joined.polygon, plots, joins: joined.lines,
   };
   const n = (v: number) => v.toFixed(1);
   const gaps: Note[] = [{ id: "one-site", title: "Kilka działek jako jeden teren", detail: say(`Liczę działki ${numbers.join(", ")} jako jeden teren inwestycji. Nie sprawdzam, czyje są. Potrzebne jest prawo do wszystkich i jedno pozwolenie.`, `Plots ${numbers.join(", ")} count as one building site. Who owns them is not checked. You need the right to all of them and one permit.`) }];
@@ -160,6 +164,6 @@ export function buildSiteCard(parts: SitePart[]): ParcelCard {
   const unknownArea = plots.flatMap((p, i) => (p.registeredArea ? [] : [numbers[i]!]));
   return {
     ...site,
-    gaps: [...gaps, ...card.gaps.map((g) => (g.id === "registered-area" ? { ...g, detail: `${g.detail} (${unknownArea.join(", ")})` } : g))],
+    gaps: [...gaps, ...card.gaps.filter((g) => split || g.id !== "mixed-zones").map((g) => (g.id === "registered-area" ? { ...g, detail: `${g.detail} (${unknownArea.join(", ")})` } : g))],
   };
 }

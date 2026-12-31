@@ -156,7 +156,7 @@ export async function findFromFile(place: FilePlace): Promise<Located<Both> & { 
   if (!place.plots.length) return { ...(place.street || place.building ? await findQuery({ city: place.town ?? place.municipality, street: place.street, number: place.building, precinct: null, plot: null, onlyPlace: true }) : nothing(NONE)), missing: [] };
   const found = await Promise.all(place.plots.map((plot) => findFilePlot(plot, place)));
   const places = found.flatMap((one) => one.places);
-  return { places: places.filter(({ id }, at) => places.findIndex((other) => other.id === id) === at), area: found.find(({ area }) => area)?.area ?? null, problem: found.find((one) => !one.places.length)?.problem ?? NONE, together: found.length > 1 && found.every((one) => one.places.length === 1), missing: place.plots.filter((_, at) => !found[at]!.places.length).map(({ number }) => number) };
+  return { places: places.filter(({ id }, at) => places.findIndex((other) => other.id === id) === at), area: found.find(({ area }) => area)?.area ?? null, problem: found.find((one) => !one.places.length)?.problem ?? NONE, together: new Set(places.map((p) => p.id)).size > 1 && found.every((one) => one.places.length === 1), missing: place.plots.filter((_, at) => !found[at]!.places.length).map(({ number }) => number) };
 }
 
 /** People write the street first, and the register wants the town first. */

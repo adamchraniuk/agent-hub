@@ -83,6 +83,32 @@ test.describe(() => {
     await expect(page.getByTestId("area")).toHaveText("1039,0 m²");
     await expect(dialog).toHaveCount(0);
   });
+
+  test("the plot between two is offered, and a plot tells of the site that has it", async ({ page }) => {
+    await page.goto(`/?parcel=${encodeURIComponent(NARROW)}`);
+    let asked: string[] = [];
+    await page.route("**/api/site", async (route) => {
+      asked = route.request().postDataJSON().plots;
+      if (asked.at(-1)!.endsWith("16/7")) return route.fulfill({ status: 409, json: { error: "Leży między nimi działka 16/10.", between: BESIDE.id } });
+      return asked.length > 2 ? route.fulfill({ status: 409, json: { error: "Dość." } }) : route.continue();
+    });
+    await page.getByText("Dodaj sąsiednią działkę").click();
+    await page.getByRole("button", { name: "Dodaj 16/7" }).click();
+    const offer = page.getByRole("dialog", { name: "Dodać też działkę 16/10?" });
+    await offer.getByRole("button", { name: "Dodaj" }).click();
+    await expect.poll(() => asked.map((id) => id.split(".").at(-1))).toEqual(["16/9", "16/7", "16/10"]);
+    await expect(page.getByText("Dość.")).toBeVisible();
+
+    await page.getByRole("button", { name: "Dodaj 16/10" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Połącz" }).click();
+    await expect(page.getByTestId("area")).toHaveText("2077,0 m²");
+    await page.goto(`/?parcel=${encodeURIComponent(BESIDE.id)}`);
+    await expect(page.getByTestId("area")).toHaveText("1038,0 m²");
+    await expect(page.getByTestId("site-plots")).toContainText("Ta działka jest też w Twoim terenie: 16/9, 16/10.");
+    await page.screenshot({ path: "test-results/25-within.png" });
+    await page.getByRole("button", { name: "Otwórz teren" }).click();
+    await expect(page.getByTestId("area")).toHaveText("2077,0 m²");
+  });
 });
 
 test.describe(() => {

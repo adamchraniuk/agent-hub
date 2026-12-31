@@ -1,6 +1,6 @@
 import { type Both, sayIn } from "language";
 import { z } from "zod";
-import { PARCEL_ID } from "../parcelId";
+import { PARCEL_ID, PARCEL_IN_TEXT } from "../parcelId";
 import { replyLanguage } from "../textLanguage";
 import type { ModelCall } from "./model";
 
@@ -51,7 +51,8 @@ export function fromSiteButton(text: string): { ids: string[]; sure: boolean; wi
   return ids.length && ids.every((id) => PARCEL_ID.test(id)) ? { ids, sure: !!sure, wish: wish ?? "" } : null;
 }
 /** "Dodaj działkę 326201_1.4119.16/10" names a plot, but speaks about the open site. */
-export const changesSite = (text: string) => /(?<!\p{L})(?:dodaj|dołącz|dolacz|przyłącz|połącz|polacz|odłącz|odlacz|usuń|usun|add|join|merge|detach|remove|take\s+out)(?!\p{L})/iu.test(text);
+const CHANGES_SITE = new RegExp(String.raw`(?<!\p{L})(?:dodaj|dołącz|dolacz|przyłącz|połącz|polacz|odłącz|odlacz|usuń|usun|add|join|merge|detach|remove|take\s+out)\s+(?:(?:też|także|jeszcze|z|do|od|terenu|also|too|the|with|to|from|site|działk\p{L}*|dzialk\p{L}*|plots?)\s+)*${PARCEL_IN_TEXT.source}`, "iu");
+export const changesSite = (text: string) => CHANGES_SITE.test(text);
 /** The button that lays out again, alone or with the wish after a colon. */
 const AGAIN = new RegExp(`^(?:${BUTTONS.again.pl}|${BUTTONS.again.en})(?:[.!]*$|:)`, "iu");
 export const withoutAgain = (text: string) => text.replace(new RegExp(`^(?:${BUTTONS.again.pl}|${BUTTONS.again.en}):?`, "iu"), "").trim();

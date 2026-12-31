@@ -10,7 +10,7 @@ import type { Project } from "./project";
 import { largestZone } from "./zoneAreas";
 import type { Edge, Note, ParcelCard, ParcelSources, PlanReading, PlotBeside, SitePlot, SourceName } from "./types";
 
-const ROAD_USE = /^(dr|Tp)$/;
+export const ROAD_USE = /^(dr|Tp)$/;
 const ROAD_ZONE = /KD|KR|KX|KPR/;
 const EDGE_STEP = 0.5;
 const SAMPLE = 0.1;
@@ -244,8 +244,8 @@ export function withUser(card: ParcelCard, { zoneSymbol, zoneSymbols, assumption
   const typed = localPlan?.zoneByUser || !localPlan?.zone ? zoneSymbol?.trim() : undefined;
   const plots = card.plots.map((p) => {
     if (!p.plan || !p.zoneByUser) return p;
-    const zone = zoneSymbols?.[p.id]?.trim() || (p.plan === localPlan?.plan && (p.id === card.id || !p.zone) && typed) || p.zone;
-    return { ...p, zone };
+    const symbol = p.id === card.id ? zoneSymbol : zoneSymbols?.[p.id];
+    return { ...p, zone: symbol?.trim() || p.zone };
   });
   return {
     ...card, plots,

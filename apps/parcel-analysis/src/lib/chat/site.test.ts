@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, beforeEach, expect, spyOn, test } from "bun:test";
 import { POST } from "@/app/api/agent/chat/route";
 import { asOla, OLA, signedInAs, signedOut } from "@/testing/people";
 import { emptyStore } from "@/testing/store";
@@ -6,7 +6,7 @@ import { changesSite, fromSiteButton, siteWords } from "../agent/command";
 import { findQuery } from "../locate";
 import * as service from "../server/service";
 
-const { loadProject } = asOla(service);
+const { loadProject, patchProject } = asOla(service);
 const holder = globalThis as { parcelStore?: unknown };
 const real = globalThis.fetch;
 const before = process.env.MODEL;
@@ -112,5 +112,23 @@ test("the words of the buttons are read back, and other words are not taken for 
     expect(fromSiteButton(words)).toEqual({ ids: [MAIN, BESIDE], sure, wish: "Dom: parterowy" });
   expect(fromSiteButton(siteWords([MAIN], false).pl)).toEqual({ ids: [MAIN], sure: false, wish: "" });
   for (const text of ["Pokaż teren", "Pokaż teren zielony", `Pokaż działkę ${MAIN}`]) expect(fromSiteButton(text)).toBeNull();
-  expect([changesSite("Dodaj działkę"), changesSite("odłącz 16/10"), changesSite("Pokaż działkę"), changesSite("Address")]).toEqual([true, true, false, false]);
+  expect([changesSite(`Dodaj działkę ${BESIDE}`), changesSite(`połącz z ${BESIDE}`), changesSite(`Remove plot ${BESIDE}`)]).toEqual([true, true, true]);
+  for (const text of [`${BESIDE}: dodaj garaż`, `Add a garage on ${BESIDE}`, `Pokaż ${BESIDE} i usuń stamtąd szopę`]) expect(changesSite(text)).toBe(false);
+});
+
+test("naming some plots of a site keeps the others, and other plots replace them only after a question", async () => {
+  await say(`${MAIN} i ${BESIDE}`);
+  expect((await say(`Pokaż ${MAIN}`, MAIN)).card.plots).toEqual([MAIN, BESIDE]);
+  const site = spyOn(service, "changeSite");
+  try {
+    await patchProject(MAIN, { plots: [MAIN, BESIDE, FAR] });
+    await say(`Czy na ${BESIDE} i ${MAIN} zmieści się dom?`, MAIN);
+    expect(site).not.toHaveBeenCalled();
+    expect((await loadProject(MAIN)).plots).toEqual([MAIN, BESIDE, FAR]);
+    await patchProject(MAIN, { plots: [MAIN, FAR], variants: [] });
+    const asked = await say(`Pokaż ${MAIN} i ${BESIDE}`, MAIN);
+    expect(asked.text).toContain("Po zmianie obejmie: 16/9, 16/10. Zmienić?");
+    expect((await loadProject(MAIN)).plots).toEqual([MAIN, FAR]);
+    expect((await say(asked.choices[0]!.send, MAIN)).card.plots).toEqual([MAIN, BESIDE]);
+  } finally { site.mockRestore(); }
 });

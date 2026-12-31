@@ -114,7 +114,7 @@ const zoning = z.object({
 export const projectPatch = z.object({
   brief: z.object({ buildingType: text(200), minArea: z.number().positive().max(100_000).nullable(), wishes: text(1500) }),
   assumptions: z.object({ access: z.tuple([place, place]).nullable() }),
-  zoning: zoning.extend({ others: z.array(z.object({ area: text(200), zoning })).max(5).optional() }).nullable(),
+  zoning: zoning.extend({ others: z.array(z.object({ area: text(200), zoning })).max(5).optional(), toRead: z.literal(true).optional() }).nullable(),
   zoneSymbol: text(40), zoneSymbols: z.record(text(60), text(40)).refine((all) => Object.keys(all).length <= 6), withoutReadLines: z.boolean(),
   skillId: text(80).nullable(), skillReason: text(500),
   variants: z.array(z.object({ layout: layoutSchema, corrections: z.number().int().min(0), edited: z.boolean(), base: elementsSchema.optional() })).max(4),

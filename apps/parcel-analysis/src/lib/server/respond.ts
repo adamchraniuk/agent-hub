@@ -67,7 +67,7 @@ async function answer(request: Pick<Request, "headers">, needed: Needed, work: W
     if (error instanceof AccessRefused) return Response.json({ error: error.message }, { status: error.status });
     if (error instanceof SpeciesRefused) return Response.json({ error: error.message, fields: error.fields }, { status: error.status });
     const { status, shown } = explain(error);
-    return Response.json({ error: shown }, { status });
+    return Response.json({ error: shown, ...(error instanceof SiteRefused && error.between && { between: error.between }) }, { status });
   }
 }
 
