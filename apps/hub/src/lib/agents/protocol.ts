@@ -28,7 +28,7 @@ const CARDS = {
     summary: text,
     cards: z.array(z.object({ name: text, total: text, budget: text, lines: z.array(z.object({ kind: text, name: text, reason: text, price: text })), ok: z.boolean(), verdict: text, checks: z.array(z.object({ title: text, detail: text })) })),
   }),
-  parcel: z.looseObject({ parcelId: text, area: z.number(), zone: text.nullable(), variants: z.number(), zoningRead: z.boolean(), zoningConfirmed: z.boolean() }),
+  parcel: z.looseObject({ parcelId: text, plots: z.array(text).optional(), area: z.number(), zone: text.nullable(), variants: z.number(), zoningRead: z.boolean(), zoningConfirmed: z.boolean() }),
   map: z.object({ label: text, at: z.tuple([z.number(), z.number()]).nullable(), zoom: z.number() }),
   text: z.looseObject({ title: text, result: text, changes: z.array(z.object({ before: text, after: text, reason: text, blocked: text })), notes: text, warnings: z.array(text) }),
   invoices: z.looseObject({

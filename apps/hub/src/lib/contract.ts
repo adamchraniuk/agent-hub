@@ -78,7 +78,10 @@ export interface TextBefore {
 }
 
 export interface ParcelData {
+  /** The main plot, when several make one site. */
   parcelId: string;
+  /** All plots of a site of several, the main one first. */
+  plots?: string[];
   area: number;
   zone: string | null;
   variants: number;

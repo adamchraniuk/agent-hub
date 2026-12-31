@@ -27,7 +27,7 @@ import { emptyProject, type Project, type ProjectPatch, savable } from "../proje
 import { shapeOf } from "../rules/check";
 import { joinSources, MAX_PLOTS, plotsOf, SiteRefused } from "../site";
 import { loadSkills } from "../skills";
-import { inBialystok, PARCEL_ID } from "../parcelId";
+import { inBialystok, PARCEL_ID, withoutParcels } from "../parcelId";
 import { fetchParcel } from "../sources/fetchParcel";
 import { fetchOrthophoto, isBlank, isJpeg } from "../sources/orthophoto";
 import { cutDrawing, type DrawingCut, VIEWS } from "../sources/planDrawing";
@@ -340,16 +340,16 @@ export const commandModel = (purpose: Purpose): ModelCall => {
 };
 
 /** Finds the plot that a message is about. `onlyPlace` is true when it asks for nothing more. */
-export async function locate(text: string, { signal, live }: { signal?: AbortSignal; live?: Note } = {}): Promise<Located<Both> & { onlyPlace: boolean }> {
+export async function locate(text: string, { near, signal, live }: { near?: string; signal?: AbortSignal; live?: Note } = {}): Promise<Located<Both> & { onlyPlace: boolean }> {
   const started = performance.now();
   const noted = (found: Located<Both>, path: string[]) => live?.({ title: say("Szukanie działki", "Finding the plot"), detail: found.places.map((p) => p.id).join(", ") || inSpoken(found.problem) || say("Wiadomość nie podaje miejsca.", "The message names no place."), path: ["chat", "locate", ...path, "sources", "locate", "chat"], ms: Math.round(performance.now() - started) });
   const exact = await findExact(text);
   if (exact) {
     noted(exact, []);
-    return { ...exact, onlyPlace: text.trim().split(/\s+/).length <= 6 };
+    return { ...exact, onlyPlace: withoutParcels(text).trim().split(/\s+/).length <= 5 };
   }
   const query = await readPlace(commandModel("place"), text, signal);
-  const found = await findQuery(query);
+  const found = await findQuery(query, near);
   noted(found, ["model", "locate"]);
   return { ...found, onlyPlace: query.onlyPlace };
 }
@@ -523,7 +523,7 @@ export async function locateFiles(files: { id: string }[], { signal, live }: { s
   const read = await Promise.all(files.map(({ id }) => placeOfFile(id, drawingModel("file"), signal)));
   const all = await Promise.all(read.map(findFromFile));
   const places = all.flatMap((one) => one.places);
-  const found = { places: places.filter(({ id }, at) => places.findIndex((other) => other.id === id) === at), area: all.find(({ area }) => area)?.area ?? null, problem: all.find(({ problem }) => problem.pl)?.problem ?? { pl: "", en: "" } };
+  const found = { places: places.filter(({ id }, at) => places.findIndex((other) => other.id === id) === at), area: all.find(({ area }) => area)?.area ?? null, problem: all.find(({ problem }) => problem.pl)?.problem ?? { pl: "", en: "" }, together: places.length > 1 && all.every((one) => one.places.length === 1 || one.together) };
   live?.({ title: say("Szukanie działki z pliku", "Finding the plot from a file"), detail: found.places.map(({ id }) => id).join(", ") || inSpoken(found.problem) || say("Plik nie podaje działki.", "The file names no plot."), path: ["chat", "readFile", "model", "readFile", "chat", "locate", "sources", "locate", "chat"], ms: Math.round(performance.now() - started) });
   return { read, found, missing: all.flatMap((one) => one.missing) };
 }

@@ -146,6 +146,11 @@ export function MapPicker({ start, card, site = false, busy, parcels, onPick }: 
     void ask(async () => {
       const found = await api.find(text.trim());
       return () => {
+        if (found.together) {
+          setSeveral(true);
+          setMessage("");
+          return setMarked((now) => [...now, ...found.places.filter((p) => !now.some(({ id }) => id === p.id))].slice(0, MAX_PLOTS));
+        }
         if (found.places.length === 1) return shown.current(found.places[0]!);
         setPlaces(found.places);
         setArea(found.area);

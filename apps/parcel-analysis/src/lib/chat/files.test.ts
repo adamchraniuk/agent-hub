@@ -218,3 +218,13 @@ test("files of a few people do not close the way for the others", async () => {
   expect((await send("%PDF-1.7")).status).toBe(201);
   expect(holder.parcelFiles!.size).toBe(24);
 });
+
+test("a document of several plots that touch opens them as one site", async () => {
+  const [main, beside] = [ID, "326201_1.4119.16/10"];
+  register(main, beside);
+  const { id } = await send(await pdf("Wypis z rejestru gruntów. Jednostka ewidencyjna 326201_1, obręb 4119 Dąbie, działka nr 16/9, działka nr 16/10."));
+  const shown = await say("", [id]);
+  expect(shown.errors).toEqual([]);
+  expect(shown.card).toMatchObject({ parcelId: main, plots: [main, beside], area: expect.closeTo(2077, 0) });
+  expect(shown.text).toContain("Połączyłem w jeden teren działki 16/9, 16/10.");
+});
