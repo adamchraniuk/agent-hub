@@ -3,6 +3,7 @@
 import { useSay } from "language/react";
 import { type FormEvent, useState } from "react";
 import { api, messageOf } from "./api";
+import { useUnsaved } from "ui/react";
 import { AGENT_IDS, agentNames, type AgentId, type RunRecord } from "@/lib/contract";
 
 export const MAX_REASON = 300;
@@ -13,6 +14,7 @@ export function BadForm({ runId, agentId, review, onSaved }: { runId: string; ag
   const [reason, setReason] = useState(review?.reason ?? "");
   const [rightAgent, setRightAgent] = useState<AgentId | "hub" | "">(review?.rightAgent ?? "");
   const [problem, setProblem] = useState("");
+  useUnsaved(reason.trim() !== (review?.reason ?? ""), true);
   const save = (e: FormEvent) => {
     e.preventDefault();
     api(`/api/runs/${encodeURIComponent(runId)}`, { method: "PATCH", body: { mark: "bad", reason: reason.trim(), rightAgent: rightAgent || null } }).then(onSaved, (error) => setProblem(messageOf(error)));

@@ -95,7 +95,7 @@ test("typed quantities are not lost without a question", async ({ page }) => {
   await page.keyboard.press("Escape");
   const questions: string[] = [];
   page.once("dialog", (dialog) => { questions.push(dialog.message()); void dialog.dismiss(); });
-  await page.getByRole("button", { name: "Nowa rozmowa" }).first().click();
+  await page.getByRole("link", { name: "Nowa rozmowa" }).first().click();
   expect(questions).toHaveLength(1);
   await card(page).getByRole("button", { name: "Zmień ilości" }).click();
   await expect(amount(page, TONER)).toHaveValue("7");

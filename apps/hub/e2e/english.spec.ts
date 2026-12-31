@@ -12,7 +12,7 @@ test("the browser's language counts first, then the choice of the person, on eve
   await expect(answer.getByRole("region", { name: "Availability" })).toContainText("Total net");
   await answer.getByRole("link", { name: "Run", exact: true }).click();
   await expect(page.getByText("The conversation goes to the agent")).toBeVisible();
-  for (const path of ["/artifacts", "/runs", "/monitoring", "/agents", "/skills", "/skills/new", "/graphs", "/evals"]) {
+  for (const path of ["/conversations", "/artifacts", "/runs", "/monitoring", "/agents", "/skills", "/skills/new", "/graphs", "/evals"]) {
     await page.goto(path);
     await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
     await expect(page.getByText(/…$/)).toHaveCount(0);
@@ -23,6 +23,19 @@ test("the browser's language counts first, then the choice of the person, on eve
   await expect(page.getByRole("navigation", { name: "Główna" })).toBeVisible();
   await page.goto("/runs");
   await expect(page.getByRole("heading", { name: "Przebiegi" })).toBeVisible();
+});
+
+test("the three places, the open things and the account fit on a phone also in English", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto("/");
+  await page.getByRole("textbox", { name: "Message", exact: true }).fill("I need 30 reams of A4 paper");
+  await page.getByRole("textbox", { name: "Message", exact: true }).press("Enter");
+  await expect(page.getByRole("navigation", { name: "Open" }).locator("summary")).toHaveText(/^Open: \d+$/);
+  const places = page.getByRole("navigation", { name: "Main" });
+  expect(await places.evaluate((nav) => nav.scrollWidth - nav.clientWidth)).toBe(0);
+  const account = (await page.locator(".top .account > summary").boundingBox())!;
+  expect(account.x + account.width).toBeLessThanOrEqual(390);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });
 
 test("the limits of files and the reason of a refusal are in English", async ({ page }) => {

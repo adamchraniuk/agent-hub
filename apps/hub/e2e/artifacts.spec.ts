@@ -14,7 +14,8 @@ test("artifacts: found on their page, opened in an earlier version, continued fr
   await expect(page.getByTestId("build")).toHaveCount(2);
   await say(page, "Zrób to ciszej");
   await expect(page.getByText(/^Artefakt: Komputer: .* v2$/)).toBeVisible();
-  await page.getByRole("button", { name: "Nowa rozmowa" }).click();
+  await page.getByRole("link", { name: "Nowa rozmowa" }).click();
+  await expect(page.getByRole("heading", { name: /^Dzień dobry/ })).toBeVisible();
   await say(page, "Popraw błędy: Wczoraj poszłem do sklepu po 2 chleby i masło");
   await expect(page.getByText(/^Artefakt: Poprawiony tekst: .* v1$/)).toBeVisible();
 
@@ -81,9 +82,11 @@ test("a plot: one artifact that opens its current project, and the way back to t
   const dialogs: string[] = [];
   page.on("dialog", (dialog) => { dialogs.push(dialog.message()); void dialog.accept(); });
   const talk = page.getByRole("button", { name: /^Usuń rozmowę: Odczytaj plan działki/ }).first();
-  await talk.hover();
+  await page.getByRole("link", { name: "Rozmowy", exact: true }).click();
+  await expect(talk).toBeVisible();
+  const before = await page.getByRole("list", { name: "Lista rozmów" }).getByRole("listitem").count();
   await talk.click();
-  await expect(page.getByRole("heading", { name: "Dzień dobry! W czym mogę pomóc?" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Usuń rozmowę/ })).toHaveCount(before - 1);
   expect(dialogs).toEqual([expect.stringContaining("Artefakty, które w niej powstały, zostaną")]);
 
   await page.getByRole("link", { name: "Artefakty" }).click();

@@ -22,15 +22,16 @@ test("a guest has the chat and artifacts only, and their conversation and artifa
   await account(page);
   await expect(page.getByText("Rozmawiasz jako gość.")).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(pages(page)).toHaveText(["Czat", "Artefakty"]);
+  await expect(pages(page)).toHaveText(["Biurko", "Rozmowy", "Artefakty"]);
   await say(page, "Potrzebuję 30 ryz papieru A4");
   await expect(page.getByRole("region", { name: "Dostępność" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Przebieg", exact: true })).toHaveCount(0);
 
   const stranger = await (await browser.newContext({ storageState: { cookies: [], origins: [] } })).newPage();
   await stranger.goto(page.url());
-  await expect(stranger.getByRole("complementary", { name: "Rozmowy" }).getByRole("listitem")).toHaveCount(0);
   await expect(stranger.getByRole("article")).toHaveCount(0);
+  await stranger.getByRole("link", { name: "Rozmowy", exact: true }).click();
+  await expect(stranger.getByText("Nie masz jeszcze rozmów.")).toBeVisible();
 
   await say(page, "Popraw błędy: Wczoraj poszłem do sklepu");
   await page.getByRole("link", { name: /^Poprawiony tekst: / }).click();
@@ -43,8 +44,12 @@ test("a guest has the chat and artifacts only, and their conversation and artifa
   await page.getByRole("list", { name: "Lista artefaktów" }).getByRole("link", { name: /^Poprawiony tekst: / }).first().click();
   await page.getByRole("button", { name: "Kontynuuj od v1" }).click();
   await expect(page.getByRole("article")).toHaveCount(4);
-  await expect(pages(page)).toHaveText(["Czat", "Artefakty", "Skille"]);
-  await page.getByRole("complementary", { name: "Rozmowy" }).getByRole("button", { name: /^Potrzebuję 30 ryz/ }).click();
+  await expect(pages(page)).toHaveText(["Biurko", "Rozmowy", "Artefakty"]);
+  await account(page);
+  await expect(page.getByRole("navigation", { name: "Pozostałe strony" }).getByRole("link")).toHaveText(["Skille"]);
+  await page.keyboard.press("Escape");
+  await page.getByRole("link", { name: "Rozmowy", exact: true }).click();
+  await page.getByRole("list", { name: "Lista rozmów" }).getByRole("link", { name: /^Potrzebuję 30 ryz/ }).click();
   await expect(page.getByRole("article")).toHaveCount(4);
 
   await account(page);
@@ -52,7 +57,9 @@ test("a guest has the chat and artifacts only, and their conversation and artifa
   await page.getByRole("button", { name: "Wyloguj" }).click();
   await account(page);
   await expect(page.getByText("Rozmawiasz jako gość.")).toBeVisible();
-  await expect(page.getByRole("complementary", { name: "Rozmowy" }).getByRole("listitem")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.getByRole("link", { name: "Rozmowy", exact: true }).click();
+  await expect(page.getByText("Nie masz jeszcze rozmów.")).toBeVisible();
 });
 
 test("a person writes a skill for themselves and cannot open an admin's page", async ({ page }) => {

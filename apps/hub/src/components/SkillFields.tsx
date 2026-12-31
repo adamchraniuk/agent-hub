@@ -2,6 +2,7 @@
 
 import { useSay } from "language/react";
 import { type FormEvent, type ReactNode, useState } from "react";
+import { useUnsaved } from "ui/react";
 import { AGENT_IDS, agentNames, type AgentStatus, type SkillOwner } from "@/lib/contract";
 import { messageOf, useApi } from "./api";
 import { useWho } from "./Who";
@@ -35,6 +36,7 @@ export function SkillForm({ start, action, noted, children, onSave }: { start: O
   const [busy, setBusy] = useState(false);
   const change = (part: Partial<SkillWords>) => setWords((w) => ({ ...w, ...part }));
   const changed = (["name", "description", "content"] as const).some((k) => words[k].trim() !== start[k]);
+  useUnsaved(changed || !!words.note.trim(), true);
   const save = async (event: FormEvent) => {
     event.preventDefault();
     setBusy(true);

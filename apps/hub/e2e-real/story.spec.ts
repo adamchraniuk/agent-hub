@@ -59,7 +59,8 @@ test("the whole story: an order, its Invoice, Findings, a question, a Month Repo
   await shoot(office, "5-photo");
 
   await page.bringToFront();
-  await page.getByRole("button", { name: "Nowa rozmowa" }).click();
+  await page.getByRole("link", { name: "Nowa rozmowa" }).click();
+  await expect(page.getByRole("heading", { name: /^Dzień dobry/ })).toBeVisible();
   await send(page, "Czego brakuje w fakturach Kwarcowej Piekarni w zeszłym miesiącu?");
   const findings = page.getByRole("region", { name: /^Kwarcowa Piekarnia/ });
   await expect(findings).toContainText("Brak faktury");
