@@ -74,7 +74,12 @@ export interface SitePlot {
   plan: string | null;
   /** Empty when it is not known. */
   zone: string;
-  generalZone: string | null;
+  /** The symbol comes from the drawing or from a person, because no service gives it. */
+  zoneByUser: boolean;
+  /** Percent of the plot in that zone, when others take the rest. */
+  zoneShare?: number;
+  documentUrl: string | null;
+  general: GeneralPlanZone | null;
   /** The register calls the plot a road. */
   road: boolean;
 }
@@ -169,6 +174,8 @@ export interface Zoning {
   acceptedBy?: "agent";
   /** Why the resolution itself was not read. */
   unread?: string;
+  /** Limits of the other zones of a site, by the id of their ZoneArea. They are confirmed together with the main ones. */
+  others?: { area: string; zoning: Zoning }[];
 }
 
 export const ELEMENT_KINDS = [

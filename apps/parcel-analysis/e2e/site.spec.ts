@@ -103,3 +103,28 @@ test.describe(() => {
     expect(project.plots).toEqual([NARROW, BESIDE.id]);
   });
 });
+
+test.describe(() => {
+  test.use({ storageState: ownState(29) });
+  test("a plot in another zone gets its own limits", async ({ page }) => {
+    await page.goto(`/?parcel=${encodeURIComponent(NARROW)}`);
+    await page.getByText("Dodaj sąsiednią działkę").click();
+    await page.getByRole("button", { name: "Dodaj 16/10" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Połącz" }).click();
+    await expect(page.getByTestId("area")).toHaveText("2077,0 m²");
+    await page.getByRole("tab", { name: "Plan" }).click();
+    await page.getByRole("button", { name: "Odczytaj uchwałę" }).click();
+    await expect(page.getByLabel("Powierzchnia zabudowy, maks.")).toHaveValue("15");
+    await expect(page.getByTestId("other-zone")).toHaveCount(0);
+    await page.getByLabel("Symbol strefy działki 16/10 z rysunku planu").fill("5U");
+    const other = page.getByTestId("other-zone");
+    await expect(other).toContainText("Działka 16/10 (plan 0770, strefa 5U)");
+    await expect(other).toContainText("jeszcze nie odczytano");
+    await other.getByLabel("Powierzchnia zabudowy, maks.").fill("5");
+    await page.screenshot({ path: "test-results/24-site-zones.png", fullPage: true });
+    await page.getByRole("button", { name: "Zatwierdź parametry i dalej" }).click();
+    await page.getByRole("tab", { name: "Plan" }).click();
+    await expect(other.getByLabel("Powierzchnia zabudowy, maks.")).toHaveValue("5");
+    await expect(page.getByText("Zatwierdzone.")).toBeVisible();
+  });
+});

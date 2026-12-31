@@ -5,7 +5,9 @@ import { area, bounds, type Point, type Polygon } from "./geo/polygon";
 import { largestRectangle } from "./geo/measure";
 import { translate } from "./geo/projection";
 import { named } from "./names";
+import { plotNumbers } from "./parcelId";
 import type { Project } from "./project";
+import { areaName, generalAreas, largestZone, planAreas } from "./zoneAreas";
 import type { Note, ParcelCard, ParcelSources, PlanReading } from "./types";
 
 export const MAX_PLOTS = 6;
@@ -22,13 +24,6 @@ export interface SitePart {
 }
 
 export const plotsOf = ({ parcelId, plots }: Pick<Project, "parcelId" | "plots">): string[] => (plots?.length ? plots : [parcelId]);
-
-/** Short numbers, as people say them. With the precinct when the plots are in several. */
-export function plotNumbers(ids: string[]): string[] {
-  const parts = ids.map((id) => id.split("."));
-  const several = new Set(parts.map(([unit, precinct]) => `${unit}.${precinct}`)).size > 1;
-  return parts.map((p) => (several ? p.slice(1).join(".") : p.at(-1)!));
-}
 
 export const ONE_SITE = () => say("Działki są liczone jako jeden teren inwestycji. Nie sprawdzono, czyje są.", "The plots count as one building site. Who owns them was not checked.");
 
@@ -50,18 +45,17 @@ export function siteTitle(ids: string[]): string {
 }
 
 /** Which plans or zones differ between the plots. Roads do not count, because nothing is built on them. */
-export function mixedPlots({ plots }: Pick<ParcelCard, "plots">): { plan: boolean; general: boolean } {
-  const built = plots.some((p) => !p.road) ? plots.filter((p) => !p.road) : plots;
-  const several = (of: (p: ParcelCard["plots"][number]) => string) => new Set(built.map((p) => `${p.id.slice(0, 6)} ${of(p)}`)).size > 1;
-  return { plan: several((p) => `${p.plan} ${p.zone}`), general: several((p) => p.generalZone ?? "") };
-}
+export const mixedPlots = (card: Pick<ParcelCard, "plots" | "localPlan">): { plan: boolean; general: boolean } => ({ plan: planAreas(card).length > 1, general: generalAreas(card).length > 1 });
 
-export function zonesText(plots: ParcelCard["plots"]): string {
-  const numbers = plotNumbers(plots.map((p) => p.id));
-  return plots.map((p, i) => {
-    const local = p.plan ? say(`plan ${p.plan}, strefa ${p.zone || "nieznana"}`, `plan ${p.plan}, zone ${p.zone || "unknown"}`) : say("bez planu miejscowego", "no local plan");
-    return `${numbers[i]}: ${local}${p.generalZone ? `, ${say("plan ogólny", "general plan")} ${p.generalZone}` : ""}`;
-  }).join("; ");
+/** The plan and the zone of each plot, in the order of the plots. */
+export const plotZones = ({ plots }: Pick<ParcelCard, "plots">): string[] => plots.map((p) => [
+  p.plan ? say(`plan ${p.plan}, strefa ${p.zone || "nieznana"}`, `plan ${p.plan}, zone ${p.zone || "unknown"}`) : say("bez planu miejscowego", "no local plan"),
+  p.general && `${say("plan ogólny", "general plan")} ${p.general.zone}`,
+].filter(Boolean).join(", "));
+
+export function zonesText(card: Pick<ParcelCard, "plots">): string {
+  const numbers = plotNumbers(card.plots.map((p) => p.id));
+  return plotZones(card).map((zone, i) => `${numbers[i]}: ${zone}`).join("; ");
 }
 
 const only = <T,>(items: T[], key: (item: T) => string): T[] => [...new Map(items.toReversed().map((item) => [key(item), item])).values()].toReversed();
@@ -146,12 +140,18 @@ export function buildSiteCard(parts: SitePart[]): ParcelCard {
   const card = buildCard(sources, parts.every((p) => p.fromFixture), reading, origin);
   const plots = parts.map((p) => sitePlot(buildCard(p.sources, p.fromFixture, p.reading, origin)));
   const numbers = plotNumbers(plots.map((p) => p.id));
-  const site: ParcelCard = { ...card, polygon: joined.polygon, plots, joins: joined.lines };
+  const { localPlan } = card;
+  const split = plots.some((p) => p.plan === localPlan?.plan && p.zoneShare !== undefined);
+  const site: ParcelCard = {
+    ...card, ...(localPlan?.zoneByUser && { localPlan: { ...localPlan, zone: largestZone(plots, localPlan.plan) || localPlan.zone, ...(!split && { zoneShare: undefined }) } }), polygon: joined.polygon, plots, joins: joined.lines,
+  };
   const n = (v: number) => v.toFixed(1);
   const gaps: Note[] = [{ id: "one-site", title: "Kilka działek jako jeden teren", detail: say(`Liczę działki ${numbers.join(", ")} jako jeden teren inwestycji. Nie sprawdzam, czyje są. Potrzebne jest prawo do wszystkich i jedno pozwolenie.`, `Plots ${numbers.join(", ")} count as one building site. Who owns them is not checked. You need the right to all of them and one permit.`) }];
   const gap = (id: string, title: string, detail: string) => gaps.push({ id, title, detail });
   const mixed = mixedPlots(site);
-  if (mixed.plan || mixed.general) gap("plots-differ", "Działki mają różne plany lub strefy", say(`${zonesText(plots)}. Wskaźniki liczę dla strefy, która zajmuje najwięcej terenu, więc wynik trzeba sprawdzić dla każdej działki.`, `${zonesText(plots)}. The figures are counted for the zone that takes most of the site, so the result has to be checked for each plot.`));
+  if (mixed.plan || mixed.general) gap("plots-differ", "Działki mają różne plany lub strefy", say(`${zonesText(site)}. Limity liczę osobno dla każdej strefy. Sądy liczą je różnie, więc potwierdź to w urzędzie.`, `${zonesText(site)}. The limits are counted for each zone separately. Courts do it in different ways, so confirm it at the office.`));
+  const withoutPlan = planAreas(site).filter((a) => !a.plan);
+  if (localPlan && withoutPlan.length) gap("part-without-plan", "Część terenu nie ma planu miejscowego", say(`${withoutPlan.map((a) => areaName(site, a)).join(", ")}. Dla tej części potrzebna jest decyzja o warunkach zabudowy, a jej limity są założeniem z planu ogólnego.`, `${withoutPlan.map((a) => areaName(site, a)).join(", ")}. This part needs a planning decision, and its limits are an assumption from the general plan.`));
   if (new Set(plots.map((p) => p.id.slice(0, 6))).size > 1) gap("municipalities", "Działki leżą w różnych gminach", say("Każda gmina ma własne plany i własny urząd.", "Each municipality has its own plans and its own office."));
   const roads = plots.flatMap((p, i) => (p.road ? [numbers[i]!] : []));
   if (roads.length) gap("road-in-site", "Część terenu to droga w ewidencji", say(`Działka ${roads.join(", ")}. Sprawdź, czy należy do terenu i czy wlicza się do jego powierzchni. Niczego na niej nie zabudowuj.`, `Plot ${roads.join(", ")}. Check that it belongs to the site and counts towards its area. Build nothing on it.`));

@@ -7,7 +7,8 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { area, type Point } from "@/lib/geo/polygon";
 import { project, projectPolygon, surveyCrs, translate } from "@/lib/geo/projection";
 import type { Located } from "@/lib/locate";
-import { MAX_PLOTS, plotNumbers } from "@/lib/site";
+import { plotNumbers } from "@/lib/parcelId";
+import { MAX_PLOTS } from "@/lib/site";
 import type { ParcelCard } from "@/lib/types";
 import { api, type AppState, num } from "./api";
 

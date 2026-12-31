@@ -4,7 +4,7 @@ import PDFDocument from "pdfkit";
 import { checkedByUser, discrepancies, discrepancyText } from "../agent/zoning";
 import { bounds, type Point, type Ring } from "../geo/polygon";
 import { decimal, named, skillTitle, variantName, VERDICTS } from "../names";
-import { inBialystok } from "../parcelId";
+import { inBialystok, plotNumbers } from "../parcelId";
 import type { Project, Variant } from "../project";
 import { designText } from "../garden/designText";
 import { pieceTitle } from "../garden/pieces/names";
@@ -14,7 +14,7 @@ import { labelPoints, sizeText } from "../garden/labels";
 import { lowFirst } from "../garden/order";
 import { checkLayout, NOT_CHECKED, shapeOf } from "../rules/check";
 import { GARDEN_NOT_CHECKED } from "../rules/garden";
-import { forOtherPlots, insideOf, ONE_SITE, OTHER_PLOTS, plotNumbers, siteTitle, zonesText } from "../site";
+import { forOtherPlots, insideOf, ONE_SITE, OTHER_PLOTS, siteTitle, plotZones } from "../site";
 import type { Skill } from "../skills";
 import type { ElementKind, ParcelCard } from "../types";
 
@@ -120,7 +120,7 @@ export async function toPdf({ card, project, skill, variant }: { card: ParcelCar
   heading(site ? say("Teren", "Site") : say("Działka", "Plot"));
   if (site) {
     line(ONE_SITE());
-    const zones = zonesText(card.plots).split("; ");
+    const zones = plotZones(card);
     card.plots.forEach((p, i) => line(`• ${p.id}: ${n(p.area, 1)} m²${p.registeredArea ? say(` (ewidencja ${n(p.registeredArea, 0)} m²)`, ` (register ${n(p.registeredArea, 0)} m²)`) : ""}. ${zones[i]}`));
   }
   line(say(`Powierzchnia z geometrii ${n(card.measurements.area, 1)} m², obwód ${n(card.measurements.perimeter)} m`, `Area from the geometry ${n(card.measurements.area, 1)} m², perimeter ${n(card.measurements.perimeter)} m`));

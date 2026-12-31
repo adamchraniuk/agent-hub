@@ -7,6 +7,7 @@ import { LEAST_SHARED, sharedLength } from "./geo/join";
 import { translate } from "./geo/projection";
 import { named } from "./names";
 import type { Project } from "./project";
+import { largestZone } from "./zoneAreas";
 import type { Edge, Note, ParcelCard, ParcelSources, PlanReading, PlotBeside, SitePlot, SourceName } from "./types";
 
 const ROAD_USE = /^(dr|Tp)$/;
@@ -118,7 +119,8 @@ const isRoad = (landUse: ParcelCard["landUse"]) => landUse.filter((u) => ROAD_US
 
 export const sitePlot = (card: ParcelCard): SitePlot => ({
   id: card.id, polygon: card.polygon, area: card.measurements.area, registeredArea: card.registeredArea, landUse: card.landUse,
-  plan: card.localPlan?.plan ?? null, zone: card.localPlan?.zone ?? "", generalZone: card.generalPlan?.zone ?? null, road: isRoad(card.landUse),
+  plan: card.localPlan?.plan ?? null, zone: card.localPlan?.zone ?? "", zoneByUser: !!card.localPlan?.zoneByUser, ...(card.localPlan?.zoneShare !== undefined && { zoneShare: card.localPlan.zoneShare }),
+  documentUrl: card.localPlan?.documentUrl ?? null, general: card.generalPlan, road: isRoad(card.landUse),
 });
 
 function plotsBeside(polygon: Polygon, neighbours: ParcelCard["neighbours"], roads: Polygon[], buildings: ParcelCard["buildings"]): PlotBeside[] {
@@ -231,7 +233,7 @@ export function buildCard(sources: ParcelSources, fromFixture: boolean, reading:
 }
 
 /** Adds what the user knows and no public service gives: the zone of the plan and the side with the road. */
-export function withUser(card: ParcelCard, { zoneSymbol, assumptions, withoutReadLines }: Pick<Project, "zoneSymbol" | "assumptions" | "withoutReadLines">): ParcelCard {
+export function withUser(card: ParcelCard, { zoneSymbol, zoneSymbols, assumptions, withoutReadLines }: Pick<Project, "zoneSymbol" | "zoneSymbols" | "assumptions" | "withoutReadLines">): ParcelCard {
   const { localPlan } = card;
   const edges = card.edges.map((e): Edge => (e.byUser ? { ...e, road: false, byUser: undefined } : e));
   const { access } = assumptions;
@@ -240,15 +242,19 @@ export function withUser(card: ParcelCard, { zoneSymbol, assumptions, withoutRea
   const { readLines } = card;
   const open = readLines && !withoutReadLines ? readLines.open : null;
   const typed = localPlan?.zoneByUser || !localPlan?.zone ? zoneSymbol?.trim() : undefined;
+  const plots = card.plots.map((p) => {
+    if (!p.plan || !p.zoneByUser) return p;
+    const zone = zoneSymbols?.[p.id]?.trim() || (p.plan === localPlan?.plan && (p.id === card.id || !p.zone) && typed) || p.zone;
+    return { ...p, zone };
+  });
   return {
-    ...card,
-    plots: typed ? card.plots.map((p) => (p.plan === localPlan?.plan ? { ...p, zone: typed } : p)) : card.plots,
+    ...card, plots,
     ...(readLines && {
       buildingLines: [...card.buildingLines.filter((l) => !l.read), ...(withoutReadLines ? [] : readLines.lines)], openLine: open !== null,
       gaps: [...card.gaps.filter((g) => g.id !== "open-line"), ...(open ? [open] : [])],
     }),
     edges: edges.map((e): Edge => (e === at ? { ...e, road: true, byUser: true } : e)),
-    localPlan: localPlan && (!localPlan.zone || localPlan.zoneByUser) ? { ...localPlan, zone: typed || localPlan.zoneRead || "", zoneByUser: true } : localPlan,
+    localPlan: localPlan && (!localPlan.zone || localPlan.zoneByUser) ? { ...localPlan, zone: (plots.length > 1 ? largestZone(plots, localPlan.plan) : typed) || localPlan.zoneRead || "", zoneByUser: true } : localPlan,
   };
 }
 

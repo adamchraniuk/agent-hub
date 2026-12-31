@@ -27,6 +27,7 @@ import { emptyProject, type Project, type ProjectPatch, savable } from "../proje
 import { shapeOf } from "../rules/check";
 import { joinSources, MAX_PLOTS, plotsOf, SiteRefused } from "../site";
 import { loadSkills } from "../skills";
+import { planAreas, zoneName, zoningOf } from "../zoneAreas";
 import { inBialystok, PARCEL_ID, withoutParcels } from "../parcelId";
 import { fetchParcel } from "../sources/fetchParcel";
 import { fetchOrthophoto, isBlank, isJpeg } from "../sources/orthophoto";
@@ -266,7 +267,7 @@ export interface SiteChange {
 }
 
 const outsideOf = (card: ParcelCard, element: LayoutElement) => areaOf(subtract([[shapeOf(element)]], [card.polygon])) > 0.1;
-const zoneOf = (card: ParcelCard) => card.localPlan ? say(`plan ${card.localPlan.plan}, strefa ${card.localPlan.zone || "nieznana"}`, `plan ${card.localPlan.plan}, zone ${card.localPlan.zone || "unknown"}`) : card.generalPlan ? say(`plan ogólny ${card.generalPlan.zone}`, `general plan ${card.generalPlan.zone}`) : say("bez planu", "no plan");
+const zonesOf = (card: ParcelCard) => [...new Set(planAreas(card).map(zoneName))].join("; ");
 
 /** Makes the site of these plots, the main one first. With `check` it only says what would change. */
 export async function changeSite(id: string, wanted: string[], seen: string | undefined, check: boolean): Promise<SiteChange & { card: ParcelCard; project: Project }> {
@@ -282,7 +283,7 @@ export async function changeSite(id: string, wanted: string[], seen: string | un
   // A symbol that somebody typed is of the plan that applied then.
   const typed = samePlan ? project : { ...project, zoneSymbol: undefined };
   const card = withUser(plain, typed);
-  const [was, is] = [zoneOf(before), zoneOf(card)];
+  const [was, is] = [zonesOf(before), zonesOf(card)];
   const change: SiteChange = {
     outside: [...new Set(project.variants.flatMap((v) => v.layout.elements).filter((e) => !e.existing && outsideOf(card, e) && !outsideOf(before, e)).map((e) => e.label))],
     zone: project.zoning && was !== is ? { before: was, after: is } : null,
@@ -377,8 +378,9 @@ export async function command(id: string, text: string, selected: number, signal
 export async function readZoning(id: string, signal?: AbortSignal, live?: Note, again = false): Promise<Project & { notice: string }> {
   const before = await loadProject(id);
   const unreads: string[] = [];
-  const ids = before.zoneSymbol?.trim() ? [] : plotsOf(before);
+  const ids = plotsOf(before);
   for (const plot of ids) {
+    if (before.zoneSymbols?.[plot]?.trim() || (plot === id && before.zoneSymbol?.trim())) continue;
     const { localPlan } = await plotCard(plot);
     if (!localPlan?.drawing || (localPlan.zone && !(again && localPlan.zoneRead))) continue;
     try {
@@ -395,7 +397,9 @@ export async function readZoning(id: string, signal?: AbortSignal, live?: Note, 
   const project = await loadProject(id);
   const started = performance.now();
   const done = (path: string[]) => live?.({ title: say("Odczyt planu", "Reading the plan"), detail: say("Kod sprawdza, czy cytaty są w uchwale.", "Code checks that the quotes are in the resolution."), path: ["chat", "extractZoning", ...path, "store", "extractZoning", "chat"], ms: Math.round(performance.now() - started), tone: "ok" });
-  const save = async (zoning: Zoning) => {
+  const save = async (main: Zoning) => {
+    const others = await readOthers(card, project, signal);
+    const zoning = others.length ? { ...main, others } : main;
     let notice = "";
     const saved = await patchProject(id, (now) => {
       if (!sameSite(now, project)) {
@@ -434,6 +438,27 @@ export async function readZoning(id: string, signal?: AbortSignal, live?: Note, 
   const saved = await save(use ? { ...zoning, rateUse: use } : zoning);
   done(["plan", "extractZoning", "model", "extractZoning"]);
   return saved;
+}
+
+/** The limits of the zones other than the main one. A zone whose resolution cannot be read keeps what it had, or gets the values of the general plan. */
+async function readOthers(card: ParcelCard, { zoning, brief }: Project, signal?: AbortSignal): Promise<{ area: string; zoning: Zoning }[]> {
+  const others: { area: string; zoning: Zoning }[] = [];
+  const use = brief.buildingType.trim();
+  for (const part of planAreas(card).slice(1)) {
+    let read = zoningFromGeneralPlan(part.general);
+    if (part.zone && part.documentUrl) try {
+      const pages = await resolutionPages(part.documentUrl);
+      if (!pages.some((p) => p.trim().length > 200)) throw new Error(say("dokument to skan bez tekstu", "the document is a scan without text"));
+      read = (await extractZoning(model("zoning"), pages, part.zone, use || "nie podano", signal)).zoning;
+      if (use) read.rateUse = use;
+    } catch (error) {
+      if (signal?.aborted || error instanceof ModelUnavailable) throw error;
+      console.error(error);
+      read = (zoning && zoningOf(zoning, part.id)) ?? { ...read, unread: say(`Nie udało się odczytać uchwały: ${error instanceof Error ? error.message : String(error)}`, `The resolution could not be read: ${error instanceof Error ? error.message : String(error)}`).slice(0, 300) };
+    }
+    others.push({ area: part.id, zoning: read });
+  }
+  return others;
 }
 
 export async function suggest(id: string, signal?: AbortSignal, live?: Note): Promise<Project> {

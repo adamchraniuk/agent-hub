@@ -2,13 +2,15 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import { squareSources, zoning } from "@/testing/cards";
 import { demoCard, demoPart, siteLayout } from "@/testing/demo";
 import { DEMO_BESIDE } from "./demo";
-import { classifyEdges } from "./card";
+import { classifyEdges, withUser } from "./card";
 import { join, type Joined, sharedLength } from "./geo/join";
 import { area, dist, type Point, type Polygon, rectangle } from "./geo/polygon";
-import { checkLayout } from "./rules/check";
-import { buildSiteCard, mixedPlots, plotNumbers, plotsOf, type SitePart, SiteRefused, siteTitle } from "./site";
+import { checkLayout, zoneAllows } from "./rules/check";
+import { plotNumbers } from "./parcelId";
+import { buildSiteCard, mixedPlots, plotsOf, type SitePart, SiteRefused, siteTitle } from "./site";
 import { loadSkills, type Skill } from "./skills";
-import type { LayoutElement, ParcelSources } from "./types";
+import type { LayoutElement, ParcelCard, ParcelSources, Zoning } from "./types";
+import { planAreas } from "./zoneAreas";
 import { describeTask } from "./agent/layout";
 
 const NARROW = "326201_1.4119.16/9";
@@ -101,7 +103,7 @@ describe("the card of a site", () => {
     expect(card.origin).toEqual(alone.origin);
     expect(card.measurements.area).toBeCloseTo(alone.measurements.area + demoCard(DEMO_BESIDE).measurements.area, 1);
     expect(card.registeredArea).toBe(2077);
-    expect(card.plots.map((p) => [p.id, p.zone, p.generalZone])).toEqual([[NARROW, "3MNW", "765SJ"], [DEMO_BESIDE, "3MNW", "765SJ"]]);
+    expect(card.plots.map((p) => [p.id, p.zone, p.general?.zone])).toEqual([[NARROW, "3MNW", "765SJ"], [DEMO_BESIDE, "3MNW", "765SJ"]]);
     expect(card.joins.reduce((sum, [a, b]) => sum + dist(a, b), 0)).toBeCloseTo(50.2, 0);
     expect(card.landUse.reduce((sum, u) => sum + u.share, 0)).toBeCloseTo(1, 2);
     expect(card.localPlan).toMatchObject({ plan: "0770", zone: "3MNW" });
@@ -202,5 +204,42 @@ describe("rules on a site", () => {
     const card = buildSiteCard([demoPart(NARROW), demoPart(DEMO_BESIDE)]);
     for (const elements of siteLayout())
       expect(checkLayout(card, zoning({ maxCoverage: 15, maxFloorAreaRatio: 0.3, minGreen: 60, maxHeight: 7.5, parkingPerDwelling: 2 }), skill.rules, { access: null }, { name: "", priority: "", rationale: "", elements }, { buildingType: "", minArea: null, wishes: "" }).results.filter((r) => r.status === "fail")).toEqual([]);
+  });
+
+  const zoned = (symbol: string, over: Partial<ParcelSources> = {}) => site({ zones: [], localPlans: [{ id: "8TEST", title: "Drugi", inForce: true, status: "", share: 1, documentUrl: null }], ...over }, { zones: [] });
+  const results = (card: ParcelCard, zones: Zoning, elements: LayoutElement[]) => checkLayout(card, zones, skill.rules, { access: null }, { name: "", priority: "", rationale: "", elements }, { buildingType: "", minArea: null, wishes: "" });
+  const typed = (east: string) => withUser(zoned(east), { zoneSymbol: "1MN", zoneSymbols: { [EAST]: east }, assumptions: { access: null } });
+
+  test("each zone has its own limits, counted from its own plots, with the whole site beside", () => {
+    const card = typed("2MN");
+    const [main, other] = planAreas(card);
+    expect([main!.zone, other!.zone, main!.plots.length]).toEqual(["1MN", "2MN", 1]);
+    const strict = { ...zoning({ maxCoverage: 30, parkingPerDwelling: 1 }), others: [{ area: other!.id, zoning: zoning({ maxCoverage: 5, maxHeight: 5, parkingPerDwelling: 3 }) }] };
+    // 120 m² on the plot of 1600 m² to the east is 7.5% of it and 3.75% of the site.
+    const { results: found, metrics } = results(card, strict, [house(60)]);
+    const by = (id: string) => found.find((r) => r.id === id);
+    expect(by("plan-coverage")).toMatchObject({ status: "verify", detail: expect.stringContaining("0,0%") });
+    expect(by(`plan-coverage-${other!.id}`)).toMatchObject({ status: "fail", elements: ["house"], detail: expect.stringMatching(/działka 2 .*7,5%, maksimum 5,0%\. Cały teren: 3,8%/) });
+    expect(by(`plan-height-${other!.id}`)?.status).toBe("fail");
+    expect(metrics.requiredSpaces).toBe(3);
+    expect(results(card, strict, [house(20)]).metrics.requiredSpaces).toBe(1);
+  });
+
+  test("limits that nobody read are told, and a building stands only where its zone allows it", () => {
+    const card = typed("2U");
+    expect(results(card, zoning(), [house(20)]).results.find((r) => r.id === "plan-others")?.detail).toContain("działka 2 (plan 8, strefa 2U)");
+    const on = (x: number) => results(card, zoning(), [house(x)]).results.filter((r) => r.status === "fail").map((r) => r.id);
+    expect(on(20)).not.toContain("zone-use");
+    expect(on(60)).toEqual(expect.arrayContaining(["zone-use", "building-line"]));
+    expect(zoneAllows(card, ["U"])).toBe(true);
+    expect(zoneAllows(card, ["PP"])).toBe(false);
+    expect(describeTask(card, zoning(), skill, { buildingType: "dom", minArea: null, wishes: "" }, { access: null }, skill.variants[0]!)).toContain("The site lies in several zones");
+  });
+
+  test("a part without a plan has the values of the general plan as an assumption", () => {
+    const general = { zone: "9SJ", symbol: "SJ", profile: "", maxFloorAreaRatio: 0.3, maxHeight: 9, maxCoverage: 20, minGreen: 60, share: 1 } as unknown as ParcelSources["generalPlan"];
+    const card = zoned("", { localPlans: [], generalPlan: general });
+    expect(card.gaps.map((g) => g.id)).toEqual(expect.arrayContaining(["part-without-plan", "plots-differ"]));
+    expect(planAreas(card)[1]).toMatchObject({ plan: null, general: { zone: "9SJ" } });
   });
 });

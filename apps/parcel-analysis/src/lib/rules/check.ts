@@ -1,5 +1,5 @@
 import { type Both, say } from "language";
-import { isAssumed, rateNeedsReview } from "../agent/zoning";
+import { isAssumed, rateNeedsReview, zoningFromGeneralPlan } from "../agent/zoning";
 import { cutByLines, plotArea } from "../card";
 import {
   area, areaOf, bounds, capsule, dist, distanceToSides, gap, intersect, overlapArea, type Point, type Polygon, pointInPolygon, pointToSegment, polygonDistance, rectangle, type Ring, type Segment, segmentDistance, segments, subtract, union,
@@ -8,6 +8,7 @@ import { decimal, KIND_NAMES, kindName } from "../names";
 import type { Assumptions, Brief, Edge, ElementKind, Layout, LayoutElement, ParcelCard, SourceName, Wall, Zoning, ZoningKey } from "../types";
 import { checkGarden } from "./garden";
 import { mixedPlots, zonesText } from "../site";
+import { areaName, generalAreas, planAreas, type ZoneArea, zoningOf } from "../zoneAreas";
 import type { CompanyRule, SkillRules } from "./skillRules";
 
 export type Level = "layout" | "law" | "plan" | "general-plan" | "company";
@@ -111,7 +112,10 @@ function facingDistance(wall: { segment: Segment; normal: Point }, edges: Edge[]
 export function planArea(card: ParcelCard, allowed?: string[]): Polygon[] {
   const zones = card.zones.filter((z) => !z.road);
   const open = allowed ? zones.filter((z) => symbolAllows(z.symbol, allowed)) : zones;
-  return cutByLines(zones.length ? open.flatMap((z) => z.polygons) : [card.polygon], card.buildingLines.map((l) => l.points)).region;
+  const plots = planAreas(card).filter((a) => !allowed || areaAllows(a, allowed));
+  const region = zones.length ? [...open.flatMap((z) => z.polygons), ...plots.filter((a) => a.plan !== card.localPlan?.plan).flatMap((a) => a.polygons)]
+    : card.plots.length > 1 && plots.flatMap((a) => a.plots).length < card.plots.length ? union(plots.flatMap((a) => a.polygons)) : [card.polygon];
+  return cutByLines(region, card.buildingLines.map((l) => l.points)).region;
 }
 
 /** Where a building may stand: the plan area without a strip along every boundary that is not a road. */
@@ -126,8 +130,14 @@ export function zoneLetters(symbol: string): string {
 }
 
 export function zoneAllows(card: ParcelCard, zones: string[]): boolean {
+  if (card.plots.length > 1) return planAreas(card).some((a) => areaAllows(a, zones));
   const zone = card.localPlan?.zone || card.generalPlan?.symbol;
   return !zone || symbolAllows(zone, zones);
+}
+
+function areaAllows({ zone, general }: ZoneArea, zones: string[]): boolean {
+  const symbol = zone || general?.symbol;
+  return !symbol || symbolAllows(symbol, zones);
 }
 
 function symbolAllows(symbol: string, zones: string[]): boolean {
@@ -332,41 +342,77 @@ export function checkLayout(card: ParcelCard, zoning: Zoning, skill: SkillRules,
   const hard = union([...elements.map(shape), ...onExisting.map((b) => b.polygon)]);
   const usableArea = newFloor * skill.usableAreaFactor;
   const v = zoning.values;
-  const requiredSpaces =
-    skill.use === "single-family"
-      ? v.parkingPerDwelling === null ? null : Math.ceil(v.parkingPerDwelling * dwellings - 1e-9)
-      : v.parkingPer1000 === null ? null : Math.ceil((v.parkingPer1000 * usableArea) / 1000 - 1e-9);
+  const areas = planAreas(card);
+  const inside = (b: LayoutElement, { polygons }: ZoneArea) => overlapArea([shape(b)], polygons);
+  /** Each building belongs to the zone in which most of it stands. */
+  const standingOn = (part: ZoneArea) => (areas.length > 1 ? buildings.filter((b) => areas.toSorted((x, y) => inside(b, y) - inside(b, x))[0] === part) : buildings);
+  const zoningIn = (part: ZoneArea): Zoning => (part === areas[0] ? zoning : zoningOf(zoning, part.id) ?? zoningFromGeneralPlan(part.general));
+  const needed = areas.map((part) => {
+    const { parkingPerDwelling, parkingPer1000 } = zoningIn(part).values;
+    const own = standingOn(part);
+    if (areas.length > 1 && !own.length) return 0;
+    if (skill.use === "single-family") return parkingPerDwelling === null ? null : Math.ceil(parkingPerDwelling * own.reduce((sum, b) => sum + (b.dwellings ?? 0), 0) - 1e-9);
+    return parkingPer1000 === null ? null : Math.ceil((parkingPer1000 * own.reduce((sum, b) => sum + area(shape(b)) * (b.storeys ?? 1), 0) * skill.usableAreaFactor) / 1000 - 1e-9);
+  });
+  const requiredSpaces = needed.includes(null) ? null : needed.reduce<number>((sum, n) => sum + n!, 0);
   const metrics: Metrics = {
     plotArea: plot, footprint, coverage: (footprint / plot) * 100, floorAreaRatio: grossFloorArea / plot,
     green: Math.max(0, ((plot - overlapArea(hard, plotShape)) / plot) * 100), spaces: spacesOf(parking), requiredSpaces, grossFloorArea, usableArea,
   };
   const height = Math.max(0, ...buildings.map((b) => b.height ?? 0));
 
-  const noHeight = buildings.filter((b) => b.height === undefined);
   const noStoreys = buildings.filter((b) => b.storeys === undefined);
 
-  const limits = (level: "plan" | "general-plan", source: (key: ZoningKey) => string, onFail: Status, values: { coverage: number | null; ratio: number | null; green: number | null; height: number | null }) => {
+  const standing = onExisting.flatMap((b) => intersect([b.polygon], [card.polygon]).map((polygon) => ({ polygon, storeys: b.storeys ?? 1 })));
+  const roofs = union([...buildings.map(shape), ...standing.map((b) => b.polygon)]);
+  /** What stands in one zone of a site of several. `end` keeps the ids of its rules apart from those of the first one. */
+  const measured = (part: ZoneArea, end: string): Counted => {
+    const ground = subtract(part.polygons, card.zones.filter((z) => z.road).flatMap((z) => z.polygons));
+    const size = areaOf(ground) || 1;
+    const own = buildings.filter((b) => inside(b, part) > 0.05);
+    const floors = [...own.map((b) => ({ polygon: shape(b), storeys: b.storeys ?? 1 })), ...standing].reduce((sum, b) => sum + overlapArea([b.polygon], part.polygons) * b.storeys, 0);
+    return { name: areaName(card, part), end, buildings: own, coverage: (overlapArea(roofs, ground) / size) * 100, floorAreaRatio: floors / size, green: Math.max(0, ((size - overlapArea(hard, ground)) / size) * 100), height: Math.max(0, ...own.map((b) => b.height ?? 0)) };
+  };
+  const whole: Counted = { name: "", end: "", buildings, coverage: metrics.coverage, floorAreaRatio: metrics.floorAreaRatio, green: metrics.green, height };
+
+  const limits = (level: "plan" | "general-plan", source: (key: ZoningKey) => string, onFail: Status, values: { coverage: number | null; ratio: number | null; green: number | null; height: number | null }, on: Counted = whole) => {
+    const { buildings } = on;
+    const noHeight = buildings.filter((b) => b.height === undefined);
+    const noStoreys = buildings.filter((b) => b.storeys === undefined);
     const suffix = onFail === "verify" ? say(" Plan miejscowy na to pozwala. Ustal, który limit obowiązuje.", " The local plan allows this. Find out which limit applies.") : "";
     const one = (id: string, key: ZoningKey, title: string, limit: number | null, actual: number, text: (n: number) => string, unknown = "") => {
       const isMin = key === "minGreen";
       if (limit === null) {
-        if (level === "plan") add(level, `${level}-${id}`, source(key), title, "verify", say("Brak limitu w zatwierdzonych parametrach.", "The confirmed parameters give no limit."));
+        if (level === "plan") add(level, `${level}-${id}${on.end}`, source(key), title, "verify", `${on.name && `${on.name}: `}${say("Brak limitu w zatwierdzonych parametrach.", "The confirmed parameters give no limit.")}`);
         return;
       }
       const ok = isMin ? actual >= limit - 0.005 : actual <= limit + 0.005;
-      if (ok && unknown) return add(level, `${level}-${id}`, source(key), title, "verify", unknown, buildings.map((b) => b.id));
-      add(level, `${level}-${id}`, source(key), title, ok ? "pass" : onFail, `${text(actual)}, ${isMin ? "minimum" : say("maksimum", "maximum")} ${text(limit)}.${ok ? "" : suffix}`, ok || id === "green" ? [] : buildings.map((b) => b.id));
+      if (ok && unknown) return add(level, `${level}-${id}${on.end}`, source(key), title, "verify", unknown, buildings.map((b) => b.id));
+      const total = on.name && key !== "maxHeight" ? say(` Cały teren: ${text(whole[key === "maxCoverage" ? "coverage" : key === "minGreen" ? "green" : "floorAreaRatio"])}.`, ` The whole site: ${text(whole[key === "maxCoverage" ? "coverage" : key === "minGreen" ? "green" : "floorAreaRatio"])}.`) : "";
+      const disputed = ok && on.name ? say(" Liczone osobno dla tej strefy, a sądy robią to różnie.", " Counted for this zone alone, and courts do it in different ways.") : "";
+      add(level, `${level}-${id}${on.end}`, source(key), title, ok ? (on.name ? "verify" : "pass") : onFail, `${on.name && `${on.name}: `}${text(actual)}, ${isMin ? "minimum" : say("maksimum", "maximum")} ${text(limit)}.${total}${disputed}${ok ? "" : suffix}`, ok || id === "green" ? [] : buildings.map((b) => b.id));
     };
-    one("coverage", "maxCoverage", "Powierzchnia zabudowy", values.coverage, metrics.coverage, pct);
-    one("ratio", "maxFloorAreaRatio", "Intensywność zabudowy", values.ratio, metrics.floorAreaRatio, (n) => decimal(n.toFixed(2)), noStoreys.length ? say(`Układ nie podaje liczby kondygnacji: ${labels(noStoreys)}.`, `The layout does not give the number of storeys: ${labels(noStoreys)}.`) : "");
-    one("green", "minGreen", "Powierzchnia biologicznie czynna", values.green, metrics.green, pct);
-    one("height", "maxHeight", "Wysokość budynku", values.height, height, m, noHeight.length ? say(`Układ nie podaje wysokości: ${labels(noHeight)}.`, `The layout does not give the height: ${labels(noHeight)}.`) : "");
+    one("coverage", "maxCoverage", "Powierzchnia zabudowy", values.coverage, on.coverage, pct);
+    one("ratio", "maxFloorAreaRatio", "Intensywność zabudowy", values.ratio, on.floorAreaRatio, (n) => decimal(n.toFixed(2)), noStoreys.length ? say(`Układ nie podaje liczby kondygnacji: ${labels(noStoreys)}.`, `The layout does not give the number of storeys: ${labels(noStoreys)}.`) : "");
+    one("green", "minGreen", "Powierzchnia biologicznie czynna", values.green, on.green, pct);
+    one("height", "maxHeight", "Wysokość budynku", values.height, on.height, m, noHeight.length ? say(`Układ nie podaje wysokości: ${labels(noHeight)}.`, `The layout does not give the height: ${labels(noHeight)}.`) : "");
   };
   const origin = (key: ZoningKey) => (isAssumed(zoning, key) ? "założenie użytkownika" : `plan nr ${card.localPlan?.plan ?? "?"}`);
-  limits("plan", origin, "fail", { coverage: v.maxCoverage, ratio: v.maxFloorAreaRatio, green: v.minGreen, height: v.maxHeight });
-  const g = card.generalPlan;
-  if (g) limits("general-plan", () => `plan ogólny, strefa ${g.zone}`, card.localPlan ? "verify" : "fail", { coverage: g.maxCoverage, ratio: g.maxFloorAreaRatio, green: g.minGreen, height: g.maxHeight });
-  else if (missing("generalPlan")) add("general-plan", "general-plan", "plan ogólny", "Limity planu ogólnego", "verify", say("Nie sprawdzono planu ogólnego.", "The general plan was not checked."));
+  const unread = areas.slice(1).filter((part) => !zoningOf(zoning, part.id));
+  areas.forEach((part, i) => {
+    const { maxCoverage, maxFloorAreaRatio, minGreen, maxHeight } = zoningIn(part).values;
+    const source = (key: ZoningKey) => (i ? (part.plan && !isAssumed(zoningIn(part), key) ? `plan nr ${part.plan}` : "założenie użytkownika") : origin(key));
+    if (unread.includes(part)) return;
+    limits("plan", source, "fail", { coverage: maxCoverage, ratio: maxFloorAreaRatio, green: minGreen, height: maxHeight }, areas.length > 1 ? measured(part, i ? `-${part.id}` : "") : whole);
+  });
+  if (unread.length) add("plan", "plan-others", "plan miejscowy", "Limity pozostałych stref", "verify", say(`Nie odczytano ich: ${unread.map((a) => areaName(card, a)).join(", ")}. Odczytaj plan ponownie albo wpisz je w zakładce „Plan”.`, `They were not read: ${unread.map((a) => areaName(card, a)).join(", ")}. Read the plan again, or type them in the “Plan” tab.`));
+  const inGeneral = generalAreas(card);
+  const general = inGeneral.length > 1 ? inGeneral : [{ ...inGeneral[0]!, general: card.generalPlan }];
+  general.forEach((part, i) => {
+    const g = part.general;
+    if (g) limits("general-plan", () => `plan ogólny, strefa ${g.zone}`, part.plan || (general.length < 2 && card.localPlan) ? "verify" : "fail", { coverage: g.maxCoverage, ratio: g.maxFloorAreaRatio, green: g.minGreen, height: g.maxHeight }, general.length > 1 ? measured(part, i ? `-${part.id}` : "") : whole);
+  });
+  if (!general.some((part) => part.general) && missing("generalPlan")) add("general-plan", "general-plan", "plan ogólny", "Limity planu ogólnego", "verify", say("Nie sprawdzono planu ogólnego.", "The general plan was not checked."));
 
   const parkingSource = origin(skill.use === "single-family" ? "parkingPerDwelling" : "parkingPer1000");
   if (requiredSpaces === null) add("plan", "parking-count", parkingSource, "Liczba miejsc postojowych", "verify", say("Brak wskaźnika w zatwierdzonych parametrach.", "The confirmed parameters give no parking rate."));
@@ -375,7 +421,9 @@ export function checkLayout(card: ParcelCard, zoning: Zoning, skill: SkillRules,
   else add("plan", "parking-count", parkingSource, "Liczba miejsc postojowych", metrics.spaces >= requiredSpaces ? "pass" : "fail", say(`Jest ${metrics.spaces}, wymagane ${requiredSpaces}.`, `There are ${metrics.spaces}, required ${requiredSpaces}.`), metrics.spaces >= requiredSpaces ? [] : parking.map((p) => p.id));
 
   const zoneSource = card.localPlan ? `plan nr ${card.localPlan.plan}` : "plan ogólny";
-  if (!zoneAllows(card, skill.zones)) add("plan", "zone-use", zoneSource, "Przeznaczenie terenu", "fail", say(`Strefa ${card.localPlan?.zone || card.generalPlan?.zone} nie dopuszcza tego typu zabudowy.`, `Zone ${card.localPlan?.zone || card.generalPlan?.zone} does not allow this type of building.`));
+  const wrongZone = areas.length > 1 ? areas.flatMap((part) => (areaAllows(part, skill.zones) ? [] : buildings.filter((b) => inside(b, part) > 0.05).map((b) => ({ b, part })))) : [];
+  if (wrongZone.length) add("plan", "zone-use", zoneSource, "Przeznaczenie terenu", "fail", wrongZone.map(({ b, part }) => say(`${b.label}: stoi tam, gdzie strefa nie dopuszcza tego typu zabudowy, ${areaName(card, part)}`, `${b.label}: stands where the zone does not allow this type of building, ${areaName(card, part)}`)).join("; "), wrongZone.map(({ b }) => b.id));
+  else if (!zoneAllows(card, skill.zones)) add("plan", "zone-use", zoneSource, "Przeznaczenie terenu", "fail", say(`Strefa ${card.localPlan?.zone || card.generalPlan?.zone} nie dopuszcza tego typu zabudowy.`, `Zone ${card.localPlan?.zone || card.generalPlan?.zone} does not allow this type of building.`));
   else if (!card.localPlan?.zone && (card.localPlan || missing("localPlans") || !card.generalPlan))
     add("plan", "zone-use", zoneSource, "Przeznaczenie terenu", "verify", say("Nie ustalono przeznaczenia w planie miejscowym. Sprawdź, czy dopuszcza tę zabudowę.", "The zone in the local plan is not known. Check whether it allows this building."));
 
@@ -419,15 +467,18 @@ export function checkInnerLines(card: ParcelCard, buildings: LayoutElement[], ad
       : say("Budynki stoją z dala od granic między działkami terenu.", "The buildings stand away from the boundaries between the plots of the site."), near.map(({ b }) => b.id));
 }
 
-/** The figures are counted for the main zone only, so where the plots differ no rule of the plan is certain. */
-export function checkSeveralPlans(card: ParcelCard, results: RuleResult[], source: string, add: Add) {
+/** Courts count the limits of a site in several zones in different ways, so there no rule of the plan is certain. */
+export function checkSeveralPlans(card: ParcelCard, results: RuleResult[], source: string, add: Add, onlyMain = false) {
   const mixed = mixedPlots(card);
   if (!mixed.plan && !mixed.general) return;
-  const text = say(`Działki terenu mają różne plany lub strefy (${zonesText(card.plots)}), a liczona jest główna.`, `The plots of the site have different plans or zones (${zonesText(card.plots)}), and only the main one is counted.`);
+  const text = say(`Działki terenu mają różne plany lub strefy (${zonesText(card)})${onlyMain ? ", a liczona jest główna" : ""}.`, `The plots of the site have different plans or zones (${zonesText(card)})${onlyMain ? ", and only the main one is counted" : ""}.`);
   for (const r of results)
-    if (((mixed.plan && r.level === "plan") || (mixed.general && r.level === "general-plan")) && (r.status === "pass" || r.id === "zone-use")) Object.assign(r, { status: "verify", detail: `${r.detail} ${text}` });
+    if (((mixed.plan && r.level === "plan") || (mixed.general && r.level === "general-plan")) && (r.status === "pass" || (r.id === "zone-use" && r.status !== "fail"))) Object.assign(r, { status: "verify", detail: `${r.detail} ${text}` });
   if (mixed.plan && !results.some((r) => r.id === "zone-use")) add("plan", "zone-use", source, "Przeznaczenie terenu", "verify", text);
 }
+
+/** What is built on the site or on its part in one zone. */
+interface Counted { name: string; end: string; buildings: LayoutElement[]; coverage: number; floorAreaRatio: number; green: number; height: number }
 
 export type Add = (level: Level, id: string, source: string, title: string, status: Status, detail: string, elements?: string[]) => void;
 

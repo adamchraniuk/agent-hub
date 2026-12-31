@@ -1,5 +1,6 @@
 import { useSay } from "language/react";
-import { MAX_PLOTS, plotNumbers } from "@/lib/site";
+import { plotNumbers } from "@/lib/parcelId";
+import { MAX_PLOTS, plotZones } from "@/lib/site";
 import type { ParcelCard } from "@/lib/types";
 import { num } from "./api";
 
@@ -17,6 +18,7 @@ export function SitePlots({ card, locked, working, onChange, onMap }: Props) {
   const say = useSay();
   const ids = card.plots.map((p) => p.id);
   const numbers = plotNumbers([...ids, ...card.around.map((p) => p.id)]);
+  const zones = plotZones(card);
   const full = ids.length >= MAX_PLOTS;
   return (
     <section data-testid="site-plots">
@@ -27,7 +29,7 @@ export function SitePlots({ card, locked, working, onChange, onMap }: Props) {
           <li key={p.id}>
             <div>
               <strong>{numbers[i]}</strong> {num(p.registeredArea ?? p.area, 0)} m²{p.landUse.length > 0 && `, ${p.landUse.map((u) => u.code).join(", ")}`}
-              <small>{p.plan ? `${say("plan", "plan")} ${p.plan}, ${say("strefa", "zone")} ${p.zone || "?"}` : say("bez planu miejscowego", "no local plan")}{p.generalZone && `, ${say("plan ogólny", "general plan")} ${p.generalZone}`}</small>
+              <small>{zones[i]}</small>
             </div>
             {ids.length > 1 && (i ? <button type="button" className="s" disabled={locked} onClick={() => onChange(ids.filter((id) => id !== p.id))}>{say("Odłącz", "Take out")}<span className="vh"> {numbers[i]}</span></button>
               : <small title={say("Projekt jest zapisany pod tą działką. Aby ją pominąć, zacznij projekt od innej.", "The project is saved under this plot. To leave it out, start a project from another one.")}>{say("główna", "main")}</small>)}

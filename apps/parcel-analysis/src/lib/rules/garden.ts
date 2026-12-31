@@ -191,7 +191,7 @@ export function checkGarden(card: ParcelCard, zoning: Zoning, skill: SkillRules,
 
   const buildings: LayoutElement[] = [];
   skill.rules.forEach((rule, i) => checkCompany(rule, `company-${i}`, elements.filter((e) => !e.existing), buildings, add));
-  if (results.some((r) => r.level === "plan")) checkSeveralPlans(card, results, card.localPlan ? `plan nr ${card.localPlan.plan}` : "plan ogólny", add);
+  if (results.some((r) => r.level === "plan")) checkSeveralPlans(card, results, card.localPlan ? `plan nr ${card.localPlan.plan}` : "plan ogólny", add, true);
   return { results, metrics, ok: !results.some((r) => r.status === "fail") };
 }
 
