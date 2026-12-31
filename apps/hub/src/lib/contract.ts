@@ -123,7 +123,7 @@ export interface WaitingThing {
   amount: string;
   /** What the button does. */
   action: string;
-  /** How many matters stand in this one row. */
+  /** How many invoices, findings or imports this one row stands for. */
   many: number;
   /** From when it waits, or null when nobody knows. */
   since: string | null;

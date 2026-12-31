@@ -15,8 +15,8 @@ const RECENT = 4;
 
 function waitingWords(say: Say, count: number): string {
   const form = new Intl.PluralRules(localeOf(spoken())).select(count);
-  if (count === 1) return say("Czeka na Ciebie jedna sprawa", "One matter waits for you");
-  return say(form === "few" ? `Czekają na Ciebie ${count} sprawy` : `Czeka na Ciebie ${count} spraw`, `${count} matters wait for you`);
+  if (count === 1) return say("Czeka na Ciebie jedna rzecz", "One thing waits for you");
+  return say(form === "few" ? `Czekają na Ciebie ${count} rzeczy` : `Czeka na Ciebie ${count} rzeczy`, `${count} things wait for you`);
 }
 
 interface Props {

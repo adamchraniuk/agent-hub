@@ -41,7 +41,7 @@ test("an order without a decision waits first, and its button leads to the card,
   await agentHas(page, { things: MANY });
   await orderInChat(page);
   await page.goto("/");
-  await expect(title(page)).toHaveText("Czeka na Ciebie 9 spraw");
+  await expect(title(page)).toHaveText("Czeka na Ciebie 9 rzeczy");
   await expect(things(page)).toHaveCount(6);
   expect(await names(page)).toEqual(["Zamówienie do potwierdzenia", "Kwoty się nie zgadzają: Opakowania Szary Zając", "Duplikat: Chmurnik Software", "Niewysłana wiadomość", "Import czeka na wybór firmy", "Brak faktury: Telekom Świerszcz"]);
   await expect(things(page).first()).toContainText("Testowa Papiernia");
@@ -56,7 +56,7 @@ test("an order without a decision waits first, and its button leads to the card,
   await page.getByRole("button", { name: "Potwierdzam", exact: true }).click();
   await expect(page.getByRole("link", { name: "Pokaż nić" })).toBeVisible();
   await page.goto("/");
-  await expect(title(page)).toHaveText("Czeka na Ciebie 8 spraw");
+  await expect(title(page)).toHaveText("Czeka na Ciebie 8 rzeczy");
 });
 
 test("the field and the hub's own card do not wait for an agent, and a silent one is named without a full number", async ({ page }) => {
@@ -74,7 +74,7 @@ test("the field and the hub's own card do not wait for an agent, and a silent on
 
   await agentHas(page, { silent: false });
   await silent.getByRole("button", { name: "Spróbuj ponownie" }).click();
-  await expect(title(page)).toHaveText("Czeka na Ciebie 9 spraw");
+  await expect(title(page)).toHaveText("Czeka na Ciebie 9 rzeczy");
   await expect(silent).toHaveCount(0);
 
   await agentHas(page, { silent: true });
@@ -106,7 +106,7 @@ test("a thing opens its place in the window beside the desk, and leaves the list
   await agentHas(page, { things: MANY.filter(({ id }) => id !== "all") });
   await screen.getByRole("button", { name: "Załatwione" }).click();
   await page.keyboard.press("Escape");
-  await expect(title(page)).toHaveText("Czeka na Ciebie 7 spraw");
+  await expect(title(page)).toHaveText("Czeka na Ciebie 7 rzeczy");
   await expect(all).toHaveCount(0);
   for (const [name, shown] of [["Brak faktury", "2026-11 uwaga missing"], ["Import czeka", "wszystkie import file"], ["Duplikat", /2026-12 faktura 0a1b/]] as const) {
     await things(page).filter({ hasText: name }).getByRole("button").click();
@@ -119,7 +119,7 @@ test("a thing opens its place in the window beside the desk, and leaves the list
 test("what was done in another tab leaves the desk when the person comes back, and then nothing waits", async ({ page, context }) => {
   await orderInChat(page);
   await page.goto("/");
-  await expect(title(page)).toHaveText("Czeka na Ciebie jedna sprawa");
+  await expect(title(page)).toHaveText("Czeka na Ciebie jedna rzecz");
   const other = await context.newPage();
   await other.goto("/");
   await other.getByRole("link", { name: /^Zobacz i zdecyduj/ }).click();
@@ -157,7 +157,7 @@ test("a plot opens its editor, a question there begins a conversation about it, 
   let left = [{ ...row, opens: { plot: id } }];
   await page.route("**/api/waiting/invoices", (route) => route.fulfill({ json: left }));
   await page.goto("/");
-  await expect(title(page)).toHaveText("Czeka na Ciebie jedna sprawa");
+  await expect(title(page)).toHaveText("Czeka na Ciebie jedna rzecz");
   await page.getByRole("button", { name: /^Popraw układ/ }).click();
   await expect(page.frameLocator("iframe").getByRole("heading")).toHaveText(`Edytor ${id}`);
   await page.keyboard.press("Escape");
@@ -174,6 +174,19 @@ test("a plot opens its editor, a question there begins a conversation about it, 
   await expect(page).toHaveURL(/\/\?c=/);
   await expect(page.getByLabel("Co zmienić")).toBeVisible();
   await expect(page.frameLocator("iframe").getByRole("heading")).toHaveText(`Edytor ${id}`);
+});
+
+test("the number of things has its own form in each language", async ({ page, browser }) => {
+  await agentHas(page, { things: MANY.slice(0, 3) });
+  await page.goto("/");
+  await expect(title(page)).toHaveText("Czekają na Ciebie 3 rzeczy");
+  const english = await (await browser.newContext({ locale: "en-GB" })).newPage();
+  await english.goto("/");
+  await expect(title(english)).toHaveText("3 things wait for you");
+  await agentHas(page, { things: MANY.slice(0, 1) });
+  await english.reload();
+  await expect(title(english)).toHaveText("One thing waits for you");
+  await english.context().close();
 });
 
 test("on a phone the desk is one column that does not go sideways, and the keyboard reaches each thing", async ({ page }) => {

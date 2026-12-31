@@ -58,7 +58,7 @@ test("the desk asks for no Office of a new guest, and later leads to the real ma
   await send(page, "Czego brakuje w fakturach Kwarcowej Piekarni w zeszłym miesiącu?");
   await expect(page.getByRole("region", { name: /^Kwarcowa Piekarnia/ })).toBeVisible();
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Czeka(ją)? na Ciebie \d+ spraw/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Czeka(ją)? na Ciebie \d+ rzeczy$/);
   const all = page.getByRole("button", { name: /^Pokaż wszystkie \(\d+\)$/ });
   if (await all.isVisible()) await all.click();
   await page.screenshot({ path: "test-results/real-desk.png", fullPage: true });
