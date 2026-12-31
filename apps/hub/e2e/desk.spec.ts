@@ -150,6 +150,32 @@ test("a trail begins at a Finding with an Invoice, and not where there is none",
   await expect(things(page).filter({ hasText: "Duplikat" }).getByRole("link", { name: "Pokaż nić" })).toHaveAttribute("href", `/trails/invoice/${waits().invoice}`);
 });
 
+/** No agent of plots is asked yet, so the answer of another one stands for it. The screen does not know the difference. */
+test("a plot opens its editor, a question there begins a conversation about it, and closing the window asks what still waits", async ({ page }) => {
+  const id = "326201_1.4119.16/9";
+  const { view: _, invoice: __, ...row } = waits({ id, kind: "plot", title: "Złamane zasady: 2", company: "", detail: "Działka 16/9", amount: "", action: "Popraw układ" });
+  let left = [{ ...row, opens: { plot: id } }];
+  await page.route("**/api/waiting/invoices", (route) => route.fulfill({ json: left }));
+  await page.goto("/");
+  await expect(title(page)).toHaveText("Czeka na Ciebie jedna sprawa");
+  await page.getByRole("button", { name: /^Popraw układ/ }).click();
+  await expect(page.frameLocator("iframe").getByRole("heading")).toHaveText(`Edytor ${id}`);
+  await page.keyboard.press("Escape");
+  await expect(things(page)).toHaveCount(1);
+  await page.getByRole("button", { name: /^Popraw układ/ }).click();
+  left = [];
+  await page.goBack();
+  await expect(title(page)).toHaveText(/^(Nic na Ciebie nie czeka|Od czego zaczniemy)/);
+
+  left = [{ ...row, opens: { plot: id } }];
+  await page.reload();
+  await page.getByRole("button", { name: /^Popraw układ/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Zapytaj o nią" }).click();
+  await expect(page).toHaveURL(/\/\?c=/);
+  await expect(page.getByLabel("Co zmienić")).toBeVisible();
+  await expect(page.frameLocator("iframe").getByRole("heading")).toHaveText(`Edytor ${id}`);
+});
+
 test("on a phone the desk is one column that does not go sideways, and the keyboard reaches each thing", async ({ page }) => {
   await agentHas(page, { things: MANY });
   await page.setViewportSize({ width: 390, height: 844 });

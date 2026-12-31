@@ -7,10 +7,10 @@ const ids = (things: WaitingThing[]) => things.map(({ id }) => id).join(" ");
 
 test("the kind decides first, then the age, and one without a known age comes last", () => {
   const mixed = [
-    thing("invoices", "invoices", "2026-01-01"), thing("finding", "finding", "2026-02-01"), thing("import", "import"), thing("message", "message", "2026-12-01T10:00:00.000Z"),
+    thing("invoices", "invoices", "2026-01-01"), thing("plot", "plot", "2026-01-02"), thing("finding", "finding", "2026-02-01"), thing("import", "import"), thing("message", "message", "2026-12-01T10:00:00.000Z"),
     thing("blocking", "unknown"), thing("blocking", "new", "2026-12-20"), thing("blocking", "old", "2026-11-20"), thing("order", "order", "2026-12-31T10:00:00.000Z"),
   ];
-  expect(ids(inOrder(mixed))).toBe("order old new unknown message import finding invoices");
+  expect(ids(inOrder(mixed))).toBe("order old new unknown message import finding plot invoices");
   expect(ids(mixed)).toStartWith("invoices");
 });
 

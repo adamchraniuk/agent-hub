@@ -4,7 +4,7 @@ import { localeOf, type Say, spoken } from "language";
 import { useSay } from "language/react";
 import Link from "next/link";
 import { useEffect, useId, useState } from "react";
-import { agentNames, type InvoicesView, type WaitingThing } from "@/lib/contract";
+import { agentNames, type WaitingThing } from "@/lib/contract";
 import { dated } from "../api";
 import { useThings } from "../Things";
 import { TrailLink } from "../TrailLink";
@@ -22,13 +22,14 @@ function waitingWords(say: Say, count: number): string {
 interface Props {
   examples: string[];
   onAsk: (example: string) => void;
-  onInvoices: (thing: WaitingThing, view: InvoicesView) => void;
+  /** Shows the place of the decision in the window. */
+  onOpen: (thing: WaitingThing) => void;
   /** Grows when something was done in the window beside the desk. */
   changes: number;
 }
 
 /** What waits for the person, from the hub and the agents. Nothing is decided here: a button opens the place of the decision. */
-export function Desk({ examples, onAsk, onInvoices, changes }: Props) {
+export function Desk({ examples, onAsk, onOpen, changes }: Props) {
   const say = useSay();
   const { talks, artifacts } = useThings();
   const { things, complete, asking, silent, retry } = useWaiting(changes, () => { talks.reload(); artifacts.reload(); });
@@ -50,7 +51,7 @@ export function Desk({ examples, onAsk, onInvoices, changes }: Props) {
         <p>{things.length ? new Date().toLocaleDateString(localeOf(spoken()), { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : say("Napisz, czego potrzebujesz. Hub sam wybierze agenta.", "Write what you need. The hub chooses the agent.")}</p>
         {asking && !begins && <p role="status">{say("Sprawdzam, co na Ciebie czeka…", "Checking what waits for you…")}</p>}
       </header>
-      {things.length > 0 && <ul className="things" aria-label={say("Co na Ciebie czeka", "What waits for you")}>{listed.map((thing) => <Thing key={`${thing.kind} ${thing.id}`} thing={thing} onInvoices={onInvoices} />)}</ul>}
+      {things.length > 0 && <ul className="things" aria-label={say("Co na Ciebie czeka", "What waits for you")}>{listed.map((thing) => <Thing key={`${thing.kind} ${thing.id}`} thing={thing} onOpen={onOpen} />)}</ul>}
       {things.length > SHOWN && (
         <button type="button" className="more" aria-expanded={all} onClick={() => setAll(!all)}>{all ? say("Pokaż mniej", "Show fewer") : complete ? say(`Pokaż wszystkie (${things.length})`, `Show all (${things.length})`) : say("Pokaż wszystkie", "Show all")}</button>
       )}
@@ -71,20 +72,20 @@ export function Desk({ examples, onAsk, onInvoices, changes }: Props) {
   );
 }
 
-function Thing({ thing, onInvoices }: { thing: WaitingThing; onInvoices: Props["onInvoices"] }) {
+function Thing({ thing, onOpen }: { thing: WaitingThing; onOpen: Props["onOpen"] }) {
   const { kind, title, company, detail, amount, action, many, invoice, opens } = thing;
   const id = useId();
   const [heading, button] = [`${id}-title`, `${id}-do`];
   return (
     <li className={`thing ${kind}`} aria-labelledby={heading}>
-      <div className={many > 1 ? "look pile" : "look"} aria-hidden="true"><div className="sheet"><small>{company || "?"}</small>{amount ? <b><span>{amount}</span></b> : many > 1 ? <b>{many}</b> : <i />}<i /><i /></div></div>
+      <div className={many > 1 ? "look pile" : "look"} aria-hidden="true"><div className="sheet"><small>{company || (kind === "import" ? "?" : "")}</small>{amount ? <b><span>{amount}</span></b> : many > 1 ? <b>{many}</b> : <i />}<i /><i /></div></div>
       <div className="about">
         <h2 id={heading}>{title}</h2>
         <p>{company && <strong>{company}</strong>}{company && (detail || amount) && " · "}{[detail, amount].filter(Boolean).join(" · ")}</p>
         <div className="row">
           {"conversation" in opens
             ? <Link id={button} className="button main" aria-labelledby={`${button} ${heading}`} href={`/?c=${encodeURIComponent(opens.conversation)}`}>{action}</Link>
-            : <button type="button" id={button} className="main" aria-labelledby={`${button} ${heading}`} onClick={() => onInvoices(thing, opens.view)}>{action}</button>}
+            : <button type="button" id={button} className="main" aria-labelledby={`${button} ${heading}`} onClick={() => onOpen(thing)}>{action}</button>}
           {invoice && <TrailLink kind="invoice" id={invoice} />}
         </div>
       </div>

@@ -21,6 +21,8 @@
 .finding b span { background: linear-gradient(transparent 45%, var(--mark) 45%); }
 .message .sheet { background: var(--note); border-radius: 2px 2px 26px 2px; }
 .import .sheet > small { width: 60%; padding: 3px 9px; border: 2px dashed var(--thread); color: var(--ink); font-size: var(--t3); }
+.plot .sheet::after { content: ""; position: absolute; right: 18px; bottom: 14px; width: 46%; height: 62%; border: 3px solid var(--thread); background: var(--line); transform: skewX(-9deg); }
+.plot .look i { width: 38%; }
 .about { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
 .about h2 { margin: 0; font-size: var(--t4); line-height: 1.25; }
 .about p { margin: 0; font-size: var(--t2); }

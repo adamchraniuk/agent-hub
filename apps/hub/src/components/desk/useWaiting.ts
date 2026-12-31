@@ -38,7 +38,7 @@ export function useWaiting(changes: number, onReturn: () => void) {
       window.removeEventListener("focus", back);
     };
   }, [ask]);
-  useEffect(() => { if (changes) ask("invoices"); }, [changes, ask]);
+  useEffect(() => { if (changes) WAITING_AGENTS.forEach(ask); }, [changes, ask]);
 
   const partOf = (source: Source) => parts[source] ?? { things: null, silent: false };
   return {

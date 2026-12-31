@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, expect, spyOn, test } from "bun:test";
 import { startTestAuth, type TestAuth } from "auth-client/testing";
 import { testDatabase } from "database/testing";
 import type { HubMessage, WaitingThing } from "../../../lib/contract";
+import { answerWith } from "../../../lib/agents/waiting";
 import { store } from "../../../lib/store/db";
 import northdesk from "../../../testing/recorded/northdesk.json";
 import { startFakeAgents } from "../../../testing/fakeAgents";
@@ -66,7 +67,7 @@ test("the things of an agent come with the place where they open, for a guest to
   const { view, ...thing } = DUPLICATE;
   for (const [id, role] of [["ola", "user"], ["gosia", "guest"]] as const) {
     const response = await asked(id, "invoices", role);
-    expect([response.status, await response.json()]).toEqual([200, [{ ...thing, opens: { agentId: "invoices", view } }]]);
+    expect([response.status, await response.json()]).toEqual([200, [{ ...thing, opens: { view } }]]);
   }
   expect((await asked("ola", "writing")).status).toBe(404);
 });
@@ -80,4 +81,13 @@ test("an agent that is silent for three seconds, or says something unknown, is a
     expect((await asked("ola")).status).toBe(502);
     expect(Date.now() - began).toBeWithin(2900, 4500);
   });
+});
+
+test("an agent of plots joins with its kind alone, and names only what it may", () => {
+  const { view: _, invoice: __, ...row } = DUPLICATE;
+  const plot = { ...row, kind: "plot", company: "", amount: "", plot: "326201_1.4119.16/9" };
+  const { plot: id, ...thing } = plot;
+  const answer = answerWith(["plot"]);
+  expect(answer.parse({ things: [plot] })).toEqual({ things: [{ ...thing, opens: { plot: id } }] } as never);
+  for (const wrong of [DUPLICATE, { ...plot, kind: "invoices" }, { ...plot, plot: "//example.com" }, thing]) expect(answer.safeParse({ things: [wrong] }).success).toBe(false);
 });
