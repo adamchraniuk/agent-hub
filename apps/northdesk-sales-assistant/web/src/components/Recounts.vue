@@ -50,7 +50,7 @@ function submit(id: string) {
         <ul v-else>
           <li v-for="one in open" :key="one.id">
             <button type="button" :aria-current="one.id === selected || undefined" @click="show(one.id)">
-              <b>{{ nameOf(one) }}</b><span class="money">{{ itemOf(one.sku)?.onHand }}</span>
+              <b>{{ nameOf(one) }}</b><span v-if="itemOf(one.sku)" class="money">{{ say("na stanie", "on hand") }} {{ itemOf(one.sku)!.onHand }}</span>
               <small>{{ one.sku }}, {{ dateTime(one.createdAt) }}</small>
             </button>
           </li>
@@ -60,7 +60,7 @@ function submit(id: string) {
           <ul>
             <li v-for="one in resolved" :key="one.id">
               <button type="button" :aria-current="one.id === selected || undefined" @click="show(one.id)">
-                <b>{{ nameOf(one) }}</b><span class="money">{{ one.resolution?.previousOnHand }} → {{ one.resolution?.countedOnHand }}</span>
+                <b>{{ nameOf(one) }}</b><span class="money">{{ say(`było ${one.resolution?.previousOnHand}, jest ${one.resolution?.countedOnHand}`, `was ${one.resolution?.previousOnHand}, is ${one.resolution?.countedOnHand}`) }}</span>
                 <small>{{ one.sku }}, {{ dateTime(one.resolution?.resolvedAt ?? one.createdAt) }}</small>
               </button>
             </li>

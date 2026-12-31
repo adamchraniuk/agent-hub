@@ -276,3 +276,4 @@ test("a phone shows the list, then the details, then the list again, and nothing
   await expect(page.getByRole("searchbox")).toBeVisible();
   expect(await isTooWide(page)).toBe(false);
 });
+  await expect(list(page, "Zgłoszenia przeliczenia")).toContainText(/na stanie \d+/);
