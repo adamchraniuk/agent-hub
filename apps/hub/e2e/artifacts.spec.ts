@@ -203,15 +203,20 @@ test("a month report: in the chat, saved in the panel without and with a change,
   expect(bodies.at(-1).body).toMatchObject({ last: { company: "Kwarcowa Piekarnia", month: "2026-11" }, artifact: expect.stringMatching(/2026-11$/) });
 });
 
-test("a question from a button on the screen of invoices goes to its agent, and the window follows the answer", async ({ page }) => {
+test("a question from a button on the screen of invoices goes to its agent, and the window stays where the person is", async ({ page }) => {
   await page.request.get(`${AGENTS}/reset`);
   await page.goto("/");
   await say(page, "Przygotuj raport miesiąca Kwarcowej Piekarni");
   await page.getByRole("button", { name: OPEN }).click();
+  const showing = page.frameLocator("iframe").getByRole("heading");
+  await expect(showing).toHaveText("2026-11 lista");
+  const title = page.getByRole("dialog", { name: "Okno faktur" }).getByText(/^Odpowiedź o: /);
+  const about = (await title.first().textContent())!;
   await page.frameLocator("iframe").getByRole("button", { name: "Napisz do firmy" }).click();
   await expect(page.getByRole("article")).toHaveCount(4);
   await expect(page.getByRole("dialog", { name: "Okno faktur" })).toBeVisible();
   await expect.poll(async () => (await (await page.request.get(`${AGENTS}/stats`)).json()).bodies.at(-1).body.text).toBe("A koszty według kategorii?");
+  await expect(title.first()).toHaveText(about);
 });
 
 test("a message to a company: the draft in the chat, an edit and the sending in the panel, one after another, are versions of one artifact", async ({ page }) => {

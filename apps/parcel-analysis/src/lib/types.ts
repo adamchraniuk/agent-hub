@@ -56,12 +56,48 @@ export interface GeneralPlanZone {
 export interface Edge {
   segment: Segment;
   side: number;
+  /** A unit vector that points out of the plot. */
+  normal: Point;
   road: boolean;
   /** No register names the road here; the user showed the way in on this side. */
   byUser?: true;
 }
 
-/** Local coordinates in metres: x to the east, y to the north, measured from `origin` in `crs`. */
+/** One plot of the register in a site. */
+export interface SitePlot {
+  id: string;
+  polygon: Polygon;
+  area: number;
+  registeredArea: number | null;
+  landUse: ParcelCard["landUse"];
+  /** Number of the local plan, null without one. */
+  plan: string | null;
+  /** Empty when it is not known. */
+  zone: string;
+  /** The symbol comes from the drawing or from a person, because no service gives it. */
+  zoneByUser: boolean;
+  /** Percent of the plot in that zone, when others take the rest. */
+  zoneShare?: number;
+  documentUrl: string | null;
+  general: GeneralPlanZone | null;
+  /** The register calls the plot a road. */
+  road: boolean;
+}
+
+/** A plot that shares a boundary with the site. */
+export interface PlotBeside {
+  id: string;
+  /** About how many metres of the boundary they share. */
+  shared: number;
+  road: boolean;
+  /** A building of the register stands on both. */
+  sharesBuilding: boolean;
+}
+
+/**
+ * A site: one plot, or several that a person treats as one. `id` is that of the main plot, and `polygon` is the outline of them all.
+ * Local coordinates in metres: x to the east, y to the north, measured from `origin` in `crs`. The origin comes from the main plot, so they can be negative.
+ */
 export interface ParcelCard {
   id: string;
   region: string;
@@ -72,6 +108,11 @@ export interface ParcelCard {
   fromFixture: boolean;
   origin: Point;
   polygon: Polygon;
+  /** The main plot first. */
+  plots: SitePlot[];
+  /** Boundaries between the plots of the site. No rule measures to them. */
+  joins: Segment[];
+  around: PlotBeside[];
   measurements: Measurements;
   edges: Edge[];
   neighbours: { id: string; polygon: Polygon }[];
@@ -133,6 +174,10 @@ export interface Zoning {
   acceptedBy?: "agent";
   /** Why the resolution itself was not read. */
   unread?: string;
+  /** Limits of the other zones of a site, by the id of their ZoneArea. They are confirmed together with the main ones. */
+  others?: { area: string; zoning: Zoning }[];
+  /** The main zone of the site has changed and nobody has read or typed the limits of the new one. */
+  toRead?: true;
 }
 
 export const ELEMENT_KINDS = [

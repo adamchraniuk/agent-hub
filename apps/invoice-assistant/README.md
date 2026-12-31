@@ -6,7 +6,7 @@ The Invoices of an accounting Office in one list, whichever Source they came fro
 
 Files can also come with a message in the hub's chat, and the answer says what became of each.
 
-A person can also ask about the Invoices: in the hub's chat, with this screen beside it, or in the field at the bottom of the screen. It also finds what stands in the documents. The agent only answers, prepares the Month Report and drafts a Company Message. A person edits the message and sends it with a click, and the sending is simulated: nothing leaves the computer. The agent cannot approve, reject, take a decision back, correct, send or delete anything.
+A person can also ask about the Invoices: in the hub's chat, with this screen beside it, or in the field at the bottom of the screen. It also finds what stands in the documents. The agent only answers, prepares the Month Report and drafts a Company Message. While it writes, the person goes on with other matters: the matter says that a draft is being written and then leads to it, and the way back leads to the same matter. A person edits the message and sends it with a click, and the sending is simulated: nothing leaves the computer. The agent cannot approve, reject, take a decision back, correct, send or delete anything.
 
 ![What needs attention, and an Invoice open at the place where its VAT is wrong](docs/screen.png)
 

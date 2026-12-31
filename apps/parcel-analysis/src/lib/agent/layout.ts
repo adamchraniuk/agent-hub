@@ -11,9 +11,11 @@ import { buildableArea, type CheckResult, checkLayout, zoneAllows } from "../rul
 import { LARGEST, layoutSize } from "../rules/size";
 import type { Skill } from "../skills";
 import type { Assumptions, Brief, Layout, ParcelCard, Zoning } from "../types";
-import { describeGarden, GARDEN_SYSTEM, gardenAnswer, gardenText, LABELS_LANGUAGE, screenLanguage, toGarden } from "./garden";
+import { describeGarden, GARDEN_SYSTEM, gardenAnswer, gardenText, LABELS_LANGUAGE, outlineText, screenLanguage, toGarden } from "./garden";
 import { PieceBook } from "./pieces";
 import { PlantBook } from "./plants";
+import { zoningFromGeneralPlan } from "./zoning";
+import { planAreas, type ZoneArea, zoningOf } from "../zoneAreas";
 import { addUsage, type ModelCall, ModelFailure, ProviderFailure, type Usage } from "./model";
 
 export const MAX_CORRECTIONS = 3;
@@ -66,14 +68,29 @@ function region(title: string, polygons: Polygon[]): string {
   Largest rectangle inside: centre (${n1(r.x)}, ${n1(r.y)}), width ${n1(r.width - 0.05)}, depth ${n1(r.depth - 0.05)}, rotation ${n1(r.rotation)}`;
 }
 
+/** Each zone of a site has its own limits, and those above are of the first one. */
+function otherLimits(card: ParcelCard, zoning: Zoning, skill: Skill): string {
+  const [main, ...others] = planAreas(card);
+  if (!others.length) return "";
+  const size = (part: ZoneArea) => part.polygons.reduce((sum, p) => sum + area(p), 0);
+  const line = (part: ZoneArea) => {
+    const v = zoningOf(zoning, part.id)?.values ?? zoningFromGeneralPlan(part.general).values;
+    const m2 = (percent: number | null) => (percent === null ? "unknown" : `${percent}% = ${n1((size(part) * percent) / 100)} m2`);
+    const rate = skill.rules.use === "service" ? v.parkingPer1000 : v.parkingPerDwelling;
+    return `- ${part.polygons.map(ringText).join(" | ")}, ${n1(size(part))} m2: coverage max ${m2(v.maxCoverage)}, floor area ratio max ${v.maxFloorAreaRatio ?? "unknown"}, green min ${m2(v.minGreen)}, height max ${v.maxHeight ?? "unknown"} m, parking ${rate ?? "unknown"}`;
+  };
+  return `The site lies in several zones. The limits above hold for ${main!.polygons.map(ringText).join(" | ")}, ${n1(size(main!))} m2, and are counted from that part alone. The other parts have their own limits, counted from each part alone:\n${others.map(line).join("\n")}\n`;
+}
+
 export function describeTask(card: ParcelCard, zoning: Zoning, skill: Skill, brief: Brief, assumptions: Assumptions, variant: Skill["variants"][number]): string {
   const v = zoning.values;
   const plot = plotArea(card);
   const limit = (name: string, value: number | null, text: (n: number) => string) => `- ${name}: ${value === null ? "unknown" : text(value)}`;
   const g = card.generalPlan;
+  const b = bounds(card.polygon[0]!);
   return `<parcel>
-Boundary: ${ringText(card.polygon)}
-Size: ${n1(bounds(card.polygon[0]!).maxX)} x ${n1(bounds(card.polygon[0]!).maxY)} m, area ${n1(card.measurements.area)} m2, area that counts for ratios ${n1(plot)} m2
+Boundary: ${outlineText(card)}
+Size: ${n1(b.maxX - b.minX)} x ${n1(b.maxY - b.minY)} m, from (${n1(b.minX)}, ${n1(b.minY)}) to (${n1(b.maxX)}, ${n1(b.maxY)}), area ${n1(card.measurements.area)} m2, area that counts for ratios ${n1(plot)} m2
 Boundary parts:
 ${card.edges.map((e) => `- (${n1(e.segment[0][0])}, ${n1(e.segment[0][1])}) to (${n1(e.segment[1][0])}, ${n1(e.segment[1][1])}): ${e.road ? "ROAD, no distance required" : "neighbour"}`).join("\n")}
 Access point: ${assumptions.access ? `a drive must start at (${n1(assumptions.access[0])}, ${n1(assumptions.access[1])})` : "choose a place on a ROAD boundary"}
@@ -89,7 +106,7 @@ ${limit("floor area ratio, max", v.maxFloorAreaRatio, (n) => `${n} = ${n1(plot *
 ${limit("green area, min", v.minGreen, (n) => `${n}% = ${n1((plot * n) / 100)} m2, so all elements together cover at most ${n1(plot * (1 - n / 100))} m2`)}
 ${limit("height, max", v.maxHeight, (n) => `${n} m`)}
 ${skill.rules.use === "service" ? limit("parking", v.parkingPer1000, (n) => `${n} spaces per 1000 m2 of usable area; usable area = footprint x storeys x ${skill.rules.usableAreaFactor}; round up`) : limit("parking", v.parkingPerDwelling, (n) => `${n} per dwelling`)}
-${g && card.localPlan ? `General plan, stay within it if you can: coverage ${g.maxCoverage ?? "?"}%, floor area ratio ${g.maxFloorAreaRatio ?? "?"}, green ${g.minGreen ?? "?"}%, height ${g.maxHeight ?? "?"} m` : ""}
+${otherLimits(card, zoning, skill)}${g && card.localPlan ? `General plan, stay within it if you can: coverage ${g.maxCoverage ?? "?"}%, floor area ratio ${g.maxFloorAreaRatio ?? "?"}, green ${g.minGreen ?? "?"}%, height ${g.maxHeight ?? "?"} m` : ""}
 </limits>
 
 <conditions>

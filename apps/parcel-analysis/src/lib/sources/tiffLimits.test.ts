@@ -281,13 +281,12 @@ test("a detailed drawing without smaller copies is read in blocks, with every pl
   }
   // The sheet gives all tiles the same bytes, so each strip repeats the first 200 rows.
   const strip = rows.subarray(0, width * 200 * 3);
-  let [last, longest] = [performance.now(), 0];
+  let turns = 0;
   const file = sheet({ width, height, tile: [width, 200], compression: 8, packed: deflateSync(strip, { level: 1 }) });
-  const pulse = setInterval(() => { longest = Math.max(longest, performance.now() - last); last = performance.now(); }, 5);
-  last = performance.now();
+  const pulse = setInterval(() => { turns++; }, 1);
   const [wide, near] = [(await cut(file, 120))![0]!, (await cut(file, 25))![0]!];
   clearInterval(pulse);
-  expect(longest).toBeLessThan(1_000);
+  expect(turns).toBeGreaterThan(20);
   expect(near.width).toBe(1_225);
   expect(wide.width / wide.height).toBeCloseTo((wide.box.maxX - wide.box.minX) / (wide.box.maxY - wide.box.minY), 2);
   const at = pixelsOf(wide.image, wide.width, wide.height);

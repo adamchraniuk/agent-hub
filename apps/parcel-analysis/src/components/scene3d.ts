@@ -45,6 +45,9 @@ function shapeFrom(polygon: Polygon): THREE.Shape {
 
 const UP = new THREE.Vector3(0, 1, 0);
 
+/** Shown while walking, but not in a picture, where a model would paint paving in its place. */
+const PLOT_LINE = "plot-line";
+
 class Builder {
   readonly group = new THREE.Group();
   private readonly parts = new Map<string, { geometry: THREE.BufferGeometry; material: THREE.Material; items: { matrix: THREE.Matrix4; color: THREE.Color }[] }>();
@@ -66,10 +69,11 @@ class Builder {
   }
 
   done(): THREE.Group {
-    for (const { geometry, material, items } of this.parts.values()) {
+    for (const [kind, { geometry, material, items }] of this.parts) {
       const mesh = new THREE.InstancedMesh(geometry, material, items.length);
+      mesh.name = kind;
       items.forEach((x, i) => { mesh.setMatrixAt(i, x.matrix); mesh.setColorAt(i, x.color); });
-      mesh.castShadow = true;
+      mesh.castShadow = kind !== PLOT_LINE;
       mesh.receiveShadow = true;
       this.group.add(mesh);
     }
@@ -116,13 +120,18 @@ function build(card: ParcelCard, elements: LayoutElement[], m: Moment, plants: P
     else if (e.kind === "tree") tree(plants, e, m, rnd);
     else if (e.kind === "bed" || e.kind === "hedge") { b.flat([shapeOf(e)], 0.02, 0.05, "#6f5842", false); bedPlants(plants, e, m, rnd); }
   });
-  const ring = card.polygon[0]!;
-  ring.forEach((p, i) => {
+  for (const ring of card.polygon) ring.forEach((p, i) => {
     const q = ring[(i + 1) % ring.length]!;
     const length = Math.hypot(q[0] - p[0], q[1] - p[1]);
     if (length < 0.2) return;
     b.item("box", () => new THREE.BoxGeometry(1, 1, 1), () => new THREE.MeshStandardMaterial({ roughness: 0.85 }), "#5d646c", at((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, 0.06), [length, 0.12, 0.06], Math.atan2(q[1] - p[1], q[0] - p[0]));
   });
+  for (const [p, q] of card.joins) {
+    const length = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    const turn = Math.atan2(q[1] - p[1], q[0] - p[0]);
+    for (let d = 0.5; d < length; d += 1.5)
+      b.item(PLOT_LINE, () => new THREE.BoxGeometry(1, 1, 1), () => new THREE.MeshStandardMaterial({ roughness: 0.85 }), "#f4f1e6", at(p[0] + ((q[0] - p[0]) * d) / length, p[1] + ((q[1] - p[1]) * d) / length, 0.03), [0.8, 0.02, 0.08], turn);
+  }
   return b.done();
 }
 
@@ -297,7 +306,11 @@ export function garden3D(canvas: HTMLCanvasElement, card: ParcelCard, first: Lay
       sharp = 1;
       size();
       aim();
+      const lines = content?.getObjectByName(PLOT_LINE);
+      if (lines) lines.visible = false;
       renderer.render(scene, camera);
+      if (lines) lines.visible = true;
+      dirty = true;
       const k = Math.min(1, 1536 / Math.max(canvas.width, canvas.height));
       const copy = document.createElement("canvas");
       copy.width = Math.round(canvas.width * k);

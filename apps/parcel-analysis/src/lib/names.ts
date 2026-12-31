@@ -47,6 +47,16 @@ const ENGLISH = new Map(Object.entries({
   "Obecne zagospodarowanie": "Present use",
   "Budynki w sąsiedztwie": "Buildings nearby",
 
+  "Kilka działek jako jeden teren": "Several plots as one site",
+  "Część terenu nie ma planu miejscowego": "A part of the site has no local plan",
+  "Limity pozostałych stref": "Limits of the other zones",
+  "Działki mają różne plany lub strefy": "The plots have different plans or zones",
+  "Działki leżą w różnych gminach": "The plots lie in different municipalities",
+  "Część terenu to droga w ewidencji": "A part of the site is a road in the register",
+  "Obrysy działek nachodzą na siebie": "The outlines of the plots overlap",
+  "Szczelina między działkami": "A gap between the plots",
+  "Granica wewnątrz terenu": "Boundary inside the site",
+
   "geometria": "geometry",
   "ewidencja": "register",
   "rysunek planu": "drawing of the plan",

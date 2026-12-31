@@ -1,9 +1,11 @@
 import { type Both, localeOf } from "language";
 import { useLanguage, useSay } from "language/react";
+import type { ReactNode } from "react";
 import type { Task } from "@/lib/project";
 import type { ParcelCard } from "@/lib/types";
 import { named } from "@/lib/names";
 import { inBialystok } from "@/lib/parcelId";
+import { siteTitle } from "@/lib/site";
 import { num } from "./api";
 import { StepView } from "./StepView";
 
@@ -13,7 +15,7 @@ const USE_NAMES: Record<string, Both> = {
   Bz: { pl: "tereny rekreacyjne", en: "recreational land" }, Br: { pl: "grunty rolne zabudowane", en: "built-up farmland" }, Tp: { pl: "grunty pod drogi", en: "land for roads" }, W: { pl: "rowy", en: "ditches" },
 };
 
-export function CardTab({ card, tasks, onRefresh, busy, onTask, onNext }: { card: ParcelCard; tasks: Task[]; onRefresh: () => void; busy: boolean; onTask: (title: string, about: string) => void; onNext: () => void }) {
+export function CardTab({ card, site, tasks, onRefresh, busy, onTask, onNext }: { card: ParcelCard; site: ReactNode; tasks: Task[]; onRefresh: () => void; busy: boolean; onTask: (title: string, about: string) => void; onNext: () => void }) {
   const say = useSay();
   const language = useLanguage();
   const m = card.measurements;
@@ -22,7 +24,7 @@ export function CardTab({ card, tasks, onRefresh, busy, onTask, onNext }: { card
     <StepView next={<button type="button" className="main" onClick={onNext}>{say("Dalej: plan", "Next: plan")}</button>}>
       <section>
         <h2 className="big" data-testid="area">{num(m.area, 1)} m²</h2>
-        <p>{say("Działka", "Plot")} {card.id}, {say("obręb", "precinct")} {[card.region, card.commune].filter(Boolean).join(", ")}</p>
+        <p>{siteTitle(card.plots.map((p) => p.id))}, {say("obręb", "precinct")} {[card.region, card.commune].filter(Boolean).join(", ")}</p>
         <dl className="kv">
           {card.registeredArea && <div><dt>{say("Powierzchnia ewidencyjna", "Registered area")}</dt><dd>{num(card.registeredArea, 0)} m²</dd></div>}
           <div><dt>{say("Obwód", "Perimeter")}</dt><dd>{num(m.perimeter)} m</dd></div>
@@ -44,6 +46,7 @@ export function CardTab({ card, tasks, onRefresh, busy, onTask, onNext }: { card
         </details>
         <p className="fine">{say("Wymiary obliczono z geometrii rejestru publicznego. To nie jest pomiar. Musi je potwierdzić geodeta.", "The dimensions come from the geometry of a public register. This is not a survey. A surveyor must confirm them.")}</p>
       </section>
+      {site}
       <section>
         <h3>{say("Przeznaczenie", "Zoning")}</h3>
         {card.localPlan ? <p>{say("Plan nr", "Plan no.")} {card.localPlan.plan}{card.localPlan.documentUrl && <>, <a href={card.localPlan.documentUrl} target="_blank" rel="noreferrer">{say("uchwała (PDF)", "resolution (PDF)")}</a></>}<br /><small lang="pl">{card.localPlan.title}</small></p> : <p>{card.failed.includes("localPlans") ? say("Nie sprawdzono planów miejscowych.", "Local plans were not checked.") : say("Brak obowiązującego planu miejscowego.", "No local plan in force.")}</p>}
@@ -71,7 +74,7 @@ export function CardTab({ card, tasks, onRefresh, busy, onTask, onNext }: { card
       <section>
         <h3>{say("Źródła", "Sources")}</h3>
         <p>{say("Pobrano", "Loaded")} {new Date(card.fetchedAt).toLocaleString(localeOf(language), { dateStyle: "medium", timeStyle: "short" })}{card.fromFixture && say(" (dane zapisane na potrzeby demo)", " (data saved for the demo)")}.</p>
-        <p><small>{say("GUGiK: ULDK, ewidencja gruntów i budynków, numeryczny model terenu, ortofotomapa. Rejestr Urbanistyczny.", "GUGiK: ULDK, the register of land and buildings, the terrain model, the aerial photo. The planning register (Rejestr Urbanistyczny).")}{inBialystok(card.id) && say(" Urząd Miejski w Białymstoku: przeznaczenie, linie zabudowy, użytki.", " The city of Białystok: zoning, building lines, land use.")}</small></p>
+        <p><small>{say("GUGiK: ULDK, ewidencja gruntów i budynków, numeryczny model terenu, ortofotomapa. Rejestr Urbanistyczny.", "GUGiK: ULDK, the register of land and buildings, the terrain model, the aerial photo. The planning register (Rejestr Urbanistyczny).")}{card.plots.some((p) => inBialystok(p.id)) && say(" Urząd Miejski w Białymstoku: przeznaczenie, linie zabudowy, użytki.", " The city of Białystok: zoning, building lines, land use.")}</small></p>
         <button type="button" className="s" onClick={onRefresh} disabled={busy}>{say("Pobierz dane na nowo", "Load the data again")}</button>
       </section>
     </StepView>

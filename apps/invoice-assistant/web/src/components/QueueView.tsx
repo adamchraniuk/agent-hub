@@ -10,6 +10,7 @@ import { InvoiceBody } from "./InvoiceBody";
 import { leave } from "./leaving";
 import { Tags } from "./Tags";
 import { useInvoice } from "./useInvoice";
+import type { LetterOf } from "./useLetters";
 import type { useQueue } from "./useQueue";
 import { formats, numberName } from "./words";
 
@@ -20,13 +21,13 @@ interface Props {
   version: number;
   loading: boolean;
   quiet: boolean;
-  onWrite: (company: string, month: string | null) => void;
+  letterOf: LetterOf;
   onReport: () => void;
   onList: () => void;
 }
 
 /** One matter at a time, until none is left. */
-export function QueueView({ queue, title, companies, version, loading, quiet, onWrite, onReport, onList }: Props) {
+export function QueueView({ queue, title, companies, version, loading, quiet, letterOf, onReport, onList }: Props) {
   const say = useSay();
   const { current, done, index, total, left } = queue;
   const view = useRef<HTMLElement>(null);
@@ -58,8 +59,8 @@ export function QueueView({ queue, title, companies, version, loading, quiet, on
           <div className="row"><button type="button" className="main" onClick={onReport}>{say("Pokaż raport miesiąca", "Show the month report")}</button><button type="button" onClick={onList}>{say("Wróć do listy", "Back to the list")}</button></div>
         </div>
       ) : current.invoice
-        ? <InvoiceCase key={key} one={current} companies={companies} version={version} view={view} progress={progress} later={later} onWrite={onWrite} />
-        : <FindingCase key={key} one={current} company={companies.find(({ id }) => id === current.finding.companyId)?.name} progress={progress} later={later} onWrite={onWrite} />}
+        ? <InvoiceCase key={key} one={current} companies={companies} version={version} view={view} progress={progress} later={later} letterOf={letterOf} />
+        : <FindingCase key={key} one={current} company={companies.find(({ id }) => id === current.finding.companyId)?.name} progress={progress} later={later} letterOf={letterOf} />}
     </section>
   );
 }
@@ -68,10 +69,10 @@ interface CaseProps {
   one: Case;
   progress: ReactNode;
   later: ReactNode;
-  onWrite: Props["onWrite"];
+  letterOf: LetterOf;
 }
 
-function FindingCase({ one, company, progress, later, onWrite }: CaseProps & { company?: string }) {
+function FindingCase({ one, company, progress, later, letterOf }: CaseProps & { company?: string }) {
   const say = useSay();
   const language = useLanguage();
   const finding = one.finding!;
@@ -81,14 +82,14 @@ function FindingCase({ one, company, progress, later, onWrite }: CaseProps & { c
         {progress}
         <h2 tabIndex={-1}>{caseQuestion(say, language, one)}</h2>
         <p className="q" lang="pl">{company}</p>
-        <FindingCard finding={finding} large onWrite={() => onWrite(finding.companyId, finding.month)} />
+        <FindingCard finding={finding} large letter={letterOf(finding.companyId, finding.month)} />
       </div>
       {later && <div className="end">{later}</div>}
     </>
   );
 }
 
-function InvoiceCase({ one, companies, version, view, progress, later, onWrite }: CaseProps & { companies: Company[]; version: number; view: RefObject<HTMLElement | null> }) {
+function InvoiceCase({ one, companies, version, view, progress, later, letterOf }: CaseProps & { companies: Company[]; version: number; view: RefObject<HTMLElement | null> }) {
   const say = useSay();
   const language = useLanguage();
   const format = formats(language);
@@ -110,7 +111,7 @@ function InvoiceCase({ one, companies, version, view, progress, later, onWrite }
         </div>
         {error && <p role="alert" className="error">{error} <button type="button" className="s" onClick={again}>{say("Spróbuj ponownie", "Try again")}</button></p>}
         {!body && !error && <p className="q">{say("Wczytuję fakturę…", "Loading the invoice…")}</p>}
-        {body && <InvoiceBody invoice={body} companies={companies} view={view} editing={editing && body.state === "to_check"} onEdit={setEditing} large onWrite={() => onWrite(body.companyId, month(body))} />}
+        {body && <InvoiceBody invoice={body} companies={companies} view={view} editing={editing && body.state === "to_check"} onEdit={setEditing} large letter={letterOf(body.companyId, month(body))} />}
       </div>
       {body && !(editing && body.state === "to_check") && <DecideBar invoice={body}>{later}</DecideBar>}
     </>

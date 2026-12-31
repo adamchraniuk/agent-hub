@@ -213,3 +213,5 @@ main { flex: 1; min-height: 0; container: main / inline-size; }
 }
 @media (pointer: coarse) { :root { --ctl: 44px; --ctl-s: 44px; } }
 @media (max-height: 640px) { .foot .waiting-note, .foot .figs small:last-child { display: none; } }
+
+button[aria-disabled="true"], button[aria-disabled="true"]:hover { cursor: progress; border-style: dashed; border-color: var(--line); background: transparent; color: var(--soft); }

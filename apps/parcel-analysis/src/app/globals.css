@@ -55,6 +55,7 @@ p.bad, span.bad, div.bad { color: var(--bad); font-size: var(--t2); }
 .photo { display: block; width: 46px; height: 46px; min-height: 0; padding: 0; border: 0; border-radius: var(--r1); overflow: hidden; background: var(--line); } .photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .photo.loading { animation: photo 1.2s ease-in-out infinite alternate; } @keyframes photo { to { opacity: .4; } } @media (prefers-reduced-motion: reduce) { .photo.loading { animation: none; } }
 .edits li, .gaps li { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); } .edits li span, .gaps li > div { flex: 1; } .edits li small { display: block; } .gaps p { font-size: var(--t2); color: var(--soft); } .gaps button, .edits li button { flex: none; }
+.plots li { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); } .plots li > div { flex: 1; } .plots li small { display: block; color: var(--soft); } .plots button { flex: none; }
 .plain li { padding: 3px 0; } .sides { font-size: var(--t1); font-variant-numeric: tabular-nums; } .sides :is(td, th) { padding-block: 5px; }
 .field { display: grid; gap: 5px; padding: 10px 0; border-bottom: 1px solid var(--line); } .fields .field:first-child { padding-top: 0; } .input { display: flex; align-items: center; gap: 8px; } .input input { max-width: 130px; }
 .kinds { gap: 8px; } .kinds label { display: flex; gap: 11px; align-items: center; padding: 10px 13px; border: 1px solid var(--edge); border-radius: var(--r2); cursor: pointer; } .kinds label:has(:checked) { background: var(--pick); border-color: var(--act); } .kinds small { display: block; } .kinds .off { border-style: dashed; border-color: var(--line); color: var(--soft); cursor: not-allowed; }
@@ -88,13 +89,14 @@ p.bad, span.bad, div.bad { color: var(--bad); font-size: var(--t2); }
 .plot { width: 100%; height: 100%; display: block; touch-action: none; user-select: none; background: var(--d-out); font-family: var(--font); cursor: grab; } .plot:focus-visible { outline-offset: -4px; } .plot.picking, .plot.picking * { cursor: crosshair; }
 .plot.still { height: auto; aspect-ratio: 5 / 4; max-height: 56dvh; border-radius: var(--r2); cursor: default; } .plot.still * { pointer-events: none; }
 .plot text { font-weight: 600; fill: var(--d-ink); stroke: var(--d-halo); paint-order: stroke; stroke-linejoin: round; pointer-events: none; }
-.plot :is(.near, .neighbour, .existing, .buildable, .boundary, .road-edge, .building-line, .house, .ground, .plant, .item *, .element polygon, .turn *, .aim *, .access circle, .north path, .scale line, .badge circle) { vector-effect: non-scaling-stroke; }
+.plot :is(.near, .neighbour, .existing, .buildable, .boundary, .inner-line, .road-edge, .building-line, .house, .ground, .plant, .item *, .element polygon, .turn *, .aim *, .access circle, .north path, .scale line, .badge circle) { vector-effect: non-scaling-stroke; }
 .near { fill: var(--d-near); stroke: var(--d-out); stroke-width: 1.5px; } .neighbour { fill: none; stroke: #fff; stroke-opacity: .6; stroke-width: 1px; }
 .photo-veil { fill: light-dark(rgb(255 255 255 / .1), rgb(13 19 16 / .5)); } .photo-veil.strong { fill: light-dark(rgb(255 255 255 / .42), rgb(13 19 16 / .62)); }
 .existing { fill: var(--d-exist); fill-opacity: .55; stroke: var(--d-line); stroke-width: 1px; stroke-opacity: .7; }
 .parcel-fill { fill: var(--d-plot); } .parcel-fill.photo { fill-opacity: .28; } .lawn { fill: var(--d-plot); pointer-events: none; }
 .house { fill: var(--d-exist); stroke: var(--d-line); stroke-width: 1.5px; pointer-events: none; }
 .buildable { fill: var(--act); fill-opacity: .18; stroke: var(--act); stroke-width: 1.5px; stroke-dasharray: 4 4; pointer-events: none; }
+.inner-line { stroke: var(--d-line); stroke-width: 1.2px; stroke-dasharray: 6 5; pointer-events: none; } .plot .plot-number { fill: var(--d-line); opacity: .75; pointer-events: none; }
 .boundary { fill: none; stroke: var(--d-line); stroke-width: 2.5px; pointer-events: none; } .road-edge { stroke: #e0a100; stroke-width: 5px; pointer-events: none; }
 .building-line { fill: none; stroke: light-dark(#b0318c, #ef86cf); stroke-width: 2px; stroke-dasharray: 7 5; pointer-events: none; }
 .slab { fill: var(--d-pave); } .slab-line { stroke: var(--d-line); stroke-opacity: .22; } .cobble { fill: var(--d-drive); } .cobble-line { stroke: var(--d-line); stroke-opacity: .2; }
@@ -125,6 +127,7 @@ p.bad, span.bad, div.bad { color: var(--bad); font-size: var(--t2); }
 .map-dialog, .ask-dialog, .plant-dialog, .walk { color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: var(--r3); padding: 0; box-shadow: var(--lift); } :is(.map-dialog, .ask-dialog, .plant-dialog, .walk)::backdrop { background: var(--shade); }
 .map-dialog { width: min(1100px, 94vw); height: min(760px, 90dvh); } .map-dialog[open] { display: flex; flex-direction: column; } .map-dialog header { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; } .map-dialog h2, .ask-dialog h2 { font-size: var(--t4); }
 .ask-dialog { width: min(440px, 92vw); padding: 20px 22px; } .ask-dialog[open] { display: grid; gap: 12px; }
+.pick .several { flex: none; display: flex; align-items: center; gap: 6px; } .marked { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; } .marked button { display: inline-flex; align-items: center; gap: 5px; }
 .pick { flex: 1; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; } .pick form { display: flex; gap: 8px; padding: 10px 16px; background: var(--side); } .pick form button { flex: none; } .pick .map { min-height: 18rem; z-index: 0; background: var(--d-out); font-family: var(--font); }
 .pick-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 11px 16px; border-top: 1px solid var(--line); } .pick-bar p { flex: 1 1 14rem; } .pick-bar small { display: block; } .pick-saved { padding: 6px 16px 10px; border-top: 1px solid var(--line); }
 .plant-dialog { width: min(520px, 92vw); max-height: 90dvh; } .plant-dialog > img { width: 100%; max-height: 55dvh; object-fit: contain; display: block; background: var(--line); } .plant-dialog > div { padding: 14px 16px 16px; display: grid; gap: 10px; justify-items: start; }

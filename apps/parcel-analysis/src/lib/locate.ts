@@ -2,7 +2,7 @@ import { type Both, inSpoken } from "language";
 import { type FilePlace, type FilePlot, idOf } from "./agent/document";
 import type { PlaceQuery } from "./agent/place";
 import type { Point } from "./geo/polygon";
-import { PARCEL_IN_TEXT } from "./parcelId";
+import { parcelsIn, precinctOf } from "./parcelId";
 import { type AddressMatch, findAddress, toLngLat } from "./sources/address";
 import { type Place, placeAt, placeById, placesByNumber } from "./sources/uldk";
 
@@ -18,13 +18,15 @@ export interface Located<Text = string> {
   area: Area<Text> | null;
   /** What was missing or not found, for the user. */
   problem: Text;
+  /** The description names all of these plots, so they are one site and not a choice. */
+  together?: boolean;
 }
 
 const MOST = 6;
 const both = (pl: string, en: string): Both => ({ pl, en });
 const NONE = both("", "");
 const nothing = (problem: Both, area: Area<Both> | null = null): Located<Both> => ({ places: [], area, problem });
-export const inScreenLanguage = ({ places, area, problem }: Located<Both>): Located => ({
+export const inScreenLanguage = ({ places, area, problem, together }: Located<Both>): Located => ({ together,
   places: places.map((p) => ({ ...p, label: inSpoken(p.label), where: inSpoken(p.where) })), area: area && { ...area, label: inSpoken(area.label) }, problem: inSpoken(problem),
 });
 const inPoland = ([lng, lat]: Point) => lng > 14 && lng < 24.3 && lat > 48.9 && lat < 55;
@@ -43,10 +45,11 @@ export function coordinates(text: string): Point | null {
 
 /** An id or coordinates, which need no understanding of the text. Null when there are none. */
 export async function findExact(text: string): Promise<Located<Both> | null> {
-  const id = PARCEL_IN_TEXT.exec(text)?.[0];
-  if (id) {
-    const place = await placeById(id);
-    return place ? { places: [{ ...place, label: place.where }], area: null, problem: NONE } : nothing(both(`Rejestr nie ma działki ${id}.`, `The register has no plot ${id}.`));
+  const ids = parcelsIn(text).slice(0, MOST);
+  if (ids.length) {
+    const found = await Promise.all(ids.map(placeById));
+    const id = ids[found.indexOf(null)];
+    return id ? nothing(both(`Rejestr nie ma działki ${id}.`, `The register has no plot ${id}.`)) : { places: found.map((place) => ({ ...place!, label: place!.where })), area: null, problem: NONE, together: ids.length > 1 };
   }
   const at = coordinates(text);
   if (!at) return null;
@@ -59,7 +62,7 @@ const areaOf = (m: AddressMatch): Area<Both> => ({ label: m.label, at: toLngLat(
 const same = (a: string, b: string) => a.localeCompare(b, "pl", { sensitivity: "base" }) === 0;
 
 /** `strict` leaves out plots away from the town, also when there is no other. */
-async function byPlot({ city, precinct, plot }: PlaceQuery, strict = false): Promise<Located<Both>> {
+async function byPlot({ city, precinct, plot }: Pick<PlaceQuery, "city" | "precinct" | "plot">, strict = false): Promise<Located<Both>> {
   const towns = city ? await findAddress(city) : [];
   const area = towns[0] ? areaOf(towns[0]) : null;
   const numbered = precinct && /^\d{1,4}$/.test(precinct);
@@ -97,9 +100,24 @@ async function byAddress(address: string, wider: string[]): Promise<Located<Both
   return nothing(both(`Rejestr adresów nie ma „${address}”.`, `The address register does not have “${address}”.`));
 }
 
-export async function findQuery(query: PlaceQuery): Promise<Located<Both>> {
-  const { city, street, number, plot } = query;
-  if (plot) return byPlot(query);
+async function byPlots(query: PlaceQuery): Promise<Located<Both>> {
+  const found = await Promise.all([query.plot!, ...query.others!].slice(0, MOST).map((plot) => byPlot({ ...query, plot })));
+  const missing = found.find((one) => !one.places.length);
+  if (missing) return missing;
+  const precincts = [...new Set(found[0]!.places.map(({ id }) => precinctOf(id)))].filter((name) => found.every((one) => one.places.some(({ id }) => precinctOf(id) === name)));
+  if (precincts.length === 1) return { places: found.map((one) => one.places.find(({ id }) => precinctOf(id) === precincts[0])!), area: null, problem: NONE, together: true };
+  if (found.every((one) => one.places.length === 1)) return { places: found.map((one) => one.places[0]!), area: null, problem: NONE, together: true };
+  return nothing(precincts.length ? both("Działki o tych numerach są w kilku obrębach. Dopisz gminę albo numer obrębu.", "Plots with these numbers are in several precincts. Add the municipality or the number of the precinct.") : both("Tych działek nie ma razem w jednym obrębie. Dopisz numery obrębów.", "These plots are not in one precinct. Add the numbers of the precincts."), found.find(({ area }) => area)?.area ?? null);
+}
+
+/** `near`: the open plot. A number without a place is one from its precinct. */
+export async function findQuery(query: PlaceQuery, near?: string): Promise<Located<Both>> {
+  const { city, street, number, precinct, plot, others = [] } = query;
+  if (plot && near && !city && !precinct) {
+    const found = await findExact([plot, ...others].map((n) => `${precinctOf(near)}.${n}`).join(" "));
+    if (found) return found;
+  }
+  if (plot) return others.length ? byPlots(query) : byPlot(query);
   if (!city && street && number) {
     // In a village the address is its name and a number, which reads like a street.
     const village = await byAddress(`${street} ${number}`, []);
@@ -125,12 +143,12 @@ async function findFilePlot(plot: FilePlot, { town, municipality }: FilePlace): 
   for (const city of cities) for (const precinct of precincts.length ? precincts : [null]) {
     if ((!city && precinct !== precinctName) || (!precinct && (precinctNumber || precinctName)) || (!city && !precinct) || tried.has(`${city}|${precinct}`)) continue;
     tried.add(`${city}|${precinct}`);
-    const found = await byPlot({ city, precinct, plot: number, street: null, number: null, onlyPlace: true }, true);
+    const found = await byPlot({ city, precinct, plot: number }, true);
     const places = plot.unit ? found.places.filter((one) => one.id.startsWith(plot.unit!.slice(0, 6))) : found.places;
     if (places.length) return { ...found, places };
     last ??= found.places.length ? nothing(both(`Rejestr nie ma działki ${number} w tej gminie.`, `The register has no plot ${number} in this municipality.`), found.area) : found;
   }
-  return last ?? byPlot({ city: null, precinct: null, plot: number, street: null, number: null, onlyPlace: true });
+  return last ?? byPlot({ city: null, precinct: null, plot: number });
 }
 
 /** The plots that a document is about. Its address counts only when it names no plot, because it may be somebody's home. */
@@ -138,7 +156,7 @@ export async function findFromFile(place: FilePlace): Promise<Located<Both> & { 
   if (!place.plots.length) return { ...(place.street || place.building ? await findQuery({ city: place.town ?? place.municipality, street: place.street, number: place.building, precinct: null, plot: null, onlyPlace: true }) : nothing(NONE)), missing: [] };
   const found = await Promise.all(place.plots.map((plot) => findFilePlot(plot, place)));
   const places = found.flatMap((one) => one.places);
-  return { places: places.filter(({ id }, at) => places.findIndex((other) => other.id === id) === at), area: found.find(({ area }) => area)?.area ?? null, problem: found.find((one) => !one.places.length)?.problem ?? NONE, missing: place.plots.filter((_, at) => !found[at]!.places.length).map(({ number }) => number) };
+  return { places: places.filter(({ id }, at) => places.findIndex((other) => other.id === id) === at), area: found.find(({ area }) => area)?.area ?? null, problem: found.find((one) => !one.places.length)?.problem ?? NONE, together: new Set(places.map((p) => p.id)).size > 1 && found.every((one) => one.places.length === 1), missing: place.plots.filter((_, at) => !found[at]!.places.length).map(({ number }) => number) };
 }
 
 /** People write the street first, and the register wants the town first. */
@@ -170,14 +188,14 @@ const englishAddress = (text: string) => text
 async function findTyped(text: string): Promise<Located<Both>> {
   const typed = text.trim().replace(/\s+/g, " ");
   const english = englishPlot(typed);
-  if (english) return byPlot({ ...english, street: null, number: null, onlyPlace: true });
+  if (english) return byPlot(english);
   const words = englishAddress(typed).replace(/(?<!\p{L})(?:ul|działka|dz)\.?\s+/giu, "");
   const found = await Promise.all(addressForms(words).map((form) => byAddress(form, [])));
   const address = found.find((f) => f.places.length) ?? found.find((f) => f.area) ?? found[0]!;
   if (address.places.length || address.area) return address;
   const [, precinct, plot] = /^(.*\p{L}.*?)[\s,]+(\d+(?:\/\d+)?)$/u.exec(words) ?? [];
   if (plot) {
-    const numbered = await byPlot({ city: null, precinct: precinct!, plot, street: null, number: null, onlyPlace: true });
+    const numbered = await byPlot({ city: null, precinct: precinct!, plot });
     if (numbered.places.length) return numbered;
   }
   const streets = await Promise.all(addressForms(words).map((form) => findAddress(form.replace(/\s+\d+\p{L}?(?:\/\d+)?$/u, ""))));

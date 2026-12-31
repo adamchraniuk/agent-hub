@@ -3,12 +3,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { withUser } from "@/lib/card";
 import { showSpecies } from "@/lib/garden/catalogue";
 import type { Project, ProjectPatch } from "@/lib/project";
+import type { SiteChange } from "@/lib/server/service";
 import type { ParcelCard } from "@/lib/types";
 import { showPieces } from "@/lib/garden/pieces/known";
 import { api, type AppState, Refused } from "./api";
 import type { MapStart } from "./MapPicker";
 
-export type Work = "parcel" | "zoning" | "suggest" | "layouts" | "revise";
+/** What a change of the site would do, or the plot without which it cannot be made. */
+export type SiteAnswer = SiteChange | { between: string; message: string };
+export type Work = "parcel" | "site" | "zoning" | "suggest" | "layouts" | "revise";
 
 interface Events {
   /** Another plot is being opened, so what was chosen on the last one ends. */
@@ -28,6 +31,7 @@ export function useProject(events: Events) {
   told.current = events;
   const [app, setApp] = useState<AppState | null>(null);
   const [plain, setCard] = useState<ParcelCard | null>(null);
+  const [within, setWithin] = useState<string[][]>([]);
   const [project, setProject] = useState<Project | null>(null);
   const [busy, setBusy] = useState<Work | null>(null);
   const [error, setError] = useState("");
@@ -37,7 +41,9 @@ export function useProject(events: Events) {
   const shown = useRef(project);
   shown.current = project;
   const [start, setStart] = useState<MapStart | null>(null);
-  const card = useMemo(() => plain && (project ? withUser(plain, project) : plain), [plain, project?.zoneSymbol, project?.withoutReadLines, project?.assumptions]);
+  /** The card as it will be with these symbols. */
+  const withPatch = (patch: Partial<Pick<ProjectPatch, "zoneSymbol" | "zoneSymbols">>) => plain && project && withUser(plain, { ...project, ...patch } as Project);
+  const card = useMemo(() => plain && (project ? withUser(plain, project) : plain), [plain, project?.zoneSymbol, project?.zoneSymbols, project?.withoutReadLines, project?.assumptions]);
   const current = useRef("");
   const wanted = useRef("");
   const framed = useRef(false);
@@ -118,6 +124,7 @@ export function useProject(events: Events) {
       const before = current.current === id ? shown.current : null;
       current.current = id;
       setCard(data.card);
+      setWithin(data.within);
       if (!framed.current) history.replaceState(null, "", `?parcel=${encodeURIComponent(id)}`);
       const newer = versions.current.has(id) && versions.current.get(id) !== (data.project.version ?? "");
       const lost = newer && drop(id);
@@ -170,9 +177,44 @@ export function useProject(events: Events) {
     }
   };
 
+  /** Work on a site whose main plot need not be the open one. */
+  const onSite = async <T,>(action: () => Promise<T>): Promise<T | null> => {
+    const id = current.current;
+    setBusy("site");
+    setError("");
+    try {
+      return await action();
+    } catch (e) {
+      if (current.current === id) fail(e);
+      return null;
+    } finally {
+      if (current.current === id) setBusy(null);
+    }
+  };
+  /** Says what would change when the main plot, the first one, had this site. A plot that was never opened is fetched for it, which takes a while. */
+  const checkSite = (plots: string[]) => onSite<SiteAnswer>(async () => {
+    const id = plots[0]!;
+    if (id === current.current) await saved();
+    else versions.current.set(id, (await api.parcel(id)).project.version ?? "");
+    return api.site(id, plots, versions.current.get(id) ?? "", true).catch((e: unknown) => {
+      if (e instanceof Refused && e.between) return { between: e.between, message: e.message };
+      throw e;
+    });
+  });
+  const changeSite = async (plots: string[]): Promise<boolean> => {
+    const id = plots[0]!;
+    const save = () => api.site(id, plots, versions.current.get(id) ?? "", false);
+    if (id !== current.current) return (await onSite(async () => { versions.current.set(id, (await save()).project.version ?? ""); return true; })) ?? false;
+    return work("site", async () => {
+      const { card: joined, project: next } = await save();
+      if (current.current === id) setCard(joined);
+      return next;
+    });
+  };
+
   const readZoning = () => work("zoning", async (id) => {
     const next = await api.zoning(id, project?.zoning != null);
-    if (card?.localPlan?.zoneByUser) {
+    if (card?.plots.some((p) => p.zoneByUser)) {
       const { card: read } = await api.parcel(id);
       if (current.current === id) setCard(read);
     }
@@ -181,5 +223,5 @@ export function useProject(events: Events) {
   const download = (variant: number, kind: "dxf" | "pdf") => saved().then(() => api.download(current.current, variant, kind)).catch(fail);
   const isOpen = useCallback(() => current.current, []);
 
-  return { app, setApp, card, project, busy, error, setError, unsaved, start, save, flush, saved, open, work, readZoning, download, isOpen };
+  return { app, setApp, card, withPatch, within, project, busy, error, setError, unsaved, start, save, flush, saved, open, work, readZoning, download, isOpen, checkSite, changeSite };
 }

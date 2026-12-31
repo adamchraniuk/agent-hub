@@ -30,6 +30,7 @@ Parts of the stream:
 | `data-status` | what is going on now |
 | `data-step` | a finished step and its way through the graph. The hub drops fields that it does not know, such as the `reason` of the invoice assistant, which only its measurements read |
 | `data-pcBuilds`, `data-parcel`, `data-text`, `data-invoices`, `data-monthReport`, `data-companyMessage` | a card |
+| `plots` in `data-parcel` | the ids of all plots, when several make one site. `parcelId` stays the main one, and it is the key of the Artifact |
 | `data-map` | asks the hub to show the map of plots |
 | `data-artifact` | `{ kind, key?, name }`: a card of this answer is an Artifact, see below |
 | `data-choices` | buttons |
@@ -83,7 +84,8 @@ Both sides use `postMessage`, and each takes messages only from the other's orig
 | `{ type: "artifact", kind, key }` to the hub | the person saves a result made on the screen, or has edited or sent a message there; now only for invoices. The hub saves one after another. There is no content in it: the page sends the kind and the key to `POST /api/artifacts`, and the hub's server takes the rest from `GET /api/agent/artifact` as this person |
 | `{ type: "compare", kind, key }` to the hub | the screen asks whether the result of now is the same as its last saved version. It saves nothing. The page asks `POST /api/artifacts/compare`, which takes the result from the agent and compares the content, as the saving does. Now only for the month report |
 | `kept: { kind, key, version, same }` in the message `host` | the answer to `compare`, and also what is true after each save. `version` is null when the result was never saved. The field is missing until the first answer, and it may be about another result than the one now on the screen |
-| `{ type: "ask", text }` to the hub | a person pressed a button that is a question to the agent, now "Write to the company". The hub sends the words, at most 500 characters, to the invoices agent as a message of this person in the conversation. The answer can only be a draft |
+| `{ type: "ask", text }` to the hub | a person pressed a button that is a question to the agent, now "Write to the company". The hub sends the words, at most 500 characters, to the invoices agent as a message of this person in the conversation. The answer can only be a draft. The window does not go to it, because the person goes on with other matters: the screen itself says when `version` changes and `busy` ends |
+| `refused` in the message `host` | a number that grows when the hub could not send such a question, so that the screen does not wait for an answer |
 
 The page of the hub may frame only the addresses in `src/proxy.ts`.
 

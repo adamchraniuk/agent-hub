@@ -11,6 +11,8 @@ import { lightFor, shadowOf, solidsOf, sunMap, sunOn, treeAt } from "@/lib/garde
 import { ORTHOPHOTO_MARGIN } from "@/lib/geo/photo";
 import { bounds, type Point, type Polygon, type Ring } from "@/lib/geo/polygon";
 import { buildableArea, shapeOf } from "@/lib/rules/check";
+import { plotNumbers } from "@/lib/parcelId";
+import { insideOf, morePlots } from "@/lib/site";
 import type { LayoutElement, ParcelCard } from "@/lib/types";
 import { num, type PlanLayer } from "./api";
 import { GardenDetails, PLANT_COLORS } from "./GardenElement";
@@ -68,6 +70,7 @@ export function PlotScene({ card, elements, garden, layers, planLayer, zones: al
   const unit = perPixel * UNIT_PX;
   const b = useMemo(() => bounds(card.polygon[0]!), [card]);
   const center: Point = [(b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2];
+  const numbered = useMemo(() => (card.plots.length === 1 ? [] : plotNumbers(card.plots.map((p) => p.id)).map((number, i) => ({ number, at: insideOf(card.plots[i]!.polygon) }))), [card.plots]);
   const buildable = useMemo(() => buildableArea(card, 4, allowed), [card, allowed]);
   const colors = useMemo(() => new Map([...new Set(plantList(elements).map((p) => p.name.toLowerCase()))].map((name, i) => [name, PLANT_COLORS[i % PLANT_COLORS.length]!])), [elements]);
 
@@ -112,7 +115,7 @@ export function PlotScene({ card, elements, garden, layers, planLayer, zones: al
       {card.neighbours.map((n, i) => <path key={`${n.id}-${i}`} d={path(n.polygon)} className="near" />)}
       {layers.photo && (([x, y, width, height]) => (
         <>
-          <image href={`/api/orthophoto?id=${encodeURIComponent(card.id)}`} x={x} y={y} width={width} height={height} preserveAspectRatio="none" />
+          <image href={`/api/orthophoto?id=${encodeURIComponent(card.id)}${morePlots(card) && `&plots=${encodeURIComponent(card.plots.map((p) => p.id).join(" "))}`}`} x={x} y={y} width={width} height={height} preserveAspectRatio="none" />
           <rect x={x} y={y} width={width} height={height} className={elements.length && !garden ? "photo-veil strong" : "photo-veil"} />
         </>
       ))([b.minX - ORTHOPHOTO_MARGIN, -(b.maxY + ORTHOPHOTO_MARGIN), b.maxX - b.minX + 2 * ORTHOPHOTO_MARGIN, b.maxY - b.minY + 2 * ORTHOPHOTO_MARGIN] as const)}
@@ -157,6 +160,8 @@ export function PlotScene({ card, elements, garden, layers, planLayer, zones: al
         );
       })}
       {card.buildingLines.map((l, i) => <polyline key={i} points={line(l.points)} className="building-line"><title>{say("Nieprzekraczalna linia zabudowy", "Building line that must not be crossed")}</title></polyline>)}
+      {card.joins.map(([p, q], i) => <line key={i} x1={p[0]} y1={-p[1]} x2={q[0]} y2={-q[1]} className="inner-line" data-testid="inner-line"><title>{say("Granica między działkami terenu", "Boundary between the plots of the site")}</title></line>)}
+      {numbered.map(({ number, at: [x, y] }) => <text key={number} x={x} y={-y} fontSize={unit * 1.1} strokeWidth={unit * 0.25} className="plot-number" textAnchor="middle" dominantBaseline="central">{number}</text>)}
       <path d={path(card.polygon)} className="boundary" />
       {card.edges.filter((e) => e.road).map((e, i) => <line key={i} x1={e.segment[0][0]} y1={-e.segment[0][1]} x2={e.segment[1][0]} y2={-e.segment[1][1]} className="road-edge"><title>{say("Granica z drogą", "Boundary with a road")}</title></line>)}
       {card.measurements.sides.filter((s) => s.length > unit * SHORT_SIDE).map((s) => {

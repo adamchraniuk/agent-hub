@@ -43,16 +43,27 @@ export const fakeCall: ModelCall = async ({ prompt, schema }) => {
   }
   if (prompt.startsWith("<place>")) {
     const plot = englishPlot(prompt.replace(/<\/?place>/g, "").trim());
-    if (plot) return answer({ street: null, number: null, onlyPlace: true, ...plot });
+    if (plot) return answer({ street: null, number: null, others: [], onlyPlace: true, ...plot });
+    const list = /działki (\d+(?:\/\d+)?(?:(?:, | i )\d+(?:\/\d+)?)*)(?:, obręb ([^,\n]+?), (\p{Lu}\p{L}+))?/u.exec(prompt);
+    if (list) {
+      const [first, ...others] = list[1]!.split(/, | i /).filter(Boolean);
+      return answer({ city: list[3] ?? null, street: null, number: null, precinct: list[2] ?? null, plot: first, others, onlyPlace: true });
+    }
     const [, city, street, number] = /(?:(?:^|\s)(?:w|in|at)|(?:plot|address):) (\p{Lu}\p{L}+)(?:, (\p{Lu}\p{L}+)(?: (\d+))?)?/u.exec(prompt) ?? [];
-    return answer({ city: city ?? null, street: street ?? null, number: number ?? null, precinct: null, plot: null, onlyPlace: !/dom|ogr[oó]d|house|garden/i.test(prompt) });
+    return answer({ city: city ?? null, street: street ?? null, number: number ?? null, precinct: null, plot: null, others: [], onlyPlace: !/dom|ogr[oó]d|house|garden/i.test(prompt) });
   }
   if (prompt.startsWith("<plot>")) {
     const message = /<message>\n([\s\S]*)\n<\/message>/.exec(prompt)![1]!;
     const some = !prompt.includes("Layouts: none yet");
-    const action = /inn[aą] działk|(?:another|different) plot/i.test(message) && !prompt.includes("already open") ? "find" : /\?\s*$/.test(message) ? "question" : /ułóż|zaprojektuj|warianty|lay out|design|variants/i.test(message) || !some ? "layout" : "revise";
+    const site = /^(dodaj|odłącz|add|detach) (?:działk\p{L}+|plots?) (.+)$/iu.exec(message);
+    if (site) {
+      const plots = site[2]!.split(/, | i | and /);
+      const add = /^(dodaj|add)$/i.test(site[1]!);
+      return answer({ action: "site", skill: null, variant: null, answer: null, add: add ? plots : [], remove: add ? [] : plots });
+    }
+    const action = /^pokaż działki/i.test(message) && !prompt.includes("already open") ? "find" : /inn[aą] działk|(?:another|different) plot/i.test(message) && !prompt.includes("already open") ? "find" : /\?\s*$/.test(message) ? "question" : /ułóż|zaprojektuj|warianty|lay out|design|variants/i.test(message) || !some ? "layout" : "revise";
     const skill = /ogr[oó]d|garden/i.test(message) ? "garden" : /bliźnia|semi-detached/i.test(message) ? "semi-detached-house" : /dom|house/i.test(message) ? "detached-house" : null;
-    return answer({ action, skill, variant: /drugi|second/i.test(message) ? 2 : null, answer: action === "question" ? sayIn(replyLanguage(message))("Odpowiedź testowa, bez modelu.", "A test answer, without a model.") : null });
+    return answer({ action, skill, add: [], remove: [], variant: /drugi|second/i.test(message) ? 2 : null, answer: action === "question" ? sayIn(replyLanguage(message))("Odpowiedź testowa, bez modelu.", "A test answer, without a model.") : null });
   }
   if (prompt.includes("<resolution>")) {
     const zone = /^Zone symbol: (\S+)/.exec(prompt)?.[1];
@@ -75,9 +86,9 @@ export const fakeCall: ModelCall = async ({ prompt, schema }) => {
     return answer(prompt.includes("<request>") ? { ...garden, elements: garden.elements.filter((e) => e.item !== "grill") } : garden);
   }
   const area = /area ([\d.]+) m2/.exec(prompt)?.[1];
-  const files: Record<string, string> = { "2389.8": "2010.9-36", "1039": "4119.16-9", "3290": "4209.93-7", "1489.9": "4114.111-4" };
+  const files: Record<string, string> = { "2389.8": "2010.9-36", "1039": "4119.16-9", "3290": "4209.93-7", "1489.9": "4114.111-4", "2077": "4119.16-9+16-10" };
   const name = files[area ?? ""];
-  if (!name) throw new Error(say("Model testowy zna tylko cztery działki demo.", "The test model knows only the four demo plots."));
+  if (!name) throw new Error(say("Model testowy zna tylko działki demo.", "The test model knows only the demo plots."));
   const variants = read(`layouts/326201_1.${name}.json`) as LayoutElement[][];
   const second = /Variant: Więcej zieleni/.test(prompt);
   let elements = worded(variants[second ? 1 : 0]!);

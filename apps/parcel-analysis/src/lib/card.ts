@@ -3,12 +3,14 @@ import { measure } from "./geo/measure";
 import {
   area, areaOf, bounds, capsule, dist, intersect, overlapArea, type Point, type Polygon, pointInPolygon, pointToSegment, type Segment, segments, signedArea, subtract,
 } from "./geo/polygon";
+import { LEAST_SHARED, sharedLength } from "./geo/join";
 import { translate } from "./geo/projection";
 import { named } from "./names";
 import type { Project } from "./project";
-import type { Edge, Note, ParcelCard, ParcelSources, PlanReading, SourceName } from "./types";
+import { largestZone } from "./zoneAreas";
+import type { Edge, Note, ParcelCard, ParcelSources, PlanReading, PlotBeside, SitePlot, SourceName } from "./types";
 
-const ROAD_USE = /^(dr|Tp)$/;
+export const ROAD_USE = /^(dr|Tp)$/;
 const ROAD_ZONE = /KD|KR|KX|KPR/;
 const EDGE_STEP = 0.5;
 const SAMPLE = 0.1;
@@ -29,9 +31,11 @@ const FAILURE_TITLES: Record<SourceName, string> = {
 
 /** Splits the boundary where a road starts or stops touching it. */
 export function classifyEdges(polygon: Polygon, roads: Polygon[]): Edge[] {
-  const ring = polygon[0]!;
-  const outward = signedArea(ring) > 0 ? 1 : -1;
-  return segments(ring).flatMap(([a, b], side) => {
+  const sides = polygon.flatMap((ring, i) => {
+    const outward = signedArea(ring) > 0 === (i === 0) ? 1 : -1;
+    return segments(ring).map((segment) => ({ segment, outward }));
+  });
+  return sides.flatMap(({ segment: [a, b], outward }, side) => {
     const length = dist(a, b);
     const n = Math.max(1, Math.round(length / EDGE_STEP));
     const normal: Point = [(outward * (b[1] - a[1])) / length, (-outward * (b[0] - a[0])) / length];
@@ -45,7 +49,7 @@ export function classifyEdges(polygon: Polygon, roads: Polygon[]): Edge[] {
     let start = 0;
     for (let i = 1; i <= n; i++) {
       if (i < n && flags[i] === flags[start]) continue;
-      out.push({ segment: [at(start / n), at(i / n)], side, road: flags[start]! });
+      out.push({ segment: [at(start / n), at(i / n)], side, normal, road: flags[start]! });
       start = i;
     }
     return out;
@@ -101,13 +105,44 @@ export const mainPlan = (sources: ParcelSources) => sources.localPlans.filter((p
 /** Percent of the plot from which one zone counts as the only one. A model does not see the rest exactly. */
 const WHOLE = 95;
 
-export function buildCard(sources: ParcelSources, fromFixture: boolean, reading: PlanReading | null = null): ParcelCard {
-  const b = bounds(sources.polygon[0]!);
-  const origin: Point = [Math.floor(b.minX), Math.floor(b.minY)];
+/** The corner of the box around the plot. */
+export function originOf(polygon: Polygon): Point {
+  const b = bounds(polygon[0]!);
+  return [Math.floor(b.minX), Math.floor(b.minY)];
+}
+
+/** A reading of another plan, or of a drawing that the register gives no more, does not count. */
+export const readingFor = (act: ReturnType<typeof mainPlan>, reading: PlanReading | null) =>
+  act && reading?.plan === act.id && (!reading.drawing || !act.drawings || act.drawings.some((d) => d.url === reading.drawing)) ? reading : null;
+
+const isRoad = (landUse: ParcelCard["landUse"]) => landUse.filter((u) => ROAD_USE.test(u.code)).reduce((sum, u) => sum + u.share, 0) > 0.5;
+
+export const sitePlot = (card: ParcelCard): SitePlot => ({
+  id: card.id, polygon: card.polygon, area: card.measurements.area, registeredArea: card.registeredArea, landUse: card.landUse,
+  plan: card.localPlan?.plan ?? null, zone: card.localPlan?.zone ?? "", zoneByUser: !!card.localPlan?.zoneByUser, ...(card.localPlan?.zoneShare !== undefined && { zoneShare: card.localPlan.zoneShare }),
+  documentUrl: card.localPlan?.documentUrl ?? null, general: card.generalPlan, road: isRoad(card.landUse),
+});
+
+function plotsBeside(polygon: Polygon, neighbours: ParcelCard["neighbours"], roads: Polygon[], buildings: ParcelCard["buildings"]): PlotBeside[] {
+  const beside = new Map<string, PlotBeside>();
+  for (const n of neighbours) {
+    const shared = sharedLength(polygon, n.polygon);
+    if (!n.id || !shared) continue;
+    const known = beside.get(n.id);
+    const now = {
+      id: n.id, shared: shared + (known?.shared ?? 0),
+      road: known?.road || overlapArea(roads, [n.polygon]) > area(n.polygon) / 2,
+      sharesBuilding: known?.sharesBuilding || buildings.some((b) => b.onParcel && overlapArea([b.polygon], [n.polygon]) > 1),
+    };
+    beside.set(n.id, now);
+  }
+  return [...beside.values()].filter((n) => n.shared >= LEAST_SHARED).toSorted((a, b) => b.shared - a.shared);
+}
+
+export function buildCard(sources: ParcelSources, fromFixture: boolean, reading: PlanReading | null = null, origin = originOf(sources.polygon)): ParcelCard {
   const local = (p: Polygon) => translate(p, [-origin[0], -origin[1]]);
   const polygon = local(sources.polygon);
   const parcelArea = area(polygon);
-  const shareOf = (p: Polygon[]) => overlapArea(p, [polygon]) / parcelArea;
   const unavailable = sources.unavailable ?? [];
   const failed = new Set([...sources.failures.map((f) => f.source), ...unavailable]);
 
@@ -131,7 +166,7 @@ export function buildCard(sources: ParcelSources, fromFixture: boolean, reading:
   const zoneList = [...zones.values()].sort((x, y) => y.share - x.share);
   const mainZone = zoneList.find((z) => !z.road);
 
-  const read = !mainZone && act && reading?.plan === act.id && (!reading.drawing || !act.drawings || act.drawings.some((d) => d.url === reading.drawing)) ? reading : null;
+  const read = mainZone ? null : readingFor(act, reading);
   const mainRead = read?.zones.toSorted((x, y) => y.share - x.share).find((z) => !ROAD_ZONE.test(z.symbol));
   const zoneRead = mainRead?.symbol;
   const zoneShare = mainRead && mainRead.share < WHOLE ? mainRead.share : undefined;
@@ -139,11 +174,10 @@ export function buildCard(sources: ParcelSources, fromFixture: boolean, reading:
     .map((l) => ({ plan: l.plan, ...("read" in l && { read: true }), points: l.points.map(([x, y]) => [x - origin[0], y - origin[1]] as Point) }));
   const { uncut } = cutByLines(mainZone ? zoneList.filter((z) => !z.road).flatMap((z) => z.polygons) : [polygon], buildingLines.map((l) => l.points));
 
-  const landUse = new Map<string, number>();
-  for (const u of sources.landUse) {
-    const share = shareOf([local(u.polygon)]);
-    if (share > 0.003) landUse.set(u.code, (landUse.get(u.code) ?? 0) + share);
-  }
+  // The same shape can come with the data of two plots, so the shapes of one use are counted together.
+  const landUse = [...new Set(sources.landUse.map((u) => u.code))]
+    .map((code) => ({ code, share: overlapArea(sources.landUse.filter((u) => u.code === code).map((u) => local(u.polygon)), [polygon]) / parcelArea }))
+    .filter((u) => u.share > 0.003).sort((x, y) => y.share - x.share);
   const buildings = sources.buildings.map((x) => {
     const shape = local(x.polygon);
     return { ...x, polygon: shape, onParcel: overlapArea([shape], [polygon]) > 1 };
@@ -185,35 +219,42 @@ export function buildCard(sources: ParcelSources, fromFixture: boolean, reading:
   if (!failed.has("buildings"))
     gap("neighbour-buildings", "Budynki w sąsiedztwie", say(`Ewidencja pokazuje ${buildings.filter((x) => !x.onParcel).length} w promieniu 30 m. Nowych domów może w niej jeszcze nie być, więc porównaj ze zdjęciem lotniczym.`, `The register shows ${buildings.filter((x) => !x.onParcel).length} within 30 m. New houses may not be in it yet, so compare it with the aerial photo.`));
 
+  const neighbours = sources.neighbours.map((n) => ({ id: n.id, polygon: local(n.polygon) }));
   const lines = buildingLines.flatMap((l) => (l.read ? [{ ...l, read: true }] : []));
-  return {
+  const card: ParcelCard = {
     id: sources.id, region: sources.region, commune: sources.commune ?? "", crs: sources.crs ?? "EPSG:2179", registeredArea: sources.registeredArea ?? null, fetchedAt: sources.fetchedAt, fromFixture, origin, polygon,
-    measurements: measure(polygon), edges,
-    neighbours: sources.neighbours.map((n) => ({ id: n.id, polygon: local(n.polygon) })),
-    buildings, landUse: [...landUse].map(([code, share]) => ({ code, share })).sort((x, y) => y.share - x.share),
+    plots: [], joins: [], around: plotsBeside(polygon, neighbours, roads, buildings),
+    measurements: measure(polygon), edges, neighbours, buildings, landUse,
     zones: zoneList, buildingLines, openLine: uncut > 0, ...(lines.length > 0 && { readLines: { lines, open: gaps.find((g) => g.id === "open-line") ?? null } }), failed: [...failed],
     localPlan: act ? { plan: planNumber!, zone: mainZone?.symbol ?? zoneRead ?? "", title: act.title, documentUrl: act.documentUrl, ...(!mainZone && { zoneByUser: true, zoneRead, ...(zoneShare !== undefined && { zoneShare }) }), drawing: hasDrawing } : null,
     drafts, generalPlan: sources.generalPlan, terrain: slopeOf(sources.heights), gaps,
   };
+  return { ...card, plots: [sitePlot(card)] };
 }
 
 /** Adds what the user knows and no public service gives: the zone of the plan and the side with the road. */
-export function withUser(card: ParcelCard, { zoneSymbol, assumptions, withoutReadLines }: Pick<Project, "zoneSymbol" | "assumptions" | "withoutReadLines">): ParcelCard {
+export function withUser(card: ParcelCard, { zoneSymbol, zoneSymbols, assumptions, withoutReadLines }: Pick<Project, "zoneSymbol" | "zoneSymbols" | "assumptions" | "withoutReadLines">): ParcelCard {
   const { localPlan } = card;
-  const edges = card.edges.map((e): Edge => (e.byUser ? { segment: e.segment, side: e.side, road: false } : e));
+  const edges = card.edges.map((e): Edge => (e.byUser ? { ...e, road: false, byUser: undefined } : e));
   const { access } = assumptions;
   const at = access && card.failed.includes("landUse") && !edges.some((e) => e.road)
     ? edges.toSorted((a, b) => pointToSegment(access, a.segment) - pointToSegment(access, b.segment))[0] : undefined;
   const { readLines } = card;
   const open = readLines && !withoutReadLines ? readLines.open : null;
+  const typed = localPlan?.zoneByUser || !localPlan?.zone ? zoneSymbol?.trim() : undefined;
+  const plots = card.plots.map((p) => {
+    if (!p.plan || !p.zoneByUser) return p;
+    const symbol = p.id === card.id ? zoneSymbol : zoneSymbols?.[p.id];
+    return { ...p, zone: symbol?.trim() || p.zone };
+  });
   return {
-    ...card,
+    ...card, plots,
     ...(readLines && {
       buildingLines: [...card.buildingLines.filter((l) => !l.read), ...(withoutReadLines ? [] : readLines.lines)], openLine: open !== null,
       gaps: [...card.gaps.filter((g) => g.id !== "open-line"), ...(open ? [open] : [])],
     }),
     edges: edges.map((e): Edge => (e === at ? { ...e, road: true, byUser: true } : e)),
-    localPlan: localPlan && (!localPlan.zone || localPlan.zoneByUser) ? { ...localPlan, zone: zoneSymbol?.trim() || localPlan.zoneRead || "", zoneByUser: true } : localPlan,
+    localPlan: localPlan && (!localPlan.zone || localPlan.zoneByUser) ? { ...localPlan, zone: (plots.length > 1 ? largestZone(plots, localPlan.plan) : typed) || localPlan.zoneRead || "", zoneByUser: true } : localPlan,
   };
 }
 

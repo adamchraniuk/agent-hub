@@ -376,7 +376,7 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
       {invoices && (
         <ArtifactWindow key="window" {...inWindow} name={say("Okno faktur", "Invoices window")} title={say(`Odpowiedź o: ${invoices.title}`, `The answer is about: ${invoices.title}`)}
           field={say("Zapytaj o faktury", "Ask about the invoices")} example={say("Zapytaj, np. jakie są koszty według kategorii?", "Ask, e.g. what are the costs by category?")} said={saidOfKept} note={invoicesWork.note} files={files.offers.some(({ agentId }) => agentId === "invoices") || files.picked.length ? files : undefined} onAsk={(text) => ask(text, "invoices", files, true)}>
-          <InvoicesFrame key="invoices" agent={invoicesAgent} showing={{ key: invoices.key, view: invoices.view }} version={invoicesWork.version} busy={invoicesWork.busy} onKeep={keep} onAsk={(text) => void ask(text, "invoices", undefined, true)} onEscape={close} />
+          <InvoicesFrame key="invoices" agent={invoicesAgent} showing={{ key: invoices.key, view: invoices.view }} version={invoicesWork.version} busy={invoicesWork.busy} onKeep={keep} onAsk={(text) => ask(text, "invoices")} onEscape={close} />
         </ArtifactWindow>
       )}
     </div>

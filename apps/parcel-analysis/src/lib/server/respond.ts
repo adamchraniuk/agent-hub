@@ -6,6 +6,7 @@ import { asUsage, fromRequest } from "model-usage";
 import { z } from "zod";
 import { LayoutRefused } from "../agent/layout";
 import { ModelFailure, ModelUnavailable } from "../agent/model";
+import { SiteRefused } from "../site";
 import { LineFull } from "../sources/line";
 import { ParcelNotFound } from "../sources/uldk";
 import { auth } from "./access";
@@ -66,7 +67,7 @@ async function answer(request: Pick<Request, "headers">, needed: Needed, work: W
     if (error instanceof AccessRefused) return Response.json({ error: error.message }, { status: error.status });
     if (error instanceof SpeciesRefused) return Response.json({ error: error.message, fields: error.fields }, { status: error.status });
     const { status, shown } = explain(error);
-    return Response.json({ error: shown }, { status });
+    return Response.json({ error: shown, ...(error instanceof SiteRefused && error.between && { between: error.between }) }, { status });
   }
 }
 
@@ -80,7 +81,7 @@ function explain(error: unknown): { status: number; shown: string } {
       : error instanceof FileRefused ? 415
       : error instanceof ParcelNotFound ? 404
         : error instanceof ProjectChanged ? 412
-        : error instanceof LayoutRefused || error instanceof TooManyProjects ? 409
+        : error instanceof LayoutRefused || error instanceof SiteRefused || error instanceof TooManyProjects ? 409
           : error instanceof Busy || error instanceof LineFull ? 429
             : error instanceof ModelUnavailable ? 503
               : 502;

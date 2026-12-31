@@ -4,7 +4,7 @@ import PDFDocument from "pdfkit";
 import { checkedByUser, discrepancies, discrepancyText } from "../agent/zoning";
 import { bounds, type Point, type Ring } from "../geo/polygon";
 import { decimal, named, skillTitle, variantName, VERDICTS } from "../names";
-import { inBialystok } from "../parcelId";
+import { inBialystok, plotNumbers } from "../parcelId";
 import type { Project, Variant } from "../project";
 import { designText } from "../garden/designText";
 import { pieceTitle } from "../garden/pieces/names";
@@ -14,6 +14,7 @@ import { labelPoints, sizeText } from "../garden/labels";
 import { lowFirst } from "../garden/order";
 import { checkLayout, NOT_CHECKED, shapeOf } from "../rules/check";
 import { GARDEN_NOT_CHECKED } from "../rules/garden";
+import { forOtherPlots, insideOf, ONE_SITE, OTHER_PLOTS, siteTitle, plotZones } from "../site";
 import type { Skill } from "../skills";
 import type { ElementKind, ParcelCard } from "../types";
 
@@ -28,7 +29,9 @@ const upright = (angle: number) => ((((angle + 90) % 180) + 180) % 180) - 90;
 
 export async function toPdf({ card, project, skill, variant }: { card: ParcelCard; project: Project; skill: Skill; variant: Variant }): Promise<Uint8Array> {
   const name = variantName(variant.layout.name, [skill]);
-  const doc = new PDFDocument({ size: "A3", layout: "landscape", margin: 36, info: { Title: `${card.id} – ${name}` } });
+  const ids = card.plots.map((p) => p.id);
+  const site = ids.length > 1;
+  const doc = new PDFDocument({ size: "A3", layout: "landscape", margin: 36, info: { Title: `${siteTitle(ids)} – ${name}` } });
   const chunks: Buffer[] = [];
   const finished = new Promise<Uint8Array>((resolve, reject) => {
     doc.on("data", (c: Buffer) => chunks.push(c));
@@ -58,13 +61,14 @@ export async function toPdf({ card, project, skill, variant }: { card: ParcelCar
     doc.restore();
   };
 
-  doc.font("bold").fontSize(15).fillColor("#1d2530").text(say(`Działka ${card.id}`, `Plot ${card.id}`), 36, 30);
+  doc.font("bold").fontSize(15).fillColor("#1d2530").text(siteTitle(ids), 36, 30);
   doc.font("regular").fontSize(9).text(`${card.region} · ${skillTitle(skill)} · ${name} · ${say("skala", "scale")} 1:${scale} (A3) · ${say("dane z", "data from")} ${card.fetchedAt.slice(0, 10)}`, 36, 50);
 
   doc.save().rect(frame.x, frame.y, frame.width, frame.height).clip();
   for (const x of card.neighbours) trace(x.polygon[0]!).lineWidth(0.4).stroke("#b8bec8");
   for (const x of card.buildings) trace(x.polygon[0]!).lineWidth(0.4).fillAndStroke("#e6e8ec", "#9aa1ad");
-  trace(card.polygon[0]!).fill("#eaf2e3");
+  const outline = () => { for (const ring of card.polygon) trace(ring); return doc; };
+  outline().fill("#eaf2e3", "even-odd");
   for (const e of lowFirst(variant.layout.elements)) {
     doc.save().fillOpacity(e.kind === "tree" ? 0.45 : 1);
     trace(shapeOf(e)).lineWidth(0.6).fillAndStroke(FILL[e.kind], "#39414d");
@@ -72,7 +76,9 @@ export async function toPdf({ card, project, skill, variant }: { card: ParcelCar
     for (const p of plantsOf(e)) doc.circle(...at(p.at), p.radius * k).lineWidth(0.3).stroke("#4f7a3a");
   }
   for (const l of card.buildingLines) trace(l.points, false).lineWidth(1).dash(6, { space: 3 }).stroke("#b0208a").undash();
-  trace(card.polygon[0]!).lineWidth(1.6).stroke("#111827");
+  for (const line of card.joins) trace(line, false).lineWidth(0.7).dash(4, { space: 3 }).stroke("#4b5563").undash();
+  outline().lineWidth(1.6).stroke("#111827");
+  if (site) plotNumbers(ids).forEach((number, i) => centered(number, at(insideOf(card.plots[i]!.polygon)), 8, 0, "#4b5563"));
   const ring = card.polygon[0]!;
   for (const s of card.measurements.sides) {
     const [p, q] = [at(ring[s.from]!), at(ring[s.to]!)];
@@ -111,7 +117,12 @@ export async function toPdf({ card, project, skill, variant }: { card: ParcelCar
     doc.text(t, x, doc.y, { width });
   };
   const m = check.metrics;
-  heading(say("Działka", "Plot"));
+  heading(site ? say("Teren", "Site") : say("Działka", "Plot"));
+  if (site) {
+    line(ONE_SITE());
+    const zones = plotZones(card);
+    card.plots.forEach((p, i) => line(`• ${p.id}: ${n(p.area, 1)} m²${p.registeredArea ? say(` (ewidencja ${n(p.registeredArea, 0)} m²)`, ` (register ${n(p.registeredArea, 0)} m²)`) : ""}. ${zones[i]}`));
+  }
   line(say(`Powierzchnia z geometrii ${n(card.measurements.area, 1)} m², obwód ${n(card.measurements.perimeter)} m`, `Area from the geometry ${n(card.measurements.area, 1)} m², perimeter ${n(card.measurements.perimeter)} m`));
   const share = card.localPlan?.zoneShare;
   const mixed = share === undefined ? "" : say(` (główna z kilku na działce, ok. ${Math.round(share)}%)`, ` (the main one of several on the plot, about ${Math.round(share)}%)`);
@@ -145,6 +156,7 @@ export async function toPdf({ card, project, skill, variant }: { card: ParcelCar
   if (project.decision) {
     heading(say("Decyzja", "Decision"));
     line(`${inSpoken(VERDICTS[project.decision.verdict])} (${named(project.decision.person)}): ${project.decision.reason}`);
+    if (forOtherPlots(project)) line(OTHER_PLOTS());
   }
   heading(say("Źródła", "Sources"));
   line(say("GUGiK: ULDK, EGiB, NMT; Rejestr Urbanistyczny.", "GUGiK: ULDK, EGiB, NMT; the planning register (Rejestr Urbanistyczny).") + (inBialystok(card.id) ? say(" Urząd Miejski w Białymstoku: plany miejscowe i użytki.", " The city of Białystok: local plans and land use.") : ""));

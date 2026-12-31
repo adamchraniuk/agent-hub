@@ -5,6 +5,7 @@ import { type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode,
 import { bounds, closestOnSegment, dist, type Point } from "@/lib/geo/polygon";
 import { between, type Corner, cornerOf, directionAt, largeEnough, type Surface } from "@/lib/garden/handmade";
 import { shapeOf } from "@/lib/rules/check";
+import { plotNumbers } from "@/lib/parcelId";
 import type { LayoutElement } from "@/lib/types";
 import { num } from "./api";
 import { PLANT_DRAG } from "./Palette";
@@ -278,7 +279,7 @@ export function Drawing({ ref, editable, covered, picking, armed, surface, onZoo
   return (
     <div className="drawing" ref={box}>
       <svg ref={svg} viewBox={`${left} ${top} ${width} ${height}`} data-testid="drawing" role="group" tabIndex={-1} className={waiting || over ? "plot picking" : "plot"}
-        aria-label={`${say(`Rzut działki ${card.id}`, `Drawing of plot ${card.id}`)}${editable && elements.length ? say(". Tab przechodzi po elementach, strzałki przesuwają o pół metra, z Shift o 10 cm, R obraca, Shift z F10 otwiera menu, Delete usuwa.", ". Tab goes through the elements, arrows move by half a metre, with Shift by 10 cm, R turns, Shift with F10 opens the menu, Delete removes.") : ""}`}
+        aria-label={`${card.plots.length > 1 ? say(`Rzut terenu, działki ${plotNumbers(card.plots.map((p) => p.id)).join(", ")}`, `Drawing of the site, plots ${plotNumbers(card.plots.map((p) => p.id)).join(", ")}`) : say(`Rzut działki ${card.id}`, `Drawing of plot ${card.id}`)}${editable && elements.length ? say(". Tab przechodzi po elementach, strzałki przesuwają o pół metra, z Shift o 10 cm, R obraca, Shift z F10 otwiera menu, Delete usuwa.", ". Tab goes through the elements, arrows move by half a metre, with Shift by 10 cm, R turns, Shift with F10 opens the menu, Delete removes.") : ""}`}
         onDragOver={(e) => { if (garden && e.dataTransfer.types.includes(PLANT_DRAG)) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; setOver(true); } }} onDragLeave={() => setOver(false)}
         onDrop={(e) => { const id = e.dataTransfer.getData(PLANT_DRAG); setOver(false); if (id) { e.preventDefault(); onPlant(id, toParcel(e)); } }}
         onKeyDown={key} onContextMenu={menu} onPointerDown={press} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop}>

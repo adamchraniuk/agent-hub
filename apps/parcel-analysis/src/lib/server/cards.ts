@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { spoken } from "language";
-import { buildCard } from "../card";
+import { fixtureName } from "../demo";
+import { buildSiteCard, type SitePart } from "../site";
 import type { ParcelCard, ParcelSources, PlanReading } from "../types";
 
 const KEPT = 60;
@@ -11,15 +12,27 @@ function frozen<T>(value: T): T {
   return value;
 }
 
+/** Files about a whole site are named by its plots, in any order. */
+export const siteName = (ids: string[]) => (ids.length === 1 ? fixtureName(ids[0]!) : `site-${createHash("sha256").update(ids.toSorted().join(" ")).digest("hex").slice(0, 16)}`);
+
+/** What is saved of one plot, as it stands in the files. */
+export interface SavedPlot {
+  data: string;
+  fromFixture: boolean;
+  reading: string | null;
+}
+
+export const partOf = ({ data, fromFixture, reading }: SavedPlot): SitePart => ({ sources: JSON.parse(data) as ParcelSources, fromFixture, reading: reading ? (JSON.parse(reading) as PlanReading) : null });
+
 /**
- * The card of a plot as its data and the reading of its plan stand in the files, computed once. Its gaps are texts, so each language has its own card.
+ * The card of a site as the data of its plots and the readings of their plans stand in the files, computed once. Its gaps are texts, so each language has its own card.
  * Everybody gets the same object, so it cannot be changed, and what one person typed is added outside, by `withUser`.
  */
-export function cardFrom(data: string, fromFixture: boolean, reading: string | null = null): ParcelCard {
+export function cardFrom(...plots: SavedPlot[]): ParcelCard {
   const cards = (holder.parcelCards ??= new Map());
-  const madeOf = [spoken(), fromFixture, ...[data, reading ?? ""].map((text) => createHash("sha256").update(text).digest("base64"))];
+  const madeOf = [spoken(), ...plots.flatMap(({ data, fromFixture, reading }) => [fromFixture, ...[data, reading ?? ""].map((text) => createHash("sha256").update(text).digest("base64"))])];
   const key = madeOf.join(" ");
-  const card = cards.get(key) ?? frozen(buildCard(JSON.parse(data) as ParcelSources, fromFixture, reading ? (JSON.parse(reading) as PlanReading) : null));
+  const card = cards.get(key) ?? frozen(buildSiteCard(plots.map(partOf)));
   cards.delete(key);
   cards.set(key, card);
   if (cards.size > KEPT) cards.delete(cards.keys().next().value!);
