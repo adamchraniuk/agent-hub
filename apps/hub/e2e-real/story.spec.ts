@@ -93,9 +93,9 @@ test("the whole story: an order, its Invoice, Findings, a question, a Month Repo
   await shoot(page, "10-sent");
 
   await page.goto("/artifacts");
-  await expect(page.getByRole("link", { name: /Kwarcowa Piekarnia: raport za/ })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Lista artefaktów" }).getByRole("link", { name: /Kwarcowa Piekarnia: raport za/ })).toBeVisible();
   await shoot(page, "11-artifacts");
-  await page.getByRole("link", { name: /Kwarcowa Piekarnia: wiadomość/ }).first().click();
+  await page.getByRole("list", { name: "Lista artefaktów" }).getByRole("link", { name: /Kwarcowa Piekarnia: wiadomość/ }).first().click();
   await expect(page.getByRole("region", { name: "Wersja 3" })).toContainText("Wysłana (symulacja)");
   await expect(page.getByRole("region", { name: "Wersja 3" })).toContainText("Dwie sprawy z zeszłego miesiąca");
   await shoot(page, "12-sent-version");

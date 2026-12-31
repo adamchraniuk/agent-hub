@@ -34,7 +34,7 @@ test("a guest has the chat and artifacts only, and their conversation and artifa
   await expect(stranger.getByText("Nie masz jeszcze rozmów.")).toBeVisible();
 
   await say(page, "Popraw błędy: Wczoraj poszłem do sklepu");
-  await page.getByRole("link", { name: /^Poprawiony tekst: / }).click();
+  await page.getByRole("article").getByRole("link", { name: /^Poprawiony tekst: / }).click();
   await expect(page.getByRole("button", { name: "Kontynuuj od v1" })).toBeVisible();
 
   await signIn(page);

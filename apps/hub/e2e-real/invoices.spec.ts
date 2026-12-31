@@ -155,7 +155,7 @@ test("a message to a company: drafted in the chat, edited and sent in the real p
   await send(page, "Wyślij to");
   await expect(page.getByText(/^Tego nie robię/)).toBeVisible();
   await page.goto("/artifacts");
-  await page.getByRole("link", { name: /wiadomość/ }).click();
+  await page.getByRole("list", { name: "Lista artefaktów" }).getByRole("link", { name: /wiadomość/ }).click();
   await expect(page.getByRole("region", { name: "Wersja 3" })).toContainText("Wysłana (symulacja)");
   await page.screenshot({ path: "test-results/real-message-v3.png" });
   await page.getByRole("button", { name: "Pokaż v2" }).click();
