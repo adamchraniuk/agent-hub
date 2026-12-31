@@ -57,6 +57,7 @@ h1 { font-size: var(--t3); }
 .settings :deep(.seg button[aria-pressed=true]) { background: var(--act); border-color: var(--act); color: var(--on-act); }
 @media (max-width: 820px) {
   .top { flex-wrap: wrap; padding: 6px 0 0; }
+  .top:not(:has(.tabs)) { padding-bottom: 6px; }
   h1 { flex: 1; padding: 6px 0 6px 16px; }
   .settings { margin-right: 12px; }
   .tabs { order: 1; flex: 1 0 100%; padding: 0 6px; }

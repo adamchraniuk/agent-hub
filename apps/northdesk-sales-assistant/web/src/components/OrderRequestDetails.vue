@@ -167,6 +167,7 @@ footer { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-item
 .ask p { font-weight: 600; }
 footer button { min-height: var(--tap); padding-inline: 20px; }
 @media (max-width: 700px) {
+  .ask p { flex-basis: 100%; }
   .lines, .lines tbody { display: block; }
   .lines thead { display: none; }
   .lines tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
