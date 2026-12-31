@@ -18,15 +18,28 @@ test("the browser's language counts first, then the choice of the person, on eve
     await expect(page.getByText(/…$/)).toHaveCount(0);
     expect((await page.locator("main").locator("h1, h2, h3, button, label:not(:has(select)), th, legend, .quiet, .hint").allInnerTexts()).filter((t) => POLISH.test(t.replace(/Szczecin|Jagiellońska/g, "")))).toEqual([]);
   }
+  await page.getByText("Account", { exact: true }).click();
   await page.getByRole("button", { name: "Polski" }).click();
   await expect(page.getByRole("navigation", { name: "Główna" })).toBeVisible();
   await page.goto("/runs");
   await expect(page.getByRole("heading", { name: "Przebiegi" })).toBeVisible();
 });
 
+test("the limits of files and the reason of a refusal are in English", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByText(/Files: PDF, JPG, JPEG, PNG, WEBP up to 8 MB, XML up to 1 MB/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add files" })).toBeVisible();
+  await page.getByTestId("files").setInputFiles([{ name: "invoice.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7") }, { name: "contract.docx", mimeType: "application/octet-stream", buffer: Buffer.from("x") }]);
+  const picked = page.getByRole("list", { name: "Files to send" }).getByRole("listitem");
+  await expect(picked.filter({ hasText: "contract.docx" }).locator("small")).toHaveText(/up to 8 MB/);
+  await expect(picked.locator("small")).toHaveCount(1);
+  await page.screenshot({ path: "test-results/files-english.png" });
+});
+
 test("the login speaks the same language, and a choice made there counts in the hub", async ({ page }) => {
   await page.context().clearCookies();
   await page.goto("/");
+  await page.getByText("Account", { exact: true }).click();
   await page.getByRole("link", { name: "Sign in" }).click();
   await page.getByLabel("E-mail").fill("nobody@example.com");
   await page.getByLabel("Password").fill("a wrong password");
@@ -35,6 +48,7 @@ test("the login speaks the same language, and a choice made there counts in the 
   await page.getByRole("button", { name: "Polski" }).click();
   await expect(page.getByRole("heading", { name: "Zaloguj się" })).toBeVisible();
   await page.goto("/");
+  await page.getByText("Konto", { exact: true }).click();
   await expect(page.getByText("Rozmawiasz jako gość.")).toBeVisible();
 });
 

@@ -12,6 +12,7 @@ import { LARGEST, layoutSize } from "../rules/size";
 import type { Skill } from "../skills";
 import type { Assumptions, Brief, Layout, ParcelCard, Zoning } from "../types";
 import { describeGarden, GARDEN_SYSTEM, gardenAnswer, gardenText, LABELS_LANGUAGE, screenLanguage, toGarden } from "./garden";
+import { PieceBook } from "./pieces";
 import { PlantBook } from "./plants";
 import { addUsage, type ModelCall, ModelFailure, ProviderFailure, type Usage } from "./model";
 
@@ -156,13 +157,14 @@ export async function runLayout(
     throw new LayoutRefused(say(`Strefa ${card.localPlan?.zone || card.generalPlan?.zone} nie dopuszcza zabudowy „${skill.title}”.`, `Zone ${card.localPlan?.zone || card.generalPlan?.zone} does not allow “${skillTitle(skill)}”.`));
 
   const book = new PlantBook(garden ? change?.layout.elements : []);
+  const pieces = new PieceBook(garden ? change?.layout.elements : []);
   const ownWords = [brief.buildingType, brief.wishes, change?.request].filter(Boolean).join("\n");
   const task = garden ? describeGarden(card, zoning, skill, brief, assumptions, variant, photo !== undefined, book) : describeTask(card, zoning, skill, brief, assumptions, variant);
   const written = (layout: Layout) => (garden ? gardenText(layout.elements, book) : JSON.stringify(layout.elements));
   const ask = async (text: string): Promise<{ layout: Layout; wrong: string[]; lost: string[]; usage: Usage }> => {
     if (garden) {
       const { value, usage } = await call({ system: GARDEN_SYSTEM, prompt: text, schema: gardenAnswer, images: photo && [{ data: photo, mediaType: "image/jpeg" }], signal });
-      return { ...toGarden(value, card, variant, book, ownWords, change?.layout.about), usage };
+      return { ...toGarden(value, card, variant, book, ownWords, change?.layout.about, pieces), usage };
     }
     const { value, usage } = await call({ system: SYSTEM, prompt: text, schema: layoutAnswer, signal });
     return { layout: clean(value, variant), wrong: [], lost: [], usage };

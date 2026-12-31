@@ -58,6 +58,8 @@ const ENGLISH = new Map(Object.entries({
 
   "Wszystko mieści się na działce": "Everything fits on the plot",
   "Elementy na siebie nie nachodzą": "Elements do not overlap",
+  "Rośliny a słońce": "Plants and sun",
+  "dane o gatunkach": "data about species",
   "Kolizja z istniejącym budynkiem": "Clash with an existing building",
   "Dojazd łączy drogę z parkingiem": "The drive links the road with the parking",
   "Ściana min. 3 m od granicy": "Wall at least 3 m from the boundary",
@@ -94,6 +96,7 @@ const ENGLISH = new Map(Object.entries({
   "Rabaty i drzewa mają podane rośliny": "Beds and trees name their plants",
   "Auto dojedzie na miejsce": "A car can reach its place",
   "Wiata, altana i domek min. 3 m od granicy": "Carport, gazebo and shed at least 3 m from the boundary",
+  "Pod umeblowaną altaną nie ma drugich mebli": "No second furniture under a furnished gazebo",
   "Palenisko min. 3 m od budynków i granicy": "Fire pit at least 3 m from buildings and the boundary",
   "Powierzchnia zabudowy z wiatą i altaną": "Building coverage with the carport and gazebo",
 

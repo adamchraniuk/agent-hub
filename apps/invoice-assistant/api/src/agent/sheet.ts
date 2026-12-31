@@ -1,9 +1,6 @@
 import { type Language, localeOf } from "language";
 import { formatsIn } from "../../../shared/formats.ts";
-
-const MAX_NAME = 120;
-/** A text from an Invoice stays in one line, so it cannot look like a part of the prompt. */
-export const cleanName = (text: string) => text.replace(/[<>*\s]+/g, " ").trim().slice(0, MAX_NAME);
+import { cleanName } from "../core/cleanName.ts";
 
 /** Writes the facts of one answer and remembers every value that it wrote, so that the words of the model can be compared with them. */
 export class Sheet {

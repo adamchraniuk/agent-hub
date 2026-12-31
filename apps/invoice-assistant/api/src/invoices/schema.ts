@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { bareTaxId } from "../../../shared/taxId.ts";
 import { type Correction, OUT_OF_SCOPE, SOURCES, STATES, VAT_RATES } from "../../../shared/types.ts";
 
 /** The screen's "all" sends an empty text. */
@@ -18,9 +19,12 @@ export type CsvQuery = z.infer<typeof csvQuery>;
 export const deciding = z.object({ ids: z.array(z.uuid()).min(1).max(500), state: z.enum(["approved", "rejected"]) });
 export type Deciding = z.infer<typeof deciding>;
 
+export const undoing = deciding.pick({ ids: true });
+export type Undoing = z.infer<typeof undoing>;
+
 const grosze = z.int().min(-1e13).max(1e13);
 const written = (max = 512) => z.string().trim().max(max);
-const party = z.object({ name: written().min(1), taxId: written(50).transform((taxId) => taxId.replace(/^PL(?=[\d\s-])|[\s-]/g, "")), address: written() });
+const party = z.object({ name: written().min(1), taxId: written(50).transform(bareTaxId), address: written() });
 export const correcting = z.object({
   number: written().min(1),
   issuedOn: z.iso.date(),

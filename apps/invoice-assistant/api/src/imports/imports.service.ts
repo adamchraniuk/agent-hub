@@ -5,7 +5,8 @@ import { type Both, inSpoken, say } from "language";
 import type { Import, Imported, ImportList, Source as SourceName } from "../../../shared/types.ts";
 import { DATABASE } from "../core/tokens.ts";
 import { OfficeService } from "../office/office.service.ts";
-import { type Asking, SOURCES, type Sources } from "./source.ts";
+import { newSide } from "./bringIn.ts";
+import { type Asking, type ReadInvoice, SOURCES, type Sources } from "./source.ts";
 import { ImportWorker } from "./worker.ts";
 
 /** Together with their originals, which stay in the database. */
@@ -22,15 +23,15 @@ export class ImportsService {
   ) {}
 
   async list(owner: string, only?: string[]): Promise<ImportList> {
-    const imports = await this.db.all<Omit<Import, "error"> & { error: Both | null }>(
+    const imports = await this.db.all<Omit<Import, "error" | "sides"> & { error: Both | null; read: ReadInvoice | null }>(
       `SELECT id, source, name, state, error, known, (
          SELECT COALESCE(json_agg(json_build_object('id', invoices.id, 'companyId', company_id, 'number', number) ORDER BY direction DESC), '[]')
          FROM invoices WHERE invoices.id = ANY (invoice_ids)
-       ) AS invoices
+       ) AS invoices, read
        FROM imports WHERE owner = $1 AND ($2::uuid[] IS NULL OR id = ANY ($2)) ORDER BY position DESC`,
       [owner, only],
     );
-    return { imports: imports.map(({ error, ...one }) => ({ ...one, error: error && inSpoken(error) })) };
+    return { imports: imports.map(({ error, read, ...one }) => ({ ...one, error: error && inSpoken(error), sides: read && { number: read.number, seller: newSide(read, "seller"), buyer: newSide(read, "buyer") } })) };
   }
 
   async add(name: SourceName, asking: Omit<Asking, "openedOn">): Promise<Imported> {
@@ -71,8 +72,8 @@ export class ImportsService {
 
   async remove(owner: string, id: string): Promise<Import> {
     const one = await this.one(owner, id);
-    if (!(await this.db.run("DELETE FROM imports WHERE owner = $1 AND id = $2 AND state IN ('failed', 'held')", [owner, one.id]))) {
-      throw new ConflictException(say("Usunąć można tylko nieudany import.", "Only a failed import can be removed."));
+    if (!(await this.db.run("DELETE FROM imports WHERE owner = $1 AND id = $2 AND state IN ('failed', 'held', 'no_company')", [owner, one.id]))) {
+      throw new ConflictException(say("Usunąć można tylko import, który niczego nie dodał.", "Only an import that added nothing can be removed."));
     }
     return one;
   }

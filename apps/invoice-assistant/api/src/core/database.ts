@@ -133,6 +133,54 @@ const MIGRATIONS = [
   `
   ALTER TABLE invoices ALTER COLUMN sold_on DROP NOT NULL;
   `,
+  `
+  CREATE TABLE passages (
+    invoice_id UUID NOT NULL REFERENCES invoices ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('line', 'text')),
+    position INTEGER NOT NULL,
+    text TEXT NOT NULL,
+    words TSVECTOR NOT NULL,
+    PRIMARY KEY (invoice_id, kind, position)
+  );
+  -- Those saved before get their passages when somebody first asks, because code reads them from the originals.
+  ALTER TABLE invoices ADD COLUMN has_passages BOOLEAN NOT NULL DEFAULT false;
+  `,
+  `
+  -- What was read waits here until a person adds a Company, so that the file is not read again.
+  ALTER TABLE imports ADD COLUMN read JSONB, DROP CONSTRAINT imports_state_check, ADD CHECK (state IN ('waiting', 'reading', 'done', 'failed', 'held', 'no_company'));
+  `,
+  `
+  -- The guests from whom the Office came. The hub may still work for one of them for a moment after the sign-in.
+  ALTER TABLE offices ADD COLUMN guests TEXT[] NOT NULL DEFAULT '{}';
+  -- How many times the document of an earlier Invoice could not be read for its passages.
+  ALTER TABLE invoices ADD COLUMN passage_tries INTEGER NOT NULL DEFAULT 0;
+  `,
+  `
+  -- The text as the agent wrote it, without the words of a person, which are found by comparing. Unknown for the messages from before.
+  ALTER TABLE messages ADD COLUMN drafted TEXT;
+  `,
+  `
+  -- Apart from the Office, which a person may restore whenever they like.
+  CREATE TABLE model_reads (owner TEXT PRIMARY KEY, day DATE NOT NULL, reads INTEGER NOT NULL);
+  `,
+  `
+  -- What the document takes off a line, when it says so.
+  ALTER TABLE invoice_lines ADD COLUMN discount NUMERIC;
+  -- Whether a line without one surely has none. Of the Invoices from before nobody knows.
+  ALTER TABLE invoices ADD COLUMN knows_discounts BOOLEAN NOT NULL DEFAULT false;
+  `,
+  `
+  -- Decisions from before this table, and those of the demo data, have no row, because nobody knows who made them and when.
+  CREATE TABLE decisions (
+    invoice_id UUID NOT NULL REFERENCES invoices ON DELETE CASCADE,
+    position BIGINT GENERATED ALWAYS AS IDENTITY,
+    state_before TEXT NOT NULL,
+    state_after TEXT NOT NULL CHECK (state_after IN ('to_check', 'approved', 'rejected') AND state_after <> state_before),
+    person JSONB NOT NULL,
+    decided_at TIMESTAMPTZ NOT NULL,
+    PRIMARY KEY (invoice_id, position)
+  );
+  `,
 ];
 
 export const openInvoicesDatabase = (url?: string): Database => openDatabase({ schema: "invoices", migrations: MIGRATIONS, url });

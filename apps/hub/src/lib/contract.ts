@@ -29,6 +29,20 @@ export type HubMetadata = {
   continued?: true;
 };
 
+/** A file that a person added to a message. The hub has only its name and the number under which its agent keeps it. */
+export interface FileRef {
+  agentId: AgentId;
+  id: string;
+  name: string;
+}
+/** Which files an agent takes with a message. */
+export interface TakenFiles {
+  /** Extensions with the dot, in small letters. */
+  kinds: { extensions: string[]; maxBytes: number }[];
+  atOnce: number;
+}
+export type FilesOffer = TakenFiles & { agentId: AgentId };
+
 /** The agent keeps no conversation: it gets all of this back with the next message, and the hub draws only `cards`. */
 export interface PcBuildsData {
   summary?: string;
@@ -66,21 +80,23 @@ export interface ParcelData {
   zoningConfirmed: boolean;
 }
 
-/** What an answer about Invoices is about. The panel shows the same. */
+/** What an answer about Invoices is about. The window shows the same. */
 export interface InvoicesView {
   company?: string;
   month?: string;
   state?: string;
   invoice?: string;
   message?: string;
+  /** An import that waits for a company, which the person picks in the window. */
+  import?: string;
 }
 
 export interface InvoicesData {
   title: string;
   label: string;
   attention: boolean;
-  /** One with the id of an Invoice opens it in the panel. */
-  rows: { title: string; detail: string; amount: string; tag?: string; invoice?: string }[];
+  /** One with the id of an Invoice, or of an import, opens it in the window. */
+  rows: { title: string; detail: string; amount: string; tag?: string; invoice?: string; import?: string }[];
   /** The Invoices from which the sums were counted. */
   basis: { invoice: string; number: string; partner: string; amount: string }[];
   more: string;
@@ -142,9 +158,17 @@ export interface MapData {
   zoom: number;
 }
 
+/** A result as it is now beside its last saved version. */
+export interface ArtifactCompared {
+  /** Null when it was never saved. */
+  version: number | null;
+  same: boolean;
+}
+
 /** The cards whose data is a lasting result. The page of an Artifact draws them as the chat does. */
 export const ARTIFACT_KINDS = ["pcBuilds", "text", "parcel", "monthReport", "companyMessage"] as const satisfies (keyof HubData)[];
 export type ArtifactKind = (typeof ARTIFACT_KINDS)[number];
+export const kindNames = (say: Say): Record<ArtifactKind, string> => ({ pcBuilds: say("Zestawy", "Builds"), text: say("Tekst", "Text"), parcel: say("Projekt", "Project"), monthReport: say("Raport", "Report"), companyMessage: say("Wiadomość", "Message") });
 /** The cards of each agent that go back to it with the next message, because it keeps no conversation. The last one counts. */
 export const cardsOf = {
   northdesk: [], "pc-builder": ["pcBuilds"], parcel: ["parcel"], writing: ["text"], invoices: ["invoices", "monthReport", "companyMessage"],
@@ -161,7 +185,7 @@ export interface ArtifactData {
   id?: string;
   version?: number;
 }
-/** What the page gets after it saved a result made in the panel. */
+/** What the page gets after it saved a result made in the window. */
 export interface ArtifactSaved {
   id: string;
   name: string;
@@ -202,6 +226,8 @@ export type HubData = {
   artifact: ArtifactData;
   problem: { text: string };
   choices: { label: string; send: string; agentId?: AgentId }[];
+  /** Only in a message of a person. */
+  files: FileRef[];
 };
 export type HubMessage = UIMessage<HubMetadata, HubData>;
 export type HubWriter = UIMessageStreamWriter<HubMessage>;
@@ -390,6 +416,8 @@ export interface AgentStatus {
   modelReady: boolean;
   /** The agent accepts skills from the hub. */
   skills?: boolean;
+  /** Missing in an agent that takes no files. */
+  files?: TakenFiles;
   model?: string;
   message?: string;
 }
@@ -399,7 +427,9 @@ export interface Turn {
   conversationId: string;
   /** Only this agent's thread: what the user sent to it and what it answered. */
   thread: HubMessage[];
+  /** Empty when the message has only files. */
   text: string;
+  files: FileRef[];
   context: TurnContext;
   skills: Skill[];
   who: Acting;
@@ -421,6 +451,8 @@ export interface AgentAdapter {
   run: (turn: Turn) => Promise<void>;
   /** A result with a lasting key, as the agent has it now for this person. Missing in an agent that makes none in its panel. */
   result?: (kind: ArtifactKind, key: string, who: Acting) => Promise<{ name: string; content: unknown }>;
+  /** Passes a file of a message on, as it comes. Gives the agent's number of it. */
+  takeFile?: (name: string, content: ReadableStream<Uint8Array>, who: Acting, signal: AbortSignal) => Promise<string>;
   evals: (who: Acting) => Promise<EvalView[]>;
 }
 

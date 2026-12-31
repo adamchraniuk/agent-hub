@@ -237,7 +237,7 @@ bun run eval:agent --compare latest [--baseline B-0003] [--max-regressions 0]
 
 Every model run, transcript import and batch records what produced it: the git commit and whether the tree had local changes, a hash of the system prompt rendered with a fixed date (so the date in it does not count as a change), a hash of the tool names, descriptions and input schemas, the model, and for a batch the repeat count, the scenarios' days and a hash of the scenario set. The scenario page shows it with each run; the Scenarios tab's "Model runs" view lists the batches, marks the baseline, sets a new one, and shows each batch's comparison with "regresja", "naprawione" and "niestabilne" badges per scenario.
 
-How a scenario is classified against the baseline (per scenario, by the share of runs that passed every conversation check):
+The comparison is shared with the other agents, in [evals](../../../packages/evals). How a scenario is classified against the baseline (per scenario, by the share of runs that passed every conversation check):
 
 - regression: every one of at least 2 current runs failed, and the baseline passed at least half of its runs;
 - fixed: the mirror case, every one of at least 2 runs passed where the baseline passed at most half;

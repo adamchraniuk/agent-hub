@@ -181,6 +181,8 @@ export interface LayoutElement {
   /** Already there and staying, for example a driveway on the photo. */
   existing?: boolean;
   item?: Furniture;
+  /** Id of its Piece. Gardens saved before the Pieces have none. */
+  piece?: string;
   plants?: Plant[];
 }
 

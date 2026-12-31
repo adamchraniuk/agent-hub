@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { type Finding, FINDING_KINDS, type InvoiceSummary, type MissingFinding, type Party, type SumsFinding, type Unsure, type VatRate } from "../../../shared/types.ts";
+import { bareTaxId, isPolishTaxId } from "../../../shared/taxId.ts";
 import { mayMatch, monthOf } from "../invoices/unread.ts";
 import { vatOf } from "../invoices/vat.ts";
 
@@ -7,7 +8,8 @@ import { vatOf } from "../invoices/vat.ts";
 export type Checked = Omit<InvoiceSummary, "attention" | "category"> & {
   seller: Party;
   buyer: Party;
-  lines: { name: string; rate: VatRate; net: number; vat: number }[];
+  /** `discount` is null when nobody knows whether there is one. */
+  lines: { name: string; quantity: number; unitPrice: number; discount: number | null; rate: VatRate; net: number; vat: number }[];
 };
 
 type Of<Kind> = Kind extends Finding ? Omit<Kind, "id" | "companyId" | "partner" | "closed"> : never;
@@ -38,8 +40,8 @@ const who = ({ taxId, name }: Party) => taxId || name;
 
 function duplicates(invoices: Checked[]): Finding[] {
   const same = (one: Checked) => JSON.stringify([one.companyId, one.direction, who(one.seller), one.number.replace(/\s/g, "").toUpperCase()]);
-  return grouped(invoices, same).flatMap((group) => {
-    if (new Set(group.map(({ source }) => source)).size < 2) return [];
+  return grouped(invoices.filter(({ seller, number }) => number && who(seller)), same).flatMap((group) => {
+    if (group.length < 2) return [];
     const copies = group
       .map(({ id, source, issuedOn, gross, currency, state }) => ({ invoiceId: id, source, issuedOn, gross, currency, state }))
       .sort((a, b) => (a.source + a.invoiceId < b.source + b.invoiceId ? -1 : 1));
@@ -53,6 +55,19 @@ function duplicates(invoices: Checked[]): Finding[] {
 const MAX_LINES = 5;
 const NEEDED_FOR_SUMS: Unsure[] = ["lines", "net", "vat", "gross"];
 
+/** Half of the last digit that a price in grosze has. One without a part of a grosz may be rounded to a whole one. */
+const roundedBy = (unitPrice: number) => 0.5 / 10 ** (/\.(\d*?)0*$/.exec(unitPrice.toFixed(6))![1]!.length);
+
+/** What quantity and price give, when the stated net amount is another one. A lower one may have a discount that nobody told us about. */
+function netOfLine({ quantity, unitPrice, discount, net }: Checked["lines"][number]): number | null {
+  const whole = quantity * unitPrice;
+  const counted = whole - Math.sign(whole) * (discount ?? 0);
+  const spare = Math.abs(quantity) * roundedBy(unitPrice) + 1;
+  if (Math.abs(net - counted) <= spare + 1e-6) return null;
+  const isLower = net * counted >= 0 && Math.abs(net) < Math.abs(counted);
+  return discount === null && isLower ? null : Math.round(counted);
+}
+
 /** Programs round VAT of each line or of the whole rate, so up to one grosz for each line is not a difference. The document's own total has no such excuse. */
 function sums(one: Checked): Finding[] {
   if (one.unsure.some((name) => NEEDED_FOR_SUMS.includes(name))) return [];
@@ -60,8 +75,12 @@ function sums(one: Checked): Finding[] {
   const net = netOf(one.lines);
   const vat = grouped(one.lines, ({ rate }) => rate).reduce((sum, lines) => sum + vatOf(netOf(lines), lines[0]!.rate), 0);
   const ofLines = one.lines.flatMap((line, at): SumsFinding["parts"] => {
-    const counted = vatOf(line.net, line.rate);
-    return Math.abs(line.vat - counted) > 1 ? [{ part: "vat", stated: line.vat, counted, line: { at: at + 1, name: line.name } }] : [];
+    const which = { at: at + 1, name: line.name };
+    const [net, vat] = [netOfLine(line), vatOf(line.net, line.rate)];
+    return [
+      ...(net === null ? [] : [{ part: "net" as const, stated: line.net, counted: net, line: { ...which, ...(line.discount && { discount: Math.round(line.discount) }) } }]),
+      ...(Math.abs(line.vat - vat) > 1 ? [{ part: "vat" as const, stated: line.vat, counted: vat, line: which }] : []),
+    ];
   });
   const all: (SumsFinding["parts"][number] & { spare: number })[] = [
     { part: "net", stated: one.net, counted: net, spare: one.lines.length },
@@ -72,12 +91,10 @@ function sums(one: Checked): Finding[] {
   return parts.length ? [finding(one, { kind: "sums", month: readMonth(one), number: one.number, parts, invoices: [one.id] }, [one.id, parts])] : [];
 }
 
-const WEIGHTS = [6, 5, 7, 2, 3, 4, 5, 6, 7];
 /** A number from another country has letters, and there is no rule for it here. A person who buys may have none. */
 function wrongTaxId(taxId: string): boolean {
-  const digits = taxId.replace(/^PL|[\s-]/g, "");
-  if (!/^\d+$/.test(digits)) return false;
-  return digits.length !== 10 || WEIGHTS.reduce((sum, weight, at) => sum + weight * Number(digits[at]), 0) % 11 !== Number(digits[9]);
+  const digits = bareTaxId(taxId);
+  return /^\d+$/.test(digits) && !isPolishTaxId(digits);
 }
 const taxIds = (one: Checked): Finding[] =>
   (["seller", "buyer"] as const).flatMap((side) => {

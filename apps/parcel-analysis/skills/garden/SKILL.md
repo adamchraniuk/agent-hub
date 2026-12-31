@@ -25,6 +25,7 @@ variant_2_en: Natural garden
 
 - Wiata na jedno auto: 3,0 × 5,5 m. Miejsce postojowe: 2,5 × 5,0 m. Auto wjeżdża krótszym bokiem.
 - Taras ze stołem dla 6 osób: co najmniej 3,5 × 4,0 m.
+- Meble, altany, domki i wiaty wybieraj z listy rzeczy w zadaniu. Ich rozmiar wpisuje kod. Poniższe wymiary służą rodzajom, których na liście nie ma. Wokół stołu zostaw 0,8 m na odsunięcie krzeseł.
 - Stół z krzesłami dla 6 osób (dining): 3,0 × 2,6 m razem z miejscem na odsunięcie krzeseł. Dla 4 osób: 2,4 × 2,4 m.
 - Kanapy ze stolikiem (lounge): 2,6 × 2,4 m. Leżak (lounger): 0,7 × 2,0 m. Ławka (bench): 1,5 × 0,6 m. Hamak (hammock): 3,2 × 1,2 m.
 - Grill (grill): 1,2 × 0,6 m. Palenisko (firepit): średnica 1,0 m, co najmniej 3 m od budynków i granicy.

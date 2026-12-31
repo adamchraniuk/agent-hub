@@ -46,11 +46,14 @@ export function findQuote(quote: string, pages: string[]): { page: number } | nu
 const quoteHasNumber = (quote: string, value: number) =>
   [...quote.replace(/(\d),(\d)/g, "$1.$2").matchAll(/\d+(?:\.\d+)?/g)].some((m) => Number(m[0]) === value);
 
-const RATE = /(\d+(?:\.\d+)?)\s*(?:mp|m\.\s?p\.|(?:miejsc|stanowisk)\p{L}*(?:\s+\p{L}{4,})?)\s*(?:\/|na(?:\s+każde)?\s)\s*(\d+(?:\s\d{3})*)\s*m\s?[2²]/giu;
+const RATE = /(\d+(?:\.\d+)?)\s*(?:mp|m\.\s?p\.|(?:miejsc|stanowisk)\p{L}*(?:\s+\p{L}{4,})?)\s*(?:\/|na\s+(?:\p{L}+\s+){0,3})\s*(\d+(?:\s\d{3})*)\s*m\s?[2²]/giu;
+const PER_AREA = /(?:\/|(?<!\p{L})na\s+(?:\p{L}+\s+){0,3})\s*(\d+(?:\s\d{3})*)\s*m\s?[2²]/giu;
+const metres = (digits: string) => Number(digits.replace(/\s/g, ""));
 /** Many acts give spaces for a number of square metres, such as "1 mp/50 m²", which is 20 per 1000 m² and not 50. */
 function quoteHasRate(quote: string, value: number): boolean {
-  const rates = [...quote.replace(/(\d),(\d)/g, "$1.$2").matchAll(RATE)].map((m) => (Number(m[1]) * 1000) / Number(m[2]!.replace(/\s/g, "")));
-  return rates.length ? rates.some((r) => Math.abs(r - value) < 0.05) : quoteHasNumber(quote, value);
+  const rates = [...quote.replace(/(\d),(\d)/g, "$1.$2").matchAll(RATE)].map((m) => (Number(m[1]) * 1000) / metres(m[2]!));
+  if (rates.length) return rates.some((r) => Math.abs(r - value) < 0.05);
+  return [...quote.matchAll(PER_AREA)].every((m) => metres(m[1]!) === 1000) && quoteHasNumber(quote, value);
 }
 
 export function verifyExtraction(raw: Extraction, pages: string[]): Zoning {

@@ -78,11 +78,13 @@ test("an Invoice has its sides, Source and lines, and the lines add up to its su
     gross: 276413,
     original: null,
     pages: 0,
+    texts: ["Mąkę przechowywać w suchym miejscu, w temperaturze do 18 stopni. Zawiera gluten."],
     paidOn: "2026-11-18",
     currency: "PLN",
     outOfScope: [],
     attention: [],
     findings: [],
+    decisions: [],
   });
 });
 

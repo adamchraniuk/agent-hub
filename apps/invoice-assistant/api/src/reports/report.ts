@@ -4,7 +4,7 @@ import { CATEGORIES, type Company, type Direction, type Finding, type InvoiceSum
 import { categoryName, outOfScopeName, rateName, stateName, unsureName } from "../../../shared/words.ts";
 import { isAmountUnread, isUnread, sideOf } from "../invoices/unread.ts";
 import { NO_FILTERS, type Question } from "../agent/question.ts";
-import { inBoth, saidFinding } from "../findings/findingRow.ts";
+import { doubledIn, inBoth, saidFinding } from "../findings/findingRow.ts";
 import { isCounted, sumsOf, waitingOf } from "../invoices/sums.ts";
 
 export interface Facts {
@@ -16,6 +16,18 @@ export interface Facts {
   /** Of the lines of the counted Invoices. */
   rates: ({ direction: Direction; rate: VatRate } & Sums)[];
   findings: Finding[];
+}
+
+/** The screen draws the detail of each Finding, so the warning about the sums stands there. */
+function findingsOf({ findings, all }: Facts, counted: InvoiceSummary[]): MonthReport["findings"] {
+  const doubled = doubledIn(counted, all, findings);
+  return findings.map((one) => {
+    const { said, ...rest } = saidFinding(one, all);
+    const many = doubled.find(({ finding }) => finding === one)?.many;
+    if (!many) return { said, ...rest };
+    const note = inBoth(() => say(`w sumach raportu ${many} razy`, `in the sums of the report ${many} times`));
+    return { said: { pl: { ...said.pl, detail: `${said.pl.detail} · ${note.pl}` }, en: { ...said.en, detail: `${said.en.detail} · ${note.en}` } }, ...rest };
+  });
 }
 
 const DIRECTIONS: Direction[] = ["sales", "cost"];
@@ -42,7 +54,7 @@ const aboutOf = ({ state, unsure, outOfScope }: InvoiceSummary) => [
 ].filter(Boolean).join(" · ");
 
 export function reportOf(facts: Facts): MonthReport {
-  const { company, month, invoices, all, findings } = facts;
+  const { company, month, invoices } = facts;
   const counted = invoices.filter(isCounted);
   const waiting = waitingOf(invoices, month);
   const costs = CATEGORIES.map((category) => ({ category, own: counted.filter((one) => one.category === category) })).filter(({ own }) => own.length);
@@ -51,7 +63,7 @@ export function reportOf(facts: Facts): MonthReport {
     totals: DIRECTIONS.map((direction) => ({ direction, invoices: counted.filter((one) => one.direction === direction).length, ...sumsOf(counted, direction) })),
     categories: costs.map(({ category, own }) => ({ name: inBoth(() => categoryName(say)[category]), invoices: own.length, ...sumsOf(own, "cost") })).sort((a, b) => b.gross - a.gross),
     rates: ratesOf(facts),
-    findings: findings.map((one) => saidFinding(one, all)),
+    findings: findingsOf(facts, counted),
     invoices: invoices.map((one) => ({
       id: one.id, number: isUnread(one, "number") ? "" : one.number, partner: isUnread(one, sideOf(one)) ? "" : one.partner, direction: one.direction, currency: one.currency, counted: isCounted(one),
       issuedOn: isUnread(one, "issuedOn") ? null : one.issuedOn, gross: isAmountUnread(one, "gross") ? null : one.gross, about: inBoth(() => aboutOf(one)),

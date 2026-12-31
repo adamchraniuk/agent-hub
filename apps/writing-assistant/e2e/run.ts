@@ -6,7 +6,7 @@ import { startTestAuth } from "auth-client/testing";
 import { chromium, type Page } from "playwright";
 import { createApp } from "../server/src/app.ts";
 import { loadRules } from "../server/src/harness/prompt.ts";
-import { jsonModel } from "../server/src/harness/testModel.ts";
+import { jsonModel, silentModel } from "../server/src/harness/testModel.ts";
 import { SERVER_URL } from "../shared/types.ts";
 
 const PAGE = `<!doctype html><meta charset="utf-8"><body style="margin:40px;font:16px sans-serif">
@@ -24,6 +24,9 @@ const ASKS_LANGUAGE = "globalThis.chrome?.i18n?.getUILanguage()";
 const rules = loadRules();
 let model = jsonModel({});
 let requests = 0;
+/** While true the model does not answer. */
+let silent = false;
+let left = 0;
 let extensionId: string | undefined;
 const answerWith = (answer: unknown) => {
   model = jsonModel(answer);
@@ -54,12 +57,18 @@ writeFileSync(join(extension, "manifest.json"), JSON.stringify(manifest));
 
 const login = await startTestAuth();
 const auth = createAuth({ url: login.url });
+const app = createApp({
+  auth, rules,
+  get model() { return { ok: true as const, model: silent ? silentModel() : model.model, spec: "test:model" }; },
+  get extensionId() { return extensionId; },
+  log: (line) => { if (line.includes("AbortError")) left++; },
+});
 const api = Bun.serve({
   hostname: "127.0.0.1",
   port: Number(new URL(TEST_URL).port),
   fetch: (request) => {
-    requests++;
-    return createApp({ auth, model: { ok: true, model: model.model, spec: "test:model" }, rules, extensionId, log: () => {} })(request);
+    if (new URL(request.url).pathname !== "/api/stop") requests++;
+    return app(request);
   },
 });
 const site = Bun.serve({
@@ -247,6 +256,56 @@ const tests: [string, (page: Page) => Promise<void>][] = [
     await button(page, "Zastąp").click();
     await page.getByText("Tekst się zmienił, uruchom ponownie.").waitFor();
     expectEqual(await html(page, "rich"), edited);
+  }],
+  ["a field that was hidden or locked meanwhile gets nothing, and neither does the field where the person writes now", async (page) => {
+    answerWith({ sourceLanguage: "pl", translation: "I know that the office is open at 9:00.", notes: "" });
+    for (const change of ["hidden", "disabled", "readOnly"] as const) {
+      await page.reload();
+      const before = await page.locator("#field").inputValue();
+      await select(page, "field");
+      await button(page, "Przetłumacz").click();
+      await button(page, "Zastąp").waitFor();
+      await page.evaluate((name) => {
+        document.querySelector<HTMLTextAreaElement>("#field")![name] = true;
+        document.querySelector<HTMLTextAreaElement>("#english")!.focus();
+      }, change);
+      await button(page, "Zastąp").click();
+      await page.getByText("Tekst się zmienił, uruchom ponownie.").waitFor();
+      expectEqual(await page.locator("#field").inputValue(), before);
+      expectEqual(await page.locator("#english").inputValue(), "The office is opn at 9.");
+    }
+  }],
+  ["closing the bubble, a new start and leaving the page stop the work on the server", async (page) => {
+    answerWith(CORRECTION);
+    const expectLeft = async (many: number) => {
+      for (const until = Date.now() + 2000; left < many && Date.now() < until; ) await Bun.sleep(20);
+      expectEqual(left, many);
+    };
+    const begin = async () => {
+      const before = requests;
+      await select(page, "field");
+      await button(page, "Popraw").click();
+      for (const until = Date.now() + 2000; requests === before && Date.now() < until; ) await Bun.sleep(20);
+      expectEqual(requests, before + 1);
+    };
+    silent = true;
+    left = 0;
+    try {
+      await begin();
+      await page.keyboard.press("Escape");
+      await expectLeft(1);
+      await begin();
+      await begin();
+      await expectLeft(2);
+      await page.goto("about:blank");
+      await expectLeft(3);
+    } finally {
+      silent = false;
+    }
+    await page.goto(site.url.href);
+    await select(page, "field");
+    await button(page, "Popraw").click();
+    await page.getByRole("checkbox").first().waitFor();
   }],
   ["text outside a field can only be copied, and nothing is sent before a click", async (page) => {
     answerWith({ sourceLanguage: "pl", translation: "See you", notes: "" });

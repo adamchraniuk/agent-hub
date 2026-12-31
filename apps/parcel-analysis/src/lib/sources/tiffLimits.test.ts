@@ -4,7 +4,7 @@ import { type BaseDecoder, getDecoder } from "geotiff";
 import type { Polygon } from "../geo/polygon";
 import { cutDrawing, PublicClient } from "./planDrawing";
 import type { getPublic } from "./publicHttp";
-import { checkTiles, unpackLzw } from "./tiffLimits";
+import { checkTiles, unpackJpeg, unpackLzw } from "./tiffLimits";
 
 /** LZW as TIFF writes it. */
 function lzw(data: Uint8Array): Uint8Array {
@@ -28,23 +28,24 @@ function lzw(data: Uint8Array): Uint8Array {
   return Uint8Array.from({ length: Math.ceil(out.length / 8) }, (_, i) => out.slice(i * 8, i * 8 + 8).reduce((sum, bit, k) => sum | (bit << (7 - k)), 0));
 }
 
-interface Sheet { width?: number; height?: number; compression?: number; bits?: number[]; tile?: [number, number]; strips?: number; packed: Uint8Array; bytes?: number; next?: "itself"; tags?: [number, number, number, number][] }
+interface Sheet { width?: number; height?: number; compression?: number; bits?: number[]; tile?: [number, number]; strips?: number; photometric?: number; tables?: Uint8Array; packed: Uint8Array; bytes?: number; next?: "itself"; tags?: [number, number, number, number][] }
 /** A drawing of 300 by 300 m whose tiles all point to the same bytes. */
-function sheet({ width = 600, height = 600, compression = 1, bits = [8, 8, 8], tile = [600, 600], strips, packed, bytes = packed.length, next, tags = [] }: Sheet): Uint8Array {
+function sheet({ width = 600, height = 600, compression = 1, bits = [8, 8, 8], tile = [600, 600], strips, photometric = bits.length < 3 ? 1 : 2, tables, packed, bytes = packed.length, next, tags = [] }: Sheet): Uint8Array {
   const tiles = Math.ceil(width / tile[0]) * Math.ceil(height / tile[1]);
-  const size = { 3: 2, 4: 4, 12: 8 } as Record<number, number>;
+  const size = { 3: 2, 4: 4, 7: 1, 12: 8 } as Record<number, number>;
   const list: [number, number, number[]][] = [
-    [256, 4, [width]], [257, 4, [height]], [258, 3, bits], [259, 3, [compression]], [262, 3, [bits.length < 3 ? 1 : 2]], [277, 3, [bits.length]], [284, 3, [1]],
+    [256, 4, [width]], [257, 4, [height]], [258, 3, bits], [259, 3, [compression]], [262, 3, [photometric]], [277, 3, [bits.length]], [284, 3, [1]],
     ...(strips === undefined
       ? [[322, 4, [tile[0]]], [323, 4, [tile[1]]], [324, 4, Array<number>(tiles).fill(0)], [325, 4, Array<number>(tiles).fill(bytes)]]
       : [[273, 4, [0]], [278, 4, [strips]], [279, 4, [bytes]]]) as [number, number, number[]][],
+    ...(tables ? [[347, 7, Array.from(tables)]] as [number, number, number[]][] : []),
     [33550, 12, [300 / width, 300 / height, 0]], [33922, 12, [0, 0, 0, 8_500_000, 5_900_300, 0]], [34735, 3, [1, 1, 0, 2, 1024, 0, 1, 1, 3072, 0, 1, 2179]],
   ];
   const head = 8 + 2 + list.length * 12 + 4;
   const extra = list.reduce((sum, [, type, values]) => sum + (values.length * size[type]! > 4 ? values.length * size[type]! : 0), 0);
   const out = new Uint8Array(head + extra + packed.length);
   const view = new DataView(out.buffer);
-  const put = (at: number, type: number, values: number[]) => values.forEach((v, i) => (type === 3 ? view.setUint16(at + i * 2, v, true) : type === 4 ? view.setUint32(at + i * 4, v, true) : view.setFloat64(at + i * 8, v, true)));
+  const put = (at: number, type: number, values: number[]) => values.forEach((v, i) => (type === 7 ? view.setUint8(at + i, v) : type === 3 ? view.setUint16(at + i * 2, v, true) : type === 4 ? view.setUint32(at + i * 4, v, true) : view.setFloat64(at + i * 8, v, true)));
   out.set([0x49, 0x49, 42, 0, 8, 0, 0, 0]);
   view.setUint16(8, list.length, true);
   let free = head;
@@ -93,6 +94,33 @@ const codes = (list: number[]) => {
   }
   return Uint8Array.from({ length: Math.ceil(out.length / 8) }, (_, i) => out.slice(i * 8, i * 8 + 8).reduce((sum, bit, k) => sum | (bit << (7 - k)), 0));
 };
+const part = (kind: number, ...bytes: number[]) => [0xff, kind, (bytes.length + 2) >> 8, (bytes.length + 2) & 255, ...bytes];
+/** A JPEG whose squares of 8 by 8 pixels have one colour each, so that every number comes out exactly as it went in. */
+function jpeg(width: number, height: number, channels: number, colour: (x: number, y: number) => number[], { apart = false, frame = 0xc0, said = [width, height] } = {}) {
+  const shared = [...part(0xdb, 0, ...Array<number>(64).fill(1)), ...part(0xc4, 0, 0, 0, 0, 12, ...Array<number>(12).fill(0), ...Array.from({ length: 12 }, (_, i) => i)), ...part(0xc4, 0x10, 1, ...Array<number>(15).fill(0), 0)];
+  const each = Array.from({ length: channels }, (_, i) => i);
+  const bits: number[] = [];
+  const write = (value: number, count: number) => { for (let i = count - 1; i >= 0; i--) bits.push((value >> i) & 1); };
+  const last = each.map(() => 0);
+  for (let y = 0; y < height; y += 8) for (let x = 0; x < width; x += 8) colour(x >> 3, y >> 3).forEach((value, channel) => {
+    const step = (value - 128) * 8 - last[channel]!;
+    last[channel]! += step;
+    const length = step ? 32 - Math.clz32(Math.abs(step)) : 0;
+    write(length, 4);
+    write(step < 0 ? step + (1 << length) - 1 : step, length);
+    write(0, 1);
+  });
+  while (bits.length % 8) bits.push(1);
+  const scan: number[] = [];
+  for (let i = 0; i < bits.length; i += 8) {
+    const byte = bits.slice(i, i + 8).reduce((sum, bit) => sum * 2 + bit, 0);
+    scan.push(byte, ...(byte === 255 ? [0] : []));
+  }
+  return {
+    packed: Uint8Array.from([0xff, 0xd8, ...(apart ? [] : shared), ...part(frame, 8, said[1]! >> 8, said[1]! & 255, said[0]! >> 8, said[0]! & 255, channels, ...each.flatMap((i) => [i, 0x11, 0])), ...part(0xda, channels, ...each.flatMap((i) => [i, 0]), 0, 63, 0), ...scan, 0xff, 0xd9]),
+    tables: Uint8Array.from([0xff, 0xd8, ...shared, 0xff, 0xd9]),
+  };
+}
 const picture = Uint8Array.from({ length: 600 * 600 * 3 }, (_, i) => ((i * i) % 7) * 30);
 
 test("LZW gives back what was packed, also after the table was full", () => {
@@ -103,6 +131,43 @@ test("the same drawing comes out of each way of packing that is read", async () 
   const images = await Promise.all([{ packed: picture }, { packed: lzw(picture), compression: 5 }, { packed: deflateSync(picture), compression: 8 }].map(async (s) => (await cut(sheet(s)))![0]!.image));
   expect(images[1]).toEqual(images[0]!);
   expect(images[2]).toEqual(images[0]!);
+});
+
+const squares = (x: number, y: number) => [(x * 37) % 256, (y * 53) % 256, ((x + y) * 29) % 256];
+const spread = (width: number, height: number, colour: (x: number, y: number) => number[]) => Uint8Array.from(Array.from({ length: width * height }, (_, i) => colour((i % width) >> 3, Math.floor(i / width) >> 3)).flat());
+
+test("JPEG tiles give exactly the colours that were stored, with one, three and four channels, and with the tables apart", async () => {
+  const [right] = (await cut(sheet({ packed: spread(600, 600, squares) })))!;
+  for (const apart of [false, true]) {
+    const three = jpeg(600, 600, 3, squares, { apart });
+    expect((await cut(sheet({ compression: 7, packed: three.packed, ...(apart && { tables: three.tables }) })))![0]!.image).toEqual(right!.image);
+    const four = jpeg(600, 600, 4, (x, y) => [...squares(x, y), (x * 11) % 256], { apart });
+    expect((await cut(sheet({ compression: 7, bits: [8, 8, 8, 8], packed: four.packed, ...(apart && { tables: four.tables }) })))![0]!.image).toEqual(right!.image);
+  }
+  const grey = (x: number, y: number) => [(x * 37 + y) % 256];
+  expect((await cut(sheet({ compression: 7, bits: [8], packed: jpeg(600, 600, 1, grey).packed })))![0]!.image).toEqual((await cut(sheet({ bits: [8], packed: spread(600, 600, grey) })))![0]!.image);
+});
+
+test("a JPEG drawing in converted colours keeps its colours, and a tile left out of it is black and not green", async () => {
+  const red = jpeg(600, 600, 3, () => [76, 85, 255]).packed;
+  const [one] = (await cut(sheet({ compression: 7, photometric: 6, packed: red })))!;
+  const [r, g, b] = pixelsOf(one!.image, one!.width, one!.height)(20, 20) as [number, number, number];
+  expect([r > 250, g < 4, b < 4]).toEqual([true, true, true]);
+  const [empty] = (await cut(sheet({ compression: 7, photometric: 6, packed: red, bytes: 0 })))!;
+  expect(pixelsOf(empty!.image, empty!.width, empty!.height)(20, 20)).toEqual([0, 0, 0]);
+});
+
+test("the last JPEG strip may have fewer rows, and a JPEG of another size or kind than its tile is refused", async () => {
+  const { packed } = jpeg(64, 16, 3, squares);
+  const got = await unpackJpeg(packed, undefined, 64, 40, 3);
+  expect(got).toEqual(Uint8Array.from([...spread(64, 16, squares), ...new Uint8Array(64 * 24 * 3)]));
+  await expect(unpackJpeg(packed, undefined, 32, 16, 3)).rejects.toThrow("JPEG");
+  await expect(unpackJpeg(packed, undefined, 64, 8, 3)).rejects.toThrow("JPEG");
+  await expect(unpackJpeg(packed, undefined, 64, 16, 4)).rejects.toThrow("JPEG");
+  await expect(unpackJpeg(packed.slice(0, -60), undefined, 64, 16, 3)).rejects.toThrow("JPEG");
+  await expect(unpackJpeg(jpeg(64, 16, 3, squares, { apart: true }).packed, undefined, 64, 16, 3)).rejects.toThrow("JPEG");
+  await expect(unpackJpeg(jpeg(64, 16, 3, squares, { frame: 0xc2 }).packed, undefined, 64, 16, 3)).rejects.toThrow("JPEG");
+  await expect(unpackJpeg(new Uint8Array(), undefined, 64, 16, 3)).rejects.toThrow("JPEG");
 });
 
 test("a file with one strip of the default height is read", async () => {
@@ -204,6 +269,44 @@ test("a cut of the full drawing is copied and never stretched", async () => {
   }
 });
 
+test("a detailed drawing without smaller copies is read in blocks, with every place where it lies", async () => {
+  const [width, height] = [6_000, 6_000];
+  // Squares of 100 pixels, so 5 m.
+  const colour = (x: number, y: number) => [((x * 7) % 32) * 8, ((y * 11) % 32) * 8, ((x + y) % 2) * 255];
+  const rows = new Uint8Array(width * height * 3);
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    // One thin line at every tenth pixel must not vanish or take over.
+    const value = x % 10 === 0 ? [0, 0, 0] : colour(Math.floor(x / 100), Math.floor(y / 100));
+    for (let k = 0; k < 3; k++) rows[(y * width + x) * 3 + k] = value[k]!;
+  }
+  // The sheet gives all tiles the same bytes, so each strip repeats the first 200 rows.
+  const strip = rows.subarray(0, width * 200 * 3);
+  let [last, longest] = [performance.now(), 0];
+  const file = sheet({ width, height, tile: [width, 200], compression: 8, packed: deflateSync(strip, { level: 1 }) });
+  const pulse = setInterval(() => { longest = Math.max(longest, performance.now() - last); last = performance.now(); }, 5);
+  last = performance.now();
+  const [wide, near] = [(await cut(file, 120))![0]!, (await cut(file, 25))![0]!];
+  clearInterval(pulse);
+  expect(longest).toBeLessThan(1_000);
+  expect(near.width).toBe(1_225);
+  expect(wide.width / wide.height).toBeCloseTo((wide.box.maxX - wide.box.minX) / (wide.box.maxY - wide.box.minY), 2);
+  const at = pixelsOf(wide.image, wide.width, wide.height);
+  const metres = (wide.box.maxX - wide.box.minX) / wide.width;
+  let checked = 0;
+  for (let y = 0; y < wide.height; y += 7) for (let x = 0; x < wide.width; x += 7) {
+    const [px, py] = [(wide.box.minX - 8_500_000 + (x + 0.5) * metres) * 20, ((5_900_300 - wide.box.maxY + (y + 0.5) * metres) * 20) % 200];
+    if ([px % 100, py % 100].some((v) => v < 15 || v > 85)) continue;
+    const right = colour(Math.floor(px / 100), Math.floor(py / 100));
+    at(x, y).forEach((value, k) => { if (value > right[k]! + 1 || value < right[k]! * 0.6 - 1) throw new Error(`${x},${y}: ${at(x, y)} should be near ${right}`); });
+    checked++;
+  }
+  expect(checked).toBeGreaterThan(5_000);
+}, 30_000);
+
+test("an area that is too large for a very detailed drawing is refused with the reason", async () => {
+  await expect(cut(sheet({ width: 20_000, height: 20_000, tile: [1_000, 1_000], compression: 8, packed: deflateSync(new Uint8Array(3_000_000)) }), 120)).rejects.toThrow(/zbyt szczegółowy|too detailed/);
+});
+
 test("a tile shorter than it says shows nothing of the server's memory", async () => {
   const size: [number, number] = [304, 304];
   const files = [[8, deflateSync(new Uint8Array(10).fill(7))], [5, lzw(new Uint8Array(10).fill(7))]] as const;
@@ -236,6 +339,11 @@ test("a file made to stop the server is refused quickly, and other work goes on"
     "a strip with more rows than the image": sheet({ width: 1_000, height: 300, strips: 100_000, compression: 8, packed: deflateSync(new Uint8Array(100_000_000)) }),
     "PackBits": sheet({ compression: 32773, packed: new Uint8Array(1000).fill(129) }),
     "JPEG": sheet({ compression: 7, packed: new Uint8Array([0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0xff, 0xff, 0xff, 0xff, 3]) }),
+    "JPEG larger than its tile": sheet({ compression: 7, packed: jpeg(8, 8, 3, squares, { said: [65_000, 65_000] }).packed }),
+    "JPEG that is only a beginning": sheet({ compression: 7, packed: jpeg(8, 8, 3, squares, { said: [600, 600] }).packed }),
+    "JPEG with millions of shared tables": sheet({ compression: 7, tile: [16, 16], packed: jpeg(16, 16, 3, squares).packed, tables: Uint8Array.from([0xff, 0xd8, ...Array<number[]>(500_000).fill(part(0xdd, 0, 0)).flat(), 0xff, 0xd9]) }),
+    "JPEG with many small tables": sheet({ compression: 7, tile: [16, 16], packed: jpeg(16, 16, 3, squares).packed, tables: Uint8Array.from([0xff, 0xd8, ...Array<number[]>(1_000).fill(part(0xdd, 0, 0)).flat(), 0xff, 0xd9]) }),
+    "progressive JPEG": sheet({ compression: 7, packed: jpeg(600, 600, 3, squares, { frame: 0xc2 }).packed }),
     "an empty tile of an impossible size": sheet({ tile: [4_000_000_000, 4_000_000_000], packed: new Uint8Array(8), bytes: 0 }),
     "a tile of 4 GB": sheet({ packed: new Uint8Array(8), bytes: 4_000_000_000 }),
     "a tag of 4 GB": sheet({ packed: new Uint8Array(8), tags: [[258, 0, 2_000_000_000, 0]] }),

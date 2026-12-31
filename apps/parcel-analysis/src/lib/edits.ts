@@ -16,7 +16,7 @@ export interface Edit {
 const KEYS = ["x", "y", "width", "depth", "rotation", "height"] as const;
 const plantText = (e: LayoutElement) => (e.plants ?? []).map((p) => `${p.count} x ${p.name}`).join(", ");
 const same = (a: LayoutElement, b: LayoutElement) =>
-  KEYS.every((key) => Math.abs((a[key] ?? 0) - (b[key] ?? 0)) < 0.02) && [...(a.openings ?? [])].sort().join() === [...(b.openings ?? [])].sort().join() && plantText(a) === plantText(b);
+  KEYS.every((key) => Math.abs((a[key] ?? 0) - (b[key] ?? 0)) < 0.02) && [...(a.openings ?? [])].sort().join() === [...(b.openings ?? [])].sort().join() && plantText(a) === plantText(b) && a.piece === b.piece;
 
 /** What the user changed by hand since the agent returned `base`. */
 export function editsSince(base: LayoutElement[] | undefined, now: LayoutElement[]): Edit[] {
@@ -53,6 +53,7 @@ export function editText(e: Edit): string {
     moved > 0 && say(`przesunięcie o ${shown(moved)} m`, `moved by ${shown(moved)} m`),
     before.rotation !== after.rotation && say("obrót", "turned"),
     (before.width !== after.width || before.depth !== after.depth) && say(`nowy rozmiar ${shown(after.width)} × ${shown(after.depth)} m`, `new size ${shown(after.width)} × ${shown(after.depth)} m`),
+    before.piece !== after.piece && say("inny model", "another model"),
     plantText(before) !== plantText(after) && say("inne rośliny", "other plants"),
   ].filter(Boolean);
   return parts.join(", ") || say("zmiana", "changed");
@@ -64,9 +65,10 @@ export function describeEdits(edits: Edit[]): string {
     const name = `${e.id} (${e.label}, ${(before ?? after)!.kind})`;
     const place = (x: LayoutElement) => `(${n(x.x)}, ${n(x.y)}), ${n(x.width)} x ${n(x.depth)} m, rotation ${x.rotation}`;
     const plants = after && plantText(after) ? ` Plants now: ${plantText(after)}.` : "";
+    const piece = after?.piece ? ` Piece now: ${after.piece}.` : "";
     if (!after) return `- ${name}: REMOVED. It was at (${n(before!.x)}, ${n(before!.y)}), ${n(before!.width)} x ${n(before!.depth)} m.`;
-    if (!before) return `- ${name}: ADDED at ${place(after)}.${plants}`;
-    return `- ${name}: CHANGED from ${place(before)} to ${place(after)}.${plantText(before) === plantText(after) ? "" : plants}`;
+    if (!before) return `- ${name}: ADDED at ${place(after)}.${piece}${plants}`;
+    return `- ${name}: CHANGED from ${place(before)} to ${place(after)}.${before.piece === after.piece ? "" : piece}${plantText(before) === plantText(after) ? "" : plants}`;
   }).join("\n");
 }
 
@@ -78,6 +80,12 @@ const middle = (e: LayoutElement): Point => {
   return [(b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2];
 };
 
+/** What the user set by hand and the answer changed, with names for the user. A request in words may ask for it, so it is told and not refused. */
+export function takenBack(edits: Edit[], answer: LayoutElement[]): string {
+  const names = [...new Set(edits.filter((e) => lostEdits([e], answer).length).map((e) => e.label))].join(", ");
+  return names && say(`Tych ręcznych zmian agent nie zachował: ${names}. Jeśli mają zostać, napisz to w kolejnej prośbie.`, `The agent did not keep these changes made by hand: ${names}. If they should stay, say so in the next request.`);
+}
+
 /** Changes that the answer took back. Beds and hedges are left out, because code trims them to what stands next to them. */
 export function lostEdits(edits: Edit[], answer: LayoutElement[]): string[] {
   return edits.flatMap(({ id, label, before, after }) => {
@@ -86,6 +94,7 @@ export function lostEdits(edits: Edit[], answer: LayoutElement[]): string[] {
     if (!found) return [`- ${id}: the user placed ${label} by hand, so it must stay, with the same id`];
     const gone = (after.plants ?? []).filter((p) => !before?.plants?.some((q) => q.name === p.name && q.count === p.count) && !found.plants?.some((q) => q.name === p.name));
     if (gone.length) return [`- ${id}: the user planted ${gone.map((p) => `${p.count} x ${p.name}`).join(", ")} in ${label} by hand, so keep these plants there`];
+    if (after.piece && after.piece !== before?.piece && found.piece !== after.piece) return [`- ${id}: the user chose the piece ${after.piece} for ${label} by hand, so keep it`];
     if (after.kind === "bed" || after.kind === "hedge") return [];
     const [x, y] = middle(after);
     return dist(middle(found), [x, y]) > NUDGE || Math.abs(found.width - after.width) > NUDGE && !after.outline

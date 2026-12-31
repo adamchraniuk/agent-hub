@@ -1,8 +1,10 @@
 import { useSay } from "language/react";
-import { type FormEvent, type InputHTMLAttributes, useEffect, useRef, useState } from "react";
+import { type FormEvent, type InputHTMLAttributes, type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { useUnsaved } from "ui/react";
 import { type Correction, type Invoice, type Line, OUT_OF_SCOPE, type OutOfScope, type Unsure, VAT_RATES, type VatRate } from "../../../shared/types";
 import { groszeOf, MONEY, numberOf, PRICE, typed, typedMoney, typedPrice } from "./amounts";
 import { send } from "./api";
+import { leave } from "./leaving";
 import { useAction } from "./useAction";
 import { outOfScopeName, rateName } from "./words";
 
@@ -18,6 +20,8 @@ export function CorrectForm({ invoice, onSaved, onCancel }: { invoice: Invoice; 
   const [reasons, setReasons] = useState<OutOfScope[]>(invoice.outOfScope.filter((why) => why !== "currency"));
   const outside = currency.trim().toUpperCase() !== "PLN" || reasons.length > 0;
   const unsure = new Set<Unsure>(invoice.unsure);
+  const [isTyped, setTyped] = useState(false);
+  useUnsaved(isTyped);
 
   /** A line has no list of its own of what was not read, only nothing in that place. */
   const lost = (value: number) => value === 0 && unsure.has("lines");
@@ -56,6 +60,12 @@ export function CorrectForm({ invoice, onSaved, onCancel }: { invoice: Invoice; 
     });
   }
 
+  const escape = (event: KeyboardEvent) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    leave(onCancel);
+  };
+
   const side = (name: "seller" | "buyer", title: string) => (
     <fieldset>
       <legend>{title}</legend>
@@ -66,7 +76,7 @@ export function CorrectForm({ invoice, onSaved, onCancel }: { invoice: Invoice; 
   );
 
   return (
-    <form ref={form} className="correct" aria-label={say("Poprawianie wartości", "Correcting the values")} onSubmit={save}>
+    <form ref={form} className="correct" aria-label={say("Poprawianie wartości", "Correcting the values")} onSubmit={save} onInput={() => setTyped(true)} onKeyDown={escape}>
       <div className="fields">
         {field("number", say("Numer", "Number"), invoice.number, { required: true, missing: "number" })}
         {field("issuedOn", say("Wystawiona", "Issued"), invoice.issuedOn, { type: "date", required: true, missing: "issuedOn" })}
@@ -95,7 +105,7 @@ export function CorrectForm({ invoice, onSaved, onCancel }: { invoice: Invoice; 
           ))}
         </div>
       </fieldset>
-      {outside ? <p className="quiet">{say("Faktura poza zakresem nie ma tu pozycji. Zostają w oryginale.", "An invoice out of scope has no items here. They stay in the original.")}</p> : (
+      {outside ? <p className="q">{say("Faktura poza zakresem nie ma tu pozycji. Zostają w oryginale.", "An invoice out of scope has no items here. They stay in the original.")}</p> : (
         <fieldset className={unsure.has("lines") ? "missing" : undefined}>
           <legend>{say("Pozycje", "Items")}{unsure.has("lines") && <em> {say("sprawdź puste pola", "check the empty fields")}</em>}</legend>
           {rows.map(({ key, line }, at) => (
@@ -109,16 +119,16 @@ export function CorrectForm({ invoice, onSaved, onCancel }: { invoice: Invoice; 
               </label>
               {field(`${key}.net`, say("Netto", "Net"), line && !lost(line.net) ? typedMoney(line.net) : "", amount)}
               {field(`${key}.vat`, "VAT", line && !lost(line.net) ? typedMoney(line.vat) : "", amount)}
-              <button type="button" className="small" disabled={rows.length === 1} aria-label={`${say("Usuń pozycję", "Remove item")} ${at + 1}`} onClick={() => setRows(rows.filter((row) => row.key !== key))}>{say("Usuń", "Remove")}</button>
+              <button type="button" className="s" disabled={rows.length === 1} aria-label={`${say("Usuń pozycję", "Remove item")} ${at + 1}`} onClick={() => { setTyped(true); setRows(rows.filter((row) => row.key !== key)); }}>{say("Usuń", "Remove")}</button>
             </div>
           ))}
-          <button type="button" onClick={() => setRows([...rows, { key: nextRow.current++ }])}>{say("Dodaj pozycję", "Add an item")}</button>
+          <button type="button" onClick={() => { setTyped(true); setRows([...rows, { key: nextRow.current++ }]); }}>{say("Dodaj pozycję", "Add an item")}</button>
         </fieldset>
       )}
-      {error && <p role="alert" className="problem">{error}</p>}
-      <div className="saving">
-        <button type="submit" className="primary" disabled={busy}>{say("Zapisz wartości", "Save the values")}</button>
-        <button type="button" disabled={busy} onClick={onCancel}>{say("Anuluj", "Cancel")}</button>
+      {error && <p role="alert" className="error">{error}</p>}
+      <div className="saving row">
+        <button type="submit" className="main" disabled={busy}>{say("Zapisz wartości", "Save the values")}</button>
+        <button type="button" disabled={busy} onClick={() => leave(onCancel)}>{say("Anuluj", "Cancel")}</button>
       </div>
     </form>
   );

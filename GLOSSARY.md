@@ -36,6 +36,14 @@ _Avoid_: Provider, integration, channel
 Something about an **Invoice**, or about one that is missing, that a person has to look at. Code finds it, not the model.
 _Avoid_: Error, issue, alert, warning
 
+**Decision**:
+What a person says about an **Invoice**: approved or rejected. The same person can take it back at any time, and the **Invoice** then waits for one again. Each of these stays in its history.
+_Avoid_: Status, acceptance, booking
+
+**Passage**:
+A line of an **Invoice**, or a few sentences of its document. Questions about contents are answered only from **Passages**.
+_Avoid_: Chunk, fragment, snippet
+
 **Month Report**:
 The state of one **Company** in one month: its **Invoices**, sums and open **Findings**. It is an **Artifact**.
 _Avoid_: Summary, statement, closing
@@ -85,3 +93,23 @@ _Avoid_: Subspecies, version
 **Approximate Look**:
 The general shape of a **Form**, drawn for a **Plant** whose **Species** is not known or has no **Look** of its own.
 _Avoid_: Placeholder, fallback
+
+**Piece**:
+One concrete thing that can stand in a garden, such as a log swing with two seats: its names, real size, **Style**, materials and model.
+_Avoid_: Product, item, furniture, model
+
+**Set**:
+All **Pieces** of one kind, such as swings or sheds. A garden thing without a **Set** has no **Piece**.
+_Avoid_: Category, type, collection
+
+**Build**:
+A way to construct a **Piece** in 3D at any size. Many **Pieces** share one **Build** and differ in its settings.
+_Avoid_: Mesh, template, generator
+
+**Style**:
+The character of a **Piece**: classic, modern, rustic, industrial, natural or for children. One garden keeps to one **Style** and at most one more.
+_Avoid_: Theme, look
+
+**Closest Piece**:
+The plain **Piece** of the same **Set** and nearest size that is drawn for a garden thing saved without a **Piece**. The saved garden does not change.
+_Avoid_: Default, fallback

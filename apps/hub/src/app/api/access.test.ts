@@ -15,6 +15,7 @@ const ROUTES: Record<string, "guest" | "user" | "admin" | "owner" | "owner or ad
   "POST chat": "guest",
   "GET artifacts": "guest",
   "POST artifacts": "guest",
+  "POST artifacts/compare": "guest",
   "GET artifacts/[id]": "owner",
   "PATCH artifacts/[id]": "owner",
   "DELETE artifacts/[id]": "owner",
@@ -25,6 +26,8 @@ const ROUTES: Record<string, "guest" | "user" | "admin" | "owner" | "owner or ad
   "GET conversations/[id]/events": "owner",
   "POST decisions": "owner",
   "GET evals": "admin",
+  "GET files": "guest",
+  "POST files": "guest",
   "GET graphs/[agentId]": "admin",
   "GET monitoring": "admin",
   "GET monitoring/history": "admin",
@@ -77,7 +80,7 @@ afterAll(async () => {
 async function call(who: string, name: string, { id = name.includes("artifacts/") ? build : name.includes("skills/") ? "oli" : name.includes("conversations/") ? "c-ola" : "r-ola", query = "", body = BODIES[name] }: { id?: string; query?: string; body?: unknown } = {}): Promise<Response> {
   const [method, path] = name.split(" ") as [string, string];
   const route = (await import(`./${path}/route.ts`)) as Record<string, (request: Request, context: object) => Promise<Response>>;
-  const headers = { ...people[who], ...(method !== "GET" && { "Content-Type": "application/json" }) };
+  const headers = { host: "127.0.0.1:3040", ...people[who], ...(method !== "GET" && { "Content-Type": "application/json" }) };
   return route[method]!(new Request(`http://127.0.0.1:3040/api/${path}${query}`, { method, headers, ...(method !== "GET" && method !== "DELETE" && { body: JSON.stringify(body ?? {}) }) }), { params: Promise.resolve({ id, agentId: "hub", version: "1" }) });
 }
 const statuses = async (name: string) => Object.fromEntries(await Promise.all(["nobody", "guest", "jan", "admin"].map(async (who) => [who, (await call(who, name)).status])));

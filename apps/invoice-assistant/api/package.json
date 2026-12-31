@@ -19,6 +19,7 @@
     "auth-client": "workspace:*",
     "database": "workspace:*",
     "dejavu-fonts-ttf": "^2.37.3",
+    "evals": "workspace:*",
     "language": "workspace:*",
     "model-usage": "workspace:*",
     "reflect-metadata": "^0.2.2",

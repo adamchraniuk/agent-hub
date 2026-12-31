@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "e2e": "playwright test",
     "fixtures": "bun --no-env-file scripts/fixtures.ts",
+    "pieces:sheet": "bun --no-env-file scripts/piece-sheet.ts",
     "eval": "bun --env-file=.env evals/run.ts",
     "eval:commands": "bun --no-env-file evals/commands.ts",
     "eval:places": "bun --no-env-file evals/places.ts"
@@ -34,6 +35,7 @@
     "react-dom": "^19.3.1",
     "sharp": "0.35.6",
     "three": "^0.188.0",
+    "ui": "workspace:*",
     "unpdf": "^3.1.0",
     "zod": "^4"
   },

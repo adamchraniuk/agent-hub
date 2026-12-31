@@ -12,9 +12,11 @@ import { showSpecies } from "../garden/catalogue";
 import { brief, layoutOf, squareCard, zoning } from "@/testing/cards";
 import { checkLayout, shapeOf } from "./check";
 import { frame, smooth, trimBeds } from "./garden";
+import { showPieces } from "@/lib/garden/pieces/known";
+import { STARTER_PIECES } from "@/lib/garden/pieces/sets/rows";
 
-beforeAll(async () => showSpecies(await (await emptyStore()).species.all()));
-afterAll(() => showSpecies(null));
+beforeAll(async () => { showSpecies(await (await emptyStore()).species.all()); showPieces(STARTER_PIECES); });
+afterAll(() => { showSpecies(null); showPieces(null); });
 
 const skill = parseSkill("garden", readFileSync("skills/garden/SKILL.md", "utf8"), readFileSync("skills/garden/rules.json", "utf8"));
 const house = rectangle(20, 20, 10, 8, 0);
@@ -41,6 +43,22 @@ describe("garden rules", () => {
     expect(status([table, el({ kind: "furniture", item: "grill", width: 1, depth: 1 })], "overlap")).toBe("fail");
     expect(status([el({ id: "c", kind: "carport" }), el({ kind: "drive", width: 6, depth: 4 })], "overlap")).toBe("pass");
     expect(status([el({ id: "c", kind: "carport" }), el({ kind: "terrace" })], "overlap")).toBe("fail");
+  });
+  test("nothing stands under a gazebo with furniture of its own", () => {
+    const table = el({ id: "t", kind: "furniture", item: "dining", width: 2, depth: 1.5 });
+    const gazebo = (piece?: string) => el({ id: "g", kind: "gazebo", width: 4, depth: 4, piece });
+    expect(status([table, gazebo("gazebo-timber-frame-gable")], "gazebo-full")).toBe("fail");
+    expect(status([{ ...table, x: 20, y: 5 }, gazebo("gazebo-timber-frame-gable")], "gazebo-full")).toBe("pass");
+    expect(status([table, gazebo("gazebo-octagon-white-lantern")], "gazebo-full")).toBeUndefined();
+    expect(status([table, gazebo()], "gazebo-full")).toBeUndefined();
+  });
+  test("an open fire keeps its distance from the house, whatever it is built into, and a heater may stand beside it", () => {
+    const beside = (over: Partial<LayoutElement>) => status([el({ kind: "furniture", x: 28, y: 20, width: 2, depth: 2, ...over })], "fire");
+    expect(beside({ item: "firepit" })).toBe("fail");
+    expect(beside({ item: "firepit", piece: "firepit-steel-collar" })).toBe("fail");
+    expect(beside({ item: "lounge", piece: "lounge-concrete-fire-pit" })).toBe("fail");
+    expect(beside({ item: "lounge", piece: "lounge-wood-corner" })).toBeUndefined();
+    expect(beside({ item: "firepit", piece: "firepit-heater-mushroom" })).toBeUndefined();
   });
   test("too many grown plants fail, too few leave a bare bed", () => {
     expect(status([el({ plants: shrubs(6) })], "plants-fit")).toBe("pass");

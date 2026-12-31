@@ -5,7 +5,9 @@ const say = async (page: Page, text: string) => {
   await page.getByRole("textbox", { name: "Wiadomość", exact: true }).fill(text);
   await page.getByRole("textbox", { name: "Wiadomość", exact: true }).press("Enter");
 };
+const account = (page: Page) => page.getByText("Konto", { exact: true }).click();
 const signIn = async (page: Page) => {
+  await account(page);
   await page.getByRole("link", { name: "Zaloguj" }).click();
   await page.getByLabel("E-mail").fill(USER);
   await page.getByLabel("Hasło").fill(PASSWORD);
@@ -17,7 +19,9 @@ test.use({ storageState: { cookies: [], origins: [] } });
 
 test("a guest has the chat and artifacts only, and their conversation and artifacts go with them to the account", async ({ page, browser }) => {
   await page.goto("/");
+  await account(page);
   await expect(page.getByText("Rozmawiasz jako gość.")).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(pages(page)).toHaveText(["Czat", "Artefakty"]);
   await say(page, "Potrzebuję 30 ryz papieru A4");
   await expect(page.getByRole("region", { name: "Dostępność" })).toBeVisible();
@@ -33,6 +37,7 @@ test("a guest has the chat and artifacts only, and their conversation and artifa
   await expect(page.getByRole("button", { name: "Kontynuuj od v1" })).toBeVisible();
 
   await signIn(page);
+  await account(page);
   await expect(page.getByText("Ola", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Artefakty", exact: true }).click();
   await page.getByRole("list", { name: "Lista artefaktów" }).getByRole("link", { name: /^Poprawiony tekst: / }).first().click();
@@ -42,8 +47,10 @@ test("a guest has the chat and artifacts only, and their conversation and artifa
   await page.getByRole("complementary", { name: "Rozmowy" }).getByRole("button", { name: /^Potrzebuję 30 ryz/ }).click();
   await expect(page.getByRole("article")).toHaveCount(4);
 
+  await account(page);
   await page.getByRole("link", { name: "Konto i wylogowanie" }).click();
   await page.getByRole("button", { name: "Wyloguj" }).click();
+  await account(page);
   await expect(page.getByText("Rozmawiasz jako gość.")).toBeVisible();
   await expect(page.getByRole("complementary", { name: "Rozmowy" }).getByRole("listitem")).toHaveCount(0);
 });

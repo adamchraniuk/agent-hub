@@ -2,6 +2,7 @@ import { say } from "language";
 import { checkedByUser } from "../agent/zoning";
 import { allSides, besideSide } from "../garden/dimensions";
 import { sizeText } from "../garden/labels";
+import { pieceTitle } from "../garden/pieces/names";
 import { plantList, plantsOf } from "../garden/plants";
 import { bounds, dist, type Point, type Ring } from "../geo/polygon";
 import { named } from "../names";
@@ -83,7 +84,7 @@ export function toDxf({ card, project, skill, variant }: { card: ParcelCard; pro
   }
   for (const e of variant.layout.elements) {
     poly(shapeOf(e), LAYER_OF[e.kind], true);
-    label([e.x, e.y], 0.5, e.outline || e.round ? `${e.label} ${sizeText(e)}` : `${e.label} ${e.width.toFixed(2)} x ${e.depth.toFixed(2)}`, "LABELS", ((((e.rotation + 90) % 180) + 180) % 180) - 90);
+    label([e.x, e.y], 0.5, e.outline || e.round ? `${pieceTitle(e)} ${sizeText(e)}` : `${pieceTitle(e)} ${e.width.toFixed(2)} x ${e.depth.toFixed(2)}`, "LABELS", ((((e.rotation + 90) % 180) + 180) % 180) - 90);
   }
   for (const { segment: [a, b], ring: shape } of skill.rules.use === "garden" ? allSides(card, variant.layout.elements) : []) {
     if (dist(a, b) < 0.3) continue;

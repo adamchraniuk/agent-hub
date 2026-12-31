@@ -1,0 +1,21 @@
+# ui
+
+The look of every app: colours for the light and the dark mode, type, spacing and controls. The font is in the package, so no page asks another server for it.
+
+| What | How |
+|---|---|
+| Styles | import `ui/style.css` in the layout, before the app's own styles |
+| Only the variables | `ui/tokens.css` |
+| Mode on a server | `<html data-mode={modeOf(headers)}>` |
+| Mode in a page that no server draws | `applyMode()` from `ui/browser` before the first drawing |
+| Hearing a change of the mode, e.g. to tell a page in a frame | `watchMode()` from `ui/browser` |
+| The buttons of the mode | `ModeSwitch` from `ui/react` |
+| A menu that a click outside, Escape or a choice closes | `Menu` from `ui/react` |
+| Text that is not saved: the browser asks before the page closes | `useUnsaved(typed)` from `ui/react`, or `holdUnsaved()`, `isUnsaved()` and `watchUnsaved()` from `ui/browser` |
+| Icons | `Icon` from `ui/react`, drawn in the colour of the text |
+| Tabs, segments, menus, tags, notes | classes in `style.css`: `tabs`, `seg`, `menu`, `tag`, `issue` |
+
+The mode is the choice of the person, kept in the cookie `agent-hub.mode`, which the browser sends to every app on this host. Without it the system decides.
+
+- A colour is always a variable, and each has both modes in one place. A test checks that text and borders of controls can be seen in both.
+- `--d-…` are the colours of a plot seen from above.

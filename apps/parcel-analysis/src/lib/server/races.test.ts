@@ -94,6 +94,18 @@ describe("changes while the agent works", () => {
     await expect(service.reviseLayout(RECT, 0, "mniejszy taras")).rejects.toBeInstanceOf(service.LayoutRefused);
     expect((await service.loadProject(RECT)).variants).toEqual(moved);
   });
+  test("a request in words says which changes by hand the agent took back, and the layout still counts as changed by hand", async () => {
+    const { variants } = await ready();
+    const base = variants[0]!.layout.elements;
+    const building = base.find((e) => e.kind === "building")!;
+    await service.patchProject(RECT, { variants: variants.map((v, i) => (i ? v : { ...v, edited: true, base, layout: { ...v.layout, elements: base.map((e) => (e === building ? { ...e, x: e.x + 3 } : e)) } })) });
+    const { notice, variants: [first] } = await service.reviseLayout(RECT, 0, "mniejszy taras");
+    expect(notice).toContain(building.label);
+    expect(first).toMatchObject({ edited: true });
+    expect(first!.base).toBeUndefined();
+    expect((await service.reviseLayout(RECT, 1, "mniejszy taras")).notice).toBe("");
+    expect(await service.loadProject(RECT)).not.toHaveProperty("notice");
+  });
   test("a manual move while new layouts are made is kept", async () => {
     const { variants } = await ready();
     const moved = variants.map((v) => ({ ...v, edited: true, base: v.layout.elements, layout: { ...v.layout, elements: v.layout.elements.map((e) => (e.kind === "building" ? { ...e, x: 1.23 } : e)) } }));

@@ -19,6 +19,7 @@
     "agent-models": "workspace:*",
     "ai": "^7.0.0",
     "auth-client": "workspace:*",
+    "evals": "workspace:*",
     "language": "workspace:*",
     "model-usage": "workspace:*",
     "reflect-metadata": "^0.2.2",

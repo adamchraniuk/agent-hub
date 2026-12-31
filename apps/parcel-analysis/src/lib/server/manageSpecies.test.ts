@@ -73,9 +73,9 @@ test("an edit is seen by everybody, and the list says who made it and when", asy
 
 test("a plant of an old garden keeps its species when an admin gives it another name", async () => {
   await call("ewa", "PUT", "species/manage", await ROSE({ name: { pl: "Szypszyna", en: "Briar" }, words: [["szypszyn"], ["briar"]] }));
-  const { withSpecies } = await import("./store");
+  const { withCatalogue } = await import("./store");
   const { speciesOf } = await import("../garden/catalogue");
-  await withSpecies(async () => { for (const name of ["Szypszyna", "Briar", "Róża okrywowa"]) expect([name, speciesOf(name)?.id]).toEqual([name, "rose"]); });
+  await withCatalogue(async () => { for (const name of ["Szypszyna", "Briar", "Róża okrywowa"]) expect([name, speciesOf(name)?.id]).toEqual([name, "rose"]); });
 });
 
 test("of two admins who edit one species at once the second is told, and nothing is overwritten", async () => {
@@ -127,13 +127,13 @@ test("a Latin name repeats in no letter case, and a name that leads to another s
 });
 
 test("a new species is found by its own name, also when a broader one was there first or a narrower one", async () => {
-  const { withSpecies } = await import("./store");
+  const { withCatalogue } = await import("./store");
   const { speciesOf } = await import("../garden/catalogue");
   const add = async (change: Partial<SpeciesDraft>) => { const { status, data } = await call("ewa", "POST", "species/manage", { draft: { ...NEW, ...change } }); expect([data.error, status]).toEqual([undefined, 200]); return data.species.id; };
   const plain = await add({});
   const narrow = await add({ name: { pl: "Brzoza pożyteczna", en: "Himalayan birch" }, latin: "Betula utilis" });
   const narrower = await add({ name: { pl: "Brzoza pożyteczna biała", en: "White Himalayan birch" }, latin: "Betula utilis jacquemontii" });
-  await withSpecies(async () => {
+  await withCatalogue(async () => {
     for (const [name, id] of [["Klon jawor", plain], ["Klon polny", "maple"], ["Brzoza pożyteczna", narrow], ["Himalayan birch", narrow], ["White Himalayan birch", narrower], ["Brzoza", "birch"], ["Silver birch", "birch"]] as const) expect([name, speciesOf(name)?.id]).toEqual([name, id]);
   });
   const added = await one(plain);

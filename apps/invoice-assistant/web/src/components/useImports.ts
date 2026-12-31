@@ -27,5 +27,5 @@ export function useImports(onAdded: () => void) {
     seen.current = added;
   }, [added]);
 
-  return { imports, sources: body?.sources ?? [], working, error, again };
+  return { imports, sources: body?.sources ?? [], working, error, again, loaded: !!body };
 }

@@ -95,3 +95,9 @@ test("a second owned part of one kind is named, not dropped in silence", async (
   expect(read.owned.storage).toEqual({ unlisted: "Samsung 980" });
   expect(read.question).toContain("WD Blue");
 });
+
+test("the model is not asked when a needed kind has no part, also after the user removed another one", async () => {
+  const { call, prompts } = model(good);
+  await expect(proposeBuild(call, input({ cooler: null }, { ramGb: 256 }))).rejects.toBeInstanceOf(NothingFits);
+  expect(prompts).toEqual([]);
+});

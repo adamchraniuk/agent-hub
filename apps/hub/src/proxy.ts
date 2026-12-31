@@ -50,4 +50,5 @@ export async function proxy(request: NextRequest) {
   return response;
 }
 
-export const config = { matcher: "/((?!_next/static).*)" };
+// The body of a file must not wait in memory here, where nobody has checked the session yet. The route makes the checks of this file itself.
+export const config = { matcher: "/((?!_next/static|api/files$).*)" };

@@ -1,6 +1,6 @@
 import { say } from "language";
 import { z } from "zod";
-import { cornersOf, crossingsOf, LARGEST, lighter, plantsIn } from "./rules/size";
+import { cornersOf, crossingsOf, FARTHEST, LARGEST, lighter, LONGEST, plantsIn, TALLEST } from "./rules/size";
 import { type Assumptions, type Brief, ELEMENT_KINDS, FURNITURE, type Layout, type LayoutElement, type Zoning } from "./types";
 
 export interface Variant {
@@ -60,18 +60,17 @@ const limit = z.number().finite().min(0).max(100_000).nullable();
 const wall = z.enum(["front", "right", "back", "left"]);
 
 export const MAX_NOTES = 4000;
-/** Metres from the corner of the plot. */
-const place = z.number().min(-10_000).max(10_000);
+const place = z.number().min(-FARTHEST).max(FARTHEST);
 const part = z.number().min(-1).max(1);
 const tooLarge = { error: () => say("Układ jest zbyt złożony: ma za dużo elementów, narożników, przecięć albo roślin.", "The layout is too complex: it has too many elements, corners, crossings or plants.") };
 
 export const elementsSchema: z.ZodType<LayoutElement[]> = z.array(z.object({
     id: text(60).min(1), kind: z.enum(ELEMENT_KINDS), label: text(80),
-    x: place, y: place, width: z.number().positive().max(500), depth: z.number().positive().max(500), rotation: z.number().finite(),
-    storeys: z.number().int().positive().max(10).optional(), height: z.number().positive().max(100).optional(), dwellings: z.number().int().min(0).max(50).optional(),
+    x: place, y: place, width: z.number().positive().max(LONGEST), depth: z.number().positive().max(LONGEST), rotation: z.number().finite(),
+    storeys: z.number().int().positive().max(10).optional(), height: z.number().positive().max(TALLEST).optional(), dwellings: z.number().int().min(0).max(50).optional(),
     openings: z.array(wall).max(8).optional(), spaces: z.number().int().positive().max(500).optional(),
     round: z.boolean().optional(), outline: z.array(z.tuple([part, part])).min(3).max(400).optional(), existing: z.boolean().optional(),
-    item: z.enum(FURNITURE).optional(),
+    item: z.enum(FURNITURE).optional(), piece: text(60).optional(),
     plants: z.array(z.object({ species: text(80).min(1).optional(), name: text(80), count: z.number().int().positive().max(500), spread: z.number().positive().max(20), height: z.number().positive().max(40) })).max(12).optional(),
   })).max(LARGEST.elements, tooLarge).refine((all) => cornersOf(all) <= LARGEST.corners && plantsIn(all) <= LARGEST.plants, tooLarge);
 

@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 
-/** The same width as in globals.css. */
-const NARROW = "(max-width: 900px)";
+/** The same width as in chat.css. */
+const NARROW = "(max-width: 760px)";
 const listen = (changed: () => void) => {
   const query = matchMedia(NARROW);
   query.addEventListener("change", changed);

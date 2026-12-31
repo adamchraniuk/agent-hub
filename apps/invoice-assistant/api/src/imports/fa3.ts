@@ -74,8 +74,12 @@ function line(row: Element): Line {
   const net = money(text(row, "P_11"), "P_11");
   const stated = maybe(row, "P_11Vat");
   const vat = stated === undefined ? vatOf(net, vatRate) : money(stated, "P_11Vat");
-  return { name: text(row, "P_7"), quantity: Number(quantity), unit: maybe(row, "P_8A") ?? "", unitPrice: price(text(row, "P_9A"), "P_9A"), vatRate, net, vat, gross: net + vat };
+  const discount = Math.abs(price(maybe(row, "P_10") ?? "0", "P_10"));
+  return { name: text(row, "P_7"), quantity: Number(quantity), unit: maybe(row, "P_8A") ?? "", unitPrice: price(text(row, "P_9A"), "P_9A"), ...(discount && { discount }), vatRate, net, vat, gross: net + vat };
 }
+
+/** KSeF allows 10,000. The list and the Findings read the lines of a whole Office each time. */
+const MAX_LINES = 500;
 
 function scopeOf(body: Element, currency: string, rows: Element[]): OutOfScope[] {
   const kind = text(body, "RodzajFaktury");
@@ -84,6 +88,7 @@ function scopeOf(body: Element, currency: string, rows: Element[]): OutOfScope[]
   // Lines of the other kinds may lack anything, so they are looked at only in a plain Invoice.
   if (found.length) return found;
   if (!rows.length) refuse("Faktura nie ma pozycji.", "The invoice has no lines.");
+  if (rows.length > MAX_LINES) refuse(`Faktura ma ${rows.length} pozycji. Najwięcej może być ${MAX_LINES}.`, `The invoice has ${rows.length} lines. There can be at most ${MAX_LINES}.`);
   const rates = rows.map((row) => text(row, "P_12"));
   if (!rates.every((rate) => Object.hasOwn(RATES, rate) || OTHER_RATES.includes(rate))) wrong("P_12");
   if (rates.some((rate) => OTHER_RATES.includes(rate))) found.push("rate");
@@ -97,6 +102,23 @@ function paidOn(payment: Element): string | null {
     : undefined;
   return day === undefined ? null : date(day, "DataZaplaty");
 }
+
+const TEXTS: Record<string, (field: Element) => string> = {
+  DodatkowyOpis: (field) => [one(field, "Klucz"), one(field, "Wartosc")].filter(Boolean).join(": "),
+  OpisPlatnosci: (field) => field.text,
+  TerminOpis: (field) => `Termin płatności: ${["Ilosc", "Jednostka", "ZdarzeniePoczatkowe"].map((name) => one(field, name)).filter(Boolean).join(" ")}`,
+  Skonto: (field) => `Skonto: ${["WysokoscSkonta", "WarunkiSkonta"].map((name) => one(field, name)).filter(Boolean).join(", ")}`,
+  NrZamowienia: (field) => `Numer zamówienia: ${field.text}`,
+  NrUmowy: (field) => `Numer umowy: ${field.text}`,
+  NrPartiiTowaru: (field) => `Numer partii towaru: ${field.text}`,
+  WarunkiDostawy: (field) => `Warunki dostawy: ${field.text}`,
+  PrzyczynaKorekty: (field) => `Przyczyna korekty: ${field.text}`,
+  StopkaFaktury: (field) => field.text,
+};
+const one = (from: Element, name: string) => all(from, name)[0]?.text.trim() || undefined;
+/** Nothing in them can be wrong, so they never stop an import. */
+const textsIn = (from: Element): string[] =>
+  from.children.flatMap((child) => (Object.hasOwn(TEXTS, child.name) ? TEXTS[child.name]!(child).trim() || [] : textsIn(child)));
 
 /** The sums are those that the document states, also when its lines say something else. */
 export function readFa3(content: Uint8Array): ReadInvoice {
@@ -117,11 +139,14 @@ export function readFa3(content: Uint8Array): ReadInvoice {
     soldOn: date(soldOn, "P_6"),
     dueOn: dueOn === undefined ? null : date(dueOn, "Termin"),
     paidOn: payment ? paidOn(payment) : null,
+    knowsDiscounts: true,
     seller: party(root, "Podmiot1"),
     buyer: party(root, "Podmiot2"),
     currency,
     outOfScope,
     lines: outOfScope.length ? [] : rows.map(line),
+    // Without its lines the names of the goods are still a part of the contents.
+    texts: [...(outOfScope.length ? rows.flatMap((row) => one(row, "P_7") ?? []) : []), ...textsIn(root)],
     net: sum(body, [...NET, ...ELSEWHERE]),
     vat: sum(body, [...VAT, ...VAT_ELSEWHERE]),
     gross: money(text(body, "P_15"), "P_15"),

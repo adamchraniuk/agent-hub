@@ -17,12 +17,14 @@ import { pictureText } from "./picture";
 import { changeCount, insideOf, plantAt } from "./planting";
 import { plantsOf } from "./plants";
 import { lightFor, shadowOf, type Solid, solidsOf, sunAt, sunHours, sunOn } from "./sun";
+import { showPieces } from "@/lib/garden/pieces/known";
+import { STARTER_PIECES } from "@/lib/garden/pieces/sets/rows";
 
 beforeAll(async () => {
-  showSpecies(await (await emptyStore()).species.all());
+  showSpecies(await (await emptyStore()).species.all()); showPieces(STARTER_PIECES);
   garden = toGarden(gardenAnswer.parse(gardenFile), card, { name: "A", priority: "" } as never).layout.elements;
 });
-afterAll(() => showSpecies(null));
+afterAll(() => { showSpecies(null); showPieces(null); });
 
 const card = buildCard(parcelFile as unknown as ParcelSources, true);
 let garden: LayoutElement[];
@@ -216,7 +218,7 @@ describe("the text for the picture", () => {
   });
   test("with one picture speaks of no board", () => {
     expect(pictureText(garden, august)).toContain("THE VIEW");
-    expect(pictureText(garden, august)).not.toMatch(/board|tile/i);
+    expect(pictureText(garden, august)).not.toMatch(/plant.board|\btile \d/i);
   });
   test("with the board says which picture is kept and which one only shows the plants, and credits the photos", () => {
     const text = pictureText([bed([{ name: "Jeżówka purpurowa 'Magnus'", count: 1, spread: 0.4, height: 0.8 }, { name: "Funkia", count: 1, spread: 0.5, height: 0.4 }])], august, { "Jeżówka purpurowa 'Magnus'": { ...credit, ofVariety: false } });

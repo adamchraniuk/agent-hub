@@ -92,6 +92,21 @@ export interface Decided {
   changed: string[];
   skipped: { id: string; number: string; why: "decided" | "findings" | "unsure" }[];
 }
+/** What became of taking back the decisions about many Invoices. */
+export interface Undone {
+  changed: string[];
+  /** "taken": the Office has a second one with the same seller and number, `other`, that is not rejected. */
+  skipped: { id: string; number: string; why: "undecided" | "taken"; other?: string }[];
+}
+
+/** One click of a person. After taking a decision back the Invoice is `to_check` again. */
+export interface Decision {
+  before: InvoiceState;
+  after: InvoiceState;
+  /** The name of the account at that time. Null for a guest. */
+  by: string | null;
+  at: string;
+}
 
 export interface Line extends Sums {
   name: string;
@@ -99,6 +114,8 @@ export interface Line extends Sums {
   unit: string;
   /** In grosze as well, but it may have a part of one: 12.17 is 0,1217 zł. */
   unitPrice: number;
+  /** In grosze. Only when the document states one that the unit price does not have yet. */
+  discount?: number;
   vatRate: VatRate;
 }
 
@@ -111,10 +128,14 @@ export interface Invoice extends InvoiceSummary {
   lines: Line[];
   /** Also those closed as fine. */
   findings: Finding[];
+  /** From the first. A decision of the demo data, or from before this history, is not here. */
+  decisions: Decision[];
   /** The name of the file from which it was read. */
   original: string | null;
   /** How many pages of the original can be shown as pictures. */
   pages: number;
+  /** What the document says besides the values, such as terms of complaints. The agent answers from it. */
+  texts: string[];
 }
 
 /** What a person may correct. The rest of the Invoice is counted from it. */
@@ -129,7 +150,7 @@ export interface Correction extends Sums {
   /** Without "currency", which follows from the currency itself. */
   outOfScope: OutOfScope[];
   /** Left out when the Invoice is out of scope. */
-  lines: Omit<Line, "gross">[];
+  lines: Omit<Line, "gross" | "discount">[];
 }
 
 export const FINDING_KINDS = ["duplicate", "sums", "tax_id", "missing", "unpaid"] as const;
@@ -158,8 +179,8 @@ export interface DuplicateFinding extends AnyFinding {
 export interface SumsFinding extends AnyFinding {
   kind: "sums";
   number: string;
-  /** What the Invoice states, and what its other values give. With `line` it is about that line, counted from 1, and otherwise about the whole Invoice. */
-  parts: { part: keyof Sums; stated: number; counted: number; line?: { at: number; name: string } }[];
+  /** What the Invoice states, and what its other values give. With `line` it is about that line, counted from 1, and otherwise about the whole Invoice. `net` of a line comes from its quantity and price, less the discount that the document states for it. */
+  parts: { part: keyof Sums; stated: number; counted: number; line?: { at: number; name: string; discount?: number } }[];
 }
 export interface TaxIdFinding extends AnyFinding {
   kind: "tax_id";
@@ -189,9 +210,22 @@ export interface FindingList {
 export const MAX_XML_BYTES = 1_000_000;
 /** A PDF or a picture. Next.js passes on at most 10 MB. */
 export const MAX_FILE_BYTES = 8_000_000;
+/** What the agent takes with a message, as it says to the hub. */
+export const TAKES = { kinds: [{ extensions: [".pdf", ".jpg", ".jpeg", ".png", ".webp"], maxBytes: MAX_FILE_BYTES }, { extensions: [".xml"], maxBytes: MAX_XML_BYTES }], atOnce: 10 };
 
-/** "held" needs a model, which is not there. It goes on when a person asks for it. */
-export type ImportState = "waiting" | "reading" | "done" | "failed" | "held";
+/** "held" needs a model, which is not there. It goes on when a person asks for it. "no_company" was read, but no side of it is a Company of the Office. */
+export type ImportState = "waiting" | "reading" | "done" | "failed" | "held" | "no_company";
+
+/** Together with the three of the demo data. */
+export const MAX_COMPANIES = 20;
+/** Of the name of an added Company. */
+export const MAX_NAME = 120;
+
+/** A side of an Invoice that a person may make a Company of the Office. */
+export interface NewSide extends Party {
+  /** False without a Polish tax number in the document. One that is wrong or was not read can be corrected. */
+  canBeAdded: boolean;
+}
 
 /** One file, or one document of another Source, on its way to the Office. */
 export interface Import {
@@ -205,6 +239,17 @@ export interface Import {
   known: boolean;
   /** Two, when both sides are Companies of the Office. */
   invoices: { id: string; companyId: string; number: string }[];
+  /** What was read, as long as it waits for a Company. The number is empty when it was not read. */
+  sides: { number: string; seller: NewSide; buyer: NewSide } | null;
+}
+
+/** What a person made of one side of an Invoice. */
+export interface Joined {
+  company: Company;
+  /** False when the Office already had a Company with this tax number. */
+  isNew: boolean;
+  /** Those that waited for this Company. */
+  imports: Import[];
 }
 
 export interface ImportList {
@@ -229,6 +274,8 @@ export interface View {
   state?: InvoiceState;
   invoice?: string;
   message?: string;
+  /** One that waits for a Company. */
+  import?: string;
 }
 
 /** An answer of the agent as a card, with ready texts, so that the hub can draw it without knowing Invoices. */
@@ -238,7 +285,8 @@ export interface InvoicesCard {
   label: string;
   /** Something in it needs a person. */
   attention: boolean;
-  rows: { title: string; detail: string; amount: string; tag?: string; invoice?: string }[];
+  /** One with `import` waits for a Company, which a person picks on the screen. */
+  rows: { title: string; detail: string; amount: string; tag?: string; invoice?: string; import?: string }[];
   /** The Invoices behind the numbers. */
   basis: { invoice: string; number: string; partner: string; amount: string }[];
   /** What the card leaves out. */

@@ -15,6 +15,8 @@ interface Prepared {
   items: Item[];
   /** EUR: how many złoty for one. */
   euro?: number;
+  /** At the foot of the document. */
+  note?: string;
   /** Corrects an Invoice with this number, issued so many days before it. */
   corrects?: { number: (month: string, year: string) => string; daysBefore: number };
 }
@@ -28,6 +30,7 @@ const PREPARED: Prepared[] = [
     daysAgo: 1, daysToPay: 14, number: (month, year) => `CK/${year}/${month}/19`, buyer: NORTHDESK,
     seller: party("Czyste Kąty Sp. z o.o.", "0037983654", "ul. Miotlana 5, 00-015 Warszawa"),
     items: [["Sprzątanie magazynu", 12, "godz.", 55, "23"], ["Środki czystości", 1, "kpl.", 140, "23"]],
+    note: "Uwagi do sprzątania prosimy zgłaszać w ciągu 2 dni roboczych.",
   },
   {
     daysAgo: 2, daysToPay: 7, number: (month, year) => `KP/3/${month}/${year}`, seller: BAKERY, buyer: NORTHDESK,
@@ -37,6 +40,7 @@ const PREPARED: Prepared[] = [
     daysAgo: 4, daysToPay: 14, number: (month, year) => `SM/${month}/${year}/702`, buyer: BAKERY,
     seller: party("Serowarnia Mglista Hala", "0072670833", "ul. Podhalańska 9, 00-016 Warszawa"),
     items: [["Twaróg do wypieków", 60, "kg", 21, "5"], ["Masło", 40, "kg", 34, "5"]],
+    note: "Nabiał przewożony w chłodni. Reklamacje temperatury tylko przy odbiorze towaru.",
   },
   {
     daysAgo: 6, daysToPay: 21, number: (month, year) => `ST/${year}/${month}/D`, seller: STUDIO,
@@ -47,6 +51,7 @@ const PREPARED: Prepared[] = [
     daysAgo: 9, daysToPay: 14, number: (month, year) => `FV/${year}/${month}/3310`, buyer: STUDIO,
     seller: party("Komputery Zimorodek Sp. z o.o.", "0010640238", "ul. Procesorowa 2, 00-018 Warszawa"),
     items: [["Monitor 27 cali", 2, "szt.", 1290, "23"], ["Kalibracja kolorów", 2, "usł.", 150, "23"]],
+    note: "Gwarancja na monitory: 36 miesięcy, naprawa u klienta.",
   },
   {
     daysAgo: 12, daysToPay: 14, number: (month, year) => `BHP/${month}/${year}/44`, buyer: BAKERY,
@@ -97,7 +102,7 @@ const address = (text: string) => {
 const side = ({ name, taxId, address: where }: Party) => `<DaneIdentyfikacyjne><NIP>${taxId}</NIP><Nazwa>${escaped(name)}</Nazwa></DaneIdentyfikacyjne>
     ${address(where)}`;
 
-function document({ daysAgo, daysToPay, number, seller, buyer, items, euro, corrects }: Prepared, today: string) {
+function document({ daysAgo, daysToPay, number, seller, buyer, items, euro, note, corrects }: Prepared, today: string) {
   const issuedOn = day(today, -daysAgo);
   const own = number(issuedOn.slice(5, 7), issuedOn.slice(0, 4));
   const lines = items.map(([name, quantity, unit, zloty, rate]) => ({ name, quantity, unit, price: zloty * 100, rate, net: quantity * zloty * 100 }));
@@ -151,7 +156,8 @@ function document({ daysAgo, daysToPay, number, seller, buyer, items, euro, corr
       <P_12>${RATE[rate]}</P_12>${euro ? `\n      <KursWaluty>${euro}</KursWaluty>` : ""}
     </FaWiersz>`).join("\n    ")}
     <Platnosc><TerminPlatnosci><Termin>${day(issuedOn, daysToPay)}</Termin></TerminPlatnosci><FormaPlatnosci>6</FormaPlatnosci></Platnosc>
-  </Fa>
+  </Fa>${note ? `
+  <Stopka><Informacje><StopkaFaktury>${escaped(note)}</StopkaFaktury></Informacje></Stopka>` : ""}
 </Faktura>
 `;
   return { key: ksefNumber(seller, issuedOn, own), xml };

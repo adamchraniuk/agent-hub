@@ -4,6 +4,9 @@ import type { Identity } from "auth-client";
 import { Access, Who } from "auth-client/nest";
 import type { Request, Response } from "express";
 import { asUsage, fromRequest } from "model-usage";
+import { headersOf } from "../core/headers.ts";
+import { bodyOf } from "../imports/body.ts";
+import { type FileQuery, fileQuery } from "../imports/schema.ts";
 import { AgentService } from "./agent.service.ts";
 import { type ChatRequest, chatRequest, type ResultQuery, resultQuery } from "./schema.ts";
 
@@ -21,6 +24,12 @@ export class AgentController {
   @Get("artifact")
   artifact(@Who() { id }: Identity, @Query({ schema: resultQuery }) { kind, key }: ResultQuery) {
     return this.agent.result(id, kind, key);
+  }
+
+  /** One file of a message, as the body of a request. The message then has its id. */
+  @Post("files")
+  async file(@Who() person: Identity, @Query({ schema: fileQuery }) { name }: FileQuery, @Req() request: Request) {
+    return this.agent.take({ person, headers: headersOf(request), files: [{ name, content: await bodyOf(request) }] });
   }
 
   @Post("chat")

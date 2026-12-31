@@ -2,6 +2,7 @@ import { localeOf, say, spoken } from "language";
 import type { Project, ProjectPatch } from "@/lib/project";
 import type { Species } from "@/lib/garden/catalogue";
 import type { Moment } from "@/lib/garden/growth";
+import type { Piece } from "@/lib/garden/pieces/piece";
 import type { SpeciesDraft } from "@/lib/garden/speciesDraft";
 import type { Skill } from "@/lib/skills";
 import type { PlantPictures } from "@/lib/server/pictures";
@@ -20,6 +21,7 @@ export interface AppState {
   parcels: { id: string; title: string; private: boolean }[];
   skills: Skill[];
   species: Species[];
+  pieces: Piece[];
   model: { ready: boolean; fake: boolean; name: string; message: string };
   /** Making realistic pictures: set up here, and allowed for this person. */
   pictures: { ready: boolean; name: string; allowed: boolean };
@@ -70,7 +72,7 @@ export const api = {
     const response = await fetch("/api/garden-picture", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
     return response.ok ? response.blob() : read<Blob>(response);
   },
-  revise: (id: string, variant: number, request: string) => send<Project>("POST", "revise", { id, variant, request }),
+  revise: (id: string, variant: number, request: string) => send<Project & { notice: string }>("POST", "revise", { id, variant, request }),
 };
 
 export const num = (v: number, digits = 2) => v.toLocaleString(localeOf(spoken()), { minimumFractionDigits: digits, maximumFractionDigits: digits });

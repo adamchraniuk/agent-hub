@@ -1,6 +1,6 @@
 import { say } from "language";
 import type { AgentId, HubMessage, RouteDecision, TurnContext } from "../contract";
-import { activeAgent, textOf } from "../stream/thread";
+import { activeAgent, filesOf, textOf } from "../stream/thread";
 
 export const PARCEL_ID = /(?<![\d.])\d{6}_\d\.\d{4}\.(?:AR_\d+\.)?\d+(?:\/\d+)?/;
 /** A latitude and a longitude in Poland, in any order. */
@@ -16,6 +16,8 @@ export const toHub = (by: RouteDecision["by"], reason: string): Decided => ({ de
 /** Cases that need no understanding of the text. Null leaves the decision to the router. */
 export function certain(messages: HubMessage[], context: TurnContext): Decided | null {
   const active = activeAgent(messages);
+  const [file] = filesOf(messages.at(-1));
+  if (file) return toAgent(file.agentId, active, "rule", say("Wiadomość ma pliki, które przyjmuje ten agent.", "The message has files that this agent takes."));
   if (context.agentId) return toAgent(context.agentId, active, "rule", say("Agent wybrany ręcznie.", "Agent chosen by hand."));
   const text = textOf(messages.at(-1));
   if (WITH_TEXT.test(text)) return toAgent("writing", active, "rule", say("Wiadomość to polecenie i tekst do tłumaczenia albo poprawy.", "The message is a request and a text to translate or correct."));
@@ -43,7 +45,7 @@ const WORDS: Record<AgentId, RegExp> = {
   "pc-builder": /komputer|\bpc\b|procesor|kart[aęy] graficzn|do gier|zasilacz|płyt[aęy] główn|\bram\b|\brtx\b|\bssd\b|obudow|chłodzeni|gaming|computer|processor|\b[cg]pu\b|graphics card|power supply|motherboard/giu,
   parcel: /dział(?:k|c|ek)|ogr[oó]d|zabudow|plan miejscow|plan[uy]? zagospodarowania|dom woln|bliźniak|taras|podjazd|warunki zabudowy|geodez|\bplots?\b|\bgardens?\b|zoning|detached house|\bterrace|driveway|building permit/giu,
   writing: /tłumacz|ortograf|pisowni|interpunkc|literów|korekt|popraw (?:błędy|tekst)|(?:po|na) angielsk|na polski|translat|spelling|punctuation|proofread|\btypos?\b|(?:correct|fix) (?:the |my )?(?:mistakes|errors|text)|(?:in|into) (?:english|polish)\b/giu,
-  invoices: /faktur|\bksef\b|księgow|kontrahent|dostawc|niezapłacon|nieopłacon|przeterminowan|po terminie|duplikat|wydatk|koszt(?:y|ów|ach|ami)(?! (?:dostaw|wysyłki|przesyłki|budowy))|(?<!na )sprzedaż|\binvoices?\b|supplier|unpaid|overdue|expenses|\bcosts (?:by|for|in|last|this)\b|bookkeep|accountant|(?:napisz|przygotuj|zrób|ułóż|write|draft|prepare)\s(?:(?:[\p{L}-]+\s){0,2}?(?:wiadomoś|(?:e-?)?mail|list\b|message|letter)\p{L}*\s)?(?:do|to)\s(?:the\s)?(?:firm|spółk|compan|northdesk|kwarcow|studi)|raport\p{L}* miesi|raport[^.!?:]{1,60} za |month(?:ly)? report|\breport[^.!?:]{1,60} for (?:last month|january|february|march|april|may|june|july|august|september|october|november|december)/giu,
+  invoices: /faktur|\bksef\b|księgow|kontrahent|dostawc|niezapłacon|nieopłacon|przeterminowan|po terminie|duplikat|wydatk|koszt(?:y|ów|ach|ami)(?! (?:dostaw|wysyłki|przesyłki|budowy))|(?<!na )sprzedaż|\binvoices?\b|supplier|unpaid|overdue|expenses|\bcosts (?:by|for|in|last|this)\b|bookkeep|accountant|co (?:jest |było )?(?:na)?pisan\p{L}* o\b|(?:w|z) (?:treści )?dokument(?:ach|cie|ów)\b|warunk\p{L}* (?:płatności|reklamacji|gwarancji)|(?:the|our) documents?\b|(?:napisz|przygotuj|zrób|ułóż|write|draft|prepare)\s(?:(?:[\p{L}-]+\s){0,2}?(?:wiadomoś|(?:e-?)?mail|list\b|message|letter)\p{L}*\s)?(?:do|to)\s(?:the\s)?(?:firm|spółk|compan|northdesk|kwarcow|studi)|raport\p{L}* miesi|raport[^.!?:]{1,60} za |month(?:ly)? report|\breport[^.!?:]{1,60} for (?:last month|january|february|march|april|may|june|july|august|september|october|november|december)/giu,
 };
 
 /** Things that stand or grow on a plot. They count when the conversation has a plot or no agent yet: a text to translate may name them too. */

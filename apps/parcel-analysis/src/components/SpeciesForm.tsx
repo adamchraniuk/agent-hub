@@ -2,6 +2,7 @@ import type { Both } from "language";
 import { localeOf } from "language";
 import { useLanguage, useSay } from "language/react";
 import { type FormEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useUnsaved } from "ui/react";
 import type { Form, Light, Poisonous, Shaped } from "@/lib/garden/catalogue";
 import { checkedLook, isColour, type Setting, SHAPES, type ShapeId } from "@/lib/garden/looks/settings";
 import { draftOf, drawnFrom, FORMS, LIGHTS, MOISTURES, POISONOUS, problemsOf, REACTIONS, SOILS, type SpeciesDraft, tidied, usualSettings } from "@/lib/garden/speciesDraft";
@@ -55,12 +56,7 @@ export function SpeciesForm({ managed, studio, time, onTime, changeOf, onSaved, 
 
   useEffect(() => title.current?.focus(), []);
   useEffect(() => { if (Object.keys(problems).length) box.current?.querySelector<HTMLElement>("[data-bad] :is(input, select, textarea, button)")?.focus(); }, [problems]);
-  useEffect(() => {
-    if (!dirty) return;
-    const ask = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", ask);
-    return () => window.removeEventListener("beforeunload", ask);
-  }, [dirty]);
+  useUnsaved(dirty);
 
   const change = (next: Partial<SpeciesDraft>) => { setDraft((d) => ({ ...d, ...next })); setNote(""); };
   const care = (next: Partial<SpeciesDraft["care"]>) => { setDraft((d) => ({ ...d, care: { ...d.care, ...next } })); setNote(""); };
@@ -169,7 +165,7 @@ export function SpeciesForm({ managed, studio, time, onTime, changeOf, onSaved, 
         <span className="species-actions">
           {saved && <button type="button" disabled={busy} onClick={hide}>{saved.species.hidden ? say("Pokaż znowu", "Offer again") : say("Ukryj", "Hide")}</button>}
           {saved?.starter && saved.changed && <button type="button" disabled={busy} onClick={restore}>{say("Przywróć startowe", "Restore starter settings")}</button>}
-          <button type="submit" className="primary" disabled={busy || (saved !== null && !dirty)}>{busy ? say("Pracuję…", "Working…") : say("Zapisz", "Save")}</button>
+          <button type="submit" className="main" disabled={busy || (saved !== null && !dirty)}>{busy ? say("Pracuję…", "Working…") : say("Zapisz", "Save")}</button>
         </span>
         {error && <div className="bad" role="alert">{error}{conflict && <> {say("Twoje zmiany są nadal w formularzu.", "Your changes are still in the form.")} <button type="button" disabled={busy} onClick={() => void work(async () => show(await newest()))}>{say("Wczytaj nowszą wersję", "Load the newer version")}</button> <button type="button" disabled={busy} onClick={() => void work(async () => { const now = await newest(); setSaved(now); setConflict(false); save(now.version); })}>{say("Zapisz moją zamiast niej", "Save mine in its place")}</button></>}</div>}
         <p className="good" role="status">{note}</p>
@@ -244,10 +240,10 @@ export function SpeciesForm({ managed, studio, time, onTime, changeOf, onSaved, 
       </div>
 
       <aside className="species-preview" aria-label={say("Podgląd 3D", "3D preview")}>
-        {drawn ? <LookPicture studio={studio} species={drawn} time={time} turn={turn} onTurn={(by) => setTurn((t) => t + by)} /> : <p className="warn">{say("Podgląd pojawi się po wybraniu rodzaju i podaniu rozmiaru.", "The preview appears when the kind and the size are given.")}</p>}
+        {drawn ? <LookPicture studio={studio} species={drawn} time={time} turn={turn} onTurn={(by) => setTurn((t) => t + by)} /> : <p className="note">{say("Podgląd pojawi się po wybraniu rodzaju i podaniu rozmiaru.", "The preview appears when the kind and the size are given.")}</p>}
         <TimeOfLook time={time} onChange={onTime} />
         <label className="turn-look">{say("Obrót", "Turn")}<input type="range" min={0} max={360} step={5} value={Math.round((((turn * 180) / Math.PI) % 360 + 360) % 360)} onChange={(e) => setTurn((Number(e.target.value) * Math.PI) / 180)} /></label>
-        {drawn && !checkedLook(draft.look) && <p className="warn">{say("Bez kształtu widać tylko przybliżony wygląd.", "Without a Shape only an approximate look is shown.")}</p>}
+        {drawn && !checkedLook(draft.look) && <p className="note">{say("Bez kształtu widać tylko przybliżony wygląd.", "Without a Shape only an approximate look is shown.")}</p>}
         <p><small>{say("Kadr mieści dorosłą roślinę, więc młoda wygląda na małą. Podgląd pokazuje zmiany przed zapisem.", "The frame fits the grown plant, so a young one looks small. The preview shows changes before you save.")}</small></p>
       </aside>
     </form>

@@ -12,7 +12,7 @@ One chat, five AI agents. You write what you need, and the hub finds the right a
 | [Office supplies](apps/northdesk-sales-assistant) | Answers a wholesaler's customers about products, stock and prices, and takes orders. An order goes out only after a click. |
 | [PC builder](apps/pc-builder) | Chooses parts for a computer within your budget. Code checks that they fit together. |
 | [Translation and correction](apps/writing-assistant) | Translates between Polish and English and corrects texts, also in a Chrome extension. |
-| [Invoices](apps/invoice-assistant) | Answers an accountant's questions about the invoices of several made-up companies: what is missing or wrong, costs and sales. They come from accepted orders of office supplies, from a simulated KSeF, and from XML, PDFs and photos. Prepares a report of a month and drafts a message to a company, which only a person sends, simulated. Code finds and counts, and only a person approves. |
+| [Invoices](apps/invoice-assistant) | Answers an accountant's questions about the invoices of several made-up companies: what is missing or wrong, costs and sales, and what stands in the documents. They come from accepted orders of office supplies, from a simulated KSeF, and from XML, PDFs and photos. Prepares a report of a month and drafts a message to a company, which only a person sends, simulated. Code finds and counts, and only a person approves. |
 
 Each agent is an app of its own and works without the hub.
 
@@ -20,10 +20,11 @@ Each agent is an app of its own and works without the hub.
 
 ```mermaid
 flowchart LR
-  You -- message --> Hub
+  You -- message, files --> Hub
   Hub --> DB[(Postgres)]
   Hub --> Queue[(Redis queue)]
   Queue --> Worker
+  Hub -- files, not kept --> Agents
   Worker -- which agent? --> Router
   Worker --> Agents[Five agents]
   Agents -- steps, cards, text --> Worker
@@ -35,6 +36,7 @@ flowchart LR
 ```
 
 - **The model decides, code checks.** Prices, stock, building rules and sums are calculated in code, not by the model. A number about invoices that code did not count never reaches you.
+- **Files go in with the message.** Drop invoices into the chat as PDFs, pictures or XML. The invoice agent reads them and says what became of each. The hub keeps only their names.
 - **Work goes on without you.** Close the page and come back: the answer is there. Two matters in one message go to two agents at once.
 - **Results stay.** Computer builds, texts, month reports and messages to companies are kept as artifacts with every version, and you can go on from any of them. A plot opens with its current project.
 - **One database.** Accounts, conversations, artifacts, tasks, plots, orders and invoices are in one Postgres, each app in a schema of its own.
@@ -77,7 +79,7 @@ apps/northdesk-sales-assistant  office supplies                          :3006, 
 apps/pc-builder                 PC builder                               :3030
 apps/writing-assistant          translation, Chrome extension            :3010
 apps/invoice-assistant          invoices of an accounting office         :3060, API :3070
-packages/                       database, login check, graphs, languages, models, model costs: shared by the apps
+packages/                       database, login check, graphs, languages, models, model costs, evaluations, look: shared by the apps
 ```
 
 `bun run test`, `bun run typecheck` and `bun run test:e2e` check everything, and so does GitHub Actions in every pull request and after every push to `staging` and `main`. It also builds the Docker image and starts it.

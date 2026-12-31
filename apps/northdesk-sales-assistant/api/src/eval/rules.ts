@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { gitState, hashText, stableJson } from "evals/server";
 import { endUsage, evalUsage } from "model-usage";
 import type { GoldenRule } from "../../../shared/types.ts";
 import { QUALITY } from "../data.ts";
@@ -10,7 +11,6 @@ import { compareRuns, comparisonMarkdown, type RunComparison } from "./rulesComp
 import { resultsMarkdown } from "./rulesReport.ts";
 import { ruleHashes, runPass, sweepOf, type RulesRun } from "./rulesRun.ts";
 import { listRuns, pairsToCompare, readBaselines, RULE_RUNS_DIR, setBaseline, writeRun } from "./rulesStore.ts";
-import { gitState, hashText, stableJson } from "./runMeta.ts";
 
 const EVALS_DIR = join(import.meta.dir, "../../../evals");
 

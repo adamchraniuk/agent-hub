@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { history, more, rows, tab, viewOf } from "../../invoice-assistant/e2e/screen";
 import { INVOICES_SCREEN, NORTHDESK_PANEL } from "./addresses";
 
 const PHOTO = new URL("../../invoice-assistant/samples/cost-bakery.jpg", import.meta.url).pathname;
@@ -12,9 +13,9 @@ test("the whole story: an order, its Invoice, Findings, a question, a Month Repo
   test.setTimeout(120_000);
   const office = await context.newPage();
   await office.goto(INVOICES_SCREEN);
-  await office.getByRole("button", { name: "Przywróć dane" }).click();
+  await more(office, "Przywróć dane przykładowe…");
   await office.getByRole("dialog").getByRole("button", { name: "Przywróć", exact: true }).click();
-  await expect(office.getByRole("status")).toHaveText("Dane przykładowe są znowu takie jak na początku.");
+  await expect(office.getByRole("status").filter({ hasText: "Dane przykładowe są znowu takie jak na początku." })).toBeVisible();
 
   await page.goto("/");
   await send(page, "Zamawiam 20 ryz papieru z recyklingu A4 80 g, dostawa na adres firmy. Wilk Consulting, marek.wilk@wilk-consulting.example.com");
@@ -36,24 +37,23 @@ test("the whole story: an order, its Invoice, Findings, a question, a Month Repo
   await expect(waiting).toHaveCount(0);
 
   await office.bringToFront();
-  await office.getByRole("button", { name: "Importuj" }).click();
-  const imports = office.getByRole("dialog", { name: "Import faktur" });
-  await imports.getByRole("button", { name: "Pobierz z Northdesk" }).click();
-  const arrived = imports.getByRole("list", { name: "Historia importów" }).getByRole("button", { name: new RegExp(`^ND/.*/${order}$`) });
+  await tab(office, "Dodaj faktury").click();
+  await office.getByRole("button", { name: "Z Northdesk" }).click();
+  const arrived = history(office).getByRole("button", { name: new RegExp(`^ND/.*/${order}$`) });
   await expect(arrived).toBeVisible();
   await shoot(office, "3-import");
   await arrived.click();
-  const invoice = office.getByRole("region", { name: "Faktura", exact: true });
+  const invoice = viewOf(office);
   await expect(invoice.getByRole("row", { name: /Papier ksero z recyklingu A4 80 g/ })).toContainText("20 ryza (500 ark.) × 20,40 zł");
   await expect(invoice.getByTestId("total")).toHaveText("Razem408,00 zł93,84 zł501,84 zł");
   await shoot(office, "4-invoice");
 
-  await office.getByRole("button", { name: "Importuj" }).click();
-  await imports.getByTestId("files").setInputFiles(PHOTO);
-  const photo = imports.getByRole("listitem").filter({ hasText: "cost-bakery.jpg" });
+  await tab(office, "Dodaj faktury").click();
+  await office.getByTestId("files").setInputFiles(PHOTO);
+  const photo = history(office).filter({ hasText: "cost-bakery.jpg" });
   await expect(photo.getByText("Dodana", { exact: true })).toBeVisible();
   await photo.getByRole("button").first().click();
-  await expect(invoice.getByText("Odczytał model", { exact: true })).toBeVisible();
+  await expect(invoice.getByText("Wartości odczytał model.")).toBeVisible();
   await expect.poll(() => invoice.getByRole("img", { name: "Strona 1" }).evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
   await shoot(office, "5-photo");
 
@@ -64,10 +64,12 @@ test("the whole story: an order, its Invoice, Findings, a question, a Month Repo
   await expect(findings).toContainText("Brak faktury");
   await expect(findings).toContainText("Kwoty się nie zgadzają");
   const screen = page.frameLocator("iframe");
-  await expect(screen.getByRole("list", { name: "Faktury", exact: true }).getByRole("listitem").first()).toBeVisible();
+  await findings.getByRole("button", { name: "Otwórz faktury" }).click();
+  await page.getByRole("button", { name: "Z prawej" }).click();
+  await expect(rows(screen).first()).toBeVisible();
   await shoot(page, "6-question");
   await findings.getByRole("button", { name: "Opakowania Szary Zając" }).click();
-  await expect(screen.getByRole("heading", { name: /^OZ\// })).toBeVisible();
+  await expect(screen.getByRole("heading", { name: /OZ\// })).toBeVisible();
   await shoot(page, "7-sums");
 
   await send(page, "Przygotuj raport Kwarcowej Piekarni za zeszły miesiąc");
@@ -75,6 +77,7 @@ test("the whole story: an order, its Invoice, Findings, a question, a Month Repo
   await shoot(page, "8-report");
 
   await send(page, "Napisz do Kwarcowej Piekarni wiadomość o uwagach z zeszłego miesiąca");
+  await page.getByRole("button", { name: "Popraw albo wyślij" }).click();
   const letter = screen.getByRole("region", { name: "Wiadomość do firmy" });
   await expect(letter.getByLabel("Treść")).toHaveValue(/Telekom Świerszcz[\s\S]*OZ\/|OZ\/[\s\S]*Telekom Świerszcz/);
   await shoot(page, "9-draft");

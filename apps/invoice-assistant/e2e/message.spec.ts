@@ -1,4 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { listen, tab, viewOf, type Where } from "./screen.ts";
 import { framing, WRITING, WRITING_FRAMED } from "./setup.ts";
 
 let errors: string[] = [];
@@ -8,7 +9,6 @@ test.beforeEach(({ page }) => {
 });
 test.afterEach(() => expect(errors).toEqual([]));
 
-type Where = Pick<Page, "getByRole" | "getByLabel" | "getByText">;
 const message = (where: Where) => where.getByRole("region", { name: "Wiadomość do firmy" });
 const send = async (where: Where) => {
   await message(where).getByRole("button", { name: "Wyślij (symulacja)" }).click();
@@ -38,8 +38,8 @@ test.describe("alone", () => {
 
     await letter.getByLabel("Treść").fill("Dzień dobry,\n\n<b>proszę</b> o fakturę za telefon.\n\nPozdrawiam");
     await expect(letter.getByRole("button", { name: "Wyślij (symulacja)" })).toBeDisabled();
-    await letter.getByRole("button", { name: "Wróć do listy" }).click();
-    await page.getByRole("region", { name: "Wiadomości do firm" }).getByRole("button").first().click();
+    await letter.getByRole("button", { name: "Wszystkie wiadomości" }).click();
+    await page.getByRole("region", { name: "Wiadomości do firm" }).getByRole("listitem").getByRole("button").first().click();
     await expect(letter.getByLabel("Treść")).toHaveValue(/<b>proszę<\/b>/);
     await letter.getByRole("button", { name: "Zapisz zmiany" }).click();
     await expect(page.getByText("Zmiany są zapisane. Wiadomość czeka na wysłanie.")).toBeVisible();
@@ -57,8 +57,8 @@ test.describe("alone", () => {
     await expect(letter.getByRole("button", { name: /Wyślij|Zapisz/ })).toHaveCount(0);
     await page.screenshot({ path: "test-results/message-sent.png" });
     await letter.getByRole("button", { name: /Opakowania/ }).click();
-    await page.getByRole("region", { name: "Faktura", exact: true }).getByRole("button", { name: "Wróć do wiadomości" }).click();
-    await letter.getByRole("button", { name: "Wróć do listy" }).click();
+    await viewOf(page).getByRole("button", { name: "Wróć do wiadomości" }).click();
+    await tab(page, "Wiadomość").click();
     await expect(page.getByRole("region", { name: "Wiadomości do firm" })).toContainText("Wysłana (symulacja)");
     await page.screenshot({ path: "test-results/message-list.png" });
     expect(elsewhere).toEqual([]);
@@ -106,14 +106,13 @@ test.describe("in the hub's frame", () => {
     const answer = await page.request.post(`${baseURL}/api/agent/chat`, { data: { text: "Napisz do piekarni wiadomość", last: null } });
     const id = /"message":"([0-9a-f-]{36})"/.exec(await answer.text())![1]!;
     await page.goto(framing(`${baseURL}/?embed=1&message=${id}`, 760));
-    await page.evaluate(() => {
-      const said: unknown[] = Object.assign(window, { said: [] }).said;
-      addEventListener("message", ({ data }) => said.push(data));
-    });
-    const said = () => page.evaluate(() => (window as unknown as { said: { type: string }[] }).said.filter(({ type }) => type === "artifact"));
+    const heard = await listen(page);
+    const said = () => heard("artifact");
     const screen = page.frameLocator("iframe");
     await message(screen).getByLabel("Temat").fill("Dwie sprawy");
+    await expect.poll(() => heard("unsaved")).toEqual([{ type: "unsaved", unsaved: true }]);
     await message(screen).getByRole("button", { name: "Zapisz zmiany" }).click();
+    await expect.poll(async () => (await heard("unsaved")).at(-1)).toEqual({ type: "unsaved", unsaved: false });
     await expect.poll(said).toEqual([{ type: "artifact", kind: "companyMessage", key: id }]);
     await page.screenshot({ path: "test-results/message-framed.png" });
     await (await send(screen)).getByRole("button", { name: "Wyślij" }).click();

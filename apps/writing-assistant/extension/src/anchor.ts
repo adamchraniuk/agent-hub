@@ -161,12 +161,14 @@ export function replaceAnchor(anchor: Anchor, replacement: Replacement): Outcome
 
 function replaceInField(anchor: Extract<Anchor, { kind: "field" }>, text: string): Outcome {
   const { element, start, end, value } = anchor;
-  if (!element.isConnected || element.value !== value) return CHANGED;
+  if (!element.isConnected || element.value !== value || element.disabled || element.readOnly) return CHANGED;
   // Chrome's insertText would cut the text to maxlength without an error.
   if (element.maxLength >= 0 && value.length - (end - start) + text.length > element.maxLength) {
     return { replaced: false, problem: say(`Tekst jest za długi dla tego pola (limit ${element.maxLength} znaków).`, `The text is too long for this field (limit: ${element.maxLength} characters).`) };
   }
   element.focus();
+  // A hidden field takes no focus, and insertText would write into the field that has it.
+  if ((element.getRootNode() as Document | ShadowRoot).activeElement !== element) return CHANGED;
   element.setSelectionRange(start, end);
   // insertText keeps the page's own undo history and input events; setRangeText is the fallback.
   if (!document.execCommand("insertText", false, text) || element.value === value) {

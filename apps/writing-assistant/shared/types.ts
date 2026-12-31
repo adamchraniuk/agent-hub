@@ -1,3 +1,5 @@
+/** Names one request of the extension, so that the extension can stop it. */
+export const RUN_HEADER = "x-run";
 export const SERVER_URL = "http://127.0.0.1:3010";
 export const MAX_TEXT_LENGTH = 5000;
 export const MAX_SEGMENTS = 200;

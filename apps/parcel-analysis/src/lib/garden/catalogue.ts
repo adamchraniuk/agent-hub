@@ -67,7 +67,7 @@ export const KNOWN = Symbol.for("parcel-analysis.species");
 const shared = globalThis as { [KNOWN]?: { getStore(): Species[] | undefined } };
 let ofPage: Species[] | null = null;
 
-/** Only for a browser, where one page has one list. A server serves many people at once and uses `withSpecies`. */
+/** Only for a browser, where one page has one list. A server serves many people at once and uses `withCatalogue`. */
 export const showSpecies = (species: Species[] | null) => { ofPage = species; };
 
 /** The Species that this page, or this request on a server, got from the database. Narrower names stand first. */

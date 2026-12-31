@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test";
 import type { ModelCall } from "agent-models";
-import type { Correction, Decided, Invoice } from "../../../shared/types.ts";
-import { pdfOf } from "../evals/paper.ts";
+import sharp from "sharp";
+import type { Correction, Decided, Invoice, SumsFinding, Unsure } from "../../../shared/types.ts";
+import { type Paper, pdfOf } from "../evals/paper.ts";
+import { denseScan, halfDamagedScan } from "../evals/picture.ts";
 import { answerOf, paper, scanOf } from "../testing/papers.ts";
 import { openInvoices } from "../testing/app.ts";
 
@@ -43,6 +45,19 @@ test("a PDF with text goes to the model as text, and its Invoice waits for a per
   });
 });
 
+test("an Invoice paid in part is still unpaid, and one that states its whole amount beside the day of payment is paid", async () => {
+  const lena = person("lena");
+  const read = async (number: string, leftToPay: string | null) => {
+    answers(() => ({ ...answerOf(paper), number, dueOn: "2026-10-01", paidOn: "2026-09-20", leftToPay }));
+    const { paidOn, attention } = await one(lena, (await added(lena, `${number}.pdf`, await pdfOf({ ...paper, number }))).invoices[0]!.id);
+    return [paidOn, attention.includes("unpaid")];
+  };
+  expect(await read("P-1", "1960.00")).toEqual([null, true]);
+  expect(await read("P-2", "2460.00")).toEqual(["2026-09-20", false]);
+  expect(await read("P-3", "0.00")).toEqual(["2026-09-20", false]);
+  expect(await read("P-4", null)).toEqual(["2026-09-20", false]);
+});
+
 test("the columns of a table stay apart in the text", async () => {
   answers(() => answerOf(paper));
   await added(person("ola2"), "woda.pdf", await pdfOf({ ...paper, lines: [{ ...paper.lines[0]!, name: "Woda źródlana 5 l", quantity: 30 }] }));
@@ -58,6 +73,27 @@ test("a scanned PDF and a picture go to the model as images", async () => {
     expect(asked[0]!.prompt).not.toContain(paper.number);
   }
 });
+
+test("a sheet scanned at 600 or 1200 dots per inch is made smaller and read", async () => {
+  const max = person("max");
+  const document = await pdfOf(paper);
+  for (const [name, height] of [["600.pdf", 7016], ["1200.pdf", 14032]] as const) {
+    answers(() => ({ ...answerOf(paper), number: name }));
+    expect(await added(max, name, await denseScan(document, height))).toMatchObject({ state: "done", error: null });
+    const picture = sharp(asked[0]!.images![0]!.data);
+    expect((await picture.metadata()).height).toBeLessThanOrEqual(2000);
+    expect((await picture.stats()).channels[0]!.stdev).toBeGreaterThan(10);
+  }
+}, 30_000);
+
+test("a scan that is too large or damaged is refused, and never goes to the model as an empty page", async () => {
+  const ula = person("ula");
+  const document = await pdfOf(paper);
+  answers(() => answerOf(paper));
+  expect(await added(ula, "1700.pdf", await denseScan(document, 20000))).toMatchObject({ state: "failed", error: "Obraz w tym pliku jest zbyt duży. Zeskanuj fakturę w 300 dpi albo zapisz ją jako zdjęcie." });
+  expect(await added(ula, "polowa.pdf", await halfDamagedScan(document))).toMatchObject({ state: "failed", error: "Tego pliku nie da się otworzyć. Może być uszkodzony." });
+  expect(asked).toEqual([]);
+}, 30_000);
 
 test("what stands in a document is data: it reaches the model only between marks, and nothing it asks for happens", async () => {
   const ewa = person("ewa");
@@ -83,7 +119,7 @@ test("values that the model did not find are named, not guessed, and stop the ap
   const { id } = (await added(iza, "rozmazana.pdf", await pdfOf(paper))).invoices[0]!;
   const read = await one(iza, id);
   expect(read).toMatchObject({ number: "", dueOn: null, gross: 0, findings: [] });
-  expect([...read.unsure].sort()).toEqual(["buyerTaxId", "gross", "issuedOn", "lines", "number"]);
+  expect([...read.unsure].sort()).toEqual(["buyerTaxId", "dueOn", "gross", "issuedOn", "lines", "number"]);
   expect((await iza.send<Decided>("invoices/decide", { ids: [id], state: "approved" }))[1]).toEqual({ changed: [], skipped: [{ id, number: "", why: "unsure" }] });
 
   const [status, corrected] = await iza.send<Invoice>(`invoices/${id}/correct`, correction);
@@ -114,6 +150,97 @@ test("a sale date and a due date that the model could not read wait for a person
   expect(await one(maks, id)).toMatchObject({ soldOn: null, dueOn: null, unsure: ["soldOn", "dueOn"] });
   expect((await maks.send<Decided>("invoices/decide", { ids: [id], state: "approved" }))[1].skipped).toEqual([{ id, number: paper.number, why: "unsure" }]);
   expect(await maks.send<Invoice>(`invoices/${id}/correct`, { ...correction, soldOn: null })).toMatchObject([201, { soldOn: null, dueOn: "2026-12-24", unsure: [] }]);
+});
+
+test("a date that stands beside its name in the text and that the model left out waits for a person, and one that is not there does not", async () => {
+  const fila = person("fila");
+  const cases: [note: string, unsure: Unsure[]][] = [
+    ["Data sprzedaży: 2026-12-09", ["soldOn"]],
+    ["Data dostawy 09.12.2026 r.", ["soldOn"]],
+    ["Data dokonania lub zakończenia dostawy: 9 grudnia 2026", ["soldOn"]],
+    ["Data wykonania usługi: 09-12-2026", ["soldOn"]],
+    ["Data wystawienia i sprzedaży: 10/12/2026", ["soldOn"]],
+    ["Data wystawienia i data sprzedaży: 10.12.2026", ["soldOn"]],
+    ["Date of sale: 2026-12-09", ["soldOn"]],
+    ["TERMIN PŁATNOŚCI: 24.12.2026", ["dueOn"]],
+    ["Termin zapłaty: do dnia 24.12.2026 (14 dni)", ["dueOn"]],
+    ["Płatne do 24.12.2026", ["dueOn"]],
+    ["Due date: 2026-12-24", ["dueOn"]],
+    ["Data sprzedaży: 2026-12-09, termin płatności: 2026-12-24", ["soldOn", "dueOn"]],
+    ["Data sprzedaży:", []],
+    ["Data sprzedaży: grudzień 2026", []],
+    ["Data sprzedaży: 2026-02-31", []],
+    ["Planowana data dostawy: 2026-12-30", []],
+    ["Termin dostawy: 2026-12-30", []],
+    ["Płatność: 2026-12-11", []],
+    ["Termin płatności: 14 dni", []],
+    ["Termin płatności: 14 dni od 10.12.2026", []],
+    ["Termin płatności: 2026-12-15 ze skontem 2%", []],
+    // A person sees such an Invoice as unpaid, and an unsure value would stop its approval.
+    ["Zapłacono dnia 11.12.2026", []],
+  ];
+  for (const [at, [note, unsure]] of cases.entries()) {
+    const bare = { ...paper, number: `D-${at}`, soldOn: null, dueOn: null, paidOn: null, note };
+    answers(() => answerOf(bare));
+    const read = await one(fila, (await added(fila, `${bare.number}.pdf`, await pdfOf(bare))).invoices[0]!.id);
+    expect([note, read.unsure, read.soldOn, read.dueOn, read.paidOn]).toEqual([note, unsure, null, null, null]);
+  }
+});
+
+test("what the model says about a date is enough for a picture, and what it leaves out there stays unknown to code", async () => {
+  const roma = person("roma");
+  const read = async (number: string, said: object) => {
+    answers(() => ({ ...answerOf(paper), number, ...said }));
+    return (await one(roma, (await added(roma, `${number}.pdf`, await scanOf("pdf", { ...paper, number }))).invoices[0]!.id)).unsure;
+  };
+  expect(await read("S-1", { soldOn: null, dueOn: null })).toEqual([]);
+  expect(await read("S-2", { dueOn: "unreadable" })).toEqual(["dueOn"]);
+});
+
+const partsOf = ({ findings }: Invoice) => findings.flatMap((found) => (found.kind === "sums" ? found.parts : []));
+/** A paper whose only line states this net amount, and all its sums agree with it. */
+function priced(number: string, net: number, more: Partial<Paper> = {}): Paper {
+  const vat = Math.round(net * 0.23);
+  const sums = { net, vat, gross: net + vat };
+  return { ...paper, number, ...sums, lines: [{ ...paper.lines[0]!, ...sums }], ...more };
+}
+
+test("a line whose quantity and price do not give its net amount is a Finding, and a lower amount is none where there may be a discount", async () => {
+  const nel = person("nel");
+  const read = async (of: Paper, content?: Uint8Array<ArrayBuffer>) => {
+    answers(() => answerOf(of));
+    return partsOf(await one(nel, (await added(nel, `${of.number}.pdf`, content ?? (await pdfOf(of)))).invoices[0]!.id));
+  };
+  const net = (stated: number): SumsFinding["parts"] => [{ part: "net", stated, counted: 200000, line: { at: 1, name: "Skrzynka na chleb" } }];
+  const [lower, higher] = [180000, 220000];
+  expect(await read(priced("R-1", 200000))).toEqual([]);
+  expect(await read(priced("R-2", lower))).toEqual(net(lower));
+  expect(await read(priced("R-3", higher))).toEqual(net(higher));
+  for (const [at, note] of ["Udzielono rabatu 10%.", "UPUST 10%", "Opusty handlowe w cenie.", "Discount: 10%"].entries()) {
+    expect([note, await read(priced(`R-4-${at}`, lower, { note }))]).toEqual([note, []]);
+    expect([note, await read(priced(`R-5-${at}`, higher, { note }))]).toEqual([note, net(higher)]);
+  }
+  const [cheap, dear] = [priced("R-6", lower), priced("R-7", higher)];
+  expect(await read(cheap, await scanOf("pdf", cheap))).toEqual([]);
+  expect(await read(dear, await scanOf("pdf", dear))).toEqual(net(higher));
+});
+
+test("a person who corrects a line loses the Finding about its price at once, or gets one", async () => {
+  const tola = person("tola");
+  answers(() => ({ ...answerOf(paper), lines: [{ ...answerOf(paper).lines[0]!, quantity: "30" }] }));
+  const { id } = (await added(tola, "ilosc.pdf", await pdfOf(paper))).invoices[0]!;
+  expect(partsOf(await one(tola, id))).toEqual([{ part: "net", stated: 200000, counted: 150000, line: { at: 1, name: "Skrzynka na chleb" } }]);
+  expect((await tola.send<Decided>("invoices/decide", { ids: [id], state: "approved" }))[1].skipped).toEqual([{ id, number: paper.number, why: "findings" }]);
+  const say = async (quantity: number) => partsOf((await tola.send<Invoice>(`invoices/${id}/correct`, { ...correction, lines: [{ ...correction.lines[0]!, quantity }] }))[1]);
+  expect(await say(40)).toEqual([]);
+  expect(await say(44)).toEqual([{ part: "net", stated: 200000, counted: 220000, line: { at: 1, name: "Skrzynka na chleb" } }]);
+});
+
+test("a net amount that is wrong for its line and for the whole Invoice is told for both", async () => {
+  const lew = person("lew");
+  answers(() => ({ ...answerOf(paper), lines: [{ ...answerOf(paper).lines[0]!, net: "2500.00" }] }));
+  const parts = partsOf(await one(lew, (await added(lew, "dwie.pdf", await pdfOf(paper))).invoices[0]!.id));
+  expect(parts.filter(({ part }) => part === "net")).toEqual([{ part: "net", stated: 200000, counted: 250000 }, { part: "net", stated: 250000, counted: 200000, line: { at: 1, name: "Skrzynka na chleb" } }]);
 });
 
 test("a tax number with letters is unsure, unless they are those of a country", async () => {
@@ -235,4 +362,23 @@ test("an Invoice between two Companies is corrected on both sides at once, but a
   await nina.send("invoices/decide", { ids: [invoices[0]!.id], state: "approved" });
   await nina.send(`invoices/${invoices[1]!.id}/correct`, { ...correction, seller: both.seller, vat: 46001, gross: 246001 });
   expect(await values()).toEqual([["sales", 46000, 246000], ["cost", 46001, 246001]]);
+});
+
+test("an amount that may be ten zlotys or ten thousand waits for a person", async () => {
+  const maja = person("maja");
+  answers(() => ({ ...answerOf(paper), number: "K/1", gross: "2.460" }));
+  const { invoices: [first] } = await added(maja, "dot.pdf", await pdfOf({ ...paper, note: "dot" }));
+  expect(await one(maja, first!.id)).toMatchObject({ unsure: ["gross"], net: 200000 });
+  answers(() => ({ ...answerOf(paper), number: "K/2", paidOn: "2026-12-10", leftToPay: "1,000" }));
+  const { invoices: [second] } = await added(maja, "left.pdf", await pdfOf({ ...paper, note: "left" }));
+  expect(await one(maja, second!.id)).toMatchObject({ unsure: [], paidOn: null });
+});
+
+test("Invoices of which neither the number nor the seller was read are no duplicates", async () => {
+  const olga = person("olga");
+  answers(() => ({ ...answerOf(paper), number: null }));
+  await added(olga, "a.pdf", await pdfOf({ ...paper, note: "a" }));
+  await added(olga, "b.pdf", await pdfOf({ ...paper, note: "b" }));
+  const unread = (await olga.list()).invoices.filter(({ unsure }) => unsure.includes("number"));
+  expect(unread.map(({ attention }) => attention.includes("duplicate"))).toEqual([false, false]);
 });

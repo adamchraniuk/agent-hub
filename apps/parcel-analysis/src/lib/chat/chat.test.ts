@@ -101,6 +101,9 @@ test("layouts changed by hand are replaced only on the user's clear words, other
     expect((await loadProject(ID)).variants).toEqual(kept);
     expect(wantsReplaced(answer.choices[0].send)).toBe(true);
   }
+  const changed = await say("Zmniejsz taras", 0);
+  expect(changed.text).toMatch(/^(Zmieniłem|Rysunek)/);
+  expect((await say("Ułóż warianty")).text).toContain("skasuje");
   const again = await say("Ułóż od nowa: Zaprojektuj dom z garażem");
   expect(again.text).toStartWith("Gotowe warianty");
   expect((await loadProject(ID)).brief.wishes.split("\n").at(-1)).toBe("Zaprojektuj dom z garażem");

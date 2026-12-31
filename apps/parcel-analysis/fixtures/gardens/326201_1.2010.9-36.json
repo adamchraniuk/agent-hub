@@ -40,6 +40,7 @@
    "height": null,
    "spaces": null,
    "item": null,
+   "piece": null,
    "plants": null
   },
   {
@@ -75,6 +76,7 @@
    "height": null,
    "spaces": null,
    "item": null,
+   "piece": null,
    "plants": null
   },
   {
@@ -93,6 +95,7 @@
    "height": null,
    "spaces": null,
    "item": null,
+   "piece": null,
    "plants": null
   },
   {
@@ -111,6 +114,7 @@
    "height": 2.8,
    "spaces": null,
    "item": null,
+   "piece":  "gazebo-octagon-white-lantern",
    "plants": null
   },
   {
@@ -129,6 +133,7 @@
    "height": 0.8,
    "spaces": null,
    "item": "dining",
+   "piece":  "dining-oval-six-armchairs",
    "plants": null
   },
   {
@@ -147,6 +152,7 @@
    "height": 0.8,
    "spaces": null,
    "item": "lounge",
+   "piece":  "lounge-wood-corner",
    "plants": null
   },
   {
@@ -165,6 +171,7 @@
    "height": 5,
    "spaces": null,
    "item": null,
+   "piece": null,
    "plants": [
     {
      "species": "amelanchier",
@@ -191,6 +198,7 @@
    "height": 0.4,
    "spaces": null,
    "item": "firepit",
+   "piece":  "firepit-steel-collar",
    "plants": null
   },
   {
@@ -209,6 +217,7 @@
    "height": 2.4,
    "spaces": null,
    "item": "trampoline",
+   "piece":  "trampoline-round-net",
    "plants": null
   },
   {
@@ -244,6 +253,7 @@
    "height": null,
    "spaces": null,
    "item": null,
+   "piece": null,
    "plants": [
     {
      "species": "panicle-hydrangea",
@@ -315,6 +325,7 @@
    "height": null,
    "spaces": null,
    "item": null,
+   "piece": null,
    "plants": [
     {
      "species": "ninebark",
@@ -387,6 +398,7 @@
    "height": null,
    "spaces": null,
    "item": null,
+   "piece": null,
    "plants": [
     {
      "species": "dogwood",

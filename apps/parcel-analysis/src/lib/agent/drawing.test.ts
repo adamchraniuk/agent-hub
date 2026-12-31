@@ -134,7 +134,7 @@ test("a white picture from the photo service is not a photo", () => {
   expect(isBlank(jpeg(9000))).toBe(false);
 });
 
-test("a large plot is read from a smaller copy in the file, and refused when there is none", async () => {
+test("a drawing that is one tile too large for the memory is refused before it is downloaded", async () => {
   const [w, h] = [6000, 6000];
   const sheet = (width: number, height: number, scale: number) => ({ width, height, SamplesPerPixel: 1, BitsPerSample: [8], PhotometricInterpretation: 1, ModelPixelScale: [scale, scale, 0], ModelTiepoint: [0, 0, 0, 8_500_000, 5_900_600, 0], ProjectedCSTypeGeoKey: 2179, GTModelTypeGeoKey: 1 }) as never;
   const file = new Uint8Array(writeArrayBuffer(new Uint8Array(w * h).fill(200), sheet(w, h, 0.1)) as ArrayBuffer);
@@ -146,7 +146,7 @@ test("a large plot is read from a smaller copy in the file, and refused when the
     return { status: 206, body, headers: { "content-range": `bytes ${from}-${Number(from) + body.length - 1}/${file.length}`, "content-type": "image/tiff" } };
   };
   const large: Polygon = [[[8_500_030, 5_900_030], [8_500_570, 5_900_030], [8_500_570, 5_900_570], [8_500_030, 5_900_570]]];
-  await expect(cutDrawing({ url: "https://plany.example.pl/a.tif", crs: "EPSG:2179" }, large, "EPSG:2179", [{ margin: 25, outlined: false }], get)).rejects.toThrow(/za duża|too large/);
+  await expect(cutDrawing({ url: "https://plany.example.pl/a.tif", crs: "EPSG:2179" }, large, "EPSG:2179", [{ margin: 25, outlined: false }], get)).rejects.toThrow(/nietypowy|unusual/);
   expect(bytes).toBeLessThan(1_000_000);
 });
 

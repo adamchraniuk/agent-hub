@@ -4,9 +4,9 @@ import { spoken } from "language";
 import { z } from "zod";
 import { applyChanges } from "../../../shared/changes.ts";
 import type { Change, CorrectResult, Language, TextRequest } from "../../../shared/types.ts";
-import { checkCorrection } from "./checks.ts";
+import { correctionCheck } from "./checks.ts";
 import { wordDiff, type Hunk } from "./diff.ts";
-import { correctPrompt, type Glossary, type Rules } from "./prompt.ts";
+import { correctPrompt, type Rules } from "./prompt.ts";
 import { sameShape } from "../../../shared/segments.ts";
 import { MODEL_TIMEOUT_MS } from "./translate.ts";
 
@@ -48,21 +48,22 @@ export async function correct({ model, rules, request, notesIn = spoken(), timeo
   const source = request.segments ?? [request.text];
   if (!sameShape(source, output.segments)) throw new SegmentMismatchError("The model changed the number of segments");
 
-  const changes = source.flatMap((text, segment) =>
-    joinMoves(
+  const changes = source.flatMap((text, segment) => {
+    const check = correctionCheck(text, rules.glossary);
+    return joinMoves(
       text,
       wordDiff(text, keepOuterSpacing(text, output.segments[segment]!, request.segments !== undefined)),
-      rules.glossary,
+      check,
     ).map(
       (hunk): Change => ({
         segment,
         ...hunk,
         reason: reasonFor(hunk, output.changes),
         // Each edit is checked alone, so any subset the person accepts keeps every protected value.
-        warnings: checkCorrection(text, applyChanges(text, [hunk]), rules.glossary),
+        warnings: check(applyChanges(text, [hunk])),
       }),
-    ),
-  );
+    );
+  });
   return { status: "corrected", language: output.language, changes, notes: output.notes.trim(), rulesVersion: rules.version };
 }
 
@@ -81,14 +82,24 @@ function rewrites({ before, after }: Hunk): boolean {
   return wordCount(before) !== wordCount(after) || wordCount(before) > 1;
 }
 
+/** A move stays within a sentence, so longer groups are not worth the time: each one checks the whole text. */
+const LONGEST_MOVE = 8;
+
 /**
  * A phrase moved within a sentence is a deletion and an insertion in the diff. Accepting only one of them garbles
  * the text, so when the deletion would be blocked, both become one change: allowed if together they lose nothing.
  */
-function joinMoves(text: string, source: Hunk[], glossary: Glossary): Hunk[] {
-  const loses = (hunk: Hunk) => checkCorrection(text, applyChanges(text, [hunk]), glossary).length > 0;
+function joinMoves(text: string, source: Hunk[], check: ReturnType<typeof correctionCheck>): Hunk[] {
+  const checked = new Map<string, boolean>();
+  const loses = (hunk: Hunk) => {
+    const key = `${hunk.start} ${hunk.end} ${hunk.after}`;
+    const known = checked.get(key) ?? check(applyChanges(text, [hunk])).length > 0;
+    checked.set(key, known);
+    return known;
+  };
+  if (!source.some(loses)) return source;
   let hunks = source;
-  for (let size = 2; size <= hunks.length; size++) {
+  for (let size = 2; size <= Math.min(hunks.length, LONGEST_MOVE); size++) {
     for (let from = 0; from + size <= hunks.length; from++) {
       const group = hunks.slice(from, from + size);
       if (!group.some(loses)) continue;

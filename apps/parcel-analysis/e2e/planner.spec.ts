@@ -1,16 +1,18 @@
 import { expect, type Page, test } from "@playwright/test";
 import { openDatabase } from "database";
-import { DATABASE_URL, ownState } from "./setup";
+import { designGarden, download, panel } from "./garden";
+import { DATABASE_URL, framing, HOST, ownState } from "./setup";
 
 const PLOT = "326201_1.2010.9/36";
 
 async function garden(page: Page) {
   await page.goto(`/?parcel=${encodeURIComponent(PLOT)}`);
   await page.getByRole("tab", { name: "Zamierzenie" }).click();
-  await page.getByRole("radio", { name: /Ogród/ }).check();
-  await page.getByRole("button", { name: "Zaprojektuj dwa warianty ogrodu" }).click();
+  await designGarden(page);
+  await panel(page, "Elementy");
   await expect(page.getByTestId("garden-list")).toBeVisible();
 }
+const plants = (page: Page) => page.locator(".tools").getByRole("button", { name: "Rośliny" }).click();
 
 test.describe(() => {
   test.use({ storageState: ownState(1) });
@@ -18,6 +20,7 @@ test.describe(() => {
     await garden(page);
     const parts = page.getByTestId("garden-list").locator(".parts li");
     const count = await parts.count();
+    await plants(page);
     const palette = page.getByTestId("palette");
     const bed = page.locator(".garden.bed").first();
     await palette.getByRole("button", { name: /Funkia/ }).dragTo(bed);
@@ -33,20 +36,28 @@ test.describe(() => {
     await palette.getByRole("button", { name: /Klon palmowy/ }).click();
     const box = (await page.getByTestId("drawing").boundingBox())!;
     let planted = false;
+    const added = page.getByTestId("inspector");
     for (const [u, v] of [[0.5, 0.5], [0.45, 0.6], [0.55, 0.4], [0.5, 0.7], [0.6, 0.6], [0.4, 0.4], [0.5, 0.3]] as const) {
       await page.mouse.click(box.x + box.width * u, box.y + box.height * v);
-      if ((planted = (await parts.count()) === count + 1)) break;
+      if ((planted = (await notice.textContent({ timeout: 1000 }).catch(() => ""))!.includes("Posadzono: Klon"))) break;
     }
     expect(planted).toBe(true);
+    await expect(added).toBeVisible();
+    await panel(page, "Elementy");
+    await expect(parts).toHaveCount(count + 1);
+    await panel(page, "Zmiany");
     await expect(page.getByTestId("edits")).toContainText("Klon palmowy dodane");
 
+    await panel(page, "Elementy");
     await parts.getByRole("button", { name: /Rabata/ }).first().click();
     const counts = page.locator(".counts li").first();
     const before = Number(await counts.locator("strong").textContent());
     await counts.getByRole("button", { name: /Mniej/ }).click();
     await expect(counts.locator("strong")).toHaveText(String(before - 1));
     await page.screenshot({ path: "test-results/11-palette.png" });
+    await panel(page, "Zmiany");
     await page.getByRole("button", { name: "Cofnij: Klon palmowy" }).click();
+    await panel(page, "Elementy");
     await expect(parts).toHaveCount(count);
   });
 });
@@ -55,7 +66,7 @@ test.describe(() => {
   test.use({ storageState: ownState(2) });
   test("the drawing shows seasons, age, shadows and hours of sun", async ({ page }) => {
     await garden(page);
-    await page.getByLabel("Pora roku, wiek i słońce").check();
+    await page.getByRole("button", { name: "Słońce i pory roku" }).click();
     await expect(page.getByTestId("shadows")).toBeVisible();
     const crown = page.locator(".garden.tree .ground").first();
     const width = async () => (await crown.boundingBox())!.width;
@@ -132,6 +143,7 @@ test.describe(() => {
     });
     const live = () => page.evaluate(() => (window as unknown as { live: { buffers: number; textures: number; broken: string[] } }).live);
     await garden(page);
+    await plants(page);
     // The palette draws its tiles with a context of its own, which stays.
     await expect(page.locator(".palette canvas[data-painted]").first()).toBeAttached();
     await page.waitForTimeout(1_000);
@@ -163,13 +175,16 @@ test.describe(() => {
     const other = await context.newPage();
     await other.goto(`/?parcel=${encodeURIComponent(PLOT)}`);
     for (const [window, tidy] of [[page, true], [other, false]] as const) {
-      await window.getByRole("tab", { name: "Układ" }).click();
-      await window.getByLabel("Element", { exact: true }).selectOption({ index: 1 });
+      await window.getByRole("tab", { name: "Projekt" }).click();
+      await panel(window, "Elementy");
+      await window.locator(".parts button").first().click();
       const saved = window.waitForResponse((r) => r.url().endsWith("/api/project"));
       await window.getByLabel("Położenie X").fill(tidy ? "3" : "4");
       expect((await saved).status()).toBe(tidy ? 200 : 412);
     }
     await expect(other.getByRole("alert").first()).toContainText("zmienił się w międzyczasie");
+    await panel(other, "Elementy");
+    await other.locator(".parts button").first().click();
     await expect(other.getByLabel("Położenie X")).toHaveValue("3");
     await page.getByLabel("Położenie X").fill("5");
     await page.waitForResponse((r) => r.url().endsWith("/api/project"));
@@ -198,9 +213,8 @@ test.describe(() => {
     await expect(page.locator(".side").first()).toBeVisible();
     for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Przybliż", exact: true }).click();
     await page.screenshot({ path: "test-results/19-sizes-near.png" });
-    const file = page.waitForEvent("download");
-    await page.getByRole("button", { name: "Pobierz PDF" }).click();
-    await (await file).saveAs("test-results/20-sizes.pdf");
+    await (await download(page, "PDF")).saveAs("test-results/20-sizes.pdf");
+    await page.locator(".tools summary").click();
     await page.getByLabel("Opisy i wymiary").uncheck();
     await expect(page.locator(".side")).toHaveCount(0);
   });
@@ -213,11 +227,13 @@ test.describe(() => {
     try {
       await garden(page);
       const palette = page.getByTestId("palette");
+      await plants(page);
       await expect(palette.getByRole("button", { name: /Bergenia/ })).toBeVisible();
       await db.run("UPDATE species SET name_pl = 'Barwinek zmieniony', spread = 0.7 WHERE id = 'periwinkle'");
       await db.run("UPDATE species SET hidden = true WHERE id = 'bergenia'");
       await page.reload();
-      await page.getByRole("tab", { name: "Układ" }).click();
+      await page.getByRole("tab", { name: "Projekt" }).click();
+      await plants(page);
       await expect(palette.getByRole("button", { name: /Barwinek zmieniony 0,7 × / })).toBeVisible();
       await expect(palette.getByRole("button", { name: /Bergenia/ })).toHaveCount(0);
     } finally {
@@ -256,11 +272,73 @@ test.describe(() => {
     await house.click();
     await ask.getByRole("button", { name: "Zostaw obecne" }).click();
     await expect(page.getByRole("radio", { name: /Ogród/ })).toBeChecked();
-    expect(designs).toBe(0);
+
+    let suggestions = 0;
+    page.on("request", (r) => { if (r.url().endsWith("/api/suggest")) suggestions++; });
+    await page.getByRole("button", { name: "Zaproponuj na podstawie opisu" }).click();
+    await expect(ask).toContainText("jeśli agent wybierze inny rodzaj projektu");
+    await ask.getByRole("button", { name: "Zostaw obecne" }).click();
+    expect([designs, suggestions]).toEqual([0, 0]);
 
     await design.click();
     await ask.getByRole("button", { name: "Zastąp" }).click();
-    await expect(page.getByTestId("garden-list")).toBeVisible();
+    await expect(page.getByTestId("compare")).toBeVisible();
     expect(designs).toBe(1);
+  });
+});
+
+test.describe(() => {
+  test.use({ storageState: ownState(19) });
+  test("a change that could not be saved waits, blocks the agent and is sent again, and a size over the limit is not taken", async ({ page }) => {
+    await garden(page);
+    await page.locator(".parts button").first().click();
+    let refuse = true;
+    await page.route("**/api/project", (route) => (refuse ? route.fulfill({ status: 503, json: { error: "Baza nie odpowiada." } }) : route.continue()));
+    await page.getByLabel("Położenie X").fill("3");
+    const alert = page.getByRole("alert").filter({ hasText: "nie są zapisane" });
+    await expect(alert).toContainText("Baza nie odpowiada.");
+    let revisions = 0;
+    page.on("request", (r) => { if (r.url().endsWith("/api/revise")) revisions++; });
+    await panel(page, "Zmiany");
+    await page.getByRole("button", { name: "Dopasuj projekt do moich zmian" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "Najpierw muszą się zapisać" })).toBeVisible();
+    expect(revisions).toBe(0);
+
+    refuse = false;
+    await alert.getByRole("button", { name: "Zapisz teraz" }).click();
+    await expect(alert).toHaveCount(0);
+    await page.reload();
+    await page.getByRole("tab", { name: "Projekt" }).click();
+    await panel(page, "Elementy");
+    await page.locator(".parts button").first().click();
+    await expect(page.getByLabel("Położenie X")).toHaveValue("3");
+
+    const width = page.getByLabel("Szerokość");
+    const before = Number(await width.inputValue());
+    await width.fill("600");
+    expect(Number(await width.inputValue())).toBe(before);
+  });
+});
+
+test.describe(() => {
+  test.use({ storageState: ownState(20) });
+  test("an answer in the chat that did not change the plot leaves the undo and the words of a decision", async ({ page, baseURL }) => {
+    await garden(page);
+    await page.goto(HOST + framing(`${baseURL}/?embed=1&parcel=${encodeURIComponent(PLOT)}`));
+    const editor = page.frameLocator("iframe");
+    await editor.getByRole("tab", { name: "Projekt" }).click();
+    await panel(editor, "Elementy");
+    await editor.locator(".parts button").first().click();
+    const saved = page.waitForResponse((r) => r.url().endsWith("/api/project"));
+    await editor.getByLabel("Położenie X").fill("3");
+    expect((await saved).status()).toBe(200);
+    await editor.getByRole("tab", { name: "Decyzja" }).click();
+    await editor.getByLabel("Powód").fill("Czekam na wycenę");
+    const loaded = page.waitForResponse((r) => r.url().includes("/api/parcel?"));
+    await page.evaluate(() => (window as unknown as { tell: (busy: boolean, version: string) => void }).tell(false, "2"));
+    await loaded;
+    await expect(editor.getByLabel("Powód")).toHaveValue("Czekam na wycenę");
+    await editor.getByRole("tab", { name: "Projekt" }).click();
+    await expect(editor.getByRole("button", { name: "Cofnij", exact: true })).toBeEnabled();
   });
 });

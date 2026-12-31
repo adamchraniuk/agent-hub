@@ -1,12 +1,14 @@
 import { json, type Queries } from "database";
-import type { Invoice } from "../../../shared/types.ts";
+import type { Company, Invoice } from "../../../shared/types.ts";
+import { type Contents, savePassages } from "../contents/passages.ts";
 
-export type NewInvoice = Omit<Invoice, "partner" | "original" | "pages" | "category" | "attention" | "findings"> & {
+export type NewInvoice = Omit<Invoice, "partner" | "original" | "pages" | "category" | "attention" | "findings" | "decisions" | "texts"> & {
+  knowsDiscounts: boolean;
   owner: string;
   /** The same Invoice from the same Source has the same one. */
   sourceKey: string;
   importId: string | null;
-};
+} & Pick<Contents, "texts">;
 
 /** KSeF tells Invoices apart by the same values. The name is for one without a tax number. */
 export const invoiceKey = ({ seller, number }: Pick<Invoice, "seller" | "number">) => `${seller.taxId || seller.name}/${number}`;
@@ -15,11 +17,35 @@ export const invoiceKey = ({ seller, number }: Pick<Invoice, "seller" | "number"
 export const KEY_NOW = "COALESCE(NULLIF(seller->>'taxId', ''), seller->>'name') || '/' || number";
 
 export async function saveInvoices(on: Queries, invoices: NewInvoice[]): Promise<void> {
-  const rows = invoices.map(({ companyId, issuedOn, soldOn, dueOn, sourceKey, importId, paidOn, outOfScope, byModel, ...rest }) => ({
-    ...rest, by_model: byModel, company_id: companyId, issued_on: issuedOn, sold_on: soldOn, due_on: dueOn, source_key: sourceKey, import_id: importId, paid_on: paidOn, out_of_scope: outOfScope,
+  const rows = invoices.map(({ companyId, issuedOn, soldOn, dueOn, sourceKey, importId, paidOn, outOfScope, byModel, knowsDiscounts, ...rest }) => ({
+    ...rest, by_model: byModel, knows_discounts: knowsDiscounts, company_id: companyId, issued_on: issuedOn, sold_on: soldOn, due_on: dueOn, source_key: sourceKey, import_id: importId, has_passages: true, passage_tries: 0, paid_on: paidOn, out_of_scope: outOfScope,
   }));
   await on.run("INSERT INTO invoices SELECT * FROM jsonb_populate_recordset(NULL::invoices, $1)", [json(rows)]);
   await saveLines(on, invoices);
+  await savePassages(on, invoices);
+}
+
+/**
+ * What the Office already has with this side comes to its new Company too, as if the Company had been there from the start.
+ * Under the lock of the Office.
+ */
+export async function shareWith(on: Queries, owner: string, { id, taxId }: Pick<Company, "id" | "taxId">): Promise<number> {
+  const copies = await on.all<{ from: string; to: string }>(
+    `SELECT DISTINCT ON (source, source_key) id AS "from", gen_random_uuid() AS "to" FROM invoices
+     WHERE owner = $1 AND state <> 'rejected' AND (CASE direction WHEN 'sales' THEN buyer ELSE seller END)->>'taxId' = $2 ORDER BY source, source_key, id`,
+    [owner, taxId],
+  );
+  const COPIES = `jsonb_to_recordset($1) AS copy ("from" UUID, "to" UUID)`;
+  await on.run(
+    `INSERT INTO invoices SELECT (jsonb_populate_record(one, jsonb_build_object('id', "to", 'company_id', $2::uuid, 'state', 'to_check', 'direction', CASE direction WHEN 'sales' THEN 'cost' ELSE 'sales' END))).*
+     FROM invoices AS one JOIN ${COPIES} ON one.id = "from"`,
+    [json(copies), id],
+  );
+  for (const table of ["invoice_lines", "passages"]) {
+    await on.run(`INSERT INTO ${table} SELECT (jsonb_populate_record(one, jsonb_build_object('invoice_id', "to"))).* FROM ${table} AS one JOIN ${COPIES} ON one.invoice_id = "from"`, [json(copies)]);
+  }
+  await on.run(`UPDATE imports SET invoice_ids = invoice_ids || "to" FROM ${COPIES} WHERE imports.owner = $2 AND "from" = ANY (invoice_ids)`, [json(copies), owner]);
+  return copies.length;
 }
 
 export async function saveLines(on: Queries, invoices: Pick<NewInvoice, "id" | "lines">[]): Promise<void> {

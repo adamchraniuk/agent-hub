@@ -1,11 +1,12 @@
 import { readFile } from "node:fs/promises";
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { download, panel, workOn } from "./garden";
 import { ENGLISH_STATE, framing, HOST, ownState } from "./setup";
 
 test.use({ locale: "en-US", storageState: ENGLISH_STATE });
 const RECT = "326201_1.2010.9/36";
 const NARROW = "326201_1.4119.16/9";
-const tab = (page: Page, name: string) => page.getByRole("tab", { name, exact: true }).click();
+const tab = (page: Page, name: string) => page.getByRole("tab", { name: new RegExp(`^(Done: |Gotowe: )?${name}$`) }).click();
 
 /** Lines with Polish words. What comes from Polish offices is marked as Polish in the page, and names of places are not translated. */
 async function leftover(where: Locator): Promise<string[]> {
@@ -40,14 +41,25 @@ test("the whole path of a plot is in English, and the choice of the person goes 
   await expect(page.getByLabel("Building coverage, max.")).toHaveValue("15");
   await clean();
   await page.getByRole("button", { name: "Confirm the parameters" }).click();
-  await tab(page, "Brief");
+  await expect(page.getByRole("tab", { name: "Brief" })).toHaveAttribute("aria-selected", "true");
   await clean();
   await page.getByRole("button", { name: "Lay out two variants" }).click();
+  await expect(page.getByTestId("compare")).toBeVisible();
+  await clean();
+  await workOn(page);
+  await panel(page, "Rules");
   await expect(page.getByRole("heading", { name: "Meets the checked rules" })).toBeVisible();
+  await clean();
   await page.getByRole("button", { name: "More green space" }).click();
-  await page.getByLabel("Element", { exact: true }).selectOption("house");
+  await panel(page, "Elements");
+  await clean();
+  await page.locator(".parts").getByRole("button", { name: "House" }).click();
   await page.getByTestId("inspector").getByLabel("Position X").fill("2");
+  await clean();
+  await panel(page, "Rules");
   await expect(page.getByRole("heading", { name: /Broken rules/ })).toBeVisible();
+  await clean();
+  await panel(page, "Changes");
   await expect(page.getByTestId("edits")).toContainText("moved by");
   await clean();
   await page.screenshot({ path: "test-results/en-layout.png" });
@@ -60,11 +72,12 @@ test("the whole path of a plot is in English, and the choice of the person goes 
   await clean();
 
   await page.waitForTimeout(400);
+  await page.locator(".top summary").click();
   await page.getByRole("button", { name: "Polski" }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "pl");
   await expect(page.getByTestId("area")).toHaveText("1039,0 m²");
   await expect(page.getByTestId("findings")).toContainText("Anna, projektantka");
-  await tab(page, "Układ");
+  await tab(page, "Projekt");
   await expect(page.getByRole("button", { name: "Więcej zieleni" })).toBeVisible();
 });
 
@@ -75,12 +88,16 @@ test.describe(() => {
     await tab(page, "Brief");
     await page.getByRole("radio", { name: /Garden/ }).check();
     await page.getByRole("button", { name: "Design two garden variants" }).click();
+    await workOn(page);
+    await panel(page, "Elements");
     await expect(page.getByTestId("garden-list")).toContainText("Plants to buy");
     await expect(page.getByRole("button", { name: "Natural garden" })).toBeVisible();
     expect(await leftover(page.locator("body"))).toEqual([]);
     await page.screenshot({ path: "test-results/en-garden.png" });
-    const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download PDF" }).click()]);
-    await download.saveAs("test-results/en-garden.pdf");
+    await page.locator(".tools").getByRole("button", { name: "Plants" }).click();
+    await page.getByRole("button", { name: "Sun and seasons" }).click();
+    expect(await leftover(page.locator("body"))).toEqual([]);
+    await (await download(page, "PDF", ["More", "Download"])).saveAs("test-results/en-garden.pdf");
     expect((await readFile("test-results/en-garden.pdf")).length).toBeGreaterThan(5000);
   });
 });

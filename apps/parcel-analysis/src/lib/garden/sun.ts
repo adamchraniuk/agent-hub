@@ -1,3 +1,6 @@
+import { drawnPiece } from "./pieces/drawn";
+import { chosenPiece } from "./pieces/known";
+import type { PieceSet } from "./pieces/piece";
 import { convexHull } from "../geo/measure";
 import { bounds, type Point, pointInPolygon, pointInRing, type Polygon, type Ring, segments, segmentsCross } from "../geo/polygon";
 import { project } from "../geo/projection";
@@ -59,10 +62,12 @@ export const registerHeight = (b: ParcelCard["buildings"][number]): number => {
 };
 
 const ROOFS = { carport: 2.6, gazebo: 2.8, shed: 2.4 } as const;
-export const roofHeight = (e: LayoutElement) => e.height ?? ROOFS[e.kind as keyof typeof ROOFS];
+export const roofHeight = (e: LayoutElement) => e.height ?? chosenPiece(e)?.height ?? ROOFS[e.kind as keyof typeof ROOFS];
 const circle = ([x, y]: Point, r: number): Ring => Array.from({ length: 10 }, (_, i) => [x + r * Math.cos((i * Math.PI) / 5), y + r * Math.sin((i * Math.PI) / 5)]);
 /** Plants lower than this hardly shade anything. */
 const LOW = 0.6;
+/** The rest is mostly air: frames, nets, legs. */
+const CLOSED = new Set<PieceSet>(["compost", "grill", "planter", "rain-barrel"]);
 
 const scaled = (e: LayoutElement, k: number): LayoutElement => ({ ...e, width: e.width * k, depth: e.depth * k });
 export const treeAt = (e: LayoutElement, years: number): LayoutElement =>
@@ -72,7 +77,10 @@ export function solidsOf(card: ParcelCard, elements: LayoutElement[], { month, y
   const solids: Solid[] = card.buildings.map((b) => ({ id: b.id, ring: b.polygon[0]!, from: 0, to: registerHeight(b), thin: false }));
   for (const e of elements) {
     if (e.kind === "building") solids.push({ id: e.id, ring: shapeOf(e), from: 0, to: e.height ?? (e.storeys ?? 1) * STOREY + 1, thin: false });
-    else if (e.kind === "carport" || e.kind === "gazebo") solids.push({ id: e.id, ring: shapeOf(e), from: roofHeight(e) - 0.3, to: roofHeight(e), thin: false });
+    else if (e.kind === "furniture") {
+      const drawn = drawnPiece(e);
+      if (drawn && drawn.height > LOW) solids.push({ id: e.id, ring: shapeOf(e), from: 0, to: drawn.height, thin: !CLOSED.has(drawn.piece.set) });
+    } else if (e.kind === "carport" || e.kind === "gazebo") solids.push({ id: e.id, ring: shapeOf(e), from: roofHeight(e) - 0.3, to: roofHeight(e), thin: false });
     else if (e.kind === "shed") solids.push({ id: e.id, ring: shapeOf(e), from: 0, to: roofHeight(e), thin: false });
     else if (e.kind === "tree") {
       const to = plantedHeight(e, years) || e.width;

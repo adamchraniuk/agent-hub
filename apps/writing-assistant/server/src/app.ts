@@ -4,7 +4,7 @@ import { inSpoken, LANGUAGE_COOKIE, languageOf, say } from "language";
 import { inLanguage } from "language/server";
 import { asUsage, fromRequest } from "model-usage";
 import { z } from "zod";
-import { MAX_SEGMENTS, MAX_TEXT_LENGTH, type CorrectResult, type ErrorBody, type HealthBody, type TranslateResult } from "../../shared/types.ts";
+import { MAX_SEGMENTS, MAX_TEXT_LENGTH, RUN_HEADER, type CorrectResult, type ErrorBody, type HealthBody, type TranslateResult } from "../../shared/types.ts";
 import { hostOf } from "../../shared/page.ts";
 import { BodyTooLong, readJson } from "./body.ts";
 import { chatResponse, fromLocalProgram, refusedPlace } from "./chat.ts";
@@ -88,6 +88,10 @@ export function createApp(deps: AppDeps): (request: Request) => Promise<Response
   const log = deps.log ?? console.log;
   const places = deps.places ?? createPlaces("writing-assistant", limitsFrom(process.env, LIMITS));
 
+  /** Chrome keeps the connection of a request that the extension has given up, so the extension has to say that it left. */
+  const working = new Map<string, AbortController>();
+  const runOf = (who: Identity, source: Headers) => `${who.id} ${source.get(RUN_HEADER)}`;
+
   async function admit(source: Headers, needed: Needed): Promise<Identity | Response> {
     const headers = new Headers(source);
     // The login refuses a session sent from another address. The extension is one, and only it is let through here.
@@ -124,6 +128,13 @@ export function createApp(deps: AppDeps): (request: Request) => Promise<Response
       return (await asUsage(fromRequest(who, request.headers), () => chatResponse(request, model, deps.rules, (work) => places.forPerson(who.id, () => places.run(work, { signal: request.signal })), deps.timeoutMs))) ?? error(say("Nieprawidłowe dane.", "Invalid data."), 400);
     }
 
+    if (pathname === "/api/stop" && request.method === "POST" && originAllowed(request.headers.get("origin"), deps.extensionId)) {
+      const who = await admit(headers, "user");
+      if (who instanceof Response) return who;
+      working.get(runOf(who, request.headers))?.abort();
+      return new Response(null, { status: 204 });
+    }
+
     const action = ACTIONS[pathname];
     if (action && request.method === "POST") {
       if (!originAllowed(request.headers.get("origin"), deps.extensionId)) {
@@ -144,10 +155,14 @@ export function createApp(deps: AppDeps): (request: Request) => Promise<Response
       const started = performance.now();
       const elapsed = () => `${Math.round(performance.now() - started)}ms`;
       let result: TranslateResult | CorrectResult;
+      const run = runOf(who, request.headers);
+      const stop = new AbortController();
+      if (request.headers.has(RUN_HEADER)) working.set(run, stop);
+      const signal = AbortSignal.any([request.signal, stop.signal]);
       try {
         const { model } = deps.model;
-        const work = () => action.run({ model, rules: deps.rules, request: parsed.data, timeoutMs: deps.timeoutMs, signal: request.signal });
-        result = await asUsage({ person: who.id, source: "extension" }, () => places.forPerson(who.id, () => places.run(work, { signal: request.signal, waitMs: deps.waitMs ?? WAIT_MS })));
+        const work = () => action.run({ model, rules: deps.rules, request: parsed.data, timeoutMs: deps.timeoutMs, signal });
+        result = await asUsage({ person: who.id, source: "extension" }, () => places.forPerson(who.id, () => places.run(work, { signal, waitMs: deps.waitMs ?? WAIT_MS })));
       } catch (cause) {
         // Error names only: provider errors carry the request, and with it the page text.
         log(`${action.name} failed ${cause instanceof Error ? cause.name : "unknown"} ${elapsed()}`);
@@ -156,6 +171,8 @@ export function createApp(deps: AppDeps): (request: Request) => Promise<Response
         if (cause instanceof EmptyTranslationError) return error(say("Model zwrócił puste tłumaczenie.", "The model returned an empty translation."), 502);
         if (cause instanceof SegmentMismatchError) return error(say("Model nie zachował formatowania.", "The model did not keep the formatting."), 502);
         return error(say("Model nie odpowiedział.", "The model did not answer."), 502);
+      } finally {
+        if (working.get(run) === stop) working.delete(run);
       }
 
       log(`${action.name} ${summary(result)} chars=${parsed.data.text.length} ${elapsed()} rules=${deps.rules.version}`);
