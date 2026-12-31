@@ -116,8 +116,7 @@ function build(card: ParcelCard, elements: LayoutElement[], m: Moment, plants: P
     else if (e.kind === "tree") tree(plants, e, m, rnd);
     else if (e.kind === "bed" || e.kind === "hedge") { b.flat([shapeOf(e)], 0.02, 0.05, "#6f5842", false); bedPlants(plants, e, m, rnd); }
   });
-  const ring = card.polygon[0]!;
-  ring.forEach((p, i) => {
+  for (const ring of card.polygon) ring.forEach((p, i) => {
     const q = ring[(i + 1) % ring.length]!;
     const length = Math.hypot(q[0] - p[0], q[1] - p[1]);
     if (length < 0.2) return;

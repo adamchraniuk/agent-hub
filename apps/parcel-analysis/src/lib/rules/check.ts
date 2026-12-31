@@ -2,11 +2,12 @@ import { type Both, say } from "language";
 import { isAssumed, rateNeedsReview } from "../agent/zoning";
 import { cutByLines, plotArea } from "../card";
 import {
-  area, areaOf, bounds, capsule, dist, distanceToSides, gap, intersect, overlapArea, type Point, type Polygon, pointInPolygon, pointToSegment, polygonDistance, rectangle, type Ring, type Segment, segmentDistance, segments, signedArea, subtract, union,
+  area, areaOf, bounds, capsule, dist, distanceToSides, gap, intersect, overlapArea, type Point, type Polygon, pointInPolygon, pointToSegment, polygonDistance, rectangle, type Ring, type Segment, segmentDistance, segments, subtract, union,
 } from "../geo/polygon";
 import { decimal, KIND_NAMES, kindName } from "../names";
 import type { Assumptions, Brief, Edge, ElementKind, Layout, LayoutElement, ParcelCard, SourceName, Wall, Zoning, ZoningKey } from "../types";
 import { checkGarden } from "./garden";
+import { mixedPlots, zonesText } from "../site";
 import type { CompanyRule, SkillRules } from "./skillRules";
 
 export type Level = "layout" | "law" | "plan" | "general-plan" | "company";
@@ -96,22 +97,13 @@ export function wallsOf(e: LayoutElement): { wall: Wall; segment: Segment; norma
   });
 }
 
-function edgeNormals(card: ParcelCard): { edge: Edge; normal: Point }[] {
-  const sign = signedArea(card.polygon[0]!) > 0 ? 1 : -1;
-  return card.edges.map((edge) => {
-    const [a, b] = edge.segment;
-    const length = dist(a, b) || 1;
-    return { edge, normal: [(sign * (b[1] - a[1])) / length, (-sign * (b[0] - a[0])) / length] };
-  });
-}
-
 /** Distance from a wall to the boundary parts it faces. A boundary at right angles to the wall is not faced. */
-function facingDistance(wall: { segment: Segment; normal: Point }, edges: { edge: Edge; normal: Point }[]): number {
+function facingDistance(wall: { segment: Segment; normal: Point }, edges: Edge[]): number {
   return Math.min(
     Infinity,
     ...edges
       .filter(({ normal }) => normal[0] * wall.normal[0] + normal[1] * wall.normal[1] > 0.17)
-      .map(({ edge }) => segmentDistance(wall.segment, edge.segment)),
+      .map((edge) => segmentDistance(wall.segment, edge.segment)),
   );
 }
 
@@ -195,11 +187,10 @@ export function checkLayout(card: ParcelCard, zoning: Zoning, skill: SkillRules,
   const labels = (list: LayoutElement[]) => list.map((e) => e.label).join(", ");
   const blind = buildings.filter((b) => !b.openings);
   const windowless = buildings.every((b) => b.openings?.length === 0);
-  const edges = edgeNormals(card);
-  const privateEdges = edges.filter((e) => !e.edge.road);
+  const privateEdges = card.edges.filter((e) => !e.road);
   const roadEdges = card.edges.filter((e) => e.road);
   const toPrivate = (e: LayoutElement) =>
-    Math.min(Infinity, ...privateEdges.flatMap(({ edge }) => segments(shapeOf(e)).map((s) => segmentDistance(s, edge.segment))));
+    Math.min(Infinity, ...privateEdges.flatMap((edge) => segments(shapeOf(e)).map((s) => segmentDistance(s, edge.segment))));
 
   const outside = elements.filter((e) => areaOf(subtract([shape(e)], [card.polygon])) > 0.05);
   add("layout", "inside", "geometria", "Wszystko mieści się na działce", outside.length ? "fail" : "pass",
@@ -260,6 +251,7 @@ export function checkLayout(card: ParcelCard, zoning: Zoning, skill: SkillRules,
         : blind.length ? say(`Układ nie podaje ścian z oknami: ${labels(blind)}.`, `The layout does not say which walls have windows: ${labels(blind)}.`)
           : windowless ? say("Żadna ściana nie ma okien ani drzwi.", "No wall has windows or doors.") : closest(openings.map((o) => [o.b, o.d])), (bad4.length ? bad4.map((o) => o.b) : blind).map((b) => b.id));
   }
+  checkInnerLines(card, buildings, add);
   const terraces = of("terrace").map((t): [LayoutElement, number] => [t, toPrivate(t)]);
   if (terraces.length) {
     const bad = near(terraces, 1.5);
@@ -399,6 +391,7 @@ export function checkLayout(card: ParcelCard, zoning: Zoning, skill: SkillRules,
 
   skill.rules.forEach((rule, i) => checkCompany(rule, `company-${i}`, elements, buildings, add));
 
+  checkSeveralPlans(card, results, zoneSource, add);
   const share = card.localPlan?.zoneShare;
   if (share !== undefined) {
     const mixed = say(`Działka leży w kilku strefach planu, a główna zajmuje ok. ${Math.round(share)}%. Sprawdź na rysunku planu, która obowiązuje w tym miejscu.`, `The plot lies in several zones of the plan, and the main one takes about ${Math.round(share)}%. Check on the drawing of the plan which one applies here.`);
@@ -406,6 +399,34 @@ export function checkLayout(card: ParcelCard, zoning: Zoning, skill: SkillRules,
     if (!results.some((r) => r.id === "zone-use")) add("plan", "zone-use", zoneSource, "Przeznaczenie terenu", "verify", mixed);
   }
   return { results, metrics, ok: !results.some((r) => r.status === "fail") };
+}
+
+/**
+ * The courts leave out boundaries inside a site under one permit, but some offices ask to join the plots first.
+ * So a building at such a boundary is never broken and never fine.
+ */
+export function checkInnerLines(card: ParcelCard, buildings: LayoutElement[], add: Add) {
+  if (!card.joins.length || !buildings.length) return;
+  const near = buildings.flatMap((b) => {
+    const shape = shapeOf(b);
+    const inside = card.joins.some((line) => pointInPolygon(line[0], [shape]) || pointInPolygon(line[1], [shape]));
+    const d = inside ? 0 : Math.min(...segments(shape).flatMap((s) => card.joins.map((line) => segmentDistance(s, line))));
+    const toOpening = b.outline || b.round ? d : Math.min(Infinity, ...wallsOf(b).filter((w) => w.openings || !b.openings).flatMap((w) => card.joins.map((line) => segmentDistance(w.segment, line))));
+    return d < 3 - TOLERANCE || (b.kind === "building" && toOpening < 4 - TOLERANCE) ? [{ b, d }] : [];
+  });
+  add("law", "inner-boundary", "§ 11 ust. 1", "Granica wewnątrz terenu", near.length ? "verify" : "pass",
+    near.length ? `${near.map(({ b, d }) => (d ? `${b.label}: ${m(d)}` : say(`${b.label}: stoi na granicy działek`, `${b.label}: stands on the line between the plots`))).join("; ")}. ${say("Granice między działkami terenu nie liczą się, gdy całość obejmuje jedno pozwolenie i masz prawo do wszystkich działek. Urząd może wymagać ich połączenia.", "Boundaries between the plots of a site do not count when one permit covers it all and you have the right to every plot. The office may ask to join them first.")}`
+      : say("Budynki stoją z dala od granic między działkami terenu.", "The buildings stand away from the boundaries between the plots of the site."), near.map(({ b }) => b.id));
+}
+
+/** The figures are counted for the main zone only, so where the plots differ no rule of the plan is certain. */
+export function checkSeveralPlans(card: ParcelCard, results: RuleResult[], source: string, add: Add) {
+  const mixed = mixedPlots(card);
+  if (!mixed.plan && !mixed.general) return;
+  const text = say(`Działki terenu mają różne plany lub strefy (${zonesText(card.plots)}), a liczona jest główna.`, `The plots of the site have different plans or zones (${zonesText(card.plots)}), and only the main one is counted.`);
+  for (const r of results)
+    if (((mixed.plan && r.level === "plan") || (mixed.general && r.level === "general-plan")) && (r.status === "pass" || r.id === "zone-use")) Object.assign(r, { status: "verify", detail: `${r.detail} ${text}` });
+  if (mixed.plan && !results.some((r) => r.id === "zone-use")) add("plan", "zone-use", source, "Przeznaczenie terenu", "verify", text);
 }
 
 export type Add = (level: Level, id: string, source: string, title: string, status: Status, detail: string, elements?: string[]) => void;

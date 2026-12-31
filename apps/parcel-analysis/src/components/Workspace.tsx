@@ -9,6 +9,7 @@ import { emptyGarden } from "@/lib/garden/handmade";
 import { variantName } from "@/lib/names";
 import { zoneAllows } from "@/lib/rules/check";
 import type { Project } from "@/lib/project";
+import { siteTitle } from "@/lib/site";
 import { api, num } from "./api";
 import { BriefTab } from "./BriefTab";
 import { CardTab } from "./CardTab";
@@ -17,6 +18,7 @@ import { Design } from "./Design";
 import { MapDialog, Replace } from "./Dialogs";
 import { MapPicker } from "./MapPicker";
 import { PlanTab } from "./PlanTab";
+import { SitePlots } from "./SitePlots";
 import { type Step, Steps } from "./Steps";
 import { TopBar } from "./TopBar";
 import { countOf, useChecks } from "./useChecks";
@@ -104,7 +106,7 @@ export function Workspace({ hub }: { hub: string }) {
   }));
   const check = checks[active];
   const side = {
-    card: <CardTab card={card} tasks={project.tasks} busy={busy !== null} onRefresh={() => void plot.open(card.id, true)} onTask={addTask} onNext={() => go("plan")} />,
+    card: <CardTab card={card} tasks={project.tasks} busy={busy !== null} site={<SitePlots card={card} locked={busy !== null || host.busy} working={busy === "site"} onCheck={plot.checkSite} onChange={async (plots) => { if (await plot.changeSite(plots)) setVisit((v) => v + 1); }} />} onRefresh={() => void plot.open(card.id, true)} onTask={addTask} onNext={() => go("plan")} />,
     plan: <PlanTab card={card} zoneSymbol={project.zoneSymbol ?? ""} onZone={(zoneSymbol) => save({ zoneSymbol })} withLines={!project.withoutReadLines} onLines={(on) => save({ withoutReadLines: !on })} zoning={project.zoning} buildingType={project.brief.buildingType} canRead={app.model.ready} message={app.model.message} busy={busy === "zoning"}
       onRead={() => void plot.readZoning()} onChange={(zoning) => save({ zoning })} onNext={() => go("brief")}
       onManual={() => save({ zoning: { origin: "manual", quotes: [], conditions: [], allowedBuildings: [], values: EMPTY_VALUES, confirmed: false } })} />,
@@ -118,13 +120,13 @@ export function Workspace({ hub }: { hub: string }) {
         {byHand && <button type="button" disabled={busy !== null} onClick={byHand}>{say("Ułóż ogród ręcznie", "Lay out a garden by hand")}</button>}
       </div>
     ),
-    decision: <DecisionTab project={project} team={app.team} variant={check && variants.variant ? { name: variantName(variants.variant.layout.name, app.skills), broken: countOf(check, "fail"), toCheck: countOf(check, "verify") } : null} onDecision={(decision) => save({ decision })} onTasks={(tasks) => save({ tasks })} />,
+    decision: <DecisionTab project={project} team={app.team} variant={check && variants.variant ? { name: variantName(variants.variant.layout.name, app.skills), broken: countOf(check, "fail"), toCheck: countOf(check, "verify") } : null} onDecision={(decision) => save({ decision: { ...decision, ...(project.plots && { plots: project.plots }) } })} onTasks={(tasks) => save({ tasks })} />,
   }[step];
 
   return (
     <main className={frame}>
       {host.busy && <p className="working" role="status">{say("Agent pracuje nad tą działką w czacie. Edycja wróci, gdy skończy.", "The agent is working on this plot in the chat. You can edit again when it finishes.")}</p>}
-      {!host.framed && <TopBar app={app} title={`${say("Działka", "Plot")} ${card.id}`}>{[card.region, card.commune, `${num(card.measurements.area, 0)} m²`].filter(Boolean).join(", ")}</TopBar>}
+      {!host.framed && <TopBar app={app} title={siteTitle(card.plots.map((p) => p.id))}>{[card.region, card.commune, `${num(card.measurements.area, 0)} m²`].filter(Boolean).join(", ")}</TopBar>}
       <Steps step={step} onStep={go} onOther={host.framed ? undefined : () => setMap(true)}
         done={{ card: true, plan: Boolean(project.zoning?.confirmed), brief: project.variants.length > 0, design: project.variants.length > 0, decision: project.decision !== null }} />
       {notSaved}

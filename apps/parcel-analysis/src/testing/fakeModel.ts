@@ -75,9 +75,9 @@ export const fakeCall: ModelCall = async ({ prompt, schema }) => {
     return answer(prompt.includes("<request>") ? { ...garden, elements: garden.elements.filter((e) => e.item !== "grill") } : garden);
   }
   const area = /area ([\d.]+) m2/.exec(prompt)?.[1];
-  const files: Record<string, string> = { "2389.8": "2010.9-36", "1039": "4119.16-9", "3290": "4209.93-7", "1489.9": "4114.111-4" };
+  const files: Record<string, string> = { "2389.8": "2010.9-36", "1039": "4119.16-9", "3290": "4209.93-7", "1489.9": "4114.111-4", "2077": "4119.16-9+16-10" };
   const name = files[area ?? ""];
-  if (!name) throw new Error(say("Model testowy zna tylko cztery działki demo.", "The test model knows only the four demo plots."));
+  if (!name) throw new Error(say("Model testowy zna tylko działki demo.", "The test model knows only the demo plots."));
   const variants = read(`layouts/326201_1.${name}.json`) as LayoutElement[][];
   const second = /Variant: Więcej zieleni/.test(prompt);
   let elements = worded(variants[second ? 1 : 0]!);

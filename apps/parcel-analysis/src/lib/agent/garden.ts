@@ -86,6 +86,14 @@ Before answering, compute the corners of the elements and compare them with the 
 export const screenLanguage = () => `Language of the screen: ${say("Polish", "English")}`;
 const n1 = (v: number) => Math.round(v * 10) / 10;
 const n2 = (v: number) => Math.round(v * 100) / 100;
+/** The boundary with its holes, and for several plots what the lines between them mean. */
+export const outlineText = ({ polygon: [outer, ...holes], plots, joins }: ParcelCard) => {
+  const text = (ring: Point[]) => ring.map(([x, y]) => `(${n1(x)}, ${n1(y)})`).join(" ");
+  return [
+    text(outer!), ...holes.map((h) => `; hole that is not part of it: ${text(h)}`),
+    ...(plots.length > 1 ? [`\nThe parcel is a site of ${plots.length} plots that count as one. The lines between the plots are not boundaries, so elements may cross them: ${joins.map(([a, b]) => `(${n1(a[0])}, ${n1(a[1])}) to (${n1(b[0])}, ${n1(b[1])})`).join(", ")}`] : []),
+  ].join("");
+};
 const ringText = (ring: Point[]) => ring.map(([x, y]) => `(${n2(x)}, ${n2(y)})`).join(" ");
 
 /** Few enough places for a prompt, and enough to see the shade of a house. */
@@ -118,7 +126,7 @@ export function describeGarden(card: ParcelCard, zoning: Zoning, skill: Skill, b
   const pieces = pieceList();
   return `<garden>
 <parcel>
-Boundary: ${ringText(card.polygon[0]!)}
+Boundary: ${outlineText(card)}
 Area ${n1(card.measurements.area)} m2, narrowest width ${n1(card.measurements.narrowestWidth)} m
 Boundary parts:
 ${card.edges.map((e) => `- (${n1(e.segment[0][0])}, ${n1(e.segment[0][1])}) to (${n1(e.segment[1][0])}, ${n1(e.segment[1][1])}): ${e.road ? "ROAD" : "neighbour"}`).join("\n")}

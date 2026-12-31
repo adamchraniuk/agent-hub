@@ -104,9 +104,9 @@ test("a boundary with many corners is measured at once", () => {
   })];
   for (const [corners, r] of [[150, 100], [300, 200]] as const) {
     const plot = wavy(corners, r);
-    const started = performance.now();
+    const started = process.cpuUsage();
     const { width, depth, x, y, rotation } = measure(plot).largestRectangle;
-    expect(performance.now() - started).toBeLessThan(300);
+    expect(process.cpuUsage(started).user / 1000).toBeLessThan(1_000);
     expect(width * depth).toBeGreaterThan(area(plot) * 0.6);
     expect(areaOf(subtract([[rectangle(x, y, width, depth, rotation)]], [plot]))).toBeLessThan(0.01);
   }

@@ -11,7 +11,7 @@ import { buildableArea, type CheckResult, checkLayout, zoneAllows } from "../rul
 import { LARGEST, layoutSize } from "../rules/size";
 import type { Skill } from "../skills";
 import type { Assumptions, Brief, Layout, ParcelCard, Zoning } from "../types";
-import { describeGarden, GARDEN_SYSTEM, gardenAnswer, gardenText, LABELS_LANGUAGE, screenLanguage, toGarden } from "./garden";
+import { describeGarden, GARDEN_SYSTEM, gardenAnswer, gardenText, LABELS_LANGUAGE, outlineText, screenLanguage, toGarden } from "./garden";
 import { PieceBook } from "./pieces";
 import { PlantBook } from "./plants";
 import { addUsage, type ModelCall, ModelFailure, ProviderFailure, type Usage } from "./model";
@@ -71,9 +71,10 @@ export function describeTask(card: ParcelCard, zoning: Zoning, skill: Skill, bri
   const plot = plotArea(card);
   const limit = (name: string, value: number | null, text: (n: number) => string) => `- ${name}: ${value === null ? "unknown" : text(value)}`;
   const g = card.generalPlan;
+  const b = bounds(card.polygon[0]!);
   return `<parcel>
-Boundary: ${ringText(card.polygon)}
-Size: ${n1(bounds(card.polygon[0]!).maxX)} x ${n1(bounds(card.polygon[0]!).maxY)} m, area ${n1(card.measurements.area)} m2, area that counts for ratios ${n1(plot)} m2
+Boundary: ${outlineText(card)}
+Size: ${n1(b.maxX - b.minX)} x ${n1(b.maxY - b.minY)} m, from (${n1(b.minX)}, ${n1(b.minY)}) to (${n1(b.maxX)}, ${n1(b.maxY)}), area ${n1(card.measurements.area)} m2, area that counts for ratios ${n1(plot)} m2
 Boundary parts:
 ${card.edges.map((e) => `- (${n1(e.segment[0][0])}, ${n1(e.segment[0][1])}) to (${n1(e.segment[1][0])}, ${n1(e.segment[1][1])}): ${e.road ? "ROAD, no distance required" : "neighbour"}`).join("\n")}
 Access point: ${assumptions.access ? `a drive must start at (${n1(assumptions.access[0])}, ${n1(assumptions.access[1])})` : "choose a place on a ROAD boundary"}

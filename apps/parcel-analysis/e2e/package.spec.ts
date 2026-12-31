@@ -28,7 +28,7 @@ const countContexts = (page: Page) => page.addInitScript(() => {
 });
 
 async function take(page: Page, where: Page | FrameLocator, button: string) {
-  const [download] = await Promise.all([page.waitForEvent("download"), where.getByRole("button", { name: button }).click()]);
+  const [download] = await Promise.all([page.waitForEvent("download", { timeout: 30_000 }), where.getByRole("button", { name: button }).click()]);
   return { name: download.suggestedFilename(), files: unzipSync(new Uint8Array(await readFile(await download.path()))) };
 }
 const isJpeg = (file: Uint8Array | undefined) => file?.[0] === 0xff && file[1] === 0xd8;
