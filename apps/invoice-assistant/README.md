@@ -76,6 +76,7 @@ flowchart LR
 | `GET /api/agent`, `POST /api/agent/chat` | the agent, in the [protocol of the hub](../hub/docs/protocol.md). Its own screen uses the same one. Each question to the model, also for a letter or a document, is saved with [model-usage](../../packages/model-usage) |
 | `POST /api/agent/files?name=` | for the hub only: a file of a message, which is the body of the request. It becomes an import like one from the screen |
 | `GET /api/agent/artifact?kind=&key=` | for the hub only: a `monthReport` or a `companyMessage` by its key, when a person saves it in the window, or the screen asks whether it is saved as it is now |
+| `GET /api/agent/trail?order=` or `?invoice=` | for the hub only: the Invoices of one order of Northdesk, or of the same matter as one Invoice, with their open Findings and with those that would go if the Invoice were paid today. The link to the order is the key of its import. The trial counts the same Findings again with one other value, and saves nothing. 404 when this Office has no such Invoice |
 | `GET /api/reports?company=&month=` | the Month Report with the numbers of now: Invoices, sums by category and by VAT rate, open Findings. 404 when the month has nothing |
 | `GET /api/messages?company=&month=`, `GET /api/messages/:id` | the Company Messages, and one with its text |
 | `POST /api/messages/:id/edit` | `{ subject, body, revision }`: the words of a person instead of the draft; 409 after the sending |
