@@ -6,6 +6,7 @@ import { CorrectForm } from "./CorrectForm";
 import { FindingCard } from "./FindingCard";
 import { History } from "./History";
 import { OriginalPages } from "./OriginalPages";
+import type { Letter } from "./useLetters";
 import { categoryName, formats, outOfScopeName, rateName, sourceName, unsureName } from "./words";
 
 /** Brings the place in the Invoice to which a Finding points into view. */
@@ -25,11 +26,11 @@ interface Props {
   onEdit: (editing: boolean) => void;
   /** In the queue, where this Invoice is the only matter. */
   large?: boolean;
-  onWrite?: () => void;
+  letter?: Letter;
 }
 
 /** All of an Invoice between its heading and the decision, the same on the desk and in the queue. */
-export function InvoiceBody({ invoice, companies, view, editing, onEdit, large = false, onWrite }: Props) {
+export function InvoiceBody({ invoice, companies, view, editing, onEdit, large = false, letter }: Props) {
   const say = useSay();
   const format = formats(useLanguage());
   const acts = useActs();
@@ -112,7 +113,7 @@ export function InvoiceBody({ invoice, companies, view, editing, onEdit, large =
   return (
     <>
       {invoice.findings.map((one) => (
-        <FindingCard key={one.id} finding={one} here={invoice.id} large={large} onPoint={["sums", "tax_id", "unpaid"].includes(one.kind) ? point : undefined} onCorrect={mayCorrect && !editing ? () => onEdit(true) : undefined} onWrite={onWrite && (one.kind === "sums" || one.kind === "tax_id") ? onWrite : undefined} />
+        <FindingCard key={one.id} finding={one} here={invoice.id} large={large} onPoint={["sums", "tax_id", "unpaid"].includes(one.kind) ? point : undefined} onCorrect={mayCorrect && !editing ? () => onEdit(true) : undefined} letter={one.kind === "sums" || one.kind === "tax_id" ? letter : undefined} />
       ))}
       {mayCorrect && !editing && (
         <div className={invoice.unsure.length ? "issue" : "note calm"}>

@@ -19,18 +19,20 @@ interface Props {
   showing?: { key: string; view: object };
   /** A result on the screen beside its last version in the hub. */
   kept?: object;
+  /** Grows when a question from the screen was not sent. */
+  refused?: number;
   onSaid?: (data: Record<string, unknown>) => void;
 }
 
 /** The own screen of an agent in a frame. Both sides take messages only from the address that they know. */
-export function AgentFrame({ title, silent, address, busy, version, showing, kept, onSaid }: Props) {
+export function AgentFrame({ title, silent, address, busy, version, showing, kept, refused, onSaid }: Props) {
   const say = useSay();
   const frame = useRef<HTMLIFrameElement>(null);
   const [state, setState] = useState<"loading" | "ready" | "silent">("loading");
   const [attempt, setAttempt] = useState(0);
   const { origin } = new URL(address);
-  const latest = useRef({ busy, version, showing, kept, onSaid });
-  latest.current = { busy, version, showing, kept, onSaid };
+  const latest = useRef({ busy, version, showing, kept, refused, onSaid });
+  latest.current = { busy, version, showing, kept, refused, onSaid };
 
   const tell = () => {
     const { onSaid: _, ...told } = latest.current;
@@ -52,7 +54,7 @@ export function AgentFrame({ title, silent, address, busy, version, showing, kep
     const timer = setTimeout(() => setState((now) => (now === "loading" ? "silent" : now)), READY_MS);
     return () => { letGo?.(); window.removeEventListener("message", listen); clearTimeout(timer); };
   }, [address, attempt]);
-  useEffect(() => { if (state === "ready") tell(); }, [state, version, busy, showing?.key, kept]);
+  useEffect(() => { if (state === "ready") tell(); }, [state, version, busy, showing?.key, kept, refused]);
   useEffect(() => (state === "ready" ? watchMode(tell) : undefined), [state, address]);
 
   return (

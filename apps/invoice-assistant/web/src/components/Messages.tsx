@@ -2,19 +2,20 @@ import { useLanguage, useSay } from "language/react";
 import type { ReactNode } from "react";
 import type { Company, MessageList } from "../../../shared/types";
 import { MessageFlag } from "./MessageFlag";
+import type { Letter } from "./useLetters";
 import { formats } from "./words";
 
 interface Props extends MessageList {
   companies: Company[];
   loading: boolean;
   onOpen: (id: string) => void;
-  onAsk: () => void;
+  letter: Letter;
   /** The Company and the month. */
   children: ReactNode;
 }
 
 /** The messages of the Company and the month. An agent writes the draft, and a person sends it. */
-export function Messages({ messages, companies, loading, onOpen, onAsk, children }: Props) {
+export function Messages({ messages, companies, loading, onOpen, letter, children }: Props) {
   const say = useSay();
   const format = formats(useLanguage());
   return (
@@ -31,7 +32,7 @@ export function Messages({ messages, companies, loading, onOpen, onAsk, children
               </li>
             ))}</ul>
           ) : !loading && <p>{say("Nie ma tu jeszcze żadnej wiadomości. Agent napisze szkic, gdy coś trzeba wyjaśnić z firmą.", "There is no message here yet. The agent writes a draft when something has to be cleared up with the company.")}</p>}
-        <div className="row"><button type="button" className={messages.length ? undefined : "main"} onClick={onAsk}>{say("Poproś agenta o szkic", "Ask the agent for a draft")}</button></div>
+        <div className="row"><button type="button" className={messages.length ? undefined : "main"} aria-disabled={letter.state === "writing"} onClick={letter.onWrite}>{letter.state === "writing" ? say("Agent pisze szkic…", "The agent is writing a draft…") : letter.state === "draft" ? say("Otwórz szkic", "Open the draft") : say("Poproś agenta o szkic", "Ask the agent for a draft")}</button></div>
       </div>
     </section>
   );

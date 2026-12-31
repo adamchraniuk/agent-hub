@@ -25,6 +25,7 @@ import { changeAddress, useAddress } from "./useAddress";
 import { useAnswer } from "./useAnswer";
 import { useHost } from "./useHost";
 import { useImports } from "./useImports";
+import { useLetters } from "./useLetters";
 import { useQueue } from "./useQueue";
 import { formats } from "./words";
 
@@ -57,6 +58,9 @@ export function Workspace({ host }: { host: string | null }) {
   const [sought, setSought] = useState("");
   const [wanted, setWanted] = useState<{ text: string } | null>(null);
   /** The view from which the person opened an Invoice. */
+  /** The view from which the person opened a message. */
+  const [before, setBefore] = useState<{ message: string; label: string; address: string } | null>(null);
+  const latestAnswered = useRef<(busy: boolean) => void>(() => {});
   const [from, setFrom] = useState<{ tab: Tab; address: string } | null>(null);
   /** What the hub or an answer shows must not take the focus from the field in which the person writes. */
   const [asked, setAsked] = useState(true);
@@ -72,7 +76,8 @@ export function Workspace({ host }: { host: string | null }) {
   const office = useAnswer<Office>("office", version);
   const list = useAnswer<InvoiceList>(`invoices?${scope}`, version);
   const found = useAnswer<FindingList>(`findings?${scope}`, version);
-  const messages = useAnswer<MessageList>(`messages?${scope}`, version);
+  /** Of all Companies and months, because the person goes on elsewhere while a draft is written. */
+  const messages = useAnswer<MessageList>("messages", version);
   const refresh = () => setVersion((n) => n + 1);
   const imports = useImports(refresh);
   const files = useSending(imports.again);
@@ -111,7 +116,7 @@ export function Workspace({ host }: { host: string | null }) {
     setSought("");
     go({ ...CLEAR, company: "", month: "", state: "", source: "", ...view, report: report ? "1" : "" }, how);
   });
-  const hub = useHost(host, { onAnswer: refresh, onView: (view) => show(view, "replaceState") });
+  const hub = useHost(host, { onAnswer: (busy) => latestAnswered.current(busy), onView: (view) => show(view, "replaceState") });
   const acts = useMakeActs({ refresh, tell: setTold, open, isStale: list.stale });
 
   // A report of a guest that went to an account with an Office of its own names a Company that is not there.
@@ -125,28 +130,47 @@ export function Workspace({ host }: { host: string | null }) {
     last.current = opened;
   }, [opened]);
 
-  /** Opens the draft that is there, or asks the agent for one. */
-  const write = (company: string | null, month: string | null) => {
-    const draft = messages.body?.messages.find((one) => one.companyId === company && one.month === month && !one.sentAt);
-    if (draft) return move({ ...CLEAR, message: draft.id });
+  const backs: Record<Tab, string> = {
+    month: say("Wróć do listy", "Back to the list"), queue: say("Wróć do sprawy", "Back to the matter"), report: say("Wróć do raportu", "Back to the report"),
+    messages: say("Wróć do wiadomości", "Back to the message"), add: say("Wróć do dodawania", "Back to adding"),
+  };
+  const askForLetter = (company: string | null, month: string | null) => {
     const name = companies.find(({ id }) => id === company)?.name;
     const text = [
       say("Napisz wiadomość do firmy", "Write a message to the company"), name && ` ${name}`,
       say(" o tym, co trzeba wyjaśnić", " about what has to be cleared up"), month && say(` za ${format.month(month)}`, ` for ${format.month(month)}`), ".",
     ].filter(Boolean).join("");
-    leave(() => (hub ? hub.ask(text) : setWanted({ text })));
+    if (hub) hub.ask(text);
+    else setWanted({ text });
   };
+  const openLetter = (id: string) => {
+    const label = invoice ? say("Wróć do faktury", "Back to the invoice") : finding ? say("Wróć do uwagi", "Back to the finding") : backs[tab];
+    leave(() => {
+      setAsked(false);
+      setTold(null);
+      setPoint(null);
+      setBefore(tab === "messages" ? null : { message: id, label, address: location.search });
+      go({ ...CLEAR, message: id }, "pushState");
+    });
+  };
+  const letters = useLetters({
+    messages: messages.body?.messages ?? [], stale: messages.stale, ask: askForLetter, open: openLetter,
+    onReady: ({ id, companyId }) => {
+      if (tab === "messages" && !written) return openLetter(id);
+      setTold({ text: <>{say("Szkic wiadomości jest gotowy", "The draft of the message is ready")}: <span lang="pl">{companies.find((one) => one.id === companyId)?.name}</span>.</>, stays: true, action: { label: say("Otwórz szkic", "Open the draft"), run: () => openLetter(id) } });
+    },
+    onMissing: () => setTold({ text: say("Agent skończył, ale nie ma nowego szkicu. Zobacz jego odpowiedź.", "The agent has finished, but there is no new draft. See its answer."), stays: true }),
+  });
+  const answered = (busy: boolean) => { refresh(); letters.settle(busy); };
+  latestAnswered.current = answered;
 
   const pair: ScopeProps = { companies, months: office.body?.months ?? [], company, month, onScope: (change) => move({ ...change, invoice: "", finding: "", message: "" }, "replaceState") };
   const title = `${companies.find(({ id }) => id === company)?.name ?? say("Wszystkie firmy", "All companies")}, ${month ? format.month(month) : say("wszystkie miesiące", "all months")}`;
   const names: Record<Tab, string> = { month: say("Miesiąc", "Month"), queue: say("Po kolei", "One by one"), report: say("Raport", "Report"), messages: say("Wiadomość", "Message"), add: say("Dodaj faktury", "Add invoices") };
-  const backs: Record<Tab, string> = {
-    month: say("Wróć do listy", "Back to the list"), queue: say("Wróć do sprawy", "Back to the matter"), report: say("Wróć do raportu", "Back to the report"),
-    messages: say("Wróć do wiadomości", "Back to the message"), add: say("Wróć do dodawania", "Back to adding"),
-  };
   const back = { isFar: !!from, back: backs[from?.tab ?? "month"], onBack: () => (from ? leave(() => { setAsked(false); setTold(null); changeAddress(new URLSearchParams(from.address), "pushState"); }) : move({ invoice: "", finding: "" })) };
   const [busy, undecided] = [imports.working + files.sending, imports.imports.filter(waitsForPerson).length];
   const counts: Partial<Record<Tab, string>> = {
+    messages: letters.unsent ? `, ${say("szkice", "drafts")}: ${letters.unsent}` : "",
     queue: cases?.length ? `: ${cases.length}` : "",
     add: busy ? `, ${say("w toku", "at work")}: ${busy}` : undecided ? `, ${say("do decyzji", "to decide")}: ${undecided}` : "",
   };
@@ -175,26 +199,29 @@ export function Workspace({ host }: { host: string | null }) {
               ) : !problem && <div className="l sk" role="status" aria-label={say("Wczytuję faktury", "Loading the invoices")}><i /><i /><i /><i /></div>}
               <div className="d">
                 {invoice ? (
-                  <InvoiceView key={invoice} id={invoice} companies={companies} version={version} point={point} quiet={asked} {...back} onWrite={write}
+                  <InvoiceView key={invoice} id={invoice} companies={companies} version={version} point={point} quiet={asked} {...back} letterOf={letters.letterOf}
                     next={next && <button type="button" className="main" onClick={() => (next.invoice ? open(next.key) : move({ ...CLEAR, finding: next.key }))}>{say("Następna sprawa", "The next matter")}: <span lang="pl">{(next.invoice ?? next.finding).partner || say("bez nazwy", "no name")}</span></button>} />
                 ) : finding ? (
-                  found.body && <FindingView finding={found.body.findings.find(({ id }) => id === finding)} company={companies.find(({ id }) => id === found.body!.findings.find((one) => one.id === finding)?.companyId)?.name} {...back} onWrite={() => { const one = found.body!.findings.find(({ id }) => id === finding)!; write(one.companyId, one.month); }} />
+                  found.body && <FindingView finding={found.body.findings.find(({ id }) => id === finding)} company={companies.find(({ id }) => id === found.body!.findings.find((one) => one.id === finding)?.companyId)?.name} {...back} letterOf={letters.letterOf} />
                 ) : cases && <Start title={title} cases={cases} invoices={list.body!.invoices} onFinding={(id) => { setFrom(null); move({ ...CLEAR, finding: id }); }} onQueue={() => turn("queue")} onReport={() => turn("report")} />}
               </div>
             </div>
           ) : tab === "queue" ? (
-            <QueueView queue={queue} title={title} companies={companies} version={version} loading={!cases} quiet={asked} onWrite={write} onReport={() => turn("report")} onList={() => turn("month")} />
+            <QueueView queue={queue} title={title} companies={companies} version={version} loading={!cases} quiet={asked} letterOf={letters.letterOf} onReport={() => turn("report")} onList={() => turn("month")} />
           ) : tab === "report" ? (
             <ReportView path={company && month ? `reports?${scope}` : null} version={version} quiet={asked} host={hub}><Scope {...pair} /></ReportView>
           ) : tab === "add" ? (
             <AddView {...imports} files={files} companies={companies} asked={address.get("import")} onAsk={(id) => move({ ...CLEAR, ...(id ? { import: id } : { tab: "add" }) })} />
           ) : written ? (
-            <MessageView key={written} id={written} version={version} quiet={asked} onKeep={hub && hub.keep}><button type="button" className="txt back" onClick={() => turn("messages")}>{say("Wszystkie wiadomości", "All messages")}</button></MessageView>
+            <MessageView key={written} id={written} version={version} quiet={asked} onKeep={hub && hub.keep}>
+              {before?.message === written && <button type="button" className="txt back" onClick={() => leave(() => { setAsked(false); setTold(null); changeAddress(new URLSearchParams(before.address), "pushState"); })}>{before.label}</button>}
+              <button type="button" className="txt back" onClick={() => turn("messages")}>{say("Wszystkie wiadomości", "All messages")}</button>
+            </MessageView>
           ) : (
-            <Messages messages={messages.body?.messages ?? []} companies={companies} loading={messages.waiting} onOpen={(message) => move({ ...CLEAR, message })} onAsk={() => write(company, month)}><Scope {...pair} /></Messages>
+            <Messages messages={(messages.body?.messages ?? []).filter((one) => (!company || one.companyId === company) && (!month || !one.month || one.month === month))} companies={companies} loading={messages.waiting} onOpen={(message) => move({ ...CLEAR, message })} letter={letters.letterOf(company, month)}><Scope {...pair} /></Messages>
           )}
         </main>
-        {!host && <Ask wanted={wanted} onOpen={open} onView={(view, report) => show(view, "pushState", report)} />}
+        {!host && <Ask wanted={wanted} onAnswer={answered} onOpen={open} onView={(view, report) => show(view, "pushState", report)} />}
         <Toast told={told} onClose={() => setTold(null)} />
         <RestoreDialog dialog={restoring} onRestored={() => {
           go({ ...CLEAR, company: "", month: "", state: "", source: "" }, "replaceState");

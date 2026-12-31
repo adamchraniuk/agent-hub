@@ -6,6 +6,7 @@ import { DecideBar } from "./DecideBar";
 import { InvoiceBody, pointAt } from "./InvoiceBody";
 import { Tags } from "./Tags";
 import { useInvoice } from "./useInvoice";
+import type { LetterOf } from "./useLetters";
 import { formats, numberName } from "./words";
 
 /** A place in the Invoice to which a Finding points. A new object points again. */
@@ -24,12 +25,12 @@ interface Props {
   /** Leads somewhere else than to the list, which stands beside. */
   isFar: boolean;
   onBack: () => void;
-  onWrite?: (company: string, month: string | null) => void;
+  letterOf: LetterOf;
   /** Where to go after the decision. */
   next: ReactNode;
 }
 
-export function InvoiceView({ id, companies, version, point, quiet, back, isFar, onBack, onWrite, next }: Props) {
+export function InvoiceView({ id, companies, version, point, quiet, back, isFar, onBack, letterOf, next }: Props) {
   const say = useSay();
   const format = formats(useLanguage());
   const { body: invoice, error, again } = useInvoice(id, version);
@@ -67,7 +68,7 @@ export function InvoiceView({ id, companies, version, point, quiet, back, isFar,
               <p className="huge num">{invoice.unsure.includes("gross") || invoice.unsure.includes("currency") ? "?" : format.money(invoice.gross, invoice.currency)}</p>
               <Tags invoice={invoice} />
             </div>
-            <InvoiceBody invoice={invoice} companies={companies} view={view} editing={editable} onEdit={setEditing} onWrite={onWrite && (() => onWrite(invoice.companyId, invoice.unsure.includes("issuedOn") ? null : invoice.issuedOn.slice(0, 7)))} />
+            <InvoiceBody invoice={invoice} companies={companies} view={view} editing={editable} onEdit={setEditing} letter={letterOf(invoice.companyId, invoice.unsure.includes("issuedOn") ? null : invoice.issuedOn.slice(0, 7))} />
           </>
         )}
       </div>
