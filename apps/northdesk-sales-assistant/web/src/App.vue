@@ -56,12 +56,10 @@ watch(view, (current) => {
     <!-- v-show, not v-if: the conversation and a pending approval must survive tab switches. -->
     <ChatPanel v-show="view === 'sales'" :available="config!.chatAvailable" :active="view === 'sales'" @finished="refresh" />
     <BackOfficePanel v-if="staff" v-show="view === 'backoffice'" />
-    <div v-show="view !== 'sales' && view !== 'backoffice'" class="view legacy">
-      <KeepAlive>
-        <QualityPanel v-if="view === 'quality'" />
-        <ScenariosPanel v-else-if="view === 'scenarios'" />
-        <FlowPanel v-else-if="view === 'flow'" />
-      </KeepAlive>
-    </div>
+    <KeepAlive>
+      <QualityPanel v-if="view === 'quality'" />
+      <ScenariosPanel v-else-if="view === 'scenarios'" />
+      <FlowPanel v-else-if="view === 'flow'" />
+    </KeepAlive>
   </template>
 </template>

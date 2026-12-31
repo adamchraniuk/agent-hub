@@ -1,4 +1,4 @@
-/* The names that agent-graph and legacy.css use. */
+/* The names that agent-graph uses. */
 :root {
   --surface: var(--raise);
   --muted: var(--soft);
@@ -7,7 +7,6 @@
   --card: var(--pick);
   --gap: var(--warn-bg);
   --gap-ink: var(--warn);
-  --danger: var(--bad);
 }
 
 html, body, #app { height: 100%; }
@@ -15,7 +14,6 @@ body { overflow: hidden; }
 #app { display: flex; flex-direction: column; }
 a { color: var(--act); }
 
-.view { flex: 1; min-height: 0; overflow: auto; }
 .notice { width: min(28rem, 100% - 2rem); margin: 12vh auto 0; display: grid; gap: 14px; justify-items: start; }
 .notice h2 { font-size: var(--t5); }
 .as-button { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 18px; border-radius: var(--r2); background: var(--act); color: var(--on-act); font-weight: 600; text-decoration: none; }
