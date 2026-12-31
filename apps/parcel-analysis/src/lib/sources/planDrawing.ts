@@ -5,7 +5,7 @@ import { bounds, type Point, type Polygon, segments } from "../geo/polygon";
 import { projectPolygon, type SurveyCrs } from "../geo/projection";
 import { line } from "./line";
 import { getPublic, isPublic, NotPublic, type PublicAnswer } from "./publicHttp";
-import { BadDrawing, checkTiles, limitReads, readInGroups } from "./tiffLimits";
+import { BadDrawing, checkTiles, limitReads, MAX_READ, readInGroups } from "./tiffLimits";
 
 /** The official drawing of a local plan: a GeoTIFF that the municipality has to enter in the national register. */
 export interface PlanDrawing {
@@ -31,8 +31,9 @@ const MAX_REQUESTS = 500;
 const MAX_BYTES = 200_000_000;
 /** Parts of a pixel that come only from counting with large coordinates. */
 const NOISE = 1e-3;
-/** Source pixels that one cut may take into memory. */
+/** Source pixels that are taken into memory at once. A larger cut is read in blocks. */
 const MAX_PIXELS = 16_000_000;
+const BLOCK_PIXELS = 4_000_000;
 
 /** Smaller copies of the drawing in one file. A file can list its images in a circle. */
 const MAX_SIZES = 20;
@@ -146,6 +147,33 @@ export async function cutDrawing(drawing: PlanDrawing, plot: Polygon, plotCrs: S
   });
 }
 
+/** Reads a window too large for the memory block by block and gives it made smaller. Each pixel is the mean of all that fall on it, so thin lines of a detailed drawing stay. */
+async function readSmaller(source: GeoTIFFImage, [left, top, right, bottom]: [number, number, number, number], width: number, height: number, signal: AbortSignal): Promise<Uint8Array> {
+  const [tileWidth, tileHeight] = [source.getTileWidth(), source.getTileHeight()];
+  // Blocks end where tiles end, so that no tile is unpacked twice.
+  const across = tileWidth * Math.max(1, Math.min(Math.floor(Math.sqrt(BLOCK_PIXELS) / tileWidth), Math.floor(BLOCK_PIXELS / (tileWidth * tileHeight))));
+  const down = tileHeight * Math.max(1, Math.floor(BLOCK_PIXELS / (across * tileHeight)));
+  const sums = new Float64Array(width * height * 3);
+  const counts = new Uint32Array(width * height);
+  const columns = Uint32Array.from({ length: right - left }, (_, x) => Math.floor(((x + 0.5) * width) / (right - left)));
+  for (let blockTop = Math.floor(top / down) * down; blockTop < bottom; blockTop += down) for (let blockLeft = Math.floor(left / across) * across; blockLeft < right; blockLeft += across) {
+    const [x0, y0, x1, y1] = [Math.max(left, blockLeft), Math.max(top, blockTop), Math.min(right, blockLeft + across), Math.min(bottom, blockTop + down)];
+    const block = (await source.readRGB({ window: [x0, y0, x1, y1], interleave: true, signal })) as unknown as ArrayLike<number>;
+    let from = 0;
+    for (let y = y0; y < y1; y++) {
+      const row = Math.floor(((y - top + 0.5) * height) / (bottom - top)) * width;
+      for (let x = x0; x < x1; x++, from += 3) {
+        const to = row + columns[x - left]!;
+        counts[to]!++;
+        sums[to * 3]! += block[from]!;
+        sums[to * 3 + 1]! += block[from + 1]!;
+        sums[to * 3 + 2]! += block[from + 2]!;
+      }
+    }
+  }
+  return Uint8Array.from(sums, (sum, i) => Math.round(sum / counts[Math.floor(i / 3)]!));
+}
+
 async function cut(drawing: PlanDrawing, plot: Polygon, plotCrs: SurveyCrs, views: { margin: number; outlined: boolean }[], get: typeof getPublic, signal: AbortSignal): Promise<DrawingCut[] | null> {
   const file = await fromCustomClient(new PublicClient(drawing.url, get, signal), { allowFullFile: false, ...BLOCKS }, signal);
   limitReads(file);
@@ -183,11 +211,13 @@ async function cut(drawing: PlanDrawing, plot: Polygon, plotCrs: SurveyCrs, view
   const load = async ({ window, scale, width, height }: (typeof places)[number]) => {
     const source = sizes.find((s) => s.getWidth() / w >= scale * 0.99) ?? image;
     const [sw, sh] = [source.getWidth(), source.getHeight()];
-    const part = [Math.floor((window[0] * sw) / w), Math.floor((window[1] * sh) / h), Math.min(sw, Math.ceil((window[2] * sw) / w)), Math.min(sh, Math.ceil((window[3] * sh) / h))];
-    if ((part[2]! - part[0]!) * (part[3]! - part[1]!) > MAX_PIXELS) throw new Error(say("działka jest za duża, żeby odczytać rysunek jej planu", "the plot is too large to read the drawing of its plan"));
+    const part = [Math.floor((window[0] * sw) / w), Math.floor((window[1] * sh) / h), Math.min(sw, Math.ceil((window[2] * sw) / w)), Math.min(sh, Math.ceil((window[3] * sh) / h))] as [number, number, number, number];
+    const pixels = (part[2] - part[0]) * (part[3] - part[1]);
+    if (pixels * source.getSamplesPerPixel() > MAX_READ) throw new Error(say("rysunek planu jest zbyt szczegółowy, żeby odczytać z niego tak duży teren", "the drawing of the plan is too detailed to read such a large area from it"));
     const size = await checkTiles(source, part);
     if (!grouped.has(source)) readInGroups(file, source, size, signal);
     grouped.add(source);
+    if (pixels > MAX_PIXELS) return readSmaller(source, part, width, height, signal);
     return Uint8Array.from((await source.readRGB({ window: part, width, height, resampleMethod: "bilinear", interleave: true, signal })) as unknown as ArrayLike<number>);
   };
   const read = new Map<number, Uint8Array>();

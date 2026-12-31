@@ -269,6 +269,44 @@ test("a cut of the full drawing is copied and never stretched", async () => {
   }
 });
 
+test("a detailed drawing without smaller copies is read in blocks, with every place where it lies", async () => {
+  const [width, height] = [6_000, 6_000];
+  // Squares of 100 pixels, so 5 m.
+  const colour = (x: number, y: number) => [((x * 7) % 32) * 8, ((y * 11) % 32) * 8, ((x + y) % 2) * 255];
+  const rows = new Uint8Array(width * height * 3);
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    // One thin line at every tenth pixel must not vanish or take over.
+    const value = x % 10 === 0 ? [0, 0, 0] : colour(Math.floor(x / 100), Math.floor(y / 100));
+    for (let k = 0; k < 3; k++) rows[(y * width + x) * 3 + k] = value[k]!;
+  }
+  // The sheet gives all tiles the same bytes, so each strip repeats the first 200 rows.
+  const strip = rows.subarray(0, width * 200 * 3);
+  let [last, longest] = [performance.now(), 0];
+  const file = sheet({ width, height, tile: [width, 200], compression: 8, packed: deflateSync(strip, { level: 1 }) });
+  const pulse = setInterval(() => { longest = Math.max(longest, performance.now() - last); last = performance.now(); }, 5);
+  last = performance.now();
+  const [wide, near] = [(await cut(file, 120))![0]!, (await cut(file, 25))![0]!];
+  clearInterval(pulse);
+  expect(longest).toBeLessThan(1_000);
+  expect(near.width).toBe(1_225);
+  expect(wide.width / wide.height).toBeCloseTo((wide.box.maxX - wide.box.minX) / (wide.box.maxY - wide.box.minY), 2);
+  const at = pixelsOf(wide.image, wide.width, wide.height);
+  const metres = (wide.box.maxX - wide.box.minX) / wide.width;
+  let checked = 0;
+  for (let y = 0; y < wide.height; y += 7) for (let x = 0; x < wide.width; x += 7) {
+    const [px, py] = [(wide.box.minX - 8_500_000 + (x + 0.5) * metres) * 20, ((5_900_300 - wide.box.maxY + (y + 0.5) * metres) * 20) % 200];
+    if ([px % 100, py % 100].some((v) => v < 15 || v > 85)) continue;
+    const right = colour(Math.floor(px / 100), Math.floor(py / 100));
+    at(x, y).forEach((value, k) => { if (value > right[k]! + 1 || value < right[k]! * 0.6 - 1) throw new Error(`${x},${y}: ${at(x, y)} should be near ${right}`); });
+    checked++;
+  }
+  expect(checked).toBeGreaterThan(5_000);
+}, 30_000);
+
+test("an area that is too large for a very detailed drawing is refused with the reason", async () => {
+  await expect(cut(sheet({ width: 20_000, height: 20_000, tile: [1_000, 1_000], compression: 8, packed: deflateSync(new Uint8Array(3_000_000)) }), 120)).rejects.toThrow(/zbyt szczegółowy|too detailed/);
+});
+
 test("a tile shorter than it says shows nothing of the server's memory", async () => {
   const size: [number, number] = [304, 304];
   const files = [[8, deflateSync(new Uint8Array(10).fill(7))], [5, lzw(new Uint8Array(10).fill(7))]] as const;
