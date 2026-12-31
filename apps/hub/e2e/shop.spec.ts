@@ -154,6 +154,28 @@ test("a decision that did not get through can be made again", async ({ page }) =
   expect((await stats(page)).orders).toBe(1);
 });
 
+test("after a confirmation that was cut off the window warns, and the agent can be asked about the order", async ({ page }) => {
+  await say(page, "Zamawiam ten papier wolno");
+  await chat(page).getByRole("button", { name: "Potwierdzam" }).click();
+  await page.getByRole("button", { name: /^Zatrzymaj/ }).click();
+  await expect(chat(page)).toContainText("Nie wiadomo, czy zamówienie doszło do Northdesk.");
+  await card(page).getByRole("button").first().click();
+  await tab(page, "Zamówienie").click();
+  await expect(shown(page)).toContainText("Nie wiadomo, czy zamówienie doszło do Northdesk.");
+  await expect(shown(page)).not.toContainText("Agent pracuje.");
+  await shown(page).getByRole("button", { name: "Zapytaj o ostatnie zamówienia" }).click();
+  await expect(user(page).last()).toHaveText("Pokaż moje ostatnie zamówienia.");
+  await tab(page, "Historia").click();
+  await expect(shown(page).getByRole("listitem")).toHaveCount(4);
+  await tab(page, "Dostępność").click();
+  await amount(page, TONER).fill("5");
+  await shown(page).getByRole("button", { name: "Sprawdź te ilości" }).click();
+  await expect(shown(page)).not.toContainText("Podgląd");
+  await tab(page, "Zamówienie").click();
+  await expect(shown(page)).toContainText("Nie wiadomo, czy zamówienie doszło do Northdesk.");
+  await expect(shown(page).getByRole("button", { name: "Przygotuj z agentem" })).toBeEnabled();
+});
+
 test("a request is withdrawn by a question to the agent, and every card says so", async ({ page }) => {
   await prepare(page);
   await shown(page).getByRole("button", { name: "Potwierdzam" }).click();

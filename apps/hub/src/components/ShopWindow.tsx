@@ -50,7 +50,8 @@ export function ShopWindow({ shop, thread, tab, request, onTab, busy, lost, deci
   const waiting = part?.state === "approval-requested" ? part : null;
   const refused = !!part && isRefused(part);
   const sent = part?.state === "output-available" ? part.output.request : null;
-  const sending = part?.state === "approval-responded" && part.approval.approved;
+  const confirmed = part?.state === "approval-responded" && part.approval.approved;
+  const sending = confirmed && !lost;
   const locked = busy || !!waiting || sending;
   const sum = sumOf(rows);
   const listed = (items: Row[]) => items.map((row) => `${productName(row.product)}: ${quantity(row.quantity!, row.product)}`).join("; ");
@@ -140,6 +141,7 @@ export function ShopWindow({ shop, thread, tab, request, onTab, busy, lost, deci
   };
   const withdrawButton = (id: string, className = "") => <button type="button" className={className} disabled={locked} aria-label={say(`Wycofaj prośbę ${id}`, `Withdraw the request ${id}`)} onClick={() => withdraw(id)}>{say("Wycofaj", "Withdraw")}</button>;
 
+  const asksHistory = { label: say("Zapytaj o ostatnie zamówienia", "Ask about recent orders"), text: say("Pokaż moje ostatnie zamówienia.", "Show my recent orders.") };
   const order = () => {
     const opened = request && shop.requests.get(request);
     if (opened) {
@@ -151,10 +153,11 @@ export function ShopWindow({ shop, thread, tab, request, onTab, busy, lost, deci
       );
     }
     if (waiting) return <Confirmation part={waiting} thread={thread.slice(0, shop.order!.at + 1)} decision={decisionOf(shop.order!.messageId, waiting.approval.id)} />;
-    if (sending) return lost ? <p className="issue">{lostWords()}</p> : <p role="status">{say("Wysyłam zamówienie…", "Sending the order…")}</p>;
+    if (sending) return <p role="status">{say("Wysyłam zamówienie…", "Sending the order…")}</p>;
     if (sent && !shop.fresh && !changed.length) return <RequestSheet past={shop.requests.get(sent.id)!} knowledge={collectKnowledge(thread)}>{shop.requests.get(sent.id)!.status === "open" && withdrawButton(sent.id)}<button type="button" onClick={() => onTab("history")}>{say("Historia", "History")}</button></RequestSheet>;
     return (
       <>
+        {confirmed && <p className="issue">{lostWords()} <button type="button" disabled={locked} onClick={() => void ask(asksHistory.text)}>{asksHistory.label}</button></p>}
         {!shop.fresh && refused && <p className="issue">{say("Anulowane na karcie, nic nie zostało wysłane. Możesz zmienić ilości i zamówić jeszcze raz.", "Cancelled on the card, nothing was sent. You can change the quantities and order again.")}</p>}
         {!shop.fresh && part?.state === "output-error" && <p className="issue bad">{parseRefusal(part.errorText)?.message ?? say("Nie udało się wysłać zamówienia.", "The order could not be sent.")}</p>}
         {prepare()}
@@ -162,7 +165,6 @@ export function ShopWindow({ shop, thread, tab, request, onTab, busy, lost, deci
     );
   };
 
-  const asksHistory = { label: say("Zapytaj o ostatnie zamówienia", "Ask about recent orders"), text: say("Pokaż moje ostatnie zamówienia.", "Show my recent orders.") };
   const history = () => {
     if (!shop.history.length) return nothing(say("Agent nie pokazał jeszcze żadnych zamówień", "The agent has not shown any orders yet"), say("Najpierw poprosi o e-mail z konta firmy, bo zamówienia widzi tylko jej klient.", "First it asks for the e-mail of the company account, because only that customer sees the orders."), asksHistory);
     return (
