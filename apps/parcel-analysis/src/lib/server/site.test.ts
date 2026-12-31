@@ -101,3 +101,17 @@ test("the browser cannot write the plots by itself", async () => {
   await send(project, { id: NARROW, patch: { plots: [NARROW, RECT], brief: { buildingType: "dom", minArea: null, wishes: "" } } });
   expect((await opened()).project.plots).toBeUndefined();
 });
+
+test("each zone of the site is read, and one confirmation covers them all", async () => {
+  await change(BOTH);
+  const typed = (await (await project(new Request("http://localhost/x", { method: "PUT", body: JSON.stringify({ id: NARROW, patch: { zoneSymbols: { [DEMO_BESIDE]: "5U" } } }), headers: { "Content-Type": "application/json" } }))).json()) as Project;
+  expect(typed.zoneSymbols).toEqual({ [DEMO_BESIDE]: "5U" });
+  const read = (await (await send(zoning, { id: NARROW })).json()) as Project;
+  expect(read.zoning).toMatchObject({ origin: "local-plan", values: { maxCoverage: 15 } });
+  expect(read.zoning!.others).toHaveLength(1);
+  expect(read.zoning!.others![0]!.area).toEndWith("|0770|5U");
+
+  await send(project, { id: NARROW, patch: { zoning: { ...read.zoning!, confirmed: true } } });
+  const alone = await change([NARROW], { check: true });
+  expect(alone.zone).toEqual({ before: "plan 0770, strefa 3MNW; plan 0770, strefa 5U", after: "plan 0770, strefa 3MNW" });
+});

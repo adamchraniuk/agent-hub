@@ -5,7 +5,7 @@ import { type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode,
 import { bounds, closestOnSegment, dist, type Point } from "@/lib/geo/polygon";
 import { between, type Corner, cornerOf, directionAt, largeEnough, type Surface } from "@/lib/garden/handmade";
 import { shapeOf } from "@/lib/rules/check";
-import { plotNumbers } from "@/lib/site";
+import { plotNumbers } from "@/lib/parcelId";
 import type { LayoutElement } from "@/lib/types";
 import { num } from "./api";
 import { PLANT_DRAG } from "./Palette";

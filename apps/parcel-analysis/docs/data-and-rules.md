@@ -77,7 +77,9 @@ A person can join up to 6 plots that share a boundary into one site of at most 4
 
 - **Joining:** the outlines come from ULDK. Corners closer than 5 cm become one. Plots that share less than 1 m of boundary are refused with the reason, also when a road or another plot lies between them. A hole under 1 m² is closed, and a larger one is a plot of somebody else, with a boundary like any other.
 - **Distances** (§ 11, 16, 20) are measured only to the outer boundary, and **shares** are counted from the whole site. § 11 speaks of the boundary of the building plot, and courts count several plots of the register as one when one permit covers them (NSA II OSK 2133/20). Some offices still ask to join the plots first. So a building on or near an inner boundary (3 m, or 4 m with a window or door) is always "to check", never broken and never fine.
-- **Different plans or zones:** the limits come from the zone that takes most of the site, and every rule of the plan that passes becomes "to check".
+- **Different plans or zones:** each zone has its own limits, read from its own resolution, and they are counted from the plots of that zone alone, with the figure for the whole site beside. That is the stricter reading (WSA Kraków II SA/Kr 142/24); another judgment counted the whole plot (NSA II OSK 1059/20), so a limit that is kept is "to check". A building stands only where its zone allows it, and parking follows the zone in which the building stands. In a garden only the main zone is counted.
+- **A plot without a local plan** beside one that has it gets the values of the general plan as an assumption, and the card says that it needs a planning decision.
+- **A zone symbol** that no service gives can be typed for each plot. One confirmation covers the limits of all zones, and it is taken back when a symbol or the plots change.
 - **Adding or taking out a plot** never moves or removes an element. What ends up outside is marked. When the main plan or zone changes, the parameters have to be confirmed again.
 - **Not checked:** who owns the plots, and the exceptions for small structures, which may count per plot of the register.
 

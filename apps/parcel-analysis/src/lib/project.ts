@@ -42,6 +42,8 @@ export interface Project {
   /** New at every save. */
   version?: string;
   zoneSymbol?: string;
+  /** The same for single plots of a site. The main plot has `zoneSymbol`. */
+  zoneSymbols?: Record<string, string>;
   /** The person rejected the building lines that the model read. */
   withoutReadLines?: boolean;
   skillId: string | null;
@@ -96,22 +98,24 @@ export function savable(layout: Layout): Layout | null {
 const quote = { quote: text(3000), page: z.number().int().nullable(), verified: z.boolean() };
 const zoningKey = z.enum(["maxCoverage", "maxFloorAreaRatio", "minGreen", "maxHeight", "parkingPerDwelling", "parkingPer1000"]);
 
+const zoning = z.object({
+  origin: z.enum(["local-plan", "general-plan", "manual"]),
+  quotes: z.array(z.object({ key: zoningKey, value: z.number().nullable(), ...quote })).max(12),
+  conditions: z.array(z.object({ text: text(1000), ...quote })).max(12),
+  allowedBuildings: z.array(text(200)).max(10),
+  values: z.object({ maxCoverage: limit, maxFloorAreaRatio: limit, minGreen: limit, maxHeight: limit, parkingPerDwelling: limit, parkingPer1000: limit }),
+  rateUse: text(200).optional(),
+  confirmed: z.boolean(),
+  acceptedBy: z.literal("agent").optional(),
+  unread: text(300).optional(),
+});
+
 /** What the browser may change. */
 export const projectPatch = z.object({
   brief: z.object({ buildingType: text(200), minArea: z.number().positive().max(100_000).nullable(), wishes: text(1500) }),
   assumptions: z.object({ access: z.tuple([place, place]).nullable() }),
-  zoning: z.object({
-    origin: z.enum(["local-plan", "general-plan", "manual"]),
-    quotes: z.array(z.object({ key: zoningKey, value: z.number().nullable(), ...quote })).max(12),
-    conditions: z.array(z.object({ text: text(1000), ...quote })).max(12),
-    allowedBuildings: z.array(text(200)).max(10),
-    values: z.object({ maxCoverage: limit, maxFloorAreaRatio: limit, minGreen: limit, maxHeight: limit, parkingPerDwelling: limit, parkingPer1000: limit }),
-    rateUse: text(200).optional(),
-    confirmed: z.boolean(),
-    acceptedBy: z.literal("agent").optional(),
-    unread: text(300).optional(),
-  }).nullable(),
-  zoneSymbol: text(40), withoutReadLines: z.boolean(),
+  zoning: zoning.extend({ others: z.array(z.object({ area: text(200), zoning })).max(5).optional() }).nullable(),
+  zoneSymbol: text(40), zoneSymbols: z.record(text(60), text(40)).refine((all) => Object.keys(all).length <= 6), withoutReadLines: z.boolean(),
   skillId: text(80).nullable(), skillReason: text(500),
   variants: z.array(z.object({ layout: layoutSchema, corrections: z.number().int().min(0), edited: z.boolean(), base: elementsSchema.optional() })).max(4),
   decision: z.object({ verdict: z.enum(["continue", "hold", "reject"]), reason: text(1500).trim().min(1, { error: () => say("Podaj powód decyzji.", "Give a reason for the decision.") }), person: text(100), at: text(40), plots: z.array(text(60)).max(6).optional() }).nullable(),

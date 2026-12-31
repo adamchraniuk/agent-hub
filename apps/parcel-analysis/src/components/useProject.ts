@@ -37,7 +37,7 @@ export function useProject(events: Events) {
   const shown = useRef(project);
   shown.current = project;
   const [start, setStart] = useState<MapStart | null>(null);
-  const card = useMemo(() => plain && (project ? withUser(plain, project) : plain), [plain, project?.zoneSymbol, project?.withoutReadLines, project?.assumptions]);
+  const card = useMemo(() => plain && (project ? withUser(plain, project) : plain), [plain, project?.zoneSymbol, project?.zoneSymbols, project?.withoutReadLines, project?.assumptions]);
   const current = useRef("");
   const wanted = useRef("");
   const framed = useRef(false);
@@ -204,7 +204,7 @@ export function useProject(events: Events) {
 
   const readZoning = () => work("zoning", async (id) => {
     const next = await api.zoning(id, project?.zoning != null);
-    if (card?.localPlan?.zoneByUser) {
+    if (card?.plots.some((p) => p.zoneByUser)) {
       const { card: read } = await api.parcel(id);
       if (current.current === id) setCard(read);
     }

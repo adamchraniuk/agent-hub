@@ -8,7 +8,8 @@ import { bounds, dist, type Point, type Ring } from "../geo/polygon";
 import { named } from "../names";
 import type { Project, Variant } from "../project";
 import { checkLayout, shapeOf } from "../rules/check";
-import { insideOf, ONE_SITE, plotNumbers, siteTitle } from "../site";
+import { plotNumbers } from "../parcelId";
+import { insideOf, ONE_SITE, siteTitle } from "../site";
 import type { Skill } from "../skills";
 import type { ElementKind, ParcelCard } from "../types";
 

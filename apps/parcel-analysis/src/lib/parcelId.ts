@@ -9,3 +9,9 @@ export const withoutParcels = (text: string) => text.replace(LIST, "");
 export const precinctOf = (id: string) => id.slice(0, id.lastIndexOf("."));
 /** The only city whose own services give zones, building lines and land use. */
 export const inBialystok = (id: string) => id.startsWith("206101_1.");
+/** Short numbers, as people say them. With the precinct when the plots are in several. */
+export function plotNumbers(ids: string[]): string[] {
+  const parts = ids.map((id) => id.split("."));
+  const several = new Set(parts.map(([unit, precinct]) => `${unit}.${precinct}`)).size > 1;
+  return parts.map((p) => (several ? p.slice(1).join(".") : p.at(-1)!));
+}

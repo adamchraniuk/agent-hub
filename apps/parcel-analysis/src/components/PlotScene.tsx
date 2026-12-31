@@ -11,7 +11,8 @@ import { lightFor, shadowOf, solidsOf, sunMap, sunOn, treeAt } from "@/lib/garde
 import { ORTHOPHOTO_MARGIN } from "@/lib/geo/photo";
 import { bounds, type Point, type Polygon, type Ring } from "@/lib/geo/polygon";
 import { buildableArea, shapeOf } from "@/lib/rules/check";
-import { insideOf, morePlots, plotNumbers } from "@/lib/site";
+import { plotNumbers } from "@/lib/parcelId";
+import { insideOf, morePlots } from "@/lib/site";
 import type { LayoutElement, ParcelCard } from "@/lib/types";
 import { num, type PlanLayer } from "./api";
 import { GardenDetails, PLANT_COLORS } from "./GardenElement";
