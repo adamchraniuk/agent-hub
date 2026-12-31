@@ -7,6 +7,7 @@ import { BackofficeController } from "./backoffice.controller.ts";
 import { BackofficeService } from "./backoffice.service.ts";
 import { openBackofficeStore } from "./databaseStore.ts";
 import { createMemoryOrders, createMemorySupply } from "./memory.ts";
+import { OrderStateController } from "./orderState.controller.ts";
 import { createMemoryPurchasePatterns } from "./patterns.ts";
 import { BACKOFFICE } from "./tokens.ts";
 
@@ -21,7 +22,7 @@ async function openBackoffice(database: Database): Promise<AgentDeps> {
 }
 
 @Module({
-  controllers: [BackofficeController],
+  controllers: [BackofficeController, OrderStateController],
   providers: [BackofficeService, { provide: BACKOFFICE, useFactory: openBackoffice, inject: [DATABASE] }],
   exports: [BACKOFFICE],
 })

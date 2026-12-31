@@ -123,9 +123,14 @@ export interface OrderRequestBook {
   /** The latest request first. */
   pageOfCustomer(customerId: string, query: PageQuery): Page<OrderRequest>;
   get(id: string): OrderRequest | undefined;
-  add(draft: OrderRequestDraft, createdAt: Date): OrderRequest;
+  add(draft: OrderRequestDraft, createdAt: Date, sentBy?: string): OrderRequest;
   /** Adds the request unless it was sent already (see `alreadySent`); two at once make one request. `second`: the customer wants one more just like the open one. */
-  send(draft: OrderRequestDraft, createdAt: Date, second?: boolean): SentRequest;
+  send(draft: OrderRequestDraft, createdAt: Date, second?: boolean, sentBy?: string): SentRequest;
+  /**
+   * The login of whoever sent the request in the chat; unknown for one sent before it was kept. It is apart from the request,
+   * so that no list, answer of a tool or log can hold it.
+   */
+  sentBy(id: string): string | undefined;
   /** Staff accept or reject an open request; with `seen`, only when it still has the version they looked at. */
   decide(id: string, decision: "accepted" | "rejected", decidedAt: Date, seen?: number): DecideResult;
   /** The customer withdraws an open request; cancelling it again returns it unchanged. */
