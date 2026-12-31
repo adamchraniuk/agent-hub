@@ -3,7 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Northdesk Sales Assistant</title>
+    <title>Northdesk</title>
+    <script>
+      const chosen = (name, values) => new RegExp(`(?:^|; *)${name}=(${values})(?:;|$)`).exec(document.cookie)?.[1];
+      const mode = chosen("agent-hub\\.mode", "light|dark");
+      if (mode) document.documentElement.dataset.mode = mode;
+      document.documentElement.lang = chosen("agent-hub\\.language", "pl|en") ?? (/^pl\b/i.test(navigator.language) ? "pl" : "en");
+    </script>
   </head>
   <body>
     <div id="app"></div>

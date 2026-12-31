@@ -5,17 +5,17 @@ import type { AvailabilityResult } from "../../../../shared/types.ts";
 import { vat } from "../../format.ts";
 import { date, money, otherName, piecesLine, productName, quantity, unitLabel } from "../../localFormat.ts";
 import { commonDeviceKind, deviceWords, fitsLabel } from "./deviceWords.ts";
-import ProductLine from "./ProductLine.vue";
+import ProductRows from "./ProductRows.vue";
 import ResultCard from "./ResultCard.vue";
 
 const props = defineProps<{ result: AvailabilityResult; query?: string }>();
 
 const STATUS = {
-  available: { tone: "ok", label: say("Dostępne od ręki", "In stock") },
-  partial: { tone: "warn", label: say("Częściowo dostępne", "Partly in stock") },
-  out_of_stock: { tone: "bad", label: say("Brak w magazynie", "Out of stock") },
-  ambiguous: { tone: "neutral", label: say("Kilka produktów", "Several products") },
-  not_found: { tone: "neutral", label: say("Nie znaleziono", "Not found") },
+  available: { tone: "ok", label: say("od ręki", "in stock") },
+  partial: { tone: "warn", label: say("częściowo od ręki", "partly in stock") },
+  out_of_stock: { tone: "bad", label: say("brak na stanie", "out of stock") },
+  ambiguous: { tone: "neutral", label: say("kilka pasujących", "several match") },
+  not_found: { tone: "neutral", label: say("brak w ofercie", "not in the offer") },
 } as const;
 
 const hasVariants = computed(
@@ -23,7 +23,7 @@ const hasVariants = computed(
 );
 const status = computed(() =>
   hasVariants.value
-    ? { tone: "neutral" as const, label: say("Inny wariant", "Another variant") }
+    ? { tone: "neutral" as const, label: say("inny wariant", "another variant") }
     : (STATUS[props.result.status] ?? STATUS.not_found),
 );
 const words = computed(() =>
@@ -59,7 +59,7 @@ const missing = computed(() =>
 
 <template>
   <ResultCard :tone="status.tone" :title="say('Dostępność', 'Availability')" :label="status.label">
-    <p v-if="result.needsDevice" class="needs-device" role="note">
+    <p v-if="result.needsDevice" class="issue">
       {{
         say(
           `Aby dobrać ${words.accusative}, prosimy o model ${words.deviceGenitive} albo ${words.askCode}.`,
@@ -68,33 +68,25 @@ const missing = computed(() =>
       }}
     </p>
     <template v-if="result.status === 'ambiguous'">
-      <p v-if="!result.needsDevice" class="lead">
+      <p v-if="!result.needsDevice">
         {{ say("O który produkt chodzi?", "Which product do you mean?") }}
-        <span v-if="query" class="muted">{{ say(`Pasuje kilka pozycji do „${query}”.`, `Several items match “${query}”.`) }}</span>
+        <span v-if="query" class="quiet">{{ say(`Pasuje kilka pozycji do „${query}”.`, `Several items match “${query}”.`) }}</span>
       </p>
-      <component :is="result.needsDevice ? 'details' : 'div'" class="collapsible">
+      <component :is="result.needsDevice ? 'details' : 'div'">
         <summary v-if="result.needsDevice">{{ say(`pokaż wszystkie (${result.candidates?.length ?? 0})`, `show all (${result.candidates?.length ?? 0})`) }}</summary>
-        <ul class="list">
-          <li v-for="item in result.candidates ?? []" :key="item.sku">
-            <ProductLine :item="item" />
-          </li>
-        </ul>
+        <ProductRows :items="(result.candidates ?? []).map((item) => ({ item }))" />
       </component>
     </template>
 
     <template v-else-if="hasVariants">
-      <p class="lead">{{ say("Nie mamy tego w tym wariancie. Dostępne z tej grupy:", "We do not have this in that variant. Available in this group:") }}</p>
-      <component :is="result.needsDevice ? 'details' : 'div'" class="collapsible">
+      <p>{{ say("Nie mamy tego w tym wariancie. Dostępne z tej grupy:", "We do not have this in that variant. Available in this group:") }}</p>
+      <component :is="result.needsDevice ? 'details' : 'div'">
         <summary v-if="result.needsDevice">{{ say(`pokaż wszystkie (${result.candidates?.length ?? 0})`, `show all (${result.candidates?.length ?? 0})`) }}</summary>
-        <ul class="list">
-          <li v-for="item in result.candidates ?? []" :key="item.sku">
-            <ProductLine :item="item" />
-          </li>
-        </ul>
+        <ProductRows :items="(result.candidates ?? []).map((item) => ({ item }))" />
       </component>
     </template>
 
-    <p v-else-if="result.status === 'not_found' || !result.product" class="lead">
+    <p v-else-if="result.status === 'not_found' || !result.product">
       {{
         query
           ? say(`Brak produktu „${query}” w naszej ofercie.`, `No product “${query}” in our offer.`)
@@ -104,13 +96,13 @@ const missing = computed(() =>
 
     <template v-else>
       <div class="product">
-        <span class="pl">{{ productName(result.product) }}</span>
-        <span v-if="spoken() === 'pl' && otherName(result.product)" class="en">
+        <b>{{ productName(result.product) }}</b>
+        <span v-if="spoken() === 'pl' && otherName(result.product)" class="quiet">
           {{ otherName(result.product) }}
         </span>
-        <span v-if="result.product.cartridgeCode" class="en">{{ say(`kod wkładu: ${result.product.cartridgeCode}`, `cartridge code: ${result.product.cartridgeCode}`) }}</span>
-        <span v-if="fitsLabel(result.product)" class="en">{{ fitsLabel(result.product) }}</span>
-        <span class="muted small">
+        <span v-if="result.product.cartridgeCode" class="quiet">{{ say(`kod wkładu: ${result.product.cartridgeCode}`, `cartridge code: ${result.product.cartridgeCode}`) }}</span>
+        <span v-if="fitsLabel(result.product)" class="quiet">{{ fitsLabel(result.product) }}</span>
+        <span class="quiet">
           {{ money(result.product.unitPrice) }} {{ say("netto", "net") }} / {{ unitLabel(result.product) }}
           <template v-if="result.product.unitPriceGross !== undefined">
             {{ say(`· ok. ${money(result.product.unitPriceGross)} brutto`, `· about ${money(result.product.unitPriceGross)} gross`) }}
@@ -119,17 +111,17 @@ const missing = computed(() =>
       </div>
 
       <template v-if="result.status === 'available'">
-        <p class="headline ok">
+        <p class="now">
           {{ say(`Dostępne od ręki: ${qty(requested ?? availableNow)}`, `In stock now: ${qty(requested ?? availableNow)}`) }}
         </p>
-        <p v-if="pieces" class="pieces">{{ pieces }}</p>
-        <p v-if="result.total !== undefined" class="money">
+        <p v-if="pieces">{{ pieces }}</p>
+        <p v-if="result.total !== undefined">
           {{ say("Razem", "Total") }} <strong>{{ money(result.total) }} {{ say("netto", "net") }}</strong>
           <template v-if="tax">
             + VAT {{ tax.percent }} ({{ money(tax.amount) }}) = {{ money(result.totalGross!) }} {{ say("brutto", "gross") }}
           </template>
         </p>
-        <p v-if="result.shipDate || result.deliveryDate" class="muted small facts">
+        <p v-if="result.shipDate || result.deliveryDate" class="quiet facts-line">
           <span v-if="result.shipDate">{{ say(`do wysłania ${date(result.shipDate)}`, `ships ${date(result.shipDate)}`) }}</span>
           <span v-if="result.deliveryDate">{{ say(`dostawa ok. ${date(result.deliveryDate)}`, `delivery about ${date(result.deliveryDate)}`) }}</span>
         </p>
@@ -151,30 +143,30 @@ const missing = computed(() =>
           </template>
           <template v-if="pieces">
             <dt>{{ say("Sztuk", "Pieces") }}</dt>
-            <dd class="pieces-dd">{{ pieces }}</dd>
+            <dd>{{ pieces }}</dd>
           </template>
           <template v-if="result.total !== undefined">
             <dt>{{ say("Razem", "Total") }}</dt>
-            <dd class="total">
-              {{ money(result.total) }} {{ say("netto", "net") }}<span v-if="tax" class="gross">
+            <dd>
+              {{ money(result.total) }} {{ say("netto", "net") }}<span v-if="tax" class="quiet">
                 + VAT {{ tax.percent }} ({{ money(tax.amount) }}) = {{ money(result.totalGross!) }} {{ say("brutto", "gross") }}</span>
             </dd>
           </template>
         </dl>
 
         <div v-if="result.orderOption" class="option">
-          <p class="option-main">
+          <p class="now">
             <template v-if="availableNow > 0 && missing > 0">
-              {{ say(`Brakujące ${qty(missing)} możemy zamówić — całość do wysłania ${date(result.orderOption.expectedDate)}`, `We can order the missing ${qty(missing)}. All of it ships ${date(result.orderOption.expectedDate)}`) }}
+              {{ say(`Brakujące ${qty(missing)} możemy zamówić. Całość do wysłania ${date(result.orderOption.expectedDate)}`, `We can order the missing ${qty(missing)}. All of it ships ${date(result.orderOption.expectedDate)}`) }}
             </template>
             <template v-else-if="missing > 0">
-              {{ say(`${qty(missing)} możemy zamówić — całość do wysłania ${date(result.orderOption.expectedDate)}`, `We can order ${qty(missing)}. All of it ships ${date(result.orderOption.expectedDate)}`) }}
+              {{ say(`${qty(missing)} możemy zamówić. Całość do wysłania ${date(result.orderOption.expectedDate)}`, `We can order ${qty(missing)}. All of it ships ${date(result.orderOption.expectedDate)}`) }}
             </template>
             <template v-else>
-              {{ say(`Możemy zamówić ten produkt — wysyłka ${date(result.orderOption.expectedDate)}`, `We can order this product. It ships ${date(result.orderOption.expectedDate)}`) }}
+              {{ say(`Możemy zamówić ten produkt, wysyłka ${date(result.orderOption.expectedDate)}`, `We can order this product. It ships ${date(result.orderOption.expectedDate)}`) }}
             </template>
           </p>
-          <p class="option-source">
+          <p class="quiet">
             {{
               result.orderOption.source === "planned_restock"
                 ? say("Z dostawy, która jest już w drodze do magazynu.", "From a delivery already on its way to our warehouse.")
@@ -185,7 +177,7 @@ const missing = computed(() =>
             </template>
           </p>
         </div>
-        <p v-else class="no-option">
+        <p v-else class="quiet">
           <template v-if="result.product.restock">
             {{ say(`Najbliższa dostawa: do wysłania od ${date(result.product.restock.date)}.`, `Next delivery: ships from ${date(result.product.restock.date)}.`) }}
           </template>
@@ -194,16 +186,12 @@ const missing = computed(() =>
       </template>
 
       <div v-if="result.alternatives?.length" class="alternatives">
-        <p class="sub">
+        <p>
           {{ requested === undefined ? say("Zamienniki dostępne od ręki:", "Substitutes in stock now:") : say("Zamienniki dostępne od ręki w całej ilości:", "Substitutes in stock now in the full quantity:") }}
         </p>
-        <component :is="result.needsDevice ? 'details' : 'div'" class="collapsible">
+        <component :is="result.needsDevice ? 'details' : 'div'">
           <summary v-if="result.needsDevice">{{ say(`pokaż wszystkie (${result.alternatives.length})`, `show all (${result.alternatives.length})`) }}</summary>
-          <ul class="list">
-            <li v-for="item in result.alternatives" :key="item.sku">
-              <ProductLine :item="item" :show-restock="false" />
-            </li>
-          </ul>
+          <ProductRows :items="result.alternatives.map((item) => ({ item }))" />
         </component>
       </div>
     </template>
@@ -211,176 +199,17 @@ const missing = computed(() =>
 </template>
 
 <style scoped>
-.needs-device {
-  margin: 0 0 0.6rem;
-  padding: 0.45rem 0.65rem;
-  border-radius: 8px;
-  background: var(--gap);
-  color: var(--gap-ink);
-  font-weight: 600;
-  font-size: 0.9rem;
-}
-
-details.collapsible summary {
-  margin-top: 0.3rem;
-  font-size: 0.84rem;
-  color: var(--muted);
-  cursor: pointer;
-}
-
-details.collapsible[open] summary {
-  margin-bottom: 0.2rem;
-}
-
-.lead {
-  margin: 0 0 0.4rem;
-}
-
-.muted {
-  color: var(--muted);
-}
-
-.small {
-  font-size: 0.8rem;
-}
-
-.product {
-  display: grid;
-  gap: 0.05rem;
-  margin-bottom: 0.6rem;
-}
-
-.pl {
-  font-weight: 650;
-  font-size: 1rem;
-  overflow-wrap: anywhere;
-}
-
-.en {
-  font-size: 0.78rem;
-  color: var(--muted);
-}
-
-.headline {
-  margin: 0;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.headline.ok {
-  color: var(--accent);
-}
-
-.facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.1rem 0.9rem;
-  margin: 0.25rem 0 0;
-}
-
-.split .gross {
-  font-weight: 400;
-  color: var(--muted);
-}
-
-.pieces,
-.split dd.pieces-dd {
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
-
-p.pieces {
-  margin: 0.2rem 0 0;
-  font-size: 0.88rem;
-}
-
-.money {
-  margin: 0.2rem 0 0;
-  font-variant-numeric: tabular-nums;
-}
-
-.split {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 0.2rem 1rem;
-  margin: 0 0 0.6rem;
-  font-size: 0.9rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.split dt {
-  color: var(--muted);
-}
-
-.split dd {
-  margin: 0;
-  font-weight: 600;
-}
-
-.split dd.ok {
-  color: var(--accent);
-}
-
-.split dd.bad {
-  color: var(--danger);
-}
-
-.option {
-  border-radius: 10px;
-  padding: 0.55rem 0.75rem;
-  background: color-mix(in srgb, var(--accent) 11%, var(--surface));
-  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
-}
-
-.option p {
-  margin: 0;
-}
-
-.option-main {
-  font-weight: 650;
-}
-
-.option-source,
-.no-option {
-  font-size: 0.82rem;
-  color: var(--muted);
-}
-
-.no-option {
-  margin: 0;
-}
-
-.alternatives {
-  margin-top: 0.75rem;
-  padding-top: 0.6rem;
-  border-top: 1px dashed var(--line);
-}
-
-.sub {
-  margin: 0 0 0.35rem;
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--muted);
-}
-
-.list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.list li {
-  padding: 0.45rem 0;
-  border-top: 1px solid var(--line);
-}
-
-.list li:first-child {
-  border-top: none;
-  padding-top: 0;
-}
-
-.list li:last-child {
-  padding-bottom: 0;
-}
+.product { display: grid; overflow-wrap: anywhere; }
+:is(p, dd) { margin: 0; }
+.now { font-weight: 600; }
+.facts-line { display: flex; flex-wrap: wrap; gap: 0 14px; }
+.split { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; margin: 0; font-size: var(--t2); font-variant-numeric: tabular-nums; }
+.split dt { color: var(--soft); }
+.split dd { font-weight: 600; overflow-wrap: anywhere; }
+.split .quiet { font-weight: 400; }
+.split .ok { color: var(--ok); }
+.split .bad { color: var(--bad); }
+.option { padding: 10px 12px; border-radius: var(--r2); background: var(--pick); }
+.option .quiet { color: inherit; }
+.alternatives { display: grid; gap: 8px; }
 </style>

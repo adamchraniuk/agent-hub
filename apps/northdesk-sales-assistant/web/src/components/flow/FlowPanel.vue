@@ -353,7 +353,7 @@ function speaker(current: ConversationTurn): string {
 
 .flow-canvas {
   position: sticky;
-  top: calc(var(--topbar-height, 56px) + 1rem);
+  top: 1rem;
 }
 
 .flow-head {

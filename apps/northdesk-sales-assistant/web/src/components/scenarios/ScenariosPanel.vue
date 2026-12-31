@@ -15,12 +15,13 @@ type View =
 
 const view = ref<View>({ name: "list" });
 const editorKey = ref(0);
+const page = ref<HTMLElement>();
 
 function show(next: View) {
   view.value = next;
   scenarios.error = undefined;
   if (next.name === "edit") editorKey.value += 1;
-  window.scrollTo({ top: 0 });
+  page.value?.closest(".view")?.scrollTo({ top: 0 });
 }
 
 onMounted(loadScenarios);
@@ -28,7 +29,7 @@ onActivated(loadScenarios);
 </script>
 
 <template>
-  <main class="scenarios-page">
+  <main ref="page" class="scenarios-page">
     <nav v-if="view.name === 'list' || view.name === 'batches'" class="subtabs" :aria-label="say('Obszary scenariuszy', 'Scenario areas')">
       <button type="button" :class="{ active: view.name === 'list' }" :aria-pressed="view.name === 'list'" @click="show({ name: 'list' })">
         {{ say("Scenariusze", "Scenarios") }}

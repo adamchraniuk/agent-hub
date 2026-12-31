@@ -3,7 +3,7 @@ import { say } from "language";
 import { computed } from "vue";
 import type { CompatibilityResult } from "../../../../shared/types.ts";
 import { deviceWords } from "./deviceWords.ts";
-import ProductLine from "./ProductLine.vue";
+import ProductRows from "./ProductRows.vue";
 import ResultCard from "./ResultCard.vue";
 
 const props = defineProps<{ result: CompatibilityResult }>();
@@ -23,23 +23,21 @@ const hasProducts = computed(
     (props.result.products ?? []).length > 0,
 );
 const LABELS = {
-  matched: say("Pasuje", "Fits"),
-  suggested: say("Do sprawdzenia", "To check"),
-  device_unknown: say("Nieznany model", "Unknown model"),
-  no_product: say("Brak w ofercie", "Not in the offer"),
+  matched: say("pasuje", "fits"),
+  suggested: say("do sprawdzenia", "to check"),
+  device_unknown: say("nieznany model", "unknown model"),
+  no_product: say("brak w ofercie", "not in the offer"),
 } as const;
 </script>
 
 <template>
   <ResultCard
-    :tone="result.status === 'matched' ? 'ok' : result.status === 'device_unknown' ? 'warn' : 'neutral'"
+    :tone="result.status === 'matched' ? 'ok' : result.status === 'no_product' ? 'neutral' : 'warn'"
     :title="words.title"
     :label="LABELS[result.status]"
-    class="compatibility"
-    :class="{ suggested }"
   >
     <template v-if="hasProducts">
-      <p v-if="suggested" class="hint" role="note">
+      <p v-if="suggested" class="issue">
         {{
           say(
             `Podpowiedź — prosimy sprawdzić ${words.check}${codes ? ` (np. ${result.cartridgeCodes[0]})` : ""} przed zamówieniem.`,
@@ -57,12 +55,8 @@ const LABELS = {
         </template>
         <template v-else>{{ say("Pasujące produkty —", "Products that fit:") }} <strong>{{ codes }}</strong>{{ say(":", "") }}</template>
       </p>
-      <ul class="list">
-        <li v-for="item in result.products" :key="item.sku">
-          <ProductLine :item="item" />
-        </li>
-      </ul>
-      <p v-if="notCarried.length > 0" class="not-carried">{{ say(`Nie prowadzimy: ${notCarried.join(", ")}`, `We do not carry: ${codeNames(notCarried)}`) }}</p>
+      <ProductRows :items="result.products.map((item) => ({ item }))" />
+      <p v-if="notCarried.length > 0" class="quiet">{{ say(`Nie prowadzimy: ${notCarried.join(", ")}`, `We do not carry: ${codeNames(notCarried)}`) }}</p>
     </template>
 
     <template v-else-if="result.status === 'device_unknown'">
@@ -70,7 +64,7 @@ const LABELS = {
         {{ say("Nie rozpoznajemy tego modelu", "We do not recognise this model") }}<template v-if="result.device"> ({{ result.device }})</template>.
         {{ say("Proszę podać", "Please give us") }} {{ result.deviceKind === "printer" ? say("kod z etykiety obecnego wkładu", "the code on the label of your cartridge") : words.askCode }}.
       </p>
-      <p v-if="notCarried.length > 0" class="not-carried">{{ say(`Nie prowadzimy: ${notCarried.join(", ")}`, `We do not carry: ${codeNames(notCarried)}`) }}</p>
+      <p v-if="notCarried.length > 0" class="quiet">{{ say(`Nie prowadzimy: ${notCarried.join(", ")}`, `We do not carry: ${codeNames(notCarried)}`) }}</p>
     </template>
 
     <p v-else class="lead">
@@ -86,53 +80,5 @@ const LABELS = {
 </template>
 
 <style scoped>
-.compatibility.suggested {
-  border-style: dashed;
-  border-color: color-mix(in srgb, var(--muted) 55%, var(--line));
-  background: color-mix(in srgb, var(--surface) 55%, var(--bg));
-  box-shadow: none;
-}
-
-.compatibility.suggested .list {
-  opacity: 0.88;
-}
-
-.not-carried {
-  margin: 0.5rem 0 0;
-  padding-top: 0.45rem;
-  border-top: 1px solid var(--line);
-  font-size: 0.84rem;
-  color: var(--muted);
-}
-
-.hint {
-  margin: 0 0 0.55rem;
-  padding: 0.45rem 0.65rem;
-  border-radius: 8px;
-  border: 1px dashed color-mix(in srgb, var(--gap-ink) 45%, transparent);
-  background: var(--gap);
-  color: var(--gap-ink);
-  font-weight: 600;
-  font-size: 0.86rem;
-}
-
-.lead {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-.list {
-  list-style: none;
-  margin: 0.45rem 0 0;
-  padding: 0;
-}
-
-.list li {
-  padding: 0.5rem 0;
-  border-top: 1px solid var(--line);
-}
-
-.list li:last-child {
-  padding-bottom: 0;
-}
+.lead { overflow-wrap: anywhere; }
 </style>
