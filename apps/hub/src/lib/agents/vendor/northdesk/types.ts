@@ -275,6 +275,12 @@ export type OrderRequest = {
   click?: string;
 };
 
+/** An order request for its sender or an admin, without who sent it and where it goes. */
+export type OrderState = Pick<OrderRequest, "id" | "status" | "createdAt" | "amendedAt" | "decidedAt" | "receipt" | "total" | "totalGross"> & {
+  company: string;
+  lines: Pick<OrderRequestLine, "name" | "namePl" | "unitPl" | "quantity" | "unitPrice">[];
+};
+
 export type InvoiceParty = { name: string; taxId: string; address: string };
 
 /** The sales Invoice of an accepted order request. All amounts are in PLN. */

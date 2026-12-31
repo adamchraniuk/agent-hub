@@ -2,7 +2,7 @@ import type { Identity } from "auth-client";
 import { generateId } from "ai";
 import { type Database, json, openDatabase, type Queries } from "database";
 import { say } from "language";
-import { orderSent, ACTIVE, linkTo, type HubMessage, type Review, type RunRecord, type RunStatus } from "../contract";
+import { type TrailRequest, orderSent, ACTIVE, linkTo, type HubMessage, type Review, type RunRecord, type RunStatus } from "../contract";
 import { Conflict, NotFound } from "../respond";
 import { lastCard, openPlot } from "../stream/thread";
 import { ArtifactStore, type Joined } from "./artifacts";
@@ -337,6 +337,14 @@ export class HubStore {
     const is = (sql: string, value: unknown) => (value === undefined ? [] : [sql.replace("?", `$${values.push(value)}`)]);
     const where = [...is("agent_id = ?", agentId), ...is("conversation_id = ?", conversationId), ...is("conversation_id IN (SELECT id FROM conversations WHERE owner = ?)", owner), ...(marked ? ["mark IS NOT NULL"] : [])];
     return (await this.db.all<Row>(`${RUN} ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY started_at DESC, seq DESC LIMIT $1`, values)).map(recordOf);
+  }
+
+  /** The answers of a person's own conversations that sent or changed this order, from the oldest, each with the words that led to it. */
+  ofOrder(order: string, owner: string): Promise<(TrailRequest & { message: HubMessage })[]> {
+    return this.db.all(`SELECT asked.record ->> 'request' AS text, asked.started_at AS at, json_build_object('id', c.id, 'title', c.title) AS conversation, m.content AS message
+      FROM runs r JOIN conversations c ON c.id = r.conversation_id JOIN messages m ON m.conversation_id = c.id AND m.id = r.record ->> 'messageId'
+      JOIN LATERAL (SELECT record, started_at FROM runs WHERE conversation_id = c.id AND record ->> 'messageId' = m.id AND record ->> 'decides' IS DISTINCT FROM 'true' ORDER BY seq DESC LIMIT 1) AS asked ON true
+      WHERE c.owner = $1 AND r.agent_id = 'northdesk' AND r.record ->> 'ref' = $2 ORDER BY r.seq`, [owner, order]);
   }
 
   async run(id: string): Promise<RunRecord | null> {
