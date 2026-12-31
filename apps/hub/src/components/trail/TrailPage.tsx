@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { ArtifactSaved, InvoicesView, Trail } from "@/lib/contract";
 import { trailAddress, type TrailStart } from "@/lib/trail/address";
-import { momentsOf, placesOf, VALUES, type ValueKind } from "@/lib/trail/moments";
+import { momentsOf, placesOf, VALUES, type ValueKind, withPart } from "@/lib/trail/moments";
 import { api, messageOf, useApi } from "../api";
 import { ArtifactWindow } from "../ArtifactWindow";
 import { InvoicesFrame } from "../InvoicesFrame";
@@ -72,7 +72,7 @@ export function TrailPage({ kind, id, invoicesAgent }: TrailStart & { invoicesAg
     setAsking(true);
     setProblem("");
     try {
-      set({ ...trail, ...(await api<Trail>(`${address}?ask=${trail.silent.join(",")}`)) });
+      set(withPart(trail, await api<Trail>(`${address}?ask=${trail.silent.join(",")}`)));
     } catch (failure) { setProblem(messageOf(failure)); }
     setAsking(false);
   };

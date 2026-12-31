@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { COST, cost, letter, ORDER, order, other, report, sale, unpaid } from "../../testing/trail";
 import type { Trail, TrailArtifact, TrailInvoice } from "../contract";
-import { amountsIn, goesIfPaid, momentsOf, placesOf } from "./moments";
+import { amountsIn, goesIfPaid, momentsOf, placesOf, withPart } from "./moments";
 
 const artifact = (rest: object): TrailArtifact => ({ id: "a", version: 1, last: 1, others: [], createdAt: "2026-12-31T07:05:00.000Z", ...rest }) as unknown as TrailArtifact;
 /** The hub leaves only the rows of the Trail in a report. */
@@ -54,4 +54,21 @@ test("a trial takes away only the same finding of the same invoice", () => {
   expect(goesIfPaid({ ...unpaid, invoice: "another" }, invoice)).toBe(false);
   expect(goesIfPaid({ ...unpaid, said: { ...unpaid.said, pl: { ...unpaid.said.pl, amount: "600,00 zł" } } }, invoice)).toBe(false);
   expect(goesIfPaid({ invoice: COST, said: { en: { ...unpaid.said.en }, pl: { ...unpaid.said.pl } } }, invoice)).toBe(true);
+});
+
+test("a part that comes later takes its place among the others, whichever agent was silent", () => {
+  const { request, placed, invoices, artifacts } = whole();
+  const all = momentsOf(whole());
+  const withoutInvoices: Trail = { order: ORDER, silent: ["invoices"], request, placed, invoices: [], artifacts: [] };
+  const withoutOrder: Trail = { order: ORDER, silent: ["northdesk"], request, placed: { from: "chat", now: order({ status: "open", decidedAt: undefined }) }, invoices, artifacts };
+  expect(kinds(withoutInvoices)).toEqual(["request", "order", "decision"]);
+  expect(kinds(withoutOrder)).not.toContain("decision");
+  const later = [withPart(withoutInvoices, { order: ORDER, silent: [], invoices, artifacts }), withPart(withoutOrder, { order: ORDER, silent: [], request, placed })];
+  for (const trail of later) {
+    expect(trail.silent).toEqual([]);
+    expect(momentsOf(trail)).toEqual(all);
+    for (const kind of ["amount", "quantity", "company"] as const) expect(placesOf(momentsOf(trail), kind)).toEqual(placesOf(all, kind));
+  }
+  const still = withPart(withoutInvoices, withoutInvoices);
+  expect([still.silent, kinds(still)]).toEqual([["invoices"], ["request", "order", "decision"]]);
 });

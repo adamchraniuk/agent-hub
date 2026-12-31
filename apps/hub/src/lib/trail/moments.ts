@@ -15,6 +15,9 @@ const warsaw = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Warsaw", yea
 export const isDay = (at: string) => at.length === 10;
 const dayOf = (at: string) => (isDay(at) ? at : warsaw.format(new Date(at)));
 
+/** Adds what an agent said when it was asked again. What the page already has from the others stays. */
+export const withPart = (trail: Trail, part: Trail): Trail => ({ ...trail, ...part });
+
 export function momentsOf({ request, placed, invoices = [], artifacts = [] }: Trail): Moment[] {
   const all: Moment[] = [];
   if (request) all.push({ key: "request", kind: "request", at: request.at, request });
