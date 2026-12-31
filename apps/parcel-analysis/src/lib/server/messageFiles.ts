@@ -14,9 +14,11 @@ const KEPT_MS = 60 * 60_000;
 const [OF_ONE, OF_ALL] = [6, 24];
 
 export class FileRefused extends Error {}
+/** Another time, on a computer with less to do, the same file may open. */
+class TooSlow extends FileRefused {}
 const refuse = (pl: string, en: string): never => { throw new FileRefused(say(pl, en)); };
 
-interface Kept { person: string; type: string; content: Uint8Array | null; place: FilePlace | null; until: number }
+interface Kept { person: string; type: string; content: Uint8Array | null; place: FilePlace | null; refused: FileRefused | null; until: number }
 const holder = globalThis as { parcelFiles?: Map<string, Kept> };
 /** Only in memory: such a document names the owners of land, so it is never written down. */
 function kept(): Map<string, Kept> {
@@ -40,23 +42,29 @@ async function bytesOf(request: Request): Promise<Uint8Array> {
   return new Uint8Array(Buffer.concat(parts));
 }
 
+/** The oldest file of the person makes room, and when there is no place at all, one of whoever keeps the most. */
+function makeRoom(files: Map<string, Kept>, person: string) {
+  const unread = new Map<string, string[]>();
+  for (const [id, file] of files) if (file.content) unread.set(file.person, [...(unread.get(file.person) ?? []), id]);
+  const own = unread.get(person) ?? [];
+  if (own.length >= OF_ONE) files.delete(own[0]!);
+  else if ([...unread.values()].reduce((sum, { length }) => sum + length, 0) >= OF_ALL) {
+    const most = [...unread.values()].toSorted((a, b) => b.length - a.length)[0]!;
+    if (most.length < 2) throw new Busy(say("Zbyt wiele plików czeka teraz na odczytanie. Spróbuj ponownie za kilka minut.", "Too many files are waiting to be read now. Try again in a few minutes."));
+    files.delete(most[0]!);
+  }
+}
+
 export async function keepFile(request: Request): Promise<string> {
   const person = owner();
-  const room = () => {
-    const waiting = [...kept().values()].filter(({ content }) => content);
-    if (waiting.length >= OF_ALL) throw new Busy(say("Zbyt wiele plików czeka teraz na odczytanie. Spróbuj ponownie za kilka minut.", "Too many files are waiting to be read now. Try again in a few minutes."));
-  };
-  room();
   const content = await bytesOf(request);
   const type = typeOf(content);
   if (type === "heic") refuse("Zdjęć HEIC nie da się odczytać. Zapisz je jako JPEG.", "HEIC pictures cannot be read. Save it as JPEG.");
   if (!type) refuse("To nie jest PDF ani zdjęcie JPEG, PNG lub WebP.", "This is not a PDF or a picture in JPEG, PNG or WebP.");
-  room();
   const files = kept();
-  const own = [...files].filter(([, file]) => file.person === person && file.content);
-  for (const [id] of own.slice(0, Math.max(0, own.length - OF_ONE + 1))) files.delete(id);
+  makeRoom(files, person);
   const id = crypto.randomUUID();
-  files.set(id, { person, type: type!, content, place: null, until: Date.now() + KEPT_MS });
+  files.set(id, { person, type: type!, content, place: null, refused: null, until: Date.now() + KEPT_MS });
   setTimeout(kept, KEPT_MS + 1000).unref();
   return id;
 }
@@ -73,7 +81,7 @@ async function pagesOf(content: Uint8Array, type: string, signal?: AbortSignal) 
   } catch (error) {
     if (!(error instanceof NotOpened)) throw error;
     return {
-      slow: () => refuse("Otwieranie tego pliku trwa zbyt długo. Zapisz go w prostszej postaci, na przykład jako zdjęcie.", "Opening this file takes too long. Save it in a simpler form, for example as a picture."),
+      slow: () => { throw new TooSlow(say("Otwieranie tego pliku trwa zbyt długo. Zapisz go w prostszej postaci, na przykład jako zdjęcie.", "Opening this file takes too long. Save it in a simpler form, for example as a picture.")); },
       broken: () => refuse("Tego pliku nie da się otworzyć. Może być uszkodzony.", "This file cannot be opened. It may be damaged."),
       locked: () => refuse("Ten PDF jest zabezpieczony hasłem. Zapisz go bez hasła.", "This PDF is protected by a password. Save it without one."),
       long: () => refuse(`Ten PDF ma więcej niż ${MAX_PAGES} stron. Zostaw w nim strony z numerem działki.`, `This PDF has more than ${MAX_PAGES} pages. Leave the pages with the number of the plot.`),
@@ -87,7 +95,12 @@ export async function placeOfFile(id: string, call: ModelCall, signal?: AbortSig
   const file = kept().get(id);
   if (!file || file.person !== owner()) return refuse("Nie mam już tego pliku. Dodaj go do wiadomości jeszcze raz.", "I no longer have this file. Add it to the message again.");
   if (file.place) return file.place;
-  const place = await readFilePlace(call, await pagesOf(file.content!, file.type, signal), signal);
+  if (file.refused) throw file.refused;
+  const pages = await pagesOf(file.content!, file.type, signal).catch((error: unknown) => {
+    if (error instanceof FileRefused && !(error instanceof TooSlow)) Object.assign(file, { refused: error, content: null });
+    throw error;
+  });
+  const place = await readFilePlace(call, pages, signal);
   Object.assign(file, { place, content: null });
   return place;
 }

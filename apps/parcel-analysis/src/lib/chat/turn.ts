@@ -123,19 +123,20 @@ export function chatTurn({ text, files, last, selected = 0, skills: fromHub }: z
       let named = false;
       if (files.length) {
         status(say("Czytam plik i szukam działki.", "Reading the file and looking for the plot."));
-        const { read: inFiles, found } = await locateFiles(files, { signal, live });
+        const { read: inFiles, found, missing } = await locateFiles(files, { signal, live });
         const said = () => readFrom(inFiles);
-        if (found.places.length !== 1) {
+        const absent = () => (missing.length ? ` ${say(`W rejestrze nie znalazłem: ${missing.join(", ")}.`, `I did not find in the register: ${missing.join(", ")}.`)}` : "");
+        if (found.places.length !== 1 || (missing.length && text)) {
           if (found.places.length) {
             choose(found.places.map((p) => ({ label: inSpoken(p.label), send: text ? `${p.id}: ${text}` : inSpoken(showWords(p.id)) })));
-            return reply(() => `${said()} ${say("O którą działkę chodzi?", "Which plot do you mean?")}`);
+            return reply(() => `${said()}${absent()} ${say("O którą działkę chodzi?", "Which plot do you mean?")}`);
           }
           writer.write({ type: "data-map", data: found.area ? { ...found.area, label: inSpoken(found.area.label) } : { label: "", at: null, zoom: 6 } });
           return reply(() => `${said() || say("Nie znalazłem w pliku numeru działki ani jej adresu.", "I found no plot number and no address of the plot in the file.")} ${found.problem[spoken()]} ${say("Wskaż działkę na mapie albo napisz jej numer z obrębem i miejscowością.", "Point to the plot on the map, or write its number with the precinct and the town.")}`.replace(/ {2,}/g, " "));
         }
         const [place] = found.places;
         id = place!.id;
-        intro = () => `${said()} ${say(`W rejestrze to ${place!.id}, ${place!.where.pl}. Sprawdź, czy to ta działka.`, `In the register it is ${place!.id}, ${place!.where.en}. Check that it is the right one.`)} `;
+        intro = () => `${said()}${absent()} ${say(`W rejestrze to ${place!.id}, ${place!.where.pl}. Sprawdź, czy to ta działka.`, `In the register it is ${place!.id}, ${place!.where.en}. Check that it is the right one.`)} `;
         named = true;
         if (!text) read = { action: "show", skill: null, variant: null, answer: "" };
       }
@@ -205,7 +206,7 @@ export function chatTurn({ text, files, last, selected = 0, skills: fromHub }: z
       };
       const askToConfirm = () => {
         choose([{ label: say("Zatwierdzone, ułóż warianty", "Confirmed, lay out variants"), send: inSpoken(BUTTONS.layout) }]);
-        return reply(() => say(`Parametry planu zmieniły się w trakcie mojej pracy, więc zostawiam Twoje. Zatwierdź je w zakładce „${planTab}” i wyślij wiadomość ponownie.`, `The parameters of the plan changed while I was working, so yours stay. Confirm them in the “${planTab}” tab and send the message again.`));
+        return reply(() => intro() + say(`Parametry planu zmieniły się w trakcie mojej pracy, więc zostawiam Twoje. Zatwierdź je w zakładce „${planTab}” i wyślij wiadomość ponownie.`, `The parameters of the plan changed while I was working, so yours stay. Confirm them in the “${planTab}” tab and send the message again.`));
       };
       if (read.action === "zoning") {
         const kept = !(await readPlan());
@@ -223,7 +224,7 @@ export function chatTurn({ text, files, last, selected = 0, skills: fromHub }: z
         const wouldLose = () => !replaced && project.variants.some((v) => v.edited);
         const askFirst = () => {
           choose([{ label: say("Ułóż od nowa i zastąp obecne", "Lay out from scratch and replace the present ones"), send: button ? inSpoken(BUTTONS.again) : `${inSpoken(BUTTONS.again)}: ${wish}` }]);
-          return reply(() => say("W wariantach są Twoje ręczne zmiany, a nowe układanie je skasuje. Mam układać od nowa? Możesz też opisać zmianę w obecnym wariancie.", "The variants hold changes that you made by hand, and a new layout will delete them. Shall I lay out from scratch? You can also describe a change in the present variant."));
+          return reply(() => intro() + say("W wariantach są Twoje ręczne zmiany, a nowe układanie je skasuje. Mam układać od nowa? Możesz też opisać zmianę w obecnym wariancie.", "The variants hold changes that you made by hand, and a new layout will delete them. Shall I lay out from scratch? You can also describe a change in the present variant."));
         };
         if (wouldLose()) return askFirst();
         const wanted = read.skill;
@@ -296,7 +297,7 @@ export function chatTurn({ text, files, last, selected = 0, skills: fromHub }: z
       show();
       const { layout } = project.variants[index]!;
       const design = await withCatalogue(async () => designText(layout));
-      reply(() => `${isDeepStrictEqual(layout.elements, old.elements) ? say(`Rysunek wariantu „${shownName(layout.name)}” zostaje bez zmian.`, `The drawing of the variant “${shownName(layout.name)}” stays as it was.`) : say(`Zmieniłem wariant „${shownName(layout.name)}”.`, `I have changed the variant “${shownName(layout.name)}”.`)} ${[takenBack(editsSince(base, old.elements), layout.elements), design].filter(Boolean).join(" ")}`);
+      reply(() => `${intro()}${isDeepStrictEqual(layout.elements, old.elements) ? say(`Rysunek wariantu „${shownName(layout.name)}” zostaje bez zmian.`, `The drawing of the variant “${shownName(layout.name)}” stays as it was.`) : say(`Zmieniłem wariant „${shownName(layout.name)}”.`, `I have changed the variant “${shownName(layout.name)}”.`)} ${[takenBack(editsSince(base, old.elements), layout.elements), design].filter(Boolean).join(" ")}`);
     }, (waits) => writer.write({ type: "data-status", data: { text: waits ? say("Czekam na wolny model.", "Waiting for a free model.") : doing }, transient: true })).finally(() => noteChange().catch((error: unknown) => console.error("The change of the plot was not noted:", error)))),
   });
 }

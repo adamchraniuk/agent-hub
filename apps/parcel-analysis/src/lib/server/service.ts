@@ -415,12 +415,12 @@ export async function exportInput(id: string, index: number) {
 export { LayoutRefused, ModelUnavailable, ParcelNotFound };
 
 /** Finds the plots that added files are about. The model only copies the place out, the registers search. */
-export async function locateFiles(files: { id: string }[], { signal, live }: { signal?: AbortSignal; live?: Note } = {}): Promise<{ read: FilePlace[]; found: Located<Both> }> {
+export async function locateFiles(files: { id: string }[], { signal, live }: { signal?: AbortSignal; live?: Note } = {}): Promise<{ read: FilePlace[]; found: Located<Both>; missing: string[] }> {
   const started = performance.now();
   const read = await Promise.all(files.map(({ id }) => placeOfFile(id, drawingModel("file"), signal)));
   const all = await Promise.all(read.map(findFromFile));
   const places = all.flatMap((one) => one.places);
   const found = { places: places.filter(({ id }, at) => places.findIndex((other) => other.id === id) === at), area: all.find(({ area }) => area)?.area ?? null, problem: all.find(({ problem }) => problem.pl)?.problem ?? { pl: "", en: "" } };
   live?.({ title: say("Szukanie działki z pliku", "Finding the plot from a file"), detail: found.places.map(({ id }) => id).join(", ") || inSpoken(found.problem) || say("Plik nie podaje działki.", "The file names no plot."), path: ["chat", "readFile", "model", "readFile", "chat", "locate", "sources", "locate", "chat"], ms: Math.round(performance.now() - started) });
-  return { read, found };
+  return { read, found, missing: all.flatMap((one) => one.missing) };
 }

@@ -1,8 +1,8 @@
 import { useSay } from "language/react";
 import { generateId } from "ai";
 import { useEffect, useRef, useState } from "react";
-import type { AgentId, FileRef, FilesOffer } from "@/lib/contract";
-import { type Hints, mostAtOnce, refusalOf, takersFor } from "@/lib/files";
+import { agentNames, type AgentId, type FileRef, type FilesOffer } from "@/lib/contract";
+import { type Hints, mostAtOnce, refusalOf, silentFor, takersFor } from "@/lib/files";
 import { api, messageOf, passFile, useApi } from "./api";
 
 export interface Picked {
@@ -63,7 +63,16 @@ export function useFiles(active: boolean) {
     const known = await api<FilesOffer[]>("/api/files").catch(() => []);
     if (known.length) offers.set(known);
     const good = all.current.filter(({ refused }) => !refused);
-    const takers = takersFor(known, good.map(({ file }) => file.name), hints);
+    const names = good.map(({ file }) => file.name);
+    const silent = known.length ? silentFor(known, names, hints) : null;
+    if (silent) {
+      const problem = say(`Agent „${agentNames(say)[silent]}” nie przyjmuje teraz plików. Spróbuj ponownie za chwilę.`, `The agent “${agentNames(say)[silent]}” does not take files now. Try again in a moment.`);
+      change(all.current.map((one) => (one.refused ? one : { ...one, problem })));
+      setBetween([]);
+      setSending(false);
+      return [];
+    }
+    const takers = takersFor(known, names, hints);
     setBetween(takers.length > 1 ? takers : []);
     const [taker] = takers;
     const offer = known.find(({ agentId }) => agentId === taker);

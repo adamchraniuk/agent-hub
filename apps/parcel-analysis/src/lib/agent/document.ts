@@ -1,7 +1,7 @@
 import type { Page } from "documents";
 import { z } from "zod";
 import { PARCEL_ID } from "../parcelId";
-import type { ModelCall } from "./model";
+import { type ModelCall, ModelFailure } from "./model";
 
 const MOST = 6;
 const text = (what: string) => z.string().nullable().describe(what);
@@ -42,7 +42,10 @@ const NAME = /^[\p{L}\d][\p{L}\d .'’()/-]{0,59}$/u;
 export async function readFilePlace(call: ModelCall, pages: Page[], signal?: AbortSignal): Promise<FilePlace> {
   const written = pages.map((page, at) => `<page number="${at + 1}">\n${"text" in page ? page.text.slice(0, 20_000) : "(a picture)"}\n</page>`).join("\n");
   const images = pages.flatMap(({ image }) => (image ? [{ data: Buffer.from(image, "base64"), mediaType: "image/jpeg" }] : []));
-  const { value } = await call({ system: SYSTEM, schema: form, signal, images, prompt: `<document>\n${written}\n</document>` });
+  const { value } = await call({ system: SYSTEM, schema: form, signal, images, prompt: `<document>\n${written}\n</document>` }).catch((error: unknown) => {
+    // Its cause has the whole answer, maybe with a name of an owner, and errors go to the log.
+    throw error instanceof ModelFailure ? new ModelFailure(error.message, error.usage) : error;
+  });
   const all = pages.every((page) => "text" in page && !page.image) ? pages.map((page) => ("text" in page ? page.text : "")).join("\n") : null;
   const plots = value.plots.flatMap((plot): FilePlot[] => {
     const number = plot.number.replace(/\s/g, "");

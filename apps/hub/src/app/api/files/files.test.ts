@@ -5,7 +5,8 @@ import { startFakeAgents } from "../../../testing/fakeAgents";
 import recorded from "../../../testing/recorded/invoices.json";
 import { startRedis } from "../../../testing/redis";
 import type { FileRef, FilesOffer, HubMessage, RunRecord } from "../../../lib/contract";
-import { takersFor } from "../../../lib/files";
+import { fits } from "../../../lib/router/rules";
+import { silentFor, takersFor } from "../../../lib/files";
 import { tasks } from "../../../lib/queue/shared";
 import { startWorker } from "../../../lib/queue/work";
 import { hubPrompt } from "../../../lib/hub";
@@ -234,4 +235,15 @@ test("what tells whom files are for: the only taker, the choice of the person, t
   for (const name of ["wypis i wyrys.pdf", "dzialka.jpg", "mapa_do_celow.pdf", "MDCP.pdf"]) expect([name, to([name], { present: "invoices" })]).toEqual([name, ["parcel"]]);
   expect(to(["mapa.pdf", "faktura.pdf"])).toEqual(["parcel", "invoices"]);
   expect(to(["skan.pdf"], { present: "parcel" })).toEqual(["parcel"]);
+
+  const plotsDown = offers.slice(1);
+  for (const hints of [{ chosen: "parcel" }, { worded: "parcel" }, { present: "parcel" }] as const) expect(silentFor(plotsDown, ["skan.pdf"], hints)).toBe("parcel");
+  expect(silentFor(plotsDown, ["wypis i wyrys.pdf"], {})).toBe("parcel");
+  expect(silentFor(plotsDown, ["a.xml"], { chosen: "parcel" })).toBeNull();
+  expect(silentFor(plotsDown, ["skan.pdf"], { chosen: "writing" })).toBeNull();
+  expect(silentFor(offers, ["skan.pdf"], { chosen: "parcel" })).toBeNull();
+});
+
+test("an extract from the land register is about a plot, and a request to write something out is not", () => {
+  expect(["Znajdź działkę z wypisu", "Mam wypis i wyrys", "Wypisz faktury", "Wypisz mi to w punktach"].map(fits)).toEqual(["parcel", "parcel", "invoices", null]);
 });

@@ -220,6 +220,13 @@ test("a file that two agents take goes by its words or its name, and otherwise t
   await expect(page.getByRole("list", { name: "Pliki do wysłania" }).getByRole("listitem").first()).toContainText("Najwyżej naraz: 3");
 });
 
+test("a document of a plot is not sent to another agent when the one for plots does not take files", async ({ page }) => {
+  await page.getByTestId("files").setInputFiles([file("wypis i wyrys.pdf")]);
+  await page.getByRole("button", { name: "Wyślij" }).click();
+  await expect(page.getByRole("list", { name: "Pliki do wysłania" })).toContainText("Agent „Działki” nie przyjmuje teraz plików");
+  expect((await stats(page)).files).toEqual([]);
+});
+
 test("the largest file reaches its agent whole", async ({ page }) => {
   await page.getByTestId("files").setInputFiles([{ name: "skan.pdf", mimeType: "application/pdf", buffer: Buffer.alloc(8_000_000, "made up ") }]);
   await page.getByRole("button", { name: "Wyślij" }).click();

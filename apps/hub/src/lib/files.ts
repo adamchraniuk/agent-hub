@@ -30,8 +30,10 @@ export const requestOf = (say: Say, text: string, files: FileRef[]) => [text, fi
 /** Names of files are short and often without Polish letters. */
 const NAMES: Partial<Record<AgentId, RegExp>> = {
   invoices: /faktur|invoice|rachun|paragon|(?<!\p{L})(?:fv|fvat|fs|ksef)(?!\p{L})/iu,
-  parcel: /dzia[łl]k|wypis|wyrys|(?<!\p{L})(?:map[aęy]|mdcp|plot|parcel)(?!\p{L})|geodez|ewidenc|zagospodarowani/iu,
+  parcel: /dzia[łl]k|(?<!\p{L})wypis(?:u|em|ie|y|ów)?(?!\p{L})|wyrys|(?<!\p{L})(?:map[aęy]|mdcp|plot|parcel)(?!\p{L})|geodez|ewidenc|zagospodarowani/iu,
 };
+
+const AGENTS = Object.keys(NAMES) as AgentId[];
 
 /** What tells which agent the files are for, the strongest first. */
 export interface Hints {
@@ -42,11 +44,19 @@ export interface Hints {
   /** Whose screen is open, or who answered last. */
   present?: AgentId | null;
 }
+const namedIn = (names: string[]) => {
+  const fit = AGENTS.filter((id) => names.some((name) => NAMES[id]!.test(name)));
+  return fit.length === 1 ? fit[0]! : null;
+};
+/** The agent for whom the files seem to be, when it does not take files now. They must not go to another one instead: a document of a plot names its owners. */
+export function silentFor(offers: FilesOffer[], names: string[], { chosen, worded, present }: Hints): AgentId | null {
+  const wanted = [chosen, worded, namedIn(names), present].find((id) => id && AGENTS.includes(id));
+  return wanted && !names.some((name) => extensionOf(name) === ".xml") && !offers.some(({ agentId }) => agentId === wanted) ? wanted : null;
+}
 /** The agents that may get the files. More than one when nothing tells which, and then the person has to say. */
 export function takersFor(offers: FilesOffer[], names: string[], { chosen, worded, present }: Hints): AgentId[] {
   const takers = offers.filter((offer) => names.every((name) => kindOf(offer, name))).map(({ agentId }) => agentId);
   if (takers.length < 2) return takers;
-  const named = takers.filter((id) => names.some((name) => NAMES[id]?.test(name)));
-  const sure = [chosen, worded, named.length === 1 ? named[0] : null, present].find((id) => id && takers.includes(id));
+  const sure = [chosen, worded, namedIn(names), present].find((id) => id && takers.includes(id));
   return sure ? [sure] : takers;
 }

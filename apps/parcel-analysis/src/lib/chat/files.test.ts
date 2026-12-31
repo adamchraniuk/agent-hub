@@ -8,7 +8,7 @@ import { GRAPH } from "@/lib/flow/graph";
 import { OLA, signedInAs, signedOut } from "@/testing/people";
 import { emptyStore } from "@/testing/store";
 import { type FilePlace, readFilePlace } from "../agent/document";
-import type { ModelCall } from "../agent/model";
+import { type ModelCall, ModelFailure } from "../agent/model";
 import { findFromFile } from "../locate";
 
 const holder = globalThis as { parcelStore?: unknown; parcelFiles?: Map<string, { content: Uint8Array | null; until: number }> };
@@ -126,6 +126,8 @@ test("only a PDF or a picture is taken, up to the limit, and one person keeps no
   for (let i = 0; i < 7; i++) ids.push((await send("%PDF-1.7")).id);
   expect([...holder.parcelFiles!.keys()]).toEqual(ids.slice(1));
   expect((await say("", [ids[6]!])).errors).toEqual(["Tego pliku nie da się otworzyć. Może być uszkodzony."]);
+  expect(holder.parcelFiles!.get(ids[6]!)!.content).toBeNull();
+  expect((await say("", [ids[6]!])).errors).toEqual(["Tego pliku nie da się otworzyć. Może być uszkodzony."]);
   expect((await say("", [])).status).toBe(400);
   expect((await say("", ids.slice(3))).status).toBe(400);
 });
@@ -161,4 +163,50 @@ test("the search uses what the document has: the id with a sheet, a number or a 
   const asked = register();
   await findFromFile({ ...PLACE, town: "Warszawa", street: "Prywatna", building: "7" });
   expect(asked.filter((words) => words.includes("Prywatna"))).toEqual([]);
+});
+
+test("a digit read wrong does not lead to a plot of the same number far away", async () => {
+  const far = "141201_2.0007.16/9";
+  const near = { unit: "326201_1", precinctNumber: "4119", precinctName: "Dąbie" };
+  register(far);
+  for (const place of [{ plots: [{ ...PLOT, ...near }], town: "Szczecin" }, { plots: [{ ...PLOT, ...near }] }, { plots: [{ ...PLOT, precinctName: "Dąbie" }], town: "Szczecin" }])
+    expect(await findFromFile({ ...PLACE, ...place })).toMatchObject({ places: [], missing: ["16/9"] });
+});
+
+test("a plot that the register does not have is named, and a wish waits for the choice", async () => {
+  register(ID);
+  const { id } = await send(await pdf("Wypis z rejestru gruntów. 326201_1, obręb 4119, działka nr 16/9 oraz działka nr 16/10"));
+  const shown = await say("", [id]);
+  expect(shown.card).toMatchObject({ parcelId: ID });
+  expect(shown.text).toContain("W rejestrze nie znalazłem: 16/10.");
+  const asked = await say("Zaprojektuj dom", [id]);
+  expect(asked.card).toBeUndefined();
+  expect(asked.text).toContain("W rejestrze nie znalazłem: 16/10. O którą działkę chodzi?");
+  expect(asked.choices).toHaveLength(1);
+});
+
+test("a change of a saved layout also says what was read", async () => {
+  register(ID);
+  const { id } = await send(await pdf(EXTRACT));
+  await say("Zaprojektuj dom wolnostojący", [id]);
+  const changed = await say("Zmniejsz taras", [id]);
+  expect(changed.text).toStartWith("Odczytałem z pliku: działka 16/9");
+  expect(changed.text).toContain("Zmieniłem wariant");
+});
+
+test("an answer of the model in a wrong form does not reach the log", async () => {
+  const call: ModelCall = async () => { throw new ModelFailure("zły format", undefined, { cause: new Error("Jan Zmyślony") }); };
+  const error = await readFilePlace(call, [{ text: "x" }]).catch((thrown: Error) => thrown);
+  expect(error).toBeInstanceOf(ModelFailure);
+  expect(Bun.inspect(error)).not.toContain("Zmyślony");
+});
+
+test("files of a few people do not close the way for the others", async () => {
+  for (const person of ["a", "b", "c", "d"]) {
+    signedInAs({ ...OLA, id: person });
+    for (let i = 0; i < 6; i++) expect((await send("%PDF-1.7")).status).toBe(201);
+  }
+  signedInAs({ ...OLA, id: "e" });
+  expect((await send("%PDF-1.7")).status).toBe(201);
+  expect(holder.parcelFiles!.size).toBe(24);
 });
