@@ -1,12 +1,15 @@
-.trail { display: flex; flex-direction: column; height: 100%; overflow-y: auto; }
+.trail { display: flex; flex-direction: column; height: 100%; }
+/* The papers move here, so what is under them never covers them and never goes out of sight. */
+.way { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
 .trail :focus-visible { outline-color: var(--on-desk); }
 .trail .doc :focus-visible { outline-color: var(--act); }
 .trail.empty { gap: 14px; padding: 24px; }
-.trail > :is(header, footer) { flex: none; display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 28px; padding: 20px 24px 12px; }
-.trail > header > div:first-child { flex: 1 1 380px; }
-.trail > header h1 { font-size: var(--t5); overflow-wrap: anywhere; }
-.trail > header p { color: var(--on-desk-2); }
-.trail > .problem { margin: 0 24px 10px; }
+:is(.way > header, .trail > footer) { flex: none; display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 28px; padding: 20px 24px 12px; }
+.way > header > div:first-child { flex: 1 1 380px; }
+.way > header h1 { font-size: var(--t5); overflow-wrap: anywhere; }
+.way > header p { color: var(--on-desk-2); }
+.why { flex: none; max-width: 130ch; margin: 0; padding: 0 24px 12px; }
+.way > .problem { margin: 0 24px 10px; }
 .follow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 .trail :is(.follow, .acts, .silent) button { min-height: 40px; border: 1.5px solid var(--on-desk-2); border-radius: var(--pill); background: none; color: var(--on-desk); }
 .trail :is(.follow, .acts, .silent) button:hover:not(:disabled) { border-color: var(--on-desk); color: var(--on-desk); }
@@ -45,7 +48,9 @@
 .doc.order { border-top: 10px solid var(--act); }
 .said-words, .letter-body { white-space: pre-line; }
 .doc [data-v] { white-space: nowrap; }
-.letter-body [data-v] { margin-inline: 6px; }
+/* Room for the ring, so that it covers no other word. */
+.doc :is(.letter-body, td small) [data-v] { margin-inline: 8px; }
+.doc td small [data-v]:first-child { margin-left: 0; }
 .doc [data-v=company] { white-space: normal; }
 .doc table { margin-top: 12px; font-size: var(--t2); }
 .doc td { padding: 7px 0; border: 0; border-top: 1px solid var(--line); }
@@ -68,9 +73,9 @@
 .doc .ends { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 12px 0 0; }
 .doc .ends :is(a, .txt) { display: inline-flex; align-items: center; min-height: 28px; font-size: var(--t2); }
 
-.trail > footer { align-items: center; padding-block: 10px 18px; }
-.trail > footer > div:first-child { flex: 1 1 340px; max-width: 90ch; }
-.trail .trial { width: fit-content; padding: 6px 12px; border-radius: 3px; background: var(--mark); color: var(--ink); }
+.trail > footer { align-items: center; padding-block: 10px 12px; background: var(--desk-2); }
+.trail > footer > div:first-child { flex: 1 1 260px; }
+.trail .trial { width: fit-content; margin: 0; padding: 6px 12px; border-radius: 3px; background: var(--mark); color: var(--ink); }
 .acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .trail .acts .back-to { border-color: var(--mark); background: var(--mark); color: var(--ink); }
 .trail .acts .back-to:hover:not(:disabled) { border-color: var(--on-desk); color: var(--ink); }
@@ -79,9 +84,18 @@
 }
 @keyframes sew { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @media (max-width: 760px) {
-  .trail > :is(header, footer) { padding-inline: 16px; }
-  .trail > .problem, .silent { margin-inline: 16px; }
+  .way > header, .trail > footer, .why { padding-inline: 16px; }
+  .way > header { padding-block: 14px 8px; }
+  .way > header p { display: none; }
+  .trail > footer > div:empty { display: none; }
+  .way > .problem, .silent { margin-inline: 16px; }
   .axis { padding-inline: 16px; }
   .line { gap: 34px; }
   .near .line { padding-inline: 16px; }
+}
+@media (max-height: 500px) {
+  .way > header { padding-block: 8px; }
+  .way > header h1 { font-size: var(--t4); }
+  .way > header p { display: none; }
+  .trail > footer { padding-block: 6px; }
 }

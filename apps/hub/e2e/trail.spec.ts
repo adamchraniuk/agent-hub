@@ -151,24 +151,95 @@ test("on a phone and from the keyboard: close up, moment by moment, without a pa
   await expect(way).toHaveText([/^Zamówienie, .*697,41\szł$/, /^Faktura sprzedaży .*697,41\szł$/, /^Faktura kosztowa .*697,41\szł$/]);
 });
 
-for (const mode of ["light", "dark"] as const) test(`pictures of the trail, ${mode}`, async ({ page }) => {
-  test.skip(!process.env.SHOTS);
-  await page.emulateMedia({ colorScheme: mode, reducedMotion: "reduce" });
-  const [month, words] = [report(), letter()];
+/** One whole matter, without the agents. */
+const story = async (page: Page) => {
+  const month = report();
   const kept = { version: 1, last: 1, others: [] };
   const trail: Trail = {
-    order: ORDER, silent: [], request: { text: "Zamawiam 30 ryz papieru A4 80 g, dostawa na adres firmy.", at: "2026-12-10T08:12:00.000Z", conversation: { id: "c", title: "Papier" } }, placed: { from: "agent", now: order() }, invoices: [cost()],
-    artifacts: [{ ...kept, id: "r", createdAt: "2026-12-31T07:05:00.000Z", kind: "monthReport", content: { ...month, invoices: month.invoices.slice(0, 1) } }, { ...kept, id: "m", createdAt: "2026-12-31T07:06:00.000Z", kind: "companyMessage", content: words }],
+    order: ORDER, silent: [], request: { text: "Zamawiam 30 ryz papieru A4 80 g, dostawa na adres firmy.", at: "2026-12-10T08:12:00.000Z", conversation: { id: "c", title: "Papier" } }, placed: { from: "agent", now: order() }, invoices: [sale(), cost()],
+    artifacts: [{ ...kept, id: "r", createdAt: "2026-12-31T07:05:00.000Z", kind: "monthReport", content: { ...month, invoices: month.invoices.slice(0, 1) } }, { ...kept, id: "m", createdAt: "2026-12-31T07:06:00.000Z", kind: "companyMessage", content: letter() }],
   };
   await page.route("**/api/trails/**", (route) => route.fulfill({ json: trail }));
   await page.goto(`/trails/order/${ORDER}`);
-  await expect(moments(page)).toHaveCount(6);
-  const shot = async (name: string) => { await page.waitForTimeout(300); await page.screenshot({ path: `${process.env.SHOTS}/${mode}-${name}.png` }); };
-  await shot("whole");
-  await page.getByRole("button", { name: /^A gdyby/ }).click();
-  await shot("trial");
-  await moments(page).nth(3).click();
-  await shot("near");
+  await expect(moments(page)).toHaveCount(7);
+};
+
+test("neither the thread nor its rings cross any words, on every paper and for every value", async ({ page }) => {
+  await story(page);
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const near of [true, false]) {
+      await page.getByRole("button", { name: near ? "Pokaż z bliska" : "Pokaż całą nić" }).or(page.getByRole("button", { name: near ? "Pokaż całą nić" : "Pokaż z bliska" })).click();
+      for (const [value, count] of [[/^Kwota/, 5], [/^Ilość/, 3], [/^Testowa/, 4]] as const) {
+        await page.getByRole("group", { name: "Idź za wartością" }).getByRole("button", { name: value }).click();
+        await expect(papers(page).locator(".front rect")).toHaveCount(count);
+        await expect(async () => {
+          const crossed = await papers(page).evaluate((stage) => {
+            const svg = stage.querySelector<SVGSVGElement>(".front")!;
+            const scale = svg.getBoundingClientRect().width / svg.clientWidth;
+            const from = svg.getBoundingClientRect();
+            const points = [...svg.querySelectorAll<SVGGeometryElement>("path, rect")].flatMap((one) => {
+              const long = one.getTotalLength();
+              return Array.from({ length: Math.ceil(long / 2) }, (_, i) => one.getPointAtLength(i * 2)).map(({ x, y }) => [from.left + x * scale, from.top + y * scale] as const);
+            });
+            const walk = document.createTreeWalker(stage, NodeFilter.SHOW_TEXT);
+            const found: string[] = [];
+            while (walk.nextNode()) {
+              const range = document.createRange();
+              range.selectNodeContents(walk.currentNode);
+              for (const { left, right, top, bottom, height } of range.getClientRects()) {
+                const spare = height * 0.2;
+                if (points.some(([x, y]) => x > left && x < right && y > top + spare && y < bottom - spare)) found.push(walk.currentNode.textContent!);
+              }
+            }
+            return found;
+          });
+          expect(crossed).toEqual([]);
+        }).toPass({ timeout: 5_000 });
+      }
+    }
+  }
+});
+
+test("after a scroll of the papers the marked moment is the one in sight, and the axis shows it", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await shot("phone");
+  await story(page);
+  const marked = moments(page).and(page.locator("[aria-current=step]"));
+  const seen = async (at: number) => {
+    await expect(moments(page).nth(at)).toHaveAttribute("aria-current", "step");
+    await expect(marked).toHaveCount(1);
+    await expect(marked).toBeInViewport({ ratio: 0.9 });
+    await expect(papers(page).locator(".doc").nth(at)).toBeInViewport();
+  };
+  await seen(0);
+  for (const at of [3, 6, 1]) {
+    await papers(page).evaluate((stage, at) => { const one = stage.querySelectorAll(".moment")[at]!; stage.scrollBy({ left: one.getBoundingClientRect().left - 24 }); }, at);
+    await seen(at);
+  }
+  await moments(page).nth(4).click();
+  await seen(4);
+  // A turned phone, and a wide window in which the last papers cannot come to the left edge.
+  await page.setViewportSize({ width: 844, height: 390 });
+  await seen(4);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await moments(page).last().click();
+  await expect.poll(() => papers(page).evaluate((stage) => stage.scrollLeft + stage.clientWidth >= stage.scrollWidth - 4)).toBe(true);
+  await seen(6);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await seen(6);
+});
+
+test("the bar of a trial and the way back are always in sight, and never over the papers", async ({ page }) => {
+  await story(page);
+  await page.getByRole("button", { name: "A gdyby zapłacono dziś?" }).click();
+  for (const [width, height] of [[1440, 900], [390, 844], [844, 390]] as const) {
+    await page.setViewportSize({ width, height });
+    if (width === 1440) await page.getByRole("button", { name: "Pokaż z bliska" }).click();
+    for (const end of [0, 9_999]) {
+      await page.locator(".way").evaluate((way, top) => way.scrollTo({ top }), end);
+      for (const one of [page.getByText("Na próbę, nic się nie zapisało."), page.getByRole("button", { name: "Wróć do tego, co jest" })]) await expect(one).toBeInViewport({ ratio: 1 });
+    }
+    expect(await page.locator(".trail").evaluate((trail) => trail.querySelector("footer")!.getBoundingClientRect().top - trail.querySelector(".way")!.getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(0);
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+  }
 });

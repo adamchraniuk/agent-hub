@@ -44,12 +44,21 @@ export function TrailPage({ kind, id, invoicesAgent }: TrailStart & { invoicesAg
   const { open, close, move, place, narrow } = useWindow(!!shown, heading);
 
   const axis = useRef<HTMLOListElement>(null);
+  const loaded = !!trail;
   useEffect(() => {
-    const [line, now] = [axis.current, axis.current?.children[at]];
-    if (!line || !now) return;
-    const [box, one] = [line.getBoundingClientRect(), now.getBoundingClientRect()];
-    if (one.left < box.left || one.right > box.right) line.scrollBy({ left: one.left - box.left - 16 });
-  }, [at]);
+    const line = axis.current;
+    if (!line) return;
+    const keep = () => {
+      const now = line.children[at];
+      if (!now) return;
+      const [box, one] = [line.getBoundingClientRect(), now.getBoundingClientRect()];
+      if (one.left < box.left || one.right > box.right) line.scrollBy({ left: one.left - box.left - 16 });
+    };
+    keep();
+    const watch = new ResizeObserver(keep);
+    watch.observe(line);
+    return () => watch.disconnect();
+  }, [at, loaded]);
 
   const order = trail?.order;
   /** An Invoice with an order opens the address of the order, so that there are never two tabs of one trail. */
@@ -118,23 +127,23 @@ export function TrailPage({ kind, id, invoicesAgent }: TrailStart & { invoicesAg
 
   return (
     <main className="trail">
+      <div className="way">
       <header>
         <div><h1 ref={heading} tabIndex={-1}>{title}</h1><p>{say("Nić łączy miejsca, w których ta sama wartość przechodzi z dokumentu do dokumentu.", "The thread joins the places where one value goes from document to document.")}</p></div>
         {followed && <div className="follow" role="group" aria-label={say("Idź za wartością", "Follow a value")}><span aria-hidden="true">{say("Idź za:", "Follow:")}</span>{values.map((one) => <button type="button" key={one.value} aria-pressed={one.value === followed.value} onClick={() => setWanted(one.value)}>{label(one)}</button>)}</div>}
       </header>
+      <p className="why" aria-live="polite">{why()}</p>
+      {followed && <ol className="vh" aria-label={say("Droga tej wartości", "The way of this value")}>{followed.places.map((one) => <li key={one.moment.key}>{documentName(one.moment)}, {timeOf(one.moment.at)}: {wordsIn(one.moment, followed.value, invoices)}{!one.same && say(", inaczej niż wcześniej", ", not as before")}</li>)}</ol>}
       {problem && !place && <p className="problem" role="alert">{problem}</p>}
       {silent}
       <ol ref={axis} className="axis" aria-label={say("Momenty nici", "Moments of the trail")}>{moments.map((moment, i) => (
         <li key={moment.key}><button type="button" aria-current={i === at ? "step" : undefined} onClick={() => { setAt(i); if (!near) setNear(true); requestAnimationFrame(() => stage.current?.show(i)); }}><b>{nameOf(moment)}</b><span>{timeOf(moment.at)}</span></button></li>
       ))}</ol>
-      <Stage ref={stage} near={near} value={followed?.value ?? "amount"} places={followed?.places ?? []} state={`${trial}`} onAt={(first, isEnd) => setAt((was) => (isEnd ? Math.max(first, was) : first))}
+      <Stage ref={stage} near={near} value={followed?.value ?? "amount"} places={followed?.places ?? []} state={`${trial}`} at={at} onAt={setAt}
         papers={moments.map((moment) => ({ key: moment.key, name: documentName(moment), time: timeOf(moment.at), content: <Paper moment={moment} invoices={invoices} paid={paid} onOpen={show} /> }))} />
+      </div>
       <footer>
-        <div aria-live="polite">
-          {trial && payable && <p className="trial"><strong>{say("Na próbę, nic się nie zapisało.", "A trial, nothing was saved.")}</strong> {say(`Tak byłoby, gdyby fakturę ${payable.number} zapłacono dziś. Sumy raportu się nie zmieniają.`, `This is how it would be if the invoice ${payable.number} were paid today. The sums of the report do not change.`)}</p>}
-          <p>{why()}</p>
-        </div>
-        {followed && <ol className="vh" aria-label={say("Droga tej wartości", "The way of this value")}>{followed.places.map((one) => <li key={one.moment.key}>{documentName(one.moment)}, {timeOf(one.moment.at)}: {wordsIn(one.moment, followed.value, invoices)}{!one.same && say(", inaczej niż wcześniej", ", not as before")}</li>)}</ol>}
+        <div aria-live="polite">{trial && payable && <p className="trial"><strong>{say("Na próbę, nic się nie zapisało.", "A trial, nothing was saved.")}</strong> {say(`Tak byłoby, gdyby fakturę ${payable.number} zapłacono dziś. Sumy raportu są bez zmian.`, `This is how it would be if the invoice ${payable.number} were paid today. The sums in the report do not change.`)}</p>}</div>
         <div className="acts">
           <button type="button" onClick={() => setNear(!near)}>{near ? say("Pokaż całą nić", "Show the whole trail") : say("Pokaż z bliska", "Show it up close")}</button>
           {payable && <button type="button" className={trial ? "back-to" : undefined} onClick={() => setTrial(!trial)}>{trial ? say("Wróć do tego, co jest", "Back to what is") : say("A gdyby zapłacono dziś?", "What if it were paid today?")}</button>}

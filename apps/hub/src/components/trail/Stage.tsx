@@ -1,14 +1,30 @@
 "use client";
 
 import { useSay } from "language/react";
-import { type CSSProperties, type ReactNode, type Ref, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, type Ref, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 import type { Place, ValueKind } from "@/lib/trail/moments";
+import { type Box, ringOf, wayTo } from "./route";
 
-interface Box { l: number; r: number; t: number; b: number }
 interface Drawn { boxes: Box[]; holes: [number, number][]; lines: { d: string; dotted?: boolean }[]; links: string[]; loose: string[] }
 const NOTHING: Drawn = { boxes: [], holes: [], lines: [], links: [], loose: [] };
-/** Farther than this from the edge of its paper, the thread goes under the words and not across them. */
-const FAR = 46;
+
+/** The letters of a line are lower than its box, which has room above and below them. */
+const LETTERS = 0.16;
+/** Where the words of a paper are, line by line, and a stamp with its frame. */
+function wordsOn(paper: Element, boxOf: (rect: DOMRect) => Box): (Box & { of: Element | null })[] {
+  const walk = document.createTreeWalker(paper, NodeFilter.SHOW_TEXT);
+  const found = [...paper.querySelectorAll(".stamp")].map((stamp) => ({ ...boxOf(stamp.getBoundingClientRect()), of: null as Element | null }));
+  const range = document.createRange();
+  while (walk.nextNode()) {
+    range.selectNodeContents(walk.currentNode);
+    for (const rect of range.getClientRects()) {
+      const box = boxOf(rect);
+      const spare = (box.b - box.t) * LETTERS;
+      if (rect.width > 1) found.push({ ...box, t: box.t + spare, b: box.b - spare, of: walk.currentNode.parentElement!.closest("[data-v]") });
+    }
+  }
+  return found;
+}
 
 export interface StageHandle { show: (at: number) => void }
 interface Props {
@@ -19,12 +35,12 @@ interface Props {
   near: boolean;
   /** Changes when the words on the papers do. */
   state: string;
-  /** The moment at the left edge. At the end of the way a later one may be the chosen one, because it cannot come to the edge. */
-  onAt: (at: number, isEnd: boolean) => void;
+  at: number;
+  onAt: (at: number) => void;
 }
 
 /** The documents side by side, and over them the thread through one value. The thread is only drawn: the same is said in words under it. */
-export function Stage({ ref, papers, value, places, near, state, onAt }: Props) {
+export function Stage({ ref, papers, value, places, near, state, at: marked, onAt }: Props) {
   const say = useSay();
   const stage = useRef<HTMLDivElement>(null);
   const line = useRef<HTMLDivElement>(null);
@@ -32,12 +48,22 @@ export function Stage({ ref, papers, value, places, near, state, onAt }: Props) 
   const [drawn, setDrawn] = useState(NOTHING);
 
   const moments = () => [...line.current!.querySelectorAll<HTMLElement>(":scope > .moment")];
-  useImperativeHandle(ref, () => ({
-    show(at) {
-      const [box, moment] = [stage.current!, moments()[at]];
-      if (moment) box.scrollTo({ left: box.scrollLeft + moment.getBoundingClientRect().left - box.getBoundingClientRect().left - 24, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-    },
-  }), []);
+  /** The moment that the person chose. The last ones cannot come to the left edge, so the place of the scroll does not tell which it is. */
+  const aim = useRef<number | null>(null);
+  const goTo = (at: number, behavior: ScrollBehavior) => {
+    const [box, moment] = [stage.current!, moments()[at]];
+    aim.current = at;
+    if (moment) box.scrollTo({ left: box.scrollLeft + moment.getBoundingClientRect().left - box.getBoundingClientRect().left - 24, behavior });
+  };
+  useImperativeHandle(ref, () => ({ show: (at) => goTo(at, matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth") }), []);
+  const latest = useRef(marked);
+  latest.current = marked;
+  useEffect(() => {
+    if (!near) return;
+    const turned = () => goTo(latest.current, "auto");
+    window.addEventListener("resize", turned);
+    return () => window.removeEventListener("resize", turned);
+  }, [near]);
 
   useLayoutEffect(() => {
     const measure = () => {
@@ -56,27 +82,25 @@ export function Stage({ ref, papers, value, places, near, state, onAt }: Props) 
   useLayoutEffect(() => {
     const from = line.current!.getBoundingClientRect();
     const real = from.width / line.current!.offsetWidth || 1;
-    const boxOf = (element: Element): Box => {
-      const { left, right, top, bottom } = element.getBoundingClientRect();
+    const boxOf = ({ left, right, top, bottom }: DOMRect): Box => {
       return { l: (left - from.left) / real, r: (right - from.left) / real, t: (top - from.top) / real, b: (bottom - from.top) / real };
     };
     const found = places.flatMap(({ moment, same }) => {
       const paper = moments().find((one) => one.dataset.key === moment.key)?.querySelector(".doc");
-      const marks = [...(paper?.querySelectorAll(`[data-v="${value}"]`) ?? [])].map(boxOf);
-      return paper && marks.length ? [{ paper: boxOf(paper), marks, same }] : [];
+      const marks = [...(paper?.querySelectorAll(`[data-v="${value}"]`) ?? [])].map((element) => ({ element, ring: ringOf(boxOf(element.getBoundingClientRect())) }));
+      return paper && marks.length ? [{ paper: boxOf(paper.getBoundingClientRect()), words: wordsOn(paper, boxOf), marks, same }] : [];
     });
-    const next: Drawn = { boxes: found.flatMap(({ marks }) => marks), holes: [], lines: [], links: [], loose: [] };
-    const ends = found.map(({ paper, marks }, at) => {
-      const side = (mark: Box, isLeft: boolean) => {
-        const edge = isLeft ? paper.l + 8 : paper.r - 8;
-        const word = isLeft ? mark.l : mark.r;
-        const far = Math.abs(word - edge) > FAR;
-        const y = far ? mark.b + 4 : (mark.t + mark.b) / 2;
-        next.holes.push([edge, y]);
-        next.lines.push({ d: `M${edge} ${y}H${far ? word + (isLeft ? 8 : -8) : word + (isLeft ? -6 : 6)}`, dotted: far });
-        return y;
+    const next: Drawn = { boxes: found.flatMap(({ marks }) => marks.map(({ ring }) => ring)), holes: [], lines: [], links: [], loose: [] };
+    const ends = found.map(({ paper, words, marks }, at) => {
+      const side = (which: "left" | "right") => {
+        const { element, ring } = which === "left" ? marks[0]! : marks.at(-1)!;
+        const way = wayTo(paper, ring, words.filter((word) => word.of !== element), which);
+        if (!way) return (ring.t + ring.b) / 2;
+        next.holes.push(way.hole);
+        next.lines.push({ d: way.d, dotted: !way.isStraight });
+        return way.hole[1];
       };
-      return { paper, in: at > 0 ? side(marks[0]!, true) : 0, out: at < found.length - 1 ? side(marks.at(-1)!, false) : 0 };
+      return { paper, in: at > 0 ? side("left") : 0, out: at < found.length - 1 ? side("right") : 0 };
     });
     for (const [at, { same }] of found.entries()) {
       if (!at) continue;
@@ -94,16 +118,19 @@ export function Stage({ ref, papers, value, places, near, state, onAt }: Props) 
     const box = stage.current!;
     const left = box.getBoundingClientRect().left + 24;
     const far = moments().map((moment) => Math.abs(moment.getBoundingClientRect().left - left));
-    onAt(far.indexOf(Math.min(...far)), box.scrollLeft + box.clientWidth >= box.scrollWidth - 4);
+    const first = far.indexOf(Math.min(...far));
+    const isEnd = box.scrollLeft + box.clientWidth >= box.scrollWidth - 4;
+    onAt(isEnd ? Math.max(first, aim.current ?? 0) : first);
   };
+  const byHand = () => { aim.current = null; };
   const size = { "--scale": scale, "--w": `${width}px`, "--h": `${height}px` } as CSSProperties;
   return (
-    <div className={`stage ${near ? "near" : ""}`} ref={stage} tabIndex={0} role="region" aria-label={say("Dokumenty nici", "Documents of the trail")} style={size} onScroll={seen}>
+    <div className={`stage ${near ? "near" : ""}`} ref={stage} tabIndex={0} role="region" aria-label={say("Dokumenty nici", "Documents of the trail")} style={size} onScroll={seen} onWheel={byHand} onPointerDown={byHand} onTouchStart={byHand} onKeyDown={byHand}>
       <div className="fits"><div className="line" ref={line}>
         <svg className="back" aria-hidden="true"><g key={value}>{drawn.links.map((d) => <path key={d} className="sew" pathLength={1} d={d} />)}</g>{drawn.loose.map((d) => <path key={d} d={d} />)}</svg>
         {papers.map(({ key, name, time, content }) => <section key={key} data-key={key} className="moment" aria-label={`${name}, ${time}`}>{content}</section>)}
         <svg className="front" aria-hidden="true">
-          {drawn.boxes.map(({ l, r, t, b }, at) => <rect key={at} x={l - 6} y={t - 4} width={r - l + 12} height={b - t + 8} rx="13" />)}
+          {drawn.boxes.map(({ l, r, t, b }, at) => <rect key={at} x={l} y={t} width={r - l} height={b - t} rx="11" />)}
           {drawn.lines.map(({ d, dotted }, at) => <path key={at} d={d} strokeDasharray={dotted ? "2 8" : undefined} />)}
           {drawn.holes.map(([x, y], at) => <circle key={at} cx={x} cy={y} r="3" />)}
         </svg>

@@ -67,6 +67,7 @@ test("the whole story: an order, its Invoice, Findings, a question, a Month Repo
   await expect(paper(/^Przyjęcie w Northdesk/)).toContainText("Przyjęte");
   await expect(paper(/^Faktura sprzedaży/)).toContainText(`/${order}`);
   await expect(page.getByText(/^Wszędzie to samo: Zamówienie, Faktura sprzedaży/)).toBeVisible();
+  await papers.evaluate((stage) => Promise.all(stage.getAnimations({ subtree: true }).map(({ finished }) => finished)));
   await shoot(page, "trail");
   await page.goBack();
   await page.getByRole("link", { name: "Nowa rozmowa" }).click();

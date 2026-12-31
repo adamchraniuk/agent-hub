@@ -6,7 +6,8 @@ import { dated } from "../api";
 import { dayName, money } from "../MonthReportCard";
 
 export const zloty = (amount: number) => money(Math.round(amount * 100));
-export const orderQuantity = ({ quantity, unitPl }: TrailOrder["lines"][number]) => (spoken() === "pl" ? quantityPl(quantity, { unitPl }) : `${quantity} × ${unitPl}`);
+/** Northdesk keeps the unit of an ordered line only in Polish. */
+export const orderQuantity = ({ quantity, unitPl }: TrailOrder["lines"][number]) => (spoken() === "pl" ? quantityPl(quantity, { unitPl }) : String(quantity));
 export const invoiceQuantity = ({ quantity, unit }: TrailInvoice["lines"][number]) => `${quantity.toLocaleString(spoken() === "pl" ? "pl-PL" : "en-GB")} ${unit}`.trim();
 export const timeOf = (at: string | null) => (at === null ? say("bez daty", "no date") : isDay(at) ? dayName(at) : dated(at));
 
