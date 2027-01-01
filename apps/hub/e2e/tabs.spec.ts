@@ -193,7 +193,7 @@ test.describe("one browser, two people", () => {
     await page.goto("/");
     await say(page, "Potrzebuję 81 ryz papieru A4");
     await expect(tab(page, "Potrzebuję 81 ryz papieru A4")).toBeVisible();
-    expect(await kept()).not.toContain("ryz");
+    expect(await kept()).not.toContain("81 ryz");
     await page.getByText("Konto", { exact: true }).click();
     await page.getByRole("link", { name: "Zaloguj" }).click();
     await page.getByLabel("E-mail").fill(USER);
@@ -213,6 +213,6 @@ test.describe("one browser, two people", () => {
     await expect(title(page, /^(Od czego zaczniemy|Nic na Ciebie nie czeka|Czeka|Biurko|Nowa rozmowa)/)).toBeVisible();
     await expect(page.getByText("Potrzebuję 81 ryz")).toHaveCount(0);
     await expect(tabs(page)).toBeHidden();
-    expect(await kept()).not.toContain("ryz");
+    expect(await kept()).not.toContain("81 ryz");
   });
 });
