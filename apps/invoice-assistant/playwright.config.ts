@@ -26,7 +26,8 @@ export default defineConfig({
     command: "bun --no-env-file src/testing/server.ts",
     cwd: "api",
     port: 3071,
-    env,
+    // The tests look for Invoices of November and December 2026, and the demo data follows the date.
+    env: { ...env, TEST_TODAY: "2026-12-31" },
     reuseExistingServer: false,
   }, {
     command: "bun --no-env-file api/src/testing/server.ts",

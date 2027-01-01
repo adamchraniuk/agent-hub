@@ -38,7 +38,7 @@ test.describe("taking a decision back", () => {
     await expect(page.getByTestId("sum-cost")).toContainText("8357,97 zł");
     const history = view.getByRole("region", { name: "Historia decyzji" }).getByRole("listitem");
     await expect(history).toHaveText([/^Zatwierdzono /, /^Cofnięto zatwierdzenie /, /^Odrzucono /, /^Cofnięto odrzucenie /]);
-    await expect(history.first()).toContainText(String(new Date().getFullYear()));
+    await expect(history.first()).toContainText("2026");
     await history.last().scrollIntoViewIfNeeded();
     await shoot(page, "history");
   });

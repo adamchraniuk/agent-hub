@@ -5,7 +5,7 @@ import { type ModelCall, ProviderFailure } from "agent-models";
 import { AppModule } from "../app.module.ts";
 import { configureApp } from "../core/configureApp.ts";
 import { readSettings } from "../core/settings.ts";
-import { MODEL, SETTINGS } from "../core/tokens.ts";
+import { CLOCK, MODEL, SETTINGS } from "../core/tokens.ts";
 import { fakeModel } from "./fakeModel.ts";
 import { answerOf, paper, strangers } from "./papers.ts";
 
@@ -22,7 +22,8 @@ const model = (async (request) => {
 
 /** The API with a model that costs nothing, for the tests in a browser. */
 const settings = { ...readSettings(), model: "test:model" };
-const testing = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(SETTINGS).useValue(settings).overrideProvider(MODEL).useValue(model).compile();
+const ahead = process.env.TEST_TODAY ? Date.now() - Date.parse(`${process.env.TEST_TODAY}T08:00:00Z`) : 0;
+const testing = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(SETTINGS).useValue(settings).overrideProvider(CLOCK).useValue(() => new Date(Date.now() - ahead)).overrideProvider(MODEL).useValue(model).compile();
 const app = testing.createNestApplication<NestExpressApplication>({ logger: ["warn", "error"] });
 configureApp(app);
 app.enableShutdownHooks();
