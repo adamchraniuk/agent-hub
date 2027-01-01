@@ -1,0 +1,51 @@
+/* The pages of the admin: the answer at the top, then its details. */
+.report { gap: 36px; padding: 28px clamp(14px, 3vw, 36px) 48px; container: report / inline-size; }
+.report > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
+.report section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
+.report :is(h2, h3, p) { margin: 0; }
+.report h2 { font-size: var(--t5); }
+.report h3 { margin-top: 10px; font-size: var(--t4); }
+.report .seg button { min-height: var(--tap); }
+.report .hint { max-width: 80ch; font-size: var(--t2); }
+.report .switch { display: flex; align-items: center; gap: 10px; width: fit-content; min-height: var(--tap); }
+
+.answers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-block: 2px solid var(--ink); }
+.answers > div { display: grid; align-content: start; gap: 6px; padding: 18px 24px; }
+.answers > div + div { border-left: 1px solid var(--line); }
+.answers > div:first-child { padding-left: 0; }
+.answers h2 { color: var(--soft); font-size: var(--t2); font-weight: 600; }
+.answers .answer { font-size: var(--t5); font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.answers .answer.bad { color: var(--bad); }
+.answers p { font-size: var(--t2); }
+.answers a { display: inline-flex; align-items: center; min-height: var(--tap); font-size: var(--t2); }
+
+.report .waits { opacity: .5; }
+
+.states { display: flex; flex-wrap: wrap; gap: 10px 36px; }
+.states dt { color: var(--soft); font-size: var(--t2); }
+.states dd { font-weight: 600; }
+.states .bad { color: var(--bad); }
+
+.records { font-size: 15px; }
+.records :is(th, td) { padding: 9px 0 9px 18px; }
+.records :is(th, td):first-child { padding-left: 0; }
+.records th { color: var(--soft); font-size: var(--t1); letter-spacing: 0; text-transform: none; vertical-align: bottom; white-space: normal; }
+.records thead tr { border-bottom: 2px solid var(--line); }
+.records .under { display: none; }
+.records .number { white-space: nowrap; }
+.records th.number { white-space: normal; }
+.records .bad { color: var(--bad); font-weight: 700; }
+.splits { display: flex; flex-wrap: wrap; gap: 6px; }
+.splits button { min-height: var(--tap); border-radius: var(--pill); }
+.splits button[aria-pressed=true] { border-color: var(--act); background: var(--act); color: var(--on-act); font-weight: 600; }
+
+@container report (max-width: 760px) {
+  .answers { grid-template-columns: minmax(0, 1fr); }
+  .answers > div, .answers > div:first-child { padding: 14px 0; }
+  .answers > div + div { border-top: 1px solid var(--line); border-left: 0; }
+  .records .minor { display: none; }
+  .records .under { display: block; margin: 0; color: var(--soft); font-size: var(--t2); }
+  .records .under summary { display: flex; align-items: center; width: fit-content; min-height: var(--tap); color: var(--act); text-decoration: underline; text-underline-offset: 3px; }
+  .records :is(th, td) { padding-left: 10px; }
+  .records td { overflow-wrap: anywhere; }
+}

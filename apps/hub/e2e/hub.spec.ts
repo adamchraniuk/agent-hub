@@ -345,15 +345,43 @@ test("the monitoring shows work at hand, and then its time, tokens and cost", as
   await page.getByRole("button", { name: "Dziś" }).click();
   await expect(page.getByRole("region", { name: "Zdrowie" }).getByRole("row", { name: /^Działki/ })).toContainText(" s");
   const cost = page.getByRole("region", { name: "Tokeny i koszt" });
-  await expect(cost.getByRole("row", { name: /^claude-code:opus/ })).toContainText("0,75");
+  await expect(page.getByRole("group", { name: "Czy teraz wszystko działa?" })).toContainText(/Wszystko działa.*sprawdzone o \d.*Odpowiada 5 z 5 agentów, sprawdzone o \d/);
+  await expect(page.getByRole("group", { name: "Ile to kosztowało?" })).toContainText(/co najmniej 0,0285.*Kwota jest niepełna. Wywołania bez znanej ceny: 1\./);
+  await cost.getByRole("button", { name: "Do czego" }).click();
   await expect(cost.getByRole("row", { name: /^Działki: układanie wariantów/ })).toBeVisible();
-  await expect(cost).toContainText("Wywołania bez znanej ceny: 1.");
-  await expect(cost.getByRole("row", { name: /^google:made-up/ })).toContainText("+ ?");
+  await cost.getByRole("button", { name: "Model" }).click();
+  await expect(cost.getByRole("row", { name: /^claude-code:opus/ })).toContainText("0,75");
+  await expect(cost.getByRole("row", { name: /^google:made-up/ })).toContainText("nieznany");
   await expect(cost.getByRole("row", { name: /gpt-6.1-terra/ })).toHaveCount(0);
   await cost.getByLabel("Licz też testy modeli (wywołania: 1)").check();
   await expect(cost.getByRole("row", { name: /gpt-6.1-terra/ })).toBeVisible();
   await page.screenshot({ path: "test-results/monitoring.png", fullPage: true });
   await cost.screenshot({ path: "test-results/costs.png" });
+});
+
+test("the monitoring says that all works only when everything has just answered", async ({ page }) => {
+  const works = page.getByRole("group", { name: "Czy teraz wszystko działa?" });
+  await page.route("**/api/agents", async (route) => {
+    const answer = await (await route.fetch()).json();
+    await route.fulfill({ json: { ...answer, agents: answer.agents.map((one: { id: string }) => (one.id === "parcel" ? { ...one, up: false, modelReady: false } : one)) } });
+  });
+  await page.goto("/monitoring");
+  await expect(works.getByRole("alert")).toHaveText("Nie wszystko działaDziałki: nie odpowiada.");
+  await expect(works).toContainText("Odpowiada 4 z 5 agentów");
+
+  await page.route("**/api/agents", (route) => route.fulfill({ status: 500, json: { error: "Test" } }));
+  await page.reload();
+  await expect(works).toContainText("Nie wiadomo");
+  await expect(works).toContainText("Agenci: brak odpowiedzi.");
+  await expect(works).not.toContainText("Wszystko działa");
+  await page.unroute("**/api/agents");
+
+  await page.clock.install();
+  await page.reload();
+  await expect(works).toContainText("Wszystko działa");
+  await page.route("**/api/monitoring", () => {});
+  await page.clock.runFor(20_000);
+  await expect(works).toContainText(/Nie wiadomo.*Kolejka i worker: ostatnia odpowiedź o \d/);
 });
 
 test("the agent goes on after the page is closed, and the page shows its work again", async ({ page }) => {
