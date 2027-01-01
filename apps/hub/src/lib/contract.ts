@@ -533,6 +533,8 @@ export interface EvalView {
   title: string;
   meta?: string;
   rows?: { subject: string; passed: number; total: number; note?: string }[];
+  /** Each row is one run of the whole set, from the newest, and not one case of it. */
+  runs?: boolean;
   markdown?: string;
   missing?: string;
 }

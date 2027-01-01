@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { type Loaded, seconds, useApi, when } from "@/components/api";
 import { runWords, TONE } from "@/components/runWords";
+import { type Days, Period, zoneHere } from "@/components/Period";
 import { Records } from "@/components/Records";
 import { apiCost, dollars, UsageReport } from "@/components/UsageReport";
 import { useRefresh } from "@/components/useRefresh";
@@ -31,9 +32,9 @@ export default function MonitoringPage() {
   const say = useSay();
   const names = agentNames(say);
   const { BY, STATUS } = runWords(say);
-  const [days, setDays] = useState(7);
+  const [days, setDays] = useState<Days>(7);
   const [evals, setEvals] = useState(false);
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const zone = zoneHere();
   const load = useApi<HubLoad>("/api/monitoring");
   const team = useApi<{ agents: (AgentStatus & { id: string; name: string })[] }>("/api/agents");
   const history = useApi<HubHistory & { usage: Report; me: string }>(`/api/monitoring/history?days=${days}&zone=${encodeURIComponent(zone)}${evals ? "&evals=1" : ""}`);
@@ -69,9 +70,7 @@ export default function MonitoringPage() {
 
   return (
     <main className="stack report" aria-busy={waits}>
-      <header><h1>Monitoring</h1><div className="seg" role="group" aria-label={say("Okres", "Period")}>
-        {[[1, say("Dziś", "Today")], [7, say("7 dni", "7 days")], [30, say("30 dni", "30 days")]].map(([value, name]) => <button key={value} type="button" aria-pressed={days === value} onClick={() => setDays(value as number)}>{name}</button>)}
-      </div></header>
+      <header><h1>Monitoring</h1><Period value={days} onChange={setDays} /></header>
       {[load.error, team.error, history.error].filter((error, i, all) => error && all.indexOf(error) === i).map((error) => <p key={error} className="problem">{error}</p>)}
 
       <div className="answers">
@@ -93,9 +92,9 @@ export default function MonitoringPage() {
         </div>
         <div role="group" aria-labelledby="wrong" className={waits ? "waits" : undefined}>
           <h2 id="wrong">{say("Co się nie udało?", "What went wrong?")}</h2>
-          <p className={`answer ${wrongs ? "bad" : ""}`}>{past ? (wrongs ? say(`${number(wrongs)} z ${number(ended)} zadań`, `${number(wrongs)} of ${number(ended)} tasks`) : ended ? say("Nic", "Nothing") : say("Nie ma zakończonych zadań", "No task has ended")) : history.error ? unknown : checking}</p>
+          <p className={`answer ${wrongs ? "bad" : ""}`}>{past ? (wrongs ? say(`${number(wrongs)} z ${number(ended)} zakończonych zadań`, `${number(wrongs)} of ${number(ended)} ended tasks`) : ended ? say("Nic", "Nothing") : say("Nie ma zakończonych zadań", "No task has ended")) : history.error ? unknown : checking}</p>
           {wrong.map((a) => <p key={a.agentId}>{names[a.agentId]}: {number(a.failed + a.interrupted)}</p>)}
-          {wrongs > 0 && <Link href="/runs">{say("Zobacz przebiegi", "See the runs")}</Link>}
+          {wrongs > 0 && <Link href={`/runs?wrong=1&days=${days}`}>{say("Zobacz przebiegi z błędem", "See the runs with an error")}</Link>}
         </div>
       </div>
 
@@ -113,7 +112,7 @@ export default function MonitoringPage() {
           { name: "Agent", cell: (t) => names[t.agentId] },
           { name: say("Stan", "State"), cell: (t) => <span className={`flag ${TONE[t.status]}`}>{t.status === "waiting" ? say("czeka na decyzję", "waits for a decision") : STATUS[t.status]}</span> },
           { name: say("Zadania", "Tasks"), number: true, cell: (t) => number(t.count) },
-          { name: say("Najstarsze od", "Oldest since"), number: true, minor: true, cell: (t) => when(t.oldest) },
+          { name: say("Najstarsze od", "Oldest since"), number: true, narrow: "more", cell: (t) => when(t.oldest) },
         ]} />}
       </section>
 
@@ -126,12 +125,12 @@ export default function MonitoringPage() {
             { name: "Agent", cell: (a) => names[a.agentId] },
             { name: say("Zakończone", "Ended"), number: true, cell: (a) => number(a.tasks) },
             { name: say("Błędy", "Errors"), number: true, cell: (a) => <span className={a.failed ? "bad" : undefined}>{number(a.failed)} ({share(a.failed, a.tasks)})</span> },
-            { name: say("Przerwane", "Interrupted"), number: true, minor: true, cell: (a) => number(a.interrupted) },
-            { name: say("Zatrzymane", "Stopped"), number: true, minor: true, cell: (a) => number(a.stopped) },
+            { name: say("Przerwane", "Interrupted"), number: true, narrow: "more", cell: (a) => number(a.interrupted) },
+            { name: say("Zatrzymane", "Stopped"), number: true, narrow: "more", cell: (a) => number(a.stopped) },
             { name: say("Czas pracy: typowy", "Time of work: typical"), number: true, cell: (a) => time(a.typicalMs) },
-            { name: say("Najdłuższy", "Longest"), number: true, minor: true, cell: (a) => time(a.worstMs) },
-            { name: say("W kolejce: typowo", "In the queue: typical"), number: true, minor: true, cell: (a) => time(a.typicalWaitMs) },
-            { name: say("W kolejce: najdłużej", "In the queue: longest"), number: true, minor: true, cell: (a) => time(a.worstWaitMs) },
+            { name: say("Najdłuższy", "Longest"), number: true, narrow: "more", cell: (a) => time(a.worstMs) },
+            { name: say("W kolejce: typowo", "In the queue: typical"), number: true, narrow: "more", cell: (a) => time(a.typicalWaitMs) },
+            { name: say("W kolejce: najdłużej", "In the queue: longest"), number: true, narrow: "more", cell: (a) => time(a.worstWaitMs) },
           ]} />
           <p className="hint">{say("Czas pracy obejmuje wybór agenta, bez kolejki. Zatrzymane i przerwane zadania nie liczą się do czasów. Czas w kolejce jest znany od wprowadzenia tej strony i obejmuje też czekanie na poprzednią sprawę u tego samego agenta.", "The time of work includes the choice of the agent, without the queue. Stopped and interrupted tasks do not count in the times. The time in the queue is known since this page exists, and includes waiting for the previous matter of the same agent.")}</p>
           {chosen > 0 && <><h3>{say("Kto wybrał agenta", "Who chose the agent")}</h3><p>{past.choices.map((c) => `${BY[c.by]}: ${number(c.count)} (${share(c.count, chosen)})`).join(" · ")}</p>
@@ -139,7 +138,7 @@ export default function MonitoringPage() {
           <h3>{say("Zadania według dni", "Tasks by day")}</h3>
           <Records label={say("Zadania według dni", "Tasks by day")} rows={past.days} keyOf={(d) => d.day} columns={[
             { name: say("Dzień", "Day"), cell: (d) => d.day },
-            { name: say("Zadania", "Tasks"), number: true, cell: (d) => number(d.tasks) },
+            { name: say("Zadania, także w toku", "Tasks, also in progress"), number: true, cell: (d) => number(d.tasks) },
             { name: say("Błędy i przerwane", "Errors and interrupted"), number: true, cell: (d) => <span className={d.failed ? "bad" : undefined}>{number(d.failed)}</span> },
           ]} />
         </section>

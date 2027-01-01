@@ -59,11 +59,11 @@ export function UsageReport({ report: { total, evalCalls, by }, me, evals, onEva
           { name: title, cell: (r) => nameOf(r.key) },
           { name: say("Koszt API", "API cost"), number: true, cell: (r) => apiCost(r, say) },
           { name: say("Wartość z abonamentu", "Worth, on the subscription"), number: true, cell: (r) => dollars(r.subscriptionUsd) },
-          { name: say("Wywołania", "Calls"), number: true, minor: true, cell: (r) => number(r.calls) },
-          { name: say("Wejście", "Input"), number: true, minor: true, cell: (r) => number(r.input) },
-          { name: say("Z pamięci podr.", "From cache"), number: true, minor: true, cell: (r) => number(r.cacheRead) },
-          { name: say("Do pamięci podr.", "To cache"), number: true, minor: true, cell: (r) => number(r.cacheWrite) },
-          { name: say("Wyjście", "Output"), number: true, minor: true, cell: (r) => number(r.output) },
+          { name: say("Wywołania", "Calls"), number: true, narrow: "more", cell: (r) => number(r.calls) },
+          { name: say("Wejście", "Input"), number: true, narrow: "more", cell: (r) => number(r.input) },
+          { name: say("Z pamięci podr.", "From cache"), number: true, narrow: "more", cell: (r) => number(r.cacheRead) },
+          { name: say("Do pamięci podr.", "To cache"), number: true, narrow: "more", cell: (r) => number(r.cacheWrite) },
+          { name: say("Wyjście", "Output"), number: true, narrow: "more", cell: (r) => number(r.output) },
         ]} />
         {(total.failed > 0 || total.cutOff > 0) && <p>{say(`Wywołania nieudane: ${number(total.failed)}, przerwane: ${number(total.cutOff)}.`, `Calls that failed: ${number(total.failed)}, cut off: ${number(total.cutOff)}.`)}</p>}
         <p className="hint">{say("Koszt API to szacunek według cennika dostawcy z dnia wywołania. Wartość z abonamentu pokazuje, ile ta sama praca kosztowałaby przez klucz API; nikt jej nie płaci. Dostawca nie podaje tokenów przerwanych wywołań, więc są liczone jako zero.", "The API cost is an estimate from the provider's prices on the day of the call. The worth on the subscription is what the same work would cost with an API key; nobody pays it. The provider does not tell the tokens of calls that were cut off, so they count as zero.")}</p>

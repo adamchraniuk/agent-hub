@@ -384,6 +384,28 @@ test("the monitoring says that all works only when everything has just answered"
   await expect(works).toContainText(/Nie wiadomo.*Kolejka i worker: ostatnia odpowiedź o \d/);
 });
 
+test("the log shows only errors when asked, and a failed run ends where it broke", async ({ page }) => {
+  await say(page, "Papier, awaria");
+  await expect(page.getByText("Northdesk nie dokończył odpowiedzi.").first()).toBeVisible();
+  await say(page, "Potrzebuję papieru");
+  await expect(page.getByRole("region", { name: "Dostępność" })).toBeVisible();
+  await page.goto("/monitoring");
+  await page.getByRole("button", { name: "Dziś" }).click();
+  await page.getByRole("link", { name: "Zobacz przebiegi z błędem" }).click();
+  await expect(page).toHaveURL("/runs?wrong=1&days=1");
+  await expect(page.getByLabel("Tylko błędy")).toBeChecked();
+  await expect(page.getByRole("button", { name: "Dziś" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("row", { name: /^błąd Papier, awaria/ }).first()).toBeVisible();
+  await expect(page.getByRole("row", { name: /Potrzebuję papieru/ })).toHaveCount(0);
+  await page.getByLabel("Tylko błędy").uncheck();
+  await expect(page.getByRole("row", { name: /^gotowe Potrzebuję papieru/ }).first()).toBeVisible();
+  await page.getByRole("main").getByRole("link", { name: "Papier, awaria" }).first().click();
+  const way = page.getByRole("region", { name: "Droga odpowiedzi" }).getByRole("listitem");
+  await expect(way.first()).toContainText("Papier, awaria");
+  await expect(way.last()).toContainText(/Wynik: błąd.*Northdesk nie dokończył odpowiedzi/);
+  expect((await page.request.get("/api/runs?days=5")).status()).toBe(400);
+});
+
 test("the agent goes on after the page is closed, and the page shows its work again", async ({ page }) => {
   await say(page, "papier wolno");
   await expect.poll(async () => (await stats(page)).bodies.length).toBe(1);
@@ -495,7 +517,7 @@ test("no agent fits: the user hands the message over, marks the answer and opens
   await expect(page.getByRole("button", { name: "Zła odpowiedź" })).toHaveAttribute("aria-pressed", "true");
   await saved;
   await page.getByRole("link", { name: "Przebieg", exact: true }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("zła odpowiedź");
+  await expect(page.getByRole("main")).toContainText("zła odpowiedź");
   await page.getByRole("link", { name: "Pokaż na grafie" }).click();
   await page.getByRole("button", { name: "Tool", exact: true }).click();
   await expect(page.locator(".node.walked")).toHaveCount(2);
@@ -509,6 +531,11 @@ test("agents and scores", async ({ page }) => {
   await expect(page.getByRole("link", { name: /^Gatunki roślin/ })).toHaveAttribute("href", "http://127.0.0.1:3042/parcel/species");
   await page.goto("/evals");
   await expect(page.getByRole("row", { name: /B-1/ })).toContainText("90%");
+  const cases = page.getByRole("region", { name: "Składanie komputera" });
+  await expect(cases).toContainText("Bez błędu: 13 z 13 przypadków z wynikiem. Bez wyniku: 2.");
+  await expect(cases.getByRole("row")).toHaveCount(0);
+  await cases.getByText("Pokaż wszystkie przypadki").click();
+  await expect(cases.getByRole("row", { name: /mam 3000 zł/ })).toContainText("bez wyniku");
 });
 
 test("graphs: the recorded example plays to the end, and a box shows its links", async ({ page }) => {
@@ -596,6 +623,7 @@ test("a skill: written once, given to an agent, changed, restored and switched o
   await page.getByRole("link", { name: "Skille" }).click();
   await page.getByRole("link", { name: "Nowy skill" }).click();
   await expect(page.getByText("nie przyjmuje skilli")).toHaveCount(1);
+  await expect(page.getByLabel(/^Działki/)).not.toBeChecked();
   await page.getByLabel("Nazwa").fill("Ceny z VAT");
   await page.getByLabel("Kiedy używać").fill("Gdy podajesz cenę");
   await page.getByLabel("Treść").fill("Podawaj też cenę brutto.");

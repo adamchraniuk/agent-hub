@@ -133,7 +133,7 @@ export const northdesk: AgentAdapter = {
     ]);
     const finished = batches.filter((b) => b.status === "finished").toSorted((a, b) => b.createdAt.localeCompare(a.createdAt));
     return [
-      { source: "northdesk", title: say("Scenariusze", "Scenarios"), ...(!finished.length && { missing: say("Nie ma jeszcze zakończonego uruchomienia scenariuszy.", "No run of the scenarios has finished yet.") }), meta: say("Każdy wiersz to jedno uruchomienie całego zestawu.", "Each row is one run of the whole set."),
+      { source: "northdesk", title: say("Scenariusze", "Scenarios"), runs: true, ...(!finished.length && { missing: say("Nie ma jeszcze zakończonego uruchomienia scenariuszy.", "No run of the scenarios has finished yet.") }), meta: say("Każdy wiersz to jedno uruchomienie całego zestawu.", "Each row is one run of the whole set."),
         rows: finished.slice(0, 12).map((b) => ({ subject: `${b.id}${b.isBaseline ? say(" · punkt odniesienia", " · baseline") : ""}`, passed: b.passed, total: b.runs, note: [b.meta.model, `prompt ${b.meta.promptHash ?? "?"}`, say(`narzędzia ${b.meta.toolsHash ?? "?"}`, `tools ${b.meta.toolsHash ?? "?"}`)].join(" · ") })) },
       { source: "northdesk", title: say("Zgodność sędziego z oceną człowieka", "Agreement of the judge with a person"), ...(rows.length
         ? { rows: rows.map((r) => ({ subject: r.ruleId, passed: r.agreed, total: r.compared, note: say(`${r.judge.model} · bez werdyktu: ${r.undecided}`, `${r.judge.model} · without a verdict: ${r.undecided}`) })) }
