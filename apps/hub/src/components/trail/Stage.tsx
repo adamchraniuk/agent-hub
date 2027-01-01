@@ -60,7 +60,7 @@ export function Stage({ ref, papers, value, places, near, state, at: marked, onA
   latest.current = marked;
   useEffect(() => {
     if (!near) return;
-    const turned = () => goTo(latest.current, "auto");
+    const turned = () => goTo(aim.current ?? latest.current, "auto");
     window.addEventListener("resize", turned);
     return () => window.removeEventListener("resize", turned);
   }, [near]);

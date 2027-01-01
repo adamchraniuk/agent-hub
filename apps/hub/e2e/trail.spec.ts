@@ -216,6 +216,12 @@ test("after a scroll of the papers the marked moment is the one in sight, and th
     await papers(page).evaluate((stage, at) => { const one = stage.querySelectorAll(".moment")[at]!; stage.scrollBy({ left: one.getBoundingClientRect().left - 24 }); }, at);
     await seen(at);
   }
+  // A phone turned while the papers still move to the chosen moment.
+  await moments(page).nth(5).click();
+  await page.setViewportSize({ width: 844, height: 390 });
+  await seen(5);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await seen(5);
   await moments(page).nth(4).click();
   await seen(4);
   // A turned phone, and a wide window in which the last papers cannot come to the left edge.
