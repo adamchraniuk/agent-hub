@@ -55,15 +55,20 @@ export const fakeCall: ModelCall = async ({ prompt, schema }) => {
   if (prompt.startsWith("<plot>")) {
     const message = /<message>\n([\s\S]*)\n<\/message>/.exec(prompt)![1]!;
     const some = !prompt.includes("Layouts: none yet");
+    const asked = /^(?:czy mogę (połączyć|odłączyć)|can i (join|detach)) (?:.*\s)?(\S+)\?$/iu.exec(message);
+    if (asked) {
+      const out = /^(odłączyć|detach)$/i.test(asked[1] ?? asked[2]!);
+      return answer({ action: "site", skill: null, variant: null, answer: null, add: out ? [] : [asked[3]], remove: out ? [asked[3]] : [], asks: true });
+    }
     const site = /^(dodaj|odłącz|add|detach) (?:działk\p{L}+|plots?) (.+)$/iu.exec(message);
     if (site) {
       const plots = site[2]!.split(/, | i | and /);
       const add = /^(dodaj|add)$/i.test(site[1]!);
-      return answer({ action: "site", skill: null, variant: null, answer: null, add: add ? plots : [], remove: add ? [] : plots });
+      return answer({ action: "site", skill: null, variant: null, answer: null, add: add ? plots : [], remove: add ? [] : plots, asks: false });
     }
     const action = /^pokaż działki/i.test(message) && !prompt.includes("already open") ? "find" : /inn[aą] działk|(?:another|different) plot/i.test(message) && !prompt.includes("already open") ? "find" : /\?\s*$/.test(message) ? "question" : /ułóż|zaprojektuj|warianty|lay out|design|variants/i.test(message) || !some ? "layout" : "revise";
     const skill = /ogr[oó]d|garden/i.test(message) ? "garden" : /bliźnia|semi-detached/i.test(message) ? "semi-detached-house" : /dom|house/i.test(message) ? "detached-house" : null;
-    return answer({ action, skill, add: [], remove: [], variant: /drugi|second/i.test(message) ? 2 : null, answer: action === "question" ? sayIn(replyLanguage(message))("Odpowiedź testowa, bez modelu.", "A test answer, without a model.") : null });
+    return answer({ action, skill, add: [], remove: [], asks: false, variant: /drugi|second/i.test(message) ? 2 : null, answer: action === "question" ? sayIn(replyLanguage(message))("Odpowiedź testowa, bez modelu.", "A test answer, without a model.") : null });
   }
   if (prompt.includes("<resolution>")) {
     const zone = /^Zone symbol: (\S+)/.exec(prompt)?.[1];

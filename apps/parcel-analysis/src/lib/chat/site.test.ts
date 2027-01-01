@@ -81,6 +81,22 @@ test("plots are added and taken out by their numbers, and a project with layouts
   expect(done.card.plots).toBeUndefined();
 });
 
+test("a question whether plots can be joined is checked and offered, and nothing changes before the person agrees", async () => {
+  const asked = await say("Czy mogę połączyć tę działkę z 16/10?", MAIN);
+  expect(asked.errors).toEqual([]);
+  expect(asked.text).toStartWith("Tak, te działki się stykają");
+  expect(asked.text).toContain("Po zmianie obejmie: 16/9, 16/10. Zmienić?");
+  expect((await loadProject(MAIN)).plots).toBeUndefined();
+  expect((await say(`Can I join this plot with ${BESIDE}?`, MAIN)).text).toStartWith("Yes, these plots touch");
+  expect((await say(`Czy mogę połączyć tę działkę z ${FAR}?`, MAIN)).text).not.toContain("Tak");
+  expect((await loadProject(MAIN)).plots).toBeUndefined();
+  expect((await say(asked.choices[0]!.send, MAIN)).card.plots).toEqual([MAIN, BESIDE]);
+
+  const out = await say("Czy mogę odłączyć działkę 16/10?", MAIN);
+  expect(out.text).toStartWith("Tak, mogę zmienić działki tego terenu.");
+  expect((await loadProject(MAIN)).plots).toEqual([MAIN, BESIDE]);
+});
+
 test("plots that do not touch are not joined, and each can be opened alone with the same wish", async () => {
   const refused = await say(`Zaprojektuj dom na ${MAIN} i ${FAR}`);
   expect(refused.errors).toEqual([]);
@@ -112,7 +128,7 @@ test("the words of the buttons are read back, and other words are not taken for 
     expect(fromSiteButton(words)).toEqual({ ids: [MAIN, BESIDE], sure, wish: "Dom: parterowy" });
   expect(fromSiteButton(siteWords([MAIN], false).pl)).toEqual({ ids: [MAIN], sure: false, wish: "" });
   for (const text of ["Pokaż teren", "Pokaż teren zielony", `Pokaż działkę ${MAIN}`]) expect(fromSiteButton(text)).toBeNull();
-  expect([changesSite(`Dodaj działkę ${BESIDE}`), changesSite(`połącz z ${BESIDE}`), changesSite(`Remove plot ${BESIDE}`)]).toEqual([true, true, true]);
+  expect([changesSite(`Dodaj działkę ${BESIDE}`), changesSite(`połącz z ${BESIDE}`), changesSite(`Remove plot ${BESIDE}`), changesSite(`Czy mogę połączyć tę działkę z ${BESIDE}?`), changesSite(`Czy da się usunąć ${BESIDE}?`)]).toEqual([true, true, true, true, true]);
   for (const text of [`${BESIDE}: dodaj garaż`, `Add a garage on ${BESIDE}`, `Pokaż ${BESIDE} i usuń stamtąd szopę`]) expect(changesSite(text)).toBe(false);
 });
 

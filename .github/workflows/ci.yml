@@ -12,6 +12,7 @@ permissions:
 jobs:
   checks:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     env:
       REDISMS_SYSTEM_BINARY: /usr/bin/redis-server
     steps:

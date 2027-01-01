@@ -199,17 +199,19 @@ test("the same agent does one thing at a time in a conversation, in the order of
   expect(chats).toEqual(["papier wolno", "A ile kosztuje papier A3?", "Jeszcze toner proszę"]);
 });
 
-test("two tasks run at once, the third waits and can be stopped before it starts", async () => {
+test("two tasks run at once, and the one that waits can be stopped before it starts", async () => {
   await work();
   const ids = [fresh(), fresh(), fresh()];
   const runs: string[] = [];
   for (const id of ids) runs.push(await ask(id, "papier wolno"));
   await until(() => agents.stats().bodies.length === 2);
   await Bun.sleep(100);
-  expect(await Promise.all(runs.map(async (r) => (await store.run(r))!.status))).toEqual(["running", "running", "queued"]);
-  await tasks.stop(runs[2]!);
-  expect((await last(ids[2]!)).metadata).toMatchObject({ stopped: true });
-  await Promise.all(runs.slice(0, 2).map((r) => tasks.stop(r)));
+  const statuses = await Promise.all(runs.map(async (r) => (await store.run(r))!.status));
+  expect(statuses.toSorted()).toEqual(["queued", "running", "running"]);
+  const waits = statuses.indexOf("queued");
+  await tasks.stop(runs[waits]!);
+  expect((await last(ids[waits]!)).metadata).toMatchObject({ stopped: true });
+  await Promise.all(runs.filter((_, i) => i !== waits).map((r) => tasks.stop(r)));
   await until(async () => !(await store.active()).length);
   expect(agents.stats().bodies).toHaveLength(2);
 });

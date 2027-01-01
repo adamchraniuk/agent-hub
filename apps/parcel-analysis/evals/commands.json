@@ -26,6 +26,9 @@
   { "text": "połącz to z sąsiednią 16/8", "layouts": false, "action": "site", "add": ["16/8"] },
   { "text": "Odłącz 16/10", "layouts": true, "action": "site", "remove": ["16/10"] },
   { "text": "Add plot 16/10 to the site", "layouts": false, "action": "site", "add": ["16/10"] },
-  { "text": "Czy mogę połączyć tę działkę z 16/10?", "layouts": true, "action": "question" },
+  { "text": "Czy mogę połączyć tę działkę z 16/10?", "layouts": true, "action": "site", "add": ["16/10"], "asks": true },
+  { "text": "Can I join plot 16/8 to this one?", "layouts": false, "action": "site", "add": ["16/8"], "asks": true },
+  { "text": "Czy da się odłączyć 16/10 od terenu?", "layouts": true, "action": "site", "remove": ["16/10"], "asks": true },
+  { "text": "Czy z działką 16/8 mam wspólną granicę?", "layouts": false, "action": "question" },
   { "text": "Dodaj altanę bliżej działki 16/8", "layouts": true, "action": "revise" }
 ]
