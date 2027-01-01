@@ -1,7 +1,8 @@
 @import "ui/style.css";
+@import "ui/paper.css";
 
 [hidden] { display: none !important; }
-body { display: flex; flex-direction: column; min-height: 100dvh; }
+body { display: flex; flex-direction: column; min-height: 100dvh; background: var(--desk); }
 body:has(.desk) { height: 100dvh; }
 a { color: var(--act); text-underline-offset: 3px; }
 .ic { width: 18px; height: 18px; }
@@ -12,10 +13,18 @@ a { color: var(--act); text-underline-offset: 3px; }
 .as-button.main { background: var(--act); border-color: var(--act); color: var(--on-act); font-weight: 600; }
 .as-button.main:hover { background: var(--act-2); border-color: var(--act-2); }
 
-.top { flex: none; display: flex; align-items: center; gap: 0 16px; min-height: 53px; padding: 6px 16px; background: var(--side); border-bottom: 1px solid var(--line); }
+.top { flex: none; display: flex; align-items: center; gap: 0 16px; min-height: 56px; padding: 6px 16px; background: var(--desk-2); color: var(--on-desk); }
+.top > b { font-size: var(--t4); font-weight: 800; }
+.top > a { color: var(--on-desk); }
+.top :focus-visible { outline-color: var(--on-desk); }
 .top .menu { margin-left: auto; }
+.top .menu > summary { min-height: var(--tap); border: 0; background: none; color: var(--on-desk); font-weight: 600; }
+.top .menu > div { color: var(--ink); }
+.top .menu > div :focus-visible { outline-color: var(--act); }
 .top > .row { flex-wrap: nowrap; }
-.top > .row button { min-height: var(--ctl-s); }
+.top > .row button { min-height: var(--tap); border-color: var(--on-desk-2); background: none; color: var(--on-desk); }
+.top > .row button:hover { border-color: var(--on-desk); color: var(--on-desk); }
+.top > .row button[aria-pressed=true] { border-color: var(--on-desk); background: var(--on-desk); color: var(--desk-2); }
 .menu p { padding: 6px 8px 0; font-weight: 600; overflow-wrap: anywhere; }
 .menu > div > a { display: flex; align-items: center; min-height: var(--ctl); padding: 0 8px; }
 .menu > div > div { display: grid; gap: 4px; padding: 8px; }
@@ -24,12 +33,15 @@ a { color: var(--act); text-underline-offset: 3px; }
 .menu > div .seg button:last-child { border-radius: 0 var(--r2) var(--r2) 0; }
 .menu > div .seg button[aria-pressed=true] { background: var(--act); border-color: var(--act); color: var(--on-act); }
 
-.card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; width: min(100%, 432px); margin: 0 auto; padding: clamp(32px, 12vh, 120px) 16px 32px; overflow-wrap: anywhere; }
-.card h1 { font-size: var(--t5); }
-.card :is(button.main, .as-button, #sign-out) { min-height: var(--tap); }
+.sheet { --bg: var(--paper); display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; width: min(100% - 16px, 480px); margin: clamp(8px, 9vh, 88px) auto 32px; padding: clamp(22px, 4vw, 36px); }
+.sheet h1 { font-size: var(--t6); }
+.sheet :is(button.main, .as-button, #sign-out) { min-height: var(--tap); }
+.sheet form :is(input, .main) { min-height: 48px; }
+.other { padding-top: 6px; border-top: 1px solid var(--line); }
+.other a { display: inline-flex; align-items: center; min-height: var(--tap); }
 form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .secret { position: relative; }
-.secret button { position: absolute; top: -4px; right: 0; font-size: var(--t2); }
+.secret button { position: absolute; top: -8px; right: 0; min-height: 36px; font-size: var(--t2); }
 
 .desk { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
 .list { overflow: auto; padding: 12px 10px; background: var(--side); }
@@ -40,7 +52,7 @@ form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .list li a[aria-current] { border-color: var(--act); background: var(--pick); }
 .tags, [data-part=tags] { display: flex; flex-wrap: wrap; gap: 4px; }
 .tags:empty, [data-part=tags]:empty { display: none; }
-.details { display: none; overflow: auto; }
+.details { display: none; overflow: auto; background: var(--paper); }
 .details .back { margin: 12px 16px 0; }
 .desk:has(article:target) .list { display: none; }
 .desk:has(article:target) .details { display: block; }

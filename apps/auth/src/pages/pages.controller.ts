@@ -27,7 +27,7 @@ export class PagesController {
   @Get(["/", "login"])
   @Header("Cache-Control", "no-store")
   async login(@Req() request: Request, @Query("to") to: unknown) {
-    return loginPage(await this.identities.identify(headersOf(request)), this.back(to), modeOf(request));
+    return loginPage(await this.identities.identify(headersOf(request)), this.back(to), this.settings.hubUrl, modeOf(request));
   }
 
   @Get("accounts")

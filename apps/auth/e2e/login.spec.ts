@@ -89,16 +89,16 @@ test("the mode and the language of the cookies are on the page before any script
   await page.goto("/login");
   const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
-  expect(await background()).toBe("rgb(19, 26, 23)");
+  expect(await background()).toBe("rgb(12, 24, 20)");
   expect(await page.evaluate(async () => (await document.fonts.load("16px 'Hanken Grotesk Variable'")).length)).toBeGreaterThan(0);
   await page.unroute("**/assets/*.js");
   await page.reload();
   await expect(page.getByRole("button", { name: "Dark" })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Light" }).click();
-  expect(await background()).toBe("rgb(255, 255, 255)");
+  expect(await background()).toBe("rgb(43, 92, 75)");
   await page.getByRole("button", { name: "Polski" }).click();
   await expect(page.getByRole("heading", { name: "Zaloguj się" })).toBeVisible();
-  expect(await background()).toBe("rgb(255, 255, 255)");
+  expect(await background()).toBe("rgb(43, 92, 75)");
 });
 
 test("a role and a block are asked about once, and what is typed elsewhere stays", async ({ page }) => {
