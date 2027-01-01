@@ -14,7 +14,7 @@ import { labelPoints, sizeText } from "../garden/labels";
 import { lowFirst } from "../garden/order";
 import { checkLayout, NOT_CHECKED, shapeOf } from "../rules/check";
 import { GARDEN_NOT_CHECKED } from "../rules/garden";
-import { forOtherPlots, insideOf, ONE_SITE, OTHER_PLOTS, siteTitle, plotZones } from "../site";
+import { forOtherPlots, insideOf, missingPlots, ONE_SITE, OTHER_PLOTS, siteTitle, plotZones } from "../site";
 import type { Skill } from "../skills";
 import type { ElementKind, ParcelCard } from "../types";
 
@@ -118,6 +118,7 @@ export async function toPdf({ card, project, skill, variant }: { card: ParcelCar
   };
   const m = check.metrics;
   heading(site ? say("Teren", "Site") : say("Działka", "Plot"));
+  if (missingPlots(card, project)) line(missingPlots(card, project), "#a4161a");
   if (site) {
     line(ONE_SITE());
     const zones = plotZones(card);

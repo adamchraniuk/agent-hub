@@ -1,9 +1,9 @@
 "use client";
 
 import { useSay } from "language/react";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useUnsaved } from "ui/react";
-import { EMPTY_VALUES, movedLimits } from "@/lib/agent/zoning";
+import { EMPTY_VALUES, limitsNow, mainArea, movedLimits } from "@/lib/agent/zoning";
 import { alike } from "@/lib/alike";
 import { emptyGarden } from "@/lib/garden/handmade";
 import { variantName } from "@/lib/names";
@@ -53,7 +53,8 @@ export function Workspace({ hub }: { hub: string }) {
       else if (zoning && !zoning.confirmed && !alike(before?.zoning, zoning)) setStep("plan");
     },
   });
-  const { app, card, project, busy, error, setError, unsaved, save } = plot;
+  const { app, card, busy, error, setError, unsaved, save } = plot;
+  const project = useMemo(() => plot.project && card && { ...plot.project, zoning: limitsNow(plot.project.zoning, card) }, [plot.project, card]);
   const host = useHost(hub, card ? { parcel: card.id, variant: active } : null);
   useReload(host.version, () => { const id = plot.isOpen(); if (id) void plot.open(id, false, true); });
   const variants = useVariant({ card, project, active, setActive, locked: busy === "layouts" || busy === "revise" || host.busy, save });
@@ -108,7 +109,11 @@ export function Workspace({ hub }: { hub: string }) {
   };
   const askToReplace = (then: () => void, maybe = false) => (project.variants.length ? setReplacing({ then, maybe }) : then());
   /** On a site another symbol can also change which zone is the main one, and so which limits were confirmed. */
-  const saveSymbol = (patch: Partial<Pick<ProjectPatch, "zoneSymbol" | "zoneSymbols">>) => save({ ...patch, ...(card.plots.length > 1 && project.zoning && { zoning: movedLimits(project.zoning, planAreas(card), planAreas(plot.withPatch(patch)!)) }) });
+  const saveSymbol = (patch: Partial<Pick<ProjectPatch, "zoneSymbol" | "zoneSymbols">>) => {
+    const { zoning } = project;
+    const own = zoning && { ...zoning, area: zoning.area ?? mainArea(card) };
+    save({ ...patch, ...(own && (card.plots.length > 1 ? { zoning: movedLimits(own, mainArea(card), planAreas(plot.withPatch(patch)!)) } : !zoning.area && { zoning: own })) });
+  };
   const gardenSkill = app.skills.find((s) => s.rules.use === "garden" && zoneAllows(card, s.rules.zones));
   const byHand = gardenSkill && (() => askToReplace(() => {
     save({ skillId: gardenSkill.id, skillReason: say("Wybór użytkownika.", "Chosen by the user."), variants: [emptyGarden()] });
@@ -121,8 +126,8 @@ export function Workspace({ hub }: { hub: string }) {
   const side = {
     card: <CardTab card={card} tasks={project.tasks} busy={busy !== null} site={<SitePlots card={card} within={plot.within} onOpen={(id) => void plot.open(id)} locked={busy !== null || host.busy} working={busy === "site"} onChange={(plots) => void site.change(plots, card.plots.length === 1, opened)} onMap={() => setMap("site")} />} onRefresh={() => void plot.open(card.id, true)} onTask={addTask} onNext={() => go("plan")} />,
     plan: <PlanTab card={card} zoneSymbol={project.zoneSymbol ?? ""} onZone={(zoneSymbol) => saveSymbol({ zoneSymbol })} zoneSymbols={project.zoneSymbols ?? {}} onZones={(zoneSymbols) => saveSymbol({ zoneSymbols })} withLines={!project.withoutReadLines} onLines={(on) => save({ withoutReadLines: !on })} zoning={project.zoning} buildingType={project.brief.buildingType} canRead={app.model.ready} message={app.model.message} busy={busy === "zoning"}
-      onRead={() => void plot.readZoning()} onChange={(zoning) => save({ zoning })} onNext={() => go("brief")}
-      onManual={() => save({ zoning: { origin: "manual", quotes: [], conditions: [], allowedBuildings: [], values: EMPTY_VALUES, confirmed: false } })} />,
+      onRead={() => void plot.readZoning()} onChange={(zoning) => save({ zoning: { ...zoning, area: mainArea(card) } })} onNext={() => go("brief")}
+      onManual={() => save({ zoning: { origin: "manual", quotes: [], conditions: [], allowedBuildings: [], values: EMPTY_VALUES, area: mainArea(card), confirmed: false } })} />,
     brief: <BriefTab app={app} card={card} project={project} skill={skill} busy={busy} picking={picking !== null} onSave={save} onPicking={(on, byKey) => setPicking(on ? { byKey } : null)} onTask={addTask}
       onSkill={(s) => askToReplace(() => save({ skillId: s.id, skillReason: say("Wybór użytkownika.", "Chosen by the user."), variants: [] }))} onSuggest={() => askToReplace(() => void plot.work("suggest", api.suggest), true)} onDesign={() => askToReplace(() => void generate())} onByHand={byHand} />,
     design: check ? null : (

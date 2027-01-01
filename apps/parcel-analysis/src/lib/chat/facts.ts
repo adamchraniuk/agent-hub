@@ -1,5 +1,5 @@
 import { type Both, inSpoken, localeOf, spoken } from "language";
-import { checkedByUser } from "../agent/zoning";
+import { checkedByUser, limitsNow } from "../agent/zoning";
 import { designText } from "../garden/designText";
 import { kindName, variantName } from "../names";
 import type { Project } from "../project";
@@ -16,7 +16,7 @@ export const PARAMETERS: Record<ZoningKey, Both> = {
 
 /** What the chat may talk about, as text for the model. Without names of owners or other people. */
 export function factsOf(card: ParcelCard, project: Project, selected: number, skills: Skill[] = []): string {
-  const { zoning } = project;
+  const zoning = limitsNow(project.zoning, card);
   return [
     card.plots.length > 1 && `A site of ${card.plots.length} plots that count as one: ${card.plots.map((p) => `${p.id}, ${num(p.area, 0)} m²`).join("; ")}. The user says they belong together; nobody checked who owns them`,
     `${card.plots.length > 1 ? "The whole site" : `Plot ${card.id}`}: ${num(card.measurements.area, 0)} m², perimeter ${num(card.measurements.perimeter)} m, narrowest width ${num(card.measurements.narrowestWidth)} m`,

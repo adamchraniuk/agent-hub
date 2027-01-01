@@ -50,6 +50,7 @@ const ENGLISH = new Map(Object.entries({
   "Kilka działek jako jeden teren": "Several plots as one site",
   "Część terenu nie ma planu miejscowego": "A part of the site has no local plan",
   "Limity pozostałych stref": "Limits of the other zones",
+  "Limity strefy": "Limits of the zone",
   "Działki mają różne plany lub strefy": "The plots have different plans or zones",
   "Działki leżą w różnych gminach": "The plots lie in different municipalities",
   "Część terenu to droga w ewidencji": "A part of the site is a road in the register",

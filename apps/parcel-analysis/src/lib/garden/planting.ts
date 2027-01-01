@@ -23,9 +23,10 @@ export const newId = (elements: LayoutElement[], start: string) => {
   for (let i = 1; ; i++) if (!elements.some((e) => e.id === `${start}-${i}`)) return `${start}-${i}`;
 };
 
+const sameKind = (a: Pick<Plant, "name" | "spread">, b: Pick<Plant, "name" | "spread">) => a.name === b.name && a.spread === b.spread;
 function withPlant(e: LayoutElement, plant: Plant): LayoutElement {
   const plants = e.plants ?? [];
-  const same = plants.findIndex((p) => p.name === plant.name && p.spread === plant.spread);
+  const same = plants.findIndex((p) => sameKind(p, plant));
   return { ...e, plants: same < 0 ? [...plants, plant] : plants.with(same, { ...plants[same]!, count: plants[same]!.count + plant.count }) };
 }
 
@@ -47,7 +48,7 @@ export function plantAt(card: ParcelCard, elements: LayoutElement[], species: Sp
   if (under && under.kind !== "bed" && under.kind !== "hedge") return { problem: say(`Tu jest: ${under.label}. Upuść roślinę na trawnik lub rabatę.`, `${under.label} is here. Drop the plant on the lawn or a bed.`) };
   if (under) {
     const plants = under.plants ?? [];
-    if (plants.length >= MOST_KINDS && !plants.some((p) => p.name === name)) return { problem: say(`${under.label} ma już ${MOST_KINDS} gatunków. Usuń jeden z nich.`, `${under.label} already has ${MOST_KINDS} kinds of plants. Remove one of them.`) };
+    if (plants.length >= MOST_KINDS && !plants.some((p) => sameKind(p, { name, spread }))) return { problem: say(`${under.label} ma już ${MOST_KINDS} gatunków. Usuń jeden z nich.`, `${under.label} already has ${MOST_KINDS} kinds of plants. Remove one of them.`) };
     const room = FULLEST * area([shapeOf(under)]) - plants.reduce((sum, p) => sum + taken(p), 0);
     for (let count = Math.min(GROUP[species.form], Math.floor(room / taken({ count: 1, spread }))); count > 0; count--) {
       const next = withPlant(under, { species: kind, name, count, spread, height });
