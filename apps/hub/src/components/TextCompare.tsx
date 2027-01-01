@@ -1,7 +1,7 @@
 "use client";
 
 import { useSay } from "language/react";
-import { type ReactNode, useEffect, useId, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useUnsaved } from "ui/react";
 import type { TextBefore, TextData } from "@/lib/contract";
 import { type Change, correctionOf, type Piece, textWith, wordsIn } from "@/lib/textChanges";
@@ -46,8 +46,9 @@ export function TextCompare({ data, before, onSave, onAsk, busy = false, answere
   const [saving, setSaving] = useState(false);
   const isChanged = left.size !== saved.size || [...left].some((c) => !saved.has(c));
   useUnsaved(isChanged && !saving);
-  // A new version has a window of its own. This one is still here only when the agent did not make it.
-  useEffect(() => { if (!busy) setSaving(false); }, [busy, answered]);
+  const askedAt = useRef(answered);
+  // A new version has a window of its own. This one is still here only when the agent did not make it. Until its answer nothing can be chosen, so that the answer replaces no newer choice.
+  useEffect(() => { if (!busy && answered !== askedAt.current) setSaving(false); }, [busy, answered]);
 
   const pieces = useMemo(() => correctionOf(data, before)?.pieces, [before, data]);
   const now = pieces ? textWith(pieces, left) : data.result;
@@ -59,6 +60,7 @@ export function TextCompare({ data, before, onSave, onAsk, busy = false, answere
     const kept = data.changes.filter((c) => left.has(c));
     const words = kept.slice(0, NAMED).map((c) => { const own = ownWords(say, c); return own.length > 60 ? `${own.slice(0, 60)}…` : own; }).join(", ");
     const more = kept.length - NAMED;
+    askedAt.current = answered;
     setSaving(true);
     const sent = await onSave!(
       !kept.length ? say("Zapisz tę wersję ze wszystkimi poprawkami.", "Save this version with all the fixes.") : say(`Zapisz tę wersję. Zostaw moje: ${words}${more > 0 ? ` i jeszcze ${more}` : ""}.`, `Save this version. Keep mine: ${words}${more > 0 ? ` and ${more} more` : ""}.`),

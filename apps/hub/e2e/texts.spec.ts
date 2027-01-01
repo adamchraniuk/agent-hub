@@ -155,6 +155,23 @@ test("a choice that the agent refuses stays on the page and can be saved again",
   await expect(versions(page)).toHaveCount(2);
 });
 
+test("while a choice is being saved nothing else can be chosen, so a late answer replaces no newer choice", async ({ page }) => {
+  await open(page);
+  await fix(page, 1).click();
+  let held: unknown;
+  await page.route("**/api/chat", (route) => { held = route.request().postDataJSON(); return route.fulfill({ json: {} }); }, { times: 1 });
+  await save(page).click();
+  await expect.poll(() => held).toBeTruthy();
+  await page.waitForTimeout(300);
+  await expect(shown(page).getByRole("button", { name: "Zapisuję…" })).toBeDisabled();
+  await fix(page, 2).click({ force: true });
+  await expect(heading(page)).toHaveText("Przyjęte poprawki: 2 z 3");
+  expect((await page.request.post("/api/chat", { data: held })).ok()).toBe(true);
+  await expect(versions(page)).toHaveCount(2);
+  await fix(page, 2).click();
+  await expect(heading(page)).toHaveText("Przyjęte poprawki: 1 z 3");
+});
+
 test("leaving with a choice that is not saved asks first", async ({ page }) => {
   const asked: string[] = [];
   let answer = false;

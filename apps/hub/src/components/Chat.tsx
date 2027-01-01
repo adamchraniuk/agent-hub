@@ -79,8 +79,6 @@ export function Chat({ id, exists, head, parcelAgent, invoicesAgent, onChanged }
   const [shown, setShown] = useState<Shown | null>(null);
   /** The last card at the time of a question asked in the window. The window follows only the answer to that. */
   const followed = useRef<number | null>(null);
-  /** The choices in the text are on their way to the agent, so its answer loses nothing. */
-  const savesText = useRef(false);
   /** A plot picked on the map, maybe while the agent still finishes its answer. */
   const [picked, setPicked] = useState<string | null>(null);
   /** The result that the person has just saved in the window of Invoices. */
@@ -156,7 +154,7 @@ export function Chat({ id, exists, head, parcelAgent, invoicesAgent, onChanged }
     if (!place) followed.current = null;
     if (followed.current === null || !newest || followed.current === cards) return;
     followed.current = null;
-    if (!takesFrame(newest) || savesText.current || !isLostInPage()) setShown(newest);
+    if (!takesFrame(newest) || !isLostInPage()) setShown(newest);
   }, [cards, place]);
   const shownInvoices = invoices?.key;
   useEffect(() => setKept(null), [shownInvoices]);
@@ -198,15 +196,11 @@ export function Chat({ id, exists, head, parcelAgent, invoicesAgent, onChanged }
   const askAboutText = async (words: string) => {
     const isLost = isLostInPage();
     if (isLost && !mayDropFrame(say)) return false;
-    savesText.current = false;
     const sent = await ask(words, "writing", undefined, true);
     if (sent && isLost) setDropped((n) => n + 1);
     return sent;
   };
-  const saveText = (words: string, data: Record<string, unknown>) => {
-    savesText.current = true;
-    return ask(words, "writing", undefined, true, { agentId: "writing", data });
-  };
+  const saveText = (words: string, data: Record<string, unknown>) => ask(words, "writing", undefined, true, { agentId: "writing", data });
   const choose = (name: string) => setVariants((v) => ({ ...v, pc: { card: pcCard!, name } }));
   const invoicesWork = work("invoices");
   const files = useFiles(place !== "full" || !!invoices);
