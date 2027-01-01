@@ -1,0 +1,131 @@
+"use client";
+
+import { useSay } from "language/react";
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
+import { Icon, type IconName } from "ui/react";
+import { FIELD, LIST_COOKIE, SHELL } from "./places";
+import { TalkLink } from "./TalkLink";
+import { type Age, byAge, matching, useRemoveTalk } from "./talks";
+import { useThings } from "./Things";
+
+/** From this width of the hub the whole list stands beside the page. The same as in side.css. */
+const ROOM = 900;
+/** Fewer conversations are seen at once. */
+const MANY = 10;
+const YEAR_S = 365 * 24 * 60 * 60;
+
+interface Props {
+  path: string;
+  talk: string | null;
+  /** What the person chose before. The server knows it, so the first drawing has the right width. */
+  folded: boolean;
+  /** The list lies over the page. */
+  over: boolean;
+  onOver: (over: boolean) => void;
+  /** The button at the top, where the column does not fit. */
+  opener: RefObject<HTMLButtonElement | null>;
+  account: ReactNode;
+}
+
+/** The column on the left: a new conversation, the desk, the artifacts, the conversations and the account. */
+export function SideList({ path, talk, folded, over, onOver, opener, account }: Props) {
+  const say = useSay();
+  const { talks, waiting } = useThings();
+  const { remove, problem } = useRemoveTalk();
+  const [isFolded, setFolded] = useState(folded);
+  const [hasRoom, setRoom] = useState(true);
+  const [typed, setTyped] = useState("");
+  const side = useRef<HTMLElement>(null);
+  const turner = useRef<HTMLButtonElement>(null);
+  /** The person asked for a new conversation, so the field gets the focus. */
+  const begins = useRef(false);
+
+  useEffect(() => {
+    const watch = new ResizeObserver(([entry]) => setRoom(entry!.contentRect.width >= ROOM));
+    watch.observe(document.getElementById(SHELL)!);
+    return () => watch.disconnect();
+  }, []);
+  useEffect(() => { if (hasRoom) onOver(false); }, [hasRoom]);
+  useEffect(() => {
+    if (!over) return;
+    const page = [...document.querySelectorAll<HTMLElement>(`#${SHELL} > :is(.top, .page)`)];
+    for (const one of page) one.inert = true;
+    turner.current?.focus();
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || side.current?.querySelector("details[open]")) return;
+      event.preventDefault();
+      onOver(false);
+    };
+    // Before the window of an artifact, which closes with Escape too.
+    addEventListener("keydown", escape, true);
+    return () => {
+      for (const one of page) one.inert = false;
+      removeEventListener("keydown", escape, true);
+      if (!side.current?.contains(document.activeElement) && document.activeElement !== document.body) return;
+      (opener.current?.checkVisibility() ? opener.current : turner.current)?.focus();
+    };
+  }, [over]);
+  useEffect(() => {
+    if (!begins.current || path !== "/" || talk) return;
+    begins.current = false;
+    requestAnimationFrame(() => document.getElementById(FIELD)?.focus());
+  }, [path, talk]);
+
+  const turn = () => {
+    if (over || !hasRoom) return onOver(!over);
+    setFolded(!isFolded);
+    document.cookie = `${LIST_COOKIE}=${isFolded ? "open" : "folded"}; path=/; max-age=${YEAR_S}; samesite=lax`;
+  };
+  const isWhole = over || (hasRoom && !isFolded);
+  const turned = isWhole ? say("Zwiń listę", "Fold the list") : say("Rozwiń listę", "Unfold the list");
+  const all = talks.data ?? [];
+  const hasFilter = all.length > MANY;
+  const found = hasFilter ? matching(all, typed) : all;
+  const names: Record<Age, string> = { today: say("Dzisiaj", "Today"), yesterday: say("Wczoraj", "Yesterday"), week: say("Ostatnie 7 dni", "Last 7 days"), older: say("Starsze", "Older") };
+  const isBusy = all.some((one) => one.active);
+  const drop = async (id: string) => {
+    const at = found.findIndex((one) => one.id === id);
+    const next = found[at + 1] ?? found[at - 1];
+    if (!(await remove(id))) return;
+    (side.current?.querySelector<HTMLElement>(next ? `[data-talk="${CSS.escape(next.id)}"]` : "nav a[href='/conversations']"))?.focus();
+  };
+  const begin = () => {
+    begins.current = true;
+    if (path === "/" && !talk) { begins.current = false; document.getElementById(FIELD)?.focus(); }
+  };
+  const place = (href: string, name: string, icon: IconName, now: boolean, more?: ReactNode) => <TalkLink href={href} title={name} aria-current={now ? "page" : undefined}><Icon name={icon} /><span>{name}</span>{more}</TalkLink>;
+
+  return (
+    <aside ref={side} className={`side ${isFolded ? "folded" : ""} ${over ? "over" : ""}`} aria-label={say("Menu", "Menu")} onClick={(event) => { if (over && (event.target as Element).closest("a")) onOver(false); }}>
+      <div className="column"><div>
+        <div className="head"><b>Agent Hub</b><button ref={turner} type="button" aria-expanded={isWhole} aria-label={turned} title={turned} onClick={turn}><Icon name={over ? "close" : "side"} /></button></div>
+        <TalkLink className="fresh" href="/" title={say("Nowa rozmowa", "New conversation")} onClick={begin}><Icon name="plus" /><span>{say("Nowa rozmowa", "New conversation")}</span></TalkLink>
+        <nav aria-label={say("Główna", "Main")}>
+          {place("/", say("Biurko", "Desk"), "desk", path === "/" && !talk, !!waiting && <b className="count"><span aria-hidden="true">{waiting}</span><span className="vh">{say(`, czeka: ${waiting}`, `, waiting: ${waiting}`)}</span></b>)}
+          {place("/artifacts", say("Artefakty", "Artifacts"), "artifacts", path === "/artifacts")}
+          {place("/conversations", say("Rozmowy", "Conversations"), "chat", path === "/conversations", isBusy && <i className="busy" />)}
+        </nav>
+        <section className="talk-list" aria-label={say("Twoje rozmowy", "Your conversations")}>
+          {hasFilter && <input type="search" value={typed} onChange={(event) => setTyped(event.target.value)} aria-label={say("Szukaj rozmowy", "Find a conversation")} placeholder={say("Szukaj rozmowy", "Find a conversation")} />}
+          {(problem || talks.error) && <p role="alert">{problem || talks.error}</p>}
+          <div>
+            {talks.data && !all.length && <p>{say("Tu pojawią się Twoje rozmowy.", "Your conversations will be here.")}</p>}
+            {all.length > 0 && !found.length && <p role="status">{say("Żadna rozmowa nie pasuje.", "No conversation fits.")}</p>}
+            {byAge(found).map((group) => (
+              <section key={group.age}><h2>{names[group.age]}</h2>
+                <ul aria-label={names[group.age]}>{group.talks.map(({ id, title, active }) => (
+                  <li key={id} className={path === "/" && talk === id ? "here" : undefined}>
+                    <TalkLink data-talk={id} href={`/?c=${encodeURIComponent(id)}`} title={title} aria-current={path === "/" && talk === id ? "page" : undefined}><span>{title}</span>{active && <small><i className="busy" />{say("agent pracuje", "an agent is working")}</small>}</TalkLink>
+                    <button type="button" aria-label={say(`Usuń z listy: ${title}`, `Delete from the list: ${title}`)} title={say("Usuń", "Delete")} onClick={() => void drop(id)}><Icon name="close" /></button>
+                  </li>
+                ))}</ul>
+              </section>
+            ))}
+          </div>
+        </section>
+        {account}
+      </div></div>
+      {over && <div className="beside" aria-hidden="true" onClick={() => onOver(false)} />}
+    </aside>
+  );
+}

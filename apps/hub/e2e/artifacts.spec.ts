@@ -61,10 +61,10 @@ test("artifacts: found on their page, opened in an earlier version, continued fr
   await page.getByRole("button", { name: "Zapisz" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Prezent");
   page.once("dialog", (dialog) => void dialog.dismiss());
-  await page.getByRole("button", { name: "Usuń" }).click();
+  await page.getByRole("button", { name: "Usuń", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Prezent");
   page.once("dialog", (dialog) => void dialog.accept());
-  await page.getByRole("button", { name: "Usuń" }).click();
+  await page.getByRole("button", { name: "Usuń", exact: true }).click();
   await expect(page).toHaveURL("/artifacts");
   await expect(list.filter({ hasText: "Prezent" })).toHaveCount(0);
 
@@ -125,7 +125,7 @@ test("a plot opens from its page in the same window as in the chat, and a messag
   await page.goto("/");
   await say(page, "Odczytaj plan działki 326201_1.4119.16/9");
   await expect(page.getByRole("button", { name: "Zatrzymaj" })).toHaveCount(0);
-  await page.getByRole("link", { name: "Działka 326201_1.4119.16/9" }).click();
+  await page.getByRole("article").getByRole("link", { name: "Działka 326201_1.4119.16/9" }).click();
   await expect(page).toHaveURL(/\/artifacts\//);
   const address = page.url();
   const card = page.getByRole("button", { name: "Otwórz działkę" });

@@ -137,7 +137,7 @@ test("a frame beside the tabs does not load again when another tab is closed or 
   const note = page.frameLocator("iframe").getByLabel("Notatka");
   await note.fill("niezapisane");
   await page.getByRole("group", { name: "Położenie okna" }).getByRole("button", { name: "Z prawej" }).click();
-  await page.locator(".others > summary").click();
+  await page.locator(".account > summary").click();
   await page.keyboard.press("Escape");
   if (!(await shut(page, "Potrzebuję 61 ryz papieru A4").isVisible())) await page.locator(".others > summary").click();
   await shut(page, "Potrzebuję 61 ryz papieru A4").click();
@@ -146,7 +146,7 @@ test("a frame beside the tabs does not load again when another tab is closed or 
   expect(loads).toBe(1);
 });
 
-test("what does not fit is in a menu, the current one never, and on a phone all of them are there", async ({ page }) => {
+test("what does not fit is in a menu, the current one never, also on a phone", async ({ page }) => {
   const ids = await make(page, ...Array.from({ length: 8 }, (_, i) => `Potrzebuję 7${i} ryz papieru A4`));
   for (const id of ids) {
     await page.goto(`/?c=${id}`);
@@ -168,11 +168,10 @@ test("what does not fit is in a menu, the current one never, and on a phone all 
 
   for (const width of [390, 360, 320]) {
     await page.setViewportSize({ width, height: 800 });
-    await expect(shown).toHaveCount(0);
-    await expect(more).toHaveText("Otwarte: 8");
+    await expect(shown).toHaveText(["Potrzebuję 70 ryz papieru A4"]);
+    await expect(more).toContainText("Pozostałe otwarte: 7");
     expect(await sideways(page)).toBeLessThanOrEqual(0);
-    const edge = await page.locator(".top .account > summary").boundingBox();
-    expect(edge!.x + edge!.width).toBeLessThanOrEqual(width);
+    await expect(page.getByRole("button", { name: "Menu i rozmowy" })).toBeInViewport({ ratio: 1 });
   }
   await more.click();
   await expect(tabs(page).getByRole("listitem")).toHaveCount(8);

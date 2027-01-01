@@ -138,7 +138,7 @@ test("the frame loads once, and an edit survives each change of the window, clos
   await kept();
   await page.setViewportSize({ width: 1440, height: 900 });
   await go(page, "Z prawej");
-  await page.getByText("Konto", { exact: true }).click();
+  await page.locator(".account > summary").click();
   await page.getByRole("button", { name: "Ciemny" }).click();
   await expect(editor(page).locator("html")).toHaveAttribute("data-mode", "dark");
   await kept();
@@ -159,9 +159,10 @@ test("on a phone the window is always the whole screen, and Back closes it", asy
   expect(await sideways(page)).toBeLessThanOrEqual(0);
   await page.goBack();
   await expect(shown(page)).toBeHidden();
+  await page.getByRole("button", { name: "Menu i rozmowy" }).click();
   await page.locator("summary", { hasText: "Konto" }).click();
   await expect(page.getByRole("navigation", { name: "Pozostałe strony" }).getByRole("link")).toHaveCount(6);
-  const menu = await box(page.locator(".top .account > div"));
+  const menu = await box(page.locator(".side .account > div"));
   expect(menu.x + menu.width).toBeLessThanOrEqual(390);
   expect(await sideways(page)).toBeLessThanOrEqual(0);
 });

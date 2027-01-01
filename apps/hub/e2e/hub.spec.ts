@@ -552,6 +552,7 @@ test("on a phone the list of conversations and the plot open over the chat", asy
   await expect(page.getByRole("region", { name: "Dostępność" })).toBeVisible();
   await page.getByRole("button", { name: "Zła odpowiedź" }).click();
   await page.screenshot({ path: "test-results/phone-chat.png" });
+  await page.getByRole("button", { name: "Menu i rozmowy" }).click();
   await page.getByRole("link", { name: "Rozmowy", exact: true }).click();
   await page.screenshot({ path: "test-results/phone-list.png" });
   await page.getByRole("list", { name: "Lista rozmów" }).getByRole("link", { name: /^Pokaż działkę/ }).first().click();

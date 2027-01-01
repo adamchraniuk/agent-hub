@@ -2,17 +2,14 @@
 .page { container: page / inline-size; min-height: 0; overflow: hidden; }
 .paper, .page > .stack { --bg: var(--paper); background: var(--paper); color: var(--ink); border-radius: 3px 3px 0 0; box-shadow: var(--rest); }
 
-.top { container: top / inline-size; position: relative; z-index: 5; background: var(--desk-2); }
+.top { container: top / inline-size; position: relative; z-index: 5; min-height: 50px; background: var(--desk-2); }
 .top > div { display: flex; align-items: flex-end; gap: 4px; padding: 6px 16px 0; }
-.top .brand { flex: none; align-self: center; margin-right: 14px; font-size: var(--t4); font-weight: 800; }
-.top > div > nav { flex: none; display: flex; gap: 2px; }
-.top > div > nav:first-of-type > a, .open li { min-height: 44px; border-radius: 8px 8px 0 0; color: var(--on-desk-2); }
-.top > div > nav:first-of-type > a { display: flex; align-items: center; padding: 0 14px; font-size: var(--t3); font-weight: 600; text-decoration: none; white-space: nowrap; }
-.top > div > nav a:hover { color: var(--on-desk); }
-.top > div > nav:first-of-type > a[aria-current], .open > ul > li.here { background: var(--desk); color: var(--on-desk); }
+.open li { min-height: 44px; border-radius: 8px 8px 0 0; color: var(--on-desk-2); }
+.open li a:hover { color: var(--on-desk); }
+.open > ul > li.here { background: var(--desk); color: var(--on-desk); }
 .top :focus-visible { outline-color: var(--on-desk); outline-offset: -3px; }
 .top .menu > div :focus-visible { outline-color: var(--act); }
-.top > div > .open { flex: 1 1 0; min-width: 88px; align-items: flex-end; margin-left: 8px; padding-left: 8px; box-shadow: inset 1px 0 color-mix(in srgb, var(--on-desk-2) 35%, transparent); }
+.top > div > .open { flex: 1 1 0; display: flex; gap: 2px; min-width: 88px; align-items: flex-end; }
 .top > div > .open[hidden] { display: none; }
 .open > ul { flex: 0 1 auto; display: flex; }
 /* The least width is in Nav.tsx too. */
@@ -32,36 +29,19 @@
 .others li { color: var(--ink); }
 .others li.here { background: var(--pick); border-radius: var(--r1); }
 .others li a:hover, .others li button:hover { color: var(--act-2); }
-.top > div > .account { margin-left: auto; }
-.top .account > div { min-width: 240px; gap: 12px; padding: 14px; font-size: var(--t2); overflow-wrap: anywhere; }
 .account > div > * { margin: 0; }
 .account > div > div { display: grid; gap: 4px; justify-items: start; }
 .account nav { display: grid; }
 .account nav a { display: flex; align-items: center; gap: 10px; min-height: 40px; margin-inline: -8px; padding: 0 8px; border-radius: var(--r1); color: var(--ink); text-decoration: none; }
-.top .account nav a:is(:hover, [aria-current]) { background: var(--pick); color: var(--ink); }
 .account .seg button { text-align: center; border: 1px solid var(--edge); }
 .account .seg button + button { margin-left: -1px; }
 .account .seg button:first-child { border-radius: var(--r2) 0 0 var(--r2); }
 .account .seg button:last-child { border-radius: 0 var(--r2) var(--r2) 0; }
 .account .seg button[aria-pressed=true] { background: var(--act); color: var(--on-act); }
-@container top (max-width: 860px) { .top .brand { display: none; } .top > div { padding-inline: 8px; } }
 @container top (max-width: 520px) {
-  .top > div { gap: 0; padding-inline: 4px; }
-  .top > div > nav { gap: 0; }
-  .top > div > nav:first-of-type { flex-shrink: 1; overflow-x: auto; scrollbar-width: none; }
-  .top > div > nav:first-of-type > a { padding: 0 8px; font-size: var(--t2); }
-  .top > div > .open { margin-left: 0; padding-left: 0; box-shadow: none; }
-  .top .others > summary { padding: 0 6px; }
+  .top > div { padding-inline: 4px; }
   .top details.others { position: static; }
   .top details.others > div { left: 8px; right: 8px; top: 100%; width: auto; max-width: none; }
-  .account > summary > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .top .account > summary { justify-content: center; width: 44px; padding: 0; }
-}
-@container top (max-width: 350px) {
-  .top > div { padding-inline: 2px; }
-  .top > div > nav:first-of-type > a { padding: 0 5px; font-size: var(--t1); }
-  .top .others > summary { padding: 0 4px; font-size: var(--t1); }
-  .top > div > .open { min-width: 76px; }
 }
 
 .chat-page { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }

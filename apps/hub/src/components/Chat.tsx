@@ -25,6 +25,7 @@ import { TextWindow } from "./TextWindow";
 import { type Files, useFiles } from "./useFiles";
 import { useWindow } from "./useWindow";
 import { useWho } from "./Who";
+import { FIELD } from "./places";
 import { useTalk } from "./useTalk";
 import type { Taken } from "pc-drawing";
 import { isLostInPage } from "ui/browser";
@@ -353,7 +354,7 @@ export function Chat({ id, exists, head, parcelAgent, invoicesAgent, onChanged }
         </div></div></div>
         <form className="composer" onSubmit={submit}>
           <PickedFiles files={files} onTaker={(taker) => void ask(draft, taker, files)} />
-          <div className="composer-box"><AddFiles files={files} /><textarea ref={input} aria-label={say("Wiadomość", "Message")} rows={1} maxLength={4000} value={draft} placeholder={say("Napisz wiadomość…", "Write a message…")} onChange={(e) => setDraft(e.target.value)}
+          <div className="composer-box"><AddFiles files={files} /><textarea ref={input} id={FIELD} aria-label={say("Wiadomość", "Message")} rows={1} maxLength={4000} value={draft} placeholder={say("Napisz wiadomość…", "Write a message…")} onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void ask(draft, undefined, files); } }} onPaste={pasteFiles(files)} />
             <button type="submit" className="main" disabled={(!draft.trim() && !files.ready) || sending}>{say("Wyślij", "Send")}</button>
           </div>

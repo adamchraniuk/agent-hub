@@ -42,6 +42,12 @@ test("an order without a decision waits first, and its button leads to the card,
   await orderInChat(page);
   await page.goto("/");
   await expect(title(page)).toHaveText("Czeka na Ciebie 9 rzeczy");
+  const place = page.getByRole("navigation", { name: "Główna" }).getByRole("link", { name: /^Biurko/ });
+  await expect(place).toContainText("czeka: 9");
+  await page.getByRole("link", { name: "Artefakty" }).click();
+  await expect(page).toHaveURL("/artifacts");
+  await expect(place).toContainText("czeka: 9");
+  await place.click();
   await expect(things(page)).toHaveCount(6);
   expect(await names(page)).toEqual(["Zamówienie do potwierdzenia", "Kwoty się nie zgadzają: Opakowania Szary Zając", "Duplikat: Chmurnik Software", "Niewysłana wiadomość", "Import czeka na wybór firmy", "Brak faktury: Telekom Świerszcz"]);
   await expect(things(page).first()).toContainText("Testowa Papiernia");
@@ -55,8 +61,10 @@ test("an order without a decision waits first, and its button leads to the card,
   expect((await (await page.request.get(`${AGENTS}/stats`)).json()).orders).toBe(0);
   await page.getByRole("button", { name: "Potwierdzam", exact: true }).click();
   await expect(page.getByRole("link", { name: "Pokaż nić" })).toBeVisible();
-  await page.goto("/");
+  await expect(place).toHaveText("Biurko");
+  await place.click();
   await expect(title(page)).toHaveText("Czeka na Ciebie 8 rzeczy");
+  await expect(place).toContainText("czeka: 8");
 });
 
 test("the field and the hub's own card do not wait for an agent, and a silent one is named without a full number", async ({ page }) => {
