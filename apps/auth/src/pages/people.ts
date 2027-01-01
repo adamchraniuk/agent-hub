@@ -16,7 +16,7 @@ interface Change {
   button: string;
   /** The name of the button where its place on the page does not say whose it is. */
   label?: string;
-  tone?: "main" | "no";
+  tone?: "main";
   /** Asked once, in place of the button. */
   ask?: { question: string; yes: string };
   done: string;
@@ -40,7 +40,7 @@ const idField = (person: Person) => `<input type="hidden" name="userId" value="$
 const block = (person: Person, label?: string) => person.banned
   ? change({ path: "unban-user", fields: idField(person), button: say("Odblokuj", "Unblock"), label: label && say(`Odblokuj: ${label}`, `Unblock: ${label}`), done: say(`Konto odblokowane: ${person.name}. Ta osoba może się znowu zalogować.`, `The account is unblocked: ${person.name}. This person can sign in again.`) })
   : change({
-    path: "ban-user", fields: idField(person), button: say("Zablokuj", "Block"), label: label && say(`Zablokuj: ${label}`, `Block: ${label}`), tone: "no",
+    path: "ban-user", fields: idField(person), button: say("Zablokuj", "Block"), label: label && say(`Zablokuj: ${label}`, `Block: ${label}`),
     ask: { question: say(`Zablokować konto: ${person.name}? Ta osoba zostanie wylogowana wszędzie i nie zaloguje się, dopóki ktoś nie odblokuje jej konta.`, `Block the account: ${person.name}? This person will be signed out everywhere and cannot sign in until somebody unblocks the account.`), yes: say("Tak, zablokuj", "Yes, block") },
     done: `${say(`Konto zablokowane: ${person.name}. Ta osoba jest wylogowana.`, `The account is blocked: ${person.name}. This person is signed out.`)} ${soon()}`,
   });
