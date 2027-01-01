@@ -33,7 +33,7 @@ export function ChatPage({ parcelAgent, invoicesAgent }: { parcelAgent: string; 
     written.current = born;
     writeAddress(`/?c=${encodeURIComponent(born)}`);
   }, [talks.reload, born]);
-  const head = asked && <div className="bar"><h1>{talks.data?.find((c) => c.id === asked)?.title ?? say("Nowa rozmowa", "New conversation")}</h1><TalkLink href="/">{say("Nowa rozmowa", "New conversation")}</TalkLink></div>;
+  const head = asked && <div className="bar"><h1>{talks.data?.find((c) => c.id === asked)?.title ?? say("Nowa rozmowa", "New conversation")}</h1><TalkLink className="elsewhere" href="/">{say("Nowa rozmowa", "New conversation")}</TalkLink></div>;
   return (
     <main className="chat-page">
       {open && <Chat key={open.id} id={open.id} exists={open.exists} head={head} parcelAgent={parcelAgent} invoicesAgent={invoicesAgent} onChanged={changed} />}

@@ -30,6 +30,10 @@ _Avoid_: Waiting, history
 An open conversation, **Artifact** or **Trail** at the top of the hub. Closing it deletes nothing.
 _Avoid_: Card, window, page
 
+**Conversation List**:
+The person's own conversations in the column on the left of the hub, the newest first. Deleting a conversation there deletes it for good, unlike closing a **Tab**. In Polish "Twoje rozmowy".
+_Avoid_: Sidebar, history, inbox
+
 **Trail**:
 The way of one matter through its documents, from the request and the order to the **Invoice**, the **Month Report** and the **Company Message**. It follows only stored links, and nothing of it is saved. In Polish "Nić".
 _Avoid_: Case, history, timeline, thread

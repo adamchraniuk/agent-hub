@@ -9,6 +9,7 @@ import type { Mode } from "ui";
 import { Icon, type IconName, Menu, ModeSwitch } from "ui/react";
 import type { Role } from "auth-client";
 import { guardLinks, mayLeave } from "./leaving";
+import { SideList } from "./SideList";
 import { goInPage, TalkLink } from "./TalkLink";
 import { same, split, type Tab, useTabs } from "./tabs";
 import { useThings } from "./Things";
@@ -35,7 +36,7 @@ const openAt = (path: string, talk: string | null): Pick<Tab, "kind" | "id"> | n
 const openNow = () => openAt(location.pathname, new URLSearchParams(location.search).get("c"));
 
 /** `login` is the address of the login service, `home` the hub's own: a person comes back to the page they left. */
-export function Nav({ login, home, mode }: { login: string; home: string; mode?: Mode }) {
+export function Nav({ login, home, mode, folded }: { login: string; home: string; mode?: Mode; folded: boolean }) {
   const path = usePathname();
   const talk = useSearchParams().get("c");
   const router = useRouter();
@@ -44,6 +45,8 @@ export function Nav({ login, home, mode }: { login: string; home: string; mode?:
   const { talks, artifacts, trails } = useThings();
   const { tabs, visit, close } = useTabs(who?.id ?? "", who?.guests ?? NOBODY);
   const place = useRef<HTMLElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+  const [over, setOver] = useState(false);
   const [width, setWidth] = useState(0);
   const current = openAt(path, talk);
   const trailName = (id: string) => (id.startsWith("order/") ? say(`Nić ${id.slice("order/".length)}`, `Trail ${id.slice("order/".length)}`) : trails[id] ? say(`Nić ${trails[id]}`, `Trail ${trails[id]}`) : say("Nić faktury", "Trail of an invoice"));
@@ -80,8 +83,8 @@ export function Nav({ login, home, mode }: { login: string; home: string; mode?:
     requestAnimationFrame(() => {
       // The closed button took the focus with it, unless the person has already put it somewhere else.
       if (document.activeElement !== document.body) return;
-      const links = place.current?.checkVisibility() ? place.current : place.current?.previousElementSibling;
-      (links?.querySelector<HTMLElement>("a[aria-current]") ?? links?.querySelector<HTMLElement>("summary, a"))?.focus();
+      const places = [place.current?.querySelector("details[open] > div"), place.current, document.querySelector(".side nav"), opener.current].find((one) => one?.checkVisibility());
+      (places?.querySelector<HTMLElement>("a[aria-current]") ?? places?.querySelector<HTMLElement>("summary, a") ?? opener.current)?.focus();
     });
   };
   const row = (tab: Tab) => (
@@ -90,34 +93,33 @@ export function Nav({ login, home, mode }: { login: string; home: string; mode?:
       <button type="button" aria-label={say(`Zamknij kartę: ${nameOf(tab)}`, `Close the tab: ${nameOf(tab)}`)} onClick={() => shut(tab)}><Icon name="close" /></button>
     </li>
   );
-  const fixed = (href: string, name: string, now: boolean) => <TalkLink href={href} aria-current={now ? "page" : undefined}>{name}</TalkLink>;
   const signedIn = !!who && who.role !== "guest";
   const more = others(say).filter(([, , role]) => may(role));
+  const account = (
+    <Menu key={`account ${here}`} className="account lft upw" label={<><Icon name="account" /><span>{say("Konto", "Account")}</span>{signedIn && <small>{who.name}</small>}</>}>
+      {!signedIn && <p>{say("Rozmawiasz jako gość.", "You are chatting as a guest.")}</p>}
+      <a href={`${login}/login?to=${encodeURIComponent(home + path)}`}>{signedIn ? say("Konto i wylogowanie", "Account and sign out") : say("Zaloguj", "Sign in")}</a>
+      {more.length > 0 && <nav aria-label={say("Pozostałe strony", "Other pages")}>{more.map(([href, name, , icon]) => <Link key={href} href={href} aria-current={path.startsWith(href) ? "page" : undefined}><Icon name={icon} />{name}</Link>)}</nav>}
+      <div><small>{say("Wygląd", "Look")}</small><ModeSwitch className="seg" chosen={mode} /></div>
+      <div><small>{say("Język", "Language")}</small><LanguageSwitch className="seg" /></div>
+    </Menu>
+  );
   return (
-    <header className="top">
-      <div>
-        <b className="brand">Agent Hub</b>
-        <nav aria-label={say("Główna", "Main")}>
-          {fixed("/", say("Biurko", "Desk"), path === "/" && !talk)}
-          {fixed("/conversations", say("Rozmowy", "Conversations"), path === "/conversations")}
-          {fixed("/artifacts", say("Artefakty", "Artifacts"), path === "/artifacts")}
-        </nav>
-        <nav ref={place} className="open" aria-label={say("Otwarte", "Open")} hidden={!some}>
-          {shown.length > 0 && <ul>{shown.map(row)}</ul>}
-          {width > 0 && rest.length > 0 && (
-            <Menu key={here} stays className={`others ${rest.some((tab) => same(current, tab)) ? "here" : ""}`} label={shown.length ? <><span aria-hidden="true">+{rest.length}</span><span className="vh">{say(`Pozostałe otwarte: ${rest.length}`, `Other open: ${rest.length}`)}</span></> : say(`Otwarte: ${rest.length}`, `Open: ${rest.length}`)}>
-              <ul>{rest.map(row)}</ul>
-            </Menu>
-          )}
-        </nav>
-        <Menu key={`account ${here}`} className="account" label={<><Icon name="account" /><span>{say("Konto", "Account")}</span></>}>
-          <p>{signedIn ? who.name : say("Rozmawiasz jako gość.", "You are chatting as a guest.")}</p>
-          <a href={`${login}/login?to=${encodeURIComponent(home + path)}`}>{signedIn ? say("Konto i wylogowanie", "Account and sign out") : say("Zaloguj", "Sign in")}</a>
-          {more.length > 0 && <nav aria-label={say("Pozostałe strony", "Other pages")}>{more.map(([href, name, , icon]) => <Link key={href} href={href} aria-current={path.startsWith(href) ? "page" : undefined}><Icon name={icon} />{name}</Link>)}</nav>}
-          <div><small>{say("Wygląd", "Look")}</small><ModeSwitch className="seg" chosen={mode} /></div>
-          <div><small>{say("Język", "Language")}</small><LanguageSwitch className="seg" /></div>
-        </Menu>
-      </div>
-    </header>
+    <>
+      <SideList path={path} talk={talk} folded={folded} over={over} onOver={setOver} opener={opener} account={account} />
+      <header className="top">
+        <div>
+          <button ref={opener} type="button" className="drawer" aria-expanded={over} aria-label={say("Menu i rozmowy", "Menu and conversations")} onClick={() => setOver(true)}><Icon name="list" /></button>
+          <nav ref={place} className="open" aria-label={say("Otwarte", "Open")} hidden={!some}>
+            {shown.length > 0 && <ul>{shown.map(row)}</ul>}
+            {width > 0 && rest.length > 0 && (
+              <Menu key={here} stays className={`others ${rest.some((tab) => same(current, tab)) ? "here" : ""}`} label={shown.length ? <><span aria-hidden="true">+{rest.length}</span><span className="vh">{say(`Pozostałe otwarte: ${rest.length}`, `Other open: ${rest.length}`)}</span></> : say(`Otwarte: ${rest.length}`, `Open: ${rest.length}`)}>
+                <ul>{rest.map(row)}</ul>
+              </Menu>
+            )}
+          </nav>
+        </div>
+      </header>
+    </>
   );
 }

@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { Icon, useUnsaved } from "ui/react";
 import { AddFiles, pasteFiles, PickedFiles } from "./FilesField";
 import { type Place, PLACES, SHELL } from "./places";
+import { useThings } from "./Things";
 import type { Files } from "./useFiles";
 
 const KEYS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
@@ -96,6 +97,8 @@ export function ArtifactWindow({ name, title, place, narrow, onPlace, onClose, b
     return () => { delete root.dataset.window; shell.inert = false; };
   }, [place, full, split]);
   const opened = place !== null;
+  const { foundWaiting } = useThings();
+  useEffect(() => { if (opened) return () => foundWaiting(null); }, [opened]);
   useEffect(() => { if (opened) heading.current?.focus({ preventScroll: true }); }, [opened]);
 
   const grab = (what: "move" | "size" | "split") => (e: PointerEvent<HTMLElement>) => {

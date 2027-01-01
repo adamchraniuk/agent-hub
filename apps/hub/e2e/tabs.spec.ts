@@ -70,7 +70,7 @@ test("closing a tab: another one stays where it is, and the current one gives it
   await shut(page, "Potrzebuję 42 ryz papieru A4").click();
   await expect(page).toHaveURL("/");
   await expect(tabs(page)).toBeHidden();
-  await main(page, "Rozmowy").click();
+  await page.getByRole("link", { name: "Wszystkie rozmowy" }).click();
   await expect(page.getByRole("list", { name: "Lista rozmów" }).getByRole("link", { name: "Potrzebuję 42 ryz papieru A4" }).first()).toBeVisible();
 });
 
@@ -86,7 +86,7 @@ test("a deleted conversation and a deleted artifact lose their tabs, and a new n
   await page.getByRole("button", { name: "Usuń", exact: true }).click();
   await expect(page).toHaveURL("/artifacts");
   await expect(tab(page, "Tekst o kinie")).toHaveCount(0);
-  await main(page, "Rozmowy").click();
+  await page.getByRole("link", { name: "Wszystkie rozmowy" }).click();
   await page.getByRole("button", { name: "Usuń rozmowę: Popraw błędy: Wczoraj poszłem do kina" }).click();
   await expect(tabs(page)).toBeHidden();
 });
@@ -95,7 +95,7 @@ test("a message that is not sent waits in its conversation, and picked files are
   const [first, second] = await make(page, "Potrzebuję 51 ryz papieru A4", "Potrzebuję 52 ryz papieru A4");
   await page.goto(`/?c=${first}`);
   await expect(tab(page, "Potrzebuję 51 ryz papieru A4")).toBeVisible();
-  await main(page, "Rozmowy").click();
+  await page.getByRole("link", { name: "Wszystkie rozmowy" }).click();
   await page.getByRole("list", { name: "Lista rozmów" }).getByRole("link", { name: "Potrzebuję 52 ryz papieru A4" }).click();
   await field(page).fill("a do tego toner");
   await tab(page, "Potrzebuję 51 ryz papieru A4").click();
@@ -109,7 +109,7 @@ test("a message that is not sent waits in its conversation, and picked files are
   await shut(page, "Potrzebuję 52 ryz papieru A4").click();
   await main(page, "Biurko").click();
   await expect(field(page)).toHaveValue("zaczęte na biurku");
-  await main(page, "Rozmowy").click();
+  await page.getByRole("link", { name: "Wszystkie rozmowy" }).click();
   await page.getByRole("list", { name: "Lista rozmów" }).getByRole("link", { name: "Potrzebuję 52 ryz papieru A4" }).click();
   await expect(field(page)).toHaveValue("a do tego toner");
 
@@ -137,7 +137,7 @@ test("a frame beside the tabs does not load again when another tab is closed or 
   const note = page.frameLocator("iframe").getByLabel("Notatka");
   await note.fill("niezapisane");
   await page.getByRole("group", { name: "Położenie okna" }).getByRole("button", { name: "Z prawej" }).click();
-  await page.locator(".others > summary").click();
+  await page.locator(".account > summary").click();
   await page.keyboard.press("Escape");
   if (!(await shut(page, "Potrzebuję 61 ryz papieru A4").isVisible())) await page.locator(".others > summary").click();
   await shut(page, "Potrzebuję 61 ryz papieru A4").click();
@@ -146,7 +146,7 @@ test("a frame beside the tabs does not load again when another tab is closed or 
   expect(loads).toBe(1);
 });
 
-test("what does not fit is in a menu, the current one never, and on a phone all of them are there", async ({ page }) => {
+test("what does not fit is in a menu, the current one never, also on a phone", async ({ page }) => {
   const ids = await make(page, ...Array.from({ length: 8 }, (_, i) => `Potrzebuję 7${i} ryz papieru A4`));
   for (const id of ids) {
     await page.goto(`/?c=${id}`);
@@ -168,11 +168,10 @@ test("what does not fit is in a menu, the current one never, and on a phone all 
 
   for (const width of [390, 360, 320]) {
     await page.setViewportSize({ width, height: 800 });
-    await expect(shown).toHaveCount(0);
-    await expect(more).toHaveText("Otwarte: 8");
+    await expect(shown).toHaveText(["Potrzebuję 70 ryz papieru A4"]);
+    await expect(more).toContainText("Pozostałe otwarte: 7");
     expect(await sideways(page)).toBeLessThanOrEqual(0);
-    const edge = await page.locator(".top .account > summary").boundingBox();
-    expect(edge!.x + edge!.width).toBeLessThanOrEqual(width);
+    await expect(page.getByRole("button", { name: "Menu i rozmowy" })).toBeInViewport({ ratio: 1 });
   }
   await more.click();
   await expect(tabs(page).getByRole("listitem")).toHaveCount(8);

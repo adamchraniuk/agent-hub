@@ -2,7 +2,7 @@
 
 One chat, five AI agents. You write what you need, and the hub finds the right agent, shows its work step by step and keeps the history.
 
-![The desk: an order that waits for a click, two findings about invoices, a message that was not sent, an import without a company and a missing invoice](apps/hub/docs/chat.png)
+![The desk beside the list of conversations: an order that waits for a click, two findings about invoices, a message that was not sent, an import without a company and a missing invoice](apps/hub/docs/chat.png)
 
 ## The agents
 
@@ -42,6 +42,7 @@ flowchart LR
 - **Files go in with the message.** Drop invoices into the chat as PDFs, pictures or XML, and the invoice agent says what became of each. Drop a document of a plot, and the plot agent finds the plot. When nothing tells whom a file is for, the page asks. The hub keeps only the names.
 - **Work goes on without you.** Close the page and come back: the answer is there. Two matters in one message go to two agents at once.
 - **Results stay.** Computer builds, texts, month reports and messages to companies are kept as artifacts with every version, and you can go on from any of them. A plot opens with its current project.
+- **Your conversations stay at hand.** A column on the left of every page lists them by day, says in which one an agent works, and folds to icons.
 - **The desk shows what waits for you.** Orders without a decision, findings, drafts, invoices to check and plots whose every design breaks a rule come from all agents in one list. A button leads to the decision, and the desk never makes one.
 - **An order is a form.** Type another quantity, and you see at once the sum, what comes from the shelf and what must wait. The agent gives the date, and nothing goes out without your click.
 - **One matter, one trail.** From an order you can follow its amount, quantity and company through the invoice, the month report and the message. The hub asks the agents each time and saves nothing of it.

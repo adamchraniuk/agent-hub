@@ -30,10 +30,13 @@ test("the three places, the open things and the account fit on a phone also in E
   await page.goto("/");
   await page.getByRole("textbox", { name: "Message", exact: true }).fill("I need 30 reams of A4 paper");
   await page.getByRole("textbox", { name: "Message", exact: true }).press("Enter");
-  await expect(page.getByRole("navigation", { name: "Open" }).locator("summary")).toHaveText(/^Open: \d+$/);
+  const open = page.getByRole("navigation", { name: "Open" });
+  await expect(open.getByRole("link", { name: "I need 30 reams of A4 paper" })).toBeInViewport({ ratio: 1 });
+  expect(await open.evaluate((nav) => nav.scrollWidth - nav.clientWidth)).toBe(0);
+  await page.getByRole("button", { name: "Menu and conversations" }).click();
   const places = page.getByRole("navigation", { name: "Main" });
   expect(await places.evaluate((nav) => nav.scrollWidth - nav.clientWidth)).toBe(0);
-  const account = (await page.locator(".top .account > summary").boundingBox())!;
+  const account = (await page.locator(".side .account > summary").boundingBox())!;
   expect(account.x + account.width).toBeLessThanOrEqual(390);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });

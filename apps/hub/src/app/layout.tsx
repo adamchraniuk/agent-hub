@@ -1,18 +1,19 @@
 import type { Metadata } from "next";
 import { languageOf, sayIn } from "language";
 import { LanguageProvider } from "language/react";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import type { ReactNode } from "react";
 import { modeOf } from "ui";
 import { Nav } from "@/components/Nav";
 import { ThingsProvider } from "@/components/Things";
 import { WhoProvider } from "@/components/Who";
-import { SHELL } from "@/components/places";
+import { LIST_COOKIE, SHELL } from "@/components/places";
 import { auth } from "@/lib/access";
 import "ui/style.css";
 import "agent-graph/style.css";
 import "./globals.css";
 import "./chat.css";
+import "./side.css";
 import "./window.css";
 import "ui/paper.css";
 import "./trail.css";
@@ -34,7 +35,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       <body>
         <LanguageProvider language={language}><WhoProvider who={who && { id: who.id, guests: who.guests, name: who.name, role: who.role }}>
           <ThingsProvider><div id={SHELL} className="shell">
-            <Nav login={auth().origin} home={`http://${sent.get("host")}`} mode={modeOf(sent)} />
+            <Nav login={auth().origin} home={`http://${sent.get("host")}`} mode={modeOf(sent)} folded={(await cookies()).get(LIST_COOKIE)?.value === "folded"} />
             <div className="page">{children}</div>
           </div></ThingsProvider>
         </WhoProvider></LanguageProvider>

@@ -49,4 +49,5 @@ export function useApi<T>(url: string | null): Loaded<T> {
 export const seconds = (ms: number) => `${(ms / 1000).toLocaleString(localeOf(spoken()), { maximumFractionDigits: 1 })} s`;
 /** With the year, for things that people keep. */
 export const dated = (iso: string) => new Date(iso).toLocaleString(localeOf(spoken()), { dateStyle: "medium", timeStyle: "short" });
+export const timeOf = (iso: string) => new Date(iso).toLocaleTimeString(localeOf(spoken()), { hour: "2-digit", minute: "2-digit" });
 export const when = (iso: string) => new Date(iso).toLocaleString(localeOf(spoken()), { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });

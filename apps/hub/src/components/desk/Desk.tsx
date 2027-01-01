@@ -32,8 +32,9 @@ interface Props {
 /** What waits for the person, from the hub and the agents. Nothing is decided here: a button opens the place of the decision. */
 export function Desk({ examples, onAsk, onOpen, changes }: Props) {
   const say = useSay();
-  const { talks, artifacts } = useThings();
+  const { talks, artifacts, foundWaiting } = useThings();
   const { things, complete, asking, silent, retry } = useWaiting(changes, () => { talks.reload(); artifacts.reload(); });
+  useEffect(() => { foundWaiting(complete ? things.length : null); });
   const [all, setAll] = useState(false);
   useEffect(() => { if (artifacts.data) artifacts.reload(); }, []);
   const recent = (artifacts.data ?? []).filter(({ kind }) => kind === "pcBuilds" || kind === "text").slice(0, RECENT);

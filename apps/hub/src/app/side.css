@@ -1,0 +1,81 @@
+/* The column on the left. It is a slot of the grid, and the column in it may be wider than the slot, when it lies over the page. */
+.shell { container: shell / inline-size; grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr); }
+.shell > .top, .shell > .page { grid-column: 2; }
+/* Red is only for what waits for the person, so an agent at work has a calm green. */
+.side { --working: #8be3bd; --whole: 264px; --narrow: 64px; grid-row: 1 / -1; grid-column: 1; position: relative; z-index: 6; width: var(--whole); min-height: 0; }
+.side.folded { width: var(--narrow); }
+.side .column { container: side / inline-size; position: absolute; z-index: 1; inset: 0 auto 0 0; width: 100%; background: var(--desk-2); }
+.side.over .column { width: min(300px, calc(100cqw - 48px)); box-shadow: var(--lift); }
+.side .beside { position: fixed; inset: 0; background: var(--shade); }
+.side .column > div { display: flex; flex-direction: column; gap: 10px; height: 100%; padding: 8px 10px; }
+.side :focus-visible { outline-color: var(--on-desk); outline-offset: -2px; }
+.side :is(p, h2) { margin: 0; }
+
+.side .head { flex: none; display: flex; align-items: center; justify-content: space-between; min-height: 40px; padding-left: 10px; }
+.side .head b { font-size: var(--t4); font-weight: 800; }
+.side .head button, .top .drawer { display: grid; place-items: center; width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: var(--r2); background: none; color: var(--on-desk-2); }
+.side .head button:hover, .top .drawer:hover { background: var(--desk); color: var(--on-desk); }
+.side .fresh { flex: none; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 13px; border-radius: var(--r2); background: var(--on-desk); color: var(--desk-2); font-weight: 700; text-decoration: none; }
+.side .fresh:hover { background: var(--on-desk-2); }
+.side .fresh:focus-visible { outline-color: var(--desk-2); outline-offset: -4px; }
+.side .column nav[aria-label] { flex: none; display: grid; gap: 2px; }
+.side .column > div > nav a { position: relative; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 13px; border-radius: var(--r2); color: var(--on-desk-2); font-weight: 600; text-decoration: none; }
+.side .column > div > nav a:hover { color: var(--on-desk); background: color-mix(in srgb, var(--desk) 60%, transparent); }
+.side .column > div > nav a[aria-current] { background: var(--desk); color: var(--on-desk); }
+.side .count { margin-left: auto; min-width: 24px; padding: 1px 7px; border-radius: var(--pill); background: var(--thread); color: var(--on-thread); font-size: var(--t1); text-align: center; }
+.side .busy { flex: none; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--working); }
+.side nav .busy { margin-left: auto; }
+
+.talk-list { flex: 1; display: flex; flex-direction: column; gap: 6px; min-height: 0; color: var(--on-desk-2); }
+.talk-list input { flex: none; width: 100%; min-height: var(--ctl); padding: 0 12px; border: 1px solid var(--on-desk-2); border-radius: var(--r2); background: none; color: var(--on-desk); font-size: var(--t2); }
+.talk-list input::placeholder { color: var(--on-desk-2); opacity: 1; }
+.talk-list p { padding: 4px 13px; font-size: var(--t2); }
+.talk-list [role=alert] { padding: 8px 12px; border-radius: var(--r1); background: var(--bad-bg); color: var(--bad); }
+.talk-list > div { flex: 1; min-height: 0; margin-right: -8px; padding-right: 8px; padding-bottom: 24px; overflow-y: auto; mask-image: linear-gradient(to top, transparent, #000 28px); scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--on-desk-2) 45%, transparent) transparent; }
+.talk-list h2 { position: sticky; top: 0; z-index: 1; padding: 10px 13px 4px; background: var(--desk-2); font-size: var(--t1); font-weight: 600; }
+.talk-list [data-talk] { scroll-margin: 34px 0 28px; }
+.talk-list .every { flex: none; display: flex; align-items: center; min-height: 44px; padding: 0 13px; border-top: 1px solid color-mix(in srgb, var(--on-desk-2) 35%, transparent); color: inherit; font-size: var(--t2); text-underline-offset: 3px; }
+.talk-list .every:is(:hover, [aria-current]) { color: var(--on-desk); }
+.talk-list .every[aria-current] { font-weight: 700; }
+.talk-list li { position: relative; display: flex; align-items: center; border-radius: var(--r1); }
+.talk-list li:is(:hover, :focus-within) { background: color-mix(in srgb, var(--desk) 60%, transparent); }
+.talk-list li.here { background: var(--desk); box-shadow: inset 3px 0 var(--on-desk); color: var(--on-desk); }
+.talk-list li a { flex: 1; display: grid; align-content: center; min-width: 0; min-height: 38px; padding: 4px 0 4px 13px; color: inherit; font-size: var(--t2); text-decoration: none; }
+.talk-list li a:hover { color: var(--on-desk); }
+.talk-list li a > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.talk-list li small { color: inherit; display: flex; align-items: center; gap: 6px; font-size: var(--t1); }
+.talk-list li button { flex: none; display: grid; place-items: center; width: 34px; min-height: 38px; padding: 0; border: 0; background: none; color: inherit; }
+.talk-list li button:hover { color: var(--on-desk); }
+.talk-list li button .ic { width: 15px; height: 15px; }
+@media (hover: hover) { .talk-list li:not(:hover, :focus-within) { padding-right: 8px; } .talk-list li:not(:hover, :focus-within) button { position: absolute; opacity: 0; pointer-events: none; } }
+@media (pointer: coarse), (max-width: 899px) { .talk-list li a { min-height: 44px; } .talk-list li button { width: 44px; min-height: 44px; } }
+
+.side .account { flex: none; margin: 0; }
+.side .account > summary { display: flex; gap: 10px; min-height: 44px; padding: 0 13px; border: 0; border-radius: var(--r2); background: none; color: var(--on-desk-2); font-size: var(--t3); font-weight: 600; }
+.side .account > summary:hover, .side .account[open] > summary { background: var(--desk); color: var(--on-desk); }
+.side .account > summary small { margin-left: auto; color: inherit; overflow: hidden; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+.side .account > div { width: 264px; max-width: calc(100vw - 24px); max-height: calc(100dvh - 76px); gap: 12px; padding: 14px; overflow-y: auto; color: var(--ink); font-size: var(--t2); overflow-wrap: anywhere; }
+.side .account > div :focus-visible { outline-color: var(--act); }
+.side .account nav a:is(:hover, [aria-current]) { background: var(--pick); }
+
+@container side (min-width: 101px) { .side .column > div > nav a.when-folded { display: none; } }
+@container side (max-width: 100px) {
+  .side .head { padding: 0; justify-content: center; }
+  .side .head b, .talk-list { display: none; }
+  .side .column > div > :is(nav, .fresh) a, .side .fresh { justify-content: center; padding: 0; }
+  .side .column > div > nav a > span, .side .fresh > span, .side .account > summary > :is(span, small) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .side .account { margin-top: auto; }
+  .side .account > summary { justify-content: center; padding: 0; }
+  .side .count { position: absolute; top: 1px; right: 0; min-width: 20px; padding: 0 5px; }
+  .side nav .busy { position: absolute; top: 8px; right: 8px; }
+}
+/* Beside a window the chat keeps its width: with the whole column it would have 400 px of a screen of 1440. */
+@container shell (max-width: 899px) { .side { width: var(--narrow); } }
+.top .drawer { display: none; align-self: center; }
+@container shell (max-width: 519px) { .side { width: 0; } .side:not(.over) .column { display: none; } .top .drawer { display: grid; } }
+@media (max-width: 899px) { .side, .side.folded { width: 0; } .side:not(.over) .column { display: none; } .top .drawer { display: grid; } }
+@media (min-width: 900px) { .elsewhere { display: none !important; } }
+@media (prefers-reduced-motion: no-preference) {
+  .side.over .column { animation: side-in .16s ease-out; }
+  @keyframes side-in { from { translate: -24px 0; opacity: .4; } }
+}
