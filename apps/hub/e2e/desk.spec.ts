@@ -61,7 +61,7 @@ test("an order without a decision waits first, and its button leads to the card,
   expect((await (await page.request.get(`${AGENTS}/stats`)).json()).orders).toBe(0);
   await page.getByRole("button", { name: "Potwierdzam", exact: true }).click();
   await expect(page.getByRole("link", { name: "Pokaż nić" })).toBeVisible();
-  await expect(place).toHaveText("Biurko");
+  await expect(place).toContainText("czeka: 8");
   await place.click();
   await expect(title(page)).toHaveText("Czeka na Ciebie 8 rzeczy");
   await expect(place).toContainText("czeka: 8");
@@ -241,6 +241,8 @@ test("on a phone the desk is one column that does not go sideways, and the keybo
   expect(await sideways(page)).toBeLessThanOrEqual(0);
   const first = things(page).first().getByRole("button");
   await first.focus();
+  await page.keyboard.press("Tab");
+  await expect(things(page).first().locator("summary")).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(things(page).first().getByRole("link", { name: "Pokaż nić" })).toBeFocused();
   await page.keyboard.press("Tab");

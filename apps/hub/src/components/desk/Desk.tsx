@@ -3,16 +3,19 @@
 import { localeOf, type Say, spoken } from "language";
 import { useSay } from "language/react";
 import Link from "next/link";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { agentNames, type WaitingThing } from "@/lib/contract";
-import { folded } from "@/lib/waiting/order";
-import { dated } from "../api";
+import { rowsOf } from "@/lib/waiting/order";
+import { dated, messageOf } from "../api";
 import { useThings } from "../Things";
-import { TrailLink } from "../TrailLink";
-import { useWaiting } from "./useWaiting";
+import { Aside } from "./Aside";
+import { Thing } from "./Thing";
+import { dayOf } from "./words";
 
 const SHOWN = 6;
 const RECENT = 4;
+/** A tab that comes back gives both a focus and a visible page. */
+const TWICE_MS = 1000;
 
 function waitingWords(say: Say, count: number): string {
   const form = new Intl.PluralRules(localeOf(spoken())).select(count);
@@ -25,29 +28,69 @@ interface Props {
   onAsk: (example: string) => void;
   /** Shows the place of the decision in the window. */
   onOpen: (thing: WaitingThing) => void;
-  /** Grows when something was done in the window beside the desk. */
-  changes: number;
 }
+/** What the person has just done here, until they do something else. */
+interface Done { text: string; reason?: string; things: WaitingThing[]; undo: () => Promise<void> }
 
-/** What waits for the person, from the hub and the agents. Nothing is decided here: a button opens the place of the decision. */
-export function Desk({ examples, onAsk, onOpen, changes }: Props) {
+/** What waits for the person, from the hub and the agents. Here a thing may be put off or closed as fine. Each other decision is made in its own place, which a button opens. */
+export function Desk({ examples, onAsk, onOpen }: Props) {
   const say = useSay();
-  const { talks, artifacts, foundWaiting } = useThings();
-  const { things, complete, asking, silent, retry } = useWaiting(changes, () => { talks.reload(); artifacts.reload(); });
-  useEffect(() => { foundWaiting(complete ? things.length : null); });
+  const { talks, artifacts, waiting } = useThings();
+  const { mine, asked, later, complete, asking, silent, retry, settle, putOff } = waiting;
+  useEffect(() => { waiting.askOnce(); if (artifacts.data) artifacts.reload(); }, []);
+  const comeBack = useRef(() => {});
+  comeBack.current = () => { waiting.ask(); talks.reload(); artifacts.reload(); };
+  useEffect(() => {
+    let last = Date.now();
+    const back = () => {
+      if (document.visibilityState !== "visible" || Date.now() - last < TWICE_MS) return;
+      last = Date.now();
+      comeBack.current();
+    };
+    document.addEventListener("visibilitychange", back);
+    window.addEventListener("focus", back);
+    return () => { document.removeEventListener("visibilitychange", back); window.removeEventListener("focus", back); };
+  }, []);
+
   const [all, setAll] = useState(false);
-  useEffect(() => { if (artifacts.data) artifacts.reload(); }, []);
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+  const [done, setDone] = useState<Done | null>(null);
+  const [problem, setProblem] = useState("");
+  const list = useRef<HTMLUListElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  /** Where the focus goes: to a thing, or to the place of a row that went away. */
+  const [goTo, setGoTo] = useState<{ to: string | number } | null>(null);
   const recent = (artifacts.data ?? []).filter(({ kind }) => kind === "pcBuilds" || kind === "text").slice(0, RECENT);
   const isNew = talks.data?.length === 0 && artifacts.data?.length === 0;
-  const begins = isNew && !things.length;
-  const [unfolded, setUnfolded] = useState(false);
-  const list = useRef<HTMLUListElement>(null);
-  const { rows, rest } = unfolded ? { rows: things, rest: [] } : folded(things);
+  const begins = isNew && !mine.length && !asked.length && !later.length;
+  const rows = rowsOf(mine, opened);
   const listed = all ? rows : rows.slice(0, SHOWN);
-  const firstShown = useRef("");
-  useEffect(() => { if (unfolded) list.current?.querySelector<HTMLElement>(`[data-thing="${CSS.escape(firstShown.current)}"] button`)?.focus(); }, [unfolded]);
-  const unfold = () => { firstShown.current = rest[0]!.id; setUnfolded(true); setAll(true); };
-  const heading = things.length ? (complete ? waitingWords(say, things.length) : say("Czeka na Ciebie", "Waiting for you"))
+  useEffect(() => {
+    if (!goTo) return;
+    const { to } = goTo;
+    const items = [...(list.current?.children ?? [])] as HTMLElement[];
+    const item = typeof to === "number" ? items[Math.min(to, items.length - 1)] : items.find(({ dataset }) => dataset.thing === to);
+    (item?.querySelector<HTMLElement>(".row .main") ?? title.current)?.focus();
+  }, [goTo]);
+
+  const open = (key: string, things: WaitingThing[]) => { setDone(null); setGoTo({ to: things[0]!.id }); setOpened(new Set([...opened, key])); setAll(true); };
+  /** The row goes away, so the next one gets the focus. */
+  const change = async (at: number | string, work: () => Promise<void>, next: Done | null) => {
+    try {
+      await work();
+      setGoTo({ to: at });
+      setProblem("");
+      setDone(next);
+      return true;
+    } catch (error) {
+      setProblem(messageOf(error));
+      return false;
+    }
+  };
+  const awayFrom = (at: number, name: string, things: WaitingThing[]) => (until: string) => void change(at, () => putOff(things, until), { text: say(`Odłożone: ${name}. Wróci ${dayOf(until)}.`, `Put off: ${name}. It comes back on ${dayOf(until)}.`), things, undo: () => putOff(things, null) });
+  const fine = (at: number, thing: WaitingThing) => (reason: string) => change(at, () => settle(thing, reason), { text: say(`W porządku. ${thing.title}.`, `Fine. ${thing.title}.`), reason, things: [thing], undo: () => settle(thing, null) });
+
+  const heading = mine.length ? (complete ? waitingWords(say, mine.length) : say("Czeka na Ciebie", "Waiting for you"))
     : begins ? say("Od czego zaczniemy?", "Where do we start?")
     : complete ? say("Nic na Ciebie nie czeka", "Nothing waits for you")
     : say("Biurko", "Desk");
@@ -55,15 +98,17 @@ export function Desk({ examples, onAsk, onOpen, changes }: Props) {
   return (
     <div className="start">
       <header>
-        <h1>{heading}</h1>
-        <p>{things.length ? new Date().toLocaleDateString(localeOf(spoken()), { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : say("Napisz, czego potrzebujesz. Hub sam wybierze agenta.", "Write what you need. The hub chooses the agent.")}</p>
+        <h1 ref={title} tabIndex={-1}>{heading}</h1>
+        <p>{mine.length ? new Date().toLocaleDateString(localeOf(spoken()), { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : say("Napisz, czego potrzebujesz. Hub sam wybierze agenta.", "Write what you need. The hub chooses the agent.")}</p>
         {asking && !begins && <p role="status">{say("Sprawdzam, co na Ciebie czeka…", "Checking what waits for you…")}</p>}
       </header>
-      {things.length > 0 && <ul className="things" ref={list} aria-label={say("Co na Ciebie czeka", "What waits for you")}>{listed.map((thing) => (thing === rest[0]
-        ? <Thing key="rest" thing={{ id: "rest", kind: "plot", title: say(`Złamane zasady: kolejne działki (${rest.length})`, `Broken rules: more plots (${rest.length})`), company: "", detail: "", amount: "", action: say("Pokaż je", "Show them"), many: rest.length }} onOpen={unfold} />
-        : <Thing key={`${thing.kind} ${thing.id}`} thing={thing} onOpen={() => onOpen(thing)} />))}</ul>}
-      {(rows.length > SHOWN || unfolded) && (
-        <button type="button" className="more" aria-expanded={all} onClick={() => { setAll(!all); setUnfolded(false); }}>{all ? say("Pokaż mniej", "Show fewer") : complete && !rest.length ? say(`Pokaż wszystkie (${things.length})`, `Show all (${things.length})`) : say("Pokaż wszystkie", "Show all")}</button>
+      <div className="done" role="status">{done && <p>{done.text}{done.reason && <> <q>{done.reason}</q></>} <button type="button" className="txt" onClick={() => void change(done.things[0]!.id, done.undo, null)}>{say("Cofnij", "Undo")}</button></p>}</div>
+      {problem && <p className="problem" role="alert">{problem}</p>}
+      {listed.length > 0 && <ul className="things" ref={list} aria-label={say("Co na Ciebie czeka", "What waits for you")}>{listed.map(({ key, things, pile }, at) => (
+        <Thing key={key} things={things} pile={pile} onOpen={(thing) => { setDone(null); onOpen(thing); }} onApart={() => open(key, things)} onLater={(name) => awayFrom(at, name, things)} onFine={fine(at, things[0]!)} />
+      ))}</ul>}
+      {(rows.length > SHOWN || opened.size > 0) && (
+        <button type="button" className="more" aria-expanded={all} onClick={() => { setAll(!all); setOpened(new Set()); }}>{all ? say("Pokaż mniej", "Show fewer") : complete && rows.length === mine.length ? say(`Pokaż wszystkie (${mine.length})`, `Show all (${mine.length})`) : say("Pokaż wszystkie", "Show all")}</button>
       )}
       {silent.map(({ source, hasOld, asking }) => (
         <div className="silent" role="status" key={source}>
@@ -71,34 +116,15 @@ export function Desk({ examples, onAsk, onOpen, changes }: Props) {
           <button type="button" disabled={asking} onClick={() => retry(source)}>{asking ? say("Pytam…", "Asking…") : say("Spróbuj ponownie", "Try again")}</button>
         </div>
       ))}
+      {asked.length > 0 && <Aside open title={say("Czeka na odpowiedź firmy", "Waits for an answer of the company")} things={asked} when={({ answer }) => say(`wysłano ${dayOf(answer!.asked)}, wróci ${dayOf(answer!.until)}`, `sent on ${dayOf(answer!.asked)}, comes back on ${dayOf(answer!.until)}`)} does={({ action }) => action} onDo={onOpen} />}
+      {later.length > 0 && <Aside title={say("Odłożone", "Put off")} things={later} when={({ later }) => say(`wróci ${dayOf(later!.until)}`, `comes back on ${dayOf(later!.until)}`)} does={() => say("Przywróć", "Bring back")} onDo={(thing) => void change(thing.id, () => putOff([thing], null), null)} />}
       {recent.length > 0 && (
         <section className="recent" aria-label={say("Ostatnio", "Recently")}>
           <h2>{say("Ostatnio", "Recently")}</h2>
           <ul>{recent.map(({ id, name, kind, updatedAt }) => <li key={id}><Link href={`/artifacts/${encodeURIComponent(id)}`}><b>{name}</b><small>{kind === "text" ? say("Tekst", "Text") : say("Komputer", "Computer")} · {dated(updatedAt)}</small></Link></li>)}</ul>
         </section>
       )}
-      {!things.length ? (begins || complete || silent.length > 0) && asks : <details><summary>{say("Przykłady", "Examples")}</summary>{asks}</details>}
+      {!mine.length ? (begins || complete || silent.length > 0) && asks : <details><summary>{say("Przykłady", "Examples")}</summary>{asks}</details>}
     </div>
-  );
-}
-
-function Thing({ thing, onOpen }: { thing: Omit<WaitingThing, "opens" | "since"> & Partial<Pick<WaitingThing, "opens">>; onOpen: () => void }) {
-  const { kind, title, company, detail, amount, action, many, invoice, opens } = thing;
-  const id = useId();
-  const [heading, button] = [`${id}-title`, `${id}-do`];
-  return (
-    <li className={`thing ${kind}`} data-thing={thing.id} aria-labelledby={heading}>
-      <div className={many > 1 ? "look pile" : "look"} aria-hidden="true"><div className="sheet"><small>{company || (kind === "import" ? "?" : "")}</small>{amount ? <b><span>{amount}</span></b> : many > 1 ? <b>{many}</b> : <i />}<i /><i /></div></div>
-      <div className="about">
-        <h2 id={heading}>{title}</h2>
-        <p>{company && <strong>{company}</strong>}{company && (detail || amount) && " · "}{[detail, amount].filter(Boolean).join(" · ")}</p>
-        <div className="row">
-          {opens && "conversation" in opens
-            ? <Link id={button} className="button main" aria-labelledby={`${button} ${heading}`} href={`/?c=${encodeURIComponent(opens.conversation)}`}>{action}</Link>
-            : <button type="button" id={button} className="main" aria-labelledby={`${button} ${heading}`} onClick={onOpen}>{action}</button>}
-          {invoice && <TrailLink kind="invoice" id={invoice} />}
-        </div>
-      </div>
-    </li>
   );
 }

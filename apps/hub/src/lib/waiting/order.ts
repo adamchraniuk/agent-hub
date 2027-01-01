@@ -17,9 +17,27 @@ export const joined = (parts: Part[]) => ({
   asking: parts.some(({ things, silent }) => things === null && !silent),
 });
 
+/** What waits for the person, what waits for an answer of somebody else, and what the person put off. Each thing is in one of them. */
+export const sorted = (things: WaitingThing[]) => ({
+  mine: things.filter(({ later, answer }) => !later && !answer),
+  asked: things.filter(({ later, answer }) => !later && answer),
+  later: things.filter(({ later }) => later).sort((a, b) => a.later!.until.localeCompare(b.later!.until)),
+});
+
+/** One row of the desk. Without a pile it is a single thing. */
+export interface Row { key: string; things: WaitingThing[]; pile?: "alike" | "plots" }
+
 const PLOTS_APART = 3;
-/** Many plots take one row after the third, because the invoices come after them and must not end far below. */
-export function folded(things: WaitingThing[]): { rows: WaitingThing[]; rest: WaitingThing[] } {
-  const rest = things.filter(({ kind }) => kind === "plot").slice(PLOTS_APART);
-  return rest.length > 1 ? { rows: things.filter((thing) => !rest.slice(1).includes(thing)), rest } : { rows: things, rest: [] };
+/** Things that are alike take one row, in the place of the first. So do many plots after the third, because the invoices come after them and must not end far below. */
+export function rowsOf(things: WaitingThing[], opened: ReadonlySet<string>): Row[] {
+  const plots = new Set(things.filter(({ kind }) => kind === "plot").slice(PLOTS_APART));
+  const keyOf = (thing: WaitingThing) => (thing.alike ? `alike ${thing.alike.key}` : plots.has(thing) ? "plots" : "");
+  const piles = new Map<string, WaitingThing[]>();
+  for (const thing of things) piles.set(keyOf(thing), [...(piles.get(keyOf(thing)) ?? []), thing]);
+  return things.flatMap((thing): Row[] => {
+    const key = keyOf(thing);
+    const pile = piles.get(key)!;
+    if (!key || pile.length < 2 || opened.has(key)) return [{ key: `${thing.kind} ${thing.id}`, things: [thing] }];
+    return pile[0] === thing ? [{ key, things: pile, pile: key === "plots" ? "plots" : "alike" }] : [];
+  });
 }

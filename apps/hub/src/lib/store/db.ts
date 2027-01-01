@@ -7,6 +7,7 @@ import { type TrailRequest, confirmedOrder, ACTIVE, linkTo, type HubMessage, typ
 import { Conflict, NotFound } from "../respond";
 import { lastCard, openPlot } from "../stream/thread";
 import { ArtifactStore, type Joined } from "./artifacts";
+import { LaterStore } from "./later";
 import { MonitoringStore } from "./monitoring";
 import { SkillStore } from "./skills";
 
@@ -39,6 +40,7 @@ const MIGRATIONS = [
      version INTEGER NOT NULL, updated_at TIMESTAMPTZ NOT NULL, UNIQUE (owner, agent_id, kind, key));
    CREATE INDEX artifacts_by_owner ON artifacts (owner, updated_at DESC);
    CREATE TABLE artifact_versions (artifact_id TEXT NOT NULL REFERENCES artifacts ON DELETE CASCADE, version INTEGER NOT NULL, content JSON, conversation_id TEXT, run_id TEXT, created_at TIMESTAMPTZ NOT NULL, PRIMARY KEY (artifact_id, version));`,
+  `CREATE TABLE put_off (owner TEXT NOT NULL, kind TEXT NOT NULL, thing TEXT NOT NULL, many INTEGER NOT NULL, until DATE NOT NULL, PRIMARY KEY (owner, kind, thing));`,
 ];
 export const openHubDatabase = (url?: string) => openDatabase({ schema: "hub", migrations: MIGRATIONS, url });
 
@@ -95,11 +97,13 @@ export class HubStore {
   readonly skills: SkillStore;
   readonly artifacts: ArtifactStore;
   readonly monitoring: MonitoringStore;
+  readonly later: LaterStore;
 
   constructor(private readonly db: Database) {
     this.skills = new SkillStore(db);
     this.artifacts = new ArtifactStore(db);
     this.monitoring = new MonitoringStore(db);
+    this.later = new LaterStore(db);
   }
 
   /** Changes of one conversation go one after another, also from the pages and the worker at once. Other conversations do not wait. */
@@ -132,8 +136,9 @@ export class HubStore {
     const from = `(owner = ANY($1) OR ($2 AND owner IS NULL))`;
     const values = [guests, role === "admin"];
     // Asked at every request, so it only looks when nothing is left to hand over.
-    const found = await this.db.one<{ conversations: boolean; skills: boolean; artifacts: boolean }>(`SELECT EXISTS (SELECT 1 FROM conversations WHERE ${from}) AS conversations, EXISTS (SELECT 1 FROM skills WHERE ${from}) AS skills, EXISTS (SELECT 1 FROM artifacts WHERE owner = ANY($1)) AS artifacts`, values);
+    const found = await this.db.one<{ conversations: boolean; skills: boolean; artifacts: boolean; later: boolean }>(`SELECT EXISTS (SELECT 1 FROM conversations WHERE ${from}) AS conversations, EXISTS (SELECT 1 FROM skills WHERE ${from}) AS skills, EXISTS (SELECT 1 FROM artifacts WHERE owner = ANY($1)) AS artifacts, EXISTS (SELECT 1 FROM put_off WHERE owner = ANY($1)) AS later`, values);
     for (const table of ["conversations", "skills"] as const) if (found![table]) await this.db.run(`UPDATE ${table} SET owner = $3 WHERE ${from}`, [...values, id]);
+    if (found!.later) await this.db.together((db) => this.later.adopt(id, guests, db), { lock: `put_off:${id}` });
     if (found!.artifacts) await this.db.together(async (db) => {
       const joined = await this.artifacts.adopt(id, guests, db);
       if (joined.length) await this.pointTo(db, id, joined);

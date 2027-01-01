@@ -3,17 +3,22 @@ import { Inject, Injectable } from "@nestjs/common";
 import type { Database } from "database";
 import { localeOf, say, spoken } from "language";
 import { formatsIn } from "../../../shared/formats.ts";
-import { type Finding, type InvoiceSummary, type SaidFinding, STOPS_APPROVAL, type WaitingThing, type WaitingThings } from "../../../shared/types.ts";
-import { DATABASE } from "../core/tokens.ts";
+import { findingName } from "../../../shared/words.ts";
+import { type Finding, type FindingKind, type InvoiceSummary, type SaidFinding, STOPS_APPROVAL, type WaitingThing, type WaitingThings } from "../../../shared/types.ts";
+import { polishDay } from "../core/polishDay.ts";
+import { type Clock, CLOCK, DATABASE } from "../core/tokens.ts";
 import { aboutOf, findingRow, openOf, saidFinding } from "../findings/findingRow.ts";
 import { FindingsService } from "../findings/findings.service.ts";
 import type { ReadInvoice } from "../imports/source.ts";
 import { InvoicesService } from "../invoices/invoices.service.ts";
 import { monthOf } from "../invoices/unread.ts";
 
-/** More of one kind than this stand in one row. */
+/** More imports than this stand in one row. */
 const APART = 3;
+/** So long a Company has for an answer. Then the Finding waits for the person again. */
+const ANSWER_DAYS = 7;
 interface Draft { id: string; companyId: string; month: string | null; subject: string; about: SaidFinding[]; at: string }
+interface Sent { about: SaidFinding[]; at: string }
 interface Homeless { id: string; name: string; read: ReadInvoice | null }
 
 function grouped<Item>(items: Item[], keyOf: (item: Item) => string): Item[][] {
@@ -28,13 +33,15 @@ function grouped<Item>(items: Item[], keyOf: (item: Item) => string): Item[][] {
 }
 const earliest = (days: string[]) => days.reduce<string | null>((first, day) => (first === null || day < first ? day : first), null);
 
+const after = (day: string, days: number) => new Date(Date.parse(day) + days * 86_400_000).toISOString().slice(0, 10);
+
 /**
  * What waits for a person in the Office. It only reads, and it never opens an Office: the demo data of somebody
  * who has not come to the Invoices yet is not work that waits for them.
  */
 @Injectable()
 export class WaitingService {
-  constructor(@Inject(DATABASE) private readonly db: Database, private readonly invoices: InvoicesService, private readonly findings: FindingsService) {}
+  constructor(@Inject(DATABASE) private readonly db: Database, @Inject(CLOCK) private readonly clock: Clock, private readonly invoices: InvoicesService, private readonly findings: FindingsService) {}
 
   all(owner: string): Promise<WaitingThings> {
     return this.db.together(async (on) => {
@@ -43,13 +50,20 @@ export class WaitingService {
       const invoices = await this.invoices.listed(on, owner, {});
       const open = openOf(invoices, await this.findings.all(on, owner));
       const drafts = await on.all<Draft>(`SELECT id, company_id AS "companyId", month, subject, about, changed_at AS at FROM messages WHERE owner = $1 AND sent_at IS NULL ORDER BY changed_at, position`, [owner]);
+      const sent = await on.all<Sent>("SELECT about, sent_at AS at FROM messages WHERE owner = $1 AND sent_at > $2 ORDER BY sent_at", [owner, new Date(this.clock().getTime() - (ANSWER_DAYS + 1) * 86_400_000).toISOString()]);
       const homeless = await on.all<Homeless>("SELECT id, name, read FROM imports WHERE owner = $1 AND state = 'no_company' ORDER BY position", [owner]);
       const names = new Map(companies.map(({ id, name }) => [id, name]));
       const nameOf = (id: string) => names.get(id) ?? "";
-      const said = drafts.length ? open.map((finding) => ({ finding, words: saidFinding(finding, invoices) })) : [];
-      const written = drafts.map((draft) => ({ draft, findings: said.filter(({ words }) => draft.about.some((one) => isDeepStrictEqual(one, words))).map(({ finding }) => finding) }));
+      const said = drafts.length || sent.length ? open.map((finding) => ({ finding, words: saidFinding(finding, invoices) })) : [];
+      const namedIn = (about: SaidFinding[]) => said.filter(({ words }) => about.some((one) => isDeepStrictEqual(one, words))).map(({ finding }) => finding);
+      const written = drafts.map((draft) => ({ draft, findings: namedIn(draft.about) }));
       const told = new Set(written.flatMap(({ findings }) => findings));
-      return { things: [...ofFindings(open.filter((one) => !told.has(one)), invoices, nameOf), ...written.map(({ draft, findings }) => ofDraft(draft, findings, nameOf)), ...ofImports(homeless), ...ofInvoices(invoices, open, nameOf)] };
+      const today = polishDay(this.clock());
+      const asked = new Map(sent.flatMap(({ about, at }) => {
+        const answer = { asked: new Date(at).toISOString(), until: after(polishDay(new Date(at)), ANSWER_DAYS) };
+        return today < answer.until ? namedIn(about).map((finding): [Finding, typeof answer] => [finding, answer]) : [];
+      }));
+      return { things: [...ofFindings(open.filter((one) => !told.has(one)), invoices, nameOf, asked), ...written.map(({ draft, findings }) => ofDraft(draft, findings, nameOf)), ...ofImports(homeless), ...ofInvoices(invoices, open, nameOf)] };
     }, { readOnly: true });
   }
 }
@@ -58,28 +72,26 @@ const monthName = (month: string | null) => (month ? formatsIn(localeOf(spoken()
 const inQueue = (company: string, month: string | null) => ({ company, ...(month && { month }), tab: "queue" as const });
 const oneByOne = () => say("Przejrzyj po kolei", "Go one by one");
 
-function ofFindings(findings: Finding[], invoices: InvoiceSummary[], nameOf: (id: string) => string): WaitingThing[] {
-  const kindOf = (one: Finding) => (STOPS_APPROVAL.includes(one.kind) ? "blocking" as const : "finding" as const);
+/** Ready reasons. None for a Finding that stops an approval: the person says it in their own words. */
+const reasonsFor = (kind: FindingKind): string[] => {
+  if (kind === "missing") return [say("W tym miesiącu nie było faktury", "There was no invoice this month"), say("Umowa z tą firmą się skończyła", "The contract with this company has ended")];
+  if (kind === "unpaid") return [say("Zapłacona, czeka na wyciąg z banku", "Paid, waits for the bank statement"), say("Ustalony jest późniejszy termin", "A later date is agreed"), say("Rozliczona z inną fakturą", "Settled with another invoice")];
+  return [];
+};
+
+function ofFindings(findings: Finding[], invoices: InvoiceSummary[], nameOf: (id: string) => string, asked: Map<Finding, NonNullable<WaitingThing["answer"]>>): WaitingThing[] {
   const sinceOf = (one: Finding) => (one.kind === "unpaid" ? one.dueOn : one.kind === "missing" ? `${one.month}-01` : monthOf(aboutOf(invoices, one)) ? aboutOf(invoices, one).issuedOn : null);
-  return grouped(findings, (one) => JSON.stringify([kindOf(one), one.companyId, one.month])).flatMap((group): WaitingThing[] => {
-    const { companyId, month } = group[0]!;
-    const kind = kindOf(group[0]!);
-    const company = nameOf(companyId);
-    if (group.length > APART) {
-      return [{
-        id: `${kind}-${companyId}-${month}`, kind, company, amount: "", many: group.length, action: oneByOne(), view: inQueue(companyId, month),
-        title: kind === "blocking" ? say(`Uwagi, które blokują zatwierdzenie: ${group.length}`, `Findings that stop an approval: ${group.length}`) : say(`Uwagi do wyjaśnienia: ${group.length}`, `Findings to clear up: ${group.length}`),
-        detail: monthName(month), since: earliest(group.flatMap((one) => sinceOf(one) ?? [])),
-      }];
-    }
-    return group.map((one) => {
-      const { title, tag, detail, amount } = findingRow(one, invoices);
-      const [invoice] = one.invoices;
-      return {
-        id: one.id, kind, company, title: `${tag}: ${title}`, detail, amount, many: 1, since: sinceOf(one), action: say("Sprawdź uwagę", "Check the finding"),
-        view: { company: companyId, ...(month && { month }), ...(invoice ? { invoice } : { finding: one.id }) }, ...(invoice && { invoice }),
-      };
-    });
+  return findings.map((one) => {
+    const { id, companyId, month } = one;
+    const { title, tag, detail, amount } = findingRow(one, invoices);
+    const [invoice] = one.invoices;
+    const answer = asked.get(one);
+    return {
+      id, kind: STOPS_APPROVAL.includes(one.kind) ? "blocking" : "finding", company: nameOf(companyId), title: `${tag}: ${title}`, detail, amount, many: 1, since: sinceOf(one), action: say("Sprawdź uwagę", "Check the finding"),
+      view: { company: companyId, ...(month && { month }), ...(invoice ? { invoice } : { finding: id }) }, ...(invoice && { invoice }),
+      fine: { reasons: reasonsFor(one.kind) }, ...(answer && { answer }),
+      alike: { key: `${one.kind} ${companyId} ${month}`, name: title, title: findingName(say)[one.kind], detail: monthName(month), view: inQueue(companyId, month) },
+    };
   });
 }
 

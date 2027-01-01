@@ -97,8 +97,8 @@ export function ArtifactWindow({ name, title, place, narrow, onPlace, onClose, b
     return () => { delete root.dataset.window; shell.inert = false; };
   }, [place, full, split]);
   const opened = place !== null;
-  const { foundWaiting } = useThings();
-  useEffect(() => { if (opened) return () => foundWaiting(null); }, [opened]);
+  const { ask } = useThings().waiting;
+  useEffect(() => { if (opened) return () => ask(); }, [opened]);
   useEffect(() => { if (opened) heading.current?.focus({ preventScroll: true }); }, [opened]);
 
   const grab = (what: "move" | "size" | "split") => (e: PointerEvent<HTMLElement>) => {

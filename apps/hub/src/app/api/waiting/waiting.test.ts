@@ -5,10 +5,13 @@ import type { HubMessage, WaitingThing } from "../../../lib/contract";
 import { answerWith } from "../../../lib/agents/waiting";
 import { store } from "../../../lib/store/db";
 import northdesk from "../../../testing/recorded/northdesk.json";
-import { plotWaits } from "../../../testing/desk";
+import { CLEARABLE, plotWaits } from "../../../testing/desk";
 import { startFakeAgents } from "../../../testing/fakeAgents";
 import { GET as own } from "./route";
+import { after, polishDay } from "../../../lib/waiting/later";
 import { GET as atAgent } from "./[agentId]/route";
+import { POST as settle } from "./[agentId]/[id]/route";
+import { POST as later } from "./later/route";
 
 const agents = startFakeAgents();
 let login: TestAuth;
@@ -97,4 +100,85 @@ test("the agent of plots names only plots, each with the variant to begin with",
   const answer = answerWith(["plot"]);
   expect(answer.parse({ things: [{ ...thing, plot: id }] })).toEqual({ things: [{ ...thing, opens: { plot: id } }] } as never);
   for (const wrong of [DUPLICATE, { ...plot, kind: "invoices" }, { ...plot, plot: "//example.com" }, { ...plot, variant: -1 }, { ...plot, variant: 0.5 }, thing]) expect(answer.safeParse({ things: [wrong] }).success).toBe(false);
+});
+
+const sent = (who: string, body: unknown, more = {}) => new Request("http://127.0.0.1:3040/api/waiting/later", { method: "POST", headers: { ...headers(who), "content-type": "application/json", ...more }, body: JSON.stringify(body) });
+const putOff = async (who: string, things: object[], until: string | null) => (await later(sent(who, { things, until }))).status;
+const fine = async (who: string, id: string, reason: unknown, agentId = "invoices"): Promise<[number, { error?: string }]> => {
+  const response = await settle(sent(who, { fine: reason }), { params: Promise.resolve({ agentId, id }) });
+  return [response.status, await response.json()];
+};
+const seen = async (who: string, role: "guest" | "user" = "user") => (await (await asked(who, "invoices", role)).json()) as WaitingThing[];
+const tomorrow = () => after(polishDay(), 1);
+const PILE = { ...DUPLICATE, id: "pile", kind: "invoices", many: 5 };
+
+test("what a person puts off is away only for them, and comes back when they say so", async () => {
+  agentSays({ things: [DUPLICATE] });
+  expect(await putOff("ola", [{ kind: "blocking", id: "f", many: 1 }], tomorrow())).toBe(200);
+  expect((await seen("ola"))[0]!.later).toEqual({ until: tomorrow() });
+  expect((await seen("jan"))[0]!.later).toBeUndefined();
+  await putOff("jan", [{ kind: "blocking", id: "f", many: 1 }], null);
+  expect((await seen("ola"))[0]!.later).toEqual({ until: tomorrow() });
+  await putOff("ola", [{ kind: "blocking", id: "f", many: 1 }], null);
+  expect((await seen("ola"))[0]!.later).toBeUndefined();
+  expect(agents.stats().bodies).toEqual([]);
+
+  const [order] = await ownOf("ola");
+  await putOff("ola", [order!].map(({ kind, id, many }) => ({ kind, id, many })), tomorrow());
+  expect((await ownOf("ola"))[0]).toEqual({ ...order!, later: { until: tomorrow() } });
+  await putOff("ola", [order!].map(({ kind, id, many }) => ({ kind, id, many })), null);
+});
+
+test("a Finding with other values, and a row that now stands for more, come back at once", async () => {
+  agentSays({ things: [DUPLICATE, PILE] });
+  await putOff("iza", [{ kind: "blocking", id: "f", many: 1 }, { kind: "invoices", id: "pile", many: 5 }], after(polishDay(), 7));
+  expect((await seen("iza")).every(({ later }) => later)).toBe(true);
+  agentSays({ things: [{ ...DUPLICATE, id: "f2" }, { ...PILE, many: 4 }] });
+  expect((await seen("iza")).map(({ later }) => !!later)).toEqual([false, true]);
+  agentSays({ things: [{ ...PILE, many: 6 }] });
+  expect((await seen("iza")).map(({ later }) => !!later)).toEqual([false]);
+});
+
+test("a day that has passed, one too far away, an empty list, a foreign page and a visit without a session put nothing off", async () => {
+  const one = [{ kind: "blocking", id: "f", many: 1 }];
+  for (const until of [polishDay(), after(polishDay(), 367), "2027-02-30", "jutro"]) expect(await putOff("ola", one, until)).toBe(400);
+  for (const things of [[], [{ ...one[0], kind: "other" }], [{ ...one[0], many: 0 }], [{ ...one[0], id: "x".repeat(501) }]]) expect(await putOff("ola", things, tomorrow())).toBe(400);
+  expect((await later(sent("ola", { things: one, until: tomorrow() }, { origin: "https://example.com" }))).status).toBe(401);
+  expect((await settle(sent("ola", { fine: "Znam" }, { origin: "https://example.com" }), { params: Promise.resolve({ agentId: "invoices", id: "f" }) })).status).toBe(401);
+  agentSays({ things: [DUPLICATE] });
+  expect((await seen("ola"))[0]!.later).toBeUndefined();
+});
+
+test("what a guest put off goes to their account, where the choice of the account counts more", async () => {
+  await putOff("visit", [{ kind: "blocking", id: "f", many: 1 }, { kind: "invoices", id: "pile", many: 5 }], after(polishDay(), 7));
+  await putOff("ula", [{ kind: "invoices", id: "pile", many: 5 }], tomorrow());
+  await store().adopt({ id: "ula", role: "user", guests: ["visit"] });
+  expect((await store().later.of("ula")).map(({ id, until }) => [id, until]).toSorted()).toEqual([["f", after(polishDay(), 7)], ["pile", tomorrow()]]);
+  expect(await store().later.of("visit")).toEqual([]);
+});
+
+test("only a thing that the agent lets a person close is closed on the desk, and the agent can open it again", async () => {
+  agentSays({ things: CLEARABLE.map((thing) => ({ ...thing })).concat(DUPLICATE as never), closed: [] });
+  expect(await fine("ola", "alone", "  Znam sprawę  ")).toEqual([200, {}]);
+  expect(agents.stats().bodies).toMatchObject([{ path: "/invoices/api/agent/waiting/alone", body: { fine: "Znam sprawę" } }]);
+  expect((await seen("ola")).some(({ id }) => id === "alone")).toBe(false);
+  expect((await fine("ola", "alone", null))[0]).toBe(200);
+  expect((await seen("ola")).some(({ id }) => id === "alone")).toBe(true);
+  const before = agents.stats().bodies.length;
+  for (const id of ["f", "not-there", "../order"]) expect(await fine("ola", id, "Znam")).toEqual([404, { error: "Tej rzeczy już tu nie ma albo nie można jej zamknąć na biurku." }]);
+  for (const reason of ["", "  ", "x".repeat(501), 1, undefined]) expect((await fine("ola", "alone", reason))[0]).toBe(400);
+  for (const agentId of ["parcel", "writing", "hub"]) expect((await fine("ola", "alone", "Znam", agentId))[0]).toBe(404);
+  expect(agents.stats().bodies).toHaveLength(before);
+});
+
+test("the desk takes the new fields within their limits, and an agent from before them works as it did", () => {
+  const answer = answerWith(["blocking", "finding", "invoices"]);
+  const [alone] = CLEARABLE.filter(({ id }) => id === "asked");
+  const { view, alike, ...thing } = alone!;
+  const { view: queue, ...rest } = alike!;
+  expect(answer.parse({ things: [alone] })).toEqual({ things: [{ ...thing, invoice: undefined, alike: { ...rest, opens: { view: queue } }, opens: { view } }] } as never);
+  const { view: old, ...older } = DUPLICATE;
+  expect(answer.parse({ things: [DUPLICATE] })).toEqual({ things: [{ ...older, opens: { view: old } }] } as never);
+  const wrong = [{ fine: { reasons: Array(6).fill("a") } }, { fine: { reasons: ["x".repeat(101)] } }, { fine: { reasons: [""] } }, { answer: { asked: "wczoraj", until: "2027-01-06" } }, { alike: { ...alike, key: "" } }];
+  for (const over of wrong) expect(answer.safeParse({ things: [{ ...alone, ...over }] }).success).toBe(false);
 });

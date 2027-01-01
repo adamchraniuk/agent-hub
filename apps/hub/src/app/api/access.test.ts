@@ -42,6 +42,8 @@ const ROUTES: Record<string, "guest" | "user" | "admin" | "owner" | "owner or ad
   "GET trails/order/[id]": "owner",
   "GET waiting": "guest",
   "GET waiting/[agentId]": "guest",
+  "POST waiting/[agentId]/[id]": "guest",
+  "POST waiting/later": "guest",
   "GET skills": "user",
   "POST skills": "user",
   "GET skills/[id]": "user",
@@ -52,6 +54,8 @@ const BODIES: Record<string, unknown> = {
   "PATCH artifacts/[id]": { name: "Nie moje" },
   "POST artifacts/[id]/continue": { version: 1 },
   "POST decisions": { conversationId: "c-ola", messageId: "a", approvalId: "x", approved: true },
+  "POST waiting/[agentId]/[id]": { fine: "Znam sprawę" },
+  "POST waiting/later": { things: [{ kind: "order", id: "x", many: 1 }], until: null },
   "PATCH runs/[id]": { mark: "good" },
   "POST runs/[id]/again": {},
 };

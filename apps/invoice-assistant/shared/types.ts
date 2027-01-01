@@ -301,6 +301,12 @@ export interface WaitingThing {
   view: View;
   /** The one Invoice whose trail can be followed from here. */
   invoice?: string;
+  /** The person may close it as fine, with one of these reasons or their own. None are offered where closing opens the way to an approval. */
+  fine?: { reasons: string[] };
+  /** The Company has been asked about it: when, and the day from which it waits for the person again. */
+  answer?: { asked: string; until: string };
+  /** Things with the same key can be one row. `name` is what tells this one from the others. */
+  alike?: { key: string; name: string; title: string; detail: string; view: View };
 }
 export interface WaitingThings {
   things: WaitingThing[];
