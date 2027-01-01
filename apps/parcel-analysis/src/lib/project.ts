@@ -104,6 +104,7 @@ const zoning = z.object({
   conditions: z.array(z.object({ text: text(1000), ...quote })).max(12),
   allowedBuildings: z.array(text(200)).max(10),
   values: z.object({ maxCoverage: limit, maxFloorAreaRatio: limit, minGreen: limit, maxHeight: limit, parkingPerDwelling: limit, parkingPer1000: limit }),
+  area: text(200).optional(),
   rateUse: text(200).optional(),
   confirmed: z.boolean(),
   acceptedBy: z.literal("agent").optional(),

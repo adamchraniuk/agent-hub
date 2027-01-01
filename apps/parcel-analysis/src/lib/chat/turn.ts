@@ -17,6 +17,7 @@ import type { Project, ProjectPatch } from "../project";
 import { FILES } from "../server/messageFiles";
 import { asTask } from "../server/gate";
 import { shownError } from "../server/respond";
+import { limitsNow, mainArea } from "../agent/zoning";
 import { changeSite, command, generateLayouts, LayoutRefused, loadCard, locate, locateFiles, loadProject, patchProject, ParcelNotFound, readZoning, reviseLayout, suggest } from "../server/service";
 import { withCatalogue } from "../server/store";
 import { ONE_SITE, plotsOf, SiteRefused, siteTitle } from "../site";
@@ -207,9 +208,10 @@ export function chatTurn({ text: message, files, last, selected = 0, skills: fro
       const plot = id;
       const title = () => siteTitle(card.plots.map((p) => p.id));
       let project: Project = await loadProject(plot);
+      const limits = () => limitsNow(project.zoning, card);
       const show = () => writer.write({
         type: "data-parcel", id: `parcel-${plot}`,
-        data: { parcelId: plot, ...(card.plots.length > 1 && { plots: card.plots.map((p) => p.id) }), area: card.measurements.area, zone: (card.localPlan?.zone || card.generalPlan?.symbol) ?? null, variants: project.variants.length, zoningRead: !!project.zoning, zoningConfirmed: !!project.zoning?.confirmed },
+        data: { parcelId: plot, ...(card.plots.length > 1 && { plots: card.plots.map((p) => p.id) }), area: card.measurements.area, zone: (card.localPlan?.zone || card.generalPlan?.symbol) ?? null, variants: project.variants.length, zoningRead: !!limits(), zoningConfirmed: !!limits()?.confirmed },
       });
       const before = seen(project);
       let noted = false;
@@ -292,6 +294,8 @@ export function chatTurn({ text: message, files, last, selected = 0, skills: fro
         status(say("Czytam plan i wyciągam z niego parametry.", "Reading the plan and taking its parameters."));
         const { notice, ...saved } = await readZoning(plot, signal, live);
         project = saved;
+        // The zone may have just been read from the drawing.
+        card = (await loadCard(plot)).card;
         return !notice;
       };
       const askToConfirm = () => {
@@ -342,11 +346,12 @@ export function chatTurn({ text: message, files, last, selected = 0, skills: fro
           return reply(() => say(`${intro()}Zapisałem życzenia, ale rejestry nie mówią tu, przy której granicy jest droga. Wskaż zjazd na rysunku: zakładka „${briefTab}”, przycisk „${pointButton}”.`, `${intro()}I have saved your wishes, but the registers do not say here which boundary is by the road. Mark the access on the drawing: the “${briefTab}” tab, the button “${pointButton}”.`));
         }
         let accepted = () => "";
-        if (!garden && !project.zoning?.confirmed) {
-          const mine = (!!project.zoning && !project.zoning.toRead) || await readPlan();
+        if (!garden && !limits()?.confirmed) {
+          const before = limits();
+          const mine = (!!before && !before.toRead) || await readPlan();
           const seen = project.zoning;
-          project = await patchProject(plot, (now) => (!mine || !now.zoning || !isDeepStrictEqual(now.zoning, seen) ? {} : { zoning: { ...now.zoning, confirmed: true, acceptedBy: "agent", rateUse: now.brief.buildingType.trim() } }));
-          if (!project.zoning?.confirmed) {
+          project = await patchProject(plot, (now) => (!mine || !now.zoning || !isDeepStrictEqual(now.zoning, seen) ? {} : { zoning: { ...limitsNow(now.zoning, card), area: mainArea(card), toRead: undefined, confirmed: true, acceptedBy: "agent" } }));
+          if (!limits()?.confirmed) {
             show();
             return askToConfirm();
           }

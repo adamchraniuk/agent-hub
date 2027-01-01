@@ -1,5 +1,5 @@
 import { type Both, say } from "language";
-import { plotArea } from "../card";
+import { plotArea, plotGround } from "../card";
 import { isAssumed } from "../agent/zoning";
 import { unrealSize } from "../garden/dimensions";
 import { clashesIn } from "../garden/needs";
@@ -166,7 +166,7 @@ export function checkGarden(card: ParcelCard, zoning: Zoning, skill: SkillRules,
   const footprint = areaOf(union([...houses, ...of("carport", "gazebo", "shed").map(shape)]));
   const hard = union([...houses, ...elements.filter((e) => PAVED.has(e.kind) || ROOFED.has(e.kind) || e.kind === "waste").map(shape)]);
   const covered = union([...houses, ...elements.filter((e) => GROUND.has(e.kind)).map(shape)]);
-  const plotShape = subtract([card.polygon], card.zones.filter((z) => z.road).flatMap((z) => z.polygons));
+  const plotShape = plotGround(card);
   const floors = card.buildings.filter((b) => b.onParcel).reduce((total, b) => total + overlapArea([b.polygon], [card.polygon]) * (b.storeys ?? 1), 0);
   const metrics = {
     plotArea: plot, footprint, coverage: (footprint / plot) * 100, floorAreaRatio: floors / plot,

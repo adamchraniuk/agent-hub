@@ -12,7 +12,7 @@ import { LayoutRefused, runLayout, suggestSkill } from "../agent/layout";
 import { DEFAULT_MODEL, type ModelCall, ModelUnavailable, type Purpose, resolveCall } from "../agent/model";
 import type { FilePlace } from "../agent/document";
 import { readPlace } from "../agent/place";
-import { extractZoning, gardenZoning, movedLimits, zoningFromGeneralPlan } from "../agent/zoning";
+import { extractZoning, gardenZoning, limitsNow, mainArea, movedLimits, zoningFromGeneralPlan } from "../agent/zoning";
 import { mainPlan, withUser } from "../card";
 import { factsOf } from "../chat/facts";
 import { plantFacts } from "../chat/plantFacts";
@@ -301,7 +301,7 @@ export async function changeSite(id: string, wanted: string[], seen: string | un
     requireSeen(now, seen);
     return {
       plots: wanted.length > 1 ? wanted : undefined,
-      ...(change.zone && now.zoning && { zoning: movedLimits(now.zoning, planAreas(before), planAreas(card)) }),
+      ...(change.zone && now.zoning && { zoning: movedLimits(limitsNow(now.zoning, before), mainArea(before), planAreas(card)) }),
     };
   });
   return { ...change, card, project: saved };
@@ -402,11 +402,12 @@ export async function readZoning(id: string, signal?: AbortSignal, live?: Note, 
   const unread = unreads.join(" ").slice(0, 300);
   const { card } = await loadCard(id);
   const project = await loadProject(id);
+  const usable = limitsNow(project.zoning, card);
   const started = performance.now();
   const done = (path: string[]) => live?.({ title: say("Odczyt planu", "Reading the plan"), detail: say("Kod sprawdza, czy cytaty są w uchwale.", "Code checks that the quotes are in the resolution."), path: ["chat", "extractZoning", ...path, "store", "extractZoning", "chat"], ms: Math.round(performance.now() - started), tone: "ok" });
   const save = async (main: Zoning) => {
     const others = await readOthers(card, project, signal);
-    const zoning = others.length ? { ...main, others } : main;
+    const zoning: Zoning = { ...main, area: mainArea(card), ...(others.length && { others }) };
     let notice = "";
     const saved = await patchProject(id, (now) => {
       if (!sameSite(now, project)) {
@@ -422,7 +423,7 @@ export async function readZoning(id: string, signal?: AbortSignal, live?: Note, 
   /** A failed reading must not replace limits that somebody typed or confirmed. */
   const kept = async (problem: string) => { done([]); return { ...(await loadProject(id)), notice: problem }; };
   if (!card.localPlan?.zone || !card.localPlan.documentUrl) {
-    if (unread && project.zoning && !project.zoning.toRead) return kept(unread);
+    if (unread && usable && !usable.toRead) return kept(unread);
     const saved = await save({ ...zoningFromGeneralPlan(card.generalPlan), ...(unread && { unread }) });
     done([]);
     return saved;
@@ -436,7 +437,7 @@ export async function readZoning(id: string, signal?: AbortSignal, live?: Note, 
   } catch (error) {
     if (inBialystok(id)) throw error;
     const problem = say(`Nie udało się odczytać uchwały: ${error instanceof Error ? error.message : String(error)}`, `The resolution could not be read: ${error instanceof Error ? error.message : String(error)}`).slice(0, 300);
-    if (project.zoning && !project.zoning.toRead) return kept([unread, problem].filter(Boolean).join(" "));
+    if (usable && !usable.toRead) return kept([unread, problem].filter(Boolean).join(" "));
     const saved = await save({ ...zoningFromGeneralPlan(card.generalPlan), unread: problem });
     done(["plan", "extractZoning"]);
     return saved;
@@ -490,7 +491,7 @@ async function layoutInput(id: string, withPhoto = true) {
   if (!skill) throw new LayoutRefused(say("Najpierw wybierz skill.", "First choose a skill."));
   const garden = skill.rules.use === "garden";
   if (!garden && !project.zoning) throw new LayoutRefused(say("Najpierw odczytaj i zatwierdź parametry planu.", "First read and confirm the parameters of the plan."));
-  const zoning = project.zoning ?? gardenZoning(null, card);
+  const zoning = gardenZoning(limitsNow(project.zoning, card), card);
   const photo = garden && withPhoto ? await loadOrthophoto(id).catch(() => undefined) : undefined;
   return { card, project: { ...project, zoning }, skill, base: { card, zoning, skill, brief: project.brief, assumptions: project.assumptions, photo } };
 }

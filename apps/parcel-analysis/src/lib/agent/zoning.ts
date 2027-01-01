@@ -1,7 +1,7 @@
-import type { ZoneArea } from "../zoneAreas";
+import { planAreas, type ZoneArea } from "../zoneAreas";
 import { say } from "language";
 import { z } from "zod";
-import type { GeneralPlanZone, Zoning, ZoningKey, ZoningQuote, ZoningValues } from "../types";
+import type { GeneralPlanZone, ParcelCard, Zoning, ZoningKey, ZoningQuote, ZoningValues } from "../types";
 import type { ModelCall, Usage } from "./model";
 
 export const ZONING_KEYS: ZoningKey[] = ["maxCoverage", "maxFloorAreaRatio", "minGreen", "maxHeight", "parkingPerDwelling", "parkingPer1000"];
@@ -100,16 +100,36 @@ export function zoningFromGeneralPlan(general: GeneralPlanZone | null): Zoning {
   };
 }
 
-/** The limits after the plots or the symbols of a site changed. Each zone keeps its own, whichever is the main one now, and all have to be confirmed again. */
-export function movedLimits(zoning: Zoning, before: ZoneArea[], after: ZoneArea[]): Zoning {
-  const { others = [], ...main } = { ...zoning, confirmed: false, acceptedBy: undefined };
-  const [was, is] = [before[0]!, after[0]!];
+/** The limits after the plots or the symbols of a site changed. Each zone keeps its own, whichever is the main one now, and all have to be confirmed again. `was` is the id of the zone that the limits are of. */
+export function movedLimits(zoning: Zoning, was: string, after: ZoneArea[]): Zoning {
+  const { others = [], ...main } = { ...zoning, area: was, confirmed: false, acceptedBy: undefined };
+  const is = after[0]!;
+  const keep = others.length ? { others } : {};
+  if (was === is.id) return { ...main, ...keep };
   const known = others.find((o) => o.area === is.id);
-  const renamed = !known && !after.some((a) => a.id === was.id) && is.plots.some((p) => was.plots.includes(p));
-  if (was.id === is.id || renamed) return { ...main, ...(others.length && { others }) };
-  const rest = [...(zoning.toRead ? [] : [{ area: was.id, zoning: main }]), ...others.filter((o) => o.area !== is.id && o.area !== was.id)]
+  const typed = main.origin === "manual" && !main.toRead && Object.values(main.values).some((v) => v !== null);
+  if (!known && typed && !after.some((a) => a.id === was)) {
+    // Limits typed before the symbol was known are of this zone. After a corrected symbol they may be of another.
+    const zoneWasUnknown = was.endsWith("|") && is.id.startsWith(was);
+    return { ...main, area: is.id, ...(!zoneWasUnknown && { toRead: true as const }), ...keep };
+  }
+  const rest = [...(zoning.toRead ? [] : [{ area: was, zoning: main }]), ...others.filter((o) => o.area !== is.id && o.area !== was)]
     .toSorted((a, b) => Number(after.some((x) => x.id === b.area)) - Number(after.some((x) => x.id === a.area))).slice(0, 5);
-  return { ...(known?.zoning ?? { ...zoningFromGeneralPlan(is.general), toRead: true as const }), ...(rest.length && { others: rest }) };
+  return { ...(known ? { ...known.zoning, confirmed: false, acceptedBy: undefined } : { ...zoningFromGeneralPlan(is.general), toRead: true as const }), area: is.id, ...(rest.length && { others: rest }) };
+}
+
+type Planned = Pick<ParcelCard, "plots" | "localPlan" | "failed">;
+/** The id of the zone whose limits are the main ones. */
+export const mainArea = (card: Pick<ParcelCard, "plots" | "localPlan">): string => planAreas(card)[0]!.id;
+
+/** The saved limits as they count for the plot now. Limits of another plan or zone do not count until somebody reads or confirms those of the present one. */
+export function limitsNow<Z extends Zoning | null>(zoning: Z, card: Planned): Z {
+  if (!zoning?.area) return zoning;
+  const areas = planAreas(card);
+  const { id, zone } = areas[0]!;
+  // The symbol was lost or a register did not answer, so the zone is unknown, not changed.
+  const unknown = !zone && (zoning.area.startsWith(id) || (["localPlans", "zones", "generalPlan"] as const).some((s) => card.failed.includes(s)));
+  return zoning.area === id || unknown ? zoning : (movedLimits(zoning, zoning.area, areas) as Z);
 }
 
 /** A garden needs no confirmed plan; without a reading, the limits of the general plan are the best known. */

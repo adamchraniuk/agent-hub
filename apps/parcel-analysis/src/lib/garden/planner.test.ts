@@ -14,6 +14,7 @@ import { formOf, GROWN, grownPart, lookOf } from "./growth";
 import { wrongLight } from "./light";
 import { isApproximate } from "./looks/approximatePlants";
 import { pictureText } from "./picture";
+import { say } from "language";
 import { changeCount, insideOf, plantAt } from "./planting";
 import { plantsOf } from "./plants";
 import { lightFor, shadowOf, type Solid, solidsOf, sunAt, sunHours, sunOn } from "./sun";
@@ -137,6 +138,13 @@ describe("planting", () => {
     expect(plantsOf(after)).toHaveLength(total(after));
     const twice = plantAt(card, r.elements, speciesById("sage")!, insideOf(bed));
     expect("elements" in twice && twice.elements[0]!.plants!.find((p) => p.name === "Szałwia omszona")!.count).toBe(14);
+  });
+
+  test("the same plant in another size counts as another kind, so a bed never gets too many to be saved", () => {
+    const sage = speciesById("sage")!;
+    const kinds = Array.from({ length: 10 }, (_, i) => ({ name: i ? `Roślina ${i}` : say(sage.name.pl, sage.name.en), count: 1, spread: 0.1, height: 0.3 }));
+    expect(plantAt(card, [{ ...bed, plants: kinds }], sage, insideOf(bed))).toHaveProperty("problem");
+    expect(plantAt(card, [{ ...bed, plants: kinds.with(0, { ...kinds[0]!, spread: sage.spread }) }], sage, insideOf(bed))).toHaveProperty("elements");
   });
 
   test("a full bed, paving, the house and a place outside refuse with a reason", () => {

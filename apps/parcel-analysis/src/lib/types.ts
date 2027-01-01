@@ -167,6 +167,8 @@ export interface Zoning {
   conditions: { text: string; quote: string; page: number | null; verified: boolean }[];
   allowedBuildings: string[];
   values: ZoningValues;
+  /** The id of the ZoneArea that the limits are of. Older projects do not have it. */
+  area?: string;
   /** The building type that the parking rate was read or confirmed for. */
   rateUse?: string;
   confirmed: boolean;

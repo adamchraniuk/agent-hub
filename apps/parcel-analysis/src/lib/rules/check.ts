@@ -1,6 +1,6 @@
 import { type Both, say } from "language";
-import { isAssumed, rateNeedsReview, zoningFromGeneralPlan } from "../agent/zoning";
-import { cutByLines, plotArea } from "../card";
+import { isAssumed, limitsNow, rateNeedsReview, zoningFromGeneralPlan } from "../agent/zoning";
+import { cutByLines, plotArea, plotGround } from "../card";
 import {
   area, areaOf, bounds, capsule, dist, distanceToSides, gap, intersect, overlapArea, type Point, type Polygon, pointInPolygon, pointToSegment, polygonDistance, rectangle, type Ring, type Segment, segmentDistance, segments, subtract, union,
 } from "../geo/polygon";
@@ -184,7 +184,8 @@ export function reachable(first: LayoutElement[], all: LayoutElement[], linked: 
 
 const plain = (text: string) => text.toLowerCase().replace(/[\s-]+/g, "");
 
-export function checkLayout(card: ParcelCard, zoning: Zoning, skill: SkillRules, assumptions: Assumptions, layout: Layout, brief: Brief): CheckResult {
+export function checkLayout(card: ParcelCard, saved: Zoning, skill: SkillRules, assumptions: Assumptions, layout: Layout, brief: Brief): CheckResult {
+  const zoning = limitsNow(saved, card);
   if (skill.use === "garden") return checkGarden(card, zoning, skill, assumptions, layout);
   const results: RuleResult[] = [];
   const add = (level: Level, id: string, source: string, title: string, status: Status, detail: string, elements: string[] = []) =>
@@ -338,7 +339,7 @@ export function checkLayout(card: ParcelCard, zoning: Zoning, skill: SkillRules,
   const footprint = areaOf(union([...buildings.map(shape), ...onExisting.flatMap((b) => intersect([b.polygon], [card.polygon]))]));
   const newFloor = buildings.reduce((sum, b) => sum + area(shape(b)) * (b.storeys ?? 1), 0);
   const grossFloorArea = newFloor + onExisting.reduce((sum, b) => sum + overlapArea([b.polygon], [card.polygon]) * (b.storeys ?? 1), 0);
-  const plotShape = subtract([card.polygon], card.zones.filter((z) => z.road).flatMap((z) => z.polygons));
+  const plotShape = plotGround(card);
   const hard = union([...elements.map(shape), ...onExisting.map((b) => b.polygon)]);
   const usableArea = newFloor * skill.usableAreaFactor;
   const v = zoning.values;
@@ -398,6 +399,7 @@ export function checkLayout(card: ParcelCard, zoning: Zoning, skill: SkillRules,
     one("height", "maxHeight", "Wysokość budynku", values.height, on.height, m, noHeight.length ? say(`Układ nie podaje wysokości: ${labels(noHeight)}.`, `The layout does not give the height: ${labels(noHeight)}.`) : "");
   };
   const origin = (key: ZoningKey) => (isAssumed(zoning, key) ? "założenie użytkownika" : `plan nr ${card.localPlan?.plan ?? "?"}`);
+  if (zoning.toRead) add("plan", "plan-unread", "plan miejscowy", "Limity strefy", "verify", say(`Nie odczytano limitów obecnej strefy: ${areaName(card, areas[0]!)}. Odczytaj plan ponownie albo wpisz je w zakładce „Plan”.`, `The limits of the present zone were not read: ${areaName(card, areas[0]!)}. Read the plan again, or type them in the “Plan” tab.`));
   const unread = areas.slice(1).filter((part) => !zoningOf(zoning, part.id));
   areas.forEach((part, i) => {
     const { maxCoverage, maxFloorAreaRatio, minGreen, maxHeight } = zoningIn(part).values;

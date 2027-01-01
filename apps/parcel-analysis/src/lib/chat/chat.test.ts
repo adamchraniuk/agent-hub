@@ -197,6 +197,22 @@ test("the graph names real files and its boxes do not overlap", () => {
   for (const file of GRAPH.nodes.flatMap((n) => n.code ?? [])) expect([file, existsSync(file)]).toEqual([file, true]);
 });
 
+test("limits of another zone are read again before a design, and a rate read for another use stays marked", async () => {
+  await say("Chcę dom wolnostojący z tarasem");
+  const { zoning } = await loadProject(ID);
+  await patchProject(ID, ({ brief }) => ({ zoning: { ...zoning!, area: "326201|older plan|9U", values: { ...zoning!.values, maxCoverage: 77 } }, brief: { ...brief, buildingType: "biuro" } }));
+  expect((await say("Ile ma działka?")).card).toMatchObject({ zoningConfirmed: false });
+  const again = await say("Ułóż warianty od nowa");
+  expect(again.steps).toContain("Odczyt planu");
+  const now = (await loadProject(ID)).zoning!;
+  expect(now).toMatchObject({ area: zoning!.area!, confirmed: true, acceptedBy: "agent" });
+  expect(now.values.maxCoverage).not.toBe(77);
+
+  await patchProject(ID, ({ zoning }) => ({ zoning: { ...zoning!, confirmed: false, acceptedBy: undefined, rateUse: "sklep" } }));
+  await say("Ułóż warianty od nowa");
+  expect((await loadProject(ID)).zoning).toMatchObject({ confirmed: true, rateUse: "sklep" });
+});
+
 test("limits typed while the agent reads the plan are not accepted for the person", async () => {
   const agent = spyOn(fake, "fakeCall");
   const typed = { origin: "manual" as const, quotes: [], conditions: [], allowedBuildings: [], values: { maxCoverage: 11, maxFloorAreaRatio: null, minGreen: null, maxHeight: null, parkingPerDwelling: null, parkingPer1000: null }, confirmed: false };
