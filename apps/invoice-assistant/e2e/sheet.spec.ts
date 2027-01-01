@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { finding, history, overflows, rows, shoot, viewOf, watch } from "./screen.ts";
-import { framing, SHEETS, STAMPING, STATE, TRYING } from "./setup.ts";
+import { BARS, framing, SHEETS, STAMPING, STATE, TRYING } from "./setup.ts";
 
 let errors: string[] = [];
 test.beforeEach(({ page }) => { errors = watch(page); });
@@ -132,6 +132,41 @@ test.describe("a trial", () => {
     await open(page, "Do sprawdzenia");
     await expect(bar.getByRole("button", { name: "Zatwierdź" })).toBeVisible();
     await expect(bar.getByRole("button", { name: "A gdyby zapłacono dziś?" })).toHaveCount(0);
+  });
+});
+
+test.describe("the bar with the decision", () => {
+  test.use({ storageState: BARS });
+  test("takes at most two rows in a narrow frame, with the reason and the trial, in both languages", async ({ page, browser, baseURL }) => {
+    await page.goto("/?tab=add");
+    await page.getByTestId("files").setInputFiles({ name: "trzy.xml", mimeType: "text/xml", buffer: Buffer.from(THREE) });
+    await history(page).getByRole("button", { name: "OR/2026/12/308" }).click();
+    await expect(page).toHaveURL(/invoice=/);
+    const { search } = new URL(page.url());
+    await open(page, /Biurowiec Pod Klonem.*Po terminie/);
+    await expect(page).toHaveURL(/invoice=/);
+    const approved = new URL(page.url()).search;
+    for (const [locale, name, trial, why] of [["pl-PL", "Decyzja", "A gdyby zapłacono dziś?", "Zatwierdzisz po wyjaśnieniu uwag."], ["en-GB", "Decision", "What if it were paid today?", "You can approve it after the findings are closed."]] as const) {
+      const context = await browser.newContext({ locale, storageState: BARS });
+      const narrow = await context.newPage();
+      for (const [address, text] of [[search, why], ["?tab=queue", why], [approved, /^(Zatwierdzona|Approved)\.$/]] as const) {
+        for (const width of [380, 360]) {
+          await narrow.goto(framing(`${baseURL}/${address}&embed=1`, width));
+          const screen = narrow.frameLocator("iframe");
+          const bar = screen.getByRole("group", { name });
+          await expect(bar.getByText(text)).toBeVisible();
+          const link = bar.getByRole("button", { name: trial });
+          for (const button of await bar.getByRole("button").all()) expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+          if (width === 380) expect((await bar.boundingBox())!.height).toBeLessThanOrEqual(122);
+          expect(await overflows(screen.locator("body"))).toBe(false);
+          expect(await bar.evaluate((one) => one.scrollWidth <= one.clientWidth)).toBe(true);
+          await link.click();
+          await expect(bar.getByRole("button")).toBeFocused();
+          expect(await overflows(screen.locator("body"))).toBe(false);
+        }
+      }
+      await context.close();
+    }
   });
 });
 

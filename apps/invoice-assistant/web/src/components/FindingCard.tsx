@@ -98,7 +98,7 @@ function Values({ finding }: { finding: Finding }) {
   const say = useSay();
   const format = formats(useLanguage());
   const parts: Record<keyof Sums, string> = { net: say("Netto", "Net"), vat: "VAT", gross: say("Brutto", "Gross") };
-  const list = (pairs: [label: string, value: ReactNode][], key?: string) => <dl key={key} >{pairs.map(([label, value], at) => <div key={`${label} ${at}`}><dt>{label}</dt><dd className="num">{value}</dd></div>)}</dl>;
+  const list = (pairs: [label: string, value: ReactNode][], key?: string) => <dl key={key}>{pairs.map(([label, value], at) => <div key={`${label} ${at}`}><dt>{label}</dt><dd className="num">{value}</dd></div>)}</dl>;
   switch (finding.kind) {
     case "duplicate":
       return (

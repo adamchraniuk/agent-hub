@@ -84,8 +84,10 @@ main { flex: 1; min-height: 0; container: main / inline-size; }
 .large .sheets img { width: 230%; max-width: none; }
 .end { anchor-name: --end; position: sticky; bottom: 0; z-index: 3; display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; padding: 11px clamp(16px, 2.6cqw, 34px); background: var(--bg); border-top: 1px solid var(--line); }
 .end button { min-height: var(--tap); padding-inline: 20px; }
+.end :is(.choices, .about) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.end .about:empty { display: none; }
+.end.trial .about { flex: 1; }
 .end .error { flex-basis: 100%; }
-.step > .end small { flex-basis: 100%; order: -1; text-align: center; }
 .paper { min-height: 100%; display: flex; flex-direction: column; }
 .paper > .pad { flex: 1; }
 
@@ -271,6 +273,11 @@ button.gap { min-height: 28px; padding: 0 6px; border: 0; border-radius: 4px; fo
   .line label, .line button { grid-column: span 1; }
   .end { gap: 8px; }
   .end button { padding-inline: 10px; }
+  .end :is(.choices, .about) { flex: 1 1 100%; gap: 8px; }
+  .end:not(.trial) .about { flex-wrap: nowrap; justify-content: space-between; }
+  .end .about .txt { flex: none; font-size: var(--t2); }
+  .end .next { flex: 1 1 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .step > .end .choices { justify-content: center; }
   .foot { padding: 7px 14px 8px; gap: 3px; }
   .foot .figs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .foot .figs small:last-child, .foot .outside { display: none; }

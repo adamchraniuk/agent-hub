@@ -200,7 +200,7 @@ export function Workspace({ host }: { host: string | null }) {
               <div className="d">
                 {invoice ? (
                   <InvoiceView key={invoice} id={invoice} companies={companies} version={version} point={point} quiet={asked} {...back} letterOf={letters.letterOf}
-                    next={next && <button type="button" className="main" onClick={() => (next.invoice ? open(next.key) : move({ ...CLEAR, finding: next.key }))}>{say("Następna sprawa", "The next matter")}: <span lang="pl">{(next.invoice ?? next.finding).partner || say("bez nazwy", "no name")}</span></button>} />
+                    next={next && <button type="button" className="main next" onClick={() => (next.invoice ? open(next.key) : move({ ...CLEAR, finding: next.key }))}>{say("Następna sprawa", "The next matter")}: <span lang="pl">{(next.invoice ?? next.finding).partner || say("bez nazwy", "no name")}</span></button>} />
                 ) : finding ? (
                   found.body && <FindingView finding={found.body.findings.find(({ id }) => id === finding)} company={companies.find(({ id }) => id === found.body!.findings.find((one) => one.id === finding)?.companyId)?.name} {...back} letterOf={letters.letterOf} />
                 ) : cases && <Start title={title} cases={cases} invoices={list.body!.invoices} onFinding={(id) => { setFrom(null); move({ ...CLEAR, finding: id }); }} onQueue={() => turn("queue")} onReport={() => turn("report")} />}

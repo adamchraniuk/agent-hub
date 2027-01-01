@@ -13,20 +13,24 @@ export function DecideBar({ invoice: { id, state, unsure, attention, ifPaid }, t
   return (
     <div className={isTrial ? "end trial" : "end"} role="group" aria-label={say("Decyzja", "Decision")}>
       {acts.error && <p role="alert" className="error">{acts.error}</p>}
-      {isTrial ? <p role="status"><b>{say("Na próbę, nic się nie zapisało.", "A trial, nothing was saved.")}</b> {say("Tak byłoby, gdyby tę fakturę zapłacono dziś.", "So it would be if this invoice were paid today.")}</p> : state === "to_check" ? (
-        <>
-          <button type="button" className="main" disabled={acts.busy || !!why} aria-describedby={why ? "why-stopped" : undefined} onClick={() => void acts.decide([id], "approved")}>{say("Zatwierdź", "Approve")}</button>
-          <button type="button" className="no" disabled={acts.busy} onClick={() => void acts.decide([id], "rejected")}>{say("Odrzuć", "Reject")}</button>
-          {why && <small id="why-stopped">{why}</small>}
-        </>
-      ) : (
-        <>
-          <span>{state === "approved" ? say("Zatwierdzona.", "Approved.") : say("Odrzucona, nie wchodzi do sum.", "Rejected, not in the sums.")}</span>
-          <button type="button" disabled={acts.busy} onClick={() => void acts.undo([id])}>{say("Cofnij decyzję", "Take the decision back")}</button>
-        </>
+      {!isTrial && (
+        <div className="choices">
+          {state === "to_check" ? (
+            <>
+              <button type="button" className="main" disabled={acts.busy || !!why} aria-describedby={why ? "why-stopped" : undefined} onClick={() => void acts.decide([id], "approved")}>{say("Zatwierdź", "Approve")}</button>
+              <button type="button" className="no" disabled={acts.busy} onClick={() => void acts.decide([id], "rejected")}>{say("Odrzuć", "Reject")}</button>
+            </>
+          ) : <button type="button" disabled={acts.busy} onClick={() => void acts.undo([id])}>{say("Cofnij decyzję", "Take the decision back")}</button>}
+          {children}
+        </div>
       )}
-      {!isTrial && children}
-      {ifPaid.length > 0 && <button key="trial" type="button" className={isTrial ? "main" : "txt"} onClick={() => onTrial(!isTrial)}>{isTrial ? say("Wróć do tego, co jest", "Back to what is") : say("A gdyby zapłacono dziś?", "What if it were paid today?")}</button>}
+      <div className="about">
+        {isTrial ? <p role="status"><b>{say("Na próbę, nic się nie zapisało.", "A trial, nothing was saved.")}</b> {say("Tak byłoby, gdyby tę fakturę zapłacono dziś.", "So it would be if this invoice were paid today.")}</p>
+          : state === "approved" ? <span>{say("Zatwierdzona.", "Approved.")}</span>
+          : state === "rejected" ? <span>{say("Odrzucona, nie wchodzi do sum.", "Rejected, not in the sums.")}</span>
+          : why && <small id="why-stopped">{why}</small>}
+        {ifPaid.length > 0 && <button key="trial" type="button" className={isTrial ? "main" : "txt"} onClick={() => onTrial(!isTrial)}>{isTrial ? say("Wróć do tego, co jest", "Back to what is") : say("A gdyby zapłacono dziś?", "What if it were paid today?")}</button>}
+      </div>
     </div>
   );
 }
