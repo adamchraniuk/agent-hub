@@ -52,9 +52,9 @@ test("nobody registers alone, takes a role, or uses the closed addresses", async
   for (const cookie of ["", jan, await guest()]) {
     expect([401, 403]).toContain(await post("admin/create-user", { email: "x@example.com", password: PASSWORD, name: "X", role: "admin" }, cookie));
   }
-  await post("update-user", { role: "admin" }, jan);
-  await post("update-user", { isAnonymous: true }, jan);
-  expect((await who(jan))?.role).toBe("user");
+  const visitor = await guest();
+  for (const body of [{ role: "admin" }, { isAnonymous: true }, { name: "Boss" }]) for (const cookie of [jan, visitor]) for (const path of ["update-user", "update-user/"]) expect(await post(path, body, cookie)).toBe(404);
+  expect([await who(jan), await who(visitor)]).toMatchObject([{ role: "user", name: "jan" }, { role: "guest", name: "Gość" }]);
   for (const path of ["sign-in/anonymous", "admin/impersonate-user", "admin/remove-user", "delete-anonymous-user"]) expect(await post(path, {}, jan)).toBe(404);
   expect((await request("/api/auth/token", { headers: { cookie: jan } })).status).toBe(404);
 });

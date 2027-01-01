@@ -39,6 +39,8 @@ sequenceDiagram
 - **The hub works after the page is closed.** It then asks `POST /api/identity/act-for` for a token of that person, with a key from `.local/service.key` that only the hub reads.
 - **A person comes only with the cookie.** An app accepts a token as `Bearer` only when the hub got it with its key, so a copied token is of no use after a sign-out or a block.
 - **A page on another port** cannot use the cookie: an app accepts only its own address, and the ones it names in `origins`.
+- **Only an admin names people.** A name stands beside decisions and orders, so nobody changes their own.
+- **When the service does not answer, or does not give its keys,** an app answers 503 and nobody is signed out.
 - **A sign-out, a block or a changed role** reaches every app after 30 seconds at the latest, and an open conversation after a minute. A task that the hub already gave to an agent is finished.
 
 The apps do this with [auth-client](../../packages/auth-client).

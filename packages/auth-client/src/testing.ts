@@ -13,6 +13,7 @@ export async function startTestAuth(options: { port?: number; serviceKey?: strin
   const sessions = new Map<string, Identity>();
   const asked: string[] = [];
   let origin = "";
+  let keysAnswer: { status: number; body: string } | undefined;
 
   const sign = ({ id, role, name, guests, viaHub }: Identity, expires = "5m") =>
     new SignJWT({ kind: TOKEN_KIND, role, name, guests, ...(viaHub && { via: "hub" }) }).setProtectedHeader({ alg: "EdDSA", kid: "test" }).setSubject(id).setIssuer(origin).setAudience(AUDIENCE).setIssuedAt().setExpirationTime(expires).sign(privateKey);
@@ -22,6 +23,7 @@ export async function startTestAuth(options: { port?: number; serviceKey?: strin
       const send = (status: number, body: unknown) => response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
       const path = new URL(request.url ?? "/", "http://test").pathname;
       asked.push(path);
+      if (path === "/api/auth/jwks" && keysAnswer) return response.writeHead(keysAnswer.status, { "content-type": "application/json" }).end(keysAnswer.body);
       if (path === "/api/auth/jwks") return send(200, { keys: [jwk] });
       if (path === "/api/identity/token") {
         const found = sessions.get((request.headers.cookie ?? "").split(`${SESSION_COOKIE}=`)[1] ?? "");
@@ -55,6 +57,8 @@ export async function startTestAuth(options: { port?: number; serviceKey?: strin
     /** Ends all sessions of a person, as blocking the account does. */
     block(id: string) { for (const [session, person] of sessions) if (person.id === id) sessions.delete(session); },
     sign,
+    /** What the service says instead of its public keys; without it the keys again. */
+    breakKeys(answer?: { status: number; body: string }) { keysAnswer = answer; },
     /** The paths that the apps have asked for. */
     asked,
     stop: () => new Promise<void>((done) => { server.closeAllConnections(); server.close(() => done()); }),

@@ -17,6 +17,9 @@ const MAX_REMEMBERED = 10_000;
 /** Next.js puts a copy of this file into each of its bundles, so "instanceof" has to know the errors of another copy by name. */
 const named = (error: unknown, names: string[]) => error instanceof Error && names.includes(error.name);
 
+/** Of jose, when it did not get the public keys. They say nothing about the token. The generic one is an answer that is not 200 or not JSON. */
+const NO_KEYS: string[] = [errors.JOSEError.code, errors.JWKSInvalid.code, errors.JWKSTimeout.code];
+
 /** Why a request goes no further, with the status for the answer. */
 export class AccessRefused extends Error {
   override name = "AccessRefused";
@@ -65,7 +68,7 @@ export function createAuth({ url = DEFAULT_AUTH_URL, serviceKey, origins = [] }:
       if (payload.kind !== TOKEN_KIND || !payload.sub || !isRole(payload.role)) return null;
       return { id: payload.sub, role: payload.role, name: String(payload.name ?? ""), guests: Array.isArray(payload.guests) ? payload.guests.map(String) : [], viaHub: payload.via === "hub" };
     } catch (cause) {
-      if (cause instanceof errors.JWKSTimeout || !(cause instanceof errors.JOSEError)) throw new AuthUnavailable({ cause });
+      if (!(cause instanceof errors.JOSEError) || NO_KEYS.includes(cause.code)) throw new AuthUnavailable({ cause });
       return null;
     }
   }
