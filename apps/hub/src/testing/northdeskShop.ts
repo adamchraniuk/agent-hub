@@ -62,14 +62,14 @@ const asked = (id: string): Chunk => ({ type: "tool-approval-request", approvalI
 export function shopAnswer(text: string, turn: number, say: (text: string) => Chunk[]): Chunk[] | null {
   const lines = linesIn(text);
   const id = `shop-${turn}`;
-  const request = /OR-\w+/.exec(text)?.[0] ?? "OR-TRZ1";
+  const request = /OR-\w+/.exec(text)?.[0] ?? "OR-TRZMI3";
   if (/zamawiam|want to order/i.test(text) && lines.length) return step(
     call(`${id}-who`, "identifyCustomer", { email: PROOF }), result(`${id}-who`, { status: "verified", customer: CUSTOMER }),
     call(id, "requestOrder", { customerId: CUSTOMER.id, proof: PROOF, lines, delivery: DELIVERY, ...(/paragon|receipt/.test(text) && { receipt: true }) }), asked(id));
   if (/wycofaj|withdraw/i.test(text)) return [...step(call(id, "cancelOrderRequest", { requestId: request, proof: PROOF }), result(id, { request: requestOf(request, [{ sku: "SEG-A4-75", quantity: 40 }], { status: "cancelled" }) })), ...say("Prośba jest wycofana.")];
   if (/dorzuć/i.test(text)) return step(call(id, "amendOrderRequest", { requestId: request, proof: PROOF, lines: [{ sku: "TON-LIRA-200", quantity: 1 }] }), asked(id));
   if (/ostatnie zamówienia|recent orders/i.test(text)) return [...step(call(id, "getRecentOrders", { customerId: CUSTOMER.id, proof: PROOF }), result(id, {
-    customer: CUSTOMER, openRequests: [requestOf("OR-TRZ0", [{ sku: "SEG-A4-75", quantity: 40 }], { createdAt: "2026-12-28T09:00:00.000Z" })],
+    customer: CUSTOMER, openRequests: [requestOf("OR-TRZMI2", [{ sku: "SEG-A4-75", quantity: 40 }], { createdAt: "2026-12-28T09:00:00.000Z" })],
     orders: [past("ORD-2118", "2026-12-18", "shipped", [{ sku: "PAP-A4-080", quantity: 20 }]), past("ORD-2097", "2026-11-20", "delivered", [{ sku: "SEG-A4-75", quantity: 10 }, { sku: "TON-LIRA-200", quantity: 1 }]), past("ORD-2064", "2026-10-02", "cancelled", [{ sku: "TON-LIRA-200", quantity: 2 }])],
   })), ...say("To są ostatnie zamówienia firmy.")];
   if (/przegląd oferty/i.test(text)) return [...step(
@@ -77,12 +77,12 @@ export function shopAnswer(text: string, turn: number, say: (text: string) => Ch
     call(`${id}c`, "suggestAddOns", { skus: ["PAP-A4-080"] }), result(`${id}c`, { context: "product", basket: [], customerHistory: "no_proof", suggestions: [{ product: PRODUCTS[2], reason: "bought_together" }] })), ...say("To jest nasza oferta.")];
   const wanted = lines.length ? lines : /papier.+toner.+segregator/i.test(text) ? PRODUCTS.map(({ sku }) => ({ sku, quantity: FIRST[sku]! })) : [];
   if (!wanted.length) return null;
-  return [...step(...wanted.flatMap(({ sku, quantity }, i) => [call(`${id}-${i}`, "checkAvailability", { product: sku, quantity }), result(`${id}-${i}`, check(sku, quantity))])), ...say("Sprawdziłem te produkty.")];
+  return [...step(...wanted.flatMap(({ sku, quantity }, i) => [call(`${id}-${i}`, "checkAvailability", { product: sku, quantity }), result(`${id}-${i}`, { ...check(sku, quantity), ...(/bez stawki/.test(text) && { vatRate: undefined }) })])), ...say("Sprawdziłem te produkty.")];
 }
 
 /** What the agent returns after a click on the card of such an order. */
 export function shopResult(tool: string, input: { requestId?: string; lines?: Line[]; receipt?: boolean }): unknown {
   return tool === "requestOrder"
-    ? { request: requestOf("OR-TRZ1", input.lines!, input.receipt ? { receipt: true } : {}) }
+    ? { request: requestOf("OR-TRZMI3", input.lines!, input.receipt ? { receipt: true } : {}) }
     : { request: requestOf(input.requestId!, [{ sku: "SEG-A4-75", quantity: 40 }, ...input.lines!], { amendedAt: "2026-12-30T11:00:00.000Z" }), previousExpectedDate: SHIPS };
 }
