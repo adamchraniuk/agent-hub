@@ -37,6 +37,7 @@ test("artifacts: found on their page, opened in an earlier version, continued fr
   await expect(history).toHaveCount(2);
   await expect(history.last()).toContainText("Komputer do gier w 1440p do 9000 zł");
   await page.getByRole("button", { name: "Pokaż v1" }).click();
+  await page.getByRole("region", { name: "Wersja 1" }).getByRole("button", { name: "Porównanie" }).click();
   await expect(page.getByRole("region", { name: "Wersja 1" }).getByTestId("build")).toHaveCount(2);
   await page.screenshot({ path: "test-results/artifact.png" });
   await page.setViewportSize({ width: 390, height: 800 });

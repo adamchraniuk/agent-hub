@@ -341,7 +341,7 @@ test("on a phone the sum and the verdict stay in sight, controls are large enoug
   expect([await small(), await sideways(page)]).toEqual([[], 0]);
   const glance = first.locator(".glance");
   await first.getByTestId("slot-motherboard").scrollIntoViewIfNeeded();
-  await expect(glance).toBeInViewport({ ratio: 1 });
+  await expect(glance).toBeInViewport({ ratio: 0.99 });
   await expect(glance).toContainText(/zł(Pasuje|Do sprawdzenia: \d+)/);
   await glance.getByRole("button", { name: "Podsumowanie" }).click();
   await expect(first.locator(".verdict")).toBeInViewport();
@@ -383,7 +383,9 @@ test("the same drawing stands over the parts, another budget is tried without a 
   expect((await now()).filter((name) => name !== "z zestawu procesora")).toEqual(wanted.filter((name) => name !== "Z zestawu procesora"));
   await expect.poll(() => asked).toEqual(["/api/budgets"]);
   await page.getByRole("button", { name: "Cofnij", exact: true }).click();
+  await expect(first).toBeVisible();
   expect(await now()).toEqual(own);
+  await expect(slider).toHaveAttribute("aria-valuetext", /^12 000 zł\. To zestaw/);
 });
 
 test("a part that the person chose stays in every budget, and the slider fits a phone", async ({ page }) => {

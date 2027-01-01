@@ -78,9 +78,9 @@ jobs:
       # The login puts its pages together when it starts.
       - if: matrix.app != 'auth'
         run: bun run --cwd apps/${{ matrix.app }} build
-      # The hub is also tested with the real plot editor, invoices and Northdesk.
+      # The hub is also tested with the real plot editor, PC builder, invoices and Northdesk.
       - if: matrix.app == 'hub'
-        run: for app in parcel-analysis invoice-assistant northdesk-sales-assistant; do bun run --cwd apps/$app build || exit 1; done
+        run: for app in parcel-analysis pc-builder invoice-assistant northdesk-sales-assistant; do bun run --cwd apps/$app build || exit 1; done
       - run: bun run --cwd apps/${{ matrix.app }} e2e
         env:
           E2E_SCREENSHOTS: test-results

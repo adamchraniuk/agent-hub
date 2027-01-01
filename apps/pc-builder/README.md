@@ -18,6 +18,8 @@ This is a proof of concept that runs on your own computer.
 
 ![The parts of one build, with other graphics cards to choose from](docs/images/parts.png)
 
+![Another budget on the assembly drawing: changed parts, what you gain and the old parts crossed out](docs/images/budget.png)
+
 | Architecture: what is connected, and a replay of your last run | Quality: results of the evaluation |
 |---|---|
 | ![Architecture](docs/images/architecture.png) | ![Quality](docs/images/quality.png) |
