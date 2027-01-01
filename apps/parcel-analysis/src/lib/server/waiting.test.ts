@@ -113,6 +113,26 @@ test("a project without variants, without a skill, or of a house without limits 
   expect(await asked()).toEqual([]);
 });
 
+test("limits of another zone do not make a project wait, but another broken rule does", async () => {
+  const { variants, zoning: limits } = await designed(NARROW, "detached-house");
+  const strict = { ...limits!, values: { ...limits!.values, maxCoverage: 1 } };
+  expect(limits!.area).toBeString();
+  await save(NARROW, { zoning: strict });
+  const [own] = await asked();
+  expect(own!.detail).toContain("Powierzchnia zabudowy");
+
+  const old = { ...strict, area: `${strict.area}-old` };
+  await save(NARROW, { zoning: old });
+  expect(await asked()).toEqual([]);
+  await save(NARROW, { zoning: old, variants: variants.map(outside) });
+  const [other] = await asked();
+  expect(other!.detail).toContain("Wszystko mieści się na działce");
+
+  const { area: _, ...older } = strict;
+  await save(NARROW, { zoning: older, variants });
+  expect(await asked()).toHaveLength(1);
+});
+
 test("a site is listed once, under its main plot, and a decision for other plots lets it wait again", async () => {
   await send(site, { id: NARROW, plots: [NARROW, DEMO_BESIDE] });
   await broken(NARROW, "detached-house");
