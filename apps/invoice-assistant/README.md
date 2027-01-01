@@ -93,7 +93,7 @@ flowchart LR
 | `GET /api/invoices/csv?company=&month=&source=` | the approved Invoices as a file for a spreadsheet |
 | `POST /api/invoices/decide` | `{ ids, state }`: approves or rejects up to 500 Invoices, and says which it left out and why |
 | `POST /api/invoices/undo` | `{ ids }`: takes the decisions back, so up to 500 Invoices wait for one again, and says which it left out and why |
-| `POST /api/invoices/:id/paid` | `{ paid }`: says that a cost Invoice is paid today, or takes it back |
+| `POST /api/invoices/:id/paid` | `{ paid }`: says that a cost Invoice is paid today, or takes it back. When the document states a day of payment, marking it again brings that day back |
 | `GET /api/findings?company=&month=` | the Findings, open and closed |
 | `POST /api/findings/:id/close`, `POST /api/findings/:id/reopen` | closes a Finding as fine with a `{ reason }`, or opens it again |
 | `POST /api/invoices/:id/correct` | the values of an Invoice that a model read, as a person corrected them; only while the Invoice is to check |
@@ -244,7 +244,7 @@ flowchart LR
 
 - **A Source has two steps** (`api/src/imports/source.ts`). `collect` works while the person waits and gives the original documents. `read` works later in a job and turns one document into the common Invoice format. A new Source is an adapter, its name in `shared/types.ts` and `shared/words.ts`, an entry in `imports.module.ts`, an address in `imports.controller.ts` and a way to start it on the tab "Add invoices". The jobs, the checks and the list stay as they are.
 - **Jobs wait in Postgres** ([ADR 0001](../../docs/adr/0001-invoice-imports-wait-in-postgres.md)), in one row with the original. Every program with the API takes them, and never two the same one. A program that works on a job keeps renewing its hold; when it dies, another one takes the job after a minute. A guest may sign in while a file is read: the result goes to the account that has the job by then.
-- **A model reads at most 100 documents a day for one person**, also after they remove imports or restore the data. The rest are held until they try again the next day. Whoever has the fewest files being read goes first.
+- **A model reads at most 100 documents a day for one person**, also after they remove imports or restore the data, and at most 200 for all guests together, because anybody can become a new guest at any time. A guest who signs in goes on as an account. The rest are held until they try again the next day. Whoever has the fewest files being read goes first.
 - **Three tries** for a failure that may pass. A document that is wrong itself fails at once, because another try would end the same way. The person sees why and can start it again.
 - **Held.** A PDF or a picture without a model, or with one that does not answer, waits and says why. That uses up no try, and the person starts it again.
 - **Repeating is harmless.** The same document from the same Source is taken once. A file with an Invoice that a file already brought (the same seller and number) adds nothing, and is refused when its date or amounts differ, unless the earlier one is rejected. The same Invoice from two Sources is there twice.
@@ -253,7 +253,7 @@ flowchart LR
   - **Only a click on the screen makes a Company**, never the agent and never words in a file.
   - **The tax number must have a right check digit.** One that is wrong or was not read has to be corrected first. A side without a Polish tax number in the document cannot be added. A number that the Office already has leads to that Company, and no second one is made.
   - **Other documents with the same mistake** come in too when both the wrong number and the name are the same. Each keeps the number that stands in it, with its Finding, because the person corrected only the one that they saw.
-  - **For values that a model read, the correction also goes into the Invoice.** What an e-invoice says stays, so a wrong number in it gives a Finding.
+  - **For values that a model read, the correction also goes into the Invoice.** What an e-invoice says stays, so a wrong number in it gives a Finding, and a right one cannot be typed over with another.
   - **Names are different from each other**, because a question to the agent names a Company. An Office holds at most 20.
 - **Limits:** 1 MB and 500 lines for an XML file, 8 MB for a PDF or a picture, 10 pages, and 200 imports or 200 MB in an Office. A file is known by its content, not by its name. XML with a `DOCTYPE` is refused, so entities are never read.
 
@@ -283,7 +283,7 @@ flowchart LR
 - **A file is opened in a separate program** without settings or keys and with a time limit, so one made to break its reader takes nothing else down. The type comes from the content.
 - **A page with text goes as text**, with its columns marked. A page without it goes as a picture.
 - **The original stands beside the document** as pictures that the API makes anew, so nothing from the file runs in the browser. The file itself can be downloaded.
-- **A person may correct** only values read by a model, and only before the decision. The Findings follow at once. The Invoice remembers what the model first read, so the same document does not come back as a new one, read wrong again or right.
+- **A person may correct** only values read by a model, and only before the decision. The Findings follow at once. The Invoice remembers what the model first read, so the same document does not come back as a new one, read wrong again or right. When the corrected values show that the other side is a Company of the Office too, the Invoice comes to its books as well, to be checked.
 - **A Company is found by its name** when no tax number fits, because the model or the supplier may be wrong about a digit. The number then needs a look.
 - **A scan of A4 at up to 1200 dpi is made smaller and read.** A larger picture is refused as too large, and not as a damaged file. A scan with a damaged picture is refused too, also when only one of its pages is damaged. Why a file was not opened stands in the log, without its contents.
 - **At most two calls of a model at once** (`MAX_MODEL_CALLS`). PDFs and pictures have lines of their own, so XML does not wait for them.

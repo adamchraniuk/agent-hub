@@ -32,8 +32,8 @@ export class ImportsController {
   }
 
   @Post(":id/retry")
-  retry(@Who() { id: owner }: Identity, @Param("id") id: string) {
-    return this.imports.retry(owner, id);
+  retry(@Who() person: Identity, @Param("id") id: string) {
+    return this.imports.retry(person, id);
   }
 
   @Post(":id/company")

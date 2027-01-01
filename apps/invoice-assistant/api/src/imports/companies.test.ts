@@ -134,6 +134,14 @@ test("what an e-invoice says about a side stays, also when the person gives the 
   expect(await lena.ask<Invoice>(`invoices/${imports[0]!.invoices[0]!.id}`)).toMatchObject({ companyId: company.id, buyer: { taxId: "0051203317" }, attention: ["tax_id", "unpaid"] });
 });
 
+test("a right tax number of an e-invoice cannot be typed over with another one", async () => {
+  const nela = person("nela");
+  const { id } = await added(nela, "a.xml", xml());
+  expect(await join(nela, id, { taxId: OAK.taxId })).toEqual([409, { error: "Na e-fakturze jest inny, poprawny NIP tej firmy: 0051203316. Firma musi mieć ten sam." }] as never);
+  expect(await names(nela)).toEqual(DEMO);
+  expect((await join(nela, id, {}))[0]).toBe(201);
+});
+
 test("a side that has no Polish tax number cannot be added", async () => {
   const roma = person("roma");
   const nobody = await added(roma, "none.xml", xml().replace("<NIP>0051203316</NIP>", "<BrakID>1</BrakID>"));

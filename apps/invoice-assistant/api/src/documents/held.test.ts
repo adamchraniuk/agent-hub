@@ -2,7 +2,7 @@ import { expect, spyOn, test } from "bun:test";
 import { type ModelCall, ModelFailure, ProviderFailure } from "agent-models";
 import { pdfOf } from "../evals/paper.ts";
 import { openInvoicesDatabase } from "../core/database.ts";
-import { AT_ONCE, MODEL_READS } from "../imports/worker.ts";
+import { AT_ONCE, GUEST_READS, GUESTS, MODEL_READS } from "../imports/worker.ts";
 import { openInvoices } from "../testing/app.ts";
 import { answerOf, paper } from "../testing/papers.ts";
 
@@ -75,6 +75,26 @@ test("after the last reading of the day a PDF waits, also after the data are res
     await db.run("UPDATE model_reads SET day = day - 1 WHERE owner = 'iza'");
     await iza.ask(`imports/${held!.id}/retry`, "POST");
     expect((await iza.settled())[1]).toMatchObject({ name: "b.pdf", state: "done" });
+  } finally {
+    await db.close();
+  }
+});
+
+test("guests share the readings of a day, so a new session gives no new ones, and an account is not stopped by them", async () => {
+  answering = () => answerOf(paper);
+  const first = withModel.person("g-1", "guest");
+  await first.add("a.pdf", await pdfOf(paper));
+  expect(await first.settled()).toMatchObject([{ state: "done" }]);
+  const db = openInvoicesDatabase(withModel.database);
+  try {
+    expect(await db.run("UPDATE model_reads SET reads = $1 WHERE owner = $2 AND reads = 1", [GUEST_READS, GUESTS])).toBe(1);
+    const next = withModel.person("g-2", "guest");
+    await next.add("a.pdf", await pdfOf(paper));
+    const [held] = await next.settled();
+    expect(held).toMatchObject({ state: "held", error: "Dzisiaj model przeczytał już tyle dokumentów gości, ile może. Plik czeka: zaloguj się albo spróbuj ponownie jutro." });
+    const account = withModel.person("konto-g", "user", ["g-2"]);
+    await account.ask(`imports/${held!.id}/retry`, "POST");
+    expect(await account.settled()).toMatchObject([{ state: "done" }]);
   } finally {
     await db.close();
   }

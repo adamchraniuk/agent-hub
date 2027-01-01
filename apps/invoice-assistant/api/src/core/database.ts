@@ -181,6 +181,13 @@ const MIGRATIONS = [
     PRIMARY KEY (invoice_id, position)
   );
   `,
+  `
+  -- The day of payment that the document states. It stays when a person takes the payment back.
+  ALTER TABLE invoices ADD COLUMN stated_paid_on DATE;
+  -- Before the Office was there nobody could click, so such a day came with the data. Of a later one nobody knows.
+  UPDATE invoices SET stated_paid_on = paid_on FROM offices WHERE offices.owner = invoices.owner AND paid_on < (created_at AT TIME ZONE 'Europe/Warsaw')::date;
+  ALTER TABLE imports ADD COLUMN by_guest BOOLEAN NOT NULL DEFAULT false;
+  `,
 ];
 
 export const openInvoicesDatabase = (url?: string): Database => openDatabase({ schema: "invoices", migrations: MIGRATIONS, url });

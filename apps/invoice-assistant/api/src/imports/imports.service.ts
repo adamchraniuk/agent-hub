@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import type { Identity } from "auth-client";
 import type { Database } from "database";
 import { type Both, inSpoken, say } from "language";
 import type { Import, Imported, ImportList, Source as SourceName } from "../../../shared/types.ts";
@@ -41,13 +42,13 @@ export class ImportsService {
       const kept = [];
       for (const { key, name: file, type, content } of originals) {
         const added = await on.one<{ id: string }>(
-          `INSERT INTO imports (id, owner, source, key, name, type, content) VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT DO NOTHING RETURNING id`,
-          [randomUUID(), owner, name, key, file, type, Buffer.from(content)],
+          `INSERT INTO imports (id, owner, source, key, name, type, content, by_guest) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT DO NOTHING RETURNING id`,
+          [randomUUID(), owner, name, key, file, type, Buffer.from(content), isGuest(asking.person)],
         );
         if (added) kept.push({ ...added, fresh: true });
         else {
           const known = await on.one<{ id: string }>("SELECT id FROM imports WHERE owner = $1 AND source = $2 AND key = $3", [owner, name, key]);
-          await on.run(`${AGAIN} AND id = $2`, [owner, known!.id]);
+          await on.run(`${AGAIN} AND id = $3`, [owner, isGuest(asking.person), known!.id]);
           kept.push({ ...known!, fresh: false });
         }
       }
@@ -64,8 +65,9 @@ export class ImportsService {
     return { ...(await this.list(owner, rows.map(({ id }) => id))), fresh: rows.filter(({ fresh }) => fresh).length };
   }
 
-  async retry(owner: string, id: string): Promise<Import> {
-    await this.db.run(`${AGAIN} AND id::text = $2`, [owner, id]);
+  async retry(person: Identity, id: string): Promise<Import> {
+    const owner = person.id;
+    await this.db.run(`${AGAIN} AND id::text = $3`, [owner, isGuest(person), id]);
     this.worker.wake();
     return this.one(owner, id);
   }
@@ -85,4 +87,5 @@ export class ImportsService {
   }
 }
 
-const AGAIN = "UPDATE imports SET state = 'waiting', tries = 0, free_at = now(), error = NULL WHERE state IN ('failed', 'held') AND owner = $1";
+const isGuest = ({ role }: Identity) => role === "guest";
+const AGAIN = "UPDATE imports SET state = 'waiting', tries = 0, free_at = now(), error = NULL, by_guest = $2 WHERE state IN ('failed', 'held') AND owner = $1";

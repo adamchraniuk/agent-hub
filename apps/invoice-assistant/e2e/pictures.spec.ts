@@ -106,6 +106,7 @@ test.describe(() => {
     await form.getByLabel("Numer nie odczytano").fill("SK/12/2026/8");
     await expect(form.getByLabel("Sprzedaż")).toHaveValue("");
     await form.getByLabel("Termin płatności nie odczytano").fill("2026-12-24");
+    await expect(form.getByRole("group", { name: "Razem" }).getByLabel("Brutto")).toHaveValue("");
     await form.getByRole("group", { name: "Razem" }).getByLabel("Brutto").fill("2 460,00");
     await form.getByRole("group", { name: "Pozycja 1" }).getByLabel("Ilość").fill("40");
     await shoot(page, "frame-380-lines");
@@ -154,5 +155,16 @@ test.describe(() => {
     await expect(note).toContainText(`${month}.`);
     await expect(note).not.toContainText(all);
     await look("waiting-report");
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await report.getByRole("button", { name: "SK/12/2026/9" }).click();
+    await viewOf(page).getByRole("button", { name: "Uzupełnij wartości" }).click();
+    const form = formOf(page);
+    await expect(form.getByLabel("Wystawiona nie odczytano")).toHaveValue("");
+    await form.getByRole("button", { name: "Zapisz wartości" }).click();
+    await expect(form).toBeVisible();
+    await form.getByLabel("Wystawiona nie odczytano").fill("2026-12-10");
+    await form.getByRole("button", { name: "Zapisz wartości" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Wartości zapisane" })).toBeVisible();
   });
 });

@@ -23,6 +23,10 @@ export const TIMES = Symbol("TIMES");
 const TRIES = 3;
 /** Of one person in one day. Removing an import or restoring the data does not give them back. */
 export const MODEL_READS = 100;
+/** Of all guests together in one day, because anybody may become a new guest at any time. Each of them also has the limit of one person. */
+export const GUEST_READS = 200;
+/** Stands for all of them in `model_reads`. */
+export const GUESTS = "*guests";
 /** Reading at the same time in one program. What a model reads takes long, so it does not stand in the way of the rest. */
 export const AT_ONCE = { quick: 4, model: 3 };
 const FOR_MODEL = "(type = 'application/pdf' OR type LIKE 'image/%')";
@@ -34,7 +38,12 @@ const READ_ENOUGH: Both = {
   en: `The model has already read ${MODEL_READS} of your documents today, and that is the most. The file waits: try again tomorrow.`,
 };
 
-type Job = Original & { id: string; source: SourceName; tries: number; turn: string };
+const GUESTS_READ_ENOUGH: Both = {
+  pl: "Dzisiaj model przeczytał już tyle dokumentów gości, ile może. Plik czeka: zaloguj się albo spróbuj ponownie jutro.",
+  en: "The model has already read as many documents of guests today as it may. The file waits: sign in, or try again tomorrow.",
+};
+
+type Job = Original & { id: string; source: SourceName; tries: number; turn: string; byGuest: boolean };
 
 /** Does the import jobs, which wait in Postgres. Every program with the API has one, and they share the work. */
 @Injectable()
@@ -92,13 +101,13 @@ export class ImportWorker implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   /** Counts the reading too. */
-  private async mayRead({ id }: Job) {
+  private async readsOf({ id }: Job, together?: string) {
     const counted = await this.db.one<{ reads: number }>(
-      `INSERT INTO model_reads (owner, day, reads) SELECT owner, (now() AT TIME ZONE 'Europe/Warsaw')::date, 1 FROM imports WHERE id = $1
+      `INSERT INTO model_reads (owner, day, reads) SELECT COALESCE($2, owner), (now() AT TIME ZONE 'Europe/Warsaw')::date, 1 FROM imports WHERE id = $1
        ON CONFLICT (owner) DO UPDATE SET day = excluded.day, reads = CASE WHEN model_reads.day = excluded.day THEN model_reads.reads + 1 ELSE 1 END RETURNING reads`,
-      [id],
+      [id, together ?? null],
     );
-    return !counted || counted.reads <= MODEL_READS;
+    return counted?.reads ?? 0;
   }
 
   /** Whoever has the fewest files being read goes first, so nobody waits for all the files of another person. */
@@ -107,7 +116,7 @@ export class ImportWorker implements OnApplicationBootstrap, OnModuleDestroy {
       `UPDATE imports SET state = 'reading', tries = tries + 1, turn = $1, free_at = now() + $2 ${MS}
        WHERE id = (SELECT id FROM imports WHERE state IN ('waiting', 'reading') AND free_at <= now() AND ${FOR_MODEL} = $3
          ORDER BY (SELECT count(*) FROM imports AS busy WHERE busy.owner = imports.owner AND busy.state = 'reading' AND busy.free_at > now()), position LIMIT 1 FOR UPDATE SKIP LOCKED)
-       RETURNING id, source, key, name, type, content, tries, turn`,
+       RETURNING id, source, key, name, type, content, tries, turn, by_guest AS "byGuest"`,
       [randomUUID(), this.times.hold, forModel],
     );
   }
@@ -116,7 +125,8 @@ export class ImportWorker implements OnApplicationBootstrap, OnModuleDestroy {
     const holding = setInterval(() => void this.db.run(`UPDATE imports SET free_at = now() + $3 ${MS} WHERE id = $1 AND turn = $2 AND state = 'reading'`, [job.id, job.turn, this.times.hold]).catch(() => {}), this.times.hold / 3);
     try {
       if (job.tries > TRIES) throw new Refused(GAVE_UP);
-      if (forModel && !(await this.mayRead(job))) throw new Held(READ_ENOUGH);
+      if (forModel && (await this.readsOf(job)) > MODEL_READS) throw new Held(READ_ENOUGH);
+      if (forModel && job.byGuest && (await this.readsOf(job, GUESTS)) > GUEST_READS) throw new Held(GUESTS_READ_ENOUGH);
       const source = this.sources[job.source];
       if (!source) throw new Error(`No Source ${job.source}`);
       await this.finish(job, await Promise.race([source.read(job, this.stopping.signal), this.stopped]));
