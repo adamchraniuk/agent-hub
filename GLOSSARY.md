@@ -19,7 +19,7 @@ The first place in the hub, where a person sees every **Waiting Thing** and a ne
 _Avoid_: Home, dashboard, start page
 
 **Waiting Thing**:
-Something that only the person can move on: an order without a decision, an open **Finding**, **Invoices** to check, a **Company Message** that was not sent, or an import without a **Company**. The **Desk** leads to it and decides nothing. A row for many **Invoices** is one thing. In Polish "rzecz".
+Something that only the person can move on: an order without a decision, an open **Finding**, **Invoices** to check, a **Company Message** that was not sent, an import without a **Company**, or a plot whose every design breaks a rule. The **Desk** leads to it and decides nothing. A row for many **Invoices** is one thing. In Polish "rzecz".
 _Avoid_: Matter, task, to-do, notification
 
 **Recent Work**:

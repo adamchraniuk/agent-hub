@@ -5,6 +5,7 @@ import type { HubMessage, WaitingThing } from "../../../lib/contract";
 import { answerWith } from "../../../lib/agents/waiting";
 import { store } from "../../../lib/store/db";
 import northdesk from "../../../testing/recorded/northdesk.json";
+import { plotWaits } from "../../../testing/desk";
 import { startFakeAgents } from "../../../testing/fakeAgents";
 import { GET as own } from "./route";
 import { GET as atAgent } from "./[agentId]/route";
@@ -83,11 +84,17 @@ test("an agent that is silent for three seconds, or says something unknown, is a
   });
 });
 
-test("an agent of plots joins with its kind alone, and names only what it may", () => {
-  const { view: _, invoice: __, ...row } = DUPLICATE;
-  const plot = { ...row, kind: "plot", company: "", amount: "", plot: "326201_1.4119.16/9" };
-  const { plot: id, ...thing } = plot;
+test("the agent of plots names only plots, each with the variant to begin with", async () => {
+  const plot = plotWaits();
+  const { plot: id, variant, ...thing } = plot;
+  agentSays({ plots: [plot] });
+  const response = await asked("gosia", "parcel", "guest");
+  expect([response.status, await response.json()]).toEqual([200, [{ ...thing, opens: { plot: id, variant } }]]);
+  await quietly(async () => {
+    agentSays({ plots: [DUPLICATE] });
+    expect((await asked("ola", "parcel")).status).toBe(502);
+  });
   const answer = answerWith(["plot"]);
-  expect(answer.parse({ things: [plot] })).toEqual({ things: [{ ...thing, opens: { plot: id } }] } as never);
-  for (const wrong of [DUPLICATE, { ...plot, kind: "invoices" }, { ...plot, plot: "//example.com" }, thing]) expect(answer.safeParse({ things: [wrong] }).success).toBe(false);
+  expect(answer.parse({ things: [{ ...thing, plot: id }] })).toEqual({ things: [{ ...thing, opens: { plot: id } }] } as never);
+  for (const wrong of [DUPLICATE, { ...plot, kind: "invoices" }, { ...plot, plot: "//example.com" }, { ...plot, variant: -1 }, { ...plot, variant: 0.5 }, thing]) expect(answer.safeParse({ things: [wrong] }).success).toBe(false);
 });

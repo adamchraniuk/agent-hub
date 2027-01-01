@@ -3,6 +3,8 @@ import type { InvoicesView, WaitingThing } from "../lib/contract";
 type Said = Omit<WaitingThing, "opens"> & { view: InvoicesView };
 /** Something as the agent of invoices says it. */
 export const waits = (over: Partial<Said> = {}): Said => ({ id: "finding-1", kind: "blocking", title: "Duplikat: Chmurnik Software", company: "Studio Trzmiel", detail: "CS/2026/12/2051 · KSeF, plik", amount: "492,00 zł", action: "Sprawdź uwagę", many: 1, since: "2026-12-04", view: { company: "c", month: "2026-12", invoice: "0a1b2c3d-0000-4000-8000-000000000001" }, invoice: "0a1b2c3d-0000-4000-8000-000000000001", ...over });
+/** A project as the agent of plots says it. */
+export const plotWaits = (over: Partial<Omit<WaitingThing, "opens"> & { plot: string; variant: number }> = {}) => ({ id: "326201_1.4119.16/9", kind: "plot", title: "Złamane zasady: działka 16/9", company: "", detail: "Najlepszy wariant „Zwarty dom”, złamane zasady: 2. Pierwsza: „Odległość od granicy”", amount: "", action: "Popraw układ", many: 1, since: "2026-12-28T12:00:00.000Z", plot: "326201_1.4119.16/9", variant: 1, ...over });
 const queue = { company: "c", month: "2026-12", tab: "queue" as const };
 
 /** One of each kind, and more of some. */

@@ -50,7 +50,7 @@ const waits = (message: HubMessage) => message.parts.some((p) => "state" in p &&
 const latest = (messages: HubMessage[]) => new Set(messages.slice(messages.findLastIndex((m) => m.role === "user") + 1).map((m) => m.id));
 
 /** What the window shows. `key` makes it anew for a plot, and for Invoices shows the view again. */
-type Shown = { key: string } & ({ plot: { id: string | null; map?: MapData } } | { view: InvoicesView; title: string } | { builds: PcBuildsData } | { text: TextData; answer: string; picked?: number } | { shop: ShopTab; request?: string });
+type Shown = { key: string } & ({ plot: { id: string | null; map?: MapData; variant?: number } } | { view: InvoicesView; title: string } | { builds: PcBuildsData } | { text: TextData; answer: string; picked?: number } | { shop: ShopTab; request?: string });
 /** A screen of an agent stands in a frame. The hub draws the others itself. */
 const placeOf = (shown: Shown | null) => (!shown ? "none" : "builds" in shown ? "builds" : "text" in shown ? "text" : "shop" in shown ? "shop" : "frame");
 
@@ -146,7 +146,7 @@ export function Chat({ id, exists, head, parcelAgent, invoicesAgent, onChanged }
   useEffect(() => { if (isWindowOpen) return () => setChanges((n) => n + 1); }, [isWindowOpen]);
   const openWaiting = ({ id, title, company, opens }: WaitingThing) => {
     if ("view" in opens) showInvoices(id, opens.view, [title, company].filter(Boolean).join(" · "));
-    if ("plot" in opens) show({ key: opens.plot, plot: { id: opens.plot } });
+    if ("plot" in opens) show({ key: opens.plot, plot: { id: opens.plot, variant: opens.variant } });
   };
   useEffect(() => {
     if (!place) followed.current = null;
@@ -365,7 +365,7 @@ export function Chat({ id, exists, head, parcelAgent, invoicesAgent, onChanged }
           tools={plot.plot.id && plotIsCurrent && <button type="button" disabled={parcelBusy} onClick={() => void ask(say("Chcę wybrać inną działkę", "I want to choose another plot"), "parcel", undefined, true)}>{say("Inna działka", "Another plot")}</button>}
           field={say("Co zmienić", "What to change")} example={say("Napisz, co zmienić, np. więcej kwiatów przy tarasie", "Write what to change, e.g. more flowers by the terrace")} note={parcelWork.note} onAsk={(text) => ask(text, "parcel", undefined, true)}
           instead={!lastPlot && plot.plot.id ? <p>{say("Agent jeszcze nie zna tej działki.", "The agent does not know this plot yet.")} <button type="button" disabled={parcelBusy || sending} onClick={() => setPicked(plot.plot.id)}>{say("Zapytaj o nią", "Ask about it")}</button></p> : !plotIsCurrent && lastPlot && <p>{say("Rozmowa dotyczy już innej działki.", "The conversation is about another plot now.")} <button type="button" onClick={() => show(lastPlot)}>{say("Pokaż ją", "Show it")}</button></p>}>
-          <PlotFrame key={plot.key} agent={parcelAgent} id={plot.plot.id} map={plot.plot.map} version={parcelWork.version} busy={parcelBusy} onVariant={(at) => setVariants((v) => (v.parcel?.key === plot.key && v.parcel.at === at ? v : { ...v, parcel: { key: plot.key, at } }))} onPick={setPicked} onEscape={close} />
+          <PlotFrame key={plot.key} agent={parcelAgent} id={plot.plot.id} map={plot.plot.map} variant={plot.plot.variant} version={parcelWork.version} busy={parcelBusy} onVariant={(at) => setVariants((v) => (v.parcel?.key === plot.key && v.parcel.at === at ? v : { ...v, parcel: { key: plot.key, at } }))} onPick={setPicked} onChanged={() => setChanges((n) => n + 1)} onEscape={close} />
         </ArtifactWindow>
       )}
       {builds && (

@@ -13,7 +13,7 @@ const row = z.object({
 
 const opening = z.union([
   row.extend({ invoice: text.optional(), view: invoicesView }).transform(({ view, ...thing }) => ({ ...thing, opens: { view } })),
-  row.extend({ plot: text.regex(PLOT_ID) }).transform(({ plot, ...thing }) => ({ ...thing, opens: { plot } })),
+  row.extend({ plot: text.regex(PLOT_ID), variant: z.number().int().nonnegative().optional() }).transform(({ plot, variant, ...thing }) => ({ ...thing, opens: { plot, variant } })),
 ]);
 export const answerWith = (kinds: readonly WaitingKind[]) => z.object({ things: z.array(z.object({ kind: z.enum(WAITING_KINDS).refine((kind) => kinds.includes(kind)) }).and(opening)) });
 
