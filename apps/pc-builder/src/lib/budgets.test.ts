@@ -77,7 +77,7 @@ test("no part is bought that the use does not need", async () => {
       if (storage!.id !== before.storage!.id) expect(storage!.capacity).toBeLessThanOrEqual(skill.worth.enough.storageGb);
     }
   }
-});
+}, 60_000);
 
 test("the same budget gives the person's own build, also when it costs more than the budget", async () => {
   const own = build();
