@@ -67,6 +67,12 @@ export const MESSAGES = {
       "This company already has an account at Northdesk. We will check it and send the request to that account.",
     );
   },
+  get emailOfAnother() {
+    return say(
+      "Ten adres e-mail jest już zarejestrowany na koncie innej firmy w Northdesk. Proszę podać inny adres e-mail dla nowej firmy albo zamówić na tamto konto.",
+      "This e-mail address is already registered on another company's account at Northdesk. Please give another e-mail address for the new company, or order on that account.",
+    );
+  },
   get companyNameExists() {
     return say(
       "Mamy już konto firmy o tej nazwie. Proszę potwierdzić, czy to Państwa firma, czy inna o tej samej nazwie.",
@@ -107,6 +113,12 @@ export const MESSAGES = {
     return say(
       "Nie udało się ustalić, dla której firmy jest ta prośba. Proszę podać nazwę firmy i NIP.",
       "We could not work out which company this request is for. Please give the company's name and its tax ID (NIP).",
+    );
+  },
+  get tooManyProofs() {
+    return say(
+      "Podano zbyt wiele różnych adresów e-mail, które nie pasują do konta. Prosimy spróbować ponownie za godzinę albo skontaktować się z działem sprzedaży.",
+      "Too many different e-mail addresses that match no account were given. Please try again in an hour, or contact the sales team.",
     );
   },
   get requestProofRequired() {

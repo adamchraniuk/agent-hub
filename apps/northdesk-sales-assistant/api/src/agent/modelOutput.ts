@@ -65,6 +65,9 @@ export function findCompatibleForModel(output: AgentTools["findCompatible"]["out
     ...(output.status === "device_unknown" && output.deviceKind === "printer" && {
       note: "There is no universal cartridge: each fits certain printer models, so a brand alone is not enough. Say that when they asked for a universal one or gave only a brand, and ask for the model or the code on the current cartridge. But if they said they can do without it (\"jeśli nie ma, to trudno\"), do not ask again: say in one sentence that you leave it out, and go on with the rest of the order in this same answer.",
     }),
+    ...(output.codeOfAnotherDevice && {
+      warning: `Our table does not list ${output.codeOfAnotherDevice} for ${output.device}, so this result is about the device. Say that the code and the device do not match, and ask which of the two is right before you order anything.`,
+    }),
     ...(output.status === "no_product" && {
       note:
         output.deviceKind === "label_printer"
