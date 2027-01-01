@@ -16,6 +16,8 @@ export interface Host {
   compare: (made: Result) => void;
   /** Sends a question to the agent, as the person would write it. */
   ask: (text: string) => void;
+  /** Something on the screen may have changed what waits for the person. */
+  changed: () => void;
   /** The last answer, which may be about another result. */
   kept: Kept | undefined;
 }
@@ -47,8 +49,8 @@ export function useHost(host: string | null, asks: Asks): Host | null {
       setKept(data.kept);
       if (typeof data.showing?.key !== "string" || data.showing.key === shown) return;
       shown = data.showing.key;
-      const { company, month, state, invoice, message, import: waiting } = data.showing.view ?? {};
-      latest.current.onView({ company: textOf(company), month: textOf(month), state: textOf(state) as View["state"], invoice: textOf(invoice), message: textOf(message), import: textOf(waiting) });
+      const { company, month, state, invoice, message, import: waiting, finding, tab } = data.showing.view ?? {};
+      latest.current.onView({ company: textOf(company), month: textOf(month), state: textOf(state) as View["state"], invoice: textOf(invoice), message: textOf(message), import: textOf(waiting), finding: textOf(finding), tab: textOf(tab) as View["tab"] });
     };
     /** Every listener here comes first. What none of them needs is for the window of the hub. */
     const escape = (event: KeyboardEvent) => {
@@ -64,7 +66,7 @@ export function useHost(host: string | null, asks: Asks): Host | null {
   }, [host]);
   const [talk] = useState(() => {
     const say = (message: object) => parent.postMessage(message, host!);
-    return { keep: (made: Result) => say({ type: "artifact", ...resultOf(made) }), compare: (made: Result) => say({ type: "compare", ...resultOf(made) }), ask: (text: string) => say({ type: "ask", text }) };
+    return { keep: (made: Result) => say({ type: "artifact", ...resultOf(made) }), compare: (made: Result) => say({ type: "compare", ...resultOf(made) }), ask: (text: string) => say({ type: "ask", text }), changed: () => say({ type: "changed" }) };
   });
   return host ? { ...talk, kept } : null;
 }

@@ -347,6 +347,12 @@ export class HubStore {
       WHERE c.owner = $1 AND r.agent_id = 'northdesk' AND r.record ->> 'ref' = $2 ORDER BY r.seq`, [owner, order]);
   }
 
+  /** The answers of this person with a card that waits for a decision. */
+  waiting(owner: string): Promise<{ conversation: string; message: string; at: string }[]> {
+    return this.db.all(`SELECT c.id AS conversation, r.record ->> 'messageId' AS message, r.started_at AS at
+      FROM runs r JOIN conversations c ON c.id = r.conversation_id WHERE c.owner = $1 AND r.status = 'waiting' ORDER BY r.seq`, [owner]);
+  }
+
   async run(id: string): Promise<RunRecord | null> {
     const row = await this.db.one<Row>(`${RUN} WHERE id = $1`, [id]);
     return row ? recordOf(row) : null;

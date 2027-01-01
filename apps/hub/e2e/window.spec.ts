@@ -172,7 +172,7 @@ test("a window beside the chat stays with the conversation it was opened in", as
   await go(page, "Z prawej");
   await page.getByRole("link", { name: "Nowa rozmowa" }).click();
   await expect(page.locator("iframe")).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: /^Dzień dobry/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^(Od czego zaczniemy|Nic na Ciebie nie czeka|Czeka|Biurko)/ })).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(first);
   await expect(open(page)).toBeVisible();
@@ -182,7 +182,7 @@ test("after a change of conversation Back and Close only close the window", asyn
   await open(page).click();
   await go(page, "Z prawej");
   await page.getByRole("link", { name: "Nowa rozmowa" }).click();
-  await expect(page.getByRole("heading", { name: /^Dzień dobry/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^(Od czego zaczniemy|Nic na Ciebie nie czeka|Czeka|Biurko)/ })).toBeVisible();
   await expect(page.locator("iframe")).toHaveCount(0);
   await say(page, "Pokaż działkę 326201_1.4119.16/9");
   await expect(open(page)).toBeVisible();
@@ -222,7 +222,7 @@ test("text that is not saved in the window: the hub asks before each way that wo
   page.on("dialog", (dialog) => asked.push(dialog.message()));
   const first = page.url();
   await page.getByRole("link", { name: "Nowa rozmowa" }).click();
-  await expect(page.getByRole("heading", { name: /^Dzień dobry/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^(Od czego zaczniemy|Nic na Ciebie nie czeka|Czeka|Biurko)/ })).toBeVisible();
   await say(page, "Pokaż działkę 326201_1.4119.16/9");
   await expect(open(page)).toBeVisible();
   const own = page.url();

@@ -27,7 +27,7 @@ export function startFakeAgents(port = 0) {
   const REJECTED = 63_827;
   const { key: reportKey, name: reportName } = invoices.report.find((c) => c.type === "data-artifact")!.data as { key: string; name: string };
   const { key: messageKey, name: messageName } = invoices.message.find((c) => c.type === "data-artifact")!.data as { key: string; name: string };
-  const fresh = () => ({ trail: { silent: [], order: null, invoices: [] } as { silent: string[]; order: object | null; invoices: { id: string }[] }, rejected: false, message: {} as { body?: string; edited?: true; sentAt?: string }, orders: 0, aborted: 0, bodies: [] as { path: string; body: any }[], files: [] as { name: string; size: number; hash: string; person: string | null }[], begun: [] as string[], takes: invoices.about.files, runs: [] as (string | null)[], plan: "none" as "none" | "read" | "confirmed", layouts: false, plotFiles: false });
+  const fresh = () => ({ waiting: { silent: false, things: [] } as { silent: boolean; things: object[] }, trail: { silent: [], order: null, invoices: [] } as { silent: string[]; order: object | null; invoices: { id: string }[] }, rejected: false, message: {} as { body?: string; edited?: true; sentAt?: string }, orders: 0, aborted: 0, bodies: [] as { path: string; body: any }[], files: [] as { name: string; size: number; hash: string; person: string | null }[], begun: [] as string[], takes: invoices.about.files, runs: [] as (string | null)[], plan: "none" as "none" | "read" | "confirmed", layouts: false, plotFiles: false });
   let stats = fresh();
 
   const chat = (body: { messages: { role: string; parts: Part[] }[] }, signal: AbortSignal) => {
@@ -178,6 +178,8 @@ export function startFakeAgents(port = 0) {
       switch (pathname) {
         case "/stats": return Response.json(stats);
         case "/trail": Object.assign(stats.trail, body); return Response.json({});
+        case "/waiting": Object.assign(stats.waiting, body); return Response.json({});
+        case "/invoices/api/agent/waiting": return stats.waiting.silent ? new Promise<Response>(() => {}) : Response.json({ things: stats.waiting.things });
         case "/northdesk/api/agent/order": return trailPart("northdesk", searchParams);
         case "/invoices/api/agent/trail": return trailPart("invoices", searchParams);
         case "/reset": stats = fresh(); return Response.json({});

@@ -35,7 +35,7 @@ test("each open thing has a tab with an address, and Back and a new load of the 
   await expect(tab(page, "Potrzebuję 31 ryz papieru A4")).toHaveAttribute("aria-current", "page");
   const paper = page.url();
   await main(page, "Biurko").click();
-  await expect(title(page, /^Dzień dobry/)).toBeVisible();
+  await expect(title(page, /^(Od czego zaczniemy|Nic na Ciebie nie czeka|Czeka|Biurko)/)).toBeVisible();
   await say(page, "Popraw błędy: Wczoraj poszłem do parku");
   await page.getByRole("article").getByRole("link", { name: /^Poprawiony tekst: / }).click();
   await expect(tab(page, /^Poprawiony tekst: /)).toHaveAttribute("aria-current", "page");
@@ -102,7 +102,7 @@ test("a message that is not sent waits in its conversation, and picked files are
   await expect(page).toHaveURL(`/?c=${first}`);
   await expect(field(page)).toHaveValue("");
   await main(page, "Biurko").click();
-  await expect(title(page, /^Dzień dobry/)).toBeVisible();
+  await expect(title(page, /^(Od czego zaczniemy|Nic na Ciebie nie czeka|Czeka|Biurko)/)).toBeVisible();
   await field(page).fill("zaczęte na biurku");
   await main(page, "Artefakty").click();
   await expect(title(page, "Artefakty")).toBeVisible();
@@ -210,7 +210,7 @@ test.describe("one browser, two people", () => {
     const lists = page.waitForResponse((answer) => new URL(answer.url()).pathname === "/api/conversations");
     await page.goto(address.includes("?c=") ? address : "/");
     await (await lists).finished();
-    await expect(title(page, /^(Dzień dobry|Nowa rozmowa)/)).toBeVisible();
+    await expect(title(page, /^(Od czego zaczniemy|Nic na Ciebie nie czeka|Czeka|Biurko|Nowa rozmowa)/)).toBeVisible();
     await expect(page.getByText("Potrzebuję 81 ryz")).toHaveCount(0);
     await expect(tabs(page)).toBeHidden();
     expect(await kept()).not.toContain("ryz");

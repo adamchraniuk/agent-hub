@@ -1,10 +1,10 @@
 <!doctype html><meta charset="utf-8"><title>Faktury</title>
-<h1></h1><p role="status"></p><p id="version"></p><p id="kept"></p><button>Zapisz w Artefaktach</button><button id="compare">Porównaj</button><button id="ask">Napisz do firmy</button><label>Notatka <input></label>
+<h1></h1><p role="status"></p><p id="version"></p><p id="kept"></p><button>Zapisz w Artefaktach</button><button id="compare">Porównaj</button><button id="done">Załatwione</button><button id="ask">Napisz do firmy</button><label>Notatka <input></label>
 <script>
   // Takes messages from the hub like the real screen of invoice-assistant.
   let loads = 0;
   let now = {};
-  const show = (view) => { now = view; document.querySelector("h1").textContent = `${view.month ?? "wszystkie"} ${view.import ? `import ${view.import}` : view.invoice ? `faktura ${view.invoice}` : "lista"}`; };
+  const show = (view) => { now = view; document.querySelector("h1").textContent = `${view.month ?? "wszystkie"} ${view.import ? `import ${view.import}` : view.invoice ? `faktura ${view.invoice}` : view.finding ? `uwaga ${view.finding}` : view.tab === "queue" ? "po kolei" : view.tab === "add" ? "importy" : "lista"}`; };
   show(Object.fromEntries(new URLSearchParams(location.search)));
   addEventListener("message", ({ data }) => {
     document.querySelector("[role=status]").textContent = data.busy ? "Agent pracuje" : "";
@@ -16,6 +16,7 @@
   const send = (message) => parent.postMessage(message, "*");
   document.querySelector("button").onclick = () => send({ type: "artifact", ...shown() });
   document.querySelector("#compare").onclick = () => send({ type: "compare", ...shown() });
+  document.querySelector("#done").onclick = () => send({ type: "changed" });
   document.querySelector("#ask").onclick = () => send({ type: "ask", text: "A koszty według kategorii?" });
   document.querySelector("input").oninput = ({ target }) => send({ type: "unsaved", unsaved: !!target.value });
   addEventListener("keydown", ({ key }) => { if (key === "Escape") send({ type: "escape" }); });

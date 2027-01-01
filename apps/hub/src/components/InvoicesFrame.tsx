@@ -25,10 +25,12 @@ interface Props {
   /** A question from a button on the screen. False when it was not sent. */
   onAsk: (text: string) => Promise<boolean>;
   onEscape: () => void;
+  /** Something on the screen may have changed what waits for the person. */
+  onChanged?: () => void;
 }
 
 /** The screen of the invoices agent. The next answers only change what it shows, so that the list does not load from the beginning. */
-export function InvoicesFrame({ agent, showing, version, busy, onKeep, onAsk, onEscape }: Props) {
+export function InvoicesFrame({ agent, showing, version, busy, onKeep, onAsk, onEscape, onChanged }: Props) {
   const say = useSay();
   const [address] = useState(() => `${agent.replace(/\/$/, "")}/?${new URLSearchParams({ embed: "1", ...showing.view })}`);
   const [kept, setKept] = useState<MadeInWindow & ArtifactCompared>();
@@ -42,6 +44,7 @@ export function InvoicesFrame({ agent, showing, version, busy, onKeep, onAsk, on
   };
   const heard = ({ type, kind, key, text }: Record<string, unknown>) => {
     if (type === "escape") onEscape();
+    if (type === "changed") onChanged?.();
     if (type === "ask" && typeof text === "string" && text.trim()) void onAsk(text.slice(0, MAX_QUESTION)).then((sent) => { if (!sent) setRefused((n) => n + 1); });
     if (typeof kind !== "string" || typeof key !== "string") return;
     const made = { kind, key };

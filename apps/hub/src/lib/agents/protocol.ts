@@ -19,7 +19,7 @@ const both = <T extends z.ZodType>(value: T) => z.object({ pl: value, en: value 
 const direction = z.enum(["sales", "cost"]);
 const grosze = z.number().int();
 const sums = { net: grosze, vat: grosze, gross: grosze };
-export const invoicesView = z.object({ company: text.optional(), month: text.optional(), state: text.optional(), invoice: text.optional(), message: text.optional(), import: text.optional() });
+export const invoicesView = z.object({ company: text.optional(), month: text.optional(), state: text.optional(), invoice: text.optional(), message: text.optional(), import: text.optional(), finding: text.optional(), tab: z.enum(["queue", "add"]).optional() });
 export const saidFindings = z.array(z.object({ said: both(z.object({ title: text, tag: text, detail: text, amount: text })), invoice: text.optional() }));
 
 /** What each kind of card must hold. The rest of a card's data is the agent's own and goes back to it unread. */

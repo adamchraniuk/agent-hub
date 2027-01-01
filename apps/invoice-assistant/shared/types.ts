@@ -276,6 +276,32 @@ export interface View {
   message?: string;
   /** One that waits for a Company. */
   import?: string;
+  finding?: string;
+  tab?: "queue" | "add";
+}
+
+/** Something that only a person can move on, as the desk of the hub shows it. The texts are ready, so the hub need not know Invoices. */
+export interface WaitingThing {
+  id: string;
+  /** "blocking" is a Finding that stops an approval. */
+  kind: "blocking" | "message" | "import" | "finding" | "invoices";
+  title: string;
+  /** The Company, or empty when it is not known yet. */
+  company: string;
+  detail: string;
+  amount: string;
+  /** What the button does. */
+  action: string;
+  /** How many Invoices, Findings or imports this one row stands for. */
+  many: number;
+  /** From when it waits, or null when nobody knows. */
+  since: string | null;
+  view: View;
+  /** The one Invoice whose trail can be followed from here. */
+  invoice?: string;
+}
+export interface WaitingThings {
+  things: WaitingThing[];
 }
 
 /** An answer of the agent as a card, with ready texts, so that the hub can draw it without knowing Invoices. */

@@ -29,11 +29,12 @@ import { useTalk } from "./useTalk";
 import { isLostInPage } from "ui/browser";
 import { useUnsaved } from "ui/react";
 import type { SalesMessage, SalesPart } from "@/lib/agents/vendor/northdesk/salesChat";
-import { AGENT_IDS, orderSent, agentNames, type AgentId, type ArtifactSaved, linkTo, type HubMessage, type InvoicesView, type MapData, type PcBuildsData, type RunRecord, type TaskView, type TextData } from "@/lib/contract";
+import { AGENT_IDS, orderSent, agentNames, type AgentId, type ArtifactSaved, linkTo, type HubMessage, type InvoicesView, type MapData, type PcBuildsData, type RunRecord, type TaskView, type TextData, type WaitingThing } from "@/lib/contract";
 import { limitsOf } from "@/lib/files";
 import { isWaiting, partKey, shopOf, type ShopTab } from "@/lib/northdeskShop";
 import { fits } from "@/lib/router/rules";
 import { activeAgent, filesOf, textOf, threadOf } from "@/lib/stream/thread";
+import { Desk } from "./desk/Desk";
 import { artifactIn, beforeAnswer } from "@/lib/textChanges";
 
 const examplesIn = (say: Say) => [
@@ -42,6 +43,7 @@ const examplesIn = (say: Say) => [
 ];
 const decidedIn = (say: Say) => ({ rule: say("reguła", "rule"), model: "router", "rules-fallback": say("słowa kluczowe, router nie odpowiedział", "keywords, the router did not answer") });
 type Mark = "good" | "bad";
+const answerAbout = (say: Say, title: string) => say(`Odpowiedź o: ${title}`, `The answer is about: ${title}`);
 
 const waits = (message: HubMessage) => message.parts.some((p) => "state" in p && p.state === "approval-requested" && !p.approval.isAutomatic);
 /** The answers after the last message of the user. Only these can be handed over or repeated. */
@@ -110,7 +112,7 @@ export function Chat({ id, exists, head, parcelAgent, invoicesAgent, onChanged }
     if (p.type === "data-pcBuilds") return p.data.cards?.length ? [{ key, builds: p.data }] : [];
     if (p.type === "data-text") return [{ key, text: p.data, answer: m.id }];
     if (p.type.startsWith("tool-")) return shop.cards.flatMap(({ key: own, tab }) => ("toolCallId" in p && own === partKey(m, p) ? [{ key: own, shop: tab }] : []));
-    return isInvoicesPart(p) ? [{ key, view: p.data.view, title: invoicesCardOf(p).titleOf(p.data) }] : [];
+    return isInvoicesPart(p) ? [{ key, view: p.data.view, title: answerAbout(say, invoicesCardOf(p).titleOf(p.data)) }] : [];
   }));
   /** Builds and texts are asked about only in their own window, so in another one they do not take its place. */
   const followable = forWindow.filter((one) => placeOf(one) === placeOf(shown));
@@ -138,6 +140,14 @@ export function Chat({ id, exists, head, parcelAgent, invoicesAgent, onChanged }
   };
   /** Each click is a new key, so that the window shows the Invoice also when the user has gone elsewhere in it. */
   const showInvoices = (card: string, view: InvoicesView, title: string) => show({ key: `${card} ${generateId()}`, view, title });
+  /** Grows when something may have been done in the window, for the desk under it. */
+  const [changes, setChanges] = useState(0);
+  const isWindowOpen = !!place;
+  useEffect(() => { if (isWindowOpen) return () => setChanges((n) => n + 1); }, [isWindowOpen]);
+  const openWaiting = ({ id, title, company, opens }: WaitingThing) => {
+    if ("view" in opens) showInvoices(id, opens.view, [title, company].filter(Boolean).join(" · "));
+    if ("plot" in opens) show({ key: opens.plot, plot: { id: opens.plot } });
+  };
   useEffect(() => {
     if (!place) followed.current = null;
     if (followed.current === null || !newest || followed.current === cards) return;
@@ -251,7 +261,7 @@ export function Chat({ id, exists, head, parcelAgent, invoicesAgent, onChanged }
   useEffect(() => {
     const box = list.current;
     if (!box) return;
-    const watch = new ResizeObserver(() => { if (pinned.current && !box.querySelector(".welcome")) box.scrollTop = box.scrollHeight; });
+    const watch = new ResizeObserver(() => { if (pinned.current && !box.querySelector(".start")) box.scrollTop = box.scrollHeight; });
     watch.observe(box.firstElementChild!);
     return () => watch.disconnect();
   }, []);
@@ -272,7 +282,7 @@ export function Chat({ id, exists, head, parcelAgent, invoicesAgent, onChanged }
     if (isInvoicesPart(p)) {
       const key = `${message.id}${i}`;
       const { Card, titleOf } = invoicesCardOf(p);
-      return <Card key={i} data={p.data} chat={{ onShow: (view) => showInvoices(key, view, titleOf(p.data)) }} />;
+      return <Card key={i} data={p.data} chat={{ onShow: (view) => showInvoices(key, view, answerAbout(say, titleOf(p.data))) }} />;
     }
     if (p.type === "data-text") return <TextCard key={i} data={p.data} onOpen={() => show({ key: `${message.id}${i}`, text: p.data, answer: message.id })} />;
     if (p.type === "data-artifact") return p.data.id ? <p key={i} className="quiet">{say("Artefakt:", "Artifact:")} <Link href={`/artifacts/${p.data.id}?v=${p.data.version}`}>{p.data.name}</Link>{!linkTo[p.data.kind] && ` · v${p.data.version}`}</p> : null;
@@ -333,8 +343,7 @@ export function Chat({ id, exists, head, parcelAgent, invoicesAgent, onChanged }
       <section className="chat" aria-label={say("Czat", "Chat")}>
         <div className={begun ? "paper" : "blank"}>{head}<div className="messages" ref={list} onScroll={(e) => follow(e.currentTarget)}><div>
           {!begun && (
-            <div className="welcome"><h1>{say("Dzień dobry! W czym mogę pomóc?", "Hello! How can I help?")}</h1><p>{say("Napisz, czego potrzebujesz. Hub sam wybierze agenta.", "Write what you need. The hub chooses the agent.")}</p>
-              <div className="examples">{examplesIn(say).map((e) => <button type="button" key={e} onClick={() => void ask(e)}>{e}</button>)}</div></div>
+            <Desk examples={examplesIn(say)} onAsk={(example) => void ask(example)} changes={changes} onOpen={openWaiting} />
           )}
           {messages.map(drawn)}
           {offline && <p className="problem">{say("Hub nie odpowiada. Połączę się ponownie, gdy wróci.", "The hub does not answer. The page will connect again when it is back.")}</p>}
@@ -355,7 +364,7 @@ export function Chat({ id, exists, head, parcelAgent, invoicesAgent, onChanged }
         <ArtifactWindow key="window" {...inWindow} name={say("Okno działki", "Plot window")} title={plot.plot.id ? say(`Działka ${plot.plot.id}`, `Plot ${plot.plot.id}`) : say("Wybierz działkę", "Choose a plot")}
           tools={plot.plot.id && plotIsCurrent && <button type="button" disabled={parcelBusy} onClick={() => void ask(say("Chcę wybrać inną działkę", "I want to choose another plot"), "parcel", undefined, true)}>{say("Inna działka", "Another plot")}</button>}
           field={say("Co zmienić", "What to change")} example={say("Napisz, co zmienić, np. więcej kwiatów przy tarasie", "Write what to change, e.g. more flowers by the terrace")} note={parcelWork.note} onAsk={(text) => ask(text, "parcel", undefined, true)}
-          instead={!plotIsCurrent && lastPlot && <p>{say("Rozmowa dotyczy już innej działki.", "The conversation is about another plot now.")} <button type="button" onClick={() => show(lastPlot)}>{say("Pokaż ją", "Show it")}</button></p>}>
+          instead={!lastPlot && plot.plot.id ? <p>{say("Agent jeszcze nie zna tej działki.", "The agent does not know this plot yet.")} <button type="button" disabled={parcelBusy || sending} onClick={() => setPicked(plot.plot.id)}>{say("Zapytaj o nią", "Ask about it")}</button></p> : !plotIsCurrent && lastPlot && <p>{say("Rozmowa dotyczy już innej działki.", "The conversation is about another plot now.")} <button type="button" onClick={() => show(lastPlot)}>{say("Pokaż ją", "Show it")}</button></p>}>
           <PlotFrame key={plot.key} agent={parcelAgent} id={plot.plot.id} map={plot.plot.map} version={parcelWork.version} busy={parcelBusy} onVariant={(at) => setVariants((v) => (v.parcel?.key === plot.key && v.parcel.at === at ? v : { ...v, parcel: { key: plot.key, at } }))} onPick={setPicked} onEscape={close} />
         </ArtifactWindow>
       )}
@@ -380,9 +389,9 @@ export function Chat({ id, exists, head, parcelAgent, invoicesAgent, onChanged }
         </ArtifactWindow>
       )}
       {invoices && (
-        <ArtifactWindow key="window" {...inWindow} name={say("Okno faktur", "Invoices window")} title={say(`Odpowiedź o: ${invoices.title}`, `The answer is about: ${invoices.title}`)}
+        <ArtifactWindow key="window" {...inWindow} name={say("Okno faktur", "Invoices window")} title={invoices.title}
           field={say("Zapytaj o faktury", "Ask about the invoices")} example={say("Zapytaj, np. jakie są koszty według kategorii?", "Ask, e.g. what are the costs by category?")} said={saidOfKept} note={invoicesWork.note} files={files.offers.some(({ agentId }) => agentId === "invoices") || files.picked.length ? files : undefined} onAsk={(text) => ask(text, "invoices", files, true)}>
-          <InvoicesFrame key="invoices" agent={invoicesAgent} showing={{ key: invoices.key, view: invoices.view }} version={invoicesWork.version} busy={invoicesWork.busy} onKeep={keep} onAsk={(text) => ask(text, "invoices")} onEscape={close} />
+          <InvoicesFrame key="invoices" agent={invoicesAgent} showing={{ key: invoices.key, view: invoices.view }} version={invoicesWork.version} busy={invoicesWork.busy} onKeep={keep} onAsk={(text) => ask(text, "invoices")} onEscape={close} onChanged={() => setChanges((n) => n + 1)} />
         </ArtifactWindow>
       )}
     </div>
