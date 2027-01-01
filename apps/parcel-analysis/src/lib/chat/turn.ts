@@ -219,20 +219,22 @@ export function chatTurn({ text: message, files, last, selected = 0, skills: fro
         writer.write({ type: "data-artifact", data: { kind: "parcel", key: plot, name: card.plots.length > 1 ? `${title()}, ${card.region}` : title() } });
       };
       /** Makes the plots one site, and says so. The answer is null when it was said why not, or when the person has to decide first. */
-      const joinPlots = async (plots: string[], wish: string, worded: boolean): Promise<true | null> => {
+      const joinPlots = async (plots: string[], wish: string, { worded, asks = false }: { worded: boolean; asks?: boolean }): Promise<true | null> => {
         const now = plotsOf(project);
         if (now.length === plots.length && now.every((p) => plots.includes(p))) return true;
         status(say("Sprawdzam, czy działki się stykają.", "Checking that the plots touch."));
         const began = performance.now();
         try {
-          const sure = pressed?.sure || (!project.variants.length && (worded || now.every((p) => plots.includes(p))));
+          const sure = pressed?.sure || (!asks && !project.variants.length && (worded || now.every((p) => plots.includes(p))));
           const changed = await changeSite(plot, plots, project.version ?? "", !sure);
           const numbers = plotNumbers(plots).join(", ");
           if (!sure) {
             show();
             const { outside, zone } = changed;
             choose([{ label: plots.length > 1 ? say("Zmień działki terenu", "Change the plots of the site") : say(`Zostaw tylko ${numbers}`, `Keep only ${numbers}`), send: inSpoken(siteWords(plots, true, wish)) }]);
-            reply(() => `${intro()}${project.variants.length ? say(`Ten projekt ma już ułożone warianty. Po zmianie obejmie działki: ${numbers}. Warianty zostaną, ale reguły policzę od nowa.`, `This project already has variants. After the change it will have the plots: ${numbers}. The variants stay, but the rules will be counted again.`) : say(`Ten projekt ma teraz działki: ${plotNumbers(now).join(", ")}. Po zmianie obejmie: ${numbers}.`, `This project now has the plots: ${plotNumbers(now).join(", ")}. After the change it will have: ${numbers}.`)}${outside.length ? ` ${say(`Poza terenem znajdą się: ${outside.join(", ")}.`, `These will be outside the site: ${outside.join(", ")}.`)}` : ""}${zone ? ` ${say("Zmienią się też parametry planu do zatwierdzenia.", "The parameters of the plan will also have to be confirmed again.")}` : ""} ${say("Zmienić?", "Change it?")}`);
+            const can = () => !asks ? "" : now.every((p) => plots.includes(p)) ? say("Tak, te działki się stykają, więc mogę je liczyć jako jeden teren. Nie sprawdzam, czyje są, i nie jest to ich formalne połączenie w urzędzie. ", "Yes, these plots touch, so I can count them as one site. I do not check who owns them, and this does not merge them formally at the office. ")
+              : say("Tak, mogę zmienić działki tego terenu. ", "Yes, I can change the plots of this site. ");
+            reply(() => `${intro()}${can()}${project.variants.length ? say(`Ten projekt ma już ułożone warianty. Po zmianie obejmie działki: ${numbers}. Warianty zostaną, ale reguły policzę od nowa.`, `This project already has variants. After the change it will have the plots: ${numbers}. The variants stay, but the rules will be counted again.`) : say(`Ten projekt ma teraz działki: ${plotNumbers(now).join(", ")}. Po zmianie obejmie: ${numbers}.`, `This project now has the plots: ${plotNumbers(now).join(", ")}. After the change it will have: ${numbers}.`)}${outside.length ? ` ${say(`Poza terenem znajdą się: ${outside.join(", ")}.`, `These will be outside the site: ${outside.join(", ")}.`)}` : ""}${zone ? ` ${say("Zmienią się też parametry planu do zatwierdzenia.", "The parameters of the plan will also have to be confirmed again.")}` : ""} ${say("Zmienić?", "Change it?")}`);
             return null;
           }
           card = changed.card;
@@ -253,7 +255,7 @@ export function chatTurn({ text: message, files, last, selected = 0, skills: fro
           return null;
         }
       };
-      if (site && !(await joinPlots(site, withoutParcels(text).replace(/^[\s,:.]+/, "").trim(), !!pressed))) return;
+      if (site && !(await joinPlots(site, withoutParcels(text).replace(/^[\s,:.]+/, "").trim(), { worded: !!pressed }))) return;
       show();
 
       const carried = button ? buttonWish(text) : "";
@@ -272,9 +274,9 @@ export function chatTurn({ text: message, files, last, selected = 0, skills: fro
         const gone = (read.remove ?? []).map(find);
         const wanted = [...new Set([...now.filter((p) => !gone.includes(p)), ...(read.add ?? []).map(find)])];
         if (wanted.length === now.length && wanted.every((p) => now.includes(p))) {
-          return reply(() => intro() + (read!.add?.length || gone.length ? say("Teren ma już takie działki.", "The site already has these plots.") : say("Napisz numer działki, którą mam dodać albo odłączyć.", "Write the number of the plot to add or to take out.")) + ` ${title()}.`);
+          return reply(() => intro() + (read!.add?.length || gone.length ? say("Teren ma już takie działki.", "The site already has these plots.") : `${read!.asks ? say("Działki, które się stykają, mogę liczyć jako jeden teren. ", "I can count plots that touch as one site. ") : ""}${say("Napisz numer działki, którą mam dodać albo odłączyć.", "Write the number of the plot to add or to take out.")}`) + ` ${title()}.`);
         }
-        if (!(await joinPlots(wanted, "", true))) return;
+        if (!(await joinPlots(wanted, "", { worded: true, asks: read.asks }))) return;
         show();
         await noteChange();
         read = ONLY_SHOW;

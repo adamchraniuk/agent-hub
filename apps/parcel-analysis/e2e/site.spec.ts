@@ -95,6 +95,7 @@ test.describe(() => {
       if (asked.at(-1)!.endsWith("16/7")) return route.fulfill({ status: 409, json: { error: "Leży między nimi działka 16/10.", between: BESIDE.id } });
       return asked.length > 2 ? route.fulfill({ status: 409, json: { error: "Dość." } }) : route.continue();
     });
+    await expect(page.getByTestId("area")).toHaveText("1039,0 m²");
     await page.getByText("Dodaj sąsiednią działkę").click();
     await page.getByRole("button", { name: "Dodaj 16/7" }).click();
     const offer = page.getByRole("dialog", { name: "Dodać też działkę 16/10?" });
@@ -137,6 +138,7 @@ test.describe(() => {
   test.use({ storageState: ownState(29) });
   test("a plot in another zone gets its own limits", async ({ page }) => {
     await page.goto(`/?parcel=${encodeURIComponent(NARROW)}`);
+    await expect(page.getByTestId("area")).toHaveText("1039,0 m²");
     await page.getByText("Dodaj sąsiednią działkę").click();
     await page.getByRole("button", { name: "Dodaj 16/10" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Połącz" }).click();

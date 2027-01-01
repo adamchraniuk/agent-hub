@@ -180,6 +180,13 @@ test("an answer with a figure that is not known is not shown, and a change witho
   expect((await read({ action: "revise", variant: 2 }, ["A", "B"])).variant).toBe(1);
 });
 
+test("the model is told the language of the message, not that of the plot data", async () => {
+  const prompts: string[] = [];
+  const call = (async ({ prompt }: { prompt: string }) => { prompts.push(prompt); return { value: { action: "question", skill: null, variant: null, answer: null, add: [], remove: [], asks: false }, usage: { input: 0, output: 0 } }; }) as never;
+  for (const text of ["Czy mogę tu postawić dom?", "Can I build a house here?"]) await readCommand(call, { shown: "Plot, perimeter and zone", variants: [], skills: [] }, text);
+  expect(prompts.map((p) => p.split("\n").at(-1))).toEqual(["Write the answer in Polish.", "Write the answer in English."]);
+});
+
 test("an unknown plot is an error in the stream, and other data is refused", async () => {
   expect((await say("Pokaż działkę 326201_1.4119.16/9", 0, { parcelId: 5 as never })).status).toBe(400);
   expect((await say("ile?", 0, { parcelId: "../x" })).errors[0]).toContain("Nie znaleziono działki");

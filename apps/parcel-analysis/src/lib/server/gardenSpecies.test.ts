@@ -305,7 +305,7 @@ describe("what the person asked for", () => {
     answers(answer([bed([ROSES, { species: "lavender", count: 2 }])], { safeFor: ["pets"], missing: [{ asked: "magnolia", instead: "cherry" }] }));
     const scripted = agent.getMockImplementation()!;
     agent.mockImplementation((async (request: Parameters<typeof fake.fakeCall>[0]) =>
-      request.prompt.startsWith("<garden>") ? scripted(request) : { value: request.schema.parse({ action: "layout", skill: "garden", variant: null, answer: null, add: [], remove: [] }), usage: { input: 1, output: 1 } }) as typeof fake.fakeCall);
+      request.prompt.startsWith("<garden>") ? scripted(request) : { value: request.schema.parse({ action: "layout", skill: "garden", variant: null, answer: null, add: [], remove: [], asks: false }), usage: { input: 1, output: 1 } }) as typeof fake.fakeCall);
     const response = await chat(new Request("http://localhost/x", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: "Zaprojektuj ogród z magnolią", last: { parcelId: PLOT }, skills: [] }) }));
     const text = (await response.text()).split("\n\n").filter((l) => l.startsWith("data: {")).map((l) => JSON.parse(l.slice(6)) as { type: string; delta?: string }).map((c) => c.delta ?? "").join("");
     expect(text).toContain("Gotowe warianty");

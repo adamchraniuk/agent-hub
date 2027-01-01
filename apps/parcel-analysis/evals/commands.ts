@@ -18,7 +18,7 @@ const LAYOUTS = `Layouts:
 2. Więcej zieleni. Mniejszy dom w głębi działki.
    - budynek „Dom”: 10,0 × 9,0 m
    - taras „Taras”: 4,0 × 3,0 m`;
-type Case = { text: string; layouts: boolean; found?: boolean; action: string; variant?: number; skill?: string; says?: string; add?: string[]; remove?: string[] };
+type Case = { text: string; layouts: boolean; found?: boolean; action: string; variant?: number; skill?: string; says?: string; add?: string[]; remove?: string[]; asks?: boolean };
 const jobs = [...cases, ...cases] as Case[];
 const total = jobs.length;
 const skills = await loadSkills();
@@ -26,10 +26,10 @@ let right = 0;
 await Promise.all(Array.from({ length: 4 }, async () => {
   for (let c = jobs.shift(); c; c = jobs.shift()) {
     const got = await readCommand(call, { shown: PLOT + (c.layouts ? PLAN + LAYOUTS : "Plan parameters: not read yet\nLayouts: none yet"), variants: c.layouts ? ["Duży ogród", "Więcej zieleni"] : [], skills, found: c.found }, c.text)
-      .catch((e: Error) => ({ action: e.message, skill: null, variant: null, answer: "", add: [], remove: [] }));
+      .catch((e: Error) => ({ action: e.message, skill: null, variant: null, answer: "", add: [], remove: [], asks: false }));
     // Thanks may be answered with a word or by showing the plot. Both change nothing.
     const action = c.action === "show" ? ["show", "question"].includes(got.action) : got.action === c.action;
-    const ok = action && (got.add ?? []).join() === (c.add ?? []).join() && (got.remove ?? []).join() === (c.remove ?? []).join() && (c.variant === undefined || got.variant === c.variant) && (!c.skill || got.skill === c.skill) && (!c.says || got.answer.toLowerCase().includes(c.says));
+    const ok = action && (got.add ?? []).join() === (c.add ?? []).join() && (got.remove ?? []).join() === (c.remove ?? []).join() && (got.asks ?? false) === (c.asks ?? false) && (c.variant === undefined || got.variant === c.variant) && (!c.skill || got.skill === c.skill) && (!c.says || got.answer.toLowerCase().includes(c.says));
     if (ok) right++;
     if (!ok || c.action === "question") console.log(ok ? "ok   " : "WRONG", JSON.stringify(c), "=>", JSON.stringify(got));
   }
