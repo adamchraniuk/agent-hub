@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import type { ReactNode } from "react";
 import { modeOf } from "ui";
 import "ui/style.css";
+import "ui/paper.css";
 import "./globals.css";
 
 export async function generateMetadata(): Promise<Metadata> {

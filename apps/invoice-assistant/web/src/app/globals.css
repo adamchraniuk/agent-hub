@@ -23,7 +23,7 @@ details.menu > div .seg button[aria-pressed=true] { background: var(--act); bord
 main { flex: 1; min-height: 0; container: main / inline-size; }
 
 .desk { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr); }
-.desk > .l { display: flex; flex-direction: column; min-height: 0; overflow: hidden; background: var(--side); }
+.desk > .l { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
 .desk > .l.sk { display: grid; align-content: start; }
 .desk > .d { display: none; min-height: 0; overflow: auto; }
 .desk.has > .l { display: none; }
@@ -64,21 +64,14 @@ main { flex: 1; min-height: 0; container: main / inline-size; }
 .issue h3 { margin: 0; }
 .issue { overflow-wrap: anywhere; }
 .issue.closed { background: var(--side); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
-.issue .versus { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 10px; }
-.issue .versus div { display: grid; align-content: start; justify-content: start; gap: 2px; padding: 10px 14px; border: 1px solid currentColor; border-radius: var(--r2); }
-.issue .versus dt { font-size: var(--t2); }
-.issue .versus dd { font-size: var(--t5); line-height: 1.2; }
 .head { display: grid; gap: 8px; }
-.huge { font-size: var(--t6); font-weight: 700; line-height: 1.15; }
+.head > .tag { justify-self: start; }
 .back { justify-self: start; }
 .values { display: grid; gap: 18px; align-content: start; }
 .facts dd { overflow-wrap: anywhere; }
-.facts.sides { grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); }
 .lines td:first-child { overflow-wrap: anywhere; }
 .lines mark { display: inline-block; text-align: right; }
-.lines td:first-child mark { text-align: left; }
 .lines mark small { color: inherit; }
-.texts p + p { margin-top: 6px; }
 .history li { padding: 5px 0; border-top: 1px solid var(--line); }
 .beside .original { position: sticky; top: 0; }
 .beside { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 24px; align-items: start; }
@@ -96,6 +89,89 @@ main { flex: 1; min-height: 0; container: main / inline-size; }
 .paper { min-height: 100%; display: flex; flex-direction: column; }
 .paper > .pad { flex: 1; }
 
+.on-desk { background: var(--desk); color: var(--on-desk); }
+.on-desk :where(input, select, .menu, button:not(.main, .txt, .no)) { color: var(--ink); }
+.on-desk .foot button:disabled { border-color: var(--on-desk-2); color: var(--on-desk-2); }
+.on-desk .bars i { background: var(--on-desk-2); }
+.on-desk :is(.todo, .begin, .more button, .narrowing, .find, .it):focus-visible, .on-desk :is(.it, .todo button, .find :is(input, select, button), .begin, summary):focus-visible { outline-color: var(--on-desk); }
+.on-desk .todo button { color: var(--on-desk); }
+.on-desk .todo button:hover { background: var(--desk-2); }
+.on-desk :is(.todo span, .q) { color: var(--on-desk-2); }
+.on-desk :is(.begin, .pad > .row > .main) { border-color: var(--on-desk); background: var(--on-desk); color: var(--desk-2); }
+.on-desk :is(.begin, .pad > .row > .main):hover:not(:disabled) { border-color: var(--on-desk-2); background: var(--on-desk-2); color: var(--desk-2); }
+.on-desk .row > .txt, .on-desk .more .txt { color: var(--on-desk); }
+.on-desk .foot { border-color: var(--desk-2); background: var(--desk-2); }
+.on-desk .foot small, .on-desk .foot .q { color: var(--on-desk-2); }
+.on-desk > .pad > :is(button.txt, .head, .history, .prog), .on-desk :is(.office, .head) :is(button.txt, a) { color: var(--on-desk); }
+.on-desk > .pad > button.txt:hover, .on-desk :is(.office, .head) button.txt:hover:not(:disabled) { color: var(--on-desk); text-decoration-thickness: 2px; }
+.on-desk > .pad :is(h2, .head, .history, .office, .texts) :is(small, dt, .q), .on-desk > .pad > .q { color: var(--on-desk-2); }
+.on-desk > .pad > :is(button, .head, .office, .seg):focus-visible, .on-desk :is(.office, .head, .back, .seg, .sheets) :focus-visible, .on-desk > .pad > button:focus-visible { outline-color: var(--on-desk); }
+.on-desk .history li { border-color: var(--on-desk-2); }
+.on-desk .todo { border-color: var(--on-desk-2); }
+.on-desk :is(.note.calm, .desk-sheet, .original, .end) { color: var(--ink); }
+.desk-sheet { padding: 20px 22px; border-radius: 2px; background: var(--bg); box-shadow: var(--rest); }
+
+.sheet { container: sheet / inline-size; }
+.spread { position: relative; }
+.spread > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; fill: none; stroke: var(--on-desk-2); stroke-width: 1.5; }
+.spread > svg > path:first-child { stroke: var(--edge); }
+.invoice mark { background: var(--mark); color: var(--ink); }
+button.gap { min-height: 28px; padding: 0 6px; border: 0; border-radius: 4px; font-size: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.invoice .gap { background: none; outline: 1.5px dashed var(--bad); color: var(--bad); }
+.invoice .title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.invoice .number { font-size: var(--t5); font-weight: 700; }
+.invoice .dates { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+.invoice .parties { margin-top: 16px; }
+.invoice .parties :is(b, span) { display: block; }
+.invoice .parties dd { font-weight: 400; }
+.invoice .lines { margin-top: 16px; }
+.invoice .lines th { padding-block: 7px; }
+.invoice .lines tfoot tr:first-child > * { border-top: 2px solid var(--ink); font-size: var(--t3); }
+.invoice .lines .noted td { padding: 0; border: 0; text-align: left; white-space: normal; font-weight: 400; }
+.invoice .noted .margin { margin-top: 0; }
+.invoice .margin { display: grid; gap: 8px; border-left: 5px solid transparent; padding-left: 17px; }
+.invoice .margin.bad { border-color: var(--thread); }
+.invoice .margin.closed { background: var(--side); }
+.invoice .margin h3 { margin: 0; }
+.invoice .margin :is(small, dt, label.f) { color: inherit; }
+.invoice .margin dl { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; margin: 0; }
+.invoice .margin dl div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 14px; }
+.invoice .margin dd { font-weight: 700; }
+.invoice .margin form { display: grid; gap: 8px; }
+.invoice .texts { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); font-size: var(--t2); }
+.invoice .texts h3 { margin-bottom: 4px; font-size: var(--t2); }
+.invoice .texts p + p { margin-top: 6px; }
+.invoice .margin button.txt { min-height: var(--ctl); color: inherit; }
+.invoice .margin button:not(.main, .txt) { background: transparent; border-color: currentColor; color: inherit; }
+.invoice .margin p:empty { display: none; }
+.invoice .margin.off { border-left-color: transparent; }
+.sheet.empty { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); align-items: start; gap: 24px; }
+.sheet.empty > section { display: grid; gap: 8px; justify-items: start; }
+.invoice.absent { border: 2px dashed var(--on-desk-2); background: none; box-shadow: none; color: var(--on-desk); }
+.invoice.absent dt { color: var(--on-desk-2); }
+.invoice.absent .margin { color: var(--ink); }
+.end.trial { background: var(--mark); }
+.end.trial p { flex: 1 1 260px; }
+.end button.txt { min-height: var(--tap); padding-inline: 4px; }
+@container sheet (min-width: 740px) {
+  .margined .spread { --note-width: clamp(240px, 35cqw, 320px); padding-right: calc(var(--note-width) + 32px); }
+  .margined .invoice .margin { position: absolute; top: 0; right: 0; width: var(--note-width); margin: 0; padding: 12px 14px; border-radius: 2px; box-shadow: var(--rest); }
+  .margined .invoice .margin.off { background: var(--paper); }
+  .margined .invoice .margin button { min-height: var(--ctl-s); padding-inline: 10px; }
+  .margined .invoice .margin button.txt { padding-inline: 0; }
+}
+@container sheet (max-width: 520px) {
+  .invoice .lines, .invoice .lines :is(thead, tbody, tfoot) { display: block; }
+  .invoice .lines tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 8px; }
+  .invoice .lines :is(td, th) { padding: 4px 0; border: 0; overflow-wrap: anywhere; }
+  .invoice .lines tbody tr:not(.noted), .invoice .lines tfoot tr:first-child { border-top: 1px solid var(--line); }
+  .invoice .lines tfoot tr:first-child { border-top: 2px solid var(--ink); }
+  .invoice .lines tfoot tr:first-child > * { border: 0; font-size: var(--t2); }
+  .invoice .lines mark small { white-space: normal; }
+  .invoice .lines :is(td, th):first-child { grid-column: 1 / -1; padding-bottom: 0; }
+  .invoice .lines :is(td, th):nth-child(2), .invoice .lines td:nth-child(2) mark { text-align: left; }
+}
+
 .todo { border-top: 1px solid var(--line); }
 .todo li { border-bottom: 1px solid var(--line); }
 .todo button { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 2px 14px; width: 100%; min-height: 52px; padding: 8px 6px; border: 0; border-radius: var(--r1); background: none; text-align: left; }
@@ -104,7 +180,7 @@ main { flex: 1; min-height: 0; container: main / inline-size; }
 
 .step { position: relative; height: 100%; overflow: auto; display: flex; flex-direction: column; }
 .step > .pad { flex: 1 0 auto; width: 100%; max-width: 900px; margin: 0 auto; }
-.step.wide > .pad { max-width: 1060px; }
+.step:is(.wide, .on-desk) > .pad { max-width: 1060px; }
 .step > .end { width: 100%; justify-content: center; }
 .prog { display: flex; align-items: center; gap: 12px; font-size: var(--t2); }
 .prog span { flex: none; }
@@ -174,7 +250,7 @@ main { flex: 1; min-height: 0; container: main / inline-size; }
 
 @container main (min-width: 840px) {
   .desk, .desk.has { grid-template-columns: minmax(330px, 2fr) minmax(0, 3.2fr); }
-  .desk > .l, .desk.has > .l { display: flex; border-right: 1px solid var(--line); }
+  .desk > .l, .desk.has > .l { display: flex; border-right: 1px solid var(--on-desk-2); }
   .desk > .l.sk { display: grid; }
   .desk > .d { display: block; container: d / inline-size; }
   .desk .back:not(.far) { display: none; }
@@ -191,13 +267,6 @@ main { flex: 1; min-height: 0; container: main / inline-size; }
   .points .tag { justify-self: start; }
   .lines thead th { overflow-wrap: anywhere; }
   .lines :is(td, th) { padding-left: 8px; }
-  .values .lines, .values .lines :is(thead, tbody, tfoot) { display: block; }
-  .values .lines tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 8px; border-bottom: 1px solid var(--line); }
-  .values .lines tfoot tr { border: 0; }
-  .values .lines :is(td, th) { padding-left: 0; border: 0; }
-  .values .lines :is(td, th):first-child { grid-column: 1 / -1; padding-bottom: 0; }
-  .values .lines :is(td, th):nth-child(2) { text-align: left; }
-  .values .lines td:nth-child(2) mark { text-align: left; }
   .correct .line { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .line label, .line button { grid-column: span 1; }
   .end { gap: 8px; }

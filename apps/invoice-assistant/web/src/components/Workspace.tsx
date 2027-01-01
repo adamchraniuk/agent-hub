@@ -196,7 +196,7 @@ export function Workspace({ host }: { host: string | null }) {
                     if (shown !== undefined || source !== undefined) move({ invoice: "", finding: "", ...(shown !== undefined && { state: shown }), ...(source !== undefined && { source: source ?? "" }) }, "replaceState");
                   }}
                   onFinding={(id) => { setFrom(null); move({ ...CLEAR, finding: id }); }} onQueue={() => turn("queue")} onAdd={() => turn("add")} onRestore={() => leave(() => restoring.current?.showModal())} />
-              ) : !problem && <div className="l sk" role="status" aria-label={say("Wczytuję faktury", "Loading the invoices")}><i /><i /><i /><i /></div>}
+              ) : !problem && <div className="l sk on-desk" role="status" aria-label={say("Wczytuję faktury", "Loading the invoices")}><i /><i /><i /><i /></div>}
               <div className="d">
                 {invoice ? (
                   <InvoiceView key={invoice} id={invoice} companies={companies} version={version} point={point} quiet={asked} {...back} letterOf={letters.letterOf}

@@ -17,7 +17,7 @@ export function Start({ title, cases, invoices, onFinding, onQueue, onReport }: 
   const costs = new Map<Category, number>();
   for (const one of invoices) if (one.category && isCounted(one)) costs.set(one.category, (costs.get(one.category) ?? 0) + one.gross);
   return (
-    <section className="paper" aria-label={say("Co zostało", "What is left")}>
+    <section className="paper on-desk" aria-label={say("Co zostało", "What is left")}>
       <div className="pad">
         <div><h2>{cases.length ? `${say("Do załatwienia", "To settle")}: ${casesName(say, cases.length)}` : say("Wszystko jest sprawdzone", "Everything is checked")}</h2><p className="q">{title}</p></div>
         {cases.length > 0 && (

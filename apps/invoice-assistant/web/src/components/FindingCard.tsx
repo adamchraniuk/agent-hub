@@ -1,7 +1,7 @@
 import { useLanguage, useSay } from "language/react";
 import { type FormEvent, type KeyboardEvent, type ReactNode, useId, useRef, useState } from "react";
 import { useUnsaved } from "ui/react";
-import { type Finding, type FindingKind, STOPS_APPROVAL, type Sums } from "../../../shared/types";
+import { type Finding, STOPS_APPROVAL, type Sums } from "../../../shared/types";
 import { useActs } from "./acts";
 import { leave } from "./leaving";
 import type { Letter } from "./useLetters";
@@ -9,17 +9,17 @@ import { countedFrom, findingTitle, formats, sourceName } from "./words";
 
 interface Props {
   finding: Finding;
-  /** The Invoice in which the card stands. */
+  /** The Invoice at which it stands as a note in the margin. */
   here?: string;
-  /** With the numbers as the main thing, when it is the only matter on the screen. */
-  large?: boolean;
-  /** Goes to its place in the Invoice. */
-  onPoint?: (kind: FindingKind) => void;
+  /** One before it leads to the same letter or form. */
+  isSecond?: boolean;
+  /** In a trial in which it goes away. */
+  isGone?: boolean;
   onCorrect?: () => void;
   letter?: Letter;
 }
 
-export function FindingCard({ finding, here, large = false, onPoint, onCorrect, letter }: Props) {
+export function FindingCard({ finding, here, isSecond = false, isGone = false, onCorrect, letter }: Props) {
   const say = useSay();
   const format = formats(useLanguage());
   const acts = useActs();
@@ -39,27 +39,29 @@ export function FindingCard({ finding, here, large = false, onPoint, onCorrect, 
   const isCorrectable = onCorrect && !closed && (kind === "sums" || kind === "tax_id");
   const others = kind === "duplicate" ? finding.copies.filter(({ invoiceId }) => invoiceId !== here) : [];
 
+  /** An empty sheet stands for a missing Invoice, and has the note too. */
+  const isNote = !!here || kind === "missing";
+  if (isGone) return <section data-note={id} className="margin off" aria-label={name}><del><h3>{name}</h3><Values finding={finding} /></del><p><b>{say("Na próbę: ta uwaga znika", "Trial: this finding goes")}</b></p></section>;
+
   return (
-    <section ref={card} className={closed ? "issue closed" : `issue ${STOPS_APPROVAL.includes(kind) ? "bad" : ""}`} aria-label={name}>
+    <section ref={card} data-note={here && id} className={`${isNote ? "margin" : "issue"} ${closed ? "closed" : STOPS_APPROVAL.includes(kind) ? "bad" : ""}`} aria-label={name}>
       <h3>{name}</h3>
-      <Values finding={finding} large={large && !closed} />
+      <Values finding={finding} />
       {closed && <p>{say("W porządku", "Fine")}: „<span lang="pl">{closed.reason}</span>” <small>{format.day(closed.at)}</small></p>}
       {closing ? <ReasonForm busy={acts.busy} onClose={(reason) => void change(acts.close(id, reason))} onCancel={() => setClosing(false)} /> : (
         <div className="row">
-          {isCorrectable && <button type="button" className="main" onClick={onCorrect}>{say("Popraw wartości", "Correct the values")}</button>}
+          {isCorrectable && <button type="button" className={isSecond ? undefined : "main"} onClick={onCorrect}>{say("Popraw wartości", "Correct the values")}</button>}
           {letter && !closed && (
-            <button type="button" className={isCorrectable || letter.state === "writing" ? undefined : "main"} aria-disabled={letter.state === "writing"} onClick={letter.onWrite}>
+            <button type="button" className={isCorrectable || isSecond || letter.state === "writing" ? undefined : "main"} aria-disabled={letter.state === "writing"} onClick={letter.onWrite}>
               {letter.state === "writing" ? say("Agent pisze szkic…", "The agent is writing a draft…") : letter.state === "draft" ? say("Otwórz szkic", "Open the draft") : say("Napisz do firmy", "Write to the company")}
             </button>
           )}
           {kind === "unpaid" && !closed && here && <button type="button" disabled={acts.busy} onClick={() => void change(acts.pay(here, true))}>{say("Jest zapłacona", "It is paid")}</button>}
           {others.map(({ invoiceId, source }) => <button key={invoiceId} type="button" onClick={() => acts.open(invoiceId, kind)}>{say("Pokaż drugą", "Show the other one")}: {sourceName(say)[source]}</button>)}
-          {kind === "missing" && finding.earlier.slice(0, 1).map(({ invoiceId }) => <button key={invoiceId} type="button" onClick={() => acts.open(invoiceId)}>{say("Pokaż ostatnią", "Show the last one")}</button>)}
           {!here && kind !== "missing" && kind !== "duplicate" && finding.invoices.map((invoice) => <button key={invoice} type="button" onClick={() => acts.open(invoice, kind)}>{say("Pokaż na fakturze", "Show in the invoice")}</button>)}
-          {onPoint && !closed && <button type="button" onClick={() => onPoint(kind)}>{say("Pokaż miejsce", "Show the place")}</button>}
           {closed
-            ? <button type="button" disabled={acts.busy} onClick={() => void change(acts.reopen(id))}>{say("Otwórz ponownie", "Open again")}</button>
-            : <button type="button" onClick={() => setClosing(true)}>{say("To jest w porządku…", "This is fine…")}</button>}
+            ? <button type="button" className={isNote ? "txt" : undefined} disabled={acts.busy} onClick={() => void change(acts.reopen(id))}>{say("Otwórz ponownie", "Open again")}</button>
+            : <button type="button" className={isNote ? "txt" : undefined} onClick={() => setClosing(true)}>{say("To jest w porządku…", "This is fine…")}</button>}
         </div>
       )}
       {letter && !closed && (
@@ -92,11 +94,11 @@ function ReasonForm({ busy, onClose, onCancel }: { busy: boolean; onClose: (reas
   );
 }
 
-function Values({ finding, large }: { finding: Finding; large: boolean }) {
+function Values({ finding }: { finding: Finding }) {
   const say = useSay();
   const format = formats(useLanguage());
   const parts: Record<keyof Sums, string> = { net: say("Netto", "Net"), vat: "VAT", gross: say("Brutto", "Gross") };
-  const list = (pairs: [label: string, value: ReactNode][], key?: string) => <dl key={key} className={large ? "versus" : undefined}>{pairs.map(([label, value], at) => <div key={`${label} ${at}`}><dt>{label}</dt><dd className="num">{value}</dd></div>)}</dl>;
+  const list = (pairs: [label: string, value: ReactNode][], key?: string) => <dl key={key} >{pairs.map(([label, value], at) => <div key={`${label} ${at}`}><dt>{label}</dt><dd className="num">{value}</dd></div>)}</dl>;
   switch (finding.kind) {
     case "duplicate":
       return (
@@ -120,15 +122,8 @@ function Values({ finding, large }: { finding: Finding; large: boolean }) {
           {list([[finding.side === "seller" ? say("NIP sprzedawcy", "Seller's tax no.") : say("NIP nabywcy", "Buyer's tax no."), finding.taxId]])}
         </>
       );
-    case "missing": {
-      const [last] = finding.earlier;
-      return (
-        <>
-          <p>{say("Przychodziła co miesiąc, a nie ma tej za", "It came every month, but there is none for")} {format.month(finding.month)}.</p>
-          {last && list([[`${say("Ostatnia", "The last one")}, ${last.number}, ${format.day(last.issuedOn)}`, format.money(last.gross, last.currency)], ...(large ? [[format.month(finding.month), say("brak", "none")] as [string, string]] : [])])}
-        </>
-      );
-    }
+    case "missing":
+      return <p>{say("Przychodziła co miesiąc, a nie ma tej za", "It came every month, but there is none for")} {format.month(finding.month)}.</p>;
     case "unpaid":
       return list([[say("Termin minął", "Was due"), format.day(finding.dueOn)], [say("Do zapłaty", "To pay"), format.money(finding.gross)]]);
     default:

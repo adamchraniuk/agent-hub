@@ -1,13 +1,13 @@
-import { useLanguage, useSay } from "language/react";
+import { useSay } from "language/react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { Company, FindingKind } from "../../../shared/types";
 import { useActs } from "./acts";
 import { DecideBar } from "./DecideBar";
 import { InvoiceBody, pointAt } from "./InvoiceBody";
-import { Tags } from "./Tags";
+import { StateTag } from "./Tags";
 import { useInvoice } from "./useInvoice";
 import type { LetterOf } from "./useLetters";
-import { formats, numberName } from "./words";
+import { numberName } from "./words";
 
 /** A place in the Invoice to which a Finding points. A new object points again. */
 export interface Point {
@@ -32,10 +32,10 @@ interface Props {
 
 export function InvoiceView({ id, companies, version, point, quiet, back, isFar, onBack, letterOf, next }: Props) {
   const say = useSay();
-  const format = formats(useLanguage());
   const { body: invoice, error, again } = useInvoice(id, version);
   const view = useRef<HTMLElement>(null);
   const [editing, setEditing] = useState(false);
+  const [trial, setTrial] = useState(false);
 
   const shown = invoice?.id;
   useEffect(() => {
@@ -56,7 +56,7 @@ export function InvoiceView({ id, companies, version, point, quiet, back, isFar,
   const editable = editing && state === "to_check";
 
   return (
-    <section ref={view} className="paper" aria-label={say("Faktura", "Invoice")}>
+    <section ref={view} className="paper on-desk" aria-label={say("Faktura", "Invoice")}>
       <div className="pad">
         <button type="button" className={isFar ? "txt back far" : "txt back"} onClick={onBack}>{back}</button>
         {error && <p role="alert" className="error">{error} <button type="button" className="s" onClick={again}>{say("Spróbuj ponownie", "Try again")}</button></p>}
@@ -65,14 +65,13 @@ export function InvoiceView({ id, companies, version, point, quiet, back, isFar,
           <>
             <div className="head">
               <h2 tabIndex={-1}><span lang="pl">{invoice.partner || say("Nie odczytano nazwy", "The name was not read")}</span> <small>{numberName(say, invoice)}</small></h2>
-              <p className="huge num">{invoice.unsure.includes("gross") || invoice.unsure.includes("currency") ? "?" : format.money(invoice.gross, invoice.currency)}</p>
-              <Tags invoice={invoice} />
+              <StateTag state={invoice.state} />
             </div>
-            <InvoiceBody invoice={invoice} companies={companies} view={view} editing={editable} onEdit={setEditing} letter={letterOf(invoice.companyId, invoice.unsure.includes("issuedOn") ? null : invoice.issuedOn.slice(0, 7))} />
+            <InvoiceBody invoice={invoice} companies={companies} view={view} editing={editable} trial={trial} onEdit={setEditing} letter={letterOf(invoice.companyId, invoice.unsure.includes("issuedOn") ? null : invoice.issuedOn.slice(0, 7))} />
           </>
         )}
       </div>
-      {invoice && !editable && <DecideBar invoice={invoice}>{invoice.state !== "to_check" && next}</DecideBar>}
+      {invoice && !editable && <DecideBar invoice={invoice} trial={trial} onTrial={setTrial}>{invoice.state !== "to_check" && next}</DecideBar>}
     </section>
   );
 }
