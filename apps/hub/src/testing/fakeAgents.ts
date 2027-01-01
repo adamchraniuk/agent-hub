@@ -34,6 +34,7 @@ export function startFakeAgents(port = 0) {
     const last = body.messages.at(-1)!;
     const text = last.role === "user" ? last.parts.map((p) => p.text ?? "").join(" ") : "";
     const answered = last.parts.find((p) => p.state === "approval-responded");
+    if (answered?.approval?.approved && /stara karta/i.test(JSON.stringify(body.messages))) return Response.json({ error: "Ta karta straciła ważność, więc nic nie zostało wysłane." }, { status: 409 });
     const inShop = last.role === "user" ? shopAnswer(text, body.messages.length, say) : null;
     let chunks: Chunk[];
     if (inShop) chunks = inShop;

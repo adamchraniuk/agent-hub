@@ -113,7 +113,7 @@ export function ShopWindow({ shop, thread, tab, request, onTab, busy, lost, deci
 
   const prepare = () => {
     if (!wanted.length) return nothing(say("Nie ma jeszcze zamówienia", "There is no order yet"), say("Najpierw zapytaj agenta o produkty i ich ilości.", "First ask the agent about the products and their quantities."));
-    const chosen = paper ?? (part?.type === "tool-requestOrder" && part.state !== "input-streaming" && part.state !== "output-error" ? salesDocument(part.input) : "invoice");
+    const chosen = paper ?? (part?.type === "tool-requestOrder" && part.state !== "input-streaming" && part.state !== "output-error" ? salesDocument(part.input, collectKnowledge(thread)) : "invoice");
     const skipped = rows.filter((row) => row.quantity === 0);
     return (
       <div className="shop">

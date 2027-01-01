@@ -121,7 +121,7 @@ export function Confirmation({ part, thread, decision, children }: { part: Order
         facts={<>
           <div><dt>{say("Zamawiający", "Ordered by")}</dt><dd><b>{company ? `${company}, ${city}` : say("konto klienta", "customer account")}</b>{orderer.email}{orderer.kind === "new" && <small>{[orderer.contactName, orderer.taxId && `${say("NIP", "tax id")} ${orderer.taxId}`].filter(Boolean).join(", ")}</small>}</dd></div>
           {to && <Delivery to={to.delivery} fromAccount={to.fromAccount} />}
-          <Paper receipt={salesDocument(part.input) === "receipt"} />
+          <Paper receipt={salesDocument(part.input, knowledge) === "receipt"} />
         </>}
         lines={<OrderLines lines={data.lines} />}
         side={<>
