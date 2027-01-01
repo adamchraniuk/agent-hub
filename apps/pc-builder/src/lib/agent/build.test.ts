@@ -1,12 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { minimums, needs, PARTS } from "@/testing/parts";
+import { minimums, needs, PARTS, worth } from "@/testing/parts";
 import type { Skill } from "../skills";
 import type { Fixed } from "../types";
 import { candidates, MAX_CORRECTIONS, NothingFits, proposeBuild, shortage, VARIANTS, withoutClaims } from "./build";
 import { type ModelCall, ModelFailure, ProviderFailure } from "./model";
 import { readNeeds } from "./needs";
 
-const skill: Skill = { id: "gaming", title: "Gry", guidance: "guidance", minimums };
+const skill: Skill = { id: "gaming", title: "Gry", guidance: "guidance", minimums, worth };
 const good = { cpu: "cpu", motherboard: "board", ram: "ram", gpu: "gpu", storage: "disk", psu: "psu", case: "case", cooler: "cooler" };
 
 function model(...answers: (Record<string, string | null> | Error)[]) {

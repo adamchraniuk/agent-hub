@@ -8,13 +8,16 @@ import { type ChatFacts, type Command, MEANING, readCommand } from "../agent/com
 import { skilled } from "agent-models/skills";
 import { DEFAULT_MODEL, type ModelCall, ModelUnavailable, type Purpose, resolveCall } from "../agent/model";
 import { type ReadNeeds, readNeeds } from "../agent/needs";
+import type { ChatState } from "../chat/cards";
 import { type Note, recorder, type Step } from "../flow/trace";
-import { buildKey } from "../buildNames";
+import { buildKey, buildName } from "../buildNames";
 import { withMyPrices } from "../catalog";
 import { type Quality, qualitySchema } from "../quality";
 import { loadSkills, type Skill } from "../skills";
+import { type Counted, trialOf } from "../trial";
 import { type Build, type Fixed, type MyPrices, type Needs, type Part, partSchema, type PriceInfo, priceInfoSchema } from "../types";
 import { cachedFile } from "./fileCache";
+import { BadRequest, Conflict } from "./respond";
 import { gated } from "./places";
 
 const inCatalog = (file: string) => join(process.cwd(), "catalog", file);
@@ -108,3 +111,17 @@ export const revise = async (needs: Needs, fixed: Fixed, mine: MyPrices, current
   note(shown("api-revise"));
   return { proposals, lost: [], trace };
 };
+
+/** Null when one of the parts has no price, so no budget can be judged. */
+export async function countedFor({ needs, fixed, proposals }: Pick<ChatState, "needs" | "fixed" | "proposals">, name: string, mine: MyPrices = {}): Promise<Counted | null> {
+  const proposal = proposals?.find((p) => buildKey(p.name) === buildKey(name));
+  if (!proposal) throw new BadRequest(say("Nie ma takiego zestawu.", "There is no such build."));
+  const input = await inputFor(needs, fixed, mine);
+  return trialOf(input.catalog, input.skill, needs, fixed, { ...proposal, name: buildName(proposal.name) });
+}
+
+export async function trial(state: ChatState, name: string, mine: MyPrices): Promise<Counted["trial"]> {
+  const counted = await countedFor(state, name, mine);
+  if (!counted) throw new Conflict(say("Jedna z części nie ma ceny, więc nie da się policzyć innego budżetu.", "One of the parts has no price, so another budget cannot be counted."));
+  return counted.trial;
+}

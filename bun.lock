@@ -44,6 +44,7 @@
         "language": "workspace:*",
         "model-usage": "workspace:*",
         "next": "16.5.3",
+        "pc-drawing": "workspace:*",
         "react": "19.3.1",
         "react-dom": "19.3.1",
         "redis-memory-server": "0.18.2",
@@ -228,6 +229,7 @@
         "language": "workspace:*",
         "model-usage": "workspace:*",
         "next": "16.5.3",
+        "pc-drawing": "workspace:*",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
         "ui": "workspace:*",
@@ -421,6 +423,24 @@
       },
       "peerDependencies": {
         "ai": "^7.0.0",
+      },
+    },
+    "packages/pc-drawing": {
+      "name": "pc-drawing",
+      "version": "0.1.0",
+      "dependencies": {
+        "language": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/bun": "^1.5.0",
+        "@types/react": "^19.3.4",
+        "@types/react-dom": "^19.3.0",
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1",
+        "typescript": "~5.9.0",
+      },
+      "peerDependencies": {
+        "react": "^19",
       },
     },
     "packages/ui": {
@@ -1129,6 +1149,8 @@
     "path-to-regexp": ["path-to-regexp@8.4.2", "", {}, "sha512-qRcuIdP69NPm4qbACK+aDogI5CBDMi1jKe0ry5rSQJz8JVLsC7jV8XpiJjGRLLol3N+R5ihGYcrPLTno6pAdBA=="],
 
     "pc-builder": ["pc-builder@workspace:apps/pc-builder"],
+
+    "pc-drawing": ["pc-drawing@workspace:packages/pc-drawing"],
 
     "pdfkit": ["pdfkit@0.21.0", "", { "dependencies": { "@noble/ciphers": "^2.4.0", "@noble/hashes": "^2.4.0", "fflate": "^0.8.3", "fontkit": "^3.0.0", "linebreak": "^2.0.0", "png-js": "^3.0.0" } }, "sha512-AMqXGfsLVac+x/OwXY7cGcRMbztphIYm1MZ4kIerVUKU9fja6pA2pxOm2bwKisutu7Gg/4YT2thz2OrNNFYmzg=="],
 

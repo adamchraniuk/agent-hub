@@ -1,0 +1,31 @@
+{
+  "name": "pc-drawing",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A computer as an assembly drawing with its list of parts, and a trial of another budget.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./react": "./src/PcSheet.tsx",
+    "./style.css": "./src/style.css"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun --no-env-file test src"
+  },
+  "dependencies": {
+    "language": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": "^19"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "~5.9.0"
+  }
+}

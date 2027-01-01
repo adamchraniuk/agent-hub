@@ -1,0 +1,5 @@
+{
+  "enough": { "cpu": 2, "gpu": { "1080p": null, "1440p": null, "4k": null }, "ramGb": 16, "storageGb": 1000 },
+  "points": { "cpu": 4, "gpu": 0, "ram": 5, "storage": 2 },
+  "cpuUpToCard": false
+}

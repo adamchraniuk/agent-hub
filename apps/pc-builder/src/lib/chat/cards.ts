@@ -1,18 +1,19 @@
 import { say } from "language";
+import type { PcLine } from "pc-drawing";
 import { z } from "zod";
 import { MAX_REASON, MAX_SUMMARY, type Proposal, type Shortage } from "../agent/build";
 import { buildName } from "../buildNames";
 import { cost, isOwned, partOf } from "../catalog";
 import { checkBuild, zl } from "../rules";
 import type { Skill } from "../skills";
-import { type Build, buildSchema, fixedSchema, kindName, KINDS, type Needs, needsSchema, type Part, useName } from "../types";
+import { type Build, buildSchema, fixedSchema, type Kind, kindName, KINDS, type Needs, needsSchema, type Part, useName } from "../types";
 
 /** Everything a chat needs to draw a build, already in words, so that it needs neither the catalogue nor the rules. */
 export interface BuildCard {
   name: string;
   total: string;
   budget: string;
-  lines: { kind: string; name: string; reason: string; price: string }[];
+  lines: PcLine[];
   ok: boolean;
   verdict: string;
   checks: { title: string; detail: string }[];
@@ -34,7 +35,22 @@ export interface ChatCards extends ChatState {
   cards: BuildCard[];
 }
 
-function cardOf(catalog: Part[], skill: Skill, needs: Needs, { name, build, reasons }: { name: string; build: Build; reasons: Proposal["reasons"] }): BuildCard {
+/** What a drawing needs to know of a part. */
+function factsOf(kind: Kind, part: Part | undefined, build: Build): Pick<PcLine, "part" | "size" | "shape"> {
+  const facts = (size: number | null, shape: string | null = null) => ({ part: kind, size, shape });
+  switch (part?.kind) {
+    case "cpu": return facts(null, !build.cooler && part.coolerIncluded ? "boxed" : null);
+    case "gpu": return facts(part.length);
+    case "cooler": return facts(part.height);
+    case "ram": return facts(part.modules);
+    case "storage": return facts(null, part.slot);
+    case "motherboard": case "psu": return facts(null, part.format);
+    case "case": return facts(null, part.small ? "small" : null);
+    default: return facts(null);
+  }
+}
+
+export function cardOf(catalog: Part[], skill: Skill, needs: Needs, { name, build, reasons }: { name: string; build: Build; reasons: Proposal["reasons"] }): BuildCard {
   const total = cost(catalog, build);
   const results = checkBuild(catalog, build, needs, skill.minimums);
   const of = (status: string) => results.filter((r) => r.status === status);
@@ -46,7 +62,7 @@ function cardOf(catalog: Part[], skill: Skill, needs: Needs, { name, build, reas
       const slot = build[kind];
       if (!slot) return [];
       const part = partOf(catalog, kind, slot);
-      return [{ kind: kindName(kind), name: part?.name ?? say("część spoza katalogu", "a part outside the catalogue"), reason: reasons[kind] ?? "", price: isOwned(slot) ? say("już masz", "you have it") : part?.price ? zl(part.price) : say("brak ceny", "no price") }];
+      return [{ kind: kindName(kind), name: part?.name ?? say("część spoza katalogu", "a part outside the catalogue"), reason: reasons[kind] ?? "", price: isOwned(slot) ? say("już masz", "you have it") : part?.price ? zl(part.price) : say("brak ceny", "no price"), ...factsOf(kind, part, build) }];
     }),
     ok: !failed.length,
     verdict: failed.length ? say(`Złamane reguły: ${failed.length}`, `Broken rules: ${failed.length}`) : verify.length ? say(`Nic się nie wyklucza, do sprawdzenia: ${verify.length}`, `Nothing clashes, to check: ${verify.length}`) : say("Części pasują do siebie według sprawdzonych reguł", "The parts fit together by the rules that were checked"),
