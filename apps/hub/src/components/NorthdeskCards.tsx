@@ -1,50 +1,40 @@
 import { say } from "language";
-import { collectKnowledge, lineName, type SalesMessage, type SalesPart, summaryFromRequest } from "@/lib/agents/vendor/northdesk/salesChat";
+import { collectKnowledge, type SalesMessage, type SalesPart, summaryFromRequest } from "@/lib/agents/vendor/northdesk/salesChat";
 import { parseRefusal } from "@/lib/agents/vendor/northdesk/refusal";
 import { TrailLink } from "./TrailLink";
 import type { AvailabilityResult, ChatOrderRequest } from "@/lib/agents/vendor/northdesk/types";
 import { isOrderPart, isRefused, isWaiting, partKey, type Shop, type ShopTab, sumOf } from "@/lib/northdeskShop";
 import { INTERNAL_TOOLS, TOOL_NAMES } from "./northdeskNames";
-import { date, money, productName, quantity } from "./northdeskFormat";
-import { Card, Confirmation, count, type Decision, orderTone, orderWord, Products, requestTone, requestWord, statusLine } from "./NorthdeskOrder";
-import { StockTag } from "./StockTag";
+import { date, money } from "./northdeskFormat";
+import { Card, Confirmation, type Decision, orderTone, orderWord, Products, requestStamp, requestTone, requestWord, statusLine } from "./NorthdeskOrder";
+import { checkedLine, OrderForm } from "./OrderForm";
 
 const SHORT = 3;
 type Open = (tab: ShopTab, request?: string) => void;
 type Checked = { key: string; result: AvailabilityResult };
 
-/** All products that one answer checked, on one card. */
+/** All products that one answer checked, on one form. */
 function Offer({ checked, shop, onOpen }: { checked: Checked[]; shop: Shop; onOpen: Open }) {
-  const items = checked.map(({ key, result }) => ({ key, result, product: result.product!, quantity: result.requestedQuantity }));
-  const current = items.every(({ key }) => shop.offer.some(({ checkedBy }) => checkedBy === key));
-  const asked = items.some((item) => item.quantity);
+  const current = checked.every(({ key }) => shop.offer.some(({ checkedBy }) => checkedBy === key));
+  const asked = checked.some(({ result }) => result.requestedQuantity);
   const ordered = !!shop.order && !shop.fresh && !isRefused(shop.order.part);
+  const open = (label: string, main = true) => <button type="button" className={main ? "main" : ""} onClick={() => onOpen("order")}>{label}</button>;
   return (
-    <Card title={say("Dostępność", "Availability")}>
-      <ul className="lines">{items.map(({ key, result, product, quantity: wanted }) => (
-        <li key={key}><span><strong>{productName(product)}</strong><small>{wanted === undefined ? "" : `${quantity(wanted, product)} × `}{money(product.unitPrice)}</small>
-          {!!result.missing && result.orderOption && <small>{say(`Całość do wysłania ${date(result.orderOption.expectedDate)}`, `All of it ships ${date(result.orderOption.expectedDate)}`)}</small>}
-          {!!result.alternatives?.length && <small>{say("Zamiennik od ręki:", "Substitute in stock:")} {result.alternatives.map(productName).join(", ")}</small>}</span><StockTag product={product} quantity={wanted} check={result} /></li>
-      ))}</ul>
-      {asked && <p className="shop-sum"><span>{say("Razem netto", "Total net")}</span><strong className="num">{money(sumOf(items))}</strong></p>}
-      {current ? (
-        <div className="actions">{asked && <button type="button" className="main" onClick={() => onOpen("order")}>{ordered ? say("Zobacz zamówienie", "See the order") : say("Przejdź do zamówienia", "Go to the order")}</button>}<button type="button" className={asked ? "" : "main"} onClick={() => onOpen("offer")}>{asked ? say("Zmień ilości", "Change quantities") : say("Podaj ilości", "Give quantities")}</button></div>
-      ) : <div className="actions"><span className="quiet">{say("W rozmowie jest już nowsza oferta.", "The conversation has a newer offer now.")}</span><button type="button" onClick={() => onOpen("offer")}>{say("Pokaż ją", "Show it")}</button></div>}
-    </Card>
+    <OrderForm short title={say("Dostępność", "Availability")} parts={[{ lines: checked.map(({ result }) => checkedLine(result)) }]} sums={asked ? { total: sumOf(checked.map(({ result }) => ({ product: result.product!, quantity: result.requestedQuantity }))) } : undefined}>
+      <div className="actions">{current ? open(!asked ? say("Podaj ilości", "Give quantities") : ordered ? say("Zobacz zamówienie", "See the order") : say("Przejdź do zamówienia", "Go to the order")) : <><span className="quiet">{say("W rozmowie jest już nowsza oferta.", "The conversation has a newer offer now.")}</span>{open(say("Pokaż ją", "Show it"), false)}</>}</div>
+    </OrderForm>
   );
 }
 
 function Request({ request, thread, shop, title, alreadyOpen, onOpen }: { request: ChatOrderRequest; thread: SalesMessage[]; shop: Shop; title: string; alreadyOpen?: boolean; onOpen: Open }) {
-  const { request: now, status } = shop.requests.get(request.id) ?? { request, status: request.status };
-  const tone = requestTone[status];
+  const past = shop.requests.get(request.id) ?? { request, status: request.status };
+  const data = summaryFromRequest(past.request, collectKnowledge(thread).catalogue);
   return (
-    <Card title={`${title} ${request.id}`} label={requestWord(status)} tone={tone === "ok" ? "good" : tone}>
+    <OrderForm short title={`${title} ${request.id}`} stamp={requestStamp(past)} parts={[{ lines: data.lines }]} sums={data}>
       {alreadyOpen && <p><strong>{say("Taka sama prośba już czeka. Nic nowego nie wysłaliśmy.", "The same request is already open. We sent nothing new.")}</strong></p>}
-      <p className="quiet">{statusLine(status)}</p>
-      <ul className="lines">{summaryFromRequest(now, collectKnowledge(thread).catalogue).lines.map((line) => <li key={line.sku}><span>{lineName(line)}</span><span className="money">{count(line.quantity, line)}</span></li>)}</ul>
-      <p className="shop-sum"><span>{say("Do zapłaty", "To pay")}</span><strong className="num">{money(now.totalGross)}</strong></p>
-      <div className="actions"><button type="button" onClick={() => onOpen("order", request.id)}>{say("Zobacz zamówienie", "See the order")}</button><TrailLink className="button" kind="order" id={request.id} /></div>
-    </Card>
+      <p className="quiet">{statusLine(past.status)}</p>
+      <div className="actions"><button type="button" onClick={() => onOpen("order", request.id)}>{say("Zobacz zamówienie", "See the order")}</button><TrailLink kind="order" id={request.id} /></div>
+    </OrderForm>
   );
 }
 

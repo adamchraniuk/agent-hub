@@ -1,7 +1,7 @@
 import type { SalesMessage, SalesPart } from "./agents/vendor/northdesk/salesChat";
 import type { AvailabilityResult, CatalogueItem, ChatOrderRequest, Order } from "./agents/vendor/northdesk/types";
 
-export type ShopTab = "offer" | "order" | "history";
+export type ShopTab = "order" | "history";
 export type OrderPart = Extract<SalesPart, { type: "tool-requestOrder" | "tool-amendOrderRequest" }>;
 /** `decided`: the agent no longer lists it among the open ones, and does not say how the staff decided. */
 export type RequestStatus = ChatOrderRequest["status"] | "decided";
@@ -76,7 +76,7 @@ export function shopOf(thread: SalesMessage[]): Shop {
         fresh = true;
         const { product, requestedQuantity } = part.output;
         offer.set(product.sku, { key, checkedBy: key, product, quantity: requestedQuantity, check: part.output });
-        cards.push({ key, tab: "offer" });
+        cards.push({ key, tab: "order" });
       } else if (part.type === "tool-cancelOrderRequest") {
         keep(part.output.request);
         cards.push({ key, tab: "history" });

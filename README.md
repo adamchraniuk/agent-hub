@@ -43,6 +43,7 @@ flowchart LR
 - **Work goes on without you.** Close the page and come back: the answer is there. Two matters in one message go to two agents at once.
 - **Results stay.** Computer builds, texts, month reports and messages to companies are kept as artifacts with every version, and you can go on from any of them. A plot opens with its current project.
 - **The desk shows what waits for you.** Orders without a decision, findings, drafts, invoices to check and plots whose every design breaks a rule come from all agents in one list. A button leads to the decision, and the desk never makes one.
+- **An order is a form.** Type another quantity, and you see at once the sum, what comes from the shelf and what must wait. The agent gives the date, and nothing goes out without your click.
 - **One matter, one trail.** From an order you can follow its amount, quantity and company through the invoice, the month report and the message. The hub asks the agents each time and saves nothing of it.
 - **One database.** Accounts, conversations, artifacts, tasks, plots, orders and invoices are in one Postgres, each app in a schema of its own.
 - **One login.** Guests chat, users also write their own skills for the agents, admins see everything.
