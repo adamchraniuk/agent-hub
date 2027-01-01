@@ -1,8 +1,9 @@
 import { useSay } from "language/react";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
-import type { InvoicesCard, View } from "../../../shared/types";
+import { FINDING_KINDS, type FindingKind, type InvoicesCard, type View } from "../../../shared/types";
 import { type Card, chat } from "./chat";
 import type { Open } from "./acts";
+import { findingTitle } from "./words";
 
 const MAX_LINKS = 8;
 const inline = (text: string): ReactNode[] => text.split(/(\*\*[^*]+\*\*)/).map((part, at) => (/^\*\*.+\*\*$/.test(part) ? <strong key={at}>{part.slice(2, -2)}</strong> : part));
@@ -66,7 +67,8 @@ export function Ask({ wanted, onOpen, onView, onAnswer }: Props) {
   }
 
   const { basis = [], rows = [] } = last?.card ?? {};
-  const links = basis.length ? basis.map(({ invoice, number }) => ({ invoice, name: number })) : rows.flatMap(({ invoice, title, tag }) => (invoice ? [{ invoice, name: tag ? `${tag}: ${title}` : title }] : []));
+  const links: { invoice: string; name: string; kind?: FindingKind }[] = basis.length ? basis.map(({ invoice, number }) => ({ invoice, name: number }))
+    : rows.flatMap(({ invoice, title, tag }) => (invoice ? [{ invoice, name: tag ? `${tag}: ${title}` : title, kind: FINDING_KINDS.find((one) => findingTitle(say, one) === tag) }] : []));
   return (
     <section className="ask" aria-label={say("Zapytaj agenta", "Ask the agent")}>
       {last && shown && (
@@ -78,7 +80,7 @@ export function Ask({ wanted, onOpen, onView, onAnswer }: Props) {
           </div>
           {last.problem && <p role="alert" className="error">{last.problem}</p>}
           {links.length > 0 && (
-            <p className="links">{say("Otwórz fakturę", "Open an invoice")}: {links.slice(0, MAX_LINKS).map(({ invoice, name }) => <button key={`${invoice} ${name}`} type="button" className="s" lang="pl" onClick={() => onOpen(invoice)}>{name}</button>)}</p>
+            <p className="links">{say("Otwórz fakturę", "Open an invoice")}: {links.slice(0, MAX_LINKS).map(({ invoice, name, kind }) => <button key={`${invoice} ${name}`} type="button" className="s" lang="pl" onClick={() => onOpen(invoice, kind)}>{name}</button>)}</p>
           )}
         </div>
       )}

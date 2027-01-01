@@ -2,7 +2,7 @@ import { json, type Queries } from "database";
 import type { Company, Invoice } from "../../../shared/types.ts";
 import { type Contents, savePassages } from "../contents/passages.ts";
 
-export type NewInvoice = Omit<Invoice, "partner" | "original" | "pages" | "category" | "attention" | "findings" | "decisions" | "texts"> & {
+export type NewInvoice = Omit<Invoice, "partner" | "original" | "pages" | "category" | "attention" | "findings" | "ifPaid" | "decisions" | "texts"> & {
   knowsDiscounts: boolean;
   owner: string;
   /** The same Invoice from the same Source has the same one. */

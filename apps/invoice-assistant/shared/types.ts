@@ -128,6 +128,8 @@ export interface Invoice extends InvoiceSummary {
   lines: Line[];
   /** Also those closed as fine. */
   findings: Finding[];
+  /** The ids of the open ones that would go if it were paid today. */
+  ifPaid: string[];
   /** From the first. A decision of the demo data, or from before this history, is not here. */
   decisions: Decision[];
   /** The name of the file from which it was read. */

@@ -68,7 +68,7 @@ export function List({ invoices, findings, cases, filters, waiting, undated, loa
   const ask = (state: typeof wanted) => { setWanted(state); dialog.current?.showModal(); };
 
   return (
-    <section className="l" aria-label={say("Lista faktur", "List of invoices")} aria-busy={loading}>
+    <section className="l on-desk" aria-label={say("Lista faktur", "List of invoices")} aria-busy={loading}>
       <div className="find">
         <Scope {...scope} />
         <div className="narrowing">

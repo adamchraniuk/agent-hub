@@ -14,6 +14,7 @@ import "agent-graph/style.css";
 import "./globals.css";
 import "./chat.css";
 import "./window.css";
+import "ui/paper.css";
 import "./trail.css";
 import "./desk.css";
 

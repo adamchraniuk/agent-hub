@@ -101,7 +101,12 @@ test("the trial says what a real payment does, keeps the other Findings, and cha
   const everything = () => Promise.all(tables.map((name) => db.one(`SELECT '${name}' AS name, count(*) AS rows, md5(COALESCE(string_agg(one::text, '|' ORDER BY one::text), '')) AS content FROM ${name} AS one`)));
   const before = await everything();
   const followed = (await follow(jan, { order: KNOWN })).body.invoices[1]!;
+  const opened = await jan.ask<Invoice>(`invoices/${cost.id}`);
   expect(await everything()).toEqual(before);
+  const ofTrial = opened.findings.filter(({ id }) => opened.ifPaid.includes(id));
+  expect(ofTrial.map(({ kind }) => kind)).toEqual(["unpaid"]);
+  expect(ofTrial.map(({ id }) => id)).toEqual(opened.ifPaid);
+  expect(tags(followed.ifPaid)).toEqual(["Overdue"]);
   expect(followed.paidOn).toBeNull();
   expect(followed.findings).toHaveLength(2);
   expect(followed.ifPaid).toHaveLength(1);
@@ -111,6 +116,7 @@ test("the trial says what a real payment does, keeps the other Findings, and cha
   expect(paid.paidOn).toBe("2026-12-31");
   expect(paid.findings).toEqual(followed.findings.filter((one) => !Bun.deepEquals(one, followed.ifPaid[0])));
   expect(paid.ifPaid).toEqual([]);
+  expect((await jan.ask<Invoice>(`invoices/${cost.id}`)).ifPaid).toEqual([]);
 });
 
 test("a trial has nothing to take away before the day of payment, and a closed Finding is not in it", async () => {

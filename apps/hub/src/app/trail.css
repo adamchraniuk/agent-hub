@@ -41,37 +41,17 @@
 .line circle { fill: var(--thread); stroke: none; }
 .moment { position: relative; z-index: 1; flex: none; width: 310px; }
 .near .moment { max-width: calc(100vw - 48px); }
-.doc { padding: 20px 22px; border-radius: 2px; background: var(--paper); color: var(--ink); box-shadow: var(--rest); overflow-wrap: anywhere; }
-.doc small { display: block; color: var(--soft); font-size: var(--t1); }
-.doc h2 { margin: 0 0 8px; font-size: var(--t4); }
 .doc.asked { background: var(--note); border-radius: 2px 2px 26px 2px; }
 .doc.order { border-top: 10px solid var(--act); }
+.doc .ends { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 12px 0 0; }
+.doc .ends :is(a, .txt) { display: inline-flex; align-items: center; min-height: 28px; font-size: var(--t2); }
 .said-words, .letter-body { white-space: pre-line; }
 .doc [data-v] { white-space: nowrap; }
 /* Room for the ring, so that it covers no other word. */
 .doc :is(.letter-body, td small) [data-v] { margin-inline: 8px; }
 .doc td small [data-v]:first-child { margin-left: 0; }
 .doc [data-v=company] { white-space: normal; }
-.doc table { margin-top: 12px; font-size: var(--t2); }
-.doc td { padding: 7px 0; border: 0; border-top: 1px solid var(--line); }
-.doc td:last-child { padding-left: 10px; text-align: right; white-space: nowrap; }
-.doc .sum td { border-top: 2px solid var(--ink); font-weight: 700; }
-.doc .sum small { font-weight: 400; }
-.doc dl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin-top: 10px; font-size: var(--t2); }
-.doc dt { color: var(--soft); font-size: var(--t1); }
-.doc dd { font-weight: 600; }
-.doc details { margin: 0; }
-.stamp { width: fit-content; margin: 16px 0 8px; padding: 7px 13px; border: 3px solid var(--act); border-radius: 4px; color: var(--act); font-size: var(--t4); font-weight: 800; line-height: 1.15; transform: rotate(-4deg); }
-.stamp span { display: block; font-size: var(--t1); font-weight: 600; }
-.stamp.bad { border-color: var(--bad); color: var(--bad); }
-.stamp.off { border-color: var(--soft); color: var(--soft); }
-.doc .margin { margin: 12px -22px 0; padding: 10px 22px; background: var(--mark); font-size: var(--t2); }
-.doc .margin b { display: block; }
-.doc .margin.off { background: none; box-shadow: inset 0 1px var(--line); }
-.doc .margin del { color: var(--soft); }
 .needless { color: var(--soft); text-decoration: line-through; }
-.doc .ends { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 12px 0 0; }
-.doc .ends :is(a, .txt) { display: inline-flex; align-items: center; min-height: 28px; font-size: var(--t2); }
 
 .trail > footer { align-items: center; padding-block: 10px 12px; background: var(--desk-2); }
 .trail > footer > div:first-child { flex: 1 1 260px; }

@@ -67,6 +67,11 @@ flowchart LR
   - **It remembers what the Findings said then,** so an old version does not change with the Invoices. Restoring the data removes the messages of the Office, and the Artifacts stay in the hub.
 - **The address of the page** holds the filters, the open Invoice, the open message and the tab (`?company=…&month=2026-12&state=to_check&source=ksef&invoice=…&message=…&report=1`), so a link shows the same view. `state` can also be `attention`, for those with open Findings, and `unsure`, for those with a value that was not read. `tab` is `queue`, `messages` or `add`, `finding=…` opens one Finding, and `import=…` opens the choice of a Company for one import that waits for it.
 - **The look** comes from [ui](../../packages/ui), in a light and a dark mode. On its own page the screen has buttons for the mode, and in the hub's frame the hub gives it.
+- **An open Invoice is a document** (`web/src/components/InvoiceSheet.tsx`), the same on the list and one by one. What the office adds, such as the category, the Source and the payment, stands apart from the paper.
+  - **A Finding is a note that follows its place** in the order of reading. On a wide screen it is drawn in the margin, level with its place, and moves down when the one before it needs the room (`useMargin.ts`). In a narrow frame, and beside the original, it is a strip under its row.
+  - **A value that was not read is a gap in its place.** While the Invoice can be corrected, a click on the gap leads to its field.
+  - **A decision is a stamp** with the day and the person, when they are known. An Invoice that did not come is an empty sheet beside the last one that did.
+  - **"What if it were paid today?"** crosses out the Findings in `ifPaid`. The screen counts nothing itself, and nothing is saved.
 - **One by one** (the tab "Po kolei") shows one matter at a time: first the open Findings, also one about an Invoice that is missing, then the Invoices to check. "Leave for later" is kept only while the page is open.
 - **The screen compares the Month Report with its last saved version** by asking the hub, which compares the content. When they differ, it says so and offers a new version. It saves nothing by itself.
 - **Unsaved text** is never saved or dropped without a word. The screen asks before its own moves, the hub before the frame goes away, and the browser before the tab closes ([protocol](../hub/docs/protocol.md#a-screen-beside-the-chat)).
@@ -84,7 +89,7 @@ flowchart LR
 | `POST /api/messages/:id/send` | `{ revision }`: the simulated sending, made once |
 | `GET /api/office` | the Companies, and the months that have Invoices; the first visit makes the Office |
 | `GET /api/invoices?company=&month=&state=&source=` | the list from the newest, with sums of sales and of costs, and the number of Invoices that wait for a person to fill in what was not read. Each says which kinds of Findings it has open |
-| `GET /api/invoices/:id` | one Invoice with its sides, lines, Findings and the history of its decisions. A line has a `discount` only when the document states one that its unit price does not have yet |
+| `GET /api/invoices/:id` | one Invoice with its sides, lines, Findings and the history of its decisions. `ifPaid` has the ids of the open Findings that would go if the Invoice were paid today, counted as for the trail, and nothing is saved. A line has a `discount` only when the document states one that its unit price does not have yet |
 | `GET /api/invoices/csv?company=&month=&source=` | the approved Invoices as a file for a spreadsheet |
 | `POST /api/invoices/decide` | `{ ids, state }`: approves or rejects up to 500 Invoices, and says which it left out and why |
 | `POST /api/invoices/undo` | `{ ids }`: takes the decisions back, so up to 500 Invoices wait for one again, and says which it left out and why |
@@ -277,7 +282,7 @@ flowchart LR
 - **Text in a file is data.** It goes to the model between marks that nobody can know in advance, and the instructions never hold any of it. Whatever the answer says, it can only be a value of an Invoice that waits for a person.
 - **A file is opened in a separate program** without settings or keys and with a time limit, so one made to break its reader takes nothing else down. The type comes from the content.
 - **A page with text goes as text**, with its columns marked. A page without it goes as a picture.
-- **The original stands beside the values** as pictures that the API makes anew, so nothing from the file runs in the browser. The file itself can be downloaded.
+- **The original stands beside the document** as pictures that the API makes anew, so nothing from the file runs in the browser. The file itself can be downloaded.
 - **A person may correct** only values read by a model, and only before the decision. The Findings follow at once. The Invoice remembers what the model first read, so the same document does not come back as a new one, read wrong again or right.
 - **A Company is found by its name** when no tax number fits, because the model or the supplier may be wrong about a digit. The number then needs a look.
 - **A scan of A4 at up to 1200 dpi is made smaller and read.** A larger picture is refused as too large, and not as a damaged file. A scan with a damaged picture is refused too, also when only one of its pages is damaged. Why a file was not opened stands in the log, without its contents.
