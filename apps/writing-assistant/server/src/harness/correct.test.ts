@@ -102,3 +102,14 @@ test("a long text with many small fixes, also blocked ones, is checked at once",
   expect(result.changes).toHaveLength(165);
   expect(result.changes.filter(({ warnings }) => warnings.length)).toHaveLength(15);
 });
+
+test("other people are answered while hundreds of changes are checked", async () => {
+  const words = Array.from({ length: 1200 }, (_, at) => `a${(at % 90) + 10}`);
+  const { model } = answer([words.map((word, at) => (at % 2 ? word : `b${(at % 90) + 11}`)).join(" ")]);
+  let turns = 0;
+  const others = setInterval(() => turns++, 1);
+  const result = await correct({ model, rules, request: { text: words.join(" ") } });
+  clearInterval(others);
+  expect(result).toMatchObject({ status: "corrected", changes: { length: 600 } });
+  expect(turns).toBeGreaterThan(10);
+});
