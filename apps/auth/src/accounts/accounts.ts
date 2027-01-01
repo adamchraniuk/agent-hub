@@ -51,8 +51,8 @@ export async function openAccounts({ url, database, secret, signInsPerMinute, ip
     session: { expiresIn: 30 * DAY, updateAge: DAY },
     rateLimit: { enabled: true, storage: "database", customRules: { "/sign-in/email": { window: 60, max: signInsPerMinute } } },
     advanced: { cookiePrefix: "agent-hub", useSecureCookies: url.protocol === "https:", ipAddress: { ipAddressHeaders: ipHeader ? [ipHeader] : [] } },
-    // Tokens come from /api/identity, guests from /guest, and nobody signs in as somebody else.
-    disabledPaths: ["/token", "/sign-in/anonymous", "/delete-anonymous-user", "/admin/impersonate-user", "/admin/stop-impersonating", "/admin/remove-user"],
+    // Tokens come from /api/identity, guests from /guest, nobody signs in as somebody else, and only an admin names people.
+    disabledPaths: ["/update-user", "/token", "/sign-in/anonymous", "/delete-anonymous-user", "/admin/impersonate-user", "/admin/stop-impersonating", "/admin/remove-user"],
     plugins: [
       admin(),
       anonymous({ generateName: () => "Gość", onLinkAccount: ({ anonymousUser, newUser }) => guests.link(anonymousUser.user.id, newUser.user.id) }),
