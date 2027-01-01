@@ -5,6 +5,7 @@ import { useMemo, useRef, useState } from "react";
 import { useUnsaved } from "ui/react";
 import { EMPTY_VALUES, limitsNow, mainArea, movedLimits } from "@/lib/agent/zoning";
 import { alike } from "@/lib/alike";
+import { askedVariant } from "@/lib/askedVariant";
 import { emptyGarden } from "@/lib/garden/handmade";
 import { variantName } from "@/lib/names";
 import { zoneAllows } from "@/lib/rules/check";
@@ -40,6 +41,9 @@ export function Workspace({ hub }: { hub: string }) {
   /** Another number is another visit to a plot, which starts with nothing chosen. */
   const [visit, setVisit] = useState(0);
   const forget = useRef(() => {});
+  const changed = useRef(() => {});
+  /** The hub names a variant for the first plot of its frame. Later the person is the one who chooses. */
+  const asked = useRef(true);
 
   const plot = useProject({
     onLeave: () => { setStep("card"); setComparing(false); setPicking(null); setVisit((v) => v + 1); setActive(0); },
@@ -48,14 +52,18 @@ export function Workspace({ hub }: { hub: string }) {
       const newVariants = !before || !alike(before.variants, made);
       if (newVariants) forget.current();
       if (active >= made.length) setActive(0);
+      if (asked.current) setActive(askedVariant(location.search, made.length));
+      asked.current = false;
       if (!kept) return;
       if (made.length) { if (newVariants) setStep("design"); }
       else if (zoning && !zoning.confirmed && !alike(before?.zoning, zoning)) setStep("plan");
     },
+    onSaved: () => changed.current(),
   });
   const { app, card, busy, error, setError, unsaved, save } = plot;
   const project = useMemo(() => plot.project && card && { ...plot.project, zoning: limitsNow(plot.project.zoning, card) }, [plot.project, card]);
   const host = useHost(hub, card ? { parcel: card.id, variant: active } : null);
+  changed.current = host.changed;
   useReload(host.version, () => { const id = plot.isOpen(); if (id) void plot.open(id, false, true); });
   const variants = useVariant({ card, project, active, setActive, locked: busy === "layouts" || busy === "revise" || host.busy, save });
   forget.current = variants.forget;

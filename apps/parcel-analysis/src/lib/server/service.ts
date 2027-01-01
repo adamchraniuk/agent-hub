@@ -69,7 +69,7 @@ export function requireParcelId(id: string): void {
   if (!PARCEL_ID.test(id)) throw new ParcelNotFound(say("Podaj pełny identyfikator działki, np. 326201_1.4119.16/9.", "Give the full id of the plot, such as 326201_1.4119.16/9."));
 }
 
-async function savedPlot(id: string): Promise<SavedPlot | null> {
+export async function savedPlot(id: string): Promise<SavedPlot | null> {
   const [cached, fixed] = dataFiles(id);
   const reading = (await text(join(CACHE, `${fixtureName(id)}.plan.json`))) ?? (await text(join(FIXTURES, "parcels", `${fixtureName(id)}.plan.json`)));
   const live = await text(cached);

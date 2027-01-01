@@ -30,6 +30,8 @@ export interface ProjectStore {
   get(owner: string, parcelId: string): Promise<Project | null>;
   /** The plots of each site of this person that has the plot, but not as its main one. */
   sitesWith(owner: string, parcelId: string): Promise<string[][]>;
+  /** The projects of this person that have variants, the last saved first. */
+  designed(owner: string): Promise<{ project: Project; savedAt: string }[]>;
   /** A project that is still `untouched` takes no place. Saves what `next` makes of the project as it is now. Nothing else can change the project in between, so a check inside `next` holds. */
   change(owner: string, parcelId: string, next: (now: Project | null) => Project, untouched?: Project): Promise<Project>;
   /** Gives an account what its person made as a guest, and an admin what is older than the accounts. */
@@ -78,6 +80,7 @@ export function projectStore(db: Database): ProjectStore {
     desk: speciesDesk(db),
     get: (owner, parcelId) => find(db, owner, parcelId),
     sitesWith: async (owner, parcelId) => (await db.all<{ plots: string[] }>("SELECT data->'plots' AS plots FROM projects WHERE owner = $1 AND parcel_id <> $2 AND data->'plots' @> to_jsonb($2::text) ORDER BY updated_at DESC LIMIT 3", [owner, parcelId])).map((row) => row.plots),
+    designed: async (owner) => (await db.all<Pick<Row, "data" | "updated_at">>("SELECT data, updated_at FROM projects WHERE owner = $1 AND jsonb_array_length(data->'variants') > 0 ORDER BY updated_at DESC", [owner])).map(({ data, updated_at }) => ({ project: data, savedAt: updated_at })),
     change: (owner, parcelId, next, untouched) => db.together(async (inside) => {
       const before = await find(inside, owner, parcelId);
       const project = next(before);

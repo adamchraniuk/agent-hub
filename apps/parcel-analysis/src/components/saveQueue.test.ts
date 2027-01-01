@@ -77,3 +77,17 @@ test("a refused change waits for the next one, and an outdated one is dropped", 
   expect(queue.unsent("P")).toBeNull();
   expect(queue.failed()).toBe(false);
 });
+
+test("a save counts as one only when the server has taken a change of the person", async () => {
+  let saved = 0;
+  const answers: (() => Promise<{ version: string }>)[] = [async () => { throw new Refused("too long", 400); }, async () => { throw new Refused("changed", 412); }, async () => ({ version: "v2" })];
+  const queue = saveQueue({ send: () => answers.shift()!(), onUnsaved: () => {}, onSaved: () => saved++, onOutdated: () => {}, offline: () => "offline", delay: 1_000 });
+  queue.accepted("P", "opened");
+  for (const now of [0, 0, 1]) {
+    queue.add("P", { skillReason: "a" });
+    await queue.flush();
+    expect(saved).toBe(now);
+  }
+  await queue.flush();
+  expect(saved).toBe(1);
+});

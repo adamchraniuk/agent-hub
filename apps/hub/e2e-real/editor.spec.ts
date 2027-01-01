@@ -88,6 +88,43 @@ test.describe(() => {
   });
 });
 
+test.describe(() => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+  test("a plot whose every design breaks a rule waits on the desk, opens there in the better one, and leaves when it is corrected", async ({ page }) => {
+    await page.goto("/");
+    await send(page, `Zaprojektuj ogród z tarasem na działce ${PLOT}`);
+    await expect(page.getByText(`Artefakt: Działka ${PLOT}`, { exact: true })).toBeVisible();
+    const waiting = page.getByRole("list", { name: "Co na Ciebie czeka" }).getByRole("listitem");
+    const plots = () => page.waitForResponse((r) => r.url().endsWith("/api/waiting/parcel"));
+    const first = plots();
+    await page.goto("/");
+    expect(await (await first).json()).toEqual([]);
+
+    const api = `http://127.0.0.1:${process.env.PLOTS_TEST_PORT || 3021}`;
+    type Element = { x: number; item?: string; plants?: object[] };
+    const { project } = (await (await page.request.get(`${api}/api/parcel?id=${encodeURIComponent(PLOT)}`)).json()) as { project: { version: string; variants: { layout: { elements: Element[] } }[] } };
+    // The first variant has its first element outside the plot, and the second one too, so the first has one more broken: a table of 0.1 m.
+    const variants = project.variants.map((v, i) => ({ ...v, layout: { ...v.layout, elements: v.layout.elements.map((e, at) => (at === 0 ? { ...e, x: e.x + 200 } : i === 0 && e.item ? { ...e, width: 0.1, depth: 0.1 } : e)) } }));
+    expect((await page.request.put(`${api}/api/project`, { data: { id: PLOT, patch: { variants }, version: project.version } })).status()).toBe(200);
+
+    await page.goto("/");
+    await expect(waiting).toHaveCount(1);
+    await expect(waiting).toContainText("Złamane zasady: działka 9/36");
+    await expect(waiting).toContainText("Wszystko mieści się na działce");
+    await waiting.getByRole("button", { name: /^Popraw układ/ }).click();
+    const editor = page.frameLocator("iframe");
+    await expect(editor.getByRole("group", { name: "Wariant" }).getByRole("button").nth(1)).toHaveAttribute("aria-pressed", "true");
+    await expect(editor.getByTestId("rules-state")).toBeVisible();
+    await page.getByRole("button", { name: "Z prawej" }).click();
+    await editor.locator(".design-bar").getByRole("button", { name: "Elementy" }).click();
+    await editor.locator(".parts button").first().click();
+    const x = editor.getByLabel("Położenie X");
+    await x.fill(String(Number(await x.inputValue()) - 200));
+    await expect(waiting).toHaveCount(0);
+    await expect(page.locator("iframe")).toBeVisible();
+  });
+});
+
 /** Without a plot in it, so that nothing asks the public registers. */
 const LETTER = `%PDF-1.4
 1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj

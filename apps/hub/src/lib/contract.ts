@@ -109,7 +109,7 @@ export const PLOT_ID = /^\d{6}_\d\.\d{4}\.(?:AR_\d+\.)?\d+(?:\/\d+)?$/;
 export const WAITING_KINDS = ["order", "blocking", "message", "import", "finding", "plot", "invoices"] as const;
 export type WaitingKind = (typeof WAITING_KINDS)[number];
 /** The agents that the desk asks what waits for the person, and what each may name. An agent joins the desk with an entry here. The hub knows its own cards itself. */
-export const WAITING_FROM = { invoices: ["blocking", "message", "import", "finding", "invoices"] } as const satisfies Partial<Record<AgentId, readonly WaitingKind[]>>;
+export const WAITING_FROM = { invoices: ["blocking", "message", "import", "finding", "invoices"], parcel: ["plot"] } as const satisfies Partial<Record<AgentId, readonly WaitingKind[]>>;
 export type WaitingAgent = keyof typeof WAITING_FROM;
 export const WAITING_AGENTS = Object.keys(WAITING_FROM) as WaitingAgent[];
 /** Something that only the person can move on. The texts are ready. It says where the decision is made, and never makes one. */
@@ -129,8 +129,8 @@ export interface WaitingThing {
   since: string | null;
   /** The invoice whose trail begins here. */
   invoice?: string;
-  /** A conversation, a view of the invoices, or the main plot of a project. */
-  opens: { conversation: string } | { view: InvoicesView } | { plot: string };
+  /** A conversation, a view of the invoices, or the main plot of a project with the variant to begin with. */
+  opens: { conversation: string } | { view: InvoicesView } | { plot: string; variant?: number };
 }
 
 export interface InvoicesData {

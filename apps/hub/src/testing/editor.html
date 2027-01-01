@@ -1,10 +1,10 @@
 <!doctype html><meta charset="utf-8"><title>Edytor</title>
-<h1></h1><p role="status"></p><p id="version"></p><button>Wariant 1</button><button>Wariant 2</button><label>Notatka <input></label>
+<h1></h1><p role="status"></p><p id="version"></p><button>Wariant 1</button><button>Wariant 2</button><button id="save">Zapisz układ</button><label>Notatka <input></label>
 <script>
   // Speaks to the hub like the real editor of parcel-analysis.
   const parcel = new URLSearchParams(location.search).get("parcel");
   document.querySelector("h1").textContent = parcel ? `Edytor ${parcel}` : `Mapa ${new URLSearchParams(location.search).get("at")}`;
-  let host = "", variant = 0;
+  let host = "", variant = Number(new URLSearchParams(location.search).get("variant"));
   const tell = () => host && parcel && parent.postMessage({ type: "open", parcel, variant }, host);
   addEventListener("message", ({ origin, data }) => {
     host = origin;
@@ -13,7 +13,8 @@
     document.documentElement.dataset.mode = data.mode;
     tell();
   });
-  document.querySelectorAll("button").forEach((b, i) => { b.onclick = () => { variant = i; tell(); if (!parcel) parent.postMessage({ type: "pick", parcel: "326201_1.4119.16/9" }, host); }; });
+  document.querySelector("#save").onclick = () => parent.postMessage({ type: "changed" }, host);
+  document.querySelectorAll("button:not(#save)").forEach((b, i) => { b.onclick = () => { variant = i; tell(); if (!parcel) parent.postMessage({ type: "pick", parcel: "326201_1.4119.16/9" }, host); }; });
   document.querySelector("input").oninput = ({ target }) => parent.postMessage({ type: "unsaved", unsaved: !!target.value }, host);
   addEventListener("keydown", ({ key }) => { if (key === "Escape") parent.postMessage({ type: "escape" }, host); });
   parent.postMessage({ type: "ready" }, "*");

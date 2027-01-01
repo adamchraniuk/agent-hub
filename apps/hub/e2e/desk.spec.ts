@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { MANY, waits } from "../src/testing/desk";
+import { MANY, plotWaits, waits } from "../src/testing/desk";
 
 const AGENTS = "http://127.0.0.1:3042";
 const field = (page: Page) => page.getByRole("textbox", { name: "Wiadomość", exact: true });
@@ -150,30 +150,66 @@ test("a trail begins at a Finding with an Invoice, and not where there is none",
   await expect(things(page).filter({ hasText: "Duplikat" }).getByRole("link", { name: "Pokaż nić" })).toHaveAttribute("href", `/trails/invoice/${waits().invoice}`);
 });
 
-/** No agent of plots is asked yet, so the answer of another one stands for it. The screen does not know the difference. */
-test("a plot opens its editor, a question there begins a conversation about it, and closing the window asks what still waits", async ({ page }) => {
+test("a plot opens its editor with the named variant, and a question there begins a conversation about it", async ({ page }) => {
   const id = "326201_1.4119.16/9";
-  const { view: _, invoice: __, ...row } = waits({ id, kind: "plot", title: "Złamane zasady: 2", company: "", detail: "Działka 16/9", amount: "", action: "Popraw układ" });
-  let left = [{ ...row, opens: { plot: id } }];
-  await page.route("**/api/waiting/invoices", (route) => route.fulfill({ json: left }));
+  await agentHas(page, { plots: [plotWaits()] });
   await page.goto("/");
   await expect(title(page)).toHaveText("Czeka na Ciebie jedna rzecz");
+  await expect(things(page)).toContainText("złamane zasady: 2. Pierwsza: „Odległość od granicy”");
   await page.getByRole("button", { name: /^Popraw układ/ }).click();
   await expect(page.frameLocator("iframe").getByRole("heading")).toHaveText(`Edytor ${id}`);
+  await expect(page.locator("iframe")).toHaveAttribute("src", /&parcel=326201_1\.4119\.16%2F9&variant=1$/);
   await page.keyboard.press("Escape");
   await expect(things(page)).toHaveCount(1);
   await page.getByRole("button", { name: /^Popraw układ/ }).click();
-  left = [];
-  await page.goBack();
-  await expect(title(page)).toHaveText(/^(Nic na Ciebie nie czeka|Od czego zaczniemy)/);
-
-  left = [{ ...row, opens: { plot: id } }];
-  await page.reload();
-  await page.getByRole("button", { name: /^Popraw układ/ }).click();
+  await expect(page.getByRole("dialog")).toContainText("W tej rozmowie nie było jeszcze mowy o tej działce.");
   await page.getByRole("dialog").getByRole("button", { name: "Zapytaj o nią" }).click();
   await expect(page).toHaveURL(/\/\?c=/);
   await expect(page.getByLabel("Co zmienić")).toBeVisible();
   await expect(page.frameLocator("iframe").getByRole("heading")).toHaveText(`Edytor ${id}`);
+  await page.getByLabel("Co zmienić").fill("Więcej drzew");
+  await page.getByLabel("Co zmienić").press("Enter");
+  await expect.poll(async () => ((await (await page.request.get(`${AGENTS}/stats`)).json()).bodies as { path: string; body: { text: string; selected: number } }[]).find(({ body }) => body.text === "Więcej drzew")?.body.selected).toBe(1);
+});
+
+test("the desk asks again once after many saves of a plot, and neither this nor another variant loads the editor again", async ({ page }) => {
+  const asked: number[] = [];
+  page.on("request", (r) => { if (r.url().endsWith("/api/waiting/parcel")) asked.push(Date.now()); });
+  await agentHas(page, { plots: [plotWaits()] });
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Popraw układ/ }).click();
+  await page.getByRole("button", { name: "Z prawej" }).click();
+  const editor = page.frameLocator("iframe");
+  await expect(editor.getByRole("heading")).toBeVisible();
+  await editor.getByLabel("Notatka").fill("moje słowa");
+  await expect(things(page)).toHaveCount(1);
+  const before = asked.length;
+  await agentHas(page, { plots: [plotWaits({ variant: 0, title: "Złamane zasady: nadal" })] });
+  for (let i = 0; i < 5; i++) await editor.getByRole("button", { name: "Zapisz układ" }).click();
+  await expect(things(page)).toContainText("Złamane zasady: nadal");
+  expect(asked.length - before).toBe(1);
+  await page.getByRole("button", { name: /^Popraw układ/ }).click();
+  await expect(editor.getByLabel("Notatka")).toHaveValue("moje słowa");
+  await agentHas(page, { plots: [] });
+  await editor.getByRole("button", { name: "Zapisz układ" }).click();
+  await expect(title(page)).toHaveText(/^(Nic na Ciebie nie czeka|Od czego zaczniemy)/);
+  await expect(editor.getByLabel("Notatka")).toHaveValue("moje słowa");
+});
+
+test("thirty plots do not push the invoices away: the plots after the third are one row, which opens the rest", async ({ page }) => {
+  await agentHas(page, { things: MANY.filter(({ id }) => id === "all"), plots: Array.from({ length: 30 }, (_, i) => plotWaits({ id: `326201_1.4119.${i + 1}`, plot: `326201_1.4119.${i + 1}`, title: `Złamane zasady: działka ${i + 1}`, since: `2026-12-28T12:00:${String(i).padStart(2, "0")}.000Z` })) });
+  await page.goto("/");
+  await expect(title(page)).toHaveText("Czeka na Ciebie 31 rzeczy");
+  expect(await names(page)).toEqual([1, 2, 3].map((n) => `Złamane zasady: działka ${n}`).concat("Złamane zasady: kolejne działki (27)", "Faktury do sprawdzenia: 200"));
+  await expect(things(page).last()).toBeInViewport();
+  await expect(page.getByRole("button", { name: /^Pokaż wszystkie/ })).toHaveCount(0);
+  await page.getByRole("button", { name: /^Pokaż je/ }).focus();
+  await page.keyboard.press("Enter");
+  await expect(things(page)).toHaveCount(31);
+  await expect(things(page).nth(3).getByRole("button")).toBeFocused();
+  await expect(title(page)).toHaveText("Czeka na Ciebie 31 rzeczy");
+  await page.getByRole("button", { name: "Pokaż mniej" }).click();
+  await expect(things(page)).toHaveCount(5);
 });
 
 test("the number of things has its own form in each language", async ({ page, browser }) => {

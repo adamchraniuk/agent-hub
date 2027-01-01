@@ -24,14 +24,16 @@ export interface SavedPlot {
 
 export const partOf = ({ data, fromFixture, reading }: SavedPlot): SitePart => ({ sources: JSON.parse(data) as ParcelSources, fromFixture, reading: reading ? (JSON.parse(reading) as PlanReading) : null });
 
+export const contentOf = (plots: SavedPlot[]): string =>
+  [spoken(), ...plots.flatMap(({ data, fromFixture, reading }) => [fromFixture, ...[data, reading ?? ""].map((text) => createHash("sha256").update(text).digest("base64"))])].join(" ");
+
 /**
  * The card of a site as the data of its plots and the readings of their plans stand in the files, computed once. Its gaps are texts, so each language has its own card.
  * Everybody gets the same object, so it cannot be changed, and what one person typed is added outside, by `withUser`.
  */
 export function cardFrom(...plots: SavedPlot[]): ParcelCard {
   const cards = (holder.parcelCards ??= new Map());
-  const madeOf = [spoken(), ...plots.flatMap(({ data, fromFixture, reading }) => [fromFixture, ...[data, reading ?? ""].map((text) => createHash("sha256").update(text).digest("base64"))])];
-  const key = madeOf.join(" ");
+  const key = contentOf(plots);
   const card = cards.get(key) ?? frozen(buildSiteCard(plots.map(partOf)));
   cards.delete(key);
   cards.set(key, card);
