@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { byAge, matching } from "./talks";
+import { byAge, matching, repeated } from "./talks";
 
 test("conversations stand under the days of the calendar, in the order in which they came, without empty groups", () => {
   const now = new Date(2027, 0, 2, 0, 30);
@@ -17,4 +17,10 @@ test("a title is found by words in any order, also without the Polish signs", ()
   expect(found("a4 papier")).toEqual(["Papier A4 dla biura"]);
   expect(found("  ")).toHaveLength(3);
   expect(found("toner")).toEqual([]);
+});
+
+test("only a title that stands in the list again is repeated", () => {
+  const titled = (...titles: string[]) => [...repeated(titles.map((title) => ({ title })))];
+  expect(titled("Toner", "Papier", "Toner", "Toner", "toner")).toEqual(["Toner"]);
+  expect(titled("Toner", "Papier")).toEqual([]);
 });

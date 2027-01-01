@@ -143,3 +143,53 @@ test("a conversation in which an agent works says so, and stops saying it", asyn
   await ended(page, id);
   await expect(talk(page, "papier wolno")).not.toContainText("agent pracuje");
 });
+
+test("two hundred conversations scroll inside the column, the open one is in sight, and the same titles have their time", async ({ page }) => {
+  const now = new Date();
+  const rows = Array.from({ length: 200 }, (_, i) => ({ id: `dawna-${i}`, title: i % 50 ? `Rozmowa numer ${i}` : "Pokaż działkę", updatedAt: new Date(now.getTime() - i * 6 * 3_600_000).toISOString(), active: false }));
+  await page.route(/\/api\/conversations$/, (route) => route.fulfill({ json: rows }));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/?c=dawna-150");
+  const items = list(page).getByRole("listitem");
+  await expect(items).toHaveCount(200);
+  await expect(list(page).locator("[aria-current]")).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
+  await expect(side(page).locator(".account > summary")).toBeInViewport({ ratio: 1 });
+  await expect(list(page).getByRole("link", { name: "Wszystkie rozmowy" })).toBeInViewport({ ratio: 1 });
+  const same = items.filter({ hasText: "Pokaż działkę" }).locator("small");
+  await expect(same).toHaveCount(4);
+  expect(new Set(await same.allTextContents()).size).toBe(4);
+  await expect(items.filter({ hasText: "Rozmowa numer 7" }).first().locator("small")).toHaveCount(0);
+  await list(page).getByRole("searchbox").fill("numer 199");
+  await expect(items).toHaveCount(1);
+});
+
+test("the column works from the keyboard in the order in which it is seen, and the button to delete shows itself", async ({ page }) => {
+  await make(page, "Potrzebuję 37 ryz papieru A4");
+  for (const width of [1440, 380]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/");
+    const fold = side(page).getByRole("button", { name: "Zwiń listę" });
+    if (width === 380) {
+      await opener(page).focus();
+      await page.keyboard.press("Enter");
+      await expect(fold).toBeFocused();
+    } else await fold.focus();
+    await expect(talk(page, "Potrzebuję 37 ryz papieru A4")).toBeVisible();
+    const drop = list(page).getByRole("button", { name: /^Usuń z listy/ });
+    for (const next of [side(page).getByRole("link", { name: "Nowa rozmowa" }), side(page).getByRole("link", { name: "Biurko" }), side(page).getByRole("link", { name: "Artefakty" }), talk(page, "Potrzebuję 37 ryz papieru A4"), drop, list(page).getByRole("link", { name: "Wszystkie rozmowy" }), side(page).locator(".account > summary")]) {
+      await page.keyboard.press("Tab");
+      await expect(next).toBeFocused();
+      if (next === drop) await expect(drop).toHaveCSS("opacity", "1");
+    }
+    if (width === 1440) continue;
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("Rozmawiasz jako gość.")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByText("Rozmawiasz jako gość.")).toBeHidden();
+    await expect(list(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(list(page)).toBeHidden();
+    await expect(opener(page)).toBeFocused();
+  }
+});

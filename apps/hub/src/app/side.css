@@ -1,7 +1,8 @@
 /* The column on the left. It is a slot of the grid, and the column in it may be wider than the slot, when it lies over the page. */
 .shell { container: shell / inline-size; grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr); }
 .shell > .top, .shell > .page { grid-column: 2; }
-.side { --whole: 264px; --narrow: 64px; grid-row: 1 / -1; grid-column: 1; position: relative; z-index: 6; width: var(--whole); min-height: 0; }
+/* Red is only for what waits for the person, so an agent at work has a calm green. */
+.side { --working: #8be3bd; --whole: 264px; --narrow: 64px; grid-row: 1 / -1; grid-column: 1; position: relative; z-index: 6; width: var(--whole); min-height: 0; }
 .side.folded { width: var(--narrow); }
 .side .column { container: side / inline-size; position: absolute; z-index: 1; inset: 0 auto 0 0; width: 100%; background: var(--desk-2); }
 .side.over .column { width: min(300px, calc(100cqw - 48px)); box-shadow: var(--lift); }
@@ -22,7 +23,7 @@
 .side .column > div > nav a:hover { color: var(--on-desk); background: color-mix(in srgb, var(--desk) 60%, transparent); }
 .side .column > div > nav a[aria-current] { background: var(--desk); color: var(--on-desk); }
 .side .count { margin-left: auto; min-width: 24px; padding: 1px 7px; border-radius: var(--pill); background: var(--thread); color: var(--on-thread); font-size: var(--t1); text-align: center; }
-.side .busy { flex: none; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--thread); }
+.side .busy { flex: none; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--working); }
 .side nav .busy { margin-left: auto; }
 
 .talk-list { flex: 1; display: flex; flex-direction: column; gap: 6px; min-height: 0; color: var(--on-desk-2); }
@@ -30,11 +31,15 @@
 .talk-list input::placeholder { color: var(--on-desk-2); opacity: 1; }
 .talk-list p { padding: 4px 13px; font-size: var(--t2); }
 .talk-list [role=alert] { padding: 8px 12px; border-radius: var(--r1); background: var(--bad-bg); color: var(--bad); }
-.talk-list > div { flex: 1; min-height: 0; margin-right: -8px; padding-right: 8px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--on-desk-2) 45%, transparent) transparent; }
+.talk-list > div { flex: 1; min-height: 0; margin-right: -8px; padding-right: 8px; padding-bottom: 24px; overflow-y: auto; mask-image: linear-gradient(to top, transparent, #000 28px); scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--on-desk-2) 45%, transparent) transparent; }
 .talk-list h2 { position: sticky; top: 0; z-index: 1; padding: 10px 13px 4px; background: var(--desk-2); font-size: var(--t1); font-weight: 600; }
+.talk-list [data-talk] { scroll-margin: 34px 0 28px; }
+.talk-list .every { flex: none; display: flex; align-items: center; min-height: 44px; padding: 0 13px; border-top: 1px solid color-mix(in srgb, var(--on-desk-2) 35%, transparent); color: inherit; font-size: var(--t2); text-underline-offset: 3px; }
+.talk-list .every:is(:hover, [aria-current]) { color: var(--on-desk); }
+.talk-list .every[aria-current] { font-weight: 700; }
 .talk-list li { position: relative; display: flex; align-items: center; border-radius: var(--r1); }
 .talk-list li:is(:hover, :focus-within) { background: color-mix(in srgb, var(--desk) 60%, transparent); }
-.talk-list li.here { background: var(--desk); box-shadow: inset 3px 0 var(--thread); color: var(--on-desk); }
+.talk-list li.here { background: var(--desk); box-shadow: inset 3px 0 var(--on-desk); color: var(--on-desk); }
 .talk-list li a { flex: 1; display: grid; align-content: center; min-width: 0; min-height: 38px; padding: 4px 0 4px 13px; color: inherit; font-size: var(--t2); text-decoration: none; }
 .talk-list li a:hover { color: var(--on-desk); }
 .talk-list li a > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -53,6 +58,7 @@
 .side .account > div :focus-visible { outline-color: var(--act); }
 .side .account nav a:is(:hover, [aria-current]) { background: var(--pick); }
 
+@container side (min-width: 101px) { .side .column > div > nav a.when-folded { display: none; } }
 @container side (max-width: 100px) {
   .side .head { padding: 0; justify-content: center; }
   .side .head b, .talk-list { display: none; }

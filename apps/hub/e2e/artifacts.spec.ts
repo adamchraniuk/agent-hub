@@ -83,7 +83,7 @@ test("a plot: one artifact that opens its current project, and the way back to t
   const dialogs: string[] = [];
   page.on("dialog", (dialog) => { dialogs.push(dialog.message()); void dialog.accept(); });
   const talk = page.getByRole("button", { name: /^Usuń rozmowę: Odczytaj plan działki/ }).first();
-  await page.getByRole("link", { name: "Rozmowy", exact: true }).click();
+  await page.getByRole("link", { name: "Wszystkie rozmowy" }).click();
   await expect(talk).toBeVisible();
   const before = await page.getByRole("list", { name: "Lista rozmów" }).getByRole("listitem").count();
   await talk.click();

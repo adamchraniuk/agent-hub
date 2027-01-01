@@ -19,6 +19,12 @@ export function byAge<T extends Pick<TalkRow, "updatedAt">>(talks: T[], now = ne
   return AGES.map((age) => ({ age, talks: talks.filter((talk) => ageOf(talk) === age) })).filter((group) => group.talks.length);
 }
 
+/** Titles that stand in the list more than once, so each of them needs its time. */
+export const repeated = (talks: Pick<TalkRow, "title">[]): Set<string> => {
+  const seen = new Set<string>();
+  return new Set(talks.flatMap(({ title }) => (seen.has(title) ? [title] : (seen.add(title), []))));
+};
+
 const plain = (text: string) => text.toLowerCase().replaceAll("ł", "l").normalize("NFD").replace(/\p{M}/gu, "");
 /** Every word, in any order, also typed without the Polish signs. */
 export const matching = <T extends Pick<TalkRow, "title">>(talks: T[], typed: string): T[] => {

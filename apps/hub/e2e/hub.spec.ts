@@ -189,7 +189,7 @@ test("files are added with the button, by dropping and by pasting, and go withou
 
   await page.reload();
   await expect(sent.getByRole("listitem")).toHaveText(["faktura.xml", "zepsuta.xml", "obca.xml"]);
-  await page.getByRole("link", { name: "Rozmowy", exact: true }).click();
+  await page.getByRole("link", { name: "Wszystkie rozmowy" }).click();
   await expect(page.getByRole("list", { name: "Lista rozmów" }).getByRole("link", { name: /^faktura\.xml, zepsuta\.xml, obca\.xml/ }).first()).toBeVisible();
 });
 
@@ -553,7 +553,7 @@ test("on a phone the list of conversations and the plot open over the chat", asy
   await page.getByRole("button", { name: "Zła odpowiedź" }).click();
   await page.screenshot({ path: "test-results/phone-chat.png" });
   await page.getByRole("button", { name: "Menu i rozmowy" }).click();
-  await page.getByRole("link", { name: "Rozmowy", exact: true }).click();
+  await page.getByRole("link", { name: "Wszystkie rozmowy" }).click();
   await page.screenshot({ path: "test-results/phone-list.png" });
   await page.getByRole("list", { name: "Lista rozmów" }).getByRole("link", { name: /^Pokaż działkę/ }).first().click();
   await expect(page.getByText("Działka 326201_1.4119.16/9: 1039 m²")).toBeVisible();

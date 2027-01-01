@@ -70,7 +70,7 @@ test("closing a tab: another one stays where it is, and the current one gives it
   await shut(page, "Potrzebuję 42 ryz papieru A4").click();
   await expect(page).toHaveURL("/");
   await expect(tabs(page)).toBeHidden();
-  await main(page, "Rozmowy").click();
+  await page.getByRole("link", { name: "Wszystkie rozmowy" }).click();
   await expect(page.getByRole("list", { name: "Lista rozmów" }).getByRole("link", { name: "Potrzebuję 42 ryz papieru A4" }).first()).toBeVisible();
 });
 
@@ -86,7 +86,7 @@ test("a deleted conversation and a deleted artifact lose their tabs, and a new n
   await page.getByRole("button", { name: "Usuń", exact: true }).click();
   await expect(page).toHaveURL("/artifacts");
   await expect(tab(page, "Tekst o kinie")).toHaveCount(0);
-  await main(page, "Rozmowy").click();
+  await page.getByRole("link", { name: "Wszystkie rozmowy" }).click();
   await page.getByRole("button", { name: "Usuń rozmowę: Popraw błędy: Wczoraj poszłem do kina" }).click();
   await expect(tabs(page)).toBeHidden();
 });
@@ -95,7 +95,7 @@ test("a message that is not sent waits in its conversation, and picked files are
   const [first, second] = await make(page, "Potrzebuję 51 ryz papieru A4", "Potrzebuję 52 ryz papieru A4");
   await page.goto(`/?c=${first}`);
   await expect(tab(page, "Potrzebuję 51 ryz papieru A4")).toBeVisible();
-  await main(page, "Rozmowy").click();
+  await page.getByRole("link", { name: "Wszystkie rozmowy" }).click();
   await page.getByRole("list", { name: "Lista rozmów" }).getByRole("link", { name: "Potrzebuję 52 ryz papieru A4" }).click();
   await field(page).fill("a do tego toner");
   await tab(page, "Potrzebuję 51 ryz papieru A4").click();
@@ -109,7 +109,7 @@ test("a message that is not sent waits in its conversation, and picked files are
   await shut(page, "Potrzebuję 52 ryz papieru A4").click();
   await main(page, "Biurko").click();
   await expect(field(page)).toHaveValue("zaczęte na biurku");
-  await main(page, "Rozmowy").click();
+  await page.getByRole("link", { name: "Wszystkie rozmowy" }).click();
   await page.getByRole("list", { name: "Lista rozmów" }).getByRole("link", { name: "Potrzebuję 52 ryz papieru A4" }).click();
   await expect(field(page)).toHaveValue("a do tego toner");
 

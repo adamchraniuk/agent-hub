@@ -3,9 +3,10 @@
 import { useSay } from "language/react";
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { Icon, type IconName } from "ui/react";
+import { dated, timeOf } from "./api";
 import { FIELD, LIST_COOKIE, SHELL } from "./places";
 import { TalkLink } from "./TalkLink";
-import { type Age, byAge, matching, useRemoveTalk } from "./talks";
+import { type Age, byAge, matching, repeated, useRemoveTalk } from "./talks";
 import { useThings } from "./Things";
 
 /** From this width of the hub the whole list stands beside the page. The same as in side.css. */
@@ -71,6 +72,9 @@ export function SideList({ path, talk, folded, over, onOver, opener, account }: 
     requestAnimationFrame(() => document.getElementById(FIELD)?.focus());
   }, [path, talk]);
 
+  const hasTalks = !!talks.data;
+  useEffect(() => { if (talk) side.current?.querySelector(`[data-talk="${CSS.escape(talk)}"]`)?.scrollIntoView({ block: "nearest" }); }, [talk, hasTalks]);
+
   const turn = () => {
     if (over || !hasRoom) return onOver(!over);
     setFolded(!isFolded);
@@ -81,19 +85,20 @@ export function SideList({ path, talk, folded, over, onOver, opener, account }: 
   const all = talks.data ?? [];
   const hasFilter = all.length > MANY;
   const found = hasFilter ? matching(all, typed) : all;
+  const again = repeated(found);
   const names: Record<Age, string> = { today: say("Dzisiaj", "Today"), yesterday: say("Wczoraj", "Yesterday"), week: say("Ostatnie 7 dni", "Last 7 days"), older: say("Starsze", "Older") };
   const isBusy = all.some((one) => one.active);
   const drop = async (id: string) => {
     const at = found.findIndex((one) => one.id === id);
     const next = found[at + 1] ?? found[at - 1];
     if (!(await remove(id))) return;
-    (side.current?.querySelector<HTMLElement>(next ? `[data-talk="${CSS.escape(next.id)}"]` : "nav a[href='/conversations']"))?.focus();
+    (side.current?.querySelector<HTMLElement>(next ? `[data-talk="${CSS.escape(next.id)}"]` : ".every"))?.focus();
   };
   const begin = () => {
     begins.current = true;
     if (path === "/" && !talk) { begins.current = false; document.getElementById(FIELD)?.focus(); }
   };
-  const place = (href: string, name: string, icon: IconName, now: boolean, more?: ReactNode) => <TalkLink href={href} title={name} aria-current={now ? "page" : undefined}><Icon name={icon} /><span>{name}</span>{more}</TalkLink>;
+  const place = (href: string, name: string, icon: IconName, now: boolean, more?: ReactNode, className?: string) => <TalkLink className={className} href={href} title={name} aria-current={now ? "page" : undefined}><Icon name={icon} /><span>{name}</span>{more}</TalkLink>;
 
   return (
     <aside ref={side} className={`side ${isFolded ? "folded" : ""} ${over ? "over" : ""}`} aria-label={say("Menu", "Menu")} onClick={(event) => { if (over && (event.target as Element).closest("a")) onOver(false); }}>
@@ -103,7 +108,7 @@ export function SideList({ path, talk, folded, over, onOver, opener, account }: 
         <nav aria-label={say("Główna", "Main")}>
           {place("/", say("Biurko", "Desk"), "desk", path === "/" && !talk, !!waiting && <b className="count"><span aria-hidden="true">{waiting}</span><span className="vh">{say(`, czeka: ${waiting}`, `, waiting: ${waiting}`)}</span></b>)}
           {place("/artifacts", say("Artefakty", "Artifacts"), "artifacts", path === "/artifacts")}
-          {place("/conversations", say("Rozmowy", "Conversations"), "chat", path === "/conversations", isBusy && <i className="busy" />)}
+          {place("/conversations", say("Rozmowy", "Conversations"), "chat", path === "/conversations", isBusy && <i className="busy" />, "when-folded")}
         </nav>
         <section className="talk-list" aria-label={say("Twoje rozmowy", "Your conversations")}>
           {hasFilter && <input type="search" value={typed} onChange={(event) => setTyped(event.target.value)} aria-label={say("Szukaj rozmowy", "Find a conversation")} placeholder={say("Szukaj rozmowy", "Find a conversation")} />}
@@ -113,15 +118,17 @@ export function SideList({ path, talk, folded, over, onOver, opener, account }: 
             {all.length > 0 && !found.length && <p role="status">{say("Żadna rozmowa nie pasuje.", "No conversation fits.")}</p>}
             {byAge(found).map((group) => (
               <section key={group.age}><h2>{names[group.age]}</h2>
-                <ul aria-label={names[group.age]}>{group.talks.map(({ id, title, active }) => (
-                  <li key={id} className={path === "/" && talk === id ? "here" : undefined}>
-                    <TalkLink data-talk={id} href={`/?c=${encodeURIComponent(id)}`} title={title} aria-current={path === "/" && talk === id ? "page" : undefined}><span>{title}</span>{active && <small><i className="busy" />{say("agent pracuje", "an agent is working")}</small>}</TalkLink>
-                    <button type="button" aria-label={say(`Usuń z listy: ${title}`, `Delete from the list: ${title}`)} title={say("Usuń", "Delete")} onClick={() => void drop(id)}><Icon name="close" /></button>
-                  </li>
-                ))}</ul>
+                <ul aria-label={names[group.age]}>{group.talks.map(({ id, title, active, updatedAt }) => {
+                  const at = again.has(title) ? (group.age === "today" || group.age === "yesterday" ? timeOf(updatedAt) : dated(updatedAt)) : "";
+                  return <li key={id} className={path === "/" && talk === id ? "here" : undefined}>
+                    <TalkLink data-talk={id} href={`/?c=${encodeURIComponent(id)}`} title={title} aria-current={path === "/" && talk === id ? "page" : undefined}><span>{title}</span>{(active || at) && <small>{active && <><i className="busy" />{say("agent pracuje", "an agent is working")}</>}{active && at && " · "}{at}</small>}</TalkLink>
+                    <button type="button" aria-label={[say(`Usuń z listy: ${title}`, `Delete from the list: ${title}`), at].filter(Boolean).join(", ")} title={say("Usuń", "Delete")} onClick={() => void drop(id)}><Icon name="close" /></button>
+                  </li>;
+                })}</ul>
               </section>
             ))}
           </div>
+          <TalkLink className="every" href="/conversations" aria-current={path === "/conversations" ? "page" : undefined}>{say("Wszystkie rozmowy", "All conversations")}</TalkLink>
         </section>
         {account}
       </div></div>

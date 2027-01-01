@@ -239,7 +239,7 @@ test("text that is not saved in the window: the hub asks before each way that wo
   const ways = [
     () => page.getByRole("link", { name: "Nowa rozmowa" }).click(),
     () => page.getByRole("link", { name: "Biurko" }).click(),
-    () => page.getByRole("link", { name: "Rozmowy", exact: true }).click(),
+    () => page.getByRole("link", { name: "Wszystkie rozmowy" }).click(),
     () => opened(page).getByRole("link").first().click(),
     () => opened(page).getByRole("button", { name: /^Zamknij kartę/ }).last().click(),
     () => page.getByRole("link", { name: "Artefakty" }).click(),
