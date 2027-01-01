@@ -1,4 +1,5 @@
 import type { Database } from "database";
+import { startOf } from "../period";
 import type { AgentHealth, HubHistory, HubLoad } from "../contract";
 
 /** Times count only for work that came to its end. A task that was stopped or lost its worker has no time of work of its own. */
@@ -18,7 +19,7 @@ export class MonitoringStore {
   /** The last days, today included, as the calendar of the given time zone counts them. */
   history(days: number, zone: string): Promise<HubHistory> {
     return this.db.together(async (db) => {
-      const { from } = (await db.one<{ from: string }>(`SELECT (date_trunc('day', now() AT TIME ZONE $2) - ($1::int - 1) * interval '1 day') AT TIME ZONE $2 AS "from"`, [days, zone]))!;
+      const { from } = (await db.one<{ from: string }>(`SELECT ${startOf("$1", "$2")} AS "from"`, [days, zone]))!;
       const DAY = "to_char(started_at AT TIME ZONE $2, 'YYYY-MM-DD')";
       return {
         from,
