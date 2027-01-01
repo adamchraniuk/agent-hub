@@ -22,11 +22,11 @@ export const MANY: Said[] = [
 const REASONS = ["W tym miesiącu nie było faktury", "Umowa z tą firmą się skończyła"];
 const missing = (id: string, name: string, amount: string, company = "Northdesk") => waits({
   id, kind: "finding", title: `Brak faktury: ${name}`, company, detail: "grudzień 2026", amount, since: "2026-12-01", view: { company, month: "2026-12", finding: id }, invoice: undefined,
-  fine: { reasons: REASONS }, alike: { key: `missing ${company} 2026-12`, name, title: "Brak faktury", detail: "grudzień 2026", view: { company, month: "2026-12", tab: "queue" } },
+  fine: { reasons: REASONS }, alike: { key: `missing ${company} 2026-12`, name, title: "Brak faktury", detail: "grudzień 2026", view: { company, month: "2026-12", tab: "queue", finding: id } },
 });
 /** As an agent says it that lets a Finding be closed on the desk: three alike, one alone, one that stops an approval, and one about which the company was asked. */
 export const CLEARABLE: Said[] = [
-  waits({ id: "blocks", fine: { reasons: [] } }),
+  waits({ id: "blocks", fine: { reasons: [] }, alike: { key: "duplicate", name: "Chmurnik Software", title: "Duplikat", detail: "grudzień 2026", view: queue } }),
   missing("gone-1", "Telekom Świerszcz", "184,50 zł"), missing("gone-2", "Energia Modrzew", "1 284,12 zł"), missing("gone-3", "Biuro Rachunkowe Sowa", "615,00 zł"),
   missing("alone", "Chmurnik Software", "492,00 zł", "Kwarcowa Piekarnia"),
   { ...missing("asked", "Opakowania Szary Zając", "1 131,60 zł", "Studio Trzmiel"), answer: { asked: "2026-12-30T10:00:00.000Z", until: "2027-01-06" } },

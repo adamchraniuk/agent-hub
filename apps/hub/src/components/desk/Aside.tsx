@@ -1,26 +1,36 @@
+import { useSay } from "language/react";
+import { useState } from "react";
 import type { WaitingThing } from "@/lib/contract";
+import type { Row } from "@/lib/waiting/order";
+import { titleOf } from "./words";
 
 interface Props {
   title: string;
-  things: WaitingThing[];
-  open?: boolean;
+  rows: Row[];
   when: (thing: WaitingThing) => string;
   /** The words of the button. */
-  does: (thing: WaitingThing) => string;
-  onDo: (thing: WaitingThing) => void;
+  does: (row: Row) => string;
+  onDo: (row: Row) => void;
 }
 
-/** Things that do not wait for the person now. They are counted apart from the heading. */
-export function Aside({ title, things, open, when, does, onDo }: Props) {
+/** What does not wait for the person now. It is counted apart from the heading, and stays closed until the person opens it. */
+export function Aside({ title, rows, when, does, onDo }: Props) {
+  const say = useSay();
+  const [open, setOpen] = useState(false);
+  if (!rows.length) return null;
   return (
-    <details className="away" open={open}>
-      <summary>{title} ({things.length})</summary>
-      <ul aria-label={title}>{things.map((thing) => (
-        <li key={`${thing.kind} ${thing.id}`}>
-          <p><b>{thing.title}</b><small>{[thing.company, when(thing)].filter(Boolean).join(" · ")}</small></p>
-          <button type="button" aria-label={`${does(thing)}: ${thing.title}`} onClick={() => onDo(thing)}>{does(thing)}</button>
-        </li>
-      ))}</ul>
+    <details className="away" open={open} onToggle={({ currentTarget }) => setOpen(currentTarget.open)}>
+      <summary>{title} ({rows.length})</summary>
+      <ul aria-label={title}>{rows.map((row) => {
+        const first = row.things[0]!;
+        const name = titleOf(say, row);
+        return (
+          <li key={row.key}>
+            <p><b>{name}</b><small>{[first.company, when(first)].filter(Boolean).join(" · ")}</small></p>
+            <button type="button" aria-label={`${does(row)}: ${name}`} onClick={() => onDo(row)}>{does(row)}</button>
+          </li>
+        );
+      })}</ul>
     </details>
   );
 }

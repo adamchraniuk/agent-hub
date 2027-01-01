@@ -5,12 +5,12 @@ import { useSay } from "language/react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { agentNames, type WaitingThing } from "@/lib/contract";
-import { rowsOf } from "@/lib/waiting/order";
+import { countOf, type Row, rowsByDay, rowsOf } from "@/lib/waiting/order";
 import { dated, messageOf } from "../api";
 import { useThings } from "../Things";
 import { Aside } from "./Aside";
 import { Thing } from "./Thing";
-import { dayOf } from "./words";
+import { dayOf, saidOf, wholeOf } from "./words";
 
 const SHOWN = 6;
 const RECENT = 4;
@@ -64,6 +64,7 @@ export function Desk({ examples, onAsk, onOpen }: Props) {
   const isNew = talks.data?.length === 0 && artifacts.data?.length === 0;
   const begins = isNew && !mine.length && !asked.length && !later.length;
   const rows = rowsOf(mine, opened);
+  const count = countOf(mine);
   const listed = all ? rows : rows.slice(0, SHOWN);
   useEffect(() => {
     if (!goTo) return;
@@ -87,10 +88,10 @@ export function Desk({ examples, onAsk, onOpen }: Props) {
       return false;
     }
   };
-  const awayFrom = (at: number, name: string, things: WaitingThing[]) => (until: string) => void change(at, () => putOff(things, until), { text: say(`Odłożone: ${name}. Wróci ${dayOf(until)}.`, `Put off: ${name}. It comes back on ${dayOf(until)}.`), things, undo: () => putOff(things, null) });
-  const fine = (at: number, thing: WaitingThing) => (reason: string) => change(at, () => settle(thing, reason), { text: say(`W porządku. ${thing.title}.`, `Fine. ${thing.title}.`), reason, things: [thing], undo: () => settle(thing, null) });
+  const awayFrom = (at: number, row: Row) => (until: string) => void change(at, () => putOff(row.things, until), { text: say(`Odłożone: ${saidOf(say, row)}. Wróci ${dayOf(until)}.`, `Put off: ${saidOf(say, row)}. It comes back on ${dayOf(until)}.`), things: row.things, undo: () => putOff(row.things, null) });
+  const fine = (at: number, thing: WaitingThing) => (reason: string) => change(at, () => settle(thing, reason), { text: say(`Oznaczono jako w porządku: ${saidOf(say, { things: [thing] })}.`, `Marked as fine: ${saidOf(say, { things: [thing] })}.`), reason, things: [thing], undo: () => settle(thing, null) });
 
-  const heading = mine.length ? (complete ? waitingWords(say, mine.length) : say("Czeka na Ciebie", "Waiting for you"))
+  const heading = mine.length ? (complete ? waitingWords(say, count) : say("Czeka na Ciebie", "Waiting for you"))
     : begins ? say("Od czego zaczniemy?", "Where do we start?")
     : complete ? say("Nic na Ciebie nie czeka", "Nothing waits for you")
     : say("Biurko", "Desk");
@@ -104,11 +105,12 @@ export function Desk({ examples, onAsk, onOpen }: Props) {
       </header>
       <div className="done" role="status">{done && <p>{done.text}{done.reason && <> <q>{done.reason}</q></>} <button type="button" className="txt" onClick={() => void change(done.things[0]!.id, done.undo, null)}>{say("Cofnij", "Undo")}</button></p>}</div>
       {problem && <p className="problem" role="alert">{problem}</p>}
-      {listed.length > 0 && <ul className="things" ref={list} aria-label={say("Co na Ciebie czeka", "What waits for you")}>{listed.map(({ key, things, pile }, at) => (
-        <Thing key={key} things={things} pile={pile} onOpen={(thing) => { setDone(null); onOpen(thing); }} onApart={() => open(key, things)} onLater={(name) => awayFrom(at, name, things)} onFine={fine(at, things[0]!)} />
-      ))}</ul>}
+      {listed.length > 0 && <ul className="things" ref={list} aria-label={say("Co na Ciebie czeka", "What waits for you")}>{listed.map((row, at) => {
+        const { key, things, pile } = row;
+        return <Thing key={key} things={things} pile={pile} onOpen={(thing) => { setDone(null); onOpen(thing); }} onApart={() => open(key, things)} onLater={awayFrom(at, row)} onFine={fine(at, things[0]!)} />;
+      })}</ul>}
       {(rows.length > SHOWN || opened.size > 0) && (
-        <button type="button" className="more" aria-expanded={all} onClick={() => { setAll(!all); setOpened(new Set()); }}>{all ? say("Pokaż mniej", "Show fewer") : complete && rows.length === mine.length ? say(`Pokaż wszystkie (${mine.length})`, `Show all (${mine.length})`) : say("Pokaż wszystkie", "Show all")}</button>
+        <button type="button" className="more" aria-expanded={all} onClick={() => { setAll(!all); setOpened(new Set()); }}>{all ? say("Pokaż mniej", "Show fewer") : complete ? say(`Pokaż wszystkie (${count})`, `Show all (${count})`) : say("Pokaż wszystkie", "Show all")}</button>
       )}
       {silent.map(({ source, hasOld, asking }) => (
         <div className="silent" role="status" key={source}>
@@ -116,8 +118,10 @@ export function Desk({ examples, onAsk, onOpen }: Props) {
           <button type="button" disabled={asking} onClick={() => retry(source)}>{asking ? say("Pytam…", "Asking…") : say("Spróbuj ponownie", "Try again")}</button>
         </div>
       ))}
-      {asked.length > 0 && <Aside open title={say("Czeka na odpowiedź firmy", "Waits for an answer of the company")} things={asked} when={({ answer }) => say(`wysłano ${dayOf(answer!.asked)}, wróci ${dayOf(answer!.until)}`, `sent on ${dayOf(answer!.asked)}, comes back on ${dayOf(answer!.until)}`)} does={({ action }) => action} onDo={onOpen} />}
-      {later.length > 0 && <Aside title={say("Odłożone", "Put off")} things={later} when={({ later }) => say(`wróci ${dayOf(later!.until)}`, `comes back on ${dayOf(later!.until)}`)} does={() => say("Przywróć", "Bring back")} onDo={(thing) => void change(thing.id, () => putOff([thing], null), null)} />}
+      <Aside title={say("Czeka na odpowiedź firmy", "Waits for an answer of the company")} rows={rowsByDay(asked, ({ answer }) => answer!.until)} when={({ answer }) => say(`wysłano ${dayOf(answer!.asked)}, wróci ${dayOf(answer!.until)}`, `sent on ${dayOf(answer!.asked)}, comes back on ${dayOf(answer!.until)}`)}
+        does={({ things, pile }) => (pile ? say("Przejrzyj po kolei", "Go one by one") : things[0]!.action)} onDo={(row) => onOpen(wholeOf(say, row))} />
+      <Aside title={say("Odłożone", "Put off")} rows={rowsByDay(later, ({ later }) => later!.until)} when={({ kind, later }) => say(`wróci ${dayOf(later!.until)}${kind === "order" ? ", niewysłane" : ""}`, `comes back on ${dayOf(later!.until)}${kind === "order" ? ", not sent" : ""}`)}
+        does={() => say("Przywróć", "Bring back")} onDo={({ things }) => void change(things[0]!.id, () => putOff(things, null), null)} />
       {recent.length > 0 && (
         <section className="recent" aria-label={say("Ostatnio", "Recently")}>
           <h2>{say("Ostatnio", "Recently")}</h2>

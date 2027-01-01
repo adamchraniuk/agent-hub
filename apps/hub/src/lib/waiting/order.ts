@@ -27,6 +27,12 @@ export const sorted = (things: WaitingThing[]) => ({
 /** One row of the desk. Without a pile it is a single thing. */
 export interface Row { key: string; things: WaitingThing[]; pile?: "alike" | "plots" }
 
+/** How many rows there are before the person opens any. A pile is one, however many it holds. */
+export const countOf = (things: WaitingThing[]) => rowsOf(things, new Set()).length;
+/** Piles only of things that share a day, because a row names one. */
+export const rowsByDay = (things: WaitingThing[], dayOf: (thing: WaitingThing) => string): Row[] =>
+  [...new Set(things.map(dayOf))].sort().flatMap((day) => rowsOf(things.filter((thing) => dayOf(thing) === day), new Set(["plots"])).map((row) => ({ ...row, key: `${day} ${row.key}` })));
+
 const PLOTS_APART = 3;
 /** Things that are alike take one row, in the place of the first. So do many plots after the third, because the invoices come after them and must not end far below. */
 export function rowsOf(things: WaitingThing[], opened: ReadonlySet<string>): Row[] {

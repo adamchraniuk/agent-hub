@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { sourceOf, WAITING_AGENTS, type WaitingSource, type WaitingThing } from "@/lib/contract";
-import { joined, type Part, sorted } from "@/lib/waiting/order";
+import { countOf, joined, type Part, sorted } from "@/lib/waiting/order";
 import { api } from "./api";
 import type { TalkRow } from "./Things";
 
@@ -48,7 +48,7 @@ export function useWaiting(talks: TalkRow[] | null) {
     return {
       mine, asked, later, complete, asking,
       /** Null when a source is silent, because the number would not be true. */
-      count: complete ? mine.length : null,
+      count: complete ? countOf(mine) : null,
       silent: SOURCES.filter((source) => partOf(source).silent).map((source) => ({ source, hasOld: !!partOf(source).things?.length, asking: !!parts[source]?.again })),
       ask, askOnce,
       retry: (source: WaitingSource) => {

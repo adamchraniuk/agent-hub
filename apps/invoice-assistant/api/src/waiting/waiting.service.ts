@@ -90,7 +90,7 @@ function ofFindings(findings: Finding[], invoices: InvoiceSummary[], nameOf: (id
       id, kind: STOPS_APPROVAL.includes(one.kind) ? "blocking" : "finding", company: nameOf(companyId), title: `${tag}: ${title}`, detail, amount, many: 1, since: sinceOf(one), action: say("Sprawdź uwagę", "Check the finding"),
       view: { company: companyId, ...(month && { month }), ...(invoice ? { invoice } : { finding: id }) }, ...(invoice && { invoice }),
       fine: { reasons: reasonsFor(one.kind) }, ...(answer && { answer }),
-      alike: { key: `${one.kind} ${companyId} ${month}`, name: title, title: findingName(say)[one.kind], detail: monthName(month), view: inQueue(companyId, month) },
+      alike: { key: `${one.kind} ${companyId} ${month}`, name: title, title: findingName(say)[one.kind], detail: monthName(month), view: { ...inQueue(companyId, month), finding: id } },
     };
   });
 }

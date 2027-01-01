@@ -207,7 +207,7 @@ test("the desk asks again once after many saves of a plot, and neither this nor 
 test("thirty plots do not push the invoices away: the plots after the third are one row, which opens the rest", async ({ page }) => {
   await agentHas(page, { things: MANY.filter(({ id }) => id === "all"), plots: Array.from({ length: 30 }, (_, i) => plotWaits({ id: `326201_1.4119.${i + 1}`, plot: `326201_1.4119.${i + 1}`, title: `Złamane zasady: działka ${i + 1}`, since: `2026-12-28T12:00:${String(i).padStart(2, "0")}.000Z` })) });
   await page.goto("/");
-  await expect(title(page)).toHaveText("Czeka na Ciebie 31 rzeczy");
+  await expect(title(page)).toHaveText("Czeka na Ciebie 5 rzeczy");
   expect(await names(page)).toEqual([1, 2, 3].map((n) => `Złamane zasady: działka ${n}`).concat("Złamane zasady: kolejne działki (27)", "Faktury do sprawdzenia: 200"));
   await expect(things(page).last()).toBeInViewport();
   await expect(page.getByRole("button", { name: /^Pokaż wszystkie/ })).toHaveCount(0);
@@ -215,7 +215,7 @@ test("thirty plots do not push the invoices away: the plots after the third are 
   await page.keyboard.press("Enter");
   await expect(things(page)).toHaveCount(31);
   await expect(things(page).nth(3).getByRole("button")).toBeFocused();
-  await expect(title(page)).toHaveText("Czeka na Ciebie 31 rzeczy");
+  await expect(title(page)).toHaveText("Czeka na Ciebie 5 rzeczy");
   await page.getByRole("button", { name: "Pokaż mniej" }).click();
   await expect(things(page)).toHaveCount(5);
 });

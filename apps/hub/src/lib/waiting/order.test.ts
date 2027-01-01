@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { WaitingKind, WaitingThing } from "../contract";
-import { inOrder, joined, rowsOf, sorted } from "./order";
+import { countOf, inOrder, joined, rowsByDay, rowsOf, sorted } from "./order";
 
 const thing = (kind: WaitingKind, id: string, since: string | null = null): WaitingThing => ({ id, kind, since, title: "", company: "", detail: "", amount: "", action: "", many: 1, opens: { conversation: "c" } });
 const ids = (things: WaitingThing[]) => things.map(({ id }) => id).join(" ");
@@ -45,6 +45,9 @@ test("things that are alike are one row from two up, in the place of the first, 
   const all = [alike("a", "x"), alike("b", "y"), thing("finding", "old"), alike("c", "x"), alike("d", "x")];
   expect(rows(all)).toEqual(["alike(a c d)", "b", "old"]);
   expect(rows(all, "alike x")).toEqual(["a", "b", "old", "c", "d"]);
+  expect(countOf(all)).toBe(3);
+  const days: Record<string, string> = { a: "2027-01-02", b: "2027-01-09", old: "2027-01-02", c: "2027-01-02", d: "2027-01-09" };
+  expect(rowsByDay(all, ({ id }) => days[id]!).map(({ things }) => ids(things))).toEqual(["a c", "old", "b", "d"]);
 });
 
 test("each thing is in one place: for the person, for somebody else or put off, which comes back in the order of the days", () => {

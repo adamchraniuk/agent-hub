@@ -19,7 +19,7 @@ The first place in the hub, where a person sees every **Waiting Thing** and a ne
 _Avoid_: Home, dashboard, start page
 
 **Waiting Thing**:
-Something that only the person can move on: an order without a decision, an open **Finding**, **Invoices** to check, a **Company Message** that was not sent, an import without a **Company**, or a plot whose every design breaks a rule. The **Desk** leads to it. A row for many **Invoices** is one thing, and **Findings** that are alike share a row but are counted one by one. In Polish "rzecz".
+Something that only the person can move on: an order without a decision, an open **Finding**, **Invoices** to check, a **Company Message** that was not sent, an import without a **Company**, or a plot whose every design breaks a rule. The **Desk** leads to it. A row for many **Invoices** is one thing, and so are **Findings** that are alike and share a row. In Polish "rzecz".
 
 **Put Off**:
 A **Waiting Thing** that the person took off the **Desk** until a day. It comes back on that day, or at once when its row stands for more or its values have changed. The agent does not know of it. In Polish "odłożone".

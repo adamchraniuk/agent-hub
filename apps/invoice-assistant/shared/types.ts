@@ -278,6 +278,7 @@ export interface View {
   message?: string;
   /** One that waits for a Company. */
   import?: string;
+  /** With the tab "queue", the one to begin with. */
   finding?: string;
   tab?: "queue" | "add";
 }

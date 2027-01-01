@@ -4,7 +4,7 @@
   // Takes messages from the hub like the real screen of invoice-assistant.
   let loads = 0;
   let now = {};
-  const show = (view) => { now = view; document.querySelector("h1").textContent = `${view.month ?? "wszystkie"} ${view.import ? `import ${view.import}` : view.invoice ? `faktura ${view.invoice}` : view.finding ? `uwaga ${view.finding}` : view.tab === "queue" ? "po kolei" : view.tab === "add" ? "importy" : "lista"}`; };
+  const show = (view) => { now = view; document.querySelector("h1").textContent = `${view.month ?? "wszystkie"} ${view.import ? `import ${view.import}` : view.invoice ? `faktura ${view.invoice}` : view.tab === "queue" ? `po kolei${view.finding ? ` od ${view.finding}` : ""}` : view.finding ? `uwaga ${view.finding}` : view.tab === "add" ? "importy" : "lista"}`; };
   show(Object.fromEntries(new URLSearchParams(location.search)));
   addEventListener("message", ({ data }) => {
     document.querySelector("[role=status]").textContent = data.busy ? "Agent pracuje" : "";

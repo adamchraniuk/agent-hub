@@ -6,6 +6,7 @@ import { MAX_REASON, type WaitingThing } from "@/lib/contract";
 import type { Row } from "@/lib/waiting/order";
 import { TrailLink } from "../TrailLink";
 import { Later } from "./Later";
+import { counted, titleOf, wholeOf } from "./words";
 
 /** More names than this do not help to choose. */
 const NAMES = 3;
@@ -14,7 +15,7 @@ interface Props extends Pick<Row, "things" | "pile"> {
   onOpen: (thing: WaitingThing) => void;
   /** Shows each thing of a pile in a row of its own. */
   onApart: () => void;
-  onLater: (name: string) => (until: string) => void;
+  onLater: (until: string) => void;
   /** True when it is closed. */
   onFine: (reason: string) => Promise<boolean>;
 }
@@ -25,7 +26,7 @@ export function Thing({ things, pile, onOpen, onApart, onLater, onFine }: Props)
   const first = things[0]!;
   const { kind, company, amount, action, invoice, opens, alike, fine } = first;
   const names = things.slice(0, NAMES).flatMap(({ alike }) => alike?.name ?? []).join(", ") + (things.length > NAMES ? say(` i inne: ${things.length - NAMES}`, ` and others: ${things.length - NAMES}`) : "");
-  const title = !pile ? first.title : pile === "plots" ? say(`Złamane zasady: kolejne działki (${things.length})`, `Broken rules: more plots (${things.length})`) : `${alike!.title}: ${things.length}`;
+  const title = titleOf(say, { things, pile });
   const detail = !pile ? [first.detail, amount] : pile === "plots" ? [] : [alike!.detail, names];
   const many = pile ? things.length : first.many;
   const id = useId();
@@ -36,19 +37,19 @@ export function Thing({ things, pile, onOpen, onApart, onLater, onFine }: Props)
   const rest = detail.filter(Boolean).join(" · ");
   return (
     <li className={`thing ${kind}`} data-thing={first.id} aria-labelledby={heading}>
-      <div className={many > 1 ? "look pile" : "look"} aria-hidden="true"><div className="sheet"><small>{company || (kind === "import" ? "?" : "")}</small>{amount && !pile ? <b><span>{amount}</span></b> : many > 1 ? <b>{many}</b> : <i />}<i /><i /></div></div>
+      <div className={many > 1 ? "look pile" : "look"} aria-hidden="true"><div className="sheet"><small>{company || (kind === "import" ? "?" : "")}</small>{amount && !pile ? <b><span>{amount}</span></b> : many > 1 ? <b>{counted(say, kind, many)}</b> : <i />}<i /><i /></div></div>
       <div className="about">
         <h2 id={heading}>{title}</h2>
         <p>{company && <strong>{company}</strong>}{company && rest && " · "}{rest}</p>
         {closing ? <Reasons of={heading} ready={fine!.reasons} onFine={onFine} onCancel={cancel} /> : (
           <div className="row">
             {pile === "plots" ? <button type="button" id={button} className="main" aria-labelledby={`${button} ${heading}`} onClick={onApart}>{say("Pokaż je", "Show them")}</button>
-              : pile ? <button type="button" id={button} className="main" aria-labelledby={`${button} ${heading}`} onClick={() => onOpen({ ...first, title, opens: alike!.opens })}>{say("Przejrzyj po kolei", "Go one by one")}</button>
+              : pile ? <button type="button" id={button} className="main" aria-labelledby={`${button} ${heading}`} onClick={() => onOpen(wholeOf(say, { things, pile }))}>{say("Przejrzyj po kolei", "Go one by one")}</button>
               : "conversation" in opens ? <Link id={button} className="button main" aria-labelledby={`${button} ${heading}`} href={`/?c=${encodeURIComponent(opens.conversation)}`}>{action}</Link>
               : <button type="button" id={button} className="main" aria-labelledby={`${button} ${heading}`} onClick={() => onOpen(first)}>{action}</button>}
             {pile === "alike" && <button type="button" className="quieter" aria-describedby={heading} onClick={onApart}>{say("Rozwiń", "Unfold")}</button>}
             {!pile && fine && <button ref={asks} type="button" className="quieter" aria-describedby={heading} onClick={() => setClosing(true)}>{say("W porządku…", "Fine…")}</button>}
-            <Later of={heading} onLater={onLater(title)} />
+            <Later of={heading} isOrder={kind === "order"} onLater={onLater} />
             {!pile && invoice && <TrailLink kind="invoice" id={invoice} />}
           </div>
         )}
