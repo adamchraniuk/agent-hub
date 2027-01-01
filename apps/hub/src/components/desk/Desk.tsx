@@ -3,8 +3,9 @@
 import { localeOf, type Say, spoken } from "language";
 import { useSay } from "language/react";
 import Link from "next/link";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { agentNames, type WaitingThing } from "@/lib/contract";
+import { folded } from "@/lib/waiting/order";
 import { dated } from "../api";
 import { useThings } from "../Things";
 import { TrailLink } from "../TrailLink";
@@ -38,7 +39,13 @@ export function Desk({ examples, onAsk, onOpen, changes }: Props) {
   const recent = (artifacts.data ?? []).filter(({ kind }) => kind === "pcBuilds" || kind === "text").slice(0, RECENT);
   const isNew = talks.data?.length === 0 && artifacts.data?.length === 0;
   const begins = isNew && !things.length;
-  const listed = all ? things : things.slice(0, SHOWN);
+  const [unfolded, setUnfolded] = useState(false);
+  const list = useRef<HTMLUListElement>(null);
+  const { rows, rest } = unfolded ? { rows: things, rest: [] } : folded(things);
+  const listed = all ? rows : rows.slice(0, SHOWN);
+  const firstShown = useRef("");
+  useEffect(() => { if (unfolded) list.current?.querySelector<HTMLElement>(`[data-thing="${CSS.escape(firstShown.current)}"] button`)?.focus(); }, [unfolded]);
+  const unfold = () => { firstShown.current = rest[0]!.id; setUnfolded(true); setAll(true); };
   const heading = things.length ? (complete ? waitingWords(say, things.length) : say("Czeka na Ciebie", "Waiting for you"))
     : begins ? say("Od czego zaczniemy?", "Where do we start?")
     : complete ? say("Nic na Ciebie nie czeka", "Nothing waits for you")
@@ -51,9 +58,11 @@ export function Desk({ examples, onAsk, onOpen, changes }: Props) {
         <p>{things.length ? new Date().toLocaleDateString(localeOf(spoken()), { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : say("Napisz, czego potrzebujesz. Hub sam wybierze agenta.", "Write what you need. The hub chooses the agent.")}</p>
         {asking && !begins && <p role="status">{say("Sprawdzam, co na Ciebie czeka…", "Checking what waits for you…")}</p>}
       </header>
-      {things.length > 0 && <ul className="things" aria-label={say("Co na Ciebie czeka", "What waits for you")}>{listed.map((thing) => <Thing key={`${thing.kind} ${thing.id}`} thing={thing} onOpen={onOpen} />)}</ul>}
-      {things.length > SHOWN && (
-        <button type="button" className="more" aria-expanded={all} onClick={() => setAll(!all)}>{all ? say("Pokaż mniej", "Show fewer") : complete ? say(`Pokaż wszystkie (${things.length})`, `Show all (${things.length})`) : say("Pokaż wszystkie", "Show all")}</button>
+      {things.length > 0 && <ul className="things" ref={list} aria-label={say("Co na Ciebie czeka", "What waits for you")}>{listed.map((thing) => (thing === rest[0]
+        ? <Thing key="rest" thing={{ id: "rest", kind: "plot", title: say(`Złamane zasady: kolejne działki (${rest.length})`, `Broken rules: more plots (${rest.length})`), company: "", detail: "", amount: "", action: say("Pokaż je", "Show them"), many: rest.length }} onOpen={unfold} />
+        : <Thing key={`${thing.kind} ${thing.id}`} thing={thing} onOpen={() => onOpen(thing)} />))}</ul>}
+      {(rows.length > SHOWN || unfolded) && (
+        <button type="button" className="more" aria-expanded={all} onClick={() => { setAll(!all); setUnfolded(false); }}>{all ? say("Pokaż mniej", "Show fewer") : complete && !rest.length ? say(`Pokaż wszystkie (${things.length})`, `Show all (${things.length})`) : say("Pokaż wszystkie", "Show all")}</button>
       )}
       {silent.map(({ source, hasOld, asking }) => (
         <div className="silent" role="status" key={source}>
@@ -72,20 +81,20 @@ export function Desk({ examples, onAsk, onOpen, changes }: Props) {
   );
 }
 
-function Thing({ thing, onOpen }: { thing: WaitingThing; onOpen: Props["onOpen"] }) {
+function Thing({ thing, onOpen }: { thing: Omit<WaitingThing, "opens" | "since"> & Partial<Pick<WaitingThing, "opens">>; onOpen: () => void }) {
   const { kind, title, company, detail, amount, action, many, invoice, opens } = thing;
   const id = useId();
   const [heading, button] = [`${id}-title`, `${id}-do`];
   return (
-    <li className={`thing ${kind}`} aria-labelledby={heading}>
+    <li className={`thing ${kind}`} data-thing={thing.id} aria-labelledby={heading}>
       <div className={many > 1 ? "look pile" : "look"} aria-hidden="true"><div className="sheet"><small>{company || (kind === "import" ? "?" : "")}</small>{amount ? <b><span>{amount}</span></b> : many > 1 ? <b>{many}</b> : <i />}<i /><i /></div></div>
       <div className="about">
         <h2 id={heading}>{title}</h2>
         <p>{company && <strong>{company}</strong>}{company && (detail || amount) && " · "}{[detail, amount].filter(Boolean).join(" · ")}</p>
         <div className="row">
-          {"conversation" in opens
+          {opens && "conversation" in opens
             ? <Link id={button} className="button main" aria-labelledby={`${button} ${heading}`} href={`/?c=${encodeURIComponent(opens.conversation)}`}>{action}</Link>
-            : <button type="button" id={button} className="main" aria-labelledby={`${button} ${heading}`} onClick={() => onOpen(thing)}>{action}</button>}
+            : <button type="button" id={button} className="main" aria-labelledby={`${button} ${heading}`} onClick={onOpen}>{action}</button>}
           {invoice && <TrailLink kind="invoice" id={invoice} />}
         </div>
       </div>

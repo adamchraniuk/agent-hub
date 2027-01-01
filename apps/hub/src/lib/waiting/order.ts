@@ -16,3 +16,10 @@ export const joined = (parts: Part[]) => ({
   complete: parts.every(({ things, silent }) => things !== null && !silent),
   asking: parts.some(({ things, silent }) => things === null && !silent),
 });
+
+const PLOTS_APART = 3;
+/** Many plots take one row after the third, because the invoices come after them and must not end far below. */
+export function folded(things: WaitingThing[]): { rows: WaitingThing[]; rest: WaitingThing[] } {
+  const rest = things.filter(({ kind }) => kind === "plot").slice(PLOTS_APART);
+  return rest.length > 1 ? { rows: things.filter((thing) => !rest.slice(1).includes(thing)), rest } : { rows: things, rest: [] };
+}

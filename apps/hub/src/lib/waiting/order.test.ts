@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { WaitingKind, WaitingThing } from "../contract";
-import { inOrder, joined } from "./order";
+import { folded, inOrder, joined } from "./order";
 
 const thing = (kind: WaitingKind, id: string, since: string | null = null): WaitingThing => ({ id, kind, since, title: "", company: "", detail: "", amount: "", action: "", many: 1, opens: { conversation: "c" } });
 const ids = (things: WaitingThing[]) => things.map(({ id }) => id).join(" ");
@@ -28,4 +28,15 @@ test("the list is complete only when every source has answered, also when a thir
   expect(lost).toMatchObject({ complete: false, asking: false });
   expect(ids(lost.things)).toBe("a b");
   expect(joined([{ things: null, silent: true }, other])).toMatchObject({ things: [], complete: false, asking: false });
+});
+
+test("plots after the third take the place of one row, before the invoices, and a fourth alone stays as it is", () => {
+  const plots = (count: number) => Array.from({ length: count }, (_, i) => thing("plot", `p${i + 1}`));
+  const around = (count: number) => [thing("finding", "f"), ...plots(count), thing("invoices", "i")];
+  const many = folded(around(30));
+  expect(ids(many.rows)).toBe("f p1 p2 p3 p4 i");
+  expect(many.rest).toHaveLength(27);
+  expect(many.rest[0]).toBe(many.rows[4]!);
+  for (const few of [0, 3, 4]) expect(folded(around(few))).toEqual({ rows: around(few), rest: [] });
+  expect(folded(around(5)).rest).toHaveLength(2);
 });
