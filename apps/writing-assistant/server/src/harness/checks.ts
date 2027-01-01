@@ -99,6 +99,18 @@ export function correctionCheck(source: string, glossary: Glossary): (corrected:
   ];
 }
 
+export const checkCorrected = (source: string, corrected: string, glossary: Glossary): CheckWarning[] => correctionCheck(source, glossary)(corrected);
+
+/** `missing` is what the new version lost, and `added` what the text never said. */
+export function checkRewrite(source: string, result: string, glossary: Glossary): { missing: CheckWarning[]; added: CheckWarning[] } {
+  const names = (text: string, other: string): CheckWarning[] =>
+    glossary.keep.filter((term) => containsTerm(text, term, false) && !containsTerm(other, term, false)).map((value) => ({ kind: "term", value }));
+  return {
+    missing: [...missingValues(valuesIn(source), result), ...names(source, result)],
+    added: [...missingValues(valuesIn(result), source), ...names(result, source)],
+  };
+}
+
 export function checkTranslation(
   source: string,
   translation: string,

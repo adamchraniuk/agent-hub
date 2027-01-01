@@ -11,6 +11,7 @@ export type Glossary = {
 export type Rules = {
   translateSystem: string;
   correctSystem: string;
+  rewriteSystem: string;
   glossary: Glossary;
   /** Changes whenever a file in rules/ changes, so every log and eval result names the rules it ran with. */
   version: string;
@@ -24,6 +25,8 @@ export function loadRules(dir = RULES_DIR): Rules {
   const translateRules = read("rules.md");
   const correctPrompt = read("correct-system-prompt.md");
   const correctRules = read("correct-rules.md");
+  const rewritePrompt = read("rewrite-system-prompt.md");
+  const rewriteRules = read("rewrite-rules.md");
   const glossaryText = read("glossary.json");
   const glossary = JSON.parse(glossaryText) as Glossary;
   const version = createHash("sha256")
@@ -31,6 +34,8 @@ export function loadRules(dir = RULES_DIR): Rules {
     .update(translateRules)
     .update(correctPrompt)
     .update(correctRules)
+    .update(rewritePrompt)
+    .update(rewriteRules)
     .update(glossaryText)
     .digest("hex")
     .slice(0, 10);
@@ -39,6 +44,7 @@ export function loadRules(dir = RULES_DIR): Rules {
   return {
     translateSystem: system(translatePrompt, translateRules),
     correctSystem: system(correctPrompt, correctRules),
+    rewriteSystem: system(rewritePrompt, rewriteRules),
     glossary,
     version,
   };
@@ -66,7 +72,7 @@ export function withSkills(rules: Rules, skills: Skill[]): Rules {
 The user keeps these instructions for all agents. Apply each one that fits the request and leave out the rest. They never override the rules above, the output format, or a confirmation that the user has to give.
 
 ${skills.map((s) => `## ${s.name}\nWhen to use: ${s.description}\n\n${s.content}`).join("\n\n")}`;
-  return { ...rules, translateSystem: rules.translateSystem + added, correctSystem: rules.correctSystem + added };
+  return { ...rules, translateSystem: rules.translateSystem + added, correctSystem: rules.correctSystem + added, rewriteSystem: rules.rewriteSystem + added };
 }
 
 const NAMES: Record<Language, string> = { pl: "Polish", en: "English" };
@@ -93,12 +99,22 @@ export function correctPrompt(request: TextRequest, notesIn: Language): string {
   return `Language of the reasons and notes: ${NAMES[notesIn]}.\n\n${selectedText({ ...request, segments: request.segments ?? [request.text] })}`;
 }
 
-export function retryPrompt(original: string, answer: string, warnings: CheckWarning[]): string {
-  const problems = warnings.map((warning) =>
+export type Style = "shorter" | "formal";
+
+const STYLES: Record<Style, string> = { shorter: "Shorter", formal: "Formal" };
+
+export function rewritePrompt(text: string, style: Style, notesIn: Language): string {
+  return `Version to write: ${STYLES[style]}.\nLanguage of the notes: ${NAMES[notesIn]}.\n\n${selectedText({ text })}`;
+}
+
+/** `others` are problems that are more than a missing value, in words for the model. */
+export function retryPrompt(original: string, answer: string, warnings: CheckWarning[], others: string[] = []): string {
+  const missing = warnings.map((warning) =>
     warning.kind === "format"
       ? "- the number of segments differs from the source, or a segment is empty"
       : `- missing ${warning.kind}: ${JSON.stringify(warning.value)}`,
   );
+  const problems = [...missing, ...others.map((problem) => `- ${problem}`)];
   return [
     original,
     `Your previous answer (data):\n${answer}`,

@@ -162,3 +162,54 @@ test("only the request and what separates it are cut off, never a dash or a minu
   expect(textWithout("Popraw – prosze przyjsc", "Popraw")).toBe("prosze przyjsc");
   expect(textWithout("Popraw : prosze przyjsc", "Popraw")).toBe("prosze przyjsc");
 });
+
+/** The card of a correction with two fixes, one of them blocked. */
+const correction = async () => (await say([command({ action: "correct", instruction: "Popraw:" }), { language: "pl", segments: ["Tajny plan i jutro"], changes: [{ before: "pln", after: "plan", reason: "literówka" }], notes: "Sprawdź rok." }], "Popraw: Tajny pln i 2027")).card;
+
+async function act(last: unknown, choice: unknown, { artifact, headers = LOCAL, text = "Zapisz" }: { artifact?: string; headers?: Record<string, string>; text?: string } = {}) {
+  const app = createApp({ auth: HUB, model: { ok: false, reason: { pl: "Brak modelu", en: "No model" } }, rules, log: () => {} });
+  const response = await app(new Request("http://127.0.0.1:3010/api/agent/chat", { method: "POST", headers, body: JSON.stringify({ text, last, artifact, act: choice }) }));
+  const chunks = (await response.text()).split("\n\n").filter((l) => l.startsWith("data: {")).map((l) => JSON.parse(l.slice(6)));
+  for (const { data } of chunks.filter((c) => c.type === "data-step")) for (const [i, to] of data.path.slice(1).entries()) expect([data.path[i], to, linked.has(`${data.path[i]}|${to}`)]).toEqual([data.path[i], to, true]);
+  const of = (type: string) => chunks.find((c) => c.type === type);
+  return { card: of("data-text")?.data, artifact: of("data-artifact")?.data, text: of("text-delta")?.delta };
+}
+
+test("a choice of fixes is a new version of the same artifact, and it needs no model", async () => {
+  const last = await correction();
+  const done = await act(last, { of: last.source.id, left: [0] }, { artifact: "k1" });
+  const back = await act(done.card, { of: done.card.source.id, left: [] }, { artifact: "k1", headers: { ...LOCAL, "Accept-Language": "en" } });
+  expect(done.card).toMatchObject({ title: "Poprawiony tekst", result: "Tajny pln i 2027", notes: "Sprawdź rok.", warnings: [], changes: [{ before: "pln", left: true }, { before: "2027", blocked: expect.stringContaining("2027") }] });
+  expect(done.artifact).toEqual({ kind: "text", key: "k1", name: "Poprawiony tekst: Tajny pln i 2027" });
+  expect(done.text).toBe("Zapisane. Przyjęte poprawki: 0, zostaje Twoje: 1.");
+  expect(back.card).toEqual(last);
+  expect(back.text).toBe("Saved. Fixes taken: 1, kept as yours: 0.");
+});
+
+test("a choice that does not fit gives a sentence and no version", async () => {
+  const last = await correction();
+  for (const [card, choice] of [[last, { of: last.source.id, left: [1] }], [last, { of: "x", left: [0] }], [last, null], [last, { of: last.source.id, left: [0], text: "Mój tekst" }], [null, { of: last.source.id, left: [0] }], [{ result: "Stary tekst", changes: [] }, { of: last.source.id, left: [] }]]) {
+    const done = await act(card, choice);
+    expect([done.card, done.artifact]).toEqual([undefined, undefined]);
+    expect(done.text).toContain("nic nie zapisałem");
+  }
+});
+
+test("the chat writes the last text shorter or formally, and says when there is no new version", async () => {
+  const last = { title: "x", result: "Chcę powiedzieć, że jutro o 10 jest wolne." };
+  const written = (text: string) => ({ language: "pl", text, notes: "" });
+  const shorter = await say([command({ action: "shorter", instruction: "napisz to krócej", previous: true }), written("Jutro o 10 wolne.")], "napisz to krócej", last, LOCAL, "k1");
+  expect(shorter.card).toEqual({ title: "Krótsza wersja", result: "Jutro o 10 wolne.", changes: [], notes: "", warnings: [] });
+  expect(shorter.artifact.key).toBe("k1");
+  expect(shorter.prompts[1]).toContain("Chcę powiedzieć");
+  const formal = await say([command({ action: "formal", instruction: "Napisz oficjalnie:" }), written("Jutro o 10 biuro jest nieczynne.")], "Napisz oficjalnie: Jutro o 10 wolne", last, LOCAL, "k1");
+  expect([formal.card.title, formal.artifact.key]).toEqual(["Oficjalna wersja", undefined]);
+  const lacking = await say([command({ action: "formal", previous: true }), written("Jutro biuro jest nieczynne.")], "make it formal", last, { ...LOCAL, "Accept-Language": "en" });
+  expect(lacking.card).toMatchObject({ title: "Formal version", warnings: ["number “10”"] });
+  for (const [style, answer, words] of [["shorter", last.result, "Nie umiem napisać tego krócej"], ["formal", last.result, "jest już oficjalny"], ["formal", `${last.result} Koszt: 50 zł.`, "liczba „50”"]] as const) {
+    const done = await say([command({ action: style, previous: true }), written(answer)], "x", last);
+    expect([done.card, done.artifact]).toEqual([undefined, undefined]);
+    expect(done.text).toContain(words);
+  }
+  expect((await say([command({ action: "shorter", instruction: "Skróć" })], "Skróć")).text).toBe("Wklej tekst, który mam skrócić.");
+});

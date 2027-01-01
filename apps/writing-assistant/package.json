@@ -8,6 +8,7 @@
     "test": "bun test",
     "eval": "bun --env-file=.env evals/run.ts",
     "eval:correct": "bun --env-file=.env evals/correct.ts",
+    "eval:rewrite": "bun --env-file=.env evals/rewrite.ts",
     "eval:commands": "bun --env-file=.env evals/commands.ts",
     "e2e": "bun run build:extension && bun e2e/run.ts",
     "typecheck": "bun run --filter writing-assistant-server --filter writing-assistant-extension typecheck",
