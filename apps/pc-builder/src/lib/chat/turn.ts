@@ -12,10 +12,10 @@ import { type Note, type Step, throughHub } from "../flow/trace";
 import { zl } from "../rules";
 import { forPerson } from "../server/places";
 import { shownError } from "../server/respond";
-import { command, loadCatalog, type Proposals, propose, revise, understand } from "../server/service";
+import { command, countedFor, loadCatalog, type Proposals, propose, revise, understand } from "../server/service";
 import { loadSkills } from "../skills";
 import { languageOfText } from "../textLanguage";
-import { KINDS } from "../types";
+import { BUDGET, kindName, KINDS } from "../types";
 import { type ChatCards, type ChatState, chatState, inWords, withCards } from "./cards";
 
 const MAX_TEXT = 4000;
@@ -30,12 +30,14 @@ export const chatRequest = z.strictObject({
   /** The key of the Artifact that the last card is. */
   artifact: z.string().max(200).optional(),
   skills: hubSkills,
+  /** A person took the build that the trial showed for this budget. */
+  act: z.strictObject({ take: z.literal("budget"), name: z.string().max(80), budget: z.number().int().min(BUDGET.min).max(BUDGET.max), from: z.string().max(64), seen: z.string().max(64) }).optional(),
 });
 export type ChatMessage = UIMessage<never, { status: { text: string }; step: Step; pcBuilds: ChatCards; artifact: { kind: "pcBuilds"; key?: string; name: string } }>;
 type Chunk = InferUIMessageChunk<ChatMessage>;
 
 /** One answer in a chat: what is being done, the cards and the text. */
-export function chatTurn({ text, last, selected, artifact, skills: fromHub }: z.infer<typeof chatRequest>, signal: AbortSignal, person: string): ReadableStream<Chunk> {
+export function chatTurn({ text, last, selected, artifact, skills: fromHub, act }: z.infer<typeof chatRequest>, signal: AbortSignal, person: string): ReadableStream<Chunk> {
   return createUIMessageStream<ChatMessage>({
     onError: shownError,
     execute: ({ writer }) => withHubSkills(fromHub, () => forPerson(person, async () => {
@@ -68,8 +70,23 @@ export function chatTurn({ text, last, selected, artifact, skills: fromHub }: z.
       const language = languageOfText(text) ?? languageOfText(last?.text ?? "") ?? spoken();
 
       const chosen = called(selected ?? last?.chosen) ?? last?.proposals?.[0];
-      let words = text;
       let key: string | undefined;
+      if (act) {
+        status(say("Liczę zestaw dla tego budżetu.", "Counting the build for this budget."));
+        const started = performance.now();
+        const own = called(act.name);
+        const counted = last && own ? await countedFor(last, act.name) : null;
+        const offer = counted?.trial.from === act.from ? counted.offers.find(({ budget, seen }) => budget === act.budget && seen === act.seen) : undefined;
+        live({ title: say("Kod liczy zestaw dla innego budżetu", "Code counts the build for another budget"), detail: say("Model nie jest pytany. Kod liczy zestaw od nowa i sprawdza, czy to ten, który był na ekranie.", "The model is not asked. Code counts the build again and checks that it is the one from the screen."), path: ["hub", "guard", "api-agent", "budgets", "rules", "budgets", "api-agent"], ms: Math.round(performance.now() - started) });
+        if (!last || !own || !offer) return tell(() => say("Ten zestaw nie pasuje już do rozmowy albo zmieniły się ceny. Nic nie zmieniłem. Otwórz zestawy i wybierz budżet jeszcze raz.", "This build no longer fits the conversation, or the prices have changed. I changed nothing. Open the builds and choose the budget again."));
+        key = artifact;
+        const changed = KINDS.filter((kind) => !isDeepStrictEqual(own.build[kind], offer.build[kind]));
+        const reasons = Object.fromEntries(Object.entries(own.reasons).filter(([kind]) => !changed.includes(kind as never)));
+        const summary = inLanguage(language, () => say(`Zestaw przeliczony dla budżetu ${zl(offer.budget)}.`, `The build counted for a budget of ${zl(offer.budget)}.`));
+        const data = show({ ...last, needs: { ...last.needs, budget: offer.budget }, chosen: own.name, proposals: last.proposals!.map((p) => (p === own ? { ...own, build: offer.build, reasons, summary, corrections: 0 } : p)), lost: [], question: null });
+        return tell(() => `${say("Zmienione części", "Changed parts")}: ${changed.map((kind) => kindName(kind).toLowerCase()).join(", ")}. ${only(data, own.name)}, ${say("budżet", "budget")} ${zl(offer.budget)}.`);
+      }
+      let words = text;
       let budget: number | null = null;
       if (last) {
         status(say("Sprawdzam, czego dotyczy wiadomość.", "Checking what the message is about."));

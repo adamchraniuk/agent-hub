@@ -19,9 +19,10 @@ const save = (name: string, data: object) => Bun.write(new URL(`../src/testing/r
 const pc = config.pcBuilder();
 const builds = await ask(pc, "Komputer do gier w 1440p do 9000 zł");
 const last = card(builds, "data-pcBuilds");
+const budgets = await Promise.all((last as { cards: { name: string }[] }).cards.map(async ({ name }) => (await fetch(`${pc}/api/agent/budgets`, { method: "POST", headers: { ...signedIn, "Content-Type": "application/json" }, body: JSON.stringify({ last, name }) })).json()));
 await save("pc", {
   about: await json(`${pc}/api/agent`), quality: (await json(`${pc}/api/state`)).quality,
-  builds, noBudget: await ask(pc, "Komputer do gier"), shortage: await ask(pc, "Komputer do gier za 1500 zł"), change: await ask(pc, "Zrób to ciszej", last), question: await ask(pc, "Dlaczego ta karta?", last),
+  builds, budgets, noBudget: await ask(pc, "Komputer do gier"), shortage: await ask(pc, "Komputer do gier za 1500 zł"), change: await ask(pc, "Zrób to ciszej", last), question: await ask(pc, "Dlaczego ta karta?", last),
 });
 
 const parcel = config.parcel();

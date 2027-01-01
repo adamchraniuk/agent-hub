@@ -9,7 +9,7 @@ export async function about() {
   return {
     protocol: 1, id: "pc-builder", name: say("Składanie komputera", "Building a computer"),
     model: { ready: model.ready, name: model.name, message: model.message },
-    skills: true,
+    skills: true, acts: true,
     graph: liveGraph({ model: model.name, parts: catalog.length, pricesTo: prices.to }),
     example: { date: example.date, steps: example.steps() },
   };

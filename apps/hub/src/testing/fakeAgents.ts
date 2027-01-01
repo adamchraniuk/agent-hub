@@ -106,7 +106,15 @@ export function startFakeAgents(port = 0) {
     });
     return new Response(stream, { headers: { "Content-Type": "text/event-stream" } });
   };
-  const pcAnswer = ({ text, last }: { text: string; last: { proposals?: unknown[] } | null }) => {
+  /** The build of the trial in place of the one that it was made from. */
+  const taken = (last: { cards: { name: string }[] }, { name, budget, seen }: { name: string; budget: number; seen: string }) => {
+    const { steps, builds } = pc.budgets.find((trial) => trial.name === name)!;
+    const { total, lines, ok, verdict } = builds.find((build) => build.seen === seen)!;
+    const { label } = steps.find((step) => step.budget === budget)!;
+    return [{ type: "data-pcBuilds", data: { ...last, summary: `gry · do ${label} · 1440p`, chosen: name, cards: last.cards.map((card) => (card.name === name ? { ...card, total, lines, ok, verdict, budget: "zostaje reszta" } : card)) } }, ...say(`Zmienione części. **${name}**: ${total}.`)];
+  };
+  const pcAnswer = ({ text, last, act }: { text: string; last: { proposals?: unknown[]; cards: { name: string }[] } | null; act?: { name: string; budget: number; seen: string } }) => {
+    if (act && last) return pc.budgets.some(({ name }) => name === act.name) ? taken(last, act) : pc.change;
     if (last?.proposals && !NEW_PC.test(text)) return /\?/.test(text) ? pc.question : pc.change;
     const budget = Number(/(\d+) zł/.exec(text)?.[1] ?? 0);
     return !budget ? pc.noBudget : budget < 2000 ? pc.shortage : pc.builds;
@@ -194,6 +202,7 @@ export function startFakeAgents(port = 0) {
         case "/northdesk/api/scenarios/batches": return Response.json([{ id: "B-1", createdAt: "2026-12-28T10:00:00Z", status: "finished", runs: 10, passed: 9, isBaseline: true, meta: { model: "test", promptHash: "p", toolsHash: "t" } }]);
         case "/northdesk/api/quality/agreement": return Response.json([]);
         case "/pc/api/agent": return Response.json({ ...pc.about, skills: true });
+        case "/pc/api/agent/budgets": return Response.json(pc.budgets.find(({ name }) => name === body.name));
         case "/pc/api/state": return !request.headers.get("authorization") ? Response.json({ error: "Zaloguj się." }, { status: 401 }) : Response.json({ quality: pc.quality });
         case "/pc/api/agent/chat": return local(body, pcAnswer(body), request.signal);
         // This one stands for an agent from before the skills.

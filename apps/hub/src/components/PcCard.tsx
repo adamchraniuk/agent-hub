@@ -36,7 +36,7 @@ export function PcCard({ data, chosen, onChoose, onOpen }: Props) {
         </li>
       ))}</ul>
       <p className="quiet">{say("Ceny są szacunkowe.", "The prices are estimates.")}</p>
-      {onOpen && <div className="actions"><button type="button" className="main" onClick={onOpen}>{many ? say("Porównaj zestawy", "Compare the builds") : say("Zobacz części", "See the parts")}</button></div>}
+      {onOpen && <div className="actions"><button type="button" className="main" onClick={onOpen}>{many ? say("Zobacz zestawy", "See the builds") : say("Zobacz części", "See the parts")}</button></div>}
     </section>
   );
 }

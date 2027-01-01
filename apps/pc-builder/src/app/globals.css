@@ -38,7 +38,7 @@ details.menu .settings button { border: 1px solid var(--edge); border-radius: 0;
 .slots > li { padding: 12px 0; border-bottom: 1px solid var(--line); } .slots > li:last-child { border: 0; }
 .slots > li.bad { margin-inline: -20px; padding-inline: 17px 20px; border-left: 3px solid var(--bad); }
 .slots > li > p { margin-top: 4px; font-size: var(--t2); color: var(--soft); max-width: 72ch; } .slots .mine { color: var(--ink); }
-.part { display: flex; align-items: center; gap: 6px 14px; } .part > span:first-child { flex: 1; } .part small, .part b { display: block; } .part b { overflow-wrap: anywhere; } .part > button { flex: none; min-width: 80px; }
+.part { display: flex; align-items: center; gap: 6px 14px; } .part > .what { flex: 1; } .part small, .part b { display: block; } .part b { overflow-wrap: anywhere; } .part > button { flex: none; min-width: 80px; }
 .source { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-top: 6px; font-size: var(--t2); }
 .source form { display: flex; gap: 8px; flex-basis: 100%; padding: 4px 0; } .source form input { width: 150px; }
 .options { display: grid; gap: 6px; margin-top: 12px; padding-left: 14px; border-left: 3px solid var(--line); }
@@ -80,3 +80,9 @@ code { font-size: var(--t2); overflow-wrap: anywhere; }
   .options { padding-left: 8px; } .options button { padding: 9px 10px; } .options .num { white-space: normal; max-width: 92px; }
   .change .main { width: 100%; }
 }
+
+.ground { padding: 16px; border-radius: var(--r3); background: var(--desk); }
+.ground .editor { border: 0; border-radius: 2px; background: var(--paper); color: var(--ink); box-shadow: var(--rest); }
+.ground .editor aside { border-radius: 0; }
+.part .no { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border: 1.5px solid var(--ink); border-radius: 50%; font-size: var(--t2); line-height: 1; }
+@media (max-width: 720px) { .ground { --pc-bleed: -10px; margin-inline: -14px; padding: 10px; border-radius: 0; } }

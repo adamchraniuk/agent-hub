@@ -1,18 +1,20 @@
 import { say } from "language";
+import type { PcLine } from "pc-drawing";
 import { z } from "zod";
 import { MAX_REASON, MAX_SUMMARY, type Proposal, type Shortage } from "../agent/build";
 import { buildName } from "../buildNames";
-import { cost, isOwned, partOf } from "../catalog";
+import { cost } from "../catalog";
+import { linesOf } from "../lines";
 import { checkBuild, zl } from "../rules";
 import type { Skill } from "../skills";
-import { type Build, buildSchema, fixedSchema, kindName, KINDS, type Needs, needsSchema, type Part, useName } from "../types";
+import { type Build, buildSchema, fixedSchema, KINDS, type Needs, needsSchema, type Part, useName } from "../types";
 
 /** Everything a chat needs to draw a build, already in words, so that it needs neither the catalogue nor the rules. */
 export interface BuildCard {
   name: string;
   total: string;
   budget: string;
-  lines: { kind: string; name: string; reason: string; price: string }[];
+  lines: PcLine[];
   ok: boolean;
   verdict: string;
   checks: { title: string; detail: string }[];
@@ -34,7 +36,7 @@ export interface ChatCards extends ChatState {
   cards: BuildCard[];
 }
 
-function cardOf(catalog: Part[], skill: Skill, needs: Needs, { name, build, reasons }: { name: string; build: Build; reasons: Proposal["reasons"] }): BuildCard {
+export function cardOf(catalog: Part[], skill: Skill, needs: Needs, { name, build, reasons }: { name: string; build: Build; reasons: Proposal["reasons"] }): BuildCard {
   const total = cost(catalog, build);
   const results = checkBuild(catalog, build, needs, skill.minimums);
   const of = (status: string) => results.filter((r) => r.status === status);
@@ -42,12 +44,7 @@ function cardOf(catalog: Part[], skill: Skill, needs: Needs, { name, build, reas
   return {
     name: buildName(name), total: total === null ? say("brak ceny", "no price") : zl(total),
     budget: total === null || needs.budget === null ? "" : total > needs.budget ? say(`${zl(total - needs.budget)} ponad budżet`, `${zl(total - needs.budget)} over the budget`) : say(`zostaje ${zl(needs.budget - total)}`, `${zl(needs.budget - total)} left`),
-    lines: KINDS.flatMap((kind) => {
-      const slot = build[kind];
-      if (!slot) return [];
-      const part = partOf(catalog, kind, slot);
-      return [{ kind: kindName(kind), name: part?.name ?? say("część spoza katalogu", "a part outside the catalogue"), reason: reasons[kind] ?? "", price: isOwned(slot) ? say("już masz", "you have it") : part?.price ? zl(part.price) : say("brak ceny", "no price") }];
-    }),
+    lines: linesOf(catalog, build, reasons),
     ok: !failed.length,
     verdict: failed.length ? say(`Złamane reguły: ${failed.length}`, `Broken rules: ${failed.length}`) : verify.length ? say(`Nic się nie wyklucza, do sprawdzenia: ${verify.length}`, `Nothing clashes, to check: ${verify.length}`) : say("Części pasują do siebie według sprawdzonych reguł", "The parts fit together by the rules that were checked"),
     checks: [...failed, ...verify].map(({ title, detail }) => ({ title, detail })),

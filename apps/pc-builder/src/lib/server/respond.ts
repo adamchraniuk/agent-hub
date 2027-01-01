@@ -11,6 +11,7 @@ const MAX_BODY = 20_000;
 
 export class BadRequest extends Error {}
 export class Busy extends Error {}
+export class Conflict extends Error {}
 
 async function limitedText(request: Request, max: number): Promise<string> {
   const decoder = new TextDecoder();
@@ -50,7 +51,7 @@ export function shownError(error: unknown): string {
   return say("Coś poszło nie tak. Spróbuj ponownie.", "Something went wrong. Try again.");
 }
 
-const KNOWN: [new (...args: never[]) => Error, number][] = [[BadRequest, 400], [NothingFits, 409], [Busy, 429], [ModelUnavailable, 503], [ModelFailure, 502], [ProviderFailure, 502]];
+const KNOWN: [new (...args: never[]) => Error, number][] = [[BadRequest, 400], [NothingFits, 409], [Conflict, 409], [Busy, 429], [ModelUnavailable, 503], [ModelFailure, 502], [ProviderFailure, 502]];
 
 /** Answers in the language that the person chose. Only messages written in this app reach the browser. The log gets the kind of error, never what the user wrote. */
 export const respond = (request: Pick<Request, "headers">, needed: Needed, work: (who: Identity) => Promise<object>): Promise<Response> => inLanguage(languageOf(request.headers), async () => {

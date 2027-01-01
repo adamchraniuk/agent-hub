@@ -9,11 +9,12 @@ import { type HubTurn, hubTurn } from "./hub";
 import { interruptedText, maybeSentText, SHUTDOWN, timeUpText } from "./queue/words";
 import type { HubStore } from "./store/db";
 import { MAX_ACTIVE } from "./store/skills";
-import { filesOf, textOf, threadOf, untilQuestion } from "./stream/thread";
+import { actOf, filesOf, textOf, threadOf, untilQuestion } from "./stream/thread";
 import { writeStatus, writeText } from "./stream/write";
 
 export const MAX_TEXT = 4000;
 const MAX_FILES = 20;
+const MAX_ACT = 4000;
 const MAX_RESULT = 600;
 const LIMIT_MS = 20 * 60_000;
 
@@ -21,9 +22,11 @@ export const chatRequest = z.object({
   id: z.string().min(1).max(80),
   text: z.string().trim().max(MAX_TEXT, { error: () => say(`Wiadomość może mieć najwyżej ${MAX_TEXT} znaków.`, `A message may have at most ${MAX_TEXT} characters.`) }),
   files: z.array(z.strictObject({ agentId: z.enum(AGENT_IDS), id: z.string().min(1).max(200), name: z.string().min(1).max(255).regex(/^\P{C}+$/u) })).max(MAX_FILES).default([]),
+  act: z.strictObject({ agentId: z.enum(AGENT_IDS), data: z.record(z.string(), z.unknown()).refine((data) => JSON.stringify(data).length <= MAX_ACT, { error: () => say("Nieprawidłowe dane.", "Invalid data.") }) }).optional(),
   context: z.object({ agentId: z.enum(AGENT_IDS).optional(), pcVariant: z.string().max(80).optional(), parcelVariant: z.number().int().min(0).max(10).optional(), parcelOpen: z.boolean().optional() }).default({}),
 }).refine(({ text, files }) => text || files.length, { error: () => say("Wiadomość jest pusta.", "The message is empty.") })
-  .refine(({ files }) => new Set(files.map(({ agentId }) => agentId)).size <= 1, { error: () => say("Pliki dla różnych agentów wyślij w osobnych wiadomościach.", "Send files for different agents in separate messages.") });
+  .refine(({ files }) => new Set(files.map(({ agentId }) => agentId)).size <= 1, { error: () => say("Pliki dla różnych agentów wyślij w osobnych wiadomościach.", "Send files for different agents in separate messages.") })
+  .refine(({ text, files, act }) => !act || (text && !files.length), { error: () => say("Nieprawidłowe dane.", "Invalid data.") });
 
 /** The agent's own number of what it made, so that the log points to it instead of copying it. */
 export function agentRef(message: HubMessage): string | undefined {
@@ -82,7 +85,8 @@ export function turnStream({ run, messages, person, refusal, hub, limitMs = LIMI
         if (refusal) {
           writeText(writer, refusal);
           // The words alone would be another message.
-          if (!filesOf(untilQuestion(messages, saved.id).at(-1)).length) writer.write({ type: "data-choices", data: [{ label: say("Wyślij ponownie", "Send again"), send: run.request ?? "" }] });
+          const asked = untilQuestion(messages, saved.id).at(-1);
+          if (!filesOf(asked).length && !actOf(asked)) writer.write({ type: "data-choices", data: [{ label: say("Wyślij ponownie", "Send again"), send: run.request ?? "" }] });
           return finish("ok");
         }
         if (agentId === "hub" && decision.decision === "clarify") {
@@ -111,7 +115,13 @@ export function turnStream({ run, messages, person, refusal, hub, limitMs = LIMI
           }
           const thread = threadOf(messages, agentId, saved.id);
           const question = thread.findLast((m) => m.role === "user");
-          await agent.run({ runId: run.id, conversationId, thread, text: textOf(question), files: filesOf(question), context, skills, who, writer, signal, step: (step) => void steps.push(step) });
+          const act = actOf(question)?.data;
+          if (act) {
+            const { up, acts } = await statusOf(agent, who);
+            // The words alone would have a model make something else than what the person saw.
+            if (!acts) throw new AgentProblem(up ? say("Ten agent działa w starszej wersji i nie zna tego przycisku. Zaktualizuj go albo napisz, co zmienić.", "This agent runs in an older version and does not know this button. Update it, or write what to change.") : say(`Agent „${agentNames(say)[agentId]}” nie odpowiada. Spróbuj ponownie.`, `The agent “${agentNames(say)[agentId]}” does not answer. Try again.`));
+          }
+          await agent.run({ runId: run.id, conversationId, thread, text: textOf(question), files: filesOf(question), act, context, skills, who, writer, signal, step: (step) => void steps.push(step) });
         }
         finish("ok");
       } catch (error) {

@@ -15,7 +15,7 @@ import { useDraft } from "./drafts";
 import { mayDropFrame } from "./leaving";
 import { InvoicesFrame, type MadeInWindow } from "./InvoicesFrame";
 import { PcCard } from "./PcCard";
-import { PcCompare } from "./PcCompare";
+import { PcWindow } from "./PcWindow";
 import { ShopWindow } from "./ShopWindow";
 import { PlotFrame } from "./PlotFrame";
 import { PlotLine } from "./PlotLine";
@@ -26,10 +26,11 @@ import { type Files, useFiles } from "./useFiles";
 import { useWindow } from "./useWindow";
 import { useWho } from "./Who";
 import { useTalk } from "./useTalk";
+import type { Taken } from "pc-drawing";
 import { isLostInPage } from "ui/browser";
 import { useUnsaved } from "ui/react";
 import type { SalesMessage, SalesPart } from "@/lib/agents/vendor/northdesk/salesChat";
-import { AGENT_IDS, confirmedOrder, agentNames, type AgentId, type ArtifactSaved, linkTo, type HubMessage, type InvoicesView, type MapData, type PcBuildsData, type RunRecord, type TaskView, type TextData, type WaitingThing } from "@/lib/contract";
+import { AGENT_IDS, confirmedOrder, agentNames, type AgentId, type ArtifactSaved, type CardAct, linkTo, type HubMessage, type InvoicesView, type MapData, type PcBuildsData, type RunRecord, type TaskView, type TextData, type WaitingThing } from "@/lib/contract";
 import { limitsOf } from "@/lib/files";
 import { isWaiting, partKey, shopOf, type ShopTab } from "@/lib/northdeskShop";
 import { fits } from "@/lib/router/rules";
@@ -204,7 +205,7 @@ export function Chat({ id, exists, head, parcelAgent, invoicesAgent, onChanged }
       return false;
     }
   };
-  const ask = async (text: string, chosen?: AgentId, added?: Files, inWindow = false) => {
+  const ask = async (text: string, chosen?: AgentId, added?: Files, inWindow = false, button?: CardAct) => {
     if ((!text.trim() && !added?.ready) || sending) return false;
     pinned.current = true;
     followed.current = inWindow ? cards : null;
@@ -216,7 +217,7 @@ export function Chat({ id, exists, head, parcelAgent, invoicesAgent, onChanged }
       setSending(false);
       return false;
     }
-    const sent = await act(() => api("/api/chat", { method: "POST", body: { id, text: text.trim(), files: refs, context: { agentId, pcVariant, parcelVariant: variants.parcel && variants.parcel.key === lastPlot?.key ? variants.parcel.at : 0, parcelOpen: !!place && !!plot && plotIsCurrent } } }));
+    const sent = await act(() => api("/api/chat", { method: "POST", body: { id, text: text.trim(), files: refs, act: button, context: { agentId, pcVariant, parcelVariant: variants.parcel && variants.parcel.key === lastPlot?.key ? variants.parcel.at : 0, parcelOpen: !!place && !!plot && plotIsCurrent } } }));
     if (sent && own) setDraft("");
     if (sent) added?.sent(refs);
     setSending(false);
@@ -227,6 +228,7 @@ export function Chat({ id, exists, head, parcelAgent, invoicesAgent, onChanged }
     setPicked(null);
     void ask(say(`Pokaż działkę ${picked}`, `Show plot ${picked}`), "parcel", undefined, true);
   }, [picked, parcelBusy, sending]);
+  const takeBudget = ({ label, better, ...taken }: Taken & { label: string; better: boolean }) => ask(better ? say(`Weź lepszy zestaw w budżecie ${label} zamiast „${taken.name}”`, `Take the better build for ${label} in place of “${taken.name}”`) : say(`Weź budżet ${label} dla zestawu „${taken.name}”`, `Take the budget of ${label} for the build “${taken.name}”`), "pc-builder", undefined, true, { agentId: "pc-builder", data: { take: "budget", ...taken } });
   const decide = async (messageId: string, approvalId: string, approved: boolean) => {
     pinned.current = true;
     const card = cardOf(messageId, approvalId);
@@ -372,7 +374,7 @@ export function Chat({ id, exists, head, parcelAgent, invoicesAgent, onChanged }
         <ArtifactWindow key="window" {...inWindow} name={say("Okno zestawów", "Builds window")} title={say(`Komputer: ${builds.builds.summary ?? ""}`, `Computer: ${builds.builds.summary ?? ""}`)}
           field={say("Co zmienić", "What to change")} example={say("Napisz, co zmienić, np. mniejsza obudowa albo tańsza karta", "Write what to change, e.g. a smaller case or a cheaper card")} note={pcWork.note} onAsk={(text) => ask(text, "pc-builder", undefined, true)}
           instead={lastBuilds && builds.key !== lastBuilds.key && <p>{say("W rozmowie są już nowsze zestawy.", "The conversation has newer builds now.")} <button type="button" onClick={() => show(lastBuilds)}>{say("Pokaż je", "Show them")}</button></p>}>
-          <div className="pane"><PcCompare data={builds.builds} chosen={pcVariant} onChoose={pcMessage && builds.key.startsWith(pcMessage.id) ? choose : undefined} /></div>
+          <div className="pane"><PcWindow id={builds.key} data={builds.builds} {...(pcMessage && builds.key.startsWith(pcMessage.id) && { chosen: pcVariant, onChoose: choose, onTake: takeBudget })} busy={pcWork.busy || sending} /></div>
         </ArtifactWindow>
       )}
       {text && (

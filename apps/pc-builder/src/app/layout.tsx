@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { modeOf } from "ui";
 import "agent-graph/style.css";
 import "ui/style.css";
+import "pc-drawing/style.css";
 import "./globals.css";
 
 export async function generateMetadata(): Promise<Metadata> {

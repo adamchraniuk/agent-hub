@@ -304,10 +304,10 @@ test("a person who drops the text goes on, also to another artifact, and Back as
 
 test("a link clicked just before an answer ends still leads to its page", async ({ page }) => {
   await say(page, "papier wolno");
-  await expect(page.getByRole("status")).toContainText("agent pracuje");
+  await expect(page.getByRole("status")).toContainText("Zamówienia z hurtowni: agent pracuje");
   await page.route((url) => url.pathname === "/artifacts", async (route) => { await new Promise((next) => setTimeout(next, 1_500)); await route.continue(); });
   await page.getByRole("link", { name: "Artefakty" }).click();
-  await page.getByRole("button", { name: /^Zatrzymaj/ }).click();
+  await page.getByRole("button", { name: "Zatrzymaj: Zamówienia z hurtowni" }).click();
   await expect(page.getByText("Zatrzymane. Ta odpowiedź może być niepełna.")).toBeVisible({ timeout: 1_400 });
   await expect(page).toHaveURL("/artifacts");
 });

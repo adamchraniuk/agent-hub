@@ -9,6 +9,7 @@ This is a proof of concept that runs on your own computer.
 - **The model chooses, code checks.** The model returns part ids only. Sockets, sizes, watts, plugs, the sum and the budget are calculated in code, so the model cannot invent a price or a specification.
 - **Unknown is never "fits".** A missing value gives the result "to check", with the reason.
 - **You see the price of a change before you make it.** Each part you could take instead says how much more or less it costs, and whether it fits or which rule it breaks.
+- **What if the budget were another one.** A slider shows the build for every amount, with as few changed parts as possible, on an assembly drawing. Code counts it, no model is asked, and it also says when more money buys nothing better for your use.
 - **Your decisions stay.** Swap a part and the agent changes the rest around it.
 - **You can watch it work.** The architecture page replays your last run step by step: which code ran, when the model was asked, what the checks said.
 - **An honest no.** When the budget is too small, the app shows the cheapest build that works and how much is missing.
@@ -16,6 +17,8 @@ This is a proof of concept that runs on your own computer.
 ![Two builds for a 1440p gaming computer, side by side](docs/images/builds.png)
 
 ![The parts of one build, with other graphics cards to choose from](docs/images/parts.png)
+
+![Another budget on the assembly drawing: changed parts, what you gain and the old parts crossed out](docs/images/budget.png)
 
 | Architecture: what is connected, and a replay of your last run | Quality: results of the evaluation |
 |---|---|
@@ -72,8 +75,12 @@ Sources and licences: [NOTICE.md](NOTICE.md).
 ## Screen
 
 - **Needs first, then builds.** When the builds are there, the description and the needs fold to one line. "Zmień potrzeby" ("Change the needs") opens them again.
-- **Two views of the builds:** "Porównaj" ("Compare") has a row for each part and a column for each build. "Zmień części" ("Change parts") has the parts of one build, and beside them the sum, the rules, the request to the agent and the shopping list.
+- **Two views of the builds:** "Porównaj" ("Compare") has a row for each part and a column for each build. "Zmień części" ("Change parts") has the drawing of one build and the slider of budgets from [pc-drawing](../../packages/pc-drawing), and under them its parts with the numbers from the drawing, the sum, the rules, the request to the agent and the shopping list.
 - **The look** comes from [ui](../../packages/ui), in a light and a dark mode. The mode, the language and the account are in the menu with your name.
+
+## Another budget
+
+`src/lib/budgets.ts` starts from your own build and goes up and down from it, one amount after another. Parts that you have or chose never change. A build is offered only when it breaks no rule that yours does not, costs no more than the amount, and, for more money, is better for the use without being worse at anything that counts. What counts, and how much is enough, is in `skills/*/worth.json`: a card of the highest grade is wasted in 1080p. These limits are our own judgement, like the grades, and that file is the place to change them. When your own build leaves enough of the budget of now for a better one, the page says so and shows it for the same budget, and no build for more money is worse than that one. `src/lib/trial.ts` puts the result into words, and says only facts of the catalogue. All amounts together take about 0.1 s on the real catalogue.
 
 ## Languages
 
@@ -81,10 +88,11 @@ Screens, errors, checks and steps are in Polish or English, as the person chose 
 
 ## Use from another app
 
-[Agent Hub](../../README.md) talks to this agent through two addresses. This app works without it. A guest, who has no account, uses the agent only through the hub, which sends a signed token of the person.
+[Agent Hub](../../README.md) talks to this agent through three addresses. This app works without it. A guest, who has no account, uses the agent only through the hub, which sends a signed token of the person.
 
 - `GET /api/agent`: name, model state, the graph of the architecture page and a recorded run.
-- `POST /api/agent/chat` with `{ text, last, selected, artifact, skills }`: one answer as an AI SDK UI message stream. `data-step` parts come while the work goes on, `data-pcBuilds` holds ready cards, and `last` is that same data sent back with the next message, because this app saves nothing. Each card with a build is an Artifact in the hub (`data-artifact`): a change gives back the key from `artifact`, and a new computer has none.
+- `POST /api/agent/budgets` with `{ last, name }`: the builds for other budgets, for one build of a card. No model, nothing saved.
+- `POST /api/agent/chat` with `{ text, last, selected, artifact, skills, act }`: one answer as an AI SDK UI message stream. `data-step` parts come while the work goes on, `data-pcBuilds` holds ready cards, and `last` is that same data sent back with the next message, because this app saves nothing. Each card with a build is an Artifact in the hub (`data-artifact`): a change gives back the key from `artifact`, and a new computer has none. `act` takes the build that the slider showed: code counts it again from `last`, and when it is not the same one, the answer is a sentence and nothing changes.
 
 A model reads what the next message means: a change, a new computer or a question. An answer with a number that is not on the cards is not shown. From "1000 zł more" the model takes only the difference, and code adds it to the budget. A budget outside 500 to 100,000 zł is refused in words, never changed quietly.
 

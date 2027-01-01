@@ -23,6 +23,7 @@
     "language": "workspace:*",
     "model-usage": "workspace:*",
     "next": "16.5.3",
+    "pc-drawing": "workspace:*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "ui": "workspace:*",
