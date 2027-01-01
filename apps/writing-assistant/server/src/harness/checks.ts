@@ -53,7 +53,7 @@ function digitRuns(text: string): string[] {
     const before = plain.slice(Math.max(0, match.index - 64), match.index);
     const after = plain.slice(match.index + run.length);
     const isThousands = run.length === 3 && /\d[.,\s]$/.test(before);
-    const isDecimal = /(?<![\d.,])\d+[.,]$/.test(before) && !/^[.,]\d/.test(after);
+    const isDecimal = /[.,]$/.test(before) && /(?<![\d.,])\d+[.,]$/.test(before) && !/^[.,]\d/.test(after);
     return isThousands || isDecimal ? run : run.replace(/^0+(?=\d)/, "");
   });
 }
