@@ -205,10 +205,10 @@ export class HubStore {
     return this.changing(run.conversationId, async (db, does) => {
       const message = await does.message(run.conversationId, run.messageId!);
       const part = message?.parts.find((p) => "state" in p && p.state === "approval-requested" && p.approval.id === approvalId);
-      if (!message || !part) throw new Conflict(say("Ta decyzja została już wysłana.", "This decision has already been sent."));
+      if (!message || !part || !("approval" in part)) throw new Conflict(say("Ta decyzja została już wysłana.", "This decision has already been sent."));
       const waited = await db.run("UPDATE runs SET status = 'ok' WHERE conversation_id = $1 AND status = 'waiting' AND record ->> 'messageId' = $2", [run.conversationId, message.id]);
       if (!waited) throw new Conflict(say("Ta karta nie czeka już na decyzję, bo jej odpowiedź nie została dokończona. Nic nie zostało wysłane. Napisz nową wiadomość.", "This card no longer waits for a decision, because its answer was not finished. Nothing was sent. Write a new message."));
-      Object.assign(part, { state: "approval-responded", approval: { id: approvalId, approved } });
+      Object.assign(part, { state: "approval-responded", approval: { ...part.approval, approved } });
       message.metadata = { ...message.metadata!, runId: run.id };
       await does.saveMessage(run.conversationId, message);
       await does.insertRun(run);
