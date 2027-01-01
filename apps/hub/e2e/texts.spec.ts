@@ -59,7 +59,8 @@ test("the card is short and says that a change was left out, and a click opens t
   await expect(notes(page).last()).toContainText("Pominięta, bo zniknęłoby: e-mail „zapisy@example.com”");
   await expect(notes(page).last().getByRole("button")).toHaveCount(0);
   await expect(shown(page)).toContainText("Uwaga: Potwierdź, że godzina jest aktualna.");
-  await expect(shown(page)).toContainText("Słowa: 22, wcześniej 22");
+  await expect(shown(page)).toContainText("Słowa: 22");
+  await expect(shown(page)).not.toContainText("wcześniej");
   await expect(save(page)).toHaveCount(0);
   await expect(page.locator("iframe")).toHaveCount(0);
 
@@ -197,6 +198,7 @@ test("a shorter and a formal version come from the model after a click that says
   await expect(shown(page).getByRole("heading", { level: 2 })).toHaveText("Krótsza wersja");
   expect(await lastBody(page)).toMatchObject({ text: "Napisz to krócej", last: { result: READY } });
   expect(await lastBody(page)).not.toHaveProperty("act");
+  await expect(shown(page)).toContainText("Słowa: 13, wcześniej 22");
   await expect(view(page, "Korekta")).toHaveCount(0);
   await expect(shown(page).locator(".both .prose").first()).toHaveText(READY);
   await expect(shown(page).locator(".both .prose").last()).toContainText("Warsztaty ceramiczne 14 stycznia");

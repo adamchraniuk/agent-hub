@@ -32,7 +32,7 @@ export const matching = <T extends Pick<TalkRow, "title">>(talks: T[], typed: st
   return talks.filter(({ title }) => words.every((word) => plain(title).includes(word)));
 };
 
-const question = (say: Say) => say("Usunąć tę rozmowę i jej przebiegi z huba? Artefakty, które w niej powstały, zostaną razem z danymi, które w nich są. Usuniesz je na stronie „Artefakty”. Wysłane pliki zostaną u agenta, który je czytał.", "Delete this conversation and its runs from the hub? The artifacts made in it stay, together with the data in them. You can delete them on the page “Artifacts”. The files that you sent stay with the agent that read them.");
+const question = (say: Say) => say("Usunąć tę rozmowę i jej przebiegi z huba? Artefakty, które w niej powstały, zostaną razem z danymi, które w nich są. Przy poprawionym tekście zostanie też to, jak brzmiał przed poprawkami. Usuniesz je na stronie „Artefakty”. Wysłane pliki zostaną u agenta, który je czytał.", "Delete this conversation and its runs from the hub? The artifacts made in it stay, together with the data in them. A corrected text also keeps what it was before the correction. You can delete them on the page “Artifacts”. The files that you sent stay with the agent that read them.");
 
 /** Deletes a conversation after a question. True when it is gone. */
 export function useRemoveTalk() {

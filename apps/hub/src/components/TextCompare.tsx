@@ -97,7 +97,7 @@ export function TextCompare({ data, before, onSave, onAsk, busy = false, answere
       {isLost && <Reasons changes={data.changes} />}
       {data.notes && <p className="remark"><strong>{say("Uwaga:", "Note:")}</strong> {data.notes}</p>}
       <footer>
-        <p className="quiet">{say("Słowa:", "Words:")} {wordsIn(now)}{before?.exact && `, ${say("wcześniej", "before")} ${wordsIn(before.text)}`}</p>
+        <p className="quiet">{say("Słowa:", "Words:")} {wordsIn(now)}{before?.exact && wordsIn(before.text) !== wordsIn(now) && `, ${say("wcześniej", "before")} ${wordsIn(before.text)}`}</p>
         {isChanged && !(onSave && data.source) && <p>{data.source
           ? say("Zapisać wybór można tylko w ostatnim tekście rozmowy. Ten tekst skopiuj albo otwórz w Artefaktach.", "A choice can be saved only in the last text of the conversation. Copy this text, or open it in Artifacts.")
           : say("Ten tekst powstał, zanim agent umiał zapisać wybór. Skopiuj go albo popraw jeszcze raz.", "This text was made before the agent could save a choice. Copy it, or correct it again.")}</p>}
