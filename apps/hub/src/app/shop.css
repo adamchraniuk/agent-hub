@@ -8,6 +8,9 @@
 .shop-empty > button { justify-self: start; }
 .shop-body :is(.shop-empty, .shop-history > .actions) button { color: var(--ink); }
 
+.shop-card .lines li { align-items: baseline; }
+.shop-card .lines small { font-weight: 400; }
+
 .form { container: form / inline-size; width: 100%; }
 .form > * + * { margin-top: 14px; }
 .form :is(h3, h4, p) { margin: 0; }
@@ -108,4 +111,4 @@
   .form-lines .many { text-align: left; }
   .form-lines .many small { margin-left: 8px; display: inline; }
 }
-@media (max-width: 760px) { :is(.form, .shop-body, .shop-bar) :is(button, label.c, input:not([type=radio])) { min-height: 44px; } }
+@media (max-width: 760px) { :is(.form, .shop-card, .shop-body, .shop-bar) :is(button, label.c, input:not([type=radio])) { min-height: 44px; } }

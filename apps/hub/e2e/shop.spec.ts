@@ -287,4 +287,7 @@ test("on a phone everything fits and has a size for a finger", async ({ page }) 
   await shown(page).getByRole("button", { name: "Zapytaj o obecny stan" }).click();
   await expect(shown(page).getByRole("listitem")).toHaveCount(5);
   await fits();
+  await page.keyboard.press("Escape");
+  const recent = chat(page).getByRole("region", { name: "Zamówienia: Studio Trzmiel" }).getByRole("button");
+  expect((await recent.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 });
