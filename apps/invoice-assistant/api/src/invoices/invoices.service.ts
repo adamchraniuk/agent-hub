@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Identity } from "auth-client";
 import { type Database, json, type Queries } from "database";
@@ -11,9 +12,9 @@ import { FindingsService } from "../findings/findings.service.ts";
 import { OfficeService } from "../office/office.service.ts";
 import { categoryOf } from "./category.ts";
 import type { Row } from "./csv.ts";
-import { invoiceKey, KEY_NOW, saveLines } from "./save.ts";
+import { copyToOtherSide, invoiceKey, KEY_NOW, saveLines } from "./save.ts";
 import type { CsvQuery, ListQuery } from "./schema.ts";
-import { sidesOf } from "./sides.ts";
+import { type Side, sidesOf } from "./sides.ts";
 import { SUMMARY } from "./summary.ts";
 import { sumsOf, waitingOf } from "./sums.ts";
 import { isUnread, monthOf } from "./unread.ts";
@@ -140,33 +141,50 @@ export class InvoicesService {
 
   /**
    * Under the lock of the Office, so nobody approves the Invoice in the middle. A copy of the other Company from the same file
-   * has the same values, so it gets them too, unless it is decided.
+   * has the same values, so it gets them too, unless it is decided. When the values show the other side to be a Company too, it gets a copy.
    */
   async correct(owner: string, id: string, { lines, ...said }: Correction): Promise<Invoice> {
     const outOfScope: OutOfScope[] = [...(said.currency === "PLN" ? [] : ["currency" as const]), ...new Set(said.outOfScope)];
     const values = { ...said, outOfScope, lines: outOfScope.length ? [] : lines.map((line) => ({ ...line, gross: line.net + line.vat })) };
+    const newKey = invoiceKey(values);
     await this.db.together(async (on) => {
       const one = await on.one<{ state: InvoiceState; byModel: boolean; importId: string }>(`SELECT state, by_model AS "byModel", import_id AS "importId" FROM invoices WHERE owner = $1 AND id::text = $2`, [owner, id]);
       if (!one) throw unknown();
       if (!one.byModel) throw new ConflictException(say("Poprawia się tylko wartości odczytane przez model.", "Only values read by a model can be corrected."));
       if (one.state !== "to_check") throw new ConflictException(say("Decyzja o tej fakturze już zapadła.", "This invoice is already decided."));
-      const copies = await on.all<{ id: string; direction: Direction }>("SELECT id, direction FROM invoices WHERE owner = $1 AND import_id = $2 AND state = 'to_check'", [owner, one.importId]);
+      const all = await on.all<{ id: string; direction: Direction; state: InvoiceState; companyId: string; key: string }>(
+        `SELECT id, direction, state, company_id AS "companyId", source_key AS key FROM invoices WHERE owner = $1 AND import_id = $2 ORDER BY id = $3 DESC`, [owner, one.importId, id],
+      );
+      const copies = all.filter(({ state }) => state === "to_check");
       const sides = sidesOf(await on.all<Company>(`SELECT id, name, tax_id AS "taxId" FROM companies WHERE owner = $1`, [owner]), { ...values, byModel: true });
+      const placed: { id: string; side: Side; key: string }[] = [];
       for (const copy of copies) {
-        const side = sides.find(({ direction }) => direction === copy.direction) ?? (copies.length === 1 ? sides[0] : undefined);
-        if (!side && copy.id !== id) continue;
-        if (!side) throw new ConflictException(say("Żadna firma z tego biura nie jest stroną faktury z takimi danymi.", "No company of this office is a side of an invoice with these values."));
-        const same = await on.one(`SELECT 1 FROM invoices WHERE owner = $1 AND company_id = $2 AND source = 'file' AND id <> $3 AND state <> 'rejected' AND (source_key = $4 OR ${KEY_NOW} = $4)`, [owner, side.companyId, copy.id, invoiceKey(values)]);
-        if (same) throw new ConflictException(say(`Faktura ${values.number} tego sprzedawcy już jest w biurze z innego pliku. Odrzuć jedną z nich.`, `The invoice ${values.number} of this seller is already in the office from another file. Reject one of them.`));
+        const side = sides.find(({ direction, companyId }) => direction === copy.direction && !placed.some((other) => other.side.companyId === companyId)) ?? (copies.length === 1 ? sides[0] : undefined);
+        if (side) placed.push({ id: copy.id, side, key: copy.key });
+        else if (copy.id === id) throw new ConflictException(say("Żadna firma z tego biura nie jest stroną faktury z takimi danymi.", "No company of this office is a side of an invoice with these values."));
+      }
+      const ids = placed.map((copy) => copy.id);
+      const hasOther = ({ companyId }: Side, key: string) =>
+        on.one(`SELECT 1 FROM invoices WHERE owner = $1 AND company_id = $2 AND source = 'file' AND id <> ALL ($3::uuid[]) AND state <> 'rejected' AND (source_key = $4 OR ${KEY_NOW} = $4)`, [owner, companyId, ids, key]);
+      // What the model first read, so that the same document is known again, unless another Invoice of the Company has it.
+      const keyIn = async ({ companyId }: Side, key: string) =>
+        (await on.one("SELECT 1 FROM invoices WHERE owner = $1 AND company_id = $2 AND source = 'file' AND id <> ALL ($3::uuid[]) AND state <> 'rejected' AND source_key = $4", [owner, companyId, ids, key])) ? newKey : key;
+      // Two copies may change places, and until both have moved their keys must not meet.
+      await on.run("UPDATE invoices SET source_key = id::text WHERE id = ANY ($1::uuid[])", [ids]);
+      for (const { id: copy, side, key } of placed) {
+        if (await hasOther(side, newKey)) throw new ConflictException(say(`Faktura ${values.number} tego sprzedawcy już jest w biurze z innego pliku. Odrzuć jedną z nich.`, `The invoice ${values.number} of this seller is already in the office from another file. Reject one of them.`));
         await on.run(
           `UPDATE invoices SET corrected = true, unsure = '{}', company_id = $3, direction = $4, number = $5, issued_on = $6, sold_on = $7, due_on = $8, seller = $9, buyer = $10,
-             currency = $11, out_of_scope = $12, net = $13, vat = $14, gross = $15 WHERE owner = $1 AND id = $2`,
-          [owner, copy.id, side.companyId, side.direction, values.number, values.issuedOn, values.soldOn, values.dueOn, json(values.seller), json(values.buyer), values.currency, outOfScope, values.net, values.vat, values.gross],
+             currency = $11, out_of_scope = $12, net = $13, vat = $14, gross = $15, source_key = $16 WHERE owner = $1 AND id = $2`,
+          [owner, copy, side.companyId, side.direction, values.number, values.issuedOn, values.soldOn, values.dueOn, json(values.seller), json(values.buyer), values.currency, outOfScope, values.net, values.vat, values.gross, await keyIn(side, key)],
         );
-        await on.run("DELETE FROM invoice_lines WHERE invoice_id = $1", [copy.id]);
-        await saveLines(on, [{ id: copy.id, lines: values.lines }]);
-        await saveLinePassages(on, { id: copy.id, lines: values.lines, unsure: [] });
+        await on.run("DELETE FROM invoice_lines WHERE invoice_id = $1", [copy]);
+        await saveLines(on, [{ id: copy, lines: values.lines }]);
+        await saveLinePassages(on, { id: copy, lines: values.lines, unsure: [] });
       }
+      const { side: own, key } = placed[0]!;
+      const other = sides.find(({ direction, companyId }) => direction !== own.direction && companyId !== own.companyId && !all.some((copy) => copy.id !== id && (copy.direction === direction || copy.companyId === companyId)));
+      if (other && !(await hasOther(other, newKey))) await copyToOtherSide(on, owner, [{ from: id, to: randomUUID() }], other.companyId, await keyIn(other, key));
     }, { lock: owner });
     return this.one(owner, id);
   }
@@ -174,7 +192,7 @@ export class InvoicesService {
   async pay(owner: string, id: string, paid: boolean): Promise<Invoice> {
     const { direction, state } = await this.one(owner, id);
     const changed = await this.db.run(
-      "UPDATE invoices SET paid_on = CASE WHEN $3 THEN COALESCE(paid_on, $4::date) END WHERE owner = $1 AND id::text = $2 AND direction = 'cost' AND state <> 'rejected'",
+      "UPDATE invoices SET paid_on = CASE WHEN $3 THEN COALESCE(paid_on, stated_paid_on, $4::date) END WHERE owner = $1 AND id::text = $2 AND direction = 'cost' AND state <> 'rejected'",
       [owner, id, paid, polishDay(this.clock())],
     );
     if (!changed) {

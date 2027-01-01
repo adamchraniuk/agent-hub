@@ -34,6 +34,10 @@ export class CompaniesService {
       const { read } = asked;
       const { canBeAdded, address } = newSide(read, side);
       if (!canBeAdded) throw new ConflictException(say("Ta strona nie ma na fakturze polskiego NIP-u, więc nie może być firmą w biurze.", "This side has no Polish tax number on the invoice, so it cannot be a company of the office."));
+      const stated = read[side].taxId;
+      if (!read.byModel && isPolishTaxId(stated) && stated !== taxId) {
+        throw new ConflictException(say(`Na e-fakturze jest inny, poprawny NIP tej firmy: ${stated}. Firma musi mieć ten sam.`, `The e-invoice has another, right tax number of this company: ${stated}. The company must have the same one.`));
+      }
       if (!known && companies.some((one) => plain(one.name) === plain(name))) {
         throw new ConflictException(say("W biurze jest już firma o tej nazwie, z innym NIP. Dopisz do nazwy coś, co je odróżni.", "The office already has a company with this name and another tax number. Add something to the name to tell them apart."));
       }

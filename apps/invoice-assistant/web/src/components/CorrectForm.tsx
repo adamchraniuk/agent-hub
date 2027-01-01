@@ -16,13 +16,16 @@ export function CorrectForm({ invoice, onSaved, onCancel }: { invoice: Invoice; 
   const { busy, error, run } = useAction();
   const nextRow = useRef(invoice.lines.length);
   const [rows, setRows] = useState<{ key: number; line?: Line }[]>(() => (invoice.lines.length ? invoice.lines.map((line, key) => ({ key, line })) : invoice.outOfScope.length ? [] : [{ key: -1 }]));
-  const [currency, setCurrency] = useState(invoice.currency);
+  const [currency, setCurrency] = useState(invoice.unsure.includes("currency") ? "" : invoice.currency);
   const [reasons, setReasons] = useState<OutOfScope[]>(invoice.outOfScope.filter((why) => why !== "currency"));
-  const outside = currency.trim().toUpperCase() !== "PLN" || reasons.length > 0;
+  const code = currency.trim().toUpperCase();
+  const outside = (code.length === 3 && code !== "PLN") || reasons.length > 0;
   const unsure = new Set<Unsure>(invoice.unsure);
   const [isTyped, setTyped] = useState(false);
   useUnsaved(isTyped);
 
+  /** A zero or the day of import may stand in for a value that was not read, and nobody may save it as one from the document. */
+  const read = (name: Unsure, value: string) => (unsure.has(name) ? "" : value);
   /** A line has no list of its own of what was not read, only nothing in that place. */
   const lost = (value: number) => value === 0 && unsure.has("lines");
 
@@ -34,7 +37,7 @@ export function CorrectForm({ invoice, onSaved, onCancel }: { invoice: Invoice; 
   const field = (name: string, label: string, value: string, { missing, note, ...rest }: InputHTMLAttributes<HTMLInputElement> & { missing?: Unsure; note?: string } = {}) => (
     <label className={missing && unsure.has(missing) ? "missing" : undefined}>
       <span>{label}{missing && unsure.has(missing) && <em> {say("nie odczytano", "not read")}</em>}{note && <small> {note}</small>}</span>
-      <input name={name} defaultValue={missing && unsure.has(missing) && !value.trim() ? "" : value} autoComplete="off" maxLength={512} {...rest} />
+      <input name={name} defaultValue={value} autoComplete="off" maxLength={512} {...rest} />
     </label>
   );
   const amount = { inputMode: "decimal", required: true, pattern: MONEY, title: say("Kwota, na przykład 1234,56", "An amount, for example 1234.56") } as const;
@@ -48,7 +51,7 @@ export function CorrectForm({ invoice, onSaved, onCancel }: { invoice: Invoice; 
     const party = (side: string) => ({ name: text(`${side}.name`), taxId: text(`${side}.taxId`), address: text(`${side}.address`) });
     const correction: Correction = {
       number: text("number"), issuedOn: text("issuedOn"), soldOn: text("soldOn") || null, dueOn: text("dueOn") || null, seller: party("seller"), buyer: party("buyer"),
-      currency: currency.trim().toUpperCase(), outOfScope: reasons, net: groszeOf(text("net")), vat: groszeOf(text("vat")), gross: groszeOf(text("gross")),
+      currency: code, outOfScope: reasons, net: groszeOf(text("net")), vat: groszeOf(text("vat")), gross: groszeOf(text("gross")),
       lines: outside ? [] : rows.map(({ key }) => ({
         name: text(`${key}.name`), quantity: numberOf(text(`${key}.quantity`)), unit: text(`${key}.unit`), unitPrice: groszeOf(text(`${key}.unitPrice`)),
         vatRate: text(`${key}.vatRate`) as VatRate, net: groszeOf(text(`${key}.net`)), vat: groszeOf(text(`${key}.vat`)),
@@ -79,7 +82,7 @@ export function CorrectForm({ invoice, onSaved, onCancel }: { invoice: Invoice; 
     <form ref={form} className="correct" aria-label={say("Poprawianie wartości", "Correcting the values")} onSubmit={save} onInput={() => setTyped(true)} onKeyDown={escape}>
       <div className="fields">
         {field("number", say("Numer", "Number"), invoice.number, { required: true, missing: "number" })}
-        {field("issuedOn", say("Wystawiona", "Issued"), invoice.issuedOn, { type: "date", required: true, missing: "issuedOn" })}
+        {field("issuedOn", say("Wystawiona", "Issued"), read("issuedOn", invoice.issuedOn), { type: "date", required: true, missing: "issuedOn" })}
         {field("soldOn", say("Sprzedaż", "Sold"), invoice.soldOn ?? "", { type: "date", missing: "soldOn", note: ifGiven })}
         {field("dueOn", say("Termin płatności", "Payment due"), invoice.dueOn ?? "", { type: "date", missing: "dueOn", note: ifGiven })}
       </div>
@@ -88,9 +91,9 @@ export function CorrectForm({ invoice, onSaved, onCancel }: { invoice: Invoice; 
       <fieldset>
         <legend>{say("Razem", "Total")}</legend>
         <div className="fields">
-          {field("net", say("Netto", "Net"), typedMoney(invoice.net), { ...amount, missing: "net" })}
-          {field("vat", "VAT", typedMoney(invoice.vat), { ...amount, missing: "vat" })}
-          {field("gross", say("Brutto", "Gross"), typedMoney(invoice.gross), { ...amount, missing: "gross" })}
+          {field("net", say("Netto", "Net"), read("net", typedMoney(invoice.net)), { ...amount, missing: "net" })}
+          {field("vat", "VAT", read("vat", typedMoney(invoice.vat)), { ...amount, missing: "vat" })}
+          {field("gross", say("Brutto", "Gross"), read("gross", typedMoney(invoice.gross)), { ...amount, missing: "gross" })}
           <label className={unsure.has("currency") ? "missing" : undefined}>
             <span>{say("Waluta", "Currency")}{unsure.has("currency") && <em> {say("nie odczytano", "not read")}</em>}</span>
             <input value={currency} required maxLength={3} pattern="[A-Za-z]{3}" title={say("Trzy litery, na przykład PLN", "Three letters, for example PLN")} autoComplete="off" onChange={({ target }) => setCurrency(target.value)} />
