@@ -8,6 +8,7 @@ import type { Desk, Stock } from "../backoffice/types.ts";
 import { customerLanguage } from "../scenarios/text.ts";
 import { inHistory, releaseConfirmation, TOOL_APPROVAL, type ApprovalOptions, type ApprovalStatus } from "./approval.ts";
 import { alreadyOpenNote } from "./modelOutput.ts";
+import type { ProofAttempts } from "./proofAttempts.ts";
 import { createTools, type AgentDeps } from "./tools.ts";
 
 const PACK_WORDS = /\b(opakowa\w*|op|pudel\w*|karton\w*|zestaw\w*|paczk(?!omat)\w*|paczek|komplet\w*|kpl|box(es)?|packs?|packets?|packages?|cartons?|bundles?)\b/;
@@ -215,8 +216,8 @@ function unwantedSecond(input: AgentTools["requestOrder"]["input"], output: Agen
 }
 
 /** TOOL_APPROVAL, and then a trial run: the customer never confirms a card for a request the tool would refuse. */
-export function createOrderApproval(deps: AgentDeps, today: Date) {
-  const trial = createTools(withoutWrites(deps), undefined, today);
+export function createOrderApproval(deps: AgentDeps, today: Date, proofs?: ProofAttempts) {
+  const trial = createTools(withoutWrites(deps), undefined, today, { proofs });
 
   async function check<Output>(
     status: ApprovalStatus,

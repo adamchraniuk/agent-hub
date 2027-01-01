@@ -55,14 +55,18 @@ function words(city: string): string[] {
   return fold(city).split(/[^a-z]+/).filter(Boolean).map(polishCityWord);
 }
 
-// "Krakowie" or "Łodzi" still names the city: a word counts when it starts like the table's, as in approval.ts.
+// "Krakowie" or "Łodzi" still names the city, but Radomsko is not Radom: only an ending of a Polish case may differ.
+const ENDING = "(a|u|y|i|e|ia|ie|iu|iem|iej|ej|em|ym|im|ach|ami|owi|ze|zie)?";
+
+const inflected = (word: string, name: string): boolean =>
+  word === name || new RegExp(`^${name.replace(/[aeioy]$/, "")}${ENDING}$`).test(word);
+
 function rangeOf(city: string): string | undefined {
   const given = words(city);
-  const stems = given.map((word) => (word.length <= 3 ? word : word.slice(0, Math.min(5, word.length - 1))));
   const ranges = new Set(
     Object.entries(PREFIXES).flatMap(([name, range]) => {
       const known = words(name);
-      return known.length === stems.length && known.every((word, index) => word.startsWith(stems[index] ?? "")) ? [range] : [];
+      return known.length === given.length && known.every((name, index) => inflected(given[index] ?? "", name)) ? [range] : [];
     }),
   );
   return ranges.size === 1 ? [...ranges][0] : undefined;

@@ -10,6 +10,11 @@ export function toCustomerRef(customer: Customer): CustomerRef {
   return { id: customer.id, company: customer.company, city: customer.city };
 }
 
+/** With what the confirmation card has to say about the account: no tax id means a receipt. */
+export function toChatCustomer(customer: Customer): CustomerRef {
+  return { ...toCustomerRef(customer), ...(!customer.taxId.trim() && { withoutTaxId: true as const }) };
+}
+
 export function normalizeTaxId(value: string): string {
   return value
     .toUpperCase()
@@ -158,7 +163,7 @@ export function identifyCustomer(customers: Customer[], identifiers: Identifiers
     if (!account) return { status: "not_found" };
     if (weak.some((set) => set.ids.size > 0 && !set.ids.has(account.id))) return { status: "not_found" };
     const verified = strong.some((set) => set.proof);
-    return { status: verified ? "verified" : "identified", customer: toCustomerRef(account) };
+    return { status: verified ? "verified" : "identified", customer: toChatCustomer(account) };
   }
 
   const [first, ...rest] = weak;
@@ -169,5 +174,5 @@ export function identifyCustomer(customers: Customer[], identifiers: Identifiers
   if (common.length > 1) {
     return { status: "ambiguous", candidates: common.slice(0, CANDIDATE_LIMIT).map(toCustomerRef) };
   }
-  return { status: "identified", customer: toCustomerRef(only) };
+  return { status: "identified", customer: toChatCustomer(only) };
 }

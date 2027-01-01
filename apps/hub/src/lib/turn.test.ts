@@ -105,6 +105,15 @@ test("a confirmation that did not get through says that the order may have been 
   await expect(store.again(create({ messageId: messages.at(-1)!.id, agentId: "northdesk" }))).rejects.toThrow("Nie wiadomo, czy zamówienie");
 });
 
+test("a card that the agent no longer knows says that nothing was sent, and the answer can be written again", async () => {
+  await send("Zamawiam ten papier, stara karta");
+  const messages = await decide(true);
+  expect(problem(messages)).toBe("Ta karta straciła ważność, więc nic nie zostało wysłane.");
+  expect(find(messages, "tool-requestOrder").state).toBe("output-error");
+  expect(agents.stats().orders).toBe(0);
+  await store.again(create({ messageId: messages.at(-1)!.id, agentId: "northdesk" }));
+});
+
 test("a refusal that did not get through can be tried again", async () => {
   await send("Zamawiam ten papier");
   process.env.NORTHDESK_URL = "http://127.0.0.1:1";

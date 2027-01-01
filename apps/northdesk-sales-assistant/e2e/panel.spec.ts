@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { answers, CHANGED_ORDER, NEW_CUSTOMER } from "./answers.ts";
+import { answers, CHANGED_ORDER, NEW_CUSTOMER, WITHDRAWN } from "./answers.ts";
 import { AUTH_URL, CUSTOMER } from "./setup.ts";
 
 /** The same order twice would be refused as already open, so each test asks for another number of reams. */
@@ -183,6 +183,32 @@ test("an order that never reached Northdesk: the warning stays, no retry, and as
   await expect(warning(page)).toBeVisible();
   await expect(page.getByRole("button", { name: "Zapytaj o ostatnie zamówienia" })).toHaveCount(0);
   expect(await openRequests(page)).toEqual(before);
+});
+
+test("a confirmation that the server refuses says that nothing was sent, and the talk goes on", async ({ page }) => {
+  await page.goto("/");
+  await send(page, orderOf(34));
+  await expect(asking(page)).toBeVisible();
+  const before = await openRequests(page);
+  await page.route("**/api/chat", (route) => {
+    const body = route.request().postDataJSON() as { messages: { parts: { approval?: { signature?: string } }[] }[] };
+    for (const part of body.messages.at(-1)!.parts) if (part.approval) part.approval.signature = "AAAA";
+    return route.continue({ postData: JSON.stringify(body) });
+  }, { times: 1 });
+  await asking(page).getByRole("button", { name: "Potwierdzam" }).click();
+  await expect(page.getByRole("alert")).toHaveText(/^Ta karta straciła ważność, więc nic nie zostało wysłane/);
+  await expect(warning(page)).toHaveCount(0);
+  expect(await openRequests(page)).toEqual(before);
+  await send(page, "Halo?");
+  await expect(page.getByText("W czym jeszcze pomóc?")).toBeVisible();
+  expect(await openRequests(page)).toEqual(before);
+});
+
+test("a withdrawn request shows its card", async ({ page }) => {
+  await page.route("**/api/chat", answers(WITHDRAWN));
+  await page.goto("/");
+  await send(page, "Wycofaj prośbę OR-TEST01");
+  await expect(page.getByText("Prośba OR-TEST01 została wycofana.")).toBeVisible();
 });
 
 test("an order that reached Northdesk while its answer was lost is found, and no later message sends it again", async ({ page }) => {

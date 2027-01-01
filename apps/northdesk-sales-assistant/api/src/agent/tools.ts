@@ -21,7 +21,7 @@ import { createCompatibility, type CartridgeHint, type Compatibility } from "../
 import { DEVICES } from "../backoffice/compatibilityData.ts";
 import { fold } from "../backoffice/catalogueText.ts";
 import { codeKey, deviceKindOf, devicesNamed, isDeviceWord, isModelLike, sizeCode, type DeviceEntry } from "../backoffice/devices.ts";
-import { companyNamedIn, identifyCustomer, normalizeEmail, normalizeTaxId, proofMatches, sameCompanyName, toCustomerRef } from "../backoffice/identity.ts";
+import { companyNamedIn, identifyCustomer, normalizeEmail, normalizeTaxId, proofMatches, sameCompanyName, toChatCustomer, toCustomerRef } from "../backoffice/identity.ts";
 import {
   draftAmendment,
   MAX_LINE_QUANTITY,
@@ -31,6 +31,7 @@ import {
   priceLines,
 } from "../backoffice/orderRequests.ts";
 import { customerText } from "./approval.ts";
+import type { ProofAttempts } from "./proofAttempts.ts";
 import { MESSAGES, Refusal } from "../backoffice/refusal.ts";
 import {
   checkAvailabilityForModel,
@@ -61,6 +62,8 @@ export type ToolOptions = {
   cartridgeHint?: CartridgeHint;
   /** The login of whoever writes. It is kept with an order request and never given back. */
   sentBy?: string;
+  /** Stops whoever tries one e-mail after another to find the one of an account. */
+  proofs?: ProofAttempts;
 };
 
 export type ToolName = keyof AgentTools;
@@ -156,7 +159,7 @@ export function createTools(
   { inventory, customers, orders, patterns, supply, orderRequests, openingAccount, compatibility = createCompatibility(DEVICES) }: AgentDeps,
   onToolCall?: OnToolCall,
   today = new Date(),
-  { cartridgeHint, sentBy }: ToolOptions = {},
+  { cartridgeHint, sentBy, proofs }: ToolOptions = {},
 ) {
   const day = isoDay(today);
 
@@ -169,22 +172,31 @@ export function createTools(
     };
   }
 
+  function proves(customer: Customer | undefined, given: string): boolean {
+    proofs?.check();
+    const right = customer !== undefined && proofMatches(customer, given);
+    if (!right) proofs?.wrong(given);
+    return right;
+  }
+
   // One refusal for an unknown account and a wrong proof, so the tools do not tell which accounts exist.
   async function provenCustomer(id: string, given: string): Promise<Customer> {
     const customer = await customers.get(id);
-    if (!customer || !proofMatches(customer, given)) throw new Refusal("proof_required", MESSAGES.proofRequired);
+    const proven = proves(customer, given);
+    if (!customer || !proven) throw new Refusal("proof_required", MESSAGES.proofRequired);
     return customer;
   }
 
   // Whoever sent a request may change or withdraw it with the e-mail they sent it with, so a request sent
   // without the registered e-mail stays theirs to manage; the account's owner keeps the same right.
   async function ownRequest(id: string, given: string): Promise<{ request: OrderRequest; accountProven: boolean }> {
+    proofs?.check();
     const request = await orderRequests.get(id);
     if (!request) throw new Refusal("not_found", MESSAGES.requestNotFound);
     const account = await customers.get(request.customer.id);
     const email = normalizeEmail(given);
     const sentWith = email.includes("@") && email === normalizeEmail(request.contact.email);
-    const accountProven = account !== undefined && proofMatches(account, given);
+    const accountProven = sentWith ? account !== undefined && proofMatches(account, given) : proves(account, given);
     if (!sentWith && !accountProven) throw new Refusal("proof_required", MESSAGES.requestProofRequired);
     return { request, accountProven };
   }
@@ -229,7 +241,8 @@ export function createTools(
   // One refusal for an unknown account and an unconfirmed one, so the tool does not tell which accounts exist.
   async function existingSender(id: string, email: string, confirmed: boolean): Promise<Sender> {
     const customer = await customers.get(id);
-    if (customer && proofMatches(customer, email)) return registered(customer, email);
+    const proven = proves(customer, email);
+    if (customer && proven) return registered(customer, email);
     if (customer && confirmed) return { customer, contact: { email }, verification: "customer_confirmed" };
     throw new Refusal("confirmation_required", MESSAGES.confirmationRequired);
   }
@@ -245,10 +258,10 @@ export function createTools(
     const sameAccount = taxId
       ? all.find((customer) => normalizeTaxId(customer.taxId) === taxId)
       : all.find((customer) => !customer.taxId.trim() && proofMatches(customer, email));
-    if (sameAccount && proofMatches(sameAccount, email)) return registered(sameAccount, email);
-    if (sameAccount || all.some((customer) => proofMatches(customer, email))) {
-      throw new Refusal("account_exists", MESSAGES.accountExists);
-    }
+    const sameName = (company: string) => fold(company).trim() === fold(input.company).trim() || sameCompanyName(company, input.company);
+    if (sameAccount && proofMatches(sameAccount, email) && (taxId || sameName(sameAccount.company))) return registered(sameAccount, email);
+    if (sameAccount && taxId) throw new Refusal("account_exists", MESSAGES.accountExists);
+    if (all.some((customer) => proofMatches(customer, email))) throw new Refusal("account_exists", MESSAGES.emailOfAnother);
     // Two different tax ids are two companies; without them only the customer can say whether the name is a coincidence.
     const namesake = all.find(
       (customer) => sameCompanyName(customer.company, input.company) && !(taxId && customer.taxId.trim()),
@@ -437,7 +450,9 @@ export function createTools(
         .refine((input) => Object.values(input).some(Boolean), "Give at least one identifier"),
       execute: traced("identifyCustomer", async (identifiers, messages) => {
         const accounts = await customers.list();
+        if (identifiers.email) proofs?.check();
         const found = identifyCustomer(accounts, identifiers);
+        if (identifiers.email && found.status !== "verified") proofs?.wrong(identifiers.email);
         if (found.status !== "not_found" || identifiers.company) return found;
         // The model sometimes passes only the e-mail of a customer who also wrote their company's name (SCN-099).
         const company = companyNamedIn(customerText(messages), accounts);
@@ -468,7 +483,7 @@ export function createTools(
           }),
         }));
         const openRequests = (await orderRequests.open(customer.id)).map((request) => forChat(request, proof, true));
-        return { customer: toCustomerRef(customer), orders: recent, openRequests };
+        return { customer: toChatCustomer(customer), orders: recent, openRequests };
       }),
     }),
     suggestAddOns: tool({
@@ -489,7 +504,7 @@ export function createTools(
       }),
       execute: traced("suggestAddOns", async ({ skus, customerId, proof, exclude, afterRequestId }) => {
         const account = customerId === undefined ? undefined : await customers.get(customerId);
-        const customer = account && proof !== undefined && proofMatches(account, proof) ? account : undefined;
+        const customer = account && proof !== undefined && proves(account, proof) ? account : undefined;
         // Only the proven customer's own request makes it an after-order offer; any other id is ignored, so the
         // answer says nothing about whose request it is.
         const request = afterRequestId === undefined || !customer ? undefined : await orderRequests.get(afterRequestId);
@@ -548,7 +563,7 @@ export function createTools(
         return {
           context: sent ? ("after_order" as const) : ("product" as const),
           basket: basket.map(({ sku, name, namePl }) => ({ sku, name, namePl })),
-          ...(customer && { customer: toCustomerRef(customer) }),
+          ...(customer && { customer: toChatCustomer(customer) }),
           customerHistory: customer ? ("used" as const) : proof === undefined ? ("no_proof" as const) : ("proof_rejected" as const),
           suggestions: found
             .flatMap(({ sku, share, ...pattern }) => {
@@ -659,7 +674,7 @@ export function createTools(
           return {
             request: forChat(request, email, sender.verification === "registered_email"),
             ...(alreadyOpen && { alreadyOpen }),
-            ...("account" in pending && { createdCustomer: toCustomerRef(sender.customer) }),
+            ...("account" in pending && { createdCustomer: toChatCustomer(sender.customer) }),
           };
         };
         return input.newCustomer ? openingAccount(send) : send({ customers, orderRequests });

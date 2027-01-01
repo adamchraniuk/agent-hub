@@ -6,7 +6,9 @@ import { shopAnswer, shopResult } from "./northdeskShop";
 import writing from "./recorded/writing.json";
 
 type Chunk = Record<string, unknown> & { type: string };
-type Part = { type: string; state?: string; toolCallId?: string; text?: string; input?: { requestId?: string; proof?: string; lines?: { sku: string; quantity: number }[] }; approval?: { id: string; approved?: boolean } };
+type Part = { type: string; state?: string; toolCallId?: string; text?: string; input?: { requestId?: string; proof?: string; lines?: { sku: string; quantity: number }[] }; approval?: { id: string; approved?: boolean; signature?: string } };
+/** Northdesk signs its cards, and takes a decision only with the signature. */
+const SIGNATURE = "signed-by-northdesk";
 
 const ORDER = "call-order";
 const NEW_PC = /nowy komputer/i;
@@ -34,6 +36,7 @@ export function startFakeAgents(port = 0) {
     const last = body.messages.at(-1)!;
     const text = last.role === "user" ? last.parts.map((p) => p.text ?? "").join(" ") : "";
     const answered = last.parts.find((p) => p.state === "approval-responded");
+    if (answered?.approval?.approved && (answered.toolCallId === ORDER && answered.approval.signature !== SIGNATURE || /stara karta/i.test(JSON.stringify(body.messages)))) return Response.json({ error: "Ta karta straciła ważność, więc nic nie zostało wysłane." }, { status: 409 });
     const inShop = last.role === "user" ? shopAnswer(text, body.messages.length, say) : null;
     let chunks: Chunk[];
     if (inShop) chunks = inShop;
@@ -47,7 +50,7 @@ export function startFakeAgents(port = 0) {
       if (/wolno/i.test(said)) chunks = [];
       else chunks = [answered.approval?.approved ? { type: "tool-output-available", toolCallId: ORDER, output: northdesk.requestOrder.output } : { type: "tool-output-denied", toolCallId: ORDER }, ...say(answered.approval?.approved ? "Prośba wysłana." : "Dobrze, nic nie wysyłam.")];
     } else if (/zamawiam|i order/i.test(text)) {
-      chunks = [{ type: "start-step" }, { type: "tool-input-available", toolCallId: ORDER, toolName: "requestOrder", input: northdesk.requestOrder.input }, { type: "tool-approval-request", approvalId: "approval-1", toolCallId: ORDER }, { type: "finish-step" }, ...(/awaria/i.test(text) ? [{ type: "error", errorText: "The assistant could not finish this answer." }] : [])];
+      chunks = [{ type: "start-step" }, { type: "tool-input-available", toolCallId: ORDER, toolName: "requestOrder", input: northdesk.requestOrder.input }, { type: "tool-approval-request", approvalId: "approval-1", toolCallId: ORDER, signature: SIGNATURE }, { type: "finish-step" }, ...(/awaria/i.test(text) ? [{ type: "error", errorText: "The assistant could not finish this answer." }] : [])];
     } else if (/wolno/i.test(text)) chunks = [];
     else if (/awaria/i.test(text)) chunks = [{ type: "error", errorText: "The assistant could not finish this answer." }];
     else chunks = [{ type: "start-step" }, { type: "tool-input-available", toolCallId: "call-stock", toolName: "checkAvailability", input: northdesk.checkAvailability.input }, { type: "tool-output-available", toolCallId: "call-stock", output: northdesk.checkAvailability.output }, { type: "finish-step" }, ...say("Mamy ten papier na zamówienie.")];

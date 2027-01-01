@@ -43,3 +43,5 @@ export const NEW_CUSTOMER: Chunk[] = [
   ...result("check", "checkAvailability", { product: "papier A4", quantity: 2 }, { status: "available", requestedQuantity: 2, product: paper, availableNow: 200, total: 37.8, totalGross: 46.49, vatRate: 0.23, shipDate: "2026-12-31", deliveryDate: "2027-01-04" }),
   ...asks("order", "requestOrder", { proof: "ewa@pracownia-lipa.example.com", newCustomer: { company: "Pracownia Lipa", city: "Kraków", contactName: "Ewa Lipa", phone: "600 100 200" }, delivery: { recipient: "Ewa Lipa", street: "ul. Długa 8", postalCode: "31-147", city: "Kraków" }, lines: [{ sku: paper.sku, quantity: 2 }] }),
 ];
+
+export const WITHDRAWN: Chunk[] = result("withdraw", "cancelOrderRequest", { requestId: sent.id, proof: "piotr.modrzew@amber-quay-logistics.example.com" }, { request: { ...sent, status: "cancelled" } });

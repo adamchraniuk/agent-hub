@@ -4,7 +4,7 @@ import { RUN_HEADER } from "model-usage";
 import { z } from "zod";
 import { config } from "../config";
 import type { Acting, AgentAdapter, GraphView, HubMessage, RunStep } from "../contract";
-import { AgentProblem, askAgent, problemFrom, reach } from "../http";
+import { AgentProblem, askAgent, NothingSent, problemFrom, reach } from "../http";
 import { INTERNAL_TOOLS } from "@/components/northdeskNames";
 
 const NAME = "Northdesk";
@@ -93,7 +93,13 @@ export const northdesk: AgentAdapter = {
     const response = await reach(`${config.northdesk()}/api/chat`, NAME, {
       method: "POST", headers: { ...who.headers, [RUN_HEADER]: runId, "Content-Type": "application/json" }, body: JSON.stringify({ id: conversationId, messages: forNorthdesk(thread), ...(skills.length && { skills }) }), signal,
     });
-    if (!response.ok || !response.body) throw await problemFrom(response, NAME);
+    if (!response.ok || !response.body) {
+      const refused = await problemFrom(response, NAME);
+      const confirmed = (thread.at(-1)?.parts ?? []).flatMap((p) => ("approval" in p && p.state === "approval-responded" && p.approval.approved ? [p.toolCallId] : []));
+      if (response.status !== 409 || !confirmed.length) throw refused;
+      for (const toolCallId of confirmed) writer.write({ type: "tool-output-error", toolCallId, errorText: JSON.stringify({ code: "card_expired", message: refused.message }) });
+      throw new NothingSent(refused.message);
+    }
 
     step({ title: say("Rozmowa trafia do agenta", "The conversation goes to the agent"), path: ["customer", "salesUi", "chatRoute", "agentLoop", "chatModel", "agentLoop"] });
     const tools = new Map<string, { name: string; at: number }>();
