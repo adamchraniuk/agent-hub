@@ -2,7 +2,8 @@ import type { Identity } from "auth-client";
 import { generateId } from "ai";
 import { type Database, json, openDatabase, type Queries } from "database";
 import { say } from "language";
-import { type TrailRequest, orderSent, ACTIVE, linkTo, type HubMessage, type Review, type RunRecord, type RunStatus } from "../contract";
+import { inLanguage } from "language/server";
+import { type TrailRequest, confirmedOrder, ACTIVE, linkTo, type HubMessage, type Review, type RunRecord, type RunStatus } from "../contract";
 import { Conflict, NotFound } from "../respond";
 import { lastCard, openPlot } from "../stream/thread";
 import { ArtifactStore, type Joined } from "./artifacts";
@@ -47,6 +48,16 @@ const MAX_MESSAGES = 300;
 const noConversation = () => say("Nie ma takiej rozmowy.", "There is no such conversation.");
 const tooLong = () => new Conflict(say("Ta rozmowa jest już za długa. Zacznij nową.", "This conversation is too long now. Start a new one."));
 const emptyAnswer = ({ messageId, agentId, id }: RunRecord, asked?: string): HubMessage => ({ id: messageId!, role: "assistant", metadata: { agentId, runId: id, ...(asked && { asked }) }, parts: [] });
+/** An answer that ended without waiting leaves no card to decide on: the conversation goes on, and a late confirmation would send an old order. */
+const withoutCards = ({ status, language }: RunRecord, message: HubMessage): HubMessage => (status === "waiting" ? message : {
+  ...message,
+  parts: message.parts.map((part) => {
+    if (!("state" in part) || part.state !== "approval-requested" || part.approval.isAutomatic) return part;
+    const { approval: _, ...call } = part;
+    const words = inLanguage(language ?? "pl", () => say("ta karta jest już nieaktywna, bo odpowiedź nie została dokończona, i nic nie zostało wysłane.", "this card is no longer active, because the answer was not finished, and nothing was sent."));
+    return { ...call, state: "output-error", errorText: JSON.stringify({ code: "card_expired", message: words }) } as unknown as typeof part;
+  }),
+});
 const IS_ACTIVE = `status IN (${ACTIVE.map((s) => `'${s}'`).join(", ")})`;
 
 const RUN = "SELECT record, mark, status, review FROM runs";
@@ -195,10 +206,11 @@ export class HubStore {
       const message = await does.message(run.conversationId, run.messageId!);
       const part = message?.parts.find((p) => "state" in p && p.state === "approval-requested" && p.approval.id === approvalId);
       if (!message || !part) throw new Conflict(say("Ta decyzja została już wysłana.", "This decision has already been sent."));
+      const waited = await db.run("UPDATE runs SET status = 'ok' WHERE conversation_id = $1 AND status = 'waiting' AND record ->> 'messageId' = $2", [run.conversationId, message.id]);
+      if (!waited) throw new Conflict(say("Ta karta nie czeka już na decyzję, bo jej odpowiedź nie została dokończona. Nic nie zostało wysłane. Napisz nową wiadomość.", "This card no longer waits for a decision, because its answer was not finished. Nothing was sent. Write a new message."));
       Object.assign(part, { state: "approval-responded", approval: { id: approvalId, approved } });
       message.metadata = { ...message.metadata!, runId: run.id };
       await does.saveMessage(run.conversationId, message);
-      await db.run("UPDATE runs SET status = 'ok' WHERE conversation_id = $1 AND status = 'waiting' AND record ->> 'messageId' = $2", [run.conversationId, message.id]);
       await does.insertRun(run);
       await does.touch(run.conversationId);
     });
@@ -212,7 +224,9 @@ export class HubStore {
       const busy = await db.one(`SELECT 1 FROM runs WHERE conversation_id = $1 AND record ->> 'messageId' = $2 AND (${IS_ACTIVE} OR status = 'waiting') LIMIT 1`, [run.conversationId, run.messageId]);
       if (busy) throw new Conflict(say("Ta odpowiedź jeszcze powstaje albo czeka na Twoją decyzję.", "This answer is still being written or waits for your decision."));
       const old = await does.message(run.conversationId, run.messageId!);
-      if (old && orderSent(old)) throw new Conflict(say("Zamówienie z tej odpowiedzi jest już wysłane, więc nie można jej napisać od nowa. Napisz nową wiadomość.", "The order in this answer has already been sent, so it cannot be written again. Write a new message."));
+      const order = old && confirmedOrder(old);
+      if (order === "unknown") throw new Conflict(say("Nie wiadomo, czy zamówienie z tej odpowiedzi doszło do agenta, więc nie można jej napisać od nowa. Zapytaj o nie agenta w nowej wiadomości.", "It is not known whether the order in this answer reached the agent, so it cannot be written again. Ask the agent about it in a new message."));
+      if (order === "sent") throw new Conflict(say("Zamówienie z tej odpowiedzi jest już wysłane, więc nie można jej napisać od nowa. Napisz nową wiadomość.", "The order in this answer has already been sent, so it cannot be written again. Write a new message."));
       await does.saveMessage(run.conversationId, emptyAnswer(run, old?.metadata?.asked));
       await does.insertRun(run);
       await does.touch(run.conversationId);
@@ -301,7 +315,8 @@ export class HubStore {
   }
 
   /** Ends a task together with its answer: a page that sees the whole answer must not see the task as still at work. */
-  finish(run: RunRecord, message: HubMessage | null): Promise<void> {
+  finish(run: RunRecord, answer: HubMessage | null): Promise<void> {
+    const message = answer && withoutCards(run, answer);
     return this.changing(run.conversationId, async (db, does) => {
       const owner = message && (await does.ownerOf(run.conversationId));
       if (message) await does.saveMessage(run.conversationId, owner ? await this.withArtifacts(db, owner, run, message) : message);

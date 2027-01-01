@@ -241,6 +241,40 @@ test("work that the hub begins itself gets its own answer under the hub's, and t
   expect((await last(id)).parts.some((p) => p.type === "data-pcBuilds")).toBe(true);
 });
 
+test("two pieces of work for one agent in one message: each task reads its own words", async () => {
+  await work({ choose: async () => [{ route: { decision: "self", agentId: null, by: "model", reason: "", ms: 0 } }], hubCall: (async () => ({ answer: "Już.", delegate: [], stop: [], start: [{ agentId: "pc-builder", send: "Komputer do gier do 9000 zł" }, { agentId: "pc-builder", send: "nowy komputer do biura do 3000 zł" }] })) as never });
+  const id = fresh();
+  await ask(id, "Złóż dwa komputery");
+  await until(async () => (await store.messages(id))!.length === 4 && !(await store.active(id)).length);
+  expect(agents.stats().bodies.map((b) => b.body.text)).toEqual(["Komputer do gier do 9000 zł", "nowy komputer do biura do 3000 zł"]);
+});
+
+test("the hub's part of a split message is written again alone", async () => {
+  const matters = [{ route: { decision: "self", agentId: null, by: "model", reason: "", ms: 0 }, text: "co umiesz" }, { route: { decision: "handoff", agentId: "pc-builder", by: "model", reason: "", ms: 0 }, text: "Komputer do gier do 9000 zł" }];
+  await work({ choose: async () => matters as never, hubCall: (async () => ({ answer: "Umiem.", delegate: [], stop: [], start: [] })) as never });
+  const id = fresh();
+  const mine = await ask(id, "co umiesz i Komputer do gier do 9000 zł");
+  await until(async () => (await store.messages(id))!.length === 3 && !(await store.active(id)).length);
+  const again = await tasks.again(mine);
+  await ends(again, "ok");
+  await until(async () => !(await store.active(id)).length);
+  expect((await store.messages(id))!.map((m) => m.metadata?.agentId)).toEqual([undefined, "hub", "pc-builder"] as never);
+  expect((await store.run(again))!.request).toBe("co umiesz");
+  expect(agents.stats().bodies).toHaveLength(1);
+});
+
+test("a card of an answer that failed takes no decision, and the conversation goes on without it", async () => {
+  await work();
+  const id = fresh();
+  await ends(await ask(id, "Zamawiam ten papier, awaria"), "error");
+  const failed = await last(id);
+  expect(failed.parts.find((p) => p.type === ("tool-requestOrder" as string))).toMatchObject({ state: "output-error", errorText: expect.stringContaining("nic nie zostało wysłane") });
+  await expect(confirm(id, failed.id)).rejects.toThrow("już wysłana");
+  await ends(await ask(id, "A macie papier?"), "ok");
+  expect(JSON.stringify(agents.stats().bodies.at(-1)!.body)).not.toContain("approval");
+  expect(agents.stats().orders).toBe(0);
+});
+
 test("one confirmation sends one order, even when it is sent again or delivered again", async () => {
   await work();
   const id = fresh();
@@ -345,6 +379,8 @@ test("a worker killed while an order is being sent: the order goes out once and 
   await until(() => view.messages.length && said(view.messages.at(-1)!).includes("mogła już dotrzeć"));
   expect(said((await last(id)))).toContain("mogła już dotrzeć");
   await expect(confirm(id, card)).rejects.toThrow("już wysłana");
+  await expect(tasks.again(runId)).rejects.toThrow("Nie wiadomo, czy zamówienie");
+  await expect(tasks.again(runId, "pc-builder")).rejects.toThrow("Nie wiadomo, czy zamówienie");
   await Bun.sleep(300);
   expect(agents.stats().orders).toBe(1);
   await close();

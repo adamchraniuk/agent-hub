@@ -95,6 +95,25 @@ test("an error in the stream and an agent that is down are shown and saved", asy
   expect((await store.runs()).map((r) => r.status)).toEqual(["error", "error"]);
 });
 
+test("a confirmation that did not get through says that the order may have been sent", async () => {
+  await send("Zamawiam ten papier");
+  process.env.NORTHDESK_URL = "http://127.0.0.1:1";
+  const messages = await decide(true);
+  process.env.NORTHDESK_URL = agents.urls.NORTHDESK_URL;
+  expect(problem(messages)).toContain("nie odpowiada");
+  expect(problem(messages)).toContain("mogła już dotrzeć");
+  await expect(store.again(create({ messageId: messages.at(-1)!.id, agentId: "northdesk" }))).rejects.toThrow("Nie wiadomo, czy zamówienie");
+});
+
+test("a refusal that did not get through can be tried again", async () => {
+  await send("Zamawiam ten papier");
+  process.env.NORTHDESK_URL = "http://127.0.0.1:1";
+  const messages = await decide(false);
+  process.env.NORTHDESK_URL = agents.urls.NORTHDESK_URL;
+  expect(problem(messages)).not.toContain("mogła już dotrzeć");
+  await store.again(create({ messageId: messages.at(-1)!.id, agentId: "northdesk" }));
+});
+
 test("Stop reaches the agent", async () => {
   const run = create({ agentId: "northdesk", route: { decision: "handoff", agentId: "northdesk", by: "rule", reason: "", ms: 0 } });
   await store.ask(run, { id: "u", role: "user", parts: [{ type: "text", text: "papier wolno" }] }, "Test", OLA.id);

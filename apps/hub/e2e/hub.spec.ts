@@ -412,8 +412,29 @@ test("a confirmation stopped halfway is not sent again by itself", async ({ page
   await page.reload();
   await expect(page.getByText("Zatrzymane.")).toBeVisible();
   await expect(answers(page, "Zamówienia z hurtowni")).toContainText("Nie wiadomo, czy zamówienie doszło do Northdesk.");
+  await expect(page.getByRole("button", { name: "Składanie komputera" })).toHaveCount(0);
   await page.waitForTimeout(500);
   expect((await stats(page)).orders).toBe(1);
+});
+
+test("the page connects again after the hub answered with an error", async ({ page }) => {
+  await say(page, "Potrzebuję papieru");
+  await expect(answers(page, "Zamówienia z hurtowni")).toContainText("Mamy ten papier");
+  let refused = 0;
+  await page.route("**/events", (route) => (++refused <= 2 ? route.fulfill({ status: 503, json: { error: "away" } }) : route.fallback()));
+  await page.reload();
+  await expect(page.getByText("Hub nie odpowiada.")).toBeVisible();
+  await expect(answers(page, "Zamówienia z hurtowni")).toContainText("Mamy ten papier");
+  await expect(page.getByText("Hub nie odpowiada.")).toHaveCount(0);
+  expect(refused).toBe(3);
+});
+
+test("a card of an answer that failed cannot be confirmed", async ({ page }) => {
+  await say(page, "Zamawiam ten papier, awaria");
+  await expect(page.getByText("ta karta jest już nieaktywna")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Potwierdzam" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Spróbuj ponownie" })).toBeVisible();
+  expect((await stats(page)).orders).toBe(0);
 });
 
 test("the hub answers for itself: its services, and a button that goes straight to the right agent", async ({ page }) => {

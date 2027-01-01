@@ -110,6 +110,8 @@ export class Tasks {
     const agentId = chosen ?? (old.agentId === "hub" ? undefined : old.agentId);
     const run = this.create({
       conversationId: old.conversationId, messageId: old.messageId, context: old.context, request: message.metadata?.asked ?? requestOf(say, textOf(question), files).slice(0, MAX_REQUEST),
+      // Chosen anew, the whole message would go to the other agents a second time.
+      ...(!agentId && message.metadata?.asked && old.route && { route: { ...old.route, ms: 0 } }),
       ...(agentId && { agentId, route: { decision: agentId === old.agentId ? "stay" as const : "handoff" as const, agentId, by: "rule" as const, reason: chosen ? say("Agent wybrany ręcznie.", "Agent chosen by hand.") : say("Powtórzone na Twoją prośbę.", "Repeated at your request."), ms: 0 } }),
     });
     await this.store.again(run);

@@ -69,6 +69,16 @@ test("many clicks on one card make one decision", async () => {
   expect(JSON.stringify((await store.message("c1", "ar1"))!.parts[0])).toContain('"input":{"z":1,"a":2}');
 });
 
+test("a card whose answer does not wait any more takes no decision, also one saved before failed answers closed their cards", async () => {
+  const store = await emptyStore();
+  const [run] = question("r1");
+  await store.ask(...question("r1"));
+  await store.finish({ ...run, status: "error" }, null);
+  await store.saveMessage("c1", { ...(await store.message("c1", "ar1"))!, parts: [{ type: "tool-requestOrder", toolCallId: "t", state: "approval-requested", input: {}, approval: { id: "x" } }] } as unknown as HubMessage);
+  await expect(store.decide({ ...run, id: "d1", decides: true }, "x", true)).rejects.toThrow("nie czeka już");
+  expect(await store.active("c1")).toHaveLength(0);
+});
+
 test("of two tasks that ask for the same agent at once only one goes in, and the other follows it", async () => {
   const store = await emptyStore();
   const runs = ["r1", "r2"].map((n) => question(n));
