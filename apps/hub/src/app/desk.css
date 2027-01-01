@@ -27,10 +27,46 @@
 .about h2 { margin: 0; font-size: var(--t4); line-height: 1.25; }
 .about p { margin: 0; font-size: var(--t2); }
 .about p strong { color: var(--on-desk); }
-.about .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-top: auto; padding-top: 8px; }
+.about .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 8px; }
 .about .row .main { min-height: 40px; display: inline-flex; align-items: center; border-color: var(--on-desk); background: var(--on-desk); color: var(--desk-2); font-weight: 600; }
 .about .row .main:hover:not(:disabled) { border-color: var(--on-desk-2); background: var(--on-desk-2); color: var(--desk-2); }
 .about .row a:not(.button) { display: inline-flex; align-items: center; min-height: 40px; color: var(--on-desk); }
+.about .quieter, .about .later > summary { min-height: 40px; padding: 0 10px; border: 1px solid var(--on-desk-2); border-radius: var(--r2); background: none; color: var(--on-desk); font-size: var(--t2); }
+.about .quieter:hover, .about .later > summary:hover, .about .later[open] > summary { background: var(--desk-2); }
+.about .row { position: relative; }
+.about .row details.later { position: static; margin: 0; }
+.about .row details.later > div { left: 0; }
+.later > div { width: min(280px, 100%); scroll-margin: 12px; color: var(--ink); font-size: var(--t2); }
+.about .later > div p { order: -1; padding: 8px 10px; color: var(--soft); font-size: var(--t1); }
+.later form { display: grid; gap: 6px; margin-top: 6px; padding: 10px 10px 6px; border-top: 1px solid var(--line); }
+.later form > div { display: flex; gap: 6px; }
+.later input { flex: 1; min-width: 0; min-height: 40px; }
+details.later > div form button { padding: 0 12px; border: 1px solid var(--edge); text-align: center; }
+.reasons { scroll-margin: 12px; display: grid; justify-items: start; gap: 8px; margin-top: 6px; padding: 12px; border: 1px solid var(--on-desk-2); border-radius: var(--r2); background: var(--desk-2); }
+.reasons > button:not(.txt) { min-height: 40px; max-width: 100%; border-color: var(--on-desk-2); background: none; color: var(--on-desk); text-align: left; }
+.reasons > button:not(.txt):hover { background: var(--desk); }
+.reasons .own { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
+.reasons input { flex: 1 1 170px; min-width: 0; min-height: 40px; background: var(--paper); color: var(--ink); }
+.reasons .own .main { min-height: 40px; border-color: var(--on-desk); background: var(--on-desk); color: var(--desk-2); }
+.start .txt { min-height: 40px; color: var(--on-desk); }
+.done:empty { display: none; }
+.done { flex: none; padding: 8px 18px; border-top: 1px solid var(--on-desk-2); background: var(--desk-2); color: var(--on-desk); }
+.done p { display: flex; align-items: center; gap: 4px 14px; max-width: 860px; margin: 0 auto; font-size: var(--t2); }
+.done span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.done button { flex: none; min-height: 44px; color: var(--on-desk); }
+.done .shut { display: inline-grid; place-items: center; width: 44px; padding: 0; border: 0; background: none; }
+.done button:hover:not(:disabled) { color: var(--on-desk-2); }
+.done :focus-visible { outline-color: var(--on-desk); }
+.start .problem { margin: 0; }
+.start .away + .away { margin-top: -12px; }
+.away { border-top: 1px solid var(--on-desk-2); }
+.away > summary { width: fit-content; min-height: 44px; padding: 10px 0; color: var(--on-desk); font-weight: 600; cursor: pointer; }
+.away ul { display: grid; gap: 2px; margin: 0; }
+.away li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 6px 0; }
+.away p { display: grid; min-width: 0; margin: 0; color: var(--on-desk); }
+.away small { color: var(--on-desk-2); }
+.away button { flex: none; min-height: 40px; border-color: var(--on-desk-2); background: none; color: var(--on-desk); }
+.away button:hover { background: var(--desk-2); }
 .start > .more { align-self: flex-start; min-height: 40px; border: 1.5px solid var(--on-desk-2); border-radius: var(--pill); background: none; color: var(--on-desk); }
 
 .recent { display: grid; gap: 8px; }
@@ -46,5 +82,5 @@
   .thing { padding-left: 16px; border-left: 5px solid var(--on-desk-2); }
   .thing:is(.order, .blocking) { border-color: var(--thread); }
   .look { display: none; }
-  .about .row :is(.main, a:not(.button)), .start > .more, .silent button { min-height: 44px; }
+  .about .row :is(.main, a:not(.button)), .about .quieter, .about .later > summary, details.later > div :is(button, input), .start .things .reasons :is(button, input), .start :is(.more, .txt), .silent button, .away button { min-height: 44px; }
 }

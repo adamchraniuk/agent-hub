@@ -26,6 +26,7 @@ import { type Files, useFiles } from "./useFiles";
 import { useWindow } from "./useWindow";
 import { useWho } from "./Who";
 import { FIELD } from "./places";
+import { useThings } from "./Things";
 import { useTalk } from "./useTalk";
 import type { Taken } from "pc-drawing";
 import { isLostInPage } from "ui/browser";
@@ -71,6 +72,8 @@ export function Chat({ id, exists, head, parcelAgent, invoicesAgent, onChanged }
   const say = useSay();
   const names = agentNames(say);
   const decided = decidedIn(say);
+  /** The place for what was just done on the desk. */
+  const [strip, setStrip] = useState<HTMLElement | null>(null);
   const [agent, setAgent] = useState<AgentId | "">("");
   const [variants, setVariants] = useState<{ pc?: { card: string; name: string }; parcel?: { key: string; at: number } }>({});
   const [shown, setShown] = useState<Shown | null>(null);
@@ -142,10 +145,7 @@ export function Chat({ id, exists, head, parcelAgent, invoicesAgent, onChanged }
   };
   /** Each click is a new key, so that the window shows the Invoice also when the user has gone elsewhere in it. */
   const showInvoices = (card: string, view: InvoicesView, title: string) => show({ key: `${card} ${generateId()}`, view, title });
-  /** Grows when something may have been done in the window, for the desk under it. */
-  const [changes, setChanges] = useState(0);
-  const isWindowOpen = !!place;
-  useEffect(() => { if (isWindowOpen) return () => setChanges((n) => n + 1); }, [isWindowOpen]);
+  const { ask: askWaiting } = useThings().waiting;
   const openWaiting = ({ id, title, company, opens }: WaitingThing) => {
     if ("view" in opens) showInvoices(id, opens.view, [title, company].filter(Boolean).join(" · "));
     if ("plot" in opens) show({ key: opens.plot, plot: { id: opens.plot, variant: opens.variant } });
@@ -346,12 +346,13 @@ export function Chat({ id, exists, head, parcelAgent, invoicesAgent, onChanged }
       <section className="chat" aria-label={say("Czat", "Chat")}>
         <div className={begun ? "paper" : "blank"}>{head}<div className="messages" ref={list} onScroll={(e) => follow(e.currentTarget)}><div>
           {!begun && (
-            <Desk examples={examplesIn(say)} onAsk={(example) => void ask(example)} changes={changes} onOpen={openWaiting} />
+            <Desk examples={examplesIn(say)} onAsk={(example) => void ask(example)} onOpen={openWaiting} strip={strip} />
           )}
           {messages.map(drawn)}
           {offline && <p className="problem">{say("Hub nie odpowiada. Połączę się ponownie, gdy wróci.", "The hub does not answer. The page will connect again when it is back.")}</p>}
           {problem && <p className="problem">{problem}</p>}
         </div></div></div>
+        <div className="done" role="status" ref={setStrip} />
         <form className="composer" onSubmit={submit}>
           <PickedFiles files={files} onTaker={(taker) => void ask(draft, taker, files)} />
           <div className="composer-box"><AddFiles files={files} /><textarea ref={input} id={FIELD} aria-label={say("Wiadomość", "Message")} rows={1} maxLength={4000} value={draft} placeholder={say("Napisz wiadomość…", "Write a message…")} onChange={(e) => setDraft(e.target.value)}
@@ -368,7 +369,7 @@ export function Chat({ id, exists, head, parcelAgent, invoicesAgent, onChanged }
           tools={plot.plot.id && plotIsCurrent && <button type="button" disabled={parcelBusy} onClick={() => void ask(say("Chcę wybrać inną działkę", "I want to choose another plot"), "parcel", undefined, true)}>{say("Inna działka", "Another plot")}</button>}
           field={say("Co zmienić", "What to change")} example={say("Napisz, co zmienić, np. więcej kwiatów przy tarasie", "Write what to change, e.g. more flowers by the terrace")} note={parcelWork.note} onAsk={(text) => ask(text, "parcel", undefined, true)}
           instead={!lastPlot && plot.plot.id ? <p>{say("W tej rozmowie nie było jeszcze mowy o tej działce.", "This conversation has not been about this plot yet.")} <button type="button" disabled={parcelBusy || sending} onClick={() => setPicked(plot.plot.id)}>{say("Zapytaj o nią", "Ask about it")}</button></p> : !plotIsCurrent && lastPlot && <p>{say("Rozmowa dotyczy już innej działki.", "The conversation is about another plot now.")} <button type="button" onClick={() => show(lastPlot)}>{say("Pokaż ją", "Show it")}</button></p>}>
-          <PlotFrame key={plot.key} agent={parcelAgent} id={plot.plot.id} map={plot.plot.map} variant={plot.plot.variant} version={parcelWork.version} busy={parcelBusy} onVariant={(at) => setVariants((v) => (v.parcel?.key === plot.key && v.parcel.at === at ? v : { ...v, parcel: { key: plot.key, at } }))} onPick={setPicked} onChanged={() => setChanges((n) => n + 1)} onEscape={close} />
+          <PlotFrame key={plot.key} agent={parcelAgent} id={plot.plot.id} map={plot.plot.map} variant={plot.plot.variant} version={parcelWork.version} busy={parcelBusy} onVariant={(at) => setVariants((v) => (v.parcel?.key === plot.key && v.parcel.at === at ? v : { ...v, parcel: { key: plot.key, at } }))} onPick={setPicked} onChanged={() => askWaiting()} onEscape={close} />
         </ArtifactWindow>
       )}
       {builds && (
@@ -394,7 +395,7 @@ export function Chat({ id, exists, head, parcelAgent, invoicesAgent, onChanged }
       {invoices && (
         <ArtifactWindow key="window" {...inWindow} name={say("Okno faktur", "Invoices window")} title={invoices.title}
           field={say("Zapytaj o faktury", "Ask about the invoices")} example={say("Zapytaj, np. jakie są koszty według kategorii?", "Ask, e.g. what are the costs by category?")} said={saidOfKept} note={invoicesWork.note} files={files.offers.some(({ agentId }) => agentId === "invoices") || files.picked.length ? files : undefined} onAsk={(text) => ask(text, "invoices", files, true)}>
-          <InvoicesFrame key="invoices" agent={invoicesAgent} showing={{ key: invoices.key, view: invoices.view }} version={invoicesWork.version} busy={invoicesWork.busy} onKeep={keep} onAsk={(text) => ask(text, "invoices")} onEscape={close} onChanged={() => setChanges((n) => n + 1)} />
+          <InvoicesFrame key="invoices" agent={invoicesAgent} showing={{ key: invoices.key, view: invoices.view }} version={invoicesWork.version} busy={invoicesWork.busy} onKeep={keep} onAsk={(text) => ask(text, "invoices")} onEscape={close} onChanged={() => askWaiting()} />
         </ArtifactWindow>
       )}
     </div>

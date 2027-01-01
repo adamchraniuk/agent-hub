@@ -14,7 +14,7 @@ export function useQueue(cases: Case[] | null, scope: string) {
   const found = list.findIndex(({ key }) => key === now.key);
   const index = found >= 0 ? found : list.length ? now.index % list.length : 0;
   const current = list[index];
-  useEffect(() => { if (current && (now.key !== current.key || now.index !== index)) setAt({ scope, key: current.key, index }); }, [scope, current?.key, index]);
+  useEffect(() => { if (current && (now.key !== current.key || now.index !== index)) setAt((last) => (last === at ? { scope, key: current.key, index } : last)); }, [scope, current?.key, index]);
 
   // A decision taken back brings its matter to the person again.
   useEffect(() => {
@@ -35,6 +35,7 @@ export function useQueue(cases: Case[] | null, scope: string) {
     index,
     total,
     left: list.length,
+    begin: (finding: string) => { const index = list.findIndex(({ open }) => open.some(({ id }) => id === finding)); if (index >= 0) setAt({ scope, key: list[index]!.key, index }); },
     later: () => { const next = list[(index + 1) % list.length]; if (next) setAt({ scope, key: next.key, index: (index + 1) % list.length }); },
   };
 }

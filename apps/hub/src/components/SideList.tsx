@@ -31,7 +31,7 @@ interface Props {
 /** The column on the left: a new conversation, the desk, the artifacts, the conversations and the account. */
 export function SideList({ path, talk, folded, over, onOver, opener, account }: Props) {
   const say = useSay();
-  const { talks, waiting } = useThings();
+  const { talks, waiting: { count: waiting } } = useThings();
   const { remove, problem } = useRemoveTalk();
   const [isFolded, setFolded] = useState(folded);
   const [hasRoom, setRoom] = useState(true);

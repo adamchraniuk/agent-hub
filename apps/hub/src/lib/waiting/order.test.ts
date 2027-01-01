@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { WaitingKind, WaitingThing } from "../contract";
-import { folded, inOrder, joined } from "./order";
+import { countOf, inOrder, joined, rowsByDay, rowsOf, sorted } from "./order";
 
 const thing = (kind: WaitingKind, id: string, since: string | null = null): WaitingThing => ({ id, kind, since, title: "", company: "", detail: "", amount: "", action: "", many: 1, opens: { conversation: "c" } });
 const ids = (things: WaitingThing[]) => things.map(({ id }) => id).join(" ");
@@ -30,13 +30,28 @@ test("the list is complete only when every source has answered, also when a thir
   expect(joined([{ things: null, silent: true }, other])).toMatchObject({ things: [], complete: false, asking: false });
 });
 
+const rows = (things: WaitingThing[], ...opened: string[]) => rowsOf(things, new Set(opened)).map(({ things, pile }) => (pile ? `${pile}(${ids(things)})` : ids(things)));
+
 test("plots after the third take the place of one row, before the invoices, and a fourth alone stays as it is", () => {
   const plots = (count: number) => Array.from({ length: count }, (_, i) => thing("plot", `p${i + 1}`));
   const around = (count: number) => [thing("finding", "f"), ...plots(count), thing("invoices", "i")];
-  const many = folded(around(30));
-  expect(ids(many.rows)).toBe("f p1 p2 p3 p4 i");
-  expect(many.rest).toHaveLength(27);
-  expect(many.rest[0]).toBe(many.rows[4]!);
-  for (const few of [0, 3, 4]) expect(folded(around(few))).toEqual({ rows: around(few), rest: [] });
-  expect(folded(around(5)).rest).toHaveLength(2);
+  expect(rows(around(6))).toEqual(["f", "p1", "p2", "p3", "plots(p4 p5 p6)", "i"]);
+  expect(rows(around(6), "plots")).toHaveLength(8);
+  for (const few of [0, 3, 4]) expect(rows(around(few))).toHaveLength(few + 2);
+});
+
+test("things that are alike are one row from two up, in the place of the first, and open to single ones", () => {
+  const alike = (id: string, key: string) => ({ ...thing("finding", id), alike: { key, name: id, title: "Brak faktury", detail: "", opens: { conversation: "c" } } });
+  const all = [alike("a", "x"), alike("b", "y"), thing("finding", "old"), alike("c", "x"), alike("d", "x")];
+  expect(rows(all)).toEqual(["alike(a c d)", "b", "old"]);
+  expect(rows(all, "alike x")).toEqual(["a", "b", "old", "c", "d"]);
+  expect(countOf(all)).toBe(3);
+  const days: Record<string, string> = { a: "2027-01-02", b: "2027-01-09", old: "2027-01-02", c: "2027-01-02", d: "2027-01-09" };
+  expect(rowsByDay(all, ({ id }) => days[id]!).map(({ things }) => ids(things))).toEqual(["a c", "old", "b", "d"]);
+});
+
+test("each thing is in one place: for the person, for somebody else or put off, which comes back in the order of the days", () => {
+  const answer = { asked: "2026-12-30T10:00:00Z", until: "2027-01-06" };
+  const found = sorted([thing("order", "mine"), { ...thing("finding", "asked"), answer }, { ...thing("finding", "both"), answer, later: { until: "2027-02-01" } }, { ...thing("import", "soon"), later: { until: "2027-01-02" } }]);
+  expect([ids(found.mine), ids(found.asked), ids(found.later)]).toEqual(["mine", "asked", "soon both"]);
 });

@@ -93,6 +93,12 @@ test.describe("one by one", () => {
   test.use({ storageState: GOING });
 
   test("Findings come first, a missing Invoice is a matter too, and the end leads to the report", async ({ page }) => {
+    const { findings } = (await (await page.request.get("/api/findings")).json()) as { findings: { id: string; kind: string; companyId: string; month: string; partner: string }[] };
+    const missing = findings.find(({ kind, partner }) => kind === "missing" && partner.startsWith("Telekom"))!;
+    await page.goto(`/?${new URLSearchParams({ company: missing.companyId, month: missing.month, tab: "queue", finding: missing.id })}`);
+    await expect(queue(page)).toContainText("Sprawa 2 z 4");
+    await expect(queue(page).getByRole("heading", { level: 2 })).toHaveText(/^Gdzie jest faktura od Telekom/);
+    await expect(page).not.toHaveURL(/finding=/);
     await page.goto("/");
     await bakery(page);
     await page.getByRole("button", { name: "Zacznij po kolei, sprawy: 4" }).click();

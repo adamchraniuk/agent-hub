@@ -1,7 +1,7 @@
 "use client";
 
 import { useLanguage, useSay } from "language/react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type FindingList, type InvoiceList, type MessageList, type Office, SOURCES, type View } from "../../../shared/types";
 import { Acts, type Open, type Told, useMakeActs } from "./acts";
 import { AddView, useSending, waitsForPerson } from "./AddView";
@@ -41,7 +41,7 @@ const CLEAR: Changes = { tab: "", invoice: "", finding: "", report: "", message:
 function tabOf(address: URLSearchParams): Tab {
   const tab = address.get("tab");
   if (address.get("import") || tab === "add") return "add";
-  if (address.get("invoice") || address.get("finding")) return "month";
+  if (address.get("invoice") || (address.get("finding") && tab !== "queue")) return "month";
   if (address.get("message") || tab === "messages") return "messages";
   if (address.get("report") === "1") return "report";
   return tab === "queue" ? "queue" : "month";
@@ -87,6 +87,14 @@ export function Workspace({ host }: { host: string | null }) {
   /** Null while the answers may still be about another Company or month. */
   const cases = isLoaded ? listed : null;
   const queue = useQueue(cases, String(scope));
+
+  /** Only the place to begin. It leaves the address, so that coming back to the queue keeps the place of the person. */
+  const begin = tab === "queue" && cases ? finding : null;
+  useLayoutEffect(() => {
+    if (!begin) return;
+    queue.begin(begin);
+    go({ finding: "" }, "replaceState");
+  }, [begin]);
 
   const go = (changes: Changes, how: "pushState" | "replaceState") => {
     const next = new URLSearchParams(location.search);

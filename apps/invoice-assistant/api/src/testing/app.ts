@@ -109,9 +109,9 @@ export async function openInvoices({ today = "2026-11-20", database, sources, ti
         const response = await request(`agent/files?name=${encodeURIComponent(name)}`, { ...(headers ?? await fromHub()), "content-type": "application/octet-stream" }, "POST", content);
         return [response.status, { ...((await response.json()) as { id: string; error?: string }), name }];
       },
-      /** What the hub reads for this person. */
-      viaHub: async (path: string): Promise<[status: number, body: unknown]> => {
-        const response = await request(path, await fromHub());
+      /** What the hub reads for this person, or sends with a body. */
+      viaHub: async (path: string, body?: unknown): Promise<[status: number, body: unknown]> => {
+        const response = body === undefined ? await request(path, await fromHub()) : await request(path, { ...(await fromHub()), "content-type": "application/json", "accept-language": "pl" }, "POST", JSON.stringify(body));
         return [response.status, await response.json()];
       },
       imports,

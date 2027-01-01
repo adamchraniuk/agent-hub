@@ -62,11 +62,27 @@ test("the desk asks for no Office of a new guest, and later leads to the real ma
   const all = page.getByRole("button", { name: /^Pokaż wszystkie \(\d+\)$/ });
   if (await all.isVisible()) await all.click();
   await page.screenshot({ path: "test-results/real-desk.png", fullPage: true });
+  const total = async () => Number(/\d+/.exec((await page.getByRole("heading", { level: 1 }).textContent())!)?.[0]);
+  const waited = await total();
+  const missing = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: /^Brak faktury: / }) }).first();
+  const screen = page.frameLocator("iframe");
+  await missing.getByRole("button", { name: "W porządku…" }).click();
+  await page.screenshot({ path: "test-results/real-desk-reasons.png" });
+  await page.getByRole("button", { name: "W tym miesiącu nie było faktury" }).click();
+  await expect.poll(total).toBe(waited - 1);
+  await page.reload();
+  await expect.poll(total).toBe(waited - 1);
+  if (await all.isVisible()) await all.click();
+  const late = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: /^(Po terminie|Brak faktury): / }) }).first();
+  await late.locator("summary", { hasText: "Odłóż" }).click();
+  await late.getByRole("button", { name: "Do jutra" }).click();
+  await expect.poll(total).toBe(waited - 2);
+  await page.getByRole("button", { name: "Cofnij" }).click();
+  await expect.poll(total).toBe(waited - 1);
   const row = page.getByRole("list", { name: "Co na Ciebie czeka" }).getByRole("listitem").filter({ hasText: "Faktury do sprawdzenia" }).first();
   const count = async () => Number(/: (\d+)/.exec((await row.getByRole("heading").textContent())!)![1]);
   const before = await count();
   await row.getByRole("button").click();
-  const screen = page.frameLocator("iframe");
   await expect(tab(screen, "Po kolei")).toHaveAttribute("aria-current", "page");
   await page.screenshot({ path: "test-results/real-desk-queue.png" });
   const matter = screen.getByRole("region", { name: "Po kolei", exact: true }).getByRole("heading", { level: 2 });
@@ -77,6 +93,32 @@ test("the desk asks for no Office of a new guest, and later leads to the real ma
   await page.keyboard.press("Escape");
   await expect.poll(count).toBe(before - 1);
   await page.context().close();
+});
+
+test("a Finding closed on the desk stands in the invoices with its reason, and can be opened again there", async ({ page }) => {
+  await page.goto("/");
+  await send(page, "Czego brakuje w fakturach Kwarcowej Piekarni w zeszłym miesiącu?");
+  await expect(page.getByRole("region", { name: /^Kwarcowa Piekarnia/ })).toBeVisible();
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Czeka(ją)? na Ciebie \d+ rzeczy$/);
+  const all = page.getByRole("button", { name: /^Pokaż wszystkie/ });
+  if (await all.isVisible()) await all.click();
+  const missing = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: /^Brak faktury: / }) }).first();
+  await missing.getByRole("button", { name: /^Sprawdź uwagę/ }).click();
+  const own = new URL((await page.locator("iframe").getAttribute("src"))!);
+  own.searchParams.delete("embed");
+  await page.keyboard.press("Escape");
+  await missing.getByRole("button", { name: "W porządku…" }).click();
+  await page.getByRole("button", { name: "W tym miesiącu nie było faktury" }).click();
+  await expect(page.getByText(/^Oznaczono jako w porządku: /)).toBeVisible();
+  await page.goto(own.href);
+  await expect(page.getByText("W tym miesiącu nie było faktury").first()).toBeVisible();
+  await page.getByRole("button", { name: "Otwórz ponownie" }).first().click();
+  await expect(page.getByRole("button", { name: "To jest w porządku…" }).first()).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Czeka(ją)? na Ciebie \d+ rzeczy$/);
+  if (await all.isVisible()) await all.click();
+  await expect(missing).toBeVisible();
 });
 
 test("a question about what stands in the documents is answered with the Invoice, which opens in the window", async ({ page }) => {

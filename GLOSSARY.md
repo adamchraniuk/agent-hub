@@ -15,11 +15,17 @@ One saved state of an **Artifact**. It never changes; a new state is a new versi
 _Avoid_: Revision, snapshot, copy
 
 **Desk**:
-The first place in the hub, where a person sees every **Waiting Thing** and a new conversation starts. In Polish "Biurko".
+The first place in the hub, where a person sees every **Waiting Thing** and a new conversation starts. Here a person may put a thing off, or close a **Finding** as fine with a reason, and take both back. It approves, orders, sends and pays nothing. In Polish "Biurko".
 _Avoid_: Home, dashboard, start page
 
 **Waiting Thing**:
-Something that only the person can move on: an order without a decision, an open **Finding**, **Invoices** to check, a **Company Message** that was not sent, an import without a **Company**, or a plot whose every design breaks a rule. The **Desk** leads to it and decides nothing. A row for many **Invoices** is one thing. In Polish "rzecz".
+Something that only the person can move on: an order without a decision, an open **Finding**, **Invoices** to check, a **Company Message** that was not sent, an import without a **Company**, or a plot whose every design breaks a rule. The **Desk** leads to it. A row for many **Invoices** is one thing, and so are **Findings** that are alike and share a row. In Polish "rzecz".
+
+**Put Off**:
+A **Waiting Thing** that the person took off the **Desk** until a day. It comes back on that day, or at once when its row stands for more or its values have changed. The agent does not know of it. In Polish "odłożone".
+
+**Asked Company**:
+A **Finding** named in a **Company Message** that was sent less than seven days ago. It is listed apart, because it waits for the **Company** and not for the person. In Polish "czeka na odpowiedź firmy".
 _Avoid_: Matter, task, to-do, notification
 
 **Recent Work**:

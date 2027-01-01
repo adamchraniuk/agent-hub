@@ -118,7 +118,12 @@ export type WaitingKind = (typeof WAITING_KINDS)[number];
 export const WAITING_FROM = { invoices: ["blocking", "message", "import", "finding", "invoices"], parcel: ["plot"] } as const satisfies Partial<Record<AgentId, readonly WaitingKind[]>>;
 export type WaitingAgent = keyof typeof WAITING_FROM;
 export const WAITING_AGENTS = Object.keys(WAITING_FROM) as WaitingAgent[];
-/** Something that only the person can move on. The texts are ready. It says where the decision is made, and never makes one. */
+export type WaitingSource = "hub" | WaitingAgent;
+export const sourceOf = (kind: WaitingKind): WaitingSource => WAITING_AGENTS.find((agent) => (WAITING_FROM[agent] as readonly WaitingKind[]).includes(kind)) ?? "hub";
+/** Where a thing opens: a conversation, a view of the invoices, or the main plot of a project with the variant to begin with. */
+export type Opens = { conversation: string } | { view: InvoicesView } | { plot: string; variant?: number };
+export const MAX_REASON = 500;
+/** Something that only the person can move on. The texts are ready. It says where the decision is made. */
 export interface WaitingThing {
   id: string;
   kind: WaitingKind;
@@ -135,8 +140,15 @@ export interface WaitingThing {
   since: string | null;
   /** The invoice whose trail begins here. */
   invoice?: string;
-  /** A conversation, a view of the invoices, or the main plot of a project with the variant to begin with. */
-  opens: { conversation: string } | { view: InvoicesView } | { plot: string; variant?: number };
+  opens: Opens;
+  /** It may be closed as fine on the desk. Without ready reasons the person has to write one. */
+  fine?: { reasons: string[] };
+  /** Somebody else was asked about it, and it waits for the person again from the day `until`. */
+  answer?: { asked: string; until: string };
+  /** Things with the same key are one row, from two up. `name` tells this one from the others, and `opens` is where the whole row leads. */
+  alike?: { key: string; name: string; title: string; detail: string; opens: Opens };
+  /** The person put it off until this day. */
+  later?: { until: string };
 }
 
 export interface InvoicesData {

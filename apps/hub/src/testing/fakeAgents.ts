@@ -29,7 +29,7 @@ export function startFakeAgents(port = 0) {
   const REJECTED = 63_827;
   const { key: reportKey, name: reportName } = invoices.report.find((c) => c.type === "data-artifact")!.data as { key: string; name: string };
   const { key: messageKey, name: messageName } = invoices.message.find((c) => c.type === "data-artifact")!.data as { key: string; name: string };
-  const fresh = () => ({ waiting: { silent: false, things: [], plots: [] } as { silent: boolean; things: object[]; plots: object[] }, trail: { silent: [], order: null, invoices: [] } as { silent: string[]; order: object | null; invoices: { id: string }[] }, rejected: false, message: {} as { body?: string; edited?: true; sentAt?: string }, orders: 0, aborted: 0, bodies: [] as { path: string; body: any }[], files: [] as { name: string; size: number; hash: string; person: string | null }[], begun: [] as string[], takes: invoices.about.files, runs: [] as (string | null)[], plan: "none" as "none" | "read" | "confirmed", layouts: false, plotFiles: false });
+  const fresh = () => ({ waiting: { silent: false, things: [], closed: [], plots: [] } as { silent: boolean; things: object[]; closed: object[]; plots: object[] }, trail: { silent: [], order: null, invoices: [] } as { silent: string[]; order: object | null; invoices: { id: string }[] }, rejected: false, message: {} as { body?: string; edited?: true; sentAt?: string }, orders: 0, aborted: 0, bodies: [] as { path: string; body: any }[], files: [] as { name: string; size: number; hash: string; person: string | null }[], begun: [] as string[], takes: invoices.about.files, runs: [] as (string | null)[], plan: "none" as "none" | "read" | "confirmed", layouts: false, plotFiles: false });
   let stats = fresh();
 
   const chat = (body: { messages: { role: string; parts: Part[] }[] }, signal: AbortSignal) => {
@@ -176,6 +176,17 @@ export function startFakeAgents(port = 0) {
     return Response.json(agent === "northdesk" ? order : { order: id, invoices });
   };
 
+  /** Closes a thing that waits, or opens a closed one again. */
+  function settle(id: string, fine: string | null): Response {
+    const { things, closed } = stats.waiting;
+    const from = (fine === null ? closed : things) as { id: string }[];
+    const thing = from.find((one) => one.id === id);
+    if (!thing) return Response.json({ error: "Tej uwagi już nie ma. Dane faktur się zmieniły." }, { status: 404 });
+    from.splice(from.indexOf(thing), 1);
+    (fine === null ? things : closed).push(thing);
+    return Response.json({});
+  }
+
   const server = Bun.serve({
     port, hostname: "127.0.0.1", idleTimeout: 0,
     async fetch(request) {
@@ -186,6 +197,8 @@ export function startFakeAgents(port = 0) {
         stats.bodies.push({ path: pathname, body });
         stats.runs.push(request.headers.get("x-hub-run"));
       }
+      const settled = /^\/invoices\/api\/agent\/waiting\/(.+)$/.exec(pathname)?.[1];
+      if (settled && body) return settle(decodeURIComponent(settled), body.fine);
       switch (pathname) {
         case "/stats": return Response.json(stats);
         case "/trail": Object.assign(stats.trail, body); return Response.json({});
