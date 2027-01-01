@@ -109,7 +109,7 @@ export function PcSheet({ id: of, card, load, onTake, busy, instead, children, o
     const stop = new AbortController();
     setFailed(null);
     setFound(null);
-    loading.current!(stop.signal).then((trial) => setFound({ of, trial, at: trial.start }), (error: unknown) => { if (!stop.signal.aborted) setFailed({ of, why: error instanceof Error ? error.message : String(error) }); });
+    loading.current!(stop.signal).then((trial) => { if (!stop.signal.aborted) setFound({ of, trial, at: trial.start }); }, (error: unknown) => { if (!stop.signal.aborted) setFailed({ of, why: error instanceof Error ? error.message : String(error) }); });
     return () => stop.abort();
   }, [may, of, asked]);
   useEffect(() => {

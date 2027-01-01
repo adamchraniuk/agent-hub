@@ -406,6 +406,30 @@ test("a part that the person chose stays in every budget, and the slider fits a 
   await page.screenshot({ path: "test-results/6-trial-phone.png", fullPage: true });
 });
 
+test("a late answer about the build from before a change does not take the slider away", async ({ page }) => {
+  await ask(page, "Komputer do gier w 1440p, do 12000 zł");
+  await propose(page);
+  let letGo = () => {};
+  const held = new Promise<void>((done) => { letGo = done; });
+  await page.route("**/api/budgets", async (route) => {
+    const response = await route.fetch();
+    await held;
+    await route.fulfill({ response });
+  }, { times: 1 });
+  const first = await edit(page);
+  const slot = first.getByTestId("slot-storage");
+  await change(slot).click();
+  await options(slot).and(page.locator("[data-fit=ok]")).first().click();
+  const slider = page.getByRole("slider", { name: "A gdyby budżet był" });
+  await expect(slider).toBeEnabled();
+  const late = page.waitForResponse("**/api/budgets");
+  letGo();
+  await (await late).finished();
+  await slider.press("End");
+  await page.getByRole("button", { name: /^Weź budżet/ }).click();
+  await expect(page.getByRole("button", { name: "Cofnij", exact: true })).toBeVisible();
+});
+
 test("money that the build of now leaves gives a better one for the same budget, which can be taken and undone", async ({ page }) => {
   await ask(page, "Komputer do gier w 1440p, do 12000 zł");
   await propose(page);

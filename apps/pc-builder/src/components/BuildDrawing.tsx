@@ -26,9 +26,9 @@ export function BuildDrawing({ basis, shown, fixed, prices, visible, busy, onTak
   const offers = useRef<Priced[]>([]);
   const lines = useMemo(() => linesOf(basis.catalog, build, reasons), [basis.catalog, build, reasons]);
   const { total, sum, left, short, tone, failed, verify } = stateOf(basis, build);
-  const load = async () => {
+  const load = async (signal: AbortSignal) => {
     const counted = await api.budgets(basis.needs, fixed, prices, shown);
-    offers.current = counted.offers;
+    if (!signal.aborted) offers.current = counted.offers;
     return counted.trial;
   };
   return (
