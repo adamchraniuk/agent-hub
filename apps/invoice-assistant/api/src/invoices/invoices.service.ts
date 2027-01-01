@@ -18,7 +18,7 @@ import { SUMMARY } from "./summary.ts";
 import { sumsOf, waitingOf } from "./sums.ts";
 import { isUnread, monthOf } from "./unread.ts";
 
-type Kept<Kind extends InvoiceSummary> = Omit<Kind, "attention" | "category" | "findings" | "decisions" | "lines">;
+type Kept<Kind extends InvoiceSummary> = Omit<Kind, "attention" | "category" | "findings" | "ifPaid" | "decisions" | "lines">;
 
 const FILTERED = `
   WHERE owner = $1
@@ -80,8 +80,8 @@ export class InvoicesService {
         [invoice.id],
       )).map(({ discount, ...line }): Line => ({ ...line, ...(discount && { discount }) }));
       const decisions = await on.all<Decision>(`SELECT state_before AS before, state_after AS after, person->>'name' AS by, decided_at AS at FROM decisions WHERE invoice_id = $1 ORDER BY position`, [invoice.id]);
-      const findings = await this.findings.all(on, owner);
-      return { ...invoice, lines, decisions, category: categoryOf(invoice.direction, lines), attention: attentionOf(invoice.id, findings), findings: findings.filter(({ invoices }) => invoices.includes(invoice.id)) };
+      const { all: findings, ifPaid } = await this.findings.allAndIfPaid(on, owner, [invoice.id]);
+      return { ...invoice, lines, decisions, ifPaid: (ifPaid.get(invoice.id) ?? []).map((one) => one.id), category: categoryOf(invoice.direction, lines), attention: attentionOf(invoice.id, findings), findings: findings.filter(({ invoices }) => invoices.includes(invoice.id)) };
     }, { readOnly: true });
   }
 

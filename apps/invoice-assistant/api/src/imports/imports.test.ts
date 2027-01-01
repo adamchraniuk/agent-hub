@@ -70,6 +70,7 @@ test("a file gives the same kind of Invoice as KSeF, with everything that is in 
     outOfScope: [],
     attention: ["unpaid"],
     findings: [expect.objectContaining({ kind: "unpaid", dueOn: "2026-12-29", gross: 32789 })],
+    ifPaid: [expect.any(String)],
     decisions: [],
   });
 });
