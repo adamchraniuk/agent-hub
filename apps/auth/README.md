@@ -8,7 +8,7 @@ One login for the hub and every agent. NestJS on [Better Auth](https://better-au
 bun run --cwd apps/auth admin you@example.com
 ```
 
-The database has to run: start the system first, or only the database with `bun run database`. The command asks for the password. For an account that exists it sets a new password and gives the admin role, so it also helps when the password is lost. Nobody can register alone: the other accounts are made by an admin, at `/accounts`. There an admin also changes a role, blocks an account, and sets a new password. A block, the admin role and a new password are asked about once.
+The database has to run: start the system first, or only the database with `bun run database`. The command asks for the password. For an account that exists it sets a new password and gives the admin role, so it also helps when the password is lost. Nobody can register alone: the other accounts are made by an admin, at `/accounts`. There an admin sees the role and the state of every account, and blocks or unblocks it in its row. Behind a name are the role and a new password. Guests are not listed. A block ends all sessions of the person. A block, the admin role and a new password are asked about once.
 
 ## Roles
 
@@ -57,7 +57,7 @@ The apps do this with [auth-client](../../packages/auth-client).
 
 The server draws the pages as HTML, so the mode and the language from the cookies are there before the first paint. Their styles, scripts and font come from [ui](../../packages/ui) and [language](../../packages/language): the service puts them together in memory when it starts (`src/pages/assets.ts`), so there is no build step. After a change in `src/pages/browser` or `ui`, start the service again. The pages may load only files of this service, and nothing written inside the page itself runs or styles it.
 
-On `/accounts` the address says who is shown (`#u-…`), so the browser's Back works on a phone. After a change the page takes only the new state of the accounts from the server, and what is typed stays.
+On `/accounts` the address says who is open beside the list (`#u-…`), so the browser's Back works on a phone, where the person takes the place of the list. After a change the page takes only the new state of the accounts from the server, and what is typed stays.
 
 ## On a server
 

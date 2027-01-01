@@ -142,6 +142,31 @@ test("a role and a block are asked about once, and what is typed elsewhere stays
   await expect.poll(() => asked).toBe(true);
 });
 
+test("the register says the role and the state of everybody, and a row blocks after a question", async ({ page }) => {
+  await openAccounts(page);
+  const register = page.getByRole("navigation", { name: "Konta" });
+  const row = register.getByRole("listitem").filter({ hasText: "Olga" });
+  await expect(row).toContainText(/użytkownik\s+działa/);
+  await expect(register.getByRole("listitem").filter({ hasText: "Ada Lis" }).getByRole("button")).toHaveCount(0);
+  const count = await register.getByText(/^Działające konta/).textContent();
+
+  await row.getByRole("button", { name: /^Zablokuj: Olga/ }).click();
+  await expect(row.getByRole("group", { name: /^Zablokować konto: Olga.*wylogowana wszędzie/ })).toBeVisible();
+  await expect(row.getByRole("button", { name: "Nie" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  expect(await canSignIn(page, "olga@example.com")).toBe(true);
+  await row.getByRole("button", { name: /^Zablokuj: Olga/ }).click();
+  await row.getByRole("button", { name: "Tak, zablokuj" }).click();
+  await expect(register.getByRole("status")).toContainText(/^Konto zablokowane: Olga/);
+  await expect(row).toContainText("zablokowane");
+  await expect(register.getByText(/^Działające konta/)).not.toHaveText(count!);
+  expect(await canSignIn(page, "olga@example.com")).toBe(false);
+  await expect(row.getByRole("button", { name: /^Odblokuj: Olga/ })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(row).toContainText("działa");
+  await expect(register.getByText(/^Działające konta/)).toHaveText(count!);
+});
+
 test("a new account is made, gets a new password, and an address is not taken twice", async ({ page }) => {
   await openAccounts(page);
   const fill = async (role: string) => {

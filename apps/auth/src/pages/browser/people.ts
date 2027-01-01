@@ -10,6 +10,7 @@ const KNOWN: Record<string, string> = {
   PASSWORD_TOO_LONG: say("Hasło jest za długie.", "The password is too long."),
   INVALID_EMAIL: say("Ten adres e-mail jest nieprawidłowy.", "This e-mail address is not valid."),
 };
+const desk = document.querySelector<HTMLElement>("main")!;
 const list = document.querySelector<HTMLElement>(".list")!;
 const details = document.querySelector<HTMLElement>(".details")!;
 const find = <T extends HTMLElement = HTMLElement>(inside: ParentNode, selector: string) => inside.querySelector<T>(selector);
@@ -29,6 +30,7 @@ async function refresh(): Promise<boolean> {
   if (!response?.ok || response.redirected) return false;
   const fresh = new DOMParser().parseFromString(await response.text(), "text/html");
   find(list, "ul")!.replaceWith(find(fresh, ".list ul")!);
+  find(list, "[data-part=count]")!.replaceWith(find(fresh, "[data-part=count]")!);
   for (const article of fresh.querySelectorAll<HTMLElement>(".details article")) {
     const shown = document.getElementById(article.id);
     if (!shown) document.getElementById("new")!.before(article);
@@ -62,7 +64,7 @@ function holdTyped(): void {
   else { release?.(); release = undefined; }
 }
 
-details.addEventListener("submit", async (event) => {
+desk.addEventListener("submit", async (event) => {
   event.preventDefault();
   const form = event.target as HTMLFormElement;
   const { path, done } = form.dataset as { path: string; done: string };
@@ -70,7 +72,7 @@ details.addEventListener("submit", async (event) => {
   const isYes = event.submitter?.hasAttribute("data-yes");
   if (!isYes && find(form, ".ask") && (path !== "create-user" || body.role === "admin")) return ask(form, true);
 
-  const place = form.closest("section")!;
+  const place = form.closest<HTMLElement>("section, .list")!;
   const [good, bad] = [find(place, "[role=status]")!, find(place, "[role=alert]")!];
   tell(good, "");
   tell(bad, "");
@@ -97,7 +99,8 @@ details.addEventListener("submit", async (event) => {
     return;
   }
   tell(good, done);
-  find(place, ".go")!.focus();
+  // The register is drawn anew, so the row has a new button.
+  find(form.isConnected || place !== list ? place : find(list, `[data-row="${CSS.escape(body.userId!)}"]`)!, ".go")!.focus();
 });
 
 async function setPassword({ userId, password }: Record<string, string>) {
@@ -107,18 +110,18 @@ async function setPassword({ userId, password }: Record<string, string>) {
   return "problem" in out ? { problem: say("Hasło jest zmienione, ale nie udało się wylogować tej osoby. Ustaw je jeszcze raz.", "The password is changed, but the person could not be signed out. Set it once more.") } : out;
 }
 
-details.addEventListener("click", ({ target }) => {
+desk.addEventListener("click", ({ target }) => {
   const no = (target as Element).closest("[data-no]");
   if (no) ask(no.closest("form")!, false);
 });
-details.addEventListener("keydown", ({ key, target }) => {
+desk.addEventListener("keydown", ({ key, target }) => {
   const form = (target as Element).closest("form");
   if (key === "Escape" && form) ask(form, false);
 });
 details.addEventListener("input", holdTyped);
 
 window.addEventListener("hashchange", ({ oldURL }) => {
-  for (const one of details.querySelectorAll<HTMLElement>("[role=status], [role=alert]")) tell(one, "");
+  for (const one of desk.querySelectorAll<HTMLElement>("[role=status], [role=alert]")) tell(one, "");
   mark();
   const shown = document.getElementById(location.hash.slice(1));
   if (shown) find(shown, "h2")?.focus({ preventScroll: true });
