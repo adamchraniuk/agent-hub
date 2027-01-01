@@ -14,6 +14,14 @@ _Avoid_: Card, output, file, document
 One saved state of an **Artifact**. It never changes; a new state is a new version.
 _Avoid_: Revision, snapshot, copy
 
+**Desk**:
+The first place in the hub, where a new conversation starts. In Polish "Biurko".
+_Avoid_: Home, dashboard, start page
+
+**Tab**:
+An open conversation or **Artifact** at the top of the hub. Closing it deletes nothing.
+_Avoid_: Card, window, page
+
 ### Accounting
 
 **Office**:

@@ -1,8 +1,10 @@
 import type { Say } from "language";
-import { isUnsaved } from "ui/browser";
+import { isLostInPage, isUnsaved } from "ui/browser";
 
-/** Asks before something that takes a frame with unsaved text out of the page. */
-export const mayLeave = (say: Say) => !isUnsaved() || confirm(say("W oknie jest niezapisany tekst. Porzucić go?", "There is unsaved text in the window. Drop it?"));
+/** Asks before another frame takes the place of one with unsaved text. */
+export const mayDropFrame = (say: Say) => !isLostInPage() || confirm(say("W oknie jest niezapisany tekst. Porzucić go?", "There is unsaved text in the window. Drop it?"));
+/** Asks before a page or a conversation is left, also for what stays in it until then, such as picked files. */
+export const mayLeave = (say: Say) => (isLostInPage() ? mayDropFrame(say) : !isUnsaved() || confirm(say("Masz tu tekst albo pliki, które nie są zapisane ani wysłane. Porzucić je?", "There is text here, or files, that are not saved or sent. Drop them?")));
 
 const placeOf = (address: string) => {
   const { origin, pathname, searchParams } = new URL(address, location.href);

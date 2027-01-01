@@ -101,7 +101,7 @@ test("a corrected text without mistakes says so, and a translated message is sho
 });
 
 test("the page of the artifact shows the differences of each version, and what stays when the conversation is gone", async ({ page }) => {
-  await page.getByRole("link", { name: /^Poprawiony tekst: / }).click();
+  await page.getByRole("article").getByRole("link", { name: /^Poprawiony tekst: / }).click();
   const version = page.getByRole("region", { name: "Wersja 1" });
   await expect(version.locator(".prose del")).toHaveText(["odbendą", "ilość"]);
   await page.getByRole("button", { name: "Kontynuuj od v1" }).click();
@@ -110,7 +110,7 @@ test("the page of the artifact shows the differences of each version, and what s
     const response = await route.fetch();
     await route.fulfill({ response, json: { ...(await response.json()), before: null } });
   });
-  await page.getByRole("link", { name: /^Poprawiony tekst: / }).click();
+  await page.getByRole("article").getByRole("link", { name: /^Poprawiony tekst: / }).click();
   await expect(version).toContainText("Nie ma już rozmowy, w której powstał ten tekst");
   await expect(version.locator(".prose")).toHaveText(READY);
   await expect(version.getByRole("listitem")).toHaveCount(4);

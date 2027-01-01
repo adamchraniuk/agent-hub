@@ -3,14 +3,16 @@
 import { useSay } from "language/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { agentNames, type ArtifactVersion, type ArtifactView, type HubData, linkTo } from "@/lib/contract";
 import { api, dated, messageOf, useApi } from "./api";
 import { ArtifactCard } from "./ArtifactCard";
 import { ArtifactWindow } from "./ArtifactWindow";
-import { guardLinks, mayLeave } from "./leaving";
+import { mayDropFrame, mayLeave } from "./leaving";
 import { PlotFrame } from "./PlotFrame";
+import { useThings } from "./Things";
 import { useWindow } from "./useWindow";
+import { useUnsaved } from "ui/react";
 
 interface Props {
   id: string;
@@ -22,6 +24,7 @@ interface Props {
 export function ArtifactPage({ id, asked, parcelAgent }: Props) {
   const say = useSay();
   const router = useRouter();
+  const known = useThings().artifacts;
   const url = `/api/artifacts/${encodeURIComponent(id)}`;
   const { data: artifact, error, reload } = useApi<ArtifactView>(url);
   const [picked, setPicked] = useState<number | null>(null);
@@ -37,7 +40,7 @@ export function ArtifactPage({ id, asked, parcelAgent }: Props) {
   const [plot, setPlot] = useState("");
   const [variant, setVariant] = useState(0);
   const { open, close, move, place, narrow } = useWindow(!!plot, goOnButton);
-  useEffect(() => guardLinks(say), [say]);
+  useUnsaved(name !== null && name.trim() !== artifact?.name, true);
 
   const act = async (work: () => Promise<unknown>) => {
     setBusy(true);
@@ -47,13 +50,13 @@ export function ArtifactPage({ id, asked, parcelAgent }: Props) {
   };
   const rename = (event: FormEvent) => {
     event.preventDefault();
-    void act(async () => { await api(url, { method: "PATCH", body: { name } }); setName(null); reload(); });
+    void act(async () => { await api(url, { method: "PATCH", body: { name } }); setName(null); reload(); known.reload(); });
   };
   const remove = () => {
-    if (mayLeave(say) && confirm(say("Usunąć ten artefakt ze wszystkimi wersjami? Rozmowy zostaną.", "Delete this artifact with all its versions? The conversations stay."))) void act(async () => { await api(url, { method: "DELETE" }); router.push("/artifacts"); });
+    if (mayLeave(say) && confirm(say("Usunąć ten artefakt ze wszystkimi wersjami? Rozmowy zostaną.", "Delete this artifact with all its versions? The conversations stay."))) void act(async () => { await api(url, { method: "DELETE" }); known.reload(); router.push("/artifacts"); });
   };
   const goOn = async (text = "") => {
-    if (!mayLeave(say)) return false;
+    if (!(text ? mayDropFrame(say) : mayLeave(say))) return false;
     let gone = false;
     await act(async () => {
       const { conversationId } = await api<{ conversationId: string }>(`${url}/continue`, { method: "POST", body: { version: shown!.version } });

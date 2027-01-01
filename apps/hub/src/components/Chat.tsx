@@ -4,14 +4,15 @@ import type { Say } from "language";
 import { useSay } from "language/react";
 import { generateId } from "ai";
 import Link from "next/link";
-import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { api, messageOf, seconds, useApi } from "./api";
 import { ArtifactWindow } from "./ArtifactWindow";
 import { BadForm } from "./BadForm";
 import { Fields, NorthdeskPart } from "./NorthdeskCards";
 import { invoicesCardOf, isInvoicesPart } from "./invoicesCards";
 import { AddFiles, pasteFiles, PickedFiles } from "./FilesField";
-import { mayLeave } from "./leaving";
+import { useDraft } from "./drafts";
+import { mayDropFrame } from "./leaving";
 import { InvoicesFrame, type MadeInWindow } from "./InvoicesFrame";
 import { PcCard } from "./PcCard";
 import { PcCompare } from "./PcCompare";
@@ -25,7 +26,8 @@ import { type Files, useFiles } from "./useFiles";
 import { useWindow } from "./useWindow";
 import { useWho } from "./Who";
 import { useTalk } from "./useTalk";
-import { isUnsaved } from "ui/browser";
+import { isLostInPage } from "ui/browser";
+import { useUnsaved } from "ui/react";
 import type { SalesMessage, SalesPart } from "@/lib/agents/vendor/northdesk/salesChat";
 import { AGENT_IDS, orderSent, agentNames, type AgentId, type ArtifactSaved, linkTo, type HubMessage, type InvoicesView, type MapData, type PcBuildsData, type RunRecord, type TaskView, type TextData } from "@/lib/contract";
 import { limitsOf } from "@/lib/files";
@@ -54,16 +56,17 @@ interface Props {
   id: string;
   /** False until the first message creates the conversation in the hub. */
   exists: boolean;
+  /** The title of the conversation, on top of its paper. */
+  head: ReactNode;
   parcelAgent: string;
   invoicesAgent: string;
   onChanged: () => void;
 }
 
-export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Props) {
+export function Chat({ id, exists, head, parcelAgent, invoicesAgent, onChanged }: Props) {
   const say = useSay();
   const names = agentNames(say);
   const decided = decidedIn(say);
-  const [draft, setDraft] = useState("");
   const [agent, setAgent] = useState<AgentId | "">("");
   const [variants, setVariants] = useState<{ pc?: { card: string; name: string }; parcel?: { key: string; at: number } }>({});
   const [shown, setShown] = useState<Shown | null>(null);
@@ -87,6 +90,8 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
   const pinned = useRef(true);
   const lastTop = useRef(0);
   const { messages, tasks, offline, connect } = useTalk(id, exists);
+  const begun = exists || messages.length > 0;
+  const [draft, setDraft] = useDraft(id, begun);
   const history = useApi<RunRecord[]>(exists ? `/api/runs?conversation=${encodeURIComponent(id)}` : null);
 
   /** An answer written again has a new run, and its card is a new one. */
@@ -126,7 +131,7 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
   /** Another plot or another agent has a frame of its own, and the one that is there goes away. So do the typed quantities. */
   const takesFrame = (next: Shown) => !!shown && placeOf(shown) === "shop" ? placeOf(next) !== "shop" : !!shown && placeOf(shown) === "frame" && (placeOf(next) !== "frame" || "plot" in shown !== "plot" in next || ("plot" in next && next.key !== shown.key));
   const show = (next: Shown) => {
-    if (takesFrame(next) && !mayLeave(say)) return;
+    if (takesFrame(next) && !mayDropFrame(say)) return;
     followed.current = null;
     setShown(next);
     openWindow();
@@ -137,7 +142,7 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
     if (!place) followed.current = null;
     if (followed.current === null || !newest || followed.current === cards) return;
     followed.current = null;
-    if (!takesFrame(newest) || !isUnsaved()) setShown(newest);
+    if (!takesFrame(newest) || !isLostInPage()) setShown(newest);
   }, [cards, place]);
   const shownInvoices = invoices?.key;
   useEffect(() => setKept(null), [shownInvoices]);
@@ -177,6 +182,7 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
   const choose = (name: string) => setVariants((v) => ({ ...v, pc: { card: pcCard!, name } }));
   const invoicesWork = work("invoices");
   const files = useFiles(place !== "full" || !!invoices);
+  useUnsaved(files.picked.length > 0, true);
   const act = async (work: () => Promise<unknown>) => {
     try {
       await work();
@@ -325,15 +331,15 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
   return (
     <div className={`talk ${files.over ? "dropping" : ""}`}>
       <section className="chat" aria-label={say("Czat", "Chat")}>
-        <div className="messages" ref={list} onScroll={(e) => follow(e.currentTarget)}><div>
-          {!messages.length && !exists && (
-            <div className="welcome"><h2>{say("Dzień dobry! W czym mogę pomóc?", "Hello! How can I help?")}</h2><p>{say("Napisz, czego potrzebujesz. Hub sam wybierze agenta.", "Write what you need. The hub chooses the agent.")}</p>
+        <div className={begun ? "paper" : "blank"}>{head}<div className="messages" ref={list} onScroll={(e) => follow(e.currentTarget)}><div>
+          {!begun && (
+            <div className="welcome"><h1>{say("Dzień dobry! W czym mogę pomóc?", "Hello! How can I help?")}</h1><p>{say("Napisz, czego potrzebujesz. Hub sam wybierze agenta.", "Write what you need. The hub chooses the agent.")}</p>
               <div className="examples">{examplesIn(say).map((e) => <button type="button" key={e} onClick={() => void ask(e)}>{e}</button>)}</div></div>
           )}
           {messages.map(drawn)}
           {offline && <p className="problem">{say("Hub nie odpowiada. Połączę się ponownie, gdy wróci.", "The hub does not answer. The page will connect again when it is back.")}</p>}
           {problem && <p className="problem">{problem}</p>}
-        </div></div>
+        </div></div></div>
         <form className="composer" onSubmit={submit}>
           <PickedFiles files={files} onTaker={(taker) => void ask(draft, taker, files)} />
           <div className="composer-box"><AddFiles files={files} /><textarea ref={input} aria-label={say("Wiadomość", "Message")} rows={1} maxLength={4000} value={draft} placeholder={say("Napisz wiadomość…", "Write a message…")} onChange={(e) => setDraft(e.target.value)}

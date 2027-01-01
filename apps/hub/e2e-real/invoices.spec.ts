@@ -155,7 +155,7 @@ test("a message to a company: drafted in the chat, edited and sent in the real p
   await send(page, "Wyślij to");
   await expect(page.getByText(/^Tego nie robię/)).toBeVisible();
   await page.goto("/artifacts");
-  await page.getByRole("link", { name: /wiadomość/ }).click();
+  await page.getByRole("list", { name: "Lista artefaktów" }).getByRole("link", { name: /wiadomość/ }).click();
   await expect(page.getByRole("region", { name: "Wersja 3" })).toContainText("Wysłana (symulacja)");
   await page.screenshot({ path: "test-results/real-message-v3.png" });
   await page.getByRole("button", { name: "Pokaż v2" }).click();
@@ -202,7 +202,8 @@ test("the report in the chat says how many Invoices wait for a person, also thos
   await tab(screen, "Dodaj faktury").click();
   await screen.getByTestId("files").setInputFiles(["samples/cost-bakery.jpg", "e2e/undated.pdf"].map((name) => new URL(`../../invoice-assistant/${name}`, import.meta.url).pathname));
   await expect(history(screen).getByText("Dodana", { exact: true })).toHaveCount(2);
-  await page.getByRole("button", { name: "Nowa rozmowa" }).click();
+  await page.getByRole("link", { name: "Nowa rozmowa" }).click();
+  await expect(page.getByRole("heading", { name: /^Dzień dobry/ })).toBeVisible();
   await send(page, "Przygotuj raport Kwarcowej Piekarni za zeszły miesiąc");
   const note = page.getByText(/^Czekają na uzupełnienie przez człowieka i nie ma ich w sumach/);
   await expect(note).toContainText("W tym bez odczytanej daty: 1. Mogą być z tego miesiąca albo z innego.");

@@ -3,35 +3,118 @@
 import type { Say } from "language";
 import { LanguageSwitch, useSay } from "language/react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Mode } from "ui";
 import { Icon, type IconName, Menu, ModeSwitch } from "ui/react";
 import type { Role } from "auth-client";
+import { guardLinks, mayLeave } from "./leaving";
+import { goInPage, TalkLink } from "./TalkLink";
+import { same, split, type Tab, useTabs } from "./tabs";
+import { useThings } from "./Things";
 import { useWho } from "./Who";
 
 type Page = [href: string, name: string, role: Role, icon: IconName];
-const everyday = (say: Say): Page[] => [["/", say("Czat", "Chat"), "guest", "chat"], ["/artifacts", say("Artefakty", "Artifacts"), "guest", "artifacts"]];
 const others = (say: Say): Page[] => [["/runs", say("Przebiegi", "Runs"), "admin", "list"], ["/monitoring", "Monitoring", "admin", "chart"], ["/agents", say("Agenci", "Agents"), "admin", "agents"], ["/skills", say("Skille", "Skills"), "user", "skill"], ["/graphs", say("Grafy", "Graphs"), "admin", "graph"], ["/evals", say("Oceny", "Evaluations"), "admin", "check"]];
+
+/** The same as in chat.css. */
+const TAB = 150;
+const REST = 88;
+const NOBODY: string[] = [];
+
+const addressOf = ({ kind, id }: Pick<Tab, "kind" | "id">) => (kind === "chat" ? `/?c=${encodeURIComponent(id)}` : `/artifacts/${encodeURIComponent(id)}`);
+const openAt = (path: string, talk: string | null): Pick<Tab, "kind" | "id"> | null => {
+  if (path === "/") return talk ? { kind: "chat", id: talk } : null;
+  const id = path.match(/^\/artifacts\/([^/]+)$/)?.[1];
+  return id ? { kind: "artifact", id: decodeURIComponent(id) } : null;
+};
+
+/** The address changes before the page is drawn again, so a quick second click has to ask it and not the last drawing. */
+const openNow = () => openAt(location.pathname, new URLSearchParams(location.search).get("c"));
 
 /** `login` is the address of the login service, `home` the hub's own: a person comes back to the page they left. */
 export function Nav({ login, home, mode }: { login: string; home: string; mode?: Mode }) {
   const path = usePathname();
+  const talk = useSearchParams().get("c");
+  const router = useRouter();
   const say = useSay();
   const { who, may } = useWho();
-  const account = `${login}/login?to=${encodeURIComponent(home + path)}`;
-  const links = (pages: Page[], className?: string) => pages.filter(([, , role]) => may(role)).map(([href, name, , icon]) => <Link key={href} href={href} className={className} aria-current={(href === "/" ? path === "/" : path.startsWith(href)) ? "page" : undefined}><Icon name={icon} />{name}</Link>);
-  const more = links(others(say));
+  const { talks, artifacts } = useThings();
+  const { tabs, visit, close } = useTabs(who?.id ?? "", who?.guests ?? NOBODY);
+  const place = useRef<HTMLElement>(null);
+  const [width, setWidth] = useState(0);
+  const current = openAt(path, talk);
+  const nameOf = ({ kind, id }: Pick<Tab, "kind" | "id">) => (kind === "chat" ? talks.data?.find((one) => one.id === id)?.title : artifacts.data?.find((one) => one.id === id)?.name);
+  const here = path + (talk ?? "");
+  const known = !!current && nameOf(current) !== undefined;
+
+  useEffect(() => guardLinks(say), [say]);
+  useEffect(() => {
+    if (!current || !same(openNow(), current)) return;
+    if (known) visit(current);
+    else (current.kind === "chat" ? talks : artifacts).reload();
+  }, [here, known, visit]);
+  const named = tabs.filter((tab) => nameOf(tab) !== undefined);
+  const some = named.length > 0;
+  useLayoutEffect(() => {
+    if (!some) return;
+    const watch = new ResizeObserver(([entry]) => setWidth(entry!.contentRect.width));
+    watch.observe(place.current!);
+    return () => watch.disconnect();
+  }, [some]);
+
+  const room = named.length * TAB <= width ? named.length : Math.max(0, Math.floor((width - REST) / TAB));
+  const { shown, rest } = split(named, room);
+
+  const shut = (tab: Tab) => {
+    const own = same(openNow(), tab);
+    if (own && !mayLeave(say)) return;
+    const at = named.indexOf(tab);
+    const next = named[at + 1] ?? named[at - 1];
+    close(tab);
+    const to = next ? addressOf(next) : "/";
+    if (own && !goInPage(to)) router.push(to);
+    requestAnimationFrame(() => {
+      // The closed button took the focus with it, unless the person has already put it somewhere else.
+      if (document.activeElement !== document.body) return;
+      const links = place.current?.checkVisibility() ? place.current : place.current?.previousElementSibling;
+      (links?.querySelector<HTMLElement>("a[aria-current]") ?? links?.querySelector<HTMLElement>("summary, a"))?.focus();
+    });
+  };
+  const row = (tab: Tab) => (
+    <li key={tab.kind + tab.id} className={same(current, tab) ? "here" : undefined}>
+      <TalkLink href={addressOf(tab)} title={nameOf(tab)} aria-current={same(current, tab) ? "page" : undefined}><Icon name={tab.kind === "chat" ? "chat" : "artifacts"} /><span>{nameOf(tab)}</span></TalkLink>
+      <button type="button" aria-label={say(`Zamknij kartę: ${nameOf(tab)}`, `Close the tab: ${nameOf(tab)}`)} onClick={() => shut(tab)}><Icon name="close" /></button>
+    </li>
+  );
+  const fixed = (href: string, name: string, now: boolean) => <TalkLink href={href} aria-current={now ? "page" : undefined}>{name}</TalkLink>;
+  const signedIn = !!who && who.role !== "guest";
+  const more = others(say).filter(([, , role]) => may(role));
   return (
-    <header className="rail">
-      <span className="brand" aria-hidden="true">A</span>
-      <nav aria-label={say("Główna", "Main")}>{links(everyday(say))}{links(others(say), "wide-only")}</nav>
-      <Menu key={path} className="lft upw" label={<><span className="wide-only"><Icon name="account" />{say("Konto", "Account")}</span><span className="narrow-only"><Icon name="more" />{say("Więcej", "More")}</span></>}>
-        {more.length > 0 && <nav className="narrow-only" aria-label={say("Pozostałe strony", "Other pages")}>{more}</nav>}
-        <p>{who && who.role !== "guest" ? who.name : say("Rozmawiasz jako gość.", "You are chatting as a guest.")}</p>
-        <a href={account}>{who && who.role !== "guest" ? say("Konto i wylogowanie", "Account and sign out") : say("Zaloguj", "Sign in")}</a>
-        <div><small>{say("Wygląd", "Look")}</small><ModeSwitch className="seg" chosen={mode} /></div>
-        <div><small>{say("Język", "Language")}</small><LanguageSwitch className="seg" /></div>
-      </Menu>
+    <header className="top">
+      <div>
+        <b className="brand">Agent Hub</b>
+        <nav aria-label={say("Główna", "Main")}>
+          {fixed("/", say("Biurko", "Desk"), path === "/" && !talk)}
+          {fixed("/conversations", say("Rozmowy", "Conversations"), path === "/conversations")}
+          {fixed("/artifacts", say("Artefakty", "Artifacts"), path === "/artifacts")}
+        </nav>
+        <nav ref={place} className="open" aria-label={say("Otwarte", "Open")} hidden={!some}>
+          {shown.length > 0 && <ul>{shown.map(row)}</ul>}
+          {width > 0 && rest.length > 0 && (
+            <Menu key={here} stays className={`others ${rest.some((tab) => same(current, tab)) ? "here" : ""}`} label={shown.length ? <><span aria-hidden="true">+{rest.length}</span><span className="vh">{say(`Pozostałe otwarte: ${rest.length}`, `Other open: ${rest.length}`)}</span></> : say(`Otwarte: ${rest.length}`, `Open: ${rest.length}`)}>
+              <ul>{rest.map(row)}</ul>
+            </Menu>
+          )}
+        </nav>
+        <Menu key={`account ${here}`} className="account" label={<><Icon name="account" /><span>{say("Konto", "Account")}</span></>}>
+          <p>{signedIn ? who.name : say("Rozmawiasz jako gość.", "You are chatting as a guest.")}</p>
+          <a href={`${login}/login?to=${encodeURIComponent(home + path)}`}>{signedIn ? say("Konto i wylogowanie", "Account and sign out") : say("Zaloguj", "Sign in")}</a>
+          {more.length > 0 && <nav aria-label={say("Pozostałe strony", "Other pages")}>{more.map(([href, name, , icon]) => <Link key={href} href={href} aria-current={path.startsWith(href) ? "page" : undefined}><Icon name={icon} />{name}</Link>)}</nav>}
+          <div><small>{say("Wygląd", "Look")}</small><ModeSwitch className="seg" chosen={mode} /></div>
+          <div><small>{say("Język", "Language")}</small><LanguageSwitch className="seg" /></div>
+        </Menu>
+      </div>
     </header>
   );
 }

@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import type { ReactNode } from "react";
 import { modeOf } from "ui";
 import { Nav } from "@/components/Nav";
+import { ThingsProvider } from "@/components/Things";
 import { WhoProvider } from "@/components/Who";
 import { SHELL } from "@/components/places";
 import { auth } from "@/lib/access";
@@ -25,11 +26,11 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   return (
     <html lang={language} data-mode={modeOf(sent)}>
       <body>
-        <LanguageProvider language={language}><WhoProvider who={who && { name: who.name, role: who.role }}>
-          <div id={SHELL} className="shell">
+        <LanguageProvider language={language}><WhoProvider who={who && { id: who.id, guests: who.guests, name: who.name, role: who.role }}>
+          <ThingsProvider><div id={SHELL} className="shell">
             <Nav login={auth().origin} home={`http://${sent.get("host")}`} mode={modeOf(sent)} />
             <div className="page">{children}</div>
-          </div>
+          </div></ThingsProvider>
         </WhoProvider></LanguageProvider>
       </body>
     </html>

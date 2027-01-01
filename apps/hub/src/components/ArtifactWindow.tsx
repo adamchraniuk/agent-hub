@@ -3,7 +3,7 @@
 import { useSay } from "language/react";
 import { type CSSProperties, type FormEvent, type KeyboardEvent, type PointerEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Icon } from "ui/react";
+import { Icon, useUnsaved } from "ui/react";
 import { AddFiles, pasteFiles, PickedFiles } from "./FilesField";
 import { type Place, PLACES, SHELL } from "./places";
 import type { Files } from "./useFiles";
@@ -78,6 +78,7 @@ export function ArtifactWindow({ name, title, place, narrow, onPlace, onClose, b
   const drag = useRef<{ what: "move" | "size" | "split"; x: number; y: number; from: Box } | null>(null);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
+  useUnsaved(!!draft.trim(), true);
   const box = inside(asked, screen);
   const split = ofSplit(askedSplit, screen);
   const full = place === "full";

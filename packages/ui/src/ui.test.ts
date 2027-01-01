@@ -20,3 +20,10 @@ test.each([["light", 0], ["dark", 1]] as const)("text and borders of controls ca
   for (const [ink, ground] of text) expect(`${ink} on ${ground}: ${contrast(of(ink), of(ground)) >= 4.5}`).toBe(`${ink} on ${ground}: true`);
   for (const ground of ["--bg", "--side", "--raise"]) expect(contrast(of("--edge"), of(ground))).toBeGreaterThanOrEqual(3);
 });
+
+test.each([["light", 0], ["dark", 1]] as const)("on the desk and its papers too, in the %s mode", (_, at) => {
+  const of = (name: string) => colours[name]![at]!;
+  const text = [["--on-desk", "--desk"], ["--on-desk", "--desk-2"], ["--on-desk-2", "--desk"], ["--on-desk-2", "--desk-2"], ["--on-thread", "--thread"], ["--thread-ink", "--paper"], ["--ink", "--paper"], ["--ink", "--mark"], ["--ink", "--note"], ["--soft", "--paper"], ["--act", "--paper"], ["--act", "--note"], ["--bad", "--paper"], ["--warn", "--paper"]] as const;
+  for (const [ink, ground] of text) expect(`${ink} on ${ground}: ${contrast(of(ink), of(ground)) >= 4.5}`).toBe(`${ink} on ${ground}: true`);
+  expect(contrast(of("--edge"), of("--paper"))).toBeGreaterThanOrEqual(3);
+});

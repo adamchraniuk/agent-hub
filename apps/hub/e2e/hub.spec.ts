@@ -189,7 +189,8 @@ test("files are added with the button, by dropping and by pasting, and go withou
 
   await page.reload();
   await expect(sent.getByRole("listitem")).toHaveText(["faktura.xml", "zepsuta.xml", "obca.xml"]);
-  await expect(page.getByRole("complementary", { name: "Rozmowy" }).getByRole("button", { name: /^faktura\.xml, zepsuta\.xml, obca\.xml/ }).first()).toBeVisible();
+  await page.getByRole("link", { name: "Rozmowy", exact: true }).click();
+  await expect(page.getByRole("list", { name: "Lista rozmów" }).getByRole("link", { name: /^faktura\.xml, zepsuta\.xml, obca\.xml/ }).first()).toBeVisible();
 });
 
 test("a file that two agents take goes by its words or its name, and otherwise the page asks before it sends anything", async ({ page }) => {
@@ -331,7 +332,8 @@ test("Stop ends the agent's work, and the run is saved as stopped", async ({ pag
 test("the monitoring shows work at hand, and then its time, tokens and cost", async ({ page }) => {
   await say(page, "papier wolno");
   await expect.poll(async () => (await stats(page)).bodies.length).toBe(1);
-  await page.getByRole("navigation", { name: "Główna" }).getByRole("link", { name: "Monitoring" }).click();
+  await page.getByText("Konto", { exact: true }).click();
+  await page.getByRole("link", { name: "Monitoring" }).click();
   const now = page.getByRole("region", { name: "Teraz" });
   await expect(now.getByRole("row", { name: /Zamówienia z hurtowni w toku/ })).toBeVisible();
   await expect(now).toContainText("1 z 2 zajęte");
@@ -360,8 +362,10 @@ test("the agent goes on after the page is closed, and the page shows its work ag
   await page.goto("/runs");
   await expect(page.getByRole("row").nth(1)).toContainText("w toku");
   expect((await stats(page)).aborted).toBe(0);
-  await page.goto("/");
-  await page.getByRole("button", { name: /^papier wolno agent pracuje/ }).click();
+  await page.goto("/conversations");
+  const talk = page.getByRole("list", { name: "Lista rozmów" }).getByRole("listitem").filter({ hasText: "papier wolno" }).first();
+  await expect(talk).toContainText("agent pracuje");
+  await talk.getByRole("link").click();
   await expect(page.getByRole("status")).toContainText("agent pracuje");
   await page.getByRole("button", { name: /^Zatrzymaj/ }).click();
   await expect(page.getByText("Zatrzymane. Ta odpowiedź może być niepełna.")).toBeVisible();
@@ -521,23 +525,25 @@ test("on a phone the list of conversations and the plot open over the chat", asy
   await fills(page);
   await page.screenshot({ path: "test-results/phone-plot.png" });
   await page.getByRole("button", { name: "Zamknij okno" }).click();
-  await page.getByRole("button", { name: "Nowa rozmowa" }).click();
+  await page.getByRole("link", { name: "Nowa rozmowa" }).click();
+  await expect(page.getByRole("heading", { name: /^Dzień dobry/ })).toBeVisible();
   await say(page, "Potrzebuję papieru");
   await expect(page.getByRole("region", { name: "Dostępność" })).toBeVisible();
   await page.getByRole("button", { name: "Zła odpowiedź" }).click();
   await page.screenshot({ path: "test-results/phone-chat.png" });
-  await page.getByRole("button", { name: "Rozmowy", exact: true }).click();
+  await page.getByRole("link", { name: "Rozmowy", exact: true }).click();
   await page.screenshot({ path: "test-results/phone-list.png" });
-  await page.getByRole("button", { name: /^Pokaż działkę/ }).first().click();
+  await page.getByRole("list", { name: "Lista rozmów" }).getByRole("link", { name: /^Pokaż działkę/ }).first().click();
   await expect(page.getByText("Działka 326201_1.4119.16/9: 1039 m²")).toBeVisible();
-  for (const path of ["/", "/artifacts", "/runs", "/monitoring", "/evals", "/graphs", "/agents", "/skills", "/skills/new"]) {
+  for (const path of ["/", "/conversations", "/artifacts", "/runs", "/monitoring", "/evals", "/graphs", "/agents", "/skills", "/skills/new"]) {
     await page.goto(path);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
 });
 
 test("a skill: written once, given to an agent, changed, restored and switched off", async ({ page }) => {
-  await page.getByRole("navigation", { name: "Główna" }).getByRole("link", { name: "Skille" }).click();
+  await page.getByText("Konto", { exact: true }).click();
+  await page.getByRole("link", { name: "Skille" }).click();
   await page.getByRole("link", { name: "Nowy skill" }).click();
   await expect(page.getByText("nie przyjmuje skilli")).toHaveCount(1);
   await page.getByLabel("Nazwa").fill("Ceny z VAT");

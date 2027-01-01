@@ -8,6 +8,7 @@ const box = async (what: Locator) => (await what.boundingBox())!;
 const open = (page: Page) => page.getByRole("button", { name: "Otwórz działkę" });
 const shown = (page: Page) => page.getByRole("dialog", { name: "Okno działki" });
 const editor = (page: Page) => page.frameLocator("iframe");
+const opened = (page: Page) => page.getByRole("navigation", { name: "Otwarte" });
 const go = (page: Page, place: string) => page.getByRole("group", { name: "Położenie okna" }).getByRole("button", { name: place }).click();
 const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 
@@ -158,9 +159,9 @@ test("on a phone the window is always the whole screen, and Back closes it", asy
   expect(await sideways(page)).toBeLessThanOrEqual(0);
   await page.goBack();
   await expect(shown(page)).toBeHidden();
-  await page.getByText("Więcej", { exact: true }).click();
+  await page.locator("summary", { hasText: "Konto" }).click();
   await expect(page.getByRole("navigation", { name: "Pozostałe strony" }).getByRole("link")).toHaveCount(6);
-  const menu = await box(page.locator(".rail .menu > div"));
+  const menu = await box(page.locator(".top .account > div"));
   expect(menu.x + menu.width).toBeLessThanOrEqual(390);
   expect(await sideways(page)).toBeLessThanOrEqual(0);
 });
@@ -169,9 +170,7 @@ test("a window beside the chat stays with the conversation it was opened in", as
   const first = page.url();
   await open(page).click();
   await go(page, "Z prawej");
-  await page.getByRole("button", { name: "Rozmowy", exact: true }).click();
-  await page.getByRole("button", { name: "Wróć do rozmowy" }).click();
-  await page.getByRole("button", { name: "Nowa rozmowa" }).click();
+  await page.getByRole("link", { name: "Nowa rozmowa" }).click();
   await expect(page.locator("iframe")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: /^Dzień dobry/ })).toBeVisible();
   await page.goBack();
@@ -182,7 +181,8 @@ test("a window beside the chat stays with the conversation it was opened in", as
 test("after a change of conversation Back and Close only close the window", async ({ page }) => {
   await open(page).click();
   await go(page, "Z prawej");
-  await page.getByRole("button", { name: "Nowa rozmowa" }).click();
+  await page.getByRole("link", { name: "Nowa rozmowa" }).click();
+  await expect(page.getByRole("heading", { name: /^Dzień dobry/ })).toBeVisible();
   await expect(page.locator("iframe")).toHaveCount(0);
   await say(page, "Pokaż działkę 326201_1.4119.16/9");
   await expect(open(page)).toBeVisible();
@@ -208,7 +208,7 @@ test("each mode comes from the cookie with the first drawing, and the system dec
   await expect(editor(page).locator("html")).toHaveAttribute("data-mode", "light");
   await context.addCookies([{ name: "agent-hub.mode", value: "dark", url: page.url() }]);
   expect(await (await page.request.get(page.url())).text()).toContain('data-mode="dark"');
-  for (const path of ["/", "/artifacts", "/runs", "/monitoring", "/agents", "/skills", "/graphs", "/evals"]) {
+  for (const path of ["/", "/conversations", "/artifacts", "/runs", "/monitoring", "/agents", "/skills", "/graphs", "/evals"]) {
     await page.goto(path);
     expect(await paper()).toBe("rgb(19, 26, 23)");
   }
@@ -221,7 +221,8 @@ test("text that is not saved in the window: the hub asks before each way that wo
   const asked: string[] = [];
   page.on("dialog", (dialog) => asked.push(dialog.message()));
   const first = page.url();
-  await page.getByRole("button", { name: "Nowa rozmowa" }).click();
+  await page.getByRole("link", { name: "Nowa rozmowa" }).click();
+  await expect(page.getByRole("heading", { name: /^Dzień dobry/ })).toBeVisible();
   await say(page, "Pokaż działkę 326201_1.4119.16/9");
   await expect(open(page)).toBeVisible();
   const own = page.url();
@@ -235,9 +236,11 @@ test("text that is not saved in the window: the hub asks before each way that wo
   expect(asked).toEqual([]);
 
   const ways = [
-    () => page.getByRole("button", { name: "Nowa rozmowa" }).click(),
-    () => page.getByRole("complementary", { name: "Rozmowy" }).getByRole("listitem").nth(1).getByRole("button").first().click(),
-    () => page.getByRole("complementary", { name: "Rozmowy" }).getByRole("button", { name: /^Usuń rozmowę/ }).first().click(),
+    () => page.getByRole("link", { name: "Nowa rozmowa" }).click(),
+    () => page.getByRole("link", { name: "Biurko" }).click(),
+    () => page.getByRole("link", { name: "Rozmowy", exact: true }).click(),
+    () => opened(page).getByRole("link").first().click(),
+    () => opened(page).getByRole("button", { name: /^Zamknij kartę/ }).last().click(),
     () => page.getByRole("link", { name: "Artefakty" }).click(),
   ];
   for (const way of ways) {
@@ -268,7 +271,7 @@ test("text that is not saved in the window: the hub asks before each way that wo
 test("a person who drops the text goes on, also to another artifact, and Back asks too", async ({ page }) => {
   await page.getByRole("link", { name: "Artefakty" }).click();
   await expect(page).toHaveURL("/artifacts");
-  await page.getByRole("link", { name: "Czat" }).click();
+  await page.getByRole("link", { name: "Biurko" }).click();
   await say(page, "Czego brakuje w fakturach Kwarcowej Piekarni w zeszłym miesiącu?");
   await page.getByRole("button", { name: "Otwórz faktury" }).click();
   const screen = page.frameLocator("iframe");

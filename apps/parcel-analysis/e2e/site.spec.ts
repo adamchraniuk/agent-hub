@@ -83,7 +83,10 @@ test.describe(() => {
     await expect(page.getByTestId("area")).toHaveText("1039,0 m²");
     await expect(dialog).toHaveCount(0);
   });
+});
 
+test.describe(() => {
+  test.use({ storageState: ownState(30) });
   test("the plot between two is offered, and a plot tells of the site that has it", async ({ page }) => {
     await page.goto(`/?parcel=${encodeURIComponent(NARROW)}`);
     let asked: string[] = [];
