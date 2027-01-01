@@ -47,7 +47,7 @@ export const hubGraph: AgentGraph = define({
   ],
 });
 
-const endings = (): Partial<Record<RunRecord["status"], string>> => ({ ok: say("Odpowiedź wraca do czatu", "The answer goes back to the chat"), waiting: say("Karta czeka na Twoją decyzję", "A card waits for your decision"), aborted: say("Zatrzymane przez Ciebie", "Stopped by you"), interrupted: say("Praca przerwana", "Work interrupted") });
+const endings = (): Partial<Record<RunRecord["status"], string>> => ({ ok: say("Odpowiedź wraca do czatu", "The answer goes back to the chat"), waiting: say("Karta czeka na decyzję", "A card waits for a decision"), aborted: say("Zatrzymane przez osobę", "Stopped by the person"), interrupted: say("Praca przerwana", "Work interrupted") });
 
 export function hubSteps(run: RunRecord): RunStep[] {
   const agent = run.agentId;

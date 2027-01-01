@@ -7,6 +7,7 @@ import { useSay } from "language/react";
 import type { GraphNode } from "agent-graph";
 import { GraphCanvas } from "agent-graph/react";
 import { AGENT_IDS, agentNames, type GraphView } from "@/lib/contract";
+import { stepTitle } from "./stepWords";
 
 const TABS = ["hub", ...AGENT_IDS] as const;
 type Tab = (typeof TABS)[number];
@@ -101,14 +102,14 @@ function Flow({ tab, view, loading, onSource }: { tab: Tab; view: GraphView; loa
                 <label>{say("Tempo", "Speed")} <select value={speed} onChange={(e) => setSpeed(Number(e.target.value))}><option value={0.5}>0,5×</option><option value={1}>1×</option><option value={2}>2×</option></select></label>
                 <span className="flow-count">{at + 1} / {steps.length}</span>
               </div>
-              <ol className="flow-steps" ref={list}>{steps.map((s, i) => <li key={i}><button type="button" className={`tone-${s.tone ?? "ok"}${i < at ? " past" : ""}`} aria-current={i === at ? "step" : undefined} onClick={() => go(i)}><span className="step-dot" aria-hidden="true" /><span className="step-title">{s.title}</span>{!!s.ms && <small>{seconds(s.ms)}</small>}</button></li>)}</ol>
+              <ol className="flow-steps" ref={list}>{steps.map((s, i) => <li key={i}><button type="button" className={`tone-${s.tone ?? "ok"}${i < at ? " past" : ""}`} aria-current={i === at ? "step" : undefined} onClick={() => go(i)}><span className="step-dot" aria-hidden="true" /><span className="step-title">{stepTitle(s.title, say)}</span>{!!s.ms && <small>{seconds(s.ms)}</small>}</button></li>)}</ol>
             </>
           )}
         </section>
         {step && (
           <section className={`flow-step tone-${step.tone ?? "ok"}`}>
             <h2>{say("Krok", "Step")} {at + 1}</h2>
-            <p className="heading">{step.title}</p>
+            <p className="heading">{stepTitle(step.title, say)}</p>
             {step.detail && <p className="text">{step.detail}</p>}
             {step.error && step.error !== step.detail && <p className="refusal">{step.error}</p>}
             {step.input !== undefined && <details><summary>{say("Dane wejściowe", "Input")}</summary><pre>{json(step.input)}</pre></details>}

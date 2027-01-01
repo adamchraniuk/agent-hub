@@ -32,11 +32,11 @@ export default function AgentsPage() {
         <p className={`answer ${data && !error && ready < agents.length ? "bad" : ""}`}>{error ? say("Nie wiadomo, kto działa", "It is not known who works") : data ? say(`Działa ${ready} z ${agents.length} agentów`, `${ready} of ${agents.length} agents work`) : say("Pytam agentów o stan…", "Asking the agents how they are…")}</p>
         {data && <p className="quiet">{error ? say(`Ostatnia odpowiedź przyszła o ${clock}.`, `The last answer came at ${clock}.`) : say(`Sprawdzone o ${clock}.`, `Checked at ${clock}.`)}</p>}
       </div>
-      <div className={`team ${error ? "waits" : ""}`}>{agents.map((a) => {
+      <div className="team">{agents.map((a) => {
         const [tone, state] = stateOf(a, say);
         return (
           <section key={a.id} aria-label={a.name}>
-            <h2>{a.name}: <span className={`state ${tone}`}>{state}</span></h2>
+            <h2>{a.name}: <span className={`state ${error ? "" : tone}`}>{error && say("ostatnio ", "last time ")}{state}</span></h2>
             {a.message && <p>{a.message}</p>}
             {a.examples.length > 0 && <ul aria-label={say("Przykłady", "Examples")}>{a.examples.map((e) => <li key={e}>{say("„", "“")}{e}”</li>)}</ul>}
             {a.id === "parcel" && may("admin") && <p><a className="tap" href={`${a.url.replace(/\/$/, "")}/species`}>{say("Gatunki roślin: lista, wygląd i podgląd 3D", "Plant species: list, looks and 3D preview")}</a></p>}

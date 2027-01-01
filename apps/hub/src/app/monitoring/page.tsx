@@ -110,7 +110,7 @@ export default function MonitoringPage() {
         {now?.tasks.length === 0 && <p className="quiet">{say("Nic się teraz nie dzieje.", "Nothing is going on now.")}</p>}
         {!!now?.tasks.length && <Records label={say("Zadania teraz", "Tasks now")} rows={now.tasks} keyOf={(t) => `${t.agentId} ${t.status}`} columns={[
           { name: "Agent", cell: (t) => names[t.agentId] },
-          { name: say("Stan", "State"), cell: (t) => <span className={`flag ${TONE[t.status]}`}>{t.status === "waiting" ? say("czeka na decyzję", "waits for a decision") : STATUS[t.status]}</span> },
+          { name: say("Stan", "State"), cell: (t) => <span className={`flag ${TONE[t.status]}`}>{STATUS[t.status]}</span> },
           { name: say("Zadania", "Tasks"), number: true, cell: (t) => number(t.count) },
           { name: say("Najstarsze od", "Oldest since"), number: true, narrow: "more", cell: (t) => when(t.oldest) },
         ]} />}

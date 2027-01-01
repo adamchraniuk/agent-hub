@@ -9,6 +9,7 @@ import { use } from "react";
 import { seconds, useApi } from "@/components/api";
 import { dollars } from "@/components/UsageReport";
 import { runWords, TONE } from "@/components/runWords";
+import { isRawName, stepTitle } from "@/components/stepWords";
 import { agentNames, isActive, type RunRecord } from "@/lib/contract";
 
 export default function RunPage({ params }: { params: Promise<{ id: string }> }) {
@@ -41,7 +42,7 @@ export default function RunPage({ params }: { params: Promise<{ id: string }> })
           <ol className="steps">
             <li><strong>{say("Zlecenie", "Task")}</strong><p>{run.request || say("Bez treści", "No content")}</p></li>
             {run.route && <li><div><strong>{say("Wybór agenta:", "Choice of the agent:")} {DECISION[run.route.decision]}</strong><small>{seconds(run.route.ms)}</small></div><p>{run.route.reason}</p><small>{say("Kto zdecydował:", "Decided by:")} {BY[run.route.by]}</small></li>}
-            {run.steps.map((s, i) => <li key={i} className={s.tone}><div><strong>{s.title}</strong>{!!s.ms && <small>{seconds(s.ms)}</small>}</div>{s.detail && <p>{s.detail}</p>}{!!s.ms && <progress max={longest} value={s.ms} aria-hidden="true" />}</li>)}
+            {run.steps.map((s, i) => <li key={i} className={s.tone}><div><strong>{stepTitle(s.title, say)}</strong>{!!s.ms && <small>{seconds(s.ms)}</small>}</div>{s.detail && <p>{s.detail}</p>}{!!s.ms && <progress max={longest} value={s.ms} aria-hidden="true" />}</li>)}
             {!run.steps.length && !isActive(run.status) && <li><p className="quiet">{say("Agent nie zgłosił kroków.", "The agent reported no steps.")}</p></li>}
             <li className={`end ${failed ? "error" : ""}`}><strong>{say("Wynik:", "Result:")} <span className={`state ${TONE[run.status]}`}>{STATUS[run.status]}</span></strong>{run.error && <p className="bad">{run.error}</p>}{run.result && <p>{run.result}</p>}</li>
           </ol>
@@ -53,7 +54,7 @@ export default function RunPage({ params }: { params: Promise<{ id: string }> })
             {!!run.skills?.length && <><dt>{say("Skille", "Skills")}</dt><dd>{run.skills.map((s, i) => <span key={s.id}>{i > 0 && ", "}<Link href={`/skills/${s.id}`}>{s.name}</Link> v{s.version}</span>)}</dd></>}
             <dt>{say("Użycie modelu", "Model usage")}</dt><dd>{run.usage.length ? run.usage.map((u) => <div key={`${u.app} ${u.key}`}>{u.key}: {spent(u)}</div>) : say("bez wywołań modelu", "no model calls")}</dd>
           </dl>
-          {run.steps.some((s) => s.path.length > 0) && <details><summary>{say("Nazwy wewnętrzne kroków", "Internal names of the steps")}</summary><ol className="paths">{run.steps.map((s, i) => <li key={i}>{s.title}: <code>{s.path.join(" → ")}</code></li>)}</ol></details>}
+          {run.steps.some((s) => s.path.length > 0 || isRawName(s.title)) && <details><summary>{say("Nazwy wewnętrzne kroków", "Internal names of the steps")}</summary><ol className="paths">{run.steps.map((s, i) => <li key={i}>{stepTitle(s.title, say)}: <code>{(isRawName(s.title) && !s.path.includes(s.title) ? [s.title, ...s.path] : s.path).join(" → ")}</code></li>)}</ol></details>}
         </section>
       </>}
     </main>

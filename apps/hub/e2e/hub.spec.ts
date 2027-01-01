@@ -404,6 +404,13 @@ test("the log shows only errors when asked, and a failed run ends where it broke
   await expect(way.first()).toContainText("Papier, awaria");
   await expect(way.last()).toContainText(/Wynik: błąd.*Northdesk nie dokończył odpowiedzi/);
   expect((await page.request.get("/api/runs?days=5")).status()).toBe(400);
+
+  await page.goto("/runs");
+  await page.getByRole("main").getByRole("link", { name: "Potrzebuję papieru" }).first().click();
+  await expect(way.filter({ hasText: "Agent sprawdza dostępność" })).toHaveCount(1);
+  await expect(page.getByText("checkAvailability")).toBeHidden();
+  await page.getByText("Nazwy wewnętrzne kroków").click();
+  await expect(page.getByText("checkAvailability")).toBeVisible();
 });
 
 test("the agent goes on after the page is closed, and the page shows its work again", async ({ page }) => {
@@ -536,6 +543,24 @@ test("agents and scores", async ({ page }) => {
   await expect(cases.getByRole("row")).toHaveCount(0);
   await cases.getByText("Pokaż wszystkie przypadki").click();
   await expect(cases.getByRole("row", { name: /mam 3000 zł/ })).toContainText("bez wyniku");
+});
+
+test("the agents' page does not say who works when the check fails", async ({ page }) => {
+  await page.goto("/agents");
+  const main = page.getByRole("main");
+  const answer = main.getByRole("status");
+  await expect(answer).toContainText(/Działa 5 z 5 agentów.*Sprawdzone o \d/);
+  await page.route("**/api/agents", (route) => route.fulfill({ status: 500, json: { error: "Test" } }));
+  await main.getByRole("button", { name: "Sprawdź teraz" }).click();
+  await expect(answer).toContainText(/Nie wiadomo, kto działa.*Ostatnia odpowiedź przyszła o \d/);
+  await expect(answer).not.toContainText("5 z 5");
+  await expect(main.getByRole("heading", { name: "Składanie komputera: ostatnio działa" })).toBeVisible();
+
+  await page.reload();
+  await expect(answer).toHaveText("Nie wiadomo, kto działa");
+  await page.unroute("**/api/agents");
+  await main.getByRole("button", { name: "Sprawdź teraz" }).click();
+  await expect(answer).toContainText("Działa 5 z 5 agentów");
 });
 
 test("graphs: the recorded example plays to the end, and a box shows its links", async ({ page }) => {
