@@ -1,8 +1,8 @@
 import { localeOf } from "language";
 import { useLanguage, useSay } from "language/react";
 import { Fragment, type ReactNode, useRef } from "react";
+import { useMargin } from "ui/react";
 import type { Finding, FindingKind, Invoice, Party, Sums, SumsFinding, Unsure } from "../../../shared/types";
-import { useMargin } from "./useMargin";
 import { formats, outOfScopeName, rateName, unsureName } from "./words";
 
 interface Props {

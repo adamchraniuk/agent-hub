@@ -5,7 +5,7 @@ const GAP = 12;
 /** On the edge of the paper, where no words are. */
 const TICK = 12;
 
-/** Puts each note of the margin level with its place, or lower when the one before it needs the room. A moved one gets a line to the edge of the paper at its place. In a narrow sheet the notes are strips, and nothing is moved. */
+/** Puts each note of the margin level with its place, or lower when the one before it needs the room. A moved one gets a line to the edge of the paper at its place. In a narrow sheet the notes are strips, and nothing is moved. The layout is in `paper.css`. */
 export function useMargin(sheet: RefObject<HTMLElement | null>) {
   useLayoutEffect(() => {
     const root = sheet.current!;

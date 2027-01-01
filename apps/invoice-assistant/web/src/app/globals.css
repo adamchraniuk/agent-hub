@@ -114,9 +114,6 @@ main { flex: 1; min-height: 0; container: main / inline-size; }
 .desk-sheet { padding: 20px 22px; border-radius: 2px; background: var(--bg); box-shadow: var(--rest); }
 
 .sheet { container: sheet / inline-size; }
-.spread { position: relative; }
-.spread > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; fill: none; stroke: var(--on-desk-2); stroke-width: 1.5; }
-.spread > svg > path:first-child { stroke: var(--edge); }
 .invoice mark { background: var(--mark); color: var(--ink); }
 button.gap { min-height: 28px; padding: 0 6px; border: 0; border-radius: 4px; font-size: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .invoice .gap { background: none; outline: 1.5px dashed var(--bad); color: var(--bad); }
@@ -156,8 +153,6 @@ button.gap { min-height: 28px; padding: 0 6px; border: 0; border-radius: 4px; fo
 .end.trial p { flex: 1 1 260px; }
 .end button.txt { min-height: var(--tap); padding-inline: 4px; }
 @container sheet (min-width: 740px) {
-  .margined .spread { --note-width: clamp(240px, 35cqw, 320px); padding-right: calc(var(--note-width) + 32px); }
-  .margined .invoice .margin { position: absolute; top: 0; right: 0; width: var(--note-width); margin: 0; padding: 12px 14px; border-radius: 2px; box-shadow: var(--rest); }
   .margined .invoice .margin.off { background: var(--paper); }
   .margined .invoice .margin button { min-height: var(--ctl-s); padding-inline: 10px; }
   .margined .invoice .margin button.txt { padding-inline: 0; }
