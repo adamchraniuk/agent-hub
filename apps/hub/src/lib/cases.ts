@@ -4,7 +4,7 @@ import { say } from "language";
 import { config } from "./config";
 import type { AgentId, HubMessage, RunRecord } from "./contract";
 import { Conflict } from "./respond";
-import { activeAgent, filesOf, lastCard, textOf, threadOf, untilQuestion } from "./stream/thread";
+import { activeAgent, actOf, filesOf, lastCard, textOf, threadOf, untilQuestion } from "./stream/thread";
 
 /** The same shape as `src/lib/router/cases.json`, so `bun run eval` runs these too. */
 export interface RouterCase { id: string; kind: "yours"; text: string; active: AgentId | null; expected: AgentId | "hub" }
@@ -37,6 +37,7 @@ export function savedCases<T>(name: CaseFile): T[] {
 export function caseFrom(run: RunRecord, messages: HubMessage[]): { name: CaseFile; value: RouterCase | AgentCase } {
   const question = untilQuestion(messages, run.messageId!);
   if (filesOf(question.at(-1)).length) throw new Conflict(say("Z tej odpowiedzi nie powstanie przypadek, bo hub nie ma plików z wiadomości.", "No case can be made from this answer, because the hub does not have the files of the message."));
+  if (actOf(question.at(-1))) throw new Conflict(say("Z tej odpowiedzi nie powstanie przypadek, bo to praca przycisku, a nie modelu.", "No case can be made from this answer, because a button made it and not a model."));
   const text = messages.find((m) => m.id === run.messageId)?.metadata?.asked ?? textOf(question.at(-1));
   const { rightAgent, reason = "" } = run.review ?? {};
   if (rightAgent) return { name: "router", value: { id: run.id, kind: "yours", text, active: activeAgent(question), expected: rightAgent } };

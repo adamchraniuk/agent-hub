@@ -36,6 +36,11 @@ export interface FileRef {
   id: string;
   name: string;
 }
+/** What a button on a card tells its agent besides the words of the message. Only the agent reads `data`. */
+export interface CardAct {
+  agentId: AgentId;
+  data: Record<string, unknown>;
+}
 /** Which files an agent takes with a message. */
 export interface TakenFiles {
   /** Extensions with the dot, in small letters. */
@@ -270,8 +275,9 @@ export type HubData = {
   artifact: ArtifactData;
   problem: { text: string };
   choices: { label: string; send: string; agentId?: AgentId }[];
-  /** Only in a message of a person. */
+  /** Only in a message of a person, like the act. */
   files: FileRef[];
+  act: CardAct;
 };
 export type HubMessage = UIMessage<HubMetadata, HubData>;
 export type HubWriter = UIMessageStreamWriter<HubMessage>;
@@ -520,6 +526,8 @@ export interface AgentStatus {
   modelReady: boolean;
   /** The agent accepts skills from the hub. */
   skills?: boolean;
+  /** The agent reads what its buttons add to a message. */
+  acts?: boolean;
   /** Missing in an agent that takes no files. */
   files?: TakenFiles;
   model?: string;
@@ -534,6 +542,7 @@ export interface Turn {
   /** Empty when the message has only files. */
   text: string;
   files: FileRef[];
+  act?: CardAct["data"];
   context: TurnContext;
   skills: Skill[];
   who: Acting;

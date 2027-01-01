@@ -1,9 +1,11 @@
-import { type AgentId, type ArtifactData, type CardKind, cardsOf, type FileRef, type HubMessage } from "../contract";
+import { type AgentId, type ArtifactData, type CardAct, type CardKind, cardsOf, type FileRef, type HubMessage } from "../contract";
 
 export const textOf = (message: HubMessage | undefined): string =>
   (message?.parts ?? []).flatMap((p) => (p.type === "text" ? [p.text] : [])).join("\n").trim();
 
 export const filesOf = (message: HubMessage | undefined): FileRef[] => (message?.parts ?? []).flatMap((p) => (p.type === "data-files" ? p.data : []));
+
+export const actOf = (message: HubMessage | undefined): CardAct | undefined => (message?.parts ?? []).flatMap((p) => (p.type === "data-act" ? [p.data] : []))[0];
 
 /** A name of a file comes from whoever made the file, so it must not look like a part of a prompt. */
 const harmless = (name: string) => name.replace(/[<>[\]\s\p{C}]+/gu, " ").trim();

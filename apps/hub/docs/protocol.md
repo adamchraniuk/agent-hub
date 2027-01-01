@@ -6,22 +6,24 @@ Every request carries `Authorization: Bearer <token>` with the person for whom t
 
 ## `GET /api/agent`
 
-`{ protocol: 1, model: { ready, name, message }, skills, files, graph, example }`
+`{ protocol: 1, model: { ready, name, message }, skills, acts, files, graph, example }`
 
 - `skills: true` says that the agent accepts skills. Without it the hub does not send them.
+- `acts: true` says that the agent knows `act`, see [below](#a-button-on-a-card). Without it the hub does not send one.
 - `files: { kinds: [{ extensions, maxBytes }], atOnce }` says that the agent takes files with a message, which kinds, how large each may be and how many at once. Without it the hub sends none. The invoices and the plots take them.
 - The hub sends `accept-language: pl` or `en` with each request. Statuses, steps, labels of cards and errors come back in this language. The answer itself is in the language of the message.
 - The hub draws the graph, but the agent describes it, so a change in the agent needs no change in the hub. The format is `AgentGraph` from [agent-graph](../../../packages/agent-graph), and its texts are in English.
 
 ## `POST /api/agent/chat`
 
-The body is `{ text, last, selected, artifact, skills, files }`, the response is one answer.
+The body is `{ text, last, selected, artifact, skills, files, act }`, the response is one answer.
 
 - `last`: the data of the agent's last card in this conversation. The agent itself remembers no conversation.
 - `selected`: the build or layout chosen on the screen.
 - `artifact`: the key of the Artifact that `last` is. The field is missing when `last` is none, so an agent that never sends `data-artifact` never gets it.
 - `skills`: a list of `{ id, version, name, description, content }`. The field is missing when the agent has no skill.
 - `files`: a list of `{ id, name }`, the files of this message, see [below](#files-with-a-message). The field is missing when the message has none. With files `text` may be empty.
+- `act`: what a button on a card adds to the words of the message, see [below](#a-button-on-a-card). The field is missing when the person wrote the message.
 
 Parts of the stream:
 
@@ -39,6 +41,18 @@ Parts of the stream:
 With each message the hub sends the header `x-hub-run`, the number of its task. An agent that asks a model saves each call with [model-usage](../../../packages/model-usage), together with that number. It believes the header only when the hub sends the request (`viaHub`), and `fromRequest` checks that. The part `data-usage`, which agents sent earlier, is accepted and left out.
 
 A hub from before 30 December 2026 refuses `data-artifact` and marks the answer as failed, so update the hub first or together with the agents.
+
+## A button on a card
+
+A button on a card can ask for exactly what the person sees, without a model: for example the build that the screen shows for another budget. The page sends `POST /api/chat` of the hub with the words of the message and `act: { agentId, data }`, and the agent gets `data` as `act`.
+
+- **The message says in plain words what the button does**, such as "Biorę zestaw za 9500 zł". So the history, the versions and the next message work as after any other answer.
+- **`data` is an object that only the agent reads.** The hub looks only at its size, at most 4000 characters as JSON, saves it with the message and passes it on. The agent checks it strictly.
+- **The agent counts the result again from `last` with its own code.** It never takes a build, a price or a text from `act`. When the act does not fit `last`, because the conversation has gone on, the agent says so in a sentence and sends no card.
+- **The message goes to the agent of the card**, without a question to the router, also when the person has chosen another agent. Another agent cannot take it over, and no test case is made from it. It waits in the queue like any other message, and it cannot have files.
+- **Trying again sends the same `act`.**
+- **Only the last card of its kind in the conversation has such buttons**, because only that one comes back as `last`. On the page of an Artifact the person presses "Continue" first.
+- **An agent from before this part** has no `acts` in its description. The hub then sends it nothing and tells the person, because the words alone would give another result.
 
 ## Files with a message
 

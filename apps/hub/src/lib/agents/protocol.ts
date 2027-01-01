@@ -63,6 +63,7 @@ const about = z.object({
   protocol: z.literal(1),
   model: z.object({ ready: z.boolean(), name: text, message: text }),
   skills: z.boolean().optional(),
+  acts: z.boolean().optional(),
   files: takenFiles.optional(),
   graph,
   example: z.object({ date: text, steps: z.array(step) }).nullable(),
@@ -126,8 +127,8 @@ export function localAgent({ selected, ...own }: Local): AgentAdapter {
   const agent: AgentAdapter = {
     ...own,
     async status(who) {
-      const { model, skills, files } = await aboutAgent(agent, who, AbortSignal.timeout(STATUS_MS));
-      return { up: true, modelReady: model.ready, skills, files, model: model.name, message: model.message || undefined };
+      const { model, skills, acts, files } = await aboutAgent(agent, who, AbortSignal.timeout(STATUS_MS));
+      return { up: true, modelReady: model.ready, skills, acts, files, model: model.name, message: model.message || undefined };
     },
     async result(kind, key, who) {
       const name = agentNames(say)[own.id];
@@ -140,11 +141,11 @@ export function localAgent({ selected, ...own }: Local): AgentAdapter {
         return (await answerOf(response, agentName, z.object({ id: text.min(1).max(200) }))).id;
       }, stop);
     },
-    async run({ runId, thread, text, files, context, skills, who, writer, step, signal }) {
+    async run({ runId, thread, text, files, act, context, skills, who, writer, step, signal }) {
       const name = agentNames(say)[own.id];
       const last = lastCard(thread, own.id);
       const response = await reach(`${own.url()}/api/agent/chat`, name, {
-        method: "POST", headers: { ...who.headers, [RUN_HEADER]: runId, "Content-Type": "application/json" }, body: JSON.stringify({ text, last: last?.data ?? null, selected: selected?.(context), artifact: last?.artifact?.key, ...(skills.length && { skills }), ...(files.length && { files: files.map(({ id, name }) => ({ id, name })) }) }), signal,
+        method: "POST", headers: { ...who.headers, [RUN_HEADER]: runId, "Content-Type": "application/json" }, body: JSON.stringify({ text, last: last?.data ?? null, selected: selected?.(context), artifact: last?.artifact?.key, ...(skills.length && { skills }), ...(files.length && { files: files.map(({ id, name }) => ({ id, name })) }), act }), signal,
       });
       if (response.status === 404) throw new AgentProblem(say(`Agent „${name}” działa w starej wersji, bez czatu dla huba. Zaktualizuj go i uruchom ponownie.`, `The agent “${name}” runs in an old version, without a chat for the hub. Update it and start it again.`));
       if (!response.ok || !response.body) throw await problemFrom(response, name);

@@ -29,7 +29,7 @@ import { useTalk } from "./useTalk";
 import { isLostInPage } from "ui/browser";
 import { useUnsaved } from "ui/react";
 import type { SalesMessage, SalesPart } from "@/lib/agents/vendor/northdesk/salesChat";
-import { AGENT_IDS, confirmedOrder, agentNames, type AgentId, type ArtifactSaved, linkTo, type HubMessage, type InvoicesView, type MapData, type PcBuildsData, type RunRecord, type TaskView, type TextData, type WaitingThing } from "@/lib/contract";
+import { AGENT_IDS, confirmedOrder, agentNames, type AgentId, type ArtifactSaved, type CardAct, linkTo, type HubMessage, type InvoicesView, type MapData, type PcBuildsData, type RunRecord, type TaskView, type TextData, type WaitingThing } from "@/lib/contract";
 import { limitsOf } from "@/lib/files";
 import { isWaiting, partKey, shopOf, type ShopTab } from "@/lib/northdeskShop";
 import { fits } from "@/lib/router/rules";
@@ -204,7 +204,7 @@ export function Chat({ id, exists, head, parcelAgent, invoicesAgent, onChanged }
       return false;
     }
   };
-  const ask = async (text: string, chosen?: AgentId, added?: Files, inWindow = false) => {
+  const ask = async (text: string, chosen?: AgentId, added?: Files, inWindow = false, button?: CardAct) => {
     if ((!text.trim() && !added?.ready) || sending) return false;
     pinned.current = true;
     followed.current = inWindow ? cards : null;
@@ -216,7 +216,7 @@ export function Chat({ id, exists, head, parcelAgent, invoicesAgent, onChanged }
       setSending(false);
       return false;
     }
-    const sent = await act(() => api("/api/chat", { method: "POST", body: { id, text: text.trim(), files: refs, context: { agentId, pcVariant, parcelVariant: variants.parcel && variants.parcel.key === lastPlot?.key ? variants.parcel.at : 0, parcelOpen: !!place && !!plot && plotIsCurrent } } }));
+    const sent = await act(() => api("/api/chat", { method: "POST", body: { id, text: text.trim(), files: refs, act: button, context: { agentId, pcVariant, parcelVariant: variants.parcel && variants.parcel.key === lastPlot?.key ? variants.parcel.at : 0, parcelOpen: !!place && !!plot && plotIsCurrent } } }));
     if (sent && own) setDraft("");
     if (sent) added?.sent(refs);
     setSending(false);
