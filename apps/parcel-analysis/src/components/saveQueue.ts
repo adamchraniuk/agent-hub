@@ -5,6 +5,8 @@ interface Options {
   send: (id: string, patch: ProjectPatch, version: string) => Promise<{ version?: string }>;
   /** Why some changes are not saved yet, or an empty text. */
   onUnsaved: (reason: string) => void;
+  /** The server has taken a change that the person made. */
+  onSaved?: () => void;
   /** The project was changed somewhere else first, so this change is lost. */
   onOutdated: (id: string, error: unknown) => void;
   offline: () => string;
@@ -13,7 +15,7 @@ interface Options {
 }
 
 /** Changes of each plot that wait for their turn. One request goes at a time, and a change that failed is sent again only together with the newer ones. */
-export function saveQueue({ send, onUnsaved, onOutdated, offline, delay = 250, again = 5_000 }: Options) {
+export function saveQueue({ send, onUnsaved, onSaved, onOutdated, offline, delay = 250, again = 5_000 }: Options) {
   const waiting = new Map<string, ProjectPatch>();
   const reasons = new Map<string, string>();
   const versions = new Map<string, string>();
@@ -46,6 +48,7 @@ export function saveQueue({ send, onUnsaved, onOutdated, offline, delay = 250, a
       const { version } = await send(id, patch, versions.get(id) ?? "");
       accepted(id, version);
       settle(id, "");
+      onSaved?.();
     } catch (error) {
       if (error instanceof Refused && error.status === 412) {
         drop(id);

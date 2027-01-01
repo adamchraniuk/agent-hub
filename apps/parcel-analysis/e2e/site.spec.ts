@@ -129,6 +129,7 @@ test.describe(() => {
     await map.click({ position: { x: 700, y: 200 } });
     await editor.getByRole("button", { name: /Analizuj jako jeden teren/ }).click();
     await expect.poll(() => page.evaluate(() => (window as unknown as { heard: unknown[] }).heard.at(-1))).toEqual({ type: "pick", parcel: NARROW });
+    expect(await page.evaluate(() => (window as unknown as { heard: { type: string }[] }).heard.filter(({ type }) => type === "changed"))).toHaveLength(1);
     const { project } = await (await page.request.get(`${baseURL}/api/parcel?id=${encodeURIComponent(NARROW)}`)).json();
     expect(project.plots).toEqual([NARROW, BESIDE.id]);
   });

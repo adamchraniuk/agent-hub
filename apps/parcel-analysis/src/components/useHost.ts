@@ -10,7 +10,7 @@ interface HostState {
 }
 
 /** When the editor is shown in a frame of Agent Hub: tells it which layout is open, and hears when the agent works. */
-export function useHost(hub: string, open: { parcel: string; variant: number } | null): HostState & { framed: boolean; pick: (parcel: string) => boolean } {
+export function useHost(hub: string, open: { parcel: string; variant: number } | null): HostState & { framed: boolean; pick: (parcel: string) => boolean; changed: () => void } {
   const [framed, setFramed] = useState(false);
   const [host, setHost] = useState<HostState>({ busy: false, version: "" });
   const heard = useRef(false);
@@ -49,5 +49,6 @@ export function useHost(hub: string, open: { parcel: string; variant: number } |
     window.parent.postMessage({ type: "pick", parcel: id }, hub);
     return true;
   };
-  return { ...host, framed, pick };
+  const changed = () => { if (heard.current) window.parent.postMessage({ type: "changed" }, hub); };
+  return { ...host, framed, pick, changed };
 }

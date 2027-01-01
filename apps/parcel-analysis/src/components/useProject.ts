@@ -19,6 +19,8 @@ interface Events {
   onLeave: () => void;
   /** The project came from the server, and changes made before it cannot be taken back. `kept`: the plot was open before, or the hub shows it. `before`: what was shown of the same plot. */
   onLoaded: (project: Project, kept: boolean, before: Project | null) => void;
+  /** The server has stored a change of a project, which need not be the open one. */
+  onSaved: () => void;
 }
 
 /** The open plot and its project: loading, autosave, and what happens when another window saved it first. */
@@ -53,6 +55,7 @@ export function useProject(events: Events) {
   const [saves] = useState(() => saveQueue({
     send: api.save,
     onUnsaved: setUnsaved,
+    onSaved: () => told.current.onSaved(),
     offline: () => words.current("Brak połączenia z serwerem.", "There is no connection to the server."),
     onOutdated: (id, e) => {
       if (current.current !== id) return fail(e);
@@ -139,6 +142,7 @@ export function useProject(events: Events) {
       await saved();
       const { notice, ...next } = await action(id);
       saves.accepted(id, next.version);
+      told.current.onSaved();
       if (current.current === id) {
         setProject(withUnsent(next));
         if (notice) setError(notice);
@@ -179,7 +183,7 @@ export function useProject(events: Events) {
   const changeSite = async (plots: string[]): Promise<boolean> => {
     const id = plots[0]!;
     const save = () => api.site(id, plots, saves.version(id) ?? "", false);
-    if (id !== current.current) return (await onSite(async () => { saves.accepted(id, (await save()).project.version); return true; })) ?? false;
+    if (id !== current.current) return (await onSite(async () => { saves.accepted(id, (await save()).project.version); told.current.onSaved(); return true; })) ?? false;
     return work("site", async () => {
       const { card: joined, project: next } = await save();
       if (current.current === id) setCard(joined);
