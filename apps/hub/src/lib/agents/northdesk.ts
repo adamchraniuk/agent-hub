@@ -11,7 +11,7 @@ const NAME = "Northdesk";
 /** The agent's own limit for one chat. */
 const MAX_THREAD = 60;
 
-const unfinished = (part: HubMessage["parts"][number], isLast: boolean) => "state" in part && (part.state === "input-streaming" || part.state === "input-available" || (part.state === "approval-responded" && !isLast));
+const unfinished = (part: HubMessage["parts"][number], isLast: boolean) => "state" in part && (part.state === "input-streaming" || part.state === "input-available" || ((part.state === "approval-requested" || part.state === "approval-responded") && !isLast));
 
 /** Tool and approval parts must reach the agent unchanged: it checks the approval against them. A stopped answer may leave a call without a result, which no model accepts, or an old approval, which must never run its tool later. */
 export const forNorthdesk = (thread: HubMessage[]) =>

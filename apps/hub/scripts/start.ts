@@ -5,6 +5,7 @@ import { connect as dial } from "node:net";
 import { resolve } from "node:path";
 import { answers as databaseAnswers, localAddress } from "database/server";
 import { config } from "../src/lib/config";
+import { stopGroups } from "../src/lib/stopGroups";
 
 const dev = process.argv.includes("--dev");
 /** The agents were built, so they run as on a server and are started again after a crash. Without it they run in development mode. */
@@ -99,14 +100,10 @@ async function close(code = 0) {
   if (closing) return;
   closing = true;
   const all = [...running];
-  const stop = (children: ChildProcess[]) => Promise.all(children.map((child) => new Promise<void>((done) => {
-    child.once("exit", () => done());
-    try { process.kill(-child.pid!, "SIGTERM"); } catch { done(); }
-    setTimeout(done, 6000).unref();
-  })));
-  await stop(all.filter((c) => c === work));
-  await stop(all.filter((c) => c !== work && !stores.has(c)));
-  await stop(all.filter((c) => stores.has(c)));
+  await stopGroups(all.filter((c) => c === work), { force: true });
+  await stopGroups(all.filter((c) => c !== work && !stores.has(c)), { force: true });
+  // Killed in the middle of writing, they could lose data, so they may finish on their own.
+  await stopGroups(all.filter((c) => stores.has(c)), { force: false });
   process.exit(code);
 }
 for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, () => void close());

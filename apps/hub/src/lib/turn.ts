@@ -3,10 +3,10 @@ import { say } from "language";
 import { asUsage } from "model-usage";
 import { z } from "zod";
 import { agentById, statusOf } from "./agents/registry";
-import { type Acting, AGENT_IDS, agentNames, type HubMessage, type RunRecord, type RunStatus, type RunStep, type Skill, type SkillOwner } from "./contract";
+import { type Acting, AGENT_IDS, agentNames, confirmedOrder, type HubMessage, type RunRecord, type RunStatus, type RunStep, type Skill, type SkillOwner } from "./contract";
 import { AgentProblem } from "./http";
 import { type HubTurn, hubTurn } from "./hub";
-import { interruptedText, SHUTDOWN, timeUpText } from "./queue/words";
+import { interruptedText, maybeSentText, SHUTDOWN, timeUpText } from "./queue/words";
 import type { HubStore } from "./store/db";
 import { MAX_ACTIVE } from "./store/skills";
 import { filesOf, textOf, threadOf, untilQuestion } from "./stream/thread";
@@ -123,7 +123,8 @@ export function turnStream({ run, messages, person, refusal, hub, limitMs = LIMI
         const late = !lost && limit.aborted;
         if (!lost && !late && !(error instanceof AgentProblem)) console.error("Turn failed:", error instanceof z.ZodError ? "unexpected data" : error);
         const shown = lost ? interruptedText(!!run.decides) : late ? timeUpText(Math.ceil(limitMs / 60_000), !!run.decides) : error instanceof AgentProblem ? error.message : say("Coś poszło nie tak w hubie. Spróbuj ponownie.", "Something went wrong in the hub. Try again.");
-        writer.write({ type: "data-problem", data: { text: shown } });
+        const unsure = !lost && !late && confirmedOrder(saved) === "unknown";
+        writer.write({ type: "data-problem", data: { text: unsure ? `${shown} ${maybeSentText()}` : shown } });
         finish(lost ? "interrupted" : "error", shown);
       }
     },

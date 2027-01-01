@@ -26,12 +26,14 @@ export const activeAgent = (messages: HubMessage[]): AgentId | null => {
 export function threadOf(messages: HubMessage[], agentId: AgentId, untilId?: string): HubMessage[] {
   const thread: HubMessage[] = [];
   let question: HubMessage | undefined;
+  let answered = false;
   for (const message of messages) {
-    if (message.role === "user") question = message;
+    if (message.role === "user") [question, answered] = [message, false];
     else if (message.metadata?.agentId === agentId) {
-      const { asked } = message.metadata;
-      if (question && !message.metadata.continued) thread.push(asked ? { ...question, parts: [{ type: "text", text: asked }] } : question);
-      question = undefined;
+      const { asked, continued } = message.metadata;
+      if (question && !continued && asked) thread.push({ ...question, id: answered ? `${question.id}-${message.id}` : question.id, parts: [{ type: "text", text: asked }] });
+      else if (question && !continued && !answered) thread.push(question);
+      answered = true;
       if (message.parts.length) thread.push(message);
     }
     if (message.id === untilId) break;

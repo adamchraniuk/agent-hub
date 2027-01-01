@@ -560,5 +560,8 @@ export interface AgentAdapter {
   evals: (who: Acting) => Promise<EvalView[]>;
 }
 
-/** The customer confirmed the card and the agent sent the order: writing this answer again would hide it. */
-export const orderSent = (message: HubMessage): boolean => message.parts.some((p) => "approval" in p && p.approval?.approved === true && !p.approval.isAutomatic && p.state === "output-available");
+/** What became of an order that the customer confirmed in this answer. Writing the answer again would hide it, or send the order twice when its outcome is unknown. */
+export const confirmedOrder = (message: HubMessage): "sent" | "unknown" | null => {
+  const states = message.parts.flatMap((p) => ("approval" in p && p.approval?.approved === true && !p.approval.isAutomatic ? [p.state] : []));
+  return states.includes("approval-responded") ? "unknown" : states.includes("output-available") ? "sent" : null;
+};

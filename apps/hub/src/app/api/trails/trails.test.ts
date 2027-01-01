@@ -42,7 +42,7 @@ const card = (id: string, over: object = {}) => ({ type: "tool-requestOrder", to
 /** A question, the card, and the decision on it, as the task log keeps them. */
 async function talk(owner: string, conversationId: string, id: string) {
   const run = { id: `${conversationId}-1`, conversationId, messageId: `${conversationId}-a`, agentId: "northdesk" as const, route: null, status: "ok" as const, startedAt: "2026-12-10T08:12:00.000Z", ms: 1, steps: [] };
-  await store().ask({ ...run, request: "Zamawiam 30 ryz papieru" }, { id: `${conversationId}-q`, role: "user", parts: [] }, "Papier", owner);
+  await store().ask({ ...run, status: "waiting", request: "Zamawiam 30 ryz papieru" }, { id: `${conversationId}-q`, role: "user", parts: [] }, "Papier", owner);
   await store().saveMessage(conversationId, { id: run.messageId, role: "assistant", parts: [{ ...card(id), state: "approval-requested", output: undefined, approval: { id: "ok" } }] } as unknown as HubMessage);
   const decision = { ...run, id: `${conversationId}-2`, decides: true, request: "Potwierdzenie na karcie", startedAt: "2026-12-10T08:14:00.000Z" };
   await store().decide(decision, "ok", true);

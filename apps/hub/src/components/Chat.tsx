@@ -29,7 +29,7 @@ import { useTalk } from "./useTalk";
 import { isLostInPage } from "ui/browser";
 import { useUnsaved } from "ui/react";
 import type { SalesMessage, SalesPart } from "@/lib/agents/vendor/northdesk/salesChat";
-import { AGENT_IDS, orderSent, agentNames, type AgentId, type ArtifactSaved, linkTo, type HubMessage, type InvoicesView, type MapData, type PcBuildsData, type RunRecord, type TaskView, type TextData, type WaitingThing } from "@/lib/contract";
+import { AGENT_IDS, confirmedOrder, agentNames, type AgentId, type ArtifactSaved, linkTo, type HubMessage, type InvoicesView, type MapData, type PcBuildsData, type RunRecord, type TaskView, type TextData, type WaitingThing } from "@/lib/contract";
 import { limitsOf } from "@/lib/files";
 import { isWaiting, partKey, shopOf, type ShopTab } from "@/lib/northdeskShop";
 import { fits } from "@/lib/router/rules";
@@ -275,7 +275,7 @@ export function Chat({ id, exists, head, parcelAgent, invoicesAgent, onChanged }
 
   const part = (message: HubMessage, p: HubMessage["parts"][number], i: number) => {
     const open = recent.has(message.id) && !taskOf(message);
-    const repeatable = open && !orderSent(message);
+    const repeatable = open && !confirmedOrder(message);
     if (p.type === "text") return p.text.trim() ? <div key={i} className="bubble"><Text text={p.text} /></div> : null;
     if (p.type === "data-problem") return <p key={i} className="problem">{p.data.text}{repeatable && message.metadata && <> <button type="button" className="txt" onClick={() => void again(message.metadata!.runId)}>{say("Spróbuj ponownie", "Try again")}</button></>}</p>;
     if (p.type === "data-pcBuilds") return <PcCard key={i} data={p.data} chosen={pcVariant} onChoose={message.id === pcMessage?.id ? choose : undefined} onOpen={() => show({ key: `${message.id}${i}`, builds: p.data })} />;
@@ -307,7 +307,7 @@ export function Chat({ id, exists, head, parcelAgent, invoicesAgent, onChanged }
     const task = taskOf(message);
     /** The hub needs the user to point to an agent. */
     const asks = agentId === "hub" && decision?.decision !== "self" && decision?.decision !== "none";
-    const others = recent.has(message.id) && !filesOf(messages.findLast((m) => m.role === "user")).length && !waits(message) && !orderSent(message) && <div className="row">{AGENT_IDS.filter((a) => a !== agentId).map((a) => <button type="button" key={a} className="round" onClick={() => void again(meta!.runId, a)}>{names[a]}</button>)}</div>;
+    const others = recent.has(message.id) && !filesOf(messages.findLast((m) => m.role === "user")).length && !waits(message) && !confirmedOrder(message) && <div className="row">{AGENT_IDS.filter((a) => a !== agentId).map((a) => <button type="button" key={a} className="round" onClick={() => void again(meta!.runId, a)}>{names[a]}</button>)}</div>;
     return (
       <article key={message.id} className={`message agent-${agentId}`} aria-label={names[agentId]}>
         <div className="parts">
