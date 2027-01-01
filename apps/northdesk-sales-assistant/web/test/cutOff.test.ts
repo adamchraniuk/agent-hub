@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { convertToModelMessages } from "ai";
-import { canRetry, isLost, withResults } from "../src/cutOff.ts";
+import { canRetry, isLost, withRefusal, withResults } from "../src/cutOff.ts";
 import type { SalesMessage, SalesPart } from "../src/salesChat.ts";
 
 const order = (rest: object) => ({ type: "tool-requestOrder", toolCallId: "call-1", input: {}, ...rest }) as unknown as SalesPart;
@@ -39,4 +39,11 @@ test("another try is offered only while the customer has decided nothing", () =>
   expect(canRetry(said("assistant", refused))).toBe(false);
   expect(canRetry(said("assistant", order({ state: "output-available", output: {} })))).toBe(false);
   expect(canRetry(said("assistant", order({ state: "output-denied", approval: { id: "a", approved: false, isAutomatic: true } })))).toBe(true);
+});
+
+test("a confirmation that the server refused is not lost: it says that nothing was sent", () => {
+  const [earlier, last] = withRefusal([said("assistant", confirmed), said("assistant", text("Proszę potwierdzić"), confirmed)], "Ta karta straciła ważność.");
+  expect(isLost(earlier!.parts[0]!)).toBe(true);
+  expect(isLost(last!.parts[1]!)).toBe(false);
+  expect(last!.parts[1]).toMatchObject({ state: "output-error", errorText: 'ToolRefusal: {"code":"confirmation_required","message":"Ta karta straciła ważność."}' });
 });

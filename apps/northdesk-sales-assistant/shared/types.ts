@@ -186,7 +186,13 @@ export type AvailabilityResult = {
   deviceKind?: DeviceKind;
 };
 
-export type CustomerRef = { id: string; company: string; city: string };
+export type CustomerRef = {
+  id: string;
+  company: string;
+  city: string;
+  /** Set in tool results: orders of this account get a receipt, not a VAT invoice. */
+  withoutTaxId?: true;
+};
 
 /**
  * What someone without an account gives to send an order request; the e-mail is the request's `proof`.
@@ -333,6 +339,8 @@ export type CompatibilityResult = {
   /** Codes the device takes that Northdesk does not sell (e.g. the black toner of a colour printer), so the assistant can say so. */
   notCarried: string[];
   source?: "catalogue" | "model_hint";
+  /** The code the customer gave, when the table does not list it for their device; the rest is then about the device. */
+  codeOfAnotherDevice?: string;
   products: CatalogueItem[];
 };
 
