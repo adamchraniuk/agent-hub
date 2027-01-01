@@ -1,5 +1,6 @@
 import { inSpoken, localeOf, say, spoken } from "language";
 import type { CompanyMessageData, InvoicesView } from "@/lib/contract";
+import { TrailLink } from "./TrailLink";
 
 export const messageTitle = ({ company }: Pick<CompanyMessageData, "company">) => say(`Wiadomość do firmy ${company}`, `Message to ${company}`);
 const timeOf = (at: string) => new Date(at).toLocaleString(localeOf(spoken()), { dateStyle: "medium", timeStyle: "short" });
@@ -17,7 +18,7 @@ export function CompanyMessageCard({ data, chat }: Props) {
   const list = (
     <ul className="lines">{about.map(({ said, invoice }, at) => {
       const { title, tag, detail, amount } = inSpoken(said);
-      return <li key={at}><span><span className="tag later">{tag}</span>{chat && invoice ? <button type="button" className="txt" onClick={() => chat.onShow({ company, month, invoice })}>{title}</button> : <strong>{title}</strong>}<small>{detail}</small></span><span className="money">{amount}</span></li>;
+      return <li key={at}><span><span className="tag later">{tag}</span>{chat && invoice ? <button type="button" className="txt" onClick={() => chat.onShow({ company, month, invoice })}>{title}</button> : <strong>{title}</strong>}<small>{detail}</small>{invoice && <TrailLink className="to-trail" kind="invoice" id={invoice} of={title} />}</span><span className="money">{amount}</span></li>;
     })}</ul>
   );
   const matters = `${say("Czego dotyczy", "What it is about")}: ${about.length}`;

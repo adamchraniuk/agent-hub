@@ -312,6 +312,32 @@ export interface SaidFinding {
   invoice?: string;
 }
 
+/** An Invoice as a person who follows a matter sees it. A value that was not read is null, or an empty text. */
+export interface FollowedInvoice extends Pick<InvoiceSummary, "id" | "direction" | "state" | "source" | "dueOn" | "paidOn" | "currency"> {
+  /** In whose books it is. */
+  company: string;
+  number: string;
+  seller: string;
+  buyer: string;
+  issuedOn: string | null;
+  net: number | null;
+  vat: number | null;
+  gross: number | null;
+  lines: Pick<Line, "name" | "quantity" | "unit" | "unitPrice" | "net">[];
+  /** From the oldest. */
+  decisions: Decision[];
+  /** The open ones. */
+  findings: SaidFinding[];
+  /** Those of them that would go if it were paid today. */
+  ifPaid: SaidFinding[];
+  view: View;
+}
+/** The Invoices of one order of Northdesk: the sale, and the cost when the buyer is a Company of the Office too. Or one Invoice without an order. */
+export interface FollowedInvoices {
+  order: string | null;
+  invoices: FollowedInvoice[];
+}
+
 /**
  * One Company in one month. The hub keeps it, so it holds everything that is needed to draw it later. Nothing in it depends on
  * the language of the person or on the moment, or the same month would look like a new version.

@@ -198,6 +198,7 @@ test("an order that reached Northdesk while its answer was lost is found, and no
   await send(page, "Halo?");
   await expect(page.getByText("W czym jeszcze pomóc?")).toBeVisible();
   await page.getByRole("textbox", { name: "Wiadomość do asystenta" }).fill("Pokaż moje ostatnie zamówienia");
+  await expect(page.getByRole("button", { name: "Wyślij", exact: true })).toBeEnabled();
   await page.keyboard.press("Enter");
   await expect(page.getByText(/^Otwarte prośby: /)).toContainText(after.find((id) => !before.includes(id))!);
   expect(await openRequests(page)).toEqual(after);

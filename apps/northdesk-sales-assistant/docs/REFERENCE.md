@@ -113,6 +113,7 @@ When a tool refuses, it throws a `ToolRefusal` (`api/src/backoffice/refusal.ts`)
 | Route | Result |
 |---|---|
 | `POST /api/chat` | UI message stream for `useChat`; `503 { error }` without a chat model; `400 { error }` for more than 60 messages, a customer message over 4,000 characters or a history over 500,000 characters, tool results included |
+| `GET /api/agent/order?id=` | one order request for the hub: its state, dates, lines, totals and company, without the contact and the address. For the login that sent it in the chat and for an admin; `404 { error }` for anybody else, as for an unknown id, and `400 { error }` for what is not a number of a request. The login is kept apart from the request: no list, tool or log gives it back. A request sent before this was kept is only for an admin |
 | `GET /api/order-requests` | the open order requests, all of them, oldest first |
 | `GET /api/order-requests/decided?after=` | the decided and withdrawn ones, the latest decision first, as a [page](#lists-in-pages) |
 | `POST /api/order-requests/:id/decide` | body `{ decision: "accepted" \| "rejected", version }`, where `version` is that of the request staff looked at (0 when it has none; every change raises it); `404 { error }` for an unknown id, `409 { error }` when already decided or when the customer changed it since. The panel then loads the request again |
@@ -396,7 +397,7 @@ The API is a NestJS application that runs on Bun. `api/src/main.ts` starts it, `
 | Module | Routes | What it owns |
 |---|---|---|
 | `core/` | `/api/config`, `/api/me` | environment, clock, the queue for the model, the database (`DATABASE`), chat model, the login (`AUTH`) and its guard, reading and validation of bodies, lists in pages, the `{ error }` answer |
-| `backoffice/` | `/api/stock`, `/api/stock-requests`, `/api/order-requests`, `/api/sales-invoices` | the back-office stores (`BACKOFFICE`) |
+| `backoffice/` | `/api/stock`, `/api/stock-requests`, `/api/order-requests`, `/api/sales-invoices`, `/api/agent/order` | the back-office stores (`BACKOFFICE`) |
 | `customers/` | `/api/customers` | nothing; it reads the back-office stores |
 | `chat/` | `/api/chat` | the streamed answer, chat limits, the log and saving to Quality (`CHAT_OBSERVER`) |
 | `quality/` | `/api/quality` | the Quality store (`QUALITY_STORE`) and the judges (`RULE_JUDGES`) |

@@ -1,5 +1,6 @@
 import { say } from "language";
 import type { InvoicesData, InvoicesView } from "@/lib/contract";
+import { TrailLink } from "./TrailLink";
 
 interface Props {
   data: InvoicesData;
@@ -15,7 +16,7 @@ export function InvoicesCard({ data: { title, label, attention, rows, basis, mor
       <header><span className="card-title">{title}</span><span className="card-label">{label}</span></header>
       {rows.length > 0 && (
         <ul className="lines">{rows.map(({ title: name, detail, amount, tag, invoice, import: waiting }, at) => (
-          <li key={at}><span>{tag && <span className="tag later">{tag}</span>}{invoice ? <button type="button" className="txt" onClick={() => open(invoice)}>{name}</button> : waiting ? <button type="button" className="txt" onClick={() => choose(waiting)}>{name}</button> : <strong>{name}</strong>}<small>{detail}</small></span><span className="money">{amount}</span></li>
+          <li key={at}><span>{tag && <span className="tag later">{tag}</span>}{invoice ? <button type="button" className="txt" onClick={() => open(invoice)}>{name}</button> : waiting ? <button type="button" className="txt" onClick={() => choose(waiting)}>{name}</button> : <strong>{name}</strong>}<small>{detail}</small>{invoice && <TrailLink className="to-trail" kind="invoice" id={invoice} of={name} />}</span><span className="money">{amount}</span></li>
         ))}</ul>
       )}
       {basis.length > 0 && (

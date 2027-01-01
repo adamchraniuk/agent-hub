@@ -65,6 +65,18 @@ The invoices make of a file the same import as of one from their own screen. The
 
 Only for an agent on whose screen a person can make a lasting result, now the month report and the message to a company, both of the invoices. The answer is `{ name, content }`: the result as the agent has it now for the person in the token, with the same `content` as its card in the chat, so the same result from both places is one version. A result that is not there, or is somebody else's, gives 404 with `{ error }`.
 
+## The parts of a trail
+
+A trail follows one matter from the order to the message about its invoice. The hub asks two agents for their parts, each with the token of the person, and stores nothing. The page gets the answer from `GET /api/trails/order/<number>` or `GET /api/trails/invoice/<id>` of the hub.
+
+- **`GET /api/agent/order?id=OR-…` of Northdesk** gives the state of an order: its status and times, the company, the lines and the sums, in złoty. Only the person who sent it and an admin get it. Who sent it is not in the answer.
+- **`GET /api/agent/trail?order=OR-…` or `?invoice=<id>` of the invoices** gives `{ order, invoices }`: the invoices that came from this order into the office of the person, or the one that was asked for. One order may give a sale and a cost, each with the name of the company in whose books it is. Amounts are in grosze. `findings` are the open ones, and `ifPaid` those of them that would go if the invoice were paid today.
+- **404 with `{ error }`** means that there is nothing for this person. It is the same for what does not exist and for what is somebody else's.
+
+The hub adds what it has itself, only from the person's own conversations and artifacts: the words of the request (`ref` of the run), and the newest version of each month report and message that has one of these invoices. When an agent does not answer within 8 seconds, its name is in `silent` and the rest is shown. `?ask=northdesk` or `?ask=invoices` then asks only that one. When Northdesk does not give the order, the hub shows it as the conversation has it, with `from: "chat"`.
+
+The links come only from stored numbers and ids, never from an equal amount or similar words.
+
 ## A screen beside the chat
 
 An agent may have a screen of its own, which the hub shows in a frame in its window: the plot editor for `data-parcel` and `data-map`, and the list of invoices for `data-invoices`, `data-monthReport` and `data-companyMessage`. For `data-pcBuilds` the hub draws a comparison in the same window from `cards`, without a frame. For `data-text` it draws the text beside what it was before, also without a frame. The card does not have the earlier text, so the hub finds it in the conversation: the last result, or the part of the message that `changes` turn into `result` (`src/lib/textChanges.ts`). The `changes` must therefore be in the order of the text, exact to a letter, and `blocked` ones must not be in `result`. Nothing opens by itself: a click on a card opens the window on the full screen, and from there a person makes it float or docks it left or right of the chat. An open window keeps its artifact when another answer comes. It follows the answer only when the question was asked in the window itself. The window of office supplies is drawn from the tool parts of Northdesk in the conversation (`src/lib/northdeskShop.ts`): the hub asks the agent for nothing else, and a confirmation there is the same `POST /api/decisions` as on the card.

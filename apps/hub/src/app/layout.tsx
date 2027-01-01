@@ -14,6 +14,7 @@ import "agent-graph/style.css";
 import "./globals.css";
 import "./chat.css";
 import "./window.css";
+import "./trail.css";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: "Agent Hub", description: sayIn(languageOf(await headers()))("Jeden czat i jeden panel dla wszystkich agentów", "One chat and one panel for all agents") };

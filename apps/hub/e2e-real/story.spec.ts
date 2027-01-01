@@ -59,6 +59,17 @@ test("the whole story: an order, its Invoice, Findings, a question, a Month Repo
   await shoot(office, "5-photo");
 
   await page.bringToFront();
+  await request.getByRole("link", { name: "Pokaż nić" }).click();
+  const papers = page.getByRole("region", { name: "Dokumenty nici" });
+  const paper = (name: RegExp) => papers.getByRole("region", { name });
+  await expect(paper(/^Twoja prośba/)).toContainText("Zamawiam 20 ryz papieru z recyklingu");
+  await expect(paper(/^Zamówienie/)).toContainText("501,84");
+  await expect(paper(/^Przyjęcie w Northdesk/)).toContainText("Przyjęte");
+  await expect(paper(/^Faktura sprzedaży/)).toContainText(`/${order}`);
+  await expect(page.getByText(/^Wszędzie to samo: Zamówienie, Faktura sprzedaży/)).toBeVisible();
+  await papers.evaluate((stage) => Promise.all(stage.getAnimations({ subtree: true }).map(({ finished }) => finished)));
+  await shoot(page, "trail");
+  await page.goBack();
   await page.getByRole("link", { name: "Nowa rozmowa" }).click();
   await expect(page.getByRole("heading", { name: /^Dzień dobry/ })).toBeVisible();
   await send(page, "Czego brakuje w fakturach Kwarcowej Piekarni w zeszłym miesiącu?");

@@ -59,6 +59,8 @@ export type AgentDeps = {
 export type ToolOptions = {
   /** Asked only for a device the table does not know; without it such a device is `device_unknown`. */
   cartridgeHint?: CartridgeHint;
+  /** The login of whoever writes. It is kept with an order request and never given back. */
+  sentBy?: string;
 };
 
 export type ToolName = keyof AgentTools;
@@ -154,7 +156,7 @@ export function createTools(
   { inventory, customers, orders, patterns, supply, orderRequests, openingAccount, compatibility = createCompatibility(DEVICES) }: AgentDeps,
   onToolCall?: OnToolCall,
   today = new Date(),
-  { cartridgeHint }: ToolOptions = {},
+  { cartridgeHint, sentBy }: ToolOptions = {},
 ) {
   const day = isoDay(today);
 
@@ -653,7 +655,7 @@ export function createTools(
             ...(related && { relatedOrderId: related.id }),
             ...(toolCallId && { click: clickOf(toolCallId, input) }),
           };
-          const { request, alreadyOpen } = await desk.orderRequests.send(draft, today, input.secondRequest === true);
+          const { request, alreadyOpen } = await desk.orderRequests.send(draft, today, input.secondRequest === true, sentBy);
           return {
             request: forChat(request, email, sender.verification === "registered_email"),
             ...(alreadyOpen && { alreadyOpen }),

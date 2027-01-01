@@ -1,6 +1,7 @@
 import { say } from "language";
 import { collectKnowledge, lineName, type SalesMessage, type SalesPart, summaryFromRequest } from "@/lib/agents/vendor/northdesk/salesChat";
 import { parseRefusal } from "@/lib/agents/vendor/northdesk/refusal";
+import { TrailLink } from "./TrailLink";
 import type { AvailabilityResult, ChatOrderRequest } from "@/lib/agents/vendor/northdesk/types";
 import { isOrderPart, isRefused, isWaiting, partKey, type Shop, type ShopTab, sumOf } from "@/lib/northdeskShop";
 import { INTERNAL_TOOLS, TOOL_NAMES } from "./northdeskNames";
@@ -42,7 +43,7 @@ function Request({ request, thread, shop, title, alreadyOpen, onOpen }: { reques
       <p className="quiet">{statusLine(status)}</p>
       <ul className="lines">{summaryFromRequest(now, collectKnowledge(thread).catalogue).lines.map((line) => <li key={line.sku}><span>{lineName(line)}</span><span className="money">{count(line.quantity, line)}</span></li>)}</ul>
       <p className="shop-sum"><span>{say("Do zapłaty", "To pay")}</span><strong className="num">{money(now.totalGross)}</strong></p>
-      <div className="actions"><button type="button" onClick={() => onOpen("order", request.id)}>{say("Zobacz zamówienie", "See the order")}</button></div>
+      <div className="actions"><button type="button" onClick={() => onOpen("order", request.id)}>{say("Zobacz zamówienie", "See the order")}</button><TrailLink className="button" kind="order" id={request.id} /></div>
     </Card>
   );
 }

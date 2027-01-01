@@ -2,6 +2,7 @@ import type { AgentGraph, GraphHop } from "agent-graph";
 import type { UIMessage, UIMessageStreamWriter } from "ai";
 import type { Role } from "auth-client";
 import type { Both, Language, Say } from "language";
+import type { OrderState } from "./agents/vendor/northdesk/types";
 
 export const AGENT_IDS = ["northdesk", "pc-builder", "parcel", "writing", "invoices"] as const;
 export type AgentId = (typeof AGENT_IDS)[number];
@@ -267,6 +268,66 @@ export interface TurnContext {
   /** The editor of a plot is open next to the conversation. */
   parcelOpen?: boolean;
 }
+
+/** The agents that know a part of a Trail. */
+export const TRAIL_AGENTS = ["northdesk", "invoices"] as const satisfies AgentId[];
+export type TrailAgent = (typeof TRAIL_AGENTS)[number];
+/** In złoty, as every amount of Northdesk. */
+export type TrailOrder = OrderState;
+/** The invoices agent has it now like this. Amounts are in grosze. A value that was not read is null, or an empty text. */
+export interface TrailInvoice {
+  id: string;
+  /** In whose books it is. */
+  company: string;
+  direction: Direction;
+  state: "to_check" | "approved" | "rejected";
+  number: string;
+  seller: string;
+  buyer: string;
+  issuedOn: string | null;
+  dueOn: string | null;
+  paidOn: string | null;
+  currency: string;
+  net: number | null;
+  vat: number | null;
+  gross: number | null;
+  lines: { name: string; quantity: number; unit: string; unitPrice: number; net: number }[];
+  /** From the oldest. */
+  decisions: { before: TrailInvoice["state"]; after: TrailInvoice["state"]; by: string | null; at: string }[];
+  /** The open ones. */
+  findings: SaidFinding[];
+  /** Those of them that would go if it were paid today. */
+  ifPaid: SaidFinding[];
+  view: InvoicesView;
+}
+/** The newest version of an Artifact that has an Invoice of the Trail. */
+export type TrailArtifact = {
+  id: string;
+  version: number;
+  /** The number of the last version, which may no longer have the Invoice. */
+  last: number;
+  /** The other versions that have it, from the newest. */
+  others: number[];
+  createdAt: string;
+} & ({ kind: "monthReport"; content: MonthReportData } | { kind: "companyMessage"; content: CompanyMessageData });
+export interface TrailRequest {
+  text: string;
+  at: string;
+  conversation: { id: string; title: string };
+}
+/** What Northdesk and the person's own conversations know of the order. */
+export interface TrailOfOrder {
+  /** Null when the person did not ask for the order here, or has deleted the conversation. */
+  request: TrailRequest | null;
+  /** `chat`: as the conversation has it, because Northdesk did not give it. */
+  placed: { from: "agent" | "chat"; now: TrailOrder } | null;
+}
+export interface TrailOfInvoices {
+  invoices: TrailInvoice[];
+  artifacts: TrailArtifact[];
+}
+/** What the hub found about one matter. Nothing of it is stored. A part that was not asked for is missing. */
+export type Trail = { order: string | null; silent: TrailAgent[] } & Partial<TrailOfOrder & TrailOfInvoices>;
 
 /** The person for whom the hub works, with the headers that tell it to an agent. */
 export interface Acting {

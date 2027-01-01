@@ -16,7 +16,7 @@ const admin = login.signIn({ role: "admin", id: "a" });
 const { app, request } = await openApp(new Map<symbol, unknown>([[AUTH, auth]]));
 
 const ANYONE = ["GET me"];
-const AGENT = ["GET config", "POST chat"];
+const AGENT = ["GET config", "POST chat", "GET agent/order"];
 
 /** Every route of the application, read from Nest itself, so that a new one cannot be forgotten here. */
 function routes(): string[] {

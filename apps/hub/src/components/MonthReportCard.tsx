@@ -1,11 +1,12 @@
 import { inSpoken, localeOf, say, spoken } from "language";
 import type { ReactNode } from "react";
 import type { InvoicesView, MonthReportData } from "@/lib/contract";
+import { TrailLink } from "./TrailLink";
 
 const locale = () => localeOf(spoken());
-const money = (grosze: number, currency = "PLN") => (grosze / 100).toLocaleString(locale(), { style: "currency", currency });
-const monthName = (month: string) => new Date(`${month}-01T00:00:00Z`).toLocaleDateString(locale(), { month: "long", year: "numeric", timeZone: "UTC" });
-const dayName = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString(locale(), { dateStyle: "medium", timeZone: "UTC" });
+export const money = (grosze: number, currency = "PLN") => (grosze / 100).toLocaleString(locale(), { style: "currency", currency });
+export const monthName = (month: string) => new Date(`${month}-01T00:00:00Z`).toLocaleDateString(locale(), { month: "long", year: "numeric", timeZone: "UTC" });
+export const dayName = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString(locale(), { dateStyle: "medium", timeZone: "UTC" });
 const sideName = (direction: "sales" | "cost") => (direction === "sales" ? say("Sprzedaż", "Sales") : say("Koszty", "Costs"));
 export const reportTitle = ({ company, month }: MonthReportData) => `${company} · ${monthName(month)}`;
 
@@ -44,7 +45,7 @@ export function MonthReportCard({ data, chat }: Props) {
       ))}
       {invoices.length > 0 && part(`${say("Faktury", "Invoices")}: ${invoices.length}`, (
         <ul className="lines">{invoices.map(({ id, number, partner, direction, issuedOn, gross, currency, counted, about }) => (
-          <li key={id} className={counted ? undefined : "uncounted"}><span>{link(id, number || say("bez numeru", "no number"))}<small>{[partner, issuedOn && dayName(issuedOn)].filter(Boolean).join(" · ")}</small><small>{inSpoken(about)}</small></span><span className="money">{gross === null ? "?" : money(gross, currency)}<small>{sideName(direction)}</small></span></li>
+          <li key={id} className={counted ? undefined : "uncounted"}><span>{link(id, number || say("bez numeru", "no number"))}<small>{[partner, issuedOn && dayName(issuedOn)].filter(Boolean).join(" · ")}</small><small>{inSpoken(about)}</small><TrailLink className="to-trail" kind="invoice" id={id} of={number || partner} /></span><span className="money">{gross === null ? "?" : money(gross, currency)}<small>{sideName(direction)}</small></span></li>
         ))}</ul>
       ))}
       {uncounted > 0 && <p className="quiet">{say("Faktury odrzucone albo poza zakresem, których nie ma w sumach", "Rejected invoices and those out of scope, which are not in the sums")}: {uncounted}.</p>}

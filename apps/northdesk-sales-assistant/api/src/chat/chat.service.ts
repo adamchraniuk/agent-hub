@@ -31,7 +31,7 @@ export class ChatService {
     const model = places.model(this.chat.model);
     const { deps, observer } = this;
     const today = this.now();
-    const tools = createTools(deps, observer.onToolCall, today, { cartridgeHint: this.cartridgeHint ?? undefined });
+    const tools = createTools(deps, observer.onToolCall, today, { cartridgeHint: this.cartridgeHint ?? undefined, sentBy: who.id });
     const unfinished = say("Asystent nie dokończył tej odpowiedzi. Spróbuj ponownie za chwilę.", "The assistant could not finish this answer. Try again in a moment.");
     // The SDK calls a response completed when only a later step of it failed.
     let failed = false;

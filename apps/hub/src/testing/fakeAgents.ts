@@ -27,7 +27,7 @@ export function startFakeAgents(port = 0) {
   const REJECTED = 63_827;
   const { key: reportKey, name: reportName } = invoices.report.find((c) => c.type === "data-artifact")!.data as { key: string; name: string };
   const { key: messageKey, name: messageName } = invoices.message.find((c) => c.type === "data-artifact")!.data as { key: string; name: string };
-  const fresh = () => ({ rejected: false, message: {} as { body?: string; edited?: true; sentAt?: string }, orders: 0, aborted: 0, bodies: [] as { path: string; body: any }[], files: [] as { name: string; size: number; hash: string; person: string | null }[], begun: [] as string[], takes: invoices.about.files, runs: [] as (string | null)[], plan: "none" as "none" | "read" | "confirmed", layouts: false, plotFiles: false });
+  const fresh = () => ({ trail: { silent: [], order: null, invoices: [] } as { silent: string[]; order: object | null; invoices: { id: string }[] }, rejected: false, message: {} as { body?: string; edited?: true; sentAt?: string }, orders: 0, aborted: 0, bodies: [] as { path: string; body: any }[], files: [] as { name: string; size: number; hash: string; person: string | null }[], begun: [] as string[], takes: invoices.about.files, runs: [] as (string | null)[], plan: "none" as "none" | "read" | "confirmed", layouts: false, plotFiles: false });
   let stats = fresh();
 
   const chat = (body: { messages: { role: string; parts: Part[] }[] }, signal: AbortSignal) => {
@@ -155,10 +155,20 @@ export function startFakeAgents(port = 0) {
     return Response.json({ name: reportName, content: reportNow() });
   };
 
+  /** The part of a trail that a test gave to this agent with `/trail`. */
+  const trailPart = (agent: "northdesk" | "invoices", asked: URLSearchParams) => {
+    const { silent, order, invoices } = stats.trail;
+    if (silent.includes(agent)) return Response.json({ error: "Awaria" }, { status: 500 });
+    const id = (order as { id: string } | null)?.id ?? null;
+    const has = asked.get("id") ?? asked.get("order") ? (asked.get("id") ?? asked.get("order")) === id : invoices.some((one) => one.id === asked.get("invoice"));
+    if (!has || (agent === "invoices" && !invoices.length)) return Response.json({ error: "Nie ma tego." }, { status: 404 });
+    return Response.json(agent === "northdesk" ? order : { order: id, invoices });
+  };
+
   const server = Bun.serve({
     port, hostname: "127.0.0.1", idleTimeout: 0,
     async fetch(request) {
-      const { pathname } = new URL(request.url);
+      const { pathname, searchParams } = new URL(request.url);
       if (pathname === "/invoices/api/agent/files" || pathname === "/parcel/api/agent/files") return takeFile(request);
       const body = request.method === "GET" ? null : await request.json().catch(() => null);
       if (body) {
@@ -167,6 +177,9 @@ export function startFakeAgents(port = 0) {
       }
       switch (pathname) {
         case "/stats": return Response.json(stats);
+        case "/trail": Object.assign(stats.trail, body); return Response.json({});
+        case "/northdesk/api/agent/order": return trailPart("northdesk", searchParams);
+        case "/invoices/api/agent/trail": return trailPart("invoices", searchParams);
         case "/reset": stats = fresh(); return Response.json({});
         case "/northdesk/api/config": return Response.json({ chatAvailable: true, acceptsSkills: true });
         case "/northdesk/api/chat": return chat(body, request.signal);

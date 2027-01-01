@@ -19,8 +19,8 @@ const both = <T extends z.ZodType>(value: T) => z.object({ pl: value, en: value 
 const direction = z.enum(["sales", "cost"]);
 const grosze = z.number().int();
 const sums = { net: grosze, vat: grosze, gross: grosze };
-const invoicesView = z.object({ company: text.optional(), month: text.optional(), state: text.optional(), invoice: text.optional(), message: text.optional(), import: text.optional() });
-const saidFindings = z.array(z.object({ said: both(z.object({ title: text, tag: text, detail: text, amount: text })), invoice: text.optional() }));
+export const invoicesView = z.object({ company: text.optional(), month: text.optional(), state: text.optional(), invoice: text.optional(), message: text.optional(), import: text.optional() });
+export const saidFindings = z.array(z.object({ said: both(z.object({ title: text, tag: text, detail: text, amount: text })), invoice: text.optional() }));
 
 /** What each kind of card must hold. The rest of a card's data is the agent's own and goes back to it unread. */
 const CARDS = {
@@ -114,7 +114,7 @@ interface Local extends Omit<AgentAdapter, "status" | "run" | "result" | "takeFi
 }
 
 /** Says by name that the agent does not answer when its time is up. Work that somebody else stopped ends as it was stopped. */
-async function inTime<Found>(agent: string, ms: number, work: (signal: AbortSignal) => Promise<Found>, stop?: AbortSignal): Promise<Found> {
+export async function inTime<Found>(agent: string, ms: number, work: (signal: AbortSignal) => Promise<Found>, stop?: AbortSignal): Promise<Found> {
   const limit = AbortSignal.timeout(ms);
   return work(stop ? AbortSignal.any([stop, limit]) : limit).catch((cause: unknown) => {
     throw limit.aborted && !stop?.aborted ? new AgentProblem(say(`Agent „${agent}” nie odpowiada. Spróbuj ponownie.`, `The agent “${agent}” does not answer. Try again.`), { cause }) : cause;
