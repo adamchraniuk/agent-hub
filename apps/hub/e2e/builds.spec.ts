@@ -212,6 +212,8 @@ test("on a phone the drawing is first and the slider stays at hand", async ({ pa
   await page.setViewportSize({ width: 380, height: 760 });
   await open(page).click();
   await expect(slider(page)).toBeEnabled();
+  // While the window slides in, the browser gives 43.99997 for a height of 44.
+  await shown(page).evaluate((one) => Promise.all(one.getAnimations({ subtree: true }).map(({ finished }) => finished)));
   const top = async (at: Locator) => (await at.boundingBox())!.y;
   expect(await top(drawing(page))).toBeLessThan(await top(slider(page)));
   expect(await top(slider(page))).toBeLessThan(await top(parts(page)));
