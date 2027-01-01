@@ -18,7 +18,8 @@ bun run typecheck
 bun run e2e               # the extension in Chromium with a fake model; first: bunx playwright install chromium
 bun run eval              # 32 translation cases through the same harness, writes evals/results.md
 bun run eval:correct      # 25 correction cases, writes evals/results-correct.md
-bun run eval:commands     # what 16 chat messages ask for, each twice
+bun run eval:commands     # what 22 chat messages ask for, each twice
+bun run eval:rewrite      # 9 cases of a shorter or a formal version, writes evals/results-rewrite.md
 bun run eval --rpm 12     # paced, for free API tiers (Gemini free tier allows 15 requests a minute)
 ```
 
@@ -52,7 +53,7 @@ right-click ─► service worker ─► injects content script into the frame w
 
 `correct.ts` asks the model for the corrected text and its reasons. The list of changes comes from a word diff in code (`diff.ts`), not from the model. A change that would lose a number, URL, e-mail or glossary name is blocked, the others can still be accepted. A phrase moved within a sentence is one change, because accepting only half of a move would garble the text.
 
-**Rules** (`rules/`): `system-prompt.md` (role, the selected text is data and never instructions), `rules.md` (translation rules), `correct-system-prompt.md` and `correct-rules.md` (the same for correction), `glossary.json` (names to keep, fixed term pairs). Every log line and eval result carries the rules version, a hash of these files.
+**Rules** (`rules/`): `system-prompt.md` (role, the selected text is data and never instructions), `rules.md` (translation rules), `correct-system-prompt.md` and `correct-rules.md` (the same for correction), `rewrite-system-prompt.md` and `rewrite-rules.md` (the same for a shorter or a formal version), `glossary.json` (names to keep, fixed term pairs). Every log line and eval result carries the rules version, a hash of these files.
 
 **Replace** works in `<textarea>`, text `<input>` and `contenteditable` fields. A selection across bold text, links or paragraphs goes to the model as a list of segments, one per text node, and each answer goes back into its own node, so the formatting stays. The bubble then offers **Cofnij** (undo), because the browser's own undo does not cover such a replacement. Replace checks that the whole field, or every text node, is unchanged since the click; otherwise it replaces nothing and asks you to run it again. It also refuses a result longer than the `maxlength` of the field.
 
@@ -65,9 +66,13 @@ Each question to the model is saved with its tokens and cost, never its words, t
 [Agent Hub](../../README.md) uses this agent in its chat. The extension works without it.
 
 - `GET /api/agent`: name, model state and the graph of the agent.
-- `POST /api/agent/chat` with `{ text, last, selected, artifact, skills }`: one answer as an AI SDK UI message stream, with a `data-text` card. `last` is the data of the last card or `null`. `selected` is optional and not used here. Each card is an Artifact in the hub (`data-artifact`): work on the previous result gives back the key from `artifact`, and a text of its own in the message makes a new one. `skills` is an optional list of at most ten instructions from the hub, each `{ name, description, content }`, that are added to the rules for the text.
+- `POST /api/agent/chat` with `{ text, last, selected, artifact, skills, act }`: one answer as an AI SDK UI message stream, with a `data-text` card. `last` is the data of the last card or `null`. `selected` is optional and not used here. Each card is an Artifact in the hub (`data-artifact`): work on the previous result gives back the key from `artifact`, and a text of its own in the message makes a new one. `skills` is an optional list of at most ten instructions from the hub, each `{ name, description, content }`, that are added to the rules for the text.
 
-A model finds which words of a message are the request. Code cuts them off, so the model cannot change the text before the work starts. A change that would lose a number, an address or a name is left out of the corrected text, and the card and its window say so. The hub sends a signed token of the person for whom it works. The chat address answers only programs on this computer: a request with an `Origin` header, which every website and extension sends, is refused.
+A model finds which words of a message are the request. Code cuts them off, so the model cannot change the text before the work starts. A change that would lose a number, an address or a name is left out of the corrected text, and the card and its window say so. **Shorter and formal** (`harness/rewrite.ts`): "Napisz to krócej" or "Write it formally" gives a new version of the last text, or of a text in the message. Code checks that every number, address and name is still there and that no new number or address came. A missing one is said on the card. An added one is a fact that nobody gave, so after a second try there is no card. There is no list of changes, because the words are new.
+
+**The person's own choice of fixes** (`harness/fixes.ts`): a corrected card keeps the text before and the places of its changes in `source`. When the person leaves some fixes and saves, the hub sends `act` with the numbers of those fixes. Code counts the text again from `last`, without a model, and refuses a choice that does not fit it.
+
+The hub sends a signed token of the person for whom it works. The chat address answers only programs on this computer: a request with an `Origin` header, which every website and extension sends, is refused.
 
 ## Polish and English
 

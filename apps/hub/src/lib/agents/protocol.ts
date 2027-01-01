@@ -32,7 +32,7 @@ const CARDS = {
   }),
   parcel: z.looseObject({ parcelId: text, plots: z.array(text).optional(), area: z.number(), zone: text.nullable(), variants: z.number(), zoningRead: z.boolean(), zoningConfirmed: z.boolean() }),
   map: z.object({ label: text, at: z.tuple([z.number(), z.number()]).nullable(), zoom: z.number() }),
-  text: z.looseObject({ title: text, result: text, changes: z.array(z.object({ before: text, after: text, reason: text, blocked: text })), notes: text, warnings: z.array(text) }),
+  text: z.looseObject({ title: text, result: text, changes: z.array(z.object({ before: text, after: text, reason: text, blocked: text, left: z.boolean().optional() })), source: z.object({ id: text, text, at: z.array(z.number().int().nonnegative()) }).optional(), notes: text, warnings: z.array(text) }),
   invoices: z.looseObject({
     title: text, label: text, attention: z.boolean(), more: text,
     rows: z.array(z.object({ title: text, detail: text, amount: text, tag: text.optional(), invoice: text.optional(), import: text.optional() })),

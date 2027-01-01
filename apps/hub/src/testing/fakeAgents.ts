@@ -12,6 +12,8 @@ const SIGNATURE = "signed-by-northdesk";
 
 const ORDER = "call-order";
 const NEW_PC = /nowy komputer/i;
+/** A message about the last text. */
+const AGAIN = /^(a teraz|popraw to|napisz to|now translate|correct it|write it)/i;
 /** A text with a change of each kind: other words, only an added comma, and one that would lose an address. */
 const INVITATION = {
   title: "Poprawiony tekst", result: "Zapraszamy na warsztaty ceramiczne, które odbędą się 14 stycznia o 17:00. Udział kosztuje 120 zł, a liczba miejsc jest ograniczona. Zapisy: zapisy@example.com.", notes: "Potwierdź, że godzina jest aktualna.", warnings: [],
@@ -20,6 +22,17 @@ const INVITATION = {
     { before: "zapisy@example.com", after: "strona warsztatów", reason: "prostszy zapis", blocked: "Pominięta, bo zniknęłoby: e-mail „zapisy@example.com”" },
   ],
 };
+const BEFORE = "Zapraszamy na warsztaty ceramiczne, które odbendą się 14 stycznia o 17:00. Udział kosztuje 120 zł a ilość miejsc jest ograniczona. Zapisy: zapisy@example.com.";
+const AT = ["odbendą", " a ilość", "ilość", "zapisy@example.com"].map((words) => BEFORE.indexOf(words));
+type Fix = (typeof INVITATION)["changes"][number] & { left?: boolean };
+/** As the writing assistant answers: the text before stands in the card, and a choice of fixes is counted again from it. */
+const invitation = (left: number[] = []) => {
+  const changes = INVITATION.changes.map((c, i): Fix => (left.includes(i) ? { ...c, left: true } : c));
+  const result = changes.reduceRight((text, c, i) => (c.blocked || c.left ? text : text.slice(0, AT[i]) + c.after + text.slice(AT[i]! + c.before.length)), BEFORE);
+  return { ...INVITATION, result, changes, source: { id: `left-${left.join("-")}`, text: BEFORE, at: AT } };
+};
+const SHORTER = { title: "Krótsza wersja", result: "Warsztaty ceramiczne 14 stycznia o 17:00, 120 zł, liczba miejsc ograniczona. Zapisy: zapisy@example.com.", notes: "", changes: [], warnings: [] };
+const FORMAL = { title: "Oficjalna wersja", result: "Uprzejmie zapraszamy na warsztaty ceramiczne, które odbędą się 14 stycznia o godzinie 17:00. Koszt udziału wynosi 120 zł. Liczba miejsc jest ograniczona. Zgłoszenia przyjmujemy pod adresem zapisy@example.com.", notes: "", changes: [], warnings: [] };
 const INVITATION_EN = { title: "Tłumaczenie na angielski", result: "Join our pottery workshop on 14 January at 17:00. Places are limited. Sign up: zapisy@example.com.", notes: "", changes: [], warnings: ["liczba „120”"] };
 const say = (text: string): Chunk[] => [{ type: "start-step" }, { type: "text-start", id: "t" }, { type: "text-delta", id: "t", delta: text }, { type: "text-end", id: "t" }, { type: "finish-step" }];
 
@@ -72,14 +85,14 @@ export function startFakeAgents(port = 0) {
 
   const lines = (chunks: Chunk[]) => chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`).join("");
   /** A build is changed until somebody wants a new computer, and a text only when the message has none of its own. */
-  const artifactOf = ({ text, artifact }: { text: string; artifact?: string }, { type, data }: Chunk): Chunk[] => {
+  const artifactOf = ({ text, artifact, act }: { text: string; artifact?: string; act?: object }, { type, data }: Chunk): Chunk[] => {
     if (type === "data-pcBuilds") {
       const { cards, summary } = data as { cards: unknown[]; summary: string };
       return cards.length ? [{ type: "data-artifact", data: { kind: "pcBuilds", ...(!NEW_PC.test(text) && { key: artifact }), name: `Komputer: ${summary}` } }] : [];
     }
     if (type !== "data-text") return [];
     const { title, result } = data as { title: string; result: string };
-    return [{ type: "data-artifact", data: { kind: "text", ...(/^(a teraz|popraw to)/i.test(text) && { key: artifact }), name: `${title}: ${result}` } }];
+    return [{ type: "data-artifact", data: { kind: "text", ...((act || AGAIN.test(text)) && { key: artifact }), name: `${title}: ${result.length > 160 ? `${result.slice(0, 160)}…` : result}` } }];
   };
   /** Answers after which the project of the plot is not the same. */
   const CHANGES: unknown[] = [parcel.zoning, parcel.layouts, parcel.change];
@@ -88,7 +101,7 @@ export function startFakeAgents(port = 0) {
     return [{ type: "data-artifact", data: { kind: "parcel", key: parcelId, name: `Działka ${parcelId}` } }];
   };
   /** The common protocol. "wolno" never ends, "usterka" reports an error, "usterka na końcu" after the whole answer. Both kinds of answer end with the tokens used, as older agents still send them. */
-  const local = (body: { text: string; artifact?: string }, chunks: unknown, signal: AbortSignal) => {
+  const local = (body: { text: string; artifact?: string; act?: object }, chunks: unknown, signal: AbortSignal) => {
     const all = [...(chunks as Chunk[]).flatMap((c) => [c, ...artifactOf(body, c)]), ...(CHANGES.includes(chunks) ? plotOf(chunks as Chunk[]) : [])];
     const failed = /usterka na końcu/i.test(body.text) ? [...all, { type: "error", errorText: "Model nie odpowiedział." }] : /usterka/i.test(body.text) ? [...all.slice(0, 2), { type: "error", errorText: "Model nie odpowiedział." }] : all;
     const spent = [{ model: "small", input: 100, output: 10 }, { model: "large", input: 2000, output: 300 }].map((data) => ({ type: "data-usage", data, transient: true }));
@@ -119,10 +132,14 @@ export function startFakeAgents(port = 0) {
     const budget = Number(/(\d+) zł/.exec(text)?.[1] ?? 0);
     return !budget ? pc.noBudget : budget < 2000 ? pc.shortage : pc.builds;
   };
-  const writingAnswer = ({ text, last }: { text: string; last: { result: string } | null }) => {
-    const again = /^(a teraz|popraw to)/i.test(text) && last;
+  const writingAnswer = ({ text, last, act }: { text: string; last: { result: string; source?: { id: string } } | null; act?: { of: string; left: number[] } }) => {
     const card = (data: object) => [{ type: "data-text", data }, ...say("Gotowe.")];
-    if (/warsztaty/.test(again ? last.result : text)) return card(again && /^popraw/i.test(text) ? { ...INVITATION, changes: [], notes: "" } : again ? INVITATION_EN : INVITATION);
+    if (act) return act.of === last?.source?.id ? card(invitation(act.left)) : say("Ten wybór nie pasuje już do ostatniego tekstu, więc nic nie zapisałem.");
+    const again = AGAIN.test(text) && last;
+    if (/warsztaty|workshop/i.test(again ? last.result : text)) {
+      if (!again) return card(/dawno/i.test(text) ? INVITATION : invitation());
+      return card(/^(popraw|correct)/i.test(text) ? { ...INVITATION, result: last.result, changes: [], notes: "" } : /krócej|shorter/i.test(text) ? SHORTER : /oficjalnie|formal/i.test(text) ? FORMAL : INVITATION_EN);
+    }
     return /popraw/i.test(text) ? writing.correct : writing.translate;
   };
   const parcelAnswer = ({ text, last, files }: { text: string; last: object | null; files?: object[] }) => {
@@ -224,7 +241,7 @@ export function startFakeAgents(port = 0) {
         case "/parcel/api/agent/chat": return local(body, parcelAnswer(body), request.signal);
         case "/parcel/confirm": stats.plan = "confirmed"; return Response.json({});
         case "/parcel/": case "/": return new Response(Bun.file(new URL("./editor.html", import.meta.url)));
-        case "/writing/api/agent": return Response.json({ ...writing.about, skills: true });
+        case "/writing/api/agent": return Response.json({ ...writing.about, skills: true, acts: true });
         case "/writing/api/agent/chat": return local(body, writingAnswer(body), request.signal);
         case "/invoices/api/agent": return Response.json({ ...invoices.about, files: stats.takes });
         case "/invoices/large": stats.takes = { ...stats.takes, kinds: stats.takes.kinds.map((kind) => ({ ...kind, maxBytes: 20_000_000 })) }; return Response.json({});

@@ -35,7 +35,7 @@ const ABOUT_HUB = /jaki(?:e|ch|mi)\s+(?:\S+\s+)?(?:usług|uslug|agent)|co\s+(?:\
 const STOP = /^\s*(?:zatrzymaj|przerwij|stop)(?=[\s,.!]|$)/iu;
 
 /** What follows the colon is the text to work on, and it may name anything, also paper or a plot. */
-const WITH_TEXT = /^\s*(?:(?:proszę|możesz|please|can you|could you)\s+)?(?:przetłumacz|translate|proofread|(?:correct|fix|check)\s+(?:the\s+|my\s+)?(?:mistakes|errors|text|spelling|punctuation|grammar)|popraw\s+(?:błędy|tekst|ortografię|pisownię|interpunkcję|gramatykę)|sprawdź\s+(?:ortografię|pisownię|interpunkcję|gramatykę))[^:\n]{0,60}:/iu;
+const WITH_TEXT = /^\s*(?:(?:proszę|możesz|please|can you|could you)\s+)?(?:przetłumacz|translate|proofread|(?:correct|fix|check)\s+(?:the\s+|my\s+)?(?:mistakes|errors|text|spelling|punctuation|grammar)|popraw\s+(?:błędy|tekst|ortografię|pisownię|interpunkcję|gramatykę)|sprawdź\s+(?:ortografię|pisownię|interpunkcję|gramatykę)|skróć\s+(?:ten\s+)?tekst|napisz\s+(?:to|ten\s+tekst)\s+(?:krócej|oficjalnie|formalnie)|shorten\s+(?:this|the)\s+text|(?:write|make)\s+(?:it|this)\s+(?:shorter|(?:more\s+)?formal(?:ly)?))[^:\n]{0,60}:/iu;
 
 /** Without a text of its own it is about the last answer, and the model then tends to stay with the agent that wrote it. */
 const TRANSLATE = /^\s*(?:(?:proszę|możesz|please|can you|could you)\s+)?(?:przetłumacz(?:yć)?|translate)(?!\p{L})/iu;
