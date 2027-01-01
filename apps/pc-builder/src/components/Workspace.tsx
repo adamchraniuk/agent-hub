@@ -185,14 +185,14 @@ export function Workspace({ app, mine, onPrice, onTrace, onClear }: Props) {
               ? <span className="seg which" role="group" aria-label={say("Zestaw", "Build")}>{builds.map((b, i) => <button type="button" key={b.name} aria-pressed={i === at} onClick={() => update({ at: i })}>{buildName(b.name)}</button>)}</span>
               : <h3>{buildName(builds[0]!.name)}</h3>)}
           </div>
-          {before && <p className="issue" role="status"><span>{say(`Wzięty budżet: ${zl(before.budget)}.`, `The budget taken: ${zl(before.budget)}.`)}</span> <button type="button" onClick={() => update({ builds: before.builds, needs: before.needs })}>{say("Cofnij", "Undo")}</button></p>}
+          {before && <p className="issue" role="status"><span>{before.needs.budget === before.budget ? say("Wzięty lepszy zestaw w tym samym budżecie.", "The better build taken, for the same budget.") : say(`Wzięty budżet: ${zl(before.budget)}.`, `The budget taken: ${zl(before.budget)}.`)}</span> <button type="button" onClick={() => update({ builds: before.builds, needs: before.needs })}>{say("Cofnij", "Undo")}</button></p>}
           {comparing && <Compare basis={basis} builds={builds} working={(i) => busy === `revise-${i}`} onEdit={(i) => { update({ view: "edit", at: i }); setArrived((n) => n + 1); }} />}
           {builds.map((b, i) => (
             <div key={b.name} hidden={comparing || i !== at}>
-              <BuildDrawing basis={basis} shown={b} fixed={fixedIn(b)} prices={own} visible={!comparing && i === at} busy={busy !== null} onTake={(taken, build) => take(i, taken, build)}>{(numbers) => (
-                <BuildEditor basis={basis} onPrice={onPrice} shown={b} numbers={numbers} busy={busy !== null} working={busy === `revise-${i}`} ready={ready}
+              <BuildDrawing basis={basis} shown={b} fixed={fixedIn(b)} prices={own} visible={!comparing && i === at} busy={busy !== null} onTake={(taken, build) => take(i, taken, build)}>
+                <BuildEditor basis={basis} onPrice={onPrice} shown={b} busy={busy !== null} working={busy === `revise-${i}`} ready={ready}
                   onChange={(next) => update({ builds: builds.map((x, j) => (j === i ? next : x)) })} onRevise={(request) => revise(i, request)} />
-              )}</BuildDrawing>
+              </BuildDrawing>
             </div>
           ))}
         </div>

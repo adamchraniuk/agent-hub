@@ -341,7 +341,7 @@ test("on a phone the sum and the verdict stay in sight, controls are large enoug
   expect([await small(), await sideways(page)]).toEqual([[], 0]);
   const glance = first.locator(".glance");
   await first.getByTestId("slot-motherboard").scrollIntoViewIfNeeded();
-  await expect(glance).toBeInViewport({ ratio: 0.99 });
+  await expect(glance).toBeInViewport({ ratio: 1 });
   await expect(glance).toContainText(/zł(Pasuje|Do sprawdzenia: \d+)/);
   await glance.getByRole("button", { name: "Podsumowanie" }).click();
   await expect(first.locator(".verdict")).toBeInViewport();
@@ -404,4 +404,30 @@ test("a part that the person chose stays in every budget, and the slider fits a 
   await expect(page.getByTestId("part-storage")).not.toContainText("zmiana");
   expect(await sideways(page)).toBeLessThanOrEqual(0);
   await page.screenshot({ path: "test-results/6-trial-phone.png", fullPage: true });
+});
+
+test("money that the build of now leaves gives a better one for the same budget, which can be taken and undone", async ({ page }) => {
+  await ask(page, "Komputer do gier w 1440p, do 12000 zł");
+  await propose(page);
+  const first = await edit(page);
+  const about = page.getByRole("region", { name: "O tym zestawie" });
+  const now = () => first.locator(".slots .what b").allInnerTexts();
+  const own = await now();
+  await expect(about).toContainText("W tym budżecie zmieści się lepszy zestaw.");
+  await about.getByRole("button", { name: "Pokaż" }).click();
+  await expect(page.getByRole("slider")).toHaveAttribute("aria-valuetext", /^12 000 zł\. Zmienione części/);
+  const note = page.getByRole("region", { name: "Co się zmienia" });
+  await expect(note).toContainText("Zyskujesz");
+  await expect(note.getByRole("button", { name: /^Weź budżet/ })).toHaveCount(0);
+  await note.getByRole("button", { name: "Wróć do swojego zestawu" }).click();
+  expect(await now()).toEqual(own);
+  await about.getByRole("button", { name: "Pokaż" }).click();
+  await note.getByRole("button", { name: "Weź ten zestaw" }).click();
+  await expect(page.getByText("Wzięty lepszy zestaw w tym samym budżecie.")).toBeVisible();
+  await expect(page.getByTestId("needs-line")).toContainText("12 000 zł");
+  await expect(page.getByRole("slider")).toBeEnabled();
+  await expect(about).not.toContainText("lepszy zestaw");
+  expect(await now()).not.toEqual(own);
+  await page.getByRole("button", { name: "Cofnij", exact: true }).click();
+  expect(await now()).toEqual(own);
 });

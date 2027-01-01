@@ -65,7 +65,7 @@ export interface Counted {
 export async function trialOf(catalog: Part[], skill: Skill, needs: Needs, fixed: Fixed, { name, build: own, reasons }: { name: string; build: Build; reasons: Parameters<typeof cardOf>[3]["reasons"] }): Promise<Counted | null> {
   const found = await budgetsOf(catalog, own, fixed, needs, skill);
   if (!found) return null;
-  const { steps, start, enough } = found;
+  const { steps, start, better, enough } = found;
   const spent = cost(catalog, own)!;
   const before = partsOf(catalog, own);
   const kinds: Build[] = [];
@@ -79,6 +79,10 @@ export async function trialOf(catalog: Part[], skill: Skill, needs: Needs, fixed
     builds.push({ total, lines, ok, verdict, checks, changed, ...differences(before, partsOf(catalog, build), needs), seen: markOf(catalog, build) });
     return kinds.push(build) - 1;
   };
+  const titleOf = (build: Build) => {
+    const { length } = changedIn(own, build);
+    return say(`Zmienione części: ${length}`, `Changed parts: ${length}`);
+  };
   const left = (budget: number, price: number) => say(`Zostaje ${zl(budget - price)}.`, `${zl(budget - price)} left.`);
   const lowest = steps.find(({ build }) => build)?.build;
   const told = (budget: number, build: Build | null, at: number): Pick<TrialStep, "title" | "detail"> => {
@@ -90,19 +94,21 @@ export async function trialOf(catalog: Part[], skill: Skill, needs: Needs, fixed
     const over = at > start && at >= enough;
     const pocket = say(`Więcej nie jest potrzebne do tego zastosowania, więc ${zl(budget - price)} zostaje w kieszeni.`, `This use needs no more, so ${zl(budget - price)} stays in your pocket.`);
     if (build === own) return { title: say("Zestaw się nie zmienia", "The build does not change"), detail: at < start ? `${say("Nadal starcza na te same części.", "It is still enough for the same parts.")} ${left(budget, spent)}` : over ? pocket : `${say("Nie starcza jeszcze na nic lepszego do tego zastosowania.", "It is not yet enough for anything better for this use.")} ${left(budget, spent)}` };
-    const changed = changedIn(own, build);
-    const title = say(`Zmienione części: ${changed.length}`, `Changed parts: ${changed.length}`);
+    const title = titleOf(build);
     const { gains, losses } = builds[placeOf(build)]!;
     const same = gains.length || losses.length ? "" : `${say("Tańsze części, a klasa, pamięć i dysk zostają takie same.", "Cheaper parts, and the grades, the memory and the disk stay the same.")} `;
-    const since = steps.find((step) => step.build === build)!.budget;
+    const since = build === better ? steps[start]!.budget : steps.find((step) => step.build === build)!.budget;
     const wait = at > start && since < budget ? `${say(`Ten zestaw starcza już od ${zl(since)}.`, `${zl(since)} is already enough for this build.`)} ` : "";
     return { title, detail: `${same}${over ? pocket : `${wait}${left(budget, price)}`}` };
   };
+  const budgetNow = steps[start]!.budget;
+  const offered = [...(better ? [{ budget: budgetNow, build: better }] : []), ...steps];
   return {
     trial: {
       name, from: startOf(catalog, own, needs, fixed), start, builds,
+      better: better && { build: placeOf(better), title: titleOf(better), detail: left(budgetNow, cost(catalog, better)!) },
       steps: steps.map(({ budget, build }, at) => ({ budget, label: zl(budget), build: build && placeOf(build), offered: !!build && build !== own, ...told(budget, build, at) })),
     },
-    offers: steps.flatMap(({ budget, build }) => (build && build !== own ? [{ budget, build, seen: builds[placeOf(build)]!.seen }] : [])),
+    offers: offered.flatMap(({ budget, build }) => (build && build !== own ? [{ budget, build, seen: builds[placeOf(build)]!.seen }] : [])),
   };
 }

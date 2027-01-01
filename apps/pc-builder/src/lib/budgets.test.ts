@@ -33,22 +33,25 @@ function sample(seed: number) {
 
 test("on the real catalogue every offered build keeps the person's parts, the budget and the rules, and more money is never worse", async () => {
   let offers = 0;
+  let leftMuch = 0;
   for (let seed = 1; seed <= 40; seed++) {
     const { own, fixed, needs: wanted } = sample(seed * 7919);
     const skill = skillOf(wanted.use);
-    const { steps, start } = (await budgetsOf(catalog, own, fixed, wanted, skill))!;
+    const { steps, start, better } = (await budgetsOf(catalog, own, fixed, wanted, skill))!;
     const broke = (one: Build) => broken(checkBuild(catalog, one, { ...wanted, budget: null }, skill.minimums)).map(({ id }) => id);
     const accepted = broke(own);
     expect(steps[start]!.build).toBe(own);
     expect(steps.map(({ budget }) => budget)).toEqual(steps.map(({ budget }) => budget).toSorted((a, b) => a - b));
-    const ladder = steps.flatMap(({ build: one }) => (one ? [partsOf(catalog, one)] : []));
+    const all = steps.toSpliced(start + 1, 0, ...(better ? [{ budget: steps[start]!.budget, build: better }] : []));
+    if (better) leftMuch++;
+    const ladder = all.flatMap(({ build: one }) => (one ? [partsOf(catalog, one)] : []));
     for (const [at, now] of ladder.entries()) {
       const before = ladder[at - 1];
       if (!before) continue;
       for (const kind of ["cpu", "gpu"] as const) expect([seed, at, kind, (now[kind]?.grades?.[wanted.use] ?? 0) >= (before[kind]?.grades?.[wanted.use] ?? 0)]).toEqual([seed, at, kind, true]);
       for (const kind of ["ram", "storage"] as const) expect([seed, at, kind, (now[kind]?.capacity ?? 0) >= (before[kind]?.capacity ?? 0)]).toEqual([seed, at, kind, true]);
     }
-    for (const { budget, build: one } of steps) {
+    for (const { budget, build: one } of all) {
       if (!one || one === own) continue;
       offers++;
       expect([seed, budget, cost(catalog, one)! <= budget]).toEqual([seed, budget, true]);
@@ -57,6 +60,7 @@ test("on the real catalogue every offered build keeps the person's parts, the bu
     }
   }
   expect(offers).toBeGreaterThan(200);
+  expect(leftMuch).toBeGreaterThan(5);
 }, 60_000);
 
 test("no part is bought that the use does not need", async () => {
@@ -107,6 +111,24 @@ test("a pinned part stays when a change would pay, and a changed price counts at
   expect(await budgetsOf(priced("gpu", null), own, {}, wanted, free)).toBeNull();
 });
 
+test("a build that leaves much money has a better one for the same budget, and one that leaves little has none", async () => {
+  const skill = skillOf("gaming");
+  const own = cheapestBuild(catalog, {}, needs({ budget: 12_000, resolution: "1440p" }), skill.minimums)!.build;
+  const spent = cost(catalog, own)!;
+  const tried = async (build: Build, budget: number | null) => (await trialOf(catalog, skill, needs({ budget, resolution: "1440p" }), {}, { name: "Mój", build, reasons: {} }))!;
+  const { trial, offers } = await tried(own, 12_000);
+  const better = trial.builds[trial.better!.build]!;
+  const offer = offers.find(({ budget, seen }) => budget === 12_000 && seen === better.seen)!;
+  expect([trial.steps[trial.start]!.offered, trial.builds[trial.steps[trial.start]!.build!]!.changed]).toEqual([false, []]);
+  expect(cost(catalog, offer.build)!).toBeLessThanOrEqual(12_000);
+  expect(better.gains.length).toBeGreaterThan(0);
+  expect(trial.better!.title).toBe(`Zmienione części: ${better.changed.length}`);
+  const next = trial.steps[trial.start + 1]!;
+  if (next.build === trial.better!.build) expect(next.detail).toMatch(/starcza już od 12 000 zł/);
+  expect((await tried(offer.build, 12_000)).trial.better).toBeNull();
+  for (const budget of [Math.ceil(spent), Math.floor(spent) - 100, null]) expect([budget, (await tried(own, budget)).trial.better]).toEqual([budget, null]);
+});
+
 test("the trial says only facts of the catalogue, and calls a grade our own", async () => {
   const wanted = needs({ budget: 12_000 });
   const own = cheapestBuild(catalog, {}, wanted, skillOf("gaming").minimums)!.build;
@@ -117,7 +139,7 @@ test("the trial says only facts of the catalogue, and calls a grade our own", as
   for (const line of words.filter((one) => one.includes("klasa"))) expect(line).toContain("nasza ocena");
   for (const one of trial.builds) for (const line of one.lines) if (one.changed.includes(line.part!)) expect(line.reason).toBe("");
   for (const one of trial.builds) if (/do sprawdzenia: [1-9]|Złamane/.test(one.verdict)) expect(one.checks.length).toBeGreaterThan(0);
-  expect(offers).toHaveLength(trial.steps.filter(({ offered }) => offered).length);
+  expect(offers).toHaveLength(trial.steps.filter(({ offered }) => offered).length + Number(trial.better !== null));
   expect(new Set(trial.builds.map(({ seen }) => seen)).size).toBe(trial.builds.length);
 });
 

@@ -1,6 +1,6 @@
 import { useSay } from "language/react";
 import type { ReactNode } from "react";
-import { drawnOf, type PartKind, type PcLine } from "./index";
+import { drawnOf, numberOf, type PartKind, type PcLine } from "./index";
 
 /** An unknown size is drawn as a typical one. */
 const TYPICAL = { gpu: 290, cooler: 155, ram: 2 };
@@ -61,18 +61,17 @@ const PLACE: Record<PartKind, { at: [number, number]; line: string; small?: [num
 
 interface Props {
   lines: PcLine[];
-  numbers: Map<string, number>;
   changed?: string[];
 }
 
 /** Made from facts of the parts, without a scale. */
-export function PcDrawing({ lines, numbers, changed = [] }: Props) {
+export function PcDrawing({ lines, changed = [] }: Props) {
   const say = useSay();
   const drawn = drawnOf(lines);
   if (!drawn) return null;
   const parts = ORDER.flatMap((kind) => drawn.find(({ part }) => part === kind) ?? []);
   const fresh = (kind: string) => (changed.includes(kind) ? "new" : undefined);
-  const named = [...parts].sort((a, b) => numbers.get(a.part)! - numbers.get(b.part)!).map(({ part, kind }) => `${numbers.get(part)} ${kind}${fresh(part) ? ` (${say("zmiana", "changed")})` : ""}`).join(", ");
+  const named = [...parts].sort((a, b) => numberOf(a.part) - numberOf(b.part)).map(({ part, kind }) => `${numberOf(part)} ${kind}${fresh(part) ? ` (${say("zmiana", "changed")})` : ""}`).join(", ");
   return (
     <svg className="pc-drawing" viewBox="0 0 690 474" role="img" aria-label={`${say("Rysunek montażowy, bez skali", "Assembly drawing, not to scale")}: ${named}`}>
       {parts.map((line) => <g key={line.part} className={fresh(line.part)} data-part={line.part}>{DRAW[line.part](line)}</g>)}
@@ -80,7 +79,7 @@ export function PcDrawing({ lines, numbers, changed = [] }: Props) {
       {parts.map(({ part, shape }) => {
         const { at, small } = PLACE[part];
         const [x, y] = shape === "small" && small ? small : at;
-        return <g key={part} className={`balloon ${fresh(part) ?? ""}`} data-balloon={part}>{fresh(part) && <circle className="ring" cx={x} cy={y} r="24" />}<circle cx={x} cy={y} r="19" /><text x={x} y={y} dy=".36em">{numbers.get(part)}</text></g>;
+        return <g key={part} className={`balloon ${fresh(part) ?? ""}`} data-balloon={part}>{fresh(part) && <circle className="ring" cx={x} cy={y} r="24" />}<circle cx={x} cy={y} r="19" /><text x={x} y={y} dy=".36em">{numberOf(part)}</text></g>;
       })}
     </svg>
   );

@@ -1,18 +1,18 @@
 import { expect, test } from "bun:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { drawnOf, numbersOf, type PcLine } from "./index";
+import { drawnOf, numberOf, PARTS, type PcLine } from "./index";
 import { PcDrawing, PcSheet } from "./PcSheet";
 
 const line = (part: string | undefined, over: Partial<PcLine> = {}): PcLine => ({ kind: part ?? "x", name: `name ${part}`, reason: "", price: "1 zł", part, ...over });
 const own = ["cpu", "motherboard", "ram", "storage", "psu", "case"].map((part) => line(part));
-const draw = (lines: PcLine[], changed: string[] = []) => renderToStaticMarkup(createElement(PcDrawing, { lines, numbers: numbersOf(lines), changed }));
+const draw = (lines: PcLine[], changed: string[] = []) => renderToStaticMarkup(createElement(PcDrawing, { lines, changed }));
 
-test("a part that another budget adds takes the next number, and the others keep theirs", () => {
-  const before = numbersOf(own);
-  const after = numbersOf(own, [...own, line("gpu"), line("cooler")]);
-  for (const [part, number] of before) expect(after.get(part)).toBe(number);
-  expect([...after.values()]).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+test("each kind of part has its own number in the order of the drawing, and a missing one leaves a gap", () => {
+  expect(PARTS.map(numberOf)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+  const numbers = (lines: PcLine[]) => [...draw(lines).matchAll(/data-balloon="(\w+)".*?<text[^>]*>(\d)</g)].map(([, part, number]) => `${number} ${part}`).toSorted();
+  expect(numbers(own)).toEqual(["1 cpu", "3 ram", "4 storage", "5 motherboard", "6 case", "8 psu"]);
+  expect(numbers([...own, line("cooler")])).toEqual(["1 cpu", "2 cooler", "3 ram", "4 storage", "5 motherboard", "6 case", "8 psu"]);
 });
 
 test("a part that is missing has no balloon, and an unknown size is drawn as a typical one", () => {

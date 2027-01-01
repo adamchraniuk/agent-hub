@@ -167,6 +167,23 @@ test("the slider shows another budget without asking again, and the build that i
   await expect(page.getByText("· v2")).toBeVisible();
 });
 
+test("a better build for the budget of now is offered, shown as a trial and taken with the same budget", async ({ page }) => {
+  await open(page).click();
+  const about = shown(page).getByRole("region", { name: "O tym zestawie" });
+  await expect(about).toContainText("W tym budżecie zmieści się lepszy zestaw.");
+  await about.getByRole("button", { name: "Pokaż" }).click();
+  await expect(slider(page)).toBeFocused();
+  await expect(slider(page)).toHaveAttribute("aria-valuetext", /^9000 zł\. Zmienione części/);
+  await expect(drawing(page)).toHaveAccessibleName(/\(zmiana\)/);
+  await expect(note(page)).toContainText("Zyskujesz");
+  const wanted = await names(page);
+  await note(page).getByRole("button", { name: "Weź ten zestaw" }).click();
+  await expect(cards(page)).toHaveCount(2);
+  expect(await lastBodyOfChat(page)).toMatchObject({ text: expect.stringContaining("lepszy zestaw w budżecie 9000 zł"), act: { take: "budget", budget: 9000 } });
+  expect(await lastBodyOfChat(page)).not.toHaveProperty("act.better");
+  expect(await names(page)).toEqual(wanted);
+});
+
 test("a budget that is too small is said and not offered, and so is money that buys nothing better", async ({ page }) => {
   await open(page).click();
   await expect(slider(page)).toBeEnabled();

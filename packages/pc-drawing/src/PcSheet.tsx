@@ -2,7 +2,7 @@
 
 import { useSay } from "language/react";
 import { type CSSProperties, type ReactNode, useEffect, useId, useRef, useState } from "react";
-import { numbersOf, PARTS, type PcCard, type PcCheck, type PcLine, type Taken, type Trial, type TrialBuild, type TrialStep } from "./index";
+import { numberOf, PARTS, type PcCard, type PcCheck, type PcLine, type Taken, type Trial, type TrialBuild, type TrialStep } from "./index";
 import { PcDrawing } from "./PcDrawing";
 
 export { PcDrawing } from "./PcDrawing";
@@ -13,13 +13,12 @@ interface ListProps {
   card: Pick<PcCard, "total" | "lines">;
   own: PcLine[];
   changed: string[];
-  numbers: Map<string, number>;
   /** It costs more than the chosen budget, so it is only what the person has now. */
   beyond?: boolean;
 }
 
 /** The parts under the numbers of the drawing, with the old part crossed out where it changed. */
-function PcParts({ card, own, changed, numbers, beyond }: ListProps) {
+function PcParts({ card, own, changed, beyond }: ListProps) {
   const say = useSay();
   const find = (lines: PcLine[], part: string) => lines.find((line) => line.part === part);
   const rows = PARTS.flatMap((part) => {
@@ -32,7 +31,7 @@ function PcParts({ card, own, changed, numbers, beyond }: ListProps) {
       <ol className="pc-parts" aria-label={say("Lista części", "List of parts")}>
         {rows.map(({ part, now, before, fresh }) => (
           <li key={part} className={fresh ? "new" : undefined} data-testid={`part-${part}`}>
-            <b className="no" aria-label={`${say("Numer", "Number")} ${numbers.get(part)}`}>{numbers.get(part)}</b>
+            <b className="no" aria-label={`${say("Numer", "Number")} ${numberOf(part)}`}>{numberOf(part)}</b>
             <span><small>{(now ?? before)!.kind}{fresh && <em>{say("zmiana", "changed")}</em>}</small>
               <strong>{now?.name ?? (part === "cooler" ? say("Z zestawu procesora", "The one that comes with the processor") : say("Bez tej części", "Without this part"))}</strong>
               {fresh && before && <del>{before.name}</del>}
@@ -59,6 +58,13 @@ const Changes = ({ build: { gains, losses }, children }: { build: TrialBuild; ch
   return <>{list(say("Zyskujesz", "You gain"), gains, "gains")}{list(say("Tracisz", "You lose"), losses, "losses")}{children}</>;
 };
 
+/** For the message of the person. */
+interface Words {
+  label: string;
+  /** The budget stays as it is. */
+  better: boolean;
+}
+
 interface Props {
   /** Another build, or one that has changed, has another one. The trial then begins anew. */
   id: string;
@@ -66,7 +72,7 @@ interface Props {
   /** Asks the agent once for the builds for other budgets. Missing when there is nobody to ask. */
   load?: (signal: AbortSignal) => Promise<Trial>;
   /** Missing when this build can only be looked at. */
-  onTake?: (taken: Taken & { label: string }) => Promise<unknown> | void;
+  onTake?: (taken: Taken & Words) => Promise<unknown> | void;
   busy?: boolean;
   /** What to do to take a build, when it cannot be taken here. */
   instead?: ReactNode;
@@ -80,19 +86,20 @@ interface Props {
 export function PcSheet({ id: of, card, load, onTake, busy, instead, children, own: ownParts }: Props) {
   const say = useSay();
   const id = useId();
-  const [found, setFound] = useState<{ of: string; trial: Trial; at: number } | null>(null);
+  const [found, setFound] = useState<{ of: string; trial: Trial; at: number; better?: boolean } | null>(null);
   const [failed, setFailed] = useState<{ of: string; why: string } | null>(null);
   const [asked, setAsked] = useState(0);
   const trial = found?.of === of ? found.trial : null;
   const at = trial ? found!.at : 0;
+  const better = found?.of === of && found.better ? found.trial.better : null;
   const problem = failed?.of === of ? failed.why : "";
   const [taking, setTaking] = useState(false);
   const slider = useRef<HTMLInputElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const took = useRef(false);
-  const setAt = (next: number) => {
+  const setAt = (next: number, better = false) => {
     took.current = false;
-    setFound({ of, trial: trial!, at: next });
+    setFound({ of, trial: trial!, at: next, better });
   };
   const loading = useRef(load);
   loading.current = load;
@@ -110,22 +117,22 @@ export function PcSheet({ id: of, card, load, onTake, busy, instead, children, o
     took.current = false;
   }, [of]);
 
-  const step: TrialStep | undefined = trial?.steps[at];
-  const tried = trial && step?.build !== null && step?.build !== undefined && at !== trial.start ? trial.builds[step.build]! : null;
+  const place = trial?.steps[at];
+  const step: TrialStep | undefined = place && better ? { ...place, ...better, offered: true } : place;
+  const aside = !!trial && (at !== trial.start || !!better);
+  const tried = aside && typeof step?.build === "number" ? trial.builds[step.build]! : null;
   const now = tried ?? card;
   const changed = tried?.changed ?? [];
-  const numbers = numbersOf(card.lines, ...(trial?.builds.map(({ lines }) => lines) ?? []));
-  const back = () => { setAt(trial!.start); slider.current?.focus(); };
+  const go = (showBetter: boolean) => { setAt(trial!.start, showBetter); slider.current?.focus(); };
   const take = async () => {
     setTaking(true);
     took.current = true;
-    await onTake!({ name: trial!.name, from: trial!.from, budget: step!.budget, seen: tried!.seen, label: step!.label });
+    await onTake!({ name: trial!.name, from: trial!.from, budget: step!.budget, seen: tried!.seen, label: step!.label, better: !!better });
     setTaking(false);
   };
   const beyond = !!step && step.build === null;
   const last = trial ? trial.steps.length - 1 : 0;
   const own = trial?.steps[trial.start];
-  const aside = !!trial && at !== trial.start;
   /** Said only when the slider has stopped. Its amount and its heading are said by the slider itself. */
   const [said, setSaid] = useState("");
   const words = aside && step ? [...(tried ? [...tried.gains, ...tried.losses] : []), step.detail].join(". ") : "";
@@ -139,7 +146,7 @@ export function PcSheet({ id: of, card, load, onTake, busy, instead, children, o
   return (
     <div className="pc-sheet" ref={root} tabIndex={-1}>
       <div className="pc-in">
-        <figure className={`pc-paper ${beyond ? "none" : ""}`}><PcDrawing lines={now.lines} numbers={numbers} changed={changed} /></figure>
+        <figure className={`pc-paper ${beyond ? "none" : ""}`}><PcDrawing lines={now.lines} changed={changed} /></figure>
         {may && (
           <div className="pc-if">
             <label htmlFor={id}>{say("A gdyby budżet był", "What if the budget were")}</label>
@@ -157,15 +164,16 @@ export function PcSheet({ id: of, card, load, onTake, busy, instead, children, o
                 : !step ? <>{children}<p role="status">{say("Liczę zestawy dla innych kwot…", "Counting builds for other amounts…")}</p></>
                 : !aside && children ? children
                 : <><h3>{step.title}</h3>{tried && <Changes build={tried} />}{step.detail && <p>{step.detail}</p>}{tried && <><p className={tried.ok ? "ok" : "bad"}>{tried.verdict}</p><PcChecks checks={tried.checks} /></>}</>}
+              {trial?.better && !aside && <div className="better"><b>{say("W tym budżecie zmieści się lepszy zestaw.", "A better build fits this budget.")}</b> <button type="button" onClick={() => go(true)}>{say("Pokaż", "Show it")}</button></div>}
               <small>{say("Ceny są szacunkowe.", "The prices are estimates.")}</small>
               {aside && <div className="row">
-                {step?.offered && (onTake ? <button type="button" className="main" disabled={busy || taking} onClick={() => void take()}>{taking ? say("Zapisuję…", "Saving…") : say(`Weź budżet ${step.label}`, `Take the budget of ${step.label}`)}</button> : instead)}
-                <button type="button" className="txt" disabled={taking} onClick={back}>{say(`Wróć do ${own!.label}`, `Back to ${own!.label}`)}</button>
+                {step?.offered && (onTake ? <button type="button" className="main" disabled={busy || taking} onClick={() => void take()}>{taking ? say("Zapisuję…", "Saving…") : better ? say("Weź ten zestaw", "Take this build") : say(`Weź budżet ${step.label}`, `Take the budget of ${step.label}`)}</button> : instead)}
+                <button type="button" className="txt" disabled={taking} onClick={() => go(false)}>{better ? say("Wróć do swojego zestawu", "Back to your build") : say(`Wróć do ${own!.label}`, `Back to ${own!.label}`)}</button>
               </div>}
             </section>
           )}
           <span className="vh" role="status">{said}</span>
-          {(tried || !ownParts) && <PcParts card={now} own={card.lines} changed={changed} numbers={numbers} beyond={beyond} />}
+          {(tried || !ownParts) && <PcParts card={now} own={card.lines} changed={changed} beyond={beyond} />}
         </div>
       </div>
       {ownParts && <div className="pc-own" hidden={!!tried}>{beyond && <NowTitle />}{ownParts}</div>}

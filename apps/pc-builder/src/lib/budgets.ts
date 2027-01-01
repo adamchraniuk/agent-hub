@@ -29,6 +29,8 @@ export interface Budgets {
   steps: BudgetStep[];
   /** The place of the person's own build. */
   start: number;
+  /** A better build for the budget of now, when the person's own one leaves money for it. No step above is worse than it. */
+  better: Build | null;
   /** From this step on more money changes nothing. */
   enough: number;
 }
@@ -218,17 +220,19 @@ export async function budgetsOf(catalog: Part[], own: Build, fixed: Fixed, needs
     if (above && above.price > amounts[i]!) before = bestOf(cheaper.filter((one) => every((kind) => one.values[kind] <= above.values[kind])), amounts[i]!, (one) => one.worth - LOST_POINTS * one.lost);
     found[i] = before;
   }
-  for (let i = at + 1, before = start; i < amounts.length; i++) {
+  const above = (before: Candidate, budget: number) => bestOf(better.filter((one) => one.worth > before.worth && every((kind) => one.values[kind] >= before.values[kind])), budget, (one) => one.worth);
+  const now = base === needs.budget ? above(start, base) : null;
+  for (let i = at + 1, before = now ?? start; i < amounts.length; i++) {
     await breathe();
-    const next = bestOf(better.filter((one) => one.worth > before.worth && every((kind) => one.values[kind] >= before.values[kind])), amounts[i]!, (one) => one.worth);
-    if (next) before = next;
+    before = above(before, amounts[i]!) ?? before;
     found[i] = before;
   }
   const builds = new Map<Candidate, Build>([[start, own]]);
-  for (const one of found) if (one && !builds.has(one)) builds.set(one, buildOf(one.options));
+  for (const one of [now, ...found]) if (one && !builds.has(one)) builds.set(one, buildOf(one.options));
   return {
     steps: amounts.map((budget, i) => ({ budget, build: found[i] ? builds.get(found[i])! : null })),
     start: at,
+    better: now && builds.get(now)!,
     enough: found.findIndex((one) => one === found.at(-1)),
   };
 }

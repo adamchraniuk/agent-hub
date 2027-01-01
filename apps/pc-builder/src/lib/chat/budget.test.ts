@@ -44,6 +44,20 @@ test("the build that a person takes is the one from the trial, part by part, and
   expect(again.steps[again.start]!.budget).toBe(step.budget);
 });
 
+test("the better build for the same budget is taken through the same checks, and the budget stays", async () => {
+  const last = await made();
+  const trial = await tried(last);
+  const { budget } = trial.steps[trial.start]!;
+  const shown = trial.builds[trial.better!.build]!;
+  const act = { take: "budget", name: trial.name, budget, from: trial.from, seen: shown.seen };
+  const taken = await say({ text: words, last, act });
+  expect([taken.data!.cards[0]!.lines, taken.data!.needs.budget]).toEqual([shown.lines, last.needs.budget]);
+  expect((await tried(taken.data!)).better).toBeNull();
+  const again = await say({ text: words, last: taken.data!, act });
+  expect([again.data, again.artifacts]).toEqual([undefined, []]);
+  expect(again.text).toContain("Nic nie zmieniłem");
+});
+
 test("a build that no longer fits the conversation is refused in a sentence and makes no version", async () => {
   const last = await made();
   const trial = await tried(last);

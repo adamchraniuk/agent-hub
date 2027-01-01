@@ -16,7 +16,7 @@ interface Props {
   chosen?: string;
   /** Only for the last builds of a conversation, because the agent changes those. */
   onChoose?: (name: string) => void;
-  onTake?: (taken: Taken & { label: string }) => Promise<unknown>;
+  onTake?: (taken: Taken & { label: string; better: boolean }) => Promise<unknown>;
   busy?: boolean;
   instead?: ReactNode;
 }

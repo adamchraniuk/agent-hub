@@ -22,3 +22,19 @@ test("the real PC builder counts the budgets, and the build that is taken is the
   await page.keyboard.press("Escape");
   await expect(page.getByText("· v2")).toBeVisible();
 });
+
+test("the real PC builder gives a better build for the same budget, and takes it", async ({ page }) => {
+  await page.goto("/");
+  const message = page.getByRole("textbox", { name: "Wiadomość", exact: true });
+  await message.fill("Komputer do gier w 1440p do 12000 zł");
+  await message.press("Enter");
+  await page.getByRole("button", { name: "Zobacz zestawy" }).last().click();
+  const at = page.getByRole("dialog", { name: "Okno zestawów" });
+  await at.getByRole("button", { name: "Pokaż", exact: true }).click();
+  const parts = () => at.getByRole("list", { name: "Lista części" }).locator("li:not(.total) strong").allInnerTexts();
+  const shown = await parts();
+  await at.getByRole("button", { name: "Weź ten zestaw" }).click();
+  await expect(at.getByRole("slider")).toHaveAttribute("aria-valuetext", /^12 000 zł\. To zestaw/);
+  expect(await parts()).toEqual(shown.filter((text) => text !== "Z zestawu procesora"));
+  await expect(at.getByText("zmieści się lepszy zestaw")).toHaveCount(0);
+});

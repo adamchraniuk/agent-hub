@@ -50,6 +50,13 @@ export interface TrialStep {
   /** The person can take it: there is such a build, and it is another one than theirs. */
   offered: boolean;
 }
+/** A better build for the budget of now, which the person's own one leaves unspent. */
+export interface BetterNow {
+  /** The place in `builds`. */
+  build: number;
+  title: string;
+  detail: string;
+}
 /** One build for every budget of the slider, counted at once. All texts come from the agent. */
 export interface Trial {
   name: string;
@@ -57,6 +64,7 @@ export interface Trial {
   from: string;
   start: number;
   steps: TrialStep[];
+  better: BetterNow | null;
   builds: TrialBuild[];
 }
 /** What the person takes. The agent counts the build again and compares `from` and `seen`. */
@@ -72,8 +80,5 @@ type Drawn = PcLine & { part: PartKind };
 export function drawnOf(lines: PcLine[]): Drawn[] | null {
   return lines.length && lines.every(({ part }) => isPartKind(part)) ? (lines as Drawn[]) : null;
 }
-/** The own build is counted first and the parts that only another budget adds come after it, so that no number moves with the slider. */
-export function numbersOf(own: PcLine[], ...others: PcLine[][]): Map<string, number> {
-  const kinds = new Set([own, others.flat()].flatMap((lines) => PARTS.filter((part) => lines.some((line) => line.part === part))));
-  return new Map([...kinds].map((part, at) => [part, at + 1]));
-}
+/** Fixed for each kind, so that no number moves with the slider. A missing part leaves a gap. */
+export const numberOf = (part: string | undefined) => PARTS.indexOf(part as PartKind) + 1;

@@ -228,7 +228,7 @@ export function Chat({ id, exists, head, parcelAgent, invoicesAgent, onChanged }
     setPicked(null);
     void ask(say(`Pokaż działkę ${picked}`, `Show plot ${picked}`), "parcel", undefined, true);
   }, [picked, parcelBusy, sending]);
-  const takeBudget = ({ label, ...taken }: Taken & { label: string }) => ask(say(`Weź budżet ${label} dla zestawu „${taken.name}”`, `Take the budget of ${label} for the build “${taken.name}”`), "pc-builder", undefined, true, { agentId: "pc-builder", data: { take: "budget", ...taken } });
+  const takeBudget = ({ label, better, ...taken }: Taken & { label: string; better: boolean }) => ask(better ? say(`Weź lepszy zestaw w budżecie ${label} zamiast „${taken.name}”`, `Take the better build for ${label} in place of “${taken.name}”`) : say(`Weź budżet ${label} dla zestawu „${taken.name}”`, `Take the budget of ${label} for the build “${taken.name}”`), "pc-builder", undefined, true, { agentId: "pc-builder", data: { take: "budget", ...taken } });
   const decide = async (messageId: string, approvalId: string, approved: boolean) => {
     pinned.current = true;
     const card = cardOf(messageId, approvalId);

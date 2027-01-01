@@ -8,7 +8,7 @@ import { PlotLine } from "./PlotLine";
 import { TextCompare } from "./TextCompare";
 
 const CARDS: { [K in ArtifactKind]: (content: HubData[K], onOpen: () => void, { before, version }: ArtifactVersion) => React.ReactNode } = {
-  pcBuilds: (content, _, { version }) => (content.cards?.length ? <PcWindow id="saved" data={content} instead={<p>{say(`Żeby wziąć ten budżet, kliknij „Kontynuuj od v${version}” i przesuń suwak w rozmowie.`, `To take this budget, press “Continue from v${version}” and move the slider in the chat.`)}</p>} /> : <PcCard data={content} />),
+  pcBuilds: (content, _, { version }) => (content.cards?.length ? <PcWindow id="saved" data={content} instead={<p>{say(`Żeby wziąć ten zestaw, kliknij „Kontynuuj od v${version}” i wybierz go w rozmowie.`, `To take this build, press “Continue from v${version}” and choose it in the chat.`)}</p>} /> : <PcCard data={content} />),
   text: (content, _, { before }) => <TextCompare data={content} before={before} />,
   monthReport: (content) => <MonthReportCard data={content} />,
   companyMessage: (content) => <CompanyMessageCard data={content} />,

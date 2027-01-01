@@ -24,7 +24,7 @@
 .pc-if label { padding-top: 8px; font-size: var(--t4); font-weight: 700; }
 .pc-if output { order: 1; min-width: 5.4em; padding-top: 3px; font-size: 27px; font-weight: 800; line-height: 1.3; text-align: right; font-variant-numeric: tabular-nums; }
 .pc-track { --thumb: 30px; position: relative; padding-bottom: 20px; }
-.pc-track input[type=range] { appearance: none; display: block; width: 100%; height: 44px; background: none; cursor: pointer; }
+.pc-track input[type=range] { position: relative; z-index: 1; appearance: none; display: block; width: 100%; height: 44px; background: none; cursor: pointer; }
 .pc-track input[type=range]:disabled { cursor: progress; }
 .pc-track input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--on-desk-2); }
 .pc-track input[type=range]::-moz-range-track { height: 4px; border-radius: 2px; background: var(--on-desk-2); }
@@ -52,6 +52,7 @@
 .pc-note .losses li::before { content: "−"; color: var(--thread-ink); }
 .pc-note .checks { font-size: var(--t2); }
 .pc-note .checks li { padding: 2px 0; }
+.pc-note .better { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
 .pc-note .row { gap: 8px 18px; margin-top: 4px; }
 .pc-note .txt { min-height: 40px; }
 .pc-parts { padding: 6px 20px 14px; border-radius: 2px; background: var(--paper); color: var(--ink); box-shadow: var(--rest); font-variant-numeric: tabular-nums; }
@@ -68,11 +69,12 @@
 @container pc (max-width: 760px) {
   .pc-in { grid-template-columns: minmax(0, 1fr); grid-template-areas: "paper" "if" "side"; gap: 10px; }
   .pc-paper { position: static; }
+  .pc-drawing { height: round(up, 100cqw * 474 / 690, 1px); }
   .pc-if { position: sticky; top: var(--pc-stick, 0); z-index: 2; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; margin-inline: var(--pc-bleed, 0); padding: 6px calc(0px - var(--pc-bleed, 0px)) 2px; background: var(--desk); }
   .pc-if label { padding-top: 5px; font-size: var(--t3); }
   .pc-if output { order: 0; padding: 0; font-size: 22px; }
   .pc-track { grid-column: 1 / -1; }
-  .pc-note .row > :is(.main, .txt) { min-height: 44px; }
+  .pc-note .row > :is(.main, .txt), .pc-note .better button { min-height: 44px; }
 }
 @container pc (max-width: 480px) {
   .pc-drawing .balloon circle { r: 23px; } .pc-drawing .balloon .ring { r: 29px; } .pc-drawing .balloon text { font-size: 27px; }
