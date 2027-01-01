@@ -2,7 +2,7 @@
 
 import { useSay } from "language/react";
 import { drawnOf, type Taken } from "pc-drawing";
-import { PcSheet } from "pc-drawing/react";
+import { PcChecks, PcSheet } from "pc-drawing/react";
 import { type ReactNode, useState } from "react";
 import type { PcBuildsData } from "@/lib/contract";
 import { api } from "./api";
@@ -47,7 +47,7 @@ export function PcWindow({ id, data, chosen, onChoose, onTake, busy, instead }: 
             <h3>{build.name}</h3>
             <p>{[build.total, build.budget].filter(Boolean).join(", ")}</p>
             <p className={toneOf(build)}>{build.verdict}</p>
-            {build.checks.length > 0 && <ul className="checks">{build.checks.map(({ title, detail }) => <li key={title}><b>{title}.</b> {detail}</li>)}</ul>}
+            <PcChecks checks={build.checks} />
         </PcSheet>
       )}
     </div>

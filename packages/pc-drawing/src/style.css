@@ -17,6 +17,8 @@
 .pc-drawing .balloon.new .ring { stroke: var(--thread); stroke-width: 2; }
 .pc-drawing .balloon.new text { fill: var(--on-thread); }
 .pc-paper.none .pc-drawing { opacity: .35; }
+.pc-list.none .pc-parts > li { opacity: .5; }
+.pc-now { margin: 0 0 10px; color: var(--on-desk); font-size: var(--t4); }
 
 .pc-if { grid-area: if; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 24px; align-items: start; }
 .pc-if label { padding-top: 8px; font-size: var(--t4); font-weight: 700; }

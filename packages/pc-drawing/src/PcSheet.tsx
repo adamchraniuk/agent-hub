@@ -2,7 +2,7 @@
 
 import { useSay } from "language/react";
 import { type CSSProperties, type ReactNode, useEffect, useId, useRef, useState } from "react";
-import { numbersOf, PARTS, type PcCard, type PcLine, type Taken, type Trial, type TrialBuild, type TrialStep } from "./index";
+import { numbersOf, PARTS, type PcCard, type PcCheck, type PcLine, type Taken, type Trial, type TrialBuild, type TrialStep } from "./index";
 import { PcDrawing } from "./PcDrawing";
 
 export { PcDrawing } from "./PcDrawing";
@@ -14,10 +14,12 @@ interface ListProps {
   own: PcLine[];
   changed: string[];
   numbers: Map<string, number>;
+  /** It costs more than the chosen budget, so it is only what the person has now. */
+  beyond?: boolean;
 }
 
 /** The parts under the numbers of the drawing, with the old part crossed out where it changed. */
-function PcParts({ card, own, changed, numbers }: ListProps) {
+function PcParts({ card, own, changed, numbers, beyond }: ListProps) {
   const say = useSay();
   const find = (lines: PcLine[], part: string) => lines.find((line) => line.part === part);
   const rows = PARTS.flatMap((part) => {
@@ -25,21 +27,31 @@ function PcParts({ card, own, changed, numbers }: ListProps) {
     return now || (before && changed.includes(part)) ? [{ part, now, before, fresh: changed.includes(part) }] : [];
   });
   return (
-    <ol className="pc-parts" aria-label={say("Lista części", "List of parts")}>
-      {rows.map(({ part, now, before, fresh }) => (
-        <li key={part} className={fresh ? "new" : undefined} data-testid={`part-${part}`}>
-          <b className="no" aria-label={`${say("Numer", "Number")} ${numbers.get(part)}`}>{numbers.get(part)}</b>
-          <span><small>{(now ?? before)!.kind}{fresh && <em>{say("zmiana", "changed")}</em>}</small>
-            <strong>{now?.name ?? (part === "cooler" ? say("Z zestawu procesora", "The one that comes with the processor") : say("Bez tej części", "Without this part"))}</strong>
-            {fresh && before && <del>{before.name}</del>}
-            {!fresh && now?.reason && <small>{now.reason}</small>}</span>
-          <span className="money">{now?.price}{fresh && before && <del>{before.price}</del>}</span>
-        </li>
-      ))}
-      <li className="total"><span>{say("Razem, ceny szacunkowe", "Total, estimated prices")}</span><span className="money">{card.total}</span></li>
-    </ol>
+    <div className={`pc-list ${beyond ? "none" : ""}`}>
+      {beyond && <NowTitle />}
+      <ol className="pc-parts" aria-label={say("Lista części", "List of parts")}>
+        {rows.map(({ part, now, before, fresh }) => (
+          <li key={part} className={fresh ? "new" : undefined} data-testid={`part-${part}`}>
+            <b className="no" aria-label={`${say("Numer", "Number")} ${numbers.get(part)}`}>{numbers.get(part)}</b>
+            <span><small>{(now ?? before)!.kind}{fresh && <em>{say("zmiana", "changed")}</em>}</small>
+              <strong>{now?.name ?? (part === "cooler" ? say("Z zestawu procesora", "The one that comes with the processor") : say("Bez tej części", "Without this part"))}</strong>
+              {fresh && before && <del>{before.name}</del>}
+              {!fresh && now?.reason && <small>{now.reason}</small>}</span>
+            <span className="money">{now?.price}{fresh && before && <del>{before.price}</del>}</span>
+          </li>
+        ))}
+        <li className="total"><span>{say("Razem, ceny szacunkowe", "Total, estimated prices")}</span><span className="money">{card.total}</span></li>
+      </ol>
+    </div>
   );
 }
+
+const NowTitle = () => {
+  const say = useSay();
+  return <h3 className="pc-now">{say("Twój zestaw teraz, nie na tę kwotę", "Your build now, not for this amount")}</h3>;
+};
+
+export const PcChecks = ({ checks }: { checks: PcCheck[] }) => checks.length > 0 && <ul className="checks">{checks.map(({ title, detail }) => <li key={title}><b>{title}.</b> {detail}</li>)}</ul>;
 
 const Changes = ({ build: { gains, losses }, children }: { build: TrialBuild; children?: ReactNode }) => {
   const say = useSay();
@@ -73,12 +85,15 @@ export function PcSheet({ id: of, card, load, onTake, busy, instead, children, o
   const [asked, setAsked] = useState(0);
   const trial = found?.of === of ? found.trial : null;
   const at = trial ? found!.at : 0;
-  const setAt = (next: number) => setFound({ of, trial: trial!, at: next });
   const problem = failed?.of === of ? failed.why : "";
   const [taking, setTaking] = useState(false);
   const slider = useRef<HTMLInputElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const took = useRef(false);
+  const setAt = (next: number) => {
+    took.current = false;
+    setFound({ of, trial: trial!, at: next });
+  };
   const loading = useRef(load);
   loading.current = load;
   const may = !!load;
@@ -104,9 +119,10 @@ export function PcSheet({ id: of, card, load, onTake, busy, instead, children, o
   const take = async () => {
     setTaking(true);
     took.current = true;
-    await onTake!({ name: trial!.name, budget: step!.budget, seen: tried!.seen, label: step!.label });
+    await onTake!({ name: trial!.name, from: trial!.from, budget: step!.budget, seen: tried!.seen, label: step!.label });
     setTaking(false);
   };
+  const beyond = !!step && step.build === null;
   const last = trial ? trial.steps.length - 1 : 0;
   const own = trial?.steps[trial.start];
   const aside = !!trial && at !== trial.start;
@@ -123,7 +139,7 @@ export function PcSheet({ id: of, card, load, onTake, busy, instead, children, o
   return (
     <div className="pc-sheet" ref={root} tabIndex={-1}>
       <div className="pc-in">
-        <figure className={`pc-paper ${step && step.build === null ? "none" : ""}`}><PcDrawing lines={now.lines} numbers={numbers} changed={changed} /></figure>
+        <figure className={`pc-paper ${beyond ? "none" : ""}`}><PcDrawing lines={now.lines} numbers={numbers} changed={changed} /></figure>
         {may && (
           <div className="pc-if">
             <label htmlFor={id}>{say("A gdyby budżet był", "What if the budget were")}</label>
@@ -140,7 +156,8 @@ export function PcSheet({ id: of, card, load, onTake, busy, instead, children, o
               {!may ? children : problem ? <>{children}<p>{problem}</p><button type="button" onClick={() => setAsked(asked + 1)}>{say("Spróbuj ponownie", "Try again")}</button></>
                 : !step ? <>{children}<p role="status">{say("Liczę zestawy dla innych kwot…", "Counting builds for other amounts…")}</p></>
                 : !aside && children ? children
-                : <><h3>{step.title}</h3>{tried && <Changes build={tried} />}{step.detail && <p>{step.detail}</p>}{tried && <p className={tried.ok ? "ok" : "bad"}>{tried.verdict}</p>}</>}
+                : <><h3>{step.title}</h3>{tried && <Changes build={tried} />}{step.detail && <p>{step.detail}</p>}{tried && <><p className={tried.ok ? "ok" : "bad"}>{tried.verdict}</p><PcChecks checks={tried.checks} /></>}</>}
+              <small>{say("Ceny są szacunkowe.", "The prices are estimates.")}</small>
               {aside && <div className="row">
                 {step?.offered && (onTake ? <button type="button" className="main" disabled={busy || taking} onClick={() => void take()}>{taking ? say("Zapisuję…", "Saving…") : say(`Weź budżet ${step.label}`, `Take the budget of ${step.label}`)}</button> : instead)}
                 <button type="button" className="txt" disabled={taking} onClick={back}>{say(`Wróć do ${own!.label}`, `Back to ${own!.label}`)}</button>
@@ -148,10 +165,10 @@ export function PcSheet({ id: of, card, load, onTake, busy, instead, children, o
             </section>
           )}
           <span className="vh" role="status">{said}</span>
-          {(tried || !ownParts) && <PcParts card={now} own={card.lines} changed={changed} numbers={numbers} />}
+          {(tried || !ownParts) && <PcParts card={now} own={card.lines} changed={changed} numbers={numbers} beyond={beyond} />}
         </div>
       </div>
-      {ownParts && <div className="pc-own" hidden={!!tried}>{ownParts}</div>}
+      {ownParts && <div className="pc-own" hidden={!!tried}>{beyond && <NowTitle />}{ownParts}</div>}
     </div>
   );
 }

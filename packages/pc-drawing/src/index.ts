@@ -22,11 +22,17 @@ export interface PcCard {
   lines: PcLine[];
 }
 
+export interface PcCheck {
+  title: string;
+  detail: string;
+}
 export interface TrialBuild {
   total: string;
   lines: PcLine[];
   ok: boolean;
   verdict: string;
+  /** What is broken or left to check. */
+  checks: PcCheck[];
   /** The kinds of parts that are not as in the person's own build. */
   changed: string[];
   gains: string[];
@@ -47,13 +53,16 @@ export interface TrialStep {
 /** One build for every budget of the slider, counted at once. All texts come from the agent. */
 export interface Trial {
   name: string;
+  /** The agent's mark of the build and the needs that the trial begins from. */
+  from: string;
   start: number;
   steps: TrialStep[];
   builds: TrialBuild[];
 }
-/** What the person takes. The agent counts the build again and compares `seen`. */
+/** What the person takes. The agent counts the build again and compares `from` and `seen`. */
 export interface Taken {
   name: string;
+  from: string;
   budget: number;
   seen: string;
 }

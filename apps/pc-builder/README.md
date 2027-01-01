@@ -80,7 +80,7 @@ Sources and licences: [NOTICE.md](NOTICE.md).
 
 ## Another budget
 
-`src/lib/budgets.ts` starts from your own build and goes up and down from it, one amount after another. Parts that you have or chose never change. A build is offered only when it breaks no rule that yours does not, costs no more than the amount, and, for more money, is better for the use without being worse at anything that counts. What counts, and how much is enough, is in `skills/*/worth.json`: a card of the highest grade is wasted in 1080p. These numbers are our own judgement, like the grades. `src/lib/trial.ts` puts the result into words, and says only facts of the catalogue. All amounts together take about 0.1 s on the real catalogue.
+`src/lib/budgets.ts` starts from your own build and goes up and down from it, one amount after another. Parts that you have or chose never change. A build is offered only when it breaks no rule that yours does not, costs no more than the amount, and, for more money, is better for the use without being worse at anything that counts. What counts, and how much is enough, is in `skills/*/worth.json`: a card of the highest grade is wasted in 1080p. These limits are our own judgement, like the grades, and that file is the place to change them. `src/lib/trial.ts` puts the result into words, and says only facts of the catalogue. All amounts together take about 0.1 s on the real catalogue.
 
 ## Languages
 

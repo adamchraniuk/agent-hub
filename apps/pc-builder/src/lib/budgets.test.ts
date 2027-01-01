@@ -91,7 +91,7 @@ test("below the cheapest build there is none, and the trial says it and offers n
   const none = trial.steps.filter(({ build: one }) => one === null);
   expect(none.length).toBeGreaterThan(0);
   for (const step of none) expect([step.offered, step.title]).toEqual([false, "Za mało na taki komputer"]);
-  expect(none[0]!.detail).toMatch(/kosztuje .+ zł/);
+  expect(none[0]!.detail).toMatch(/kosztuje [\d ]+ zł/);
   expect(trial.steps[trial.start]!.offered).toBe(false);
 });
 
@@ -116,6 +116,7 @@ test("the trial says only facts of the catalogue, and calls a grade our own", as
   for (const line of words) expect(line).toMatch(/\d|Wi-Fi|cich|cichej|graficzn/);
   for (const line of words.filter((one) => one.includes("klasa"))) expect(line).toContain("nasza ocena");
   for (const one of trial.builds) for (const line of one.lines) if (one.changed.includes(line.part!)) expect(line.reason).toBe("");
+  for (const one of trial.builds) if (/do sprawdzenia: [1-9]|Złamane/.test(one.verdict)) expect(one.checks.length).toBeGreaterThan(0);
   expect(offers).toHaveLength(trial.steps.filter(({ offered }) => offered).length);
   expect(new Set(trial.builds.map(({ seen }) => seen)).size).toBe(trial.builds.length);
 });

@@ -159,7 +159,7 @@ test("the slider shows another budget without asking again, and the build that i
 
   await note(page).getByRole("button", { name: "Weź budżet 9500 zł" }).click();
   await expect(cards(page)).toHaveCount(2);
-  expect(await lastBodyOfChat(page)).toMatchObject({ act: { take: "budget", name: "Najwięcej mocy w budżecie", budget: 9500 }, artifact: expect.any(String) });
+  expect(await lastBodyOfChat(page)).toMatchObject({ act: { take: "budget", name: "Najwięcej mocy w budżecie", budget: 9500, from: expect.any(String), seen: expect.any(String) }, artifact: expect.any(String) });
   await expect(parts(page).getByRole("deletion")).toHaveCount(0);
   expect(await names(page)).toEqual(wanted);
   await expect(shown(page).locator(".pc-sheet")).toBeFocused();
@@ -173,7 +173,8 @@ test("a budget that is too small is said and not offered, and so is money that b
   await slider(page).press("Home");
   await expect(note(page)).toContainText("Za mało na taki komputer");
   await expect(note(page).getByRole("button", { name: /^Weź budżet/ })).toHaveCount(0);
-  await expect(parts(page)).toContainText("ceny szacunkowe");
+  await expect(note(page)).toContainText("Ceny są szacunkowe.");
+  await expect(shown(page).getByRole("heading", { name: "Twój zestaw teraz, nie na tę kwotę" })).toBeVisible();
   await slider(page).press("End");
   await expect(note(page)).toContainText("zostaje w kieszeni");
 });
@@ -206,12 +207,23 @@ test("on a phone the drawing is first and the slider stays at hand", async ({ pa
   expect(await shown(page).locator(".pane").evaluate((pane) => pane.scrollWidth - pane.clientWidth)).toBeLessThanOrEqual(0);
 });
 
-test("a saved version can be tried, and taking it begins with going on from it", async ({ page }) => {
-  await cards(page).locator("xpath=..").getByRole("link", { name: /^Komputer: / }).click();
+test("a saved version, also an older one, can be tried, and taking it begins with going on from it", async ({ page }) => {
+  await open(page).click();
+  await expect(slider(page)).toBeEnabled();
+  await slider(page).press("ArrowRight");
+  await note(page).getByRole("button", { name: /^Weź budżet/ }).click();
+  await expect(cards(page)).toHaveCount(2);
+  await page.keyboard.press("Escape");
+  await page.getByRole("link", { name: /^Komputer: / }).last().click();
   const at = page.getByRole("slider", { name: "A gdyby budżet był" });
-  await expect(at).toBeEnabled();
-  await at.press("ArrowRight");
   const changes = page.getByRole("region", { name: "Co się zmienia" });
-  await expect(changes).toContainText("Kontynuuj");
-  await expect(changes.getByRole("button", { name: /^Weź budżet/ })).toHaveCount(0);
+  for (const version of [2, 1]) {
+    if (version === 1) await page.getByRole("button", { name: "Pokaż v1" }).click();
+    await expect(page.getByRole("region", { name: `Wersja ${version}` })).toBeVisible();
+    await expect(at).toBeEnabled();
+    await at.press("ArrowRight");
+    await expect(changes).toContainText(`kliknij „Kontynuuj od v${version}”`);
+    await expect(changes.getByRole("button", { name: /^Weź budżet/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: `Kontynuuj od v${version}` })).toBeVisible();
+  }
 });

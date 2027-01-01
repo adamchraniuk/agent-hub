@@ -1,5 +1,5 @@
 import { numbersOf, type Taken } from "pc-drawing";
-import { PcSheet } from "pc-drawing/react";
+import { PcChecks, PcSheet } from "pc-drawing/react";
 import { type ReactNode, useMemo, useRef } from "react";
 import { api } from "./api";
 import { type Basis, type Shown, stateOf } from "./build";
@@ -25,7 +25,7 @@ export function BuildDrawing({ basis, shown, fixed, prices, visible, busy, onTak
   const { name, build, reasons } = shown;
   const offers = useRef<Priced[]>([]);
   const lines = useMemo(() => linesOf(basis.catalog, build, reasons), [basis.catalog, build, reasons]);
-  const { total, sum, left, short, tone } = stateOf(basis, build);
+  const { total, sum, left, short, tone, failed, verify } = stateOf(basis, build);
   const load = async () => {
     const counted = await api.budgets(basis.needs, fixed, prices, shown);
     offers.current = counted.offers;
@@ -38,6 +38,7 @@ export function BuildDrawing({ basis, shown, fixed, prices, visible, busy, onTak
         <h3>{buildName(name)}</h3>
         <p>{[sum, left].filter(Boolean).join(", ")}</p>
         <p className={tone}>{short}</p>
+        <PcChecks checks={[...failed, ...verify]} />
       </PcSheet>
     </div>
   );

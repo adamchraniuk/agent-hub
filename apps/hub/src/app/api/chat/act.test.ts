@@ -91,8 +91,8 @@ test("an act into somebody else's conversation is refused", async () => {
 });
 
 test("an agent that does not know acts gets nothing, and the person reads why", async () => {
-  const run = await somebody("iga").sent({ text: "Przyjmij dwie poprawki", act: { agentId: "writing", data: { keep: [1, 2] } } });
-  expect(run).toMatchObject({ agentId: "writing", status: "error", error: expect.stringContaining("nie zna tego przycisku") });
+  const run = await somebody("iga").sent({ text: "Przyjmij dwie poprawki", act: { agentId: "invoices", data: { keep: [1, 2] } } });
+  expect(run).toMatchObject({ agentId: "invoices", status: "error", error: expect.stringContaining("nie zna tego przycisku") });
   expect(chats()).toEqual([]);
 });
 

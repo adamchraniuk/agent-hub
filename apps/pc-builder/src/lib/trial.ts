@@ -9,6 +9,8 @@ import type { Skill } from "./skills";
 import { type Build, type Fixed, kindName, KINDS, type Needs, type Part, type Parts, useName } from "./types";
 
 const changedIn = (own: Build, build: Build) => KINDS.filter((kind) => JSON.stringify(own[kind] ?? null) !== JSON.stringify(build[kind] ?? null));
+/** Says whether the person still has the build and the needs that the trial began from. */
+const startOf = (catalog: Part[], build: Build, needs: Needs, fixed: Fixed) => createHash("sha256").update(JSON.stringify([markOf(catalog, build), needs, KINDS.map((kind) => fixed[kind])])).digest("hex").slice(0, 16);
 /** Says whether a build is still the one that the person saw, also when only a price has changed. */
 const markOf = (catalog: Part[], build: Build) => createHash("sha256").update(JSON.stringify([KINDS.map((kind) => build[kind] ?? null), cost(catalog, build)])).digest("hex").slice(0, 16);
 const gb = (value: number) => `${value} GB`;
@@ -73,14 +75,16 @@ export async function trialOf(catalog: Part[], skill: Skill, needs: Needs, fixed
     if (known >= 0) return known;
     const changed = changedIn(own, build);
     const kept = Object.fromEntries(Object.entries(reasons).filter(([kind]) => !changed.includes(kind as never)));
-    const { total, lines, ok, verdict }: BuildCard = cardOf(catalog, skill, { ...needs, budget: cost(catalog, build) }, { name, build, reasons: kept });
-    builds.push({ total, lines, ok, verdict, changed, ...differences(before, partsOf(catalog, build), needs), seen: markOf(catalog, build) });
+    const { total, lines, ok, verdict, checks }: BuildCard = cardOf(catalog, skill, { ...needs, budget: cost(catalog, build) }, { name, build, reasons: kept });
+    builds.push({ total, lines, ok, verdict, checks, changed, ...differences(before, partsOf(catalog, build), needs), seen: markOf(catalog, build) });
     return kinds.push(build) - 1;
   };
   const left = (budget: number, price: number) => say(`Zostaje ${zl(budget - price)}.`, `${zl(budget - price)} left.`);
   const lowest = steps.find(({ build }) => build)?.build;
   const told = (budget: number, build: Build | null, at: number): Pick<TrialStep, "title" | "detail"> => {
-    if (!build) return { title: say("Za mało na taki komputer", "Too little for such a computer"), detail: say(`Najtańszy zestaw, który spełnia te same warunki, kosztuje ${zl(cost(catalog, lowest!)!)}.`, `The cheapest build that meets the same conditions costs ${zl(cost(catalog, lowest!)!)}.`) };
+    // A round amount, and surely enough.
+    const enoughFor = lowest ? zl(Math.ceil(cost(catalog, lowest)!)) : "";
+    if (!build) return { title: say("Za mało na taki komputer", "Too little for such a computer"), detail: say(`Najtańszy zestaw, który spełnia te same warunki, kosztuje ${enoughFor}.`, `The cheapest build that meets the same conditions costs ${enoughFor}.`) };
     const price = cost(catalog, build)!;
     if (at === start) return { title: say("To zestaw, który masz teraz", "This is the build you have now"), detail: needs.budget !== null && price > needs.budget ? say(`Kosztuje ${zl(price)}, czyli ${zl(price - needs.budget)} ponad Twój budżet.`, `It costs ${zl(price)}, so ${zl(price - needs.budget)} over your budget.`) : left(budget, price) };
     const over = at > start && at >= enough;
@@ -96,7 +100,7 @@ export async function trialOf(catalog: Part[], skill: Skill, needs: Needs, fixed
   };
   return {
     trial: {
-      name, start, builds,
+      name, from: startOf(catalog, own, needs, fixed), start, builds,
       steps: steps.map(({ budget, build }, at) => ({ budget, label: zl(budget), build: build && placeOf(build), offered: !!build && build !== own, ...told(budget, build, at) })),
     },
     offers: steps.flatMap(({ budget, build }) => (build && build !== own ? [{ budget, build, seen: builds[placeOf(build)]!.seen }] : [])),

@@ -31,7 +31,7 @@ export const chatRequest = z.strictObject({
   artifact: z.string().max(200).optional(),
   skills: hubSkills,
   /** A person took the build that the trial showed for this budget. */
-  act: z.strictObject({ take: z.literal("budget"), name: z.string().max(80), budget: z.number().int().min(BUDGET.min).max(BUDGET.max), seen: z.string().max(64) }).optional(),
+  act: z.strictObject({ take: z.literal("budget"), name: z.string().max(80), budget: z.number().int().min(BUDGET.min).max(BUDGET.max), from: z.string().max(64), seen: z.string().max(64) }).optional(),
 });
 export type ChatMessage = UIMessage<never, { status: { text: string }; step: Step; pcBuilds: ChatCards; artifact: { kind: "pcBuilds"; key?: string; name: string } }>;
 type Chunk = InferUIMessageChunk<ChatMessage>;
@@ -76,7 +76,7 @@ export function chatTurn({ text, last, selected, artifact, skills: fromHub, act 
         const started = performance.now();
         const own = called(act.name);
         const counted = last && own ? await countedFor(last, act.name) : null;
-        const offer = counted?.offers.find(({ budget, seen }) => budget === act.budget && seen === act.seen);
+        const offer = counted?.trial.from === act.from ? counted.offers.find(({ budget, seen }) => budget === act.budget && seen === act.seen) : undefined;
         live({ title: say("Kod liczy zestaw dla innego budżetu", "Code counts the build for another budget"), detail: say("Model nie jest pytany. Kod liczy zestaw od nowa i sprawdza, czy to ten, który był na ekranie.", "The model is not asked. Code counts the build again and checks that it is the one from the screen."), path: ["hub", "guard", "api-agent", "budgets", "rules", "budgets", "api-agent"], ms: Math.round(performance.now() - started) });
         if (!last || !own || !offer) return tell(() => say("Ten zestaw nie pasuje już do rozmowy albo zmieniły się ceny. Nic nie zmieniłem. Otwórz zestawy i wybierz budżet jeszcze raz.", "This build no longer fits the conversation, or the prices have changed. I changed nothing. Open the builds and choose the budget again."));
         key = artifact;

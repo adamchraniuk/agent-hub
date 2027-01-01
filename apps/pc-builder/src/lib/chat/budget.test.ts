@@ -5,6 +5,8 @@ import { POST as budgets } from "@/app/api/agent/budgets/route";
 import { POST as chat } from "@/app/api/agent/chat/route";
 import { signedIn, signedOut } from "@/testing/people";
 import { GRAPH } from "../flow/graph";
+import { countedOrWhy, loadCatalog } from "../server/service";
+import { KINDS } from "../types";
 import { about } from "./about";
 import type { ChatCards } from "./cards";
 
@@ -31,7 +33,7 @@ test("the build that a person takes is the one from the trial, part by part, and
   const step = trial.steps[at]!;
   const shown = trial.builds[step.build!]!;
   process.env.MODEL = "none:none";
-  const taken = await say({ text: words, last, artifact: "k1", act: { take: "budget", name: trial.name, budget: step.budget, seen: shown.seen } }).finally(() => { process.env.MODEL = "fake:demo"; });
+  const taken = await say({ text: words, last, artifact: "k1", act: { take: "budget", name: trial.name, budget: step.budget, from: trial.from, seen: shown.seen } }).finally(() => { process.env.MODEL = "fake:demo"; });
   expect(taken.data!.cards[0]!.lines).toEqual(shown.lines);
   expect(taken.data!.cards[0]!.total).toBe(shown.total);
   expect([taken.data!.needs.budget, taken.data!.chosen]).toEqual([step.budget, trial.name]);
@@ -46,8 +48,8 @@ test("a build that no longer fits the conversation is refused in a sentence and 
   const last = await made();
   const trial = await tried(last);
   const step = trial.steps.find(({ offered }) => offered)!;
-  const act = { take: "budget", name: trial.name, budget: step.budget, seen: trial.builds[step.build!]!.seen };
-  for (const asked of [{ last: null, act }, { last, act: { ...act, seen: "other" } }, { last, act: { ...act, name: "Nie ma" } }, { last, act: { ...act, budget: trial.steps[trial.start]!.budget } }]) {
+  const act = { take: "budget", name: trial.name, budget: step.budget, from: trial.from, seen: trial.builds[step.build!]!.seen };
+  for (const asked of [{ last: null, act }, { last, act: { ...act, seen: "other" } }, { last, act: { ...act, from: "other" } }, { last, act: { ...act, name: "Nie ma" } }, { last, act: { ...act, budget: trial.steps[trial.start]!.budget } }]) {
     const answer = await say({ text: words, ...asked });
     expect([answer.data, answer.artifacts]).toEqual([undefined, []]);
     expect(answer.text).toContain("Nic nie zmieniłem");
@@ -57,4 +59,34 @@ test("a build that no longer fits the conversation is refused in a sentence and 
 
 test("the trial refuses a name that is not there", async () => {
   expect((await post(budgets, { last: await made(), name: "Nie ma" })).status).toBe(400);
+});
+
+test("a message that changed the build or the needs in between makes the act old, and so does the act itself", async () => {
+  const last = await made();
+  const trial = await tried(last);
+  const step = trial.steps.find(({ offered }) => offered)!;
+  const act = { take: "budget", name: trial.name, budget: step.budget, from: trial.from, seen: trial.builds[step.build!]!.seen };
+  const quieter = { ...last, needs: { ...last.needs, quiet: true } };
+  const taken = (await say({ text: words, last, act })).data!;
+  for (const later of [quieter, taken]) {
+    const answer = await say({ text: words, last: later, act });
+    expect([answer.data, answer.artifacts]).toEqual([undefined, []]);
+    expect(answer.text).toContain("Nic nie zmieniłem");
+  }
+});
+
+test("prices refreshed between the look and the click refuse the act, for a part that the person has and for a new one", async () => {
+  const last = await made();
+  const { name, build } = last.proposals![0]!;
+  const { offers } = await countedOrWhy(last, name, {});
+  const kind = KINDS.find((one) => JSON.stringify(offers[0]!.build[one] ?? null) !== JSON.stringify(build[one] ?? null) && offers[0]!.build[one])!;
+  for (const slot of [build.case!, offers[0]!.build[kind]!]) {
+    const { id } = slot as { id: string };
+    const price = (await loadCatalog()).find((part) => part.id === id)!.price!;
+    const before = await countedOrWhy(last, name, { [id]: price - 1 });
+    const { budget, seen } = before.offers.find((offer) => JSON.stringify(offer.build).includes(id))!;
+    const answer = await say({ text: words, last, act: { take: "budget", name, budget, from: before.trial.from, seen } });
+    expect([answer.data, answer.artifacts]).toEqual([undefined, []]);
+    expect(answer.text).toContain("zmieniły się ceny");
+  }
 });
