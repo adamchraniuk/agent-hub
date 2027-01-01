@@ -78,6 +78,6 @@ test("an order is summed up with the English names of the products", async ({ pa
   await card.getByRole("button", { name: "Open in the window" }).click();
   const shown = page.getByRole("dialog", { name: "Order window" });
   await expect(shown.getByRole("region", { name: "Send this order?" })).toContainText("To pay");
-  await shown.getByRole("button", { name: "Availability" }).click();
-  await expect(shown.getByRole("textbox", { name: /^Quantity: Copy paper A4/ })).toBeDisabled();
+  await expect(shown.getByRole("region", { name: "Send this order?" })).toContainText("Waits for your decision");
+  await expect(shown.locator(".form-lines input")).toHaveCount(0);
 });
