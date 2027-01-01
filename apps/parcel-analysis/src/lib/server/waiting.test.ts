@@ -1,0 +1,163 @@
+import { afterAll, beforeAll, beforeEach, expect, spyOn, test } from "bun:test";
+import { GET as waiting } from "@/app/api/agent/waiting/route";
+import { POST as layouts } from "@/app/api/layouts/route";
+import { PUT as project } from "@/app/api/project/route";
+import { POST as site } from "@/app/api/site/route";
+import { POST as zoning } from "@/app/api/zoning/route";
+import { goodElements, layoutOf } from "@/testing/cards";
+import { OLA, signedInAs, signedOut } from "@/testing/people";
+import { emptyStore } from "@/testing/store";
+import { DEMO_BESIDE } from "../demo";
+import * as rules from "../rules/check";
+import { emptyProject, type Project, type Variant } from "../project";
+import type { ProjectStore } from "./store";
+import type { WaitingPlot } from "./waiting";
+
+const NARROW = "326201_1.4119.16/9";
+const RECT = "326201_1.2010.9/36";
+const SERVICE = "326201_1.4209.93/7";
+/** Precinct 9999 does not exist, so nothing is saved for it. */
+const UNSAVED = "326201_1.9999.1";
+const holder = globalThis as { parcelStore?: ProjectStore };
+const model = process.env.MODEL;
+const network = spyOn(globalThis, "fetch");
+beforeAll(() => { process.env.MODEL = "fake:demo"; });
+beforeEach(async () => {
+  signedInAs(OLA);
+  holder.parcelStore = await emptyStore();
+  network.mockClear();
+  network.mockImplementation((async () => { throw new Error("no network in this test"); }) as unknown as typeof fetch);
+});
+afterAll(() => {
+  delete holder.parcelStore;
+  signedOut();
+  network.mockRestore();
+  if (model === undefined) delete process.env.MODEL;
+  else process.env.MODEL = model;
+});
+
+const send = async (route: (r: Request) => Promise<Response>, body: unknown, method = "POST") => {
+  const response = await route(new Request("http://localhost/x", { method, body: JSON.stringify(body), headers: { "Content-Type": "application/json" } }));
+  const answer = (await response.json()) as Project;
+  expect([response.status, answer]).toEqual([200, answer]);
+  return answer;
+};
+const save = (id: string, patch: object) => send(project, { id, patch }, "PUT");
+async function asked(language = "pl"): Promise<WaitingPlot[]> {
+  const response = await waiting(new Request("http://localhost/api/agent/waiting", { headers: { "accept-language": language } }));
+  expect(response.status).toBe(200);
+  return ((await response.json()) as { things: WaitingPlot[] }).things;
+}
+
+async function designed(id: string, skillId: string): Promise<Project> {
+  await save(id, { skillId });
+  const read = await send(zoning, { id });
+  await save(id, { zoning: { ...read.zoning!, confirmed: true } });
+  return send(layouts, { id });
+}
+/** The same variant with its first element far outside the plot. */
+const outside = (variant: Variant): Variant => ({ ...variant, layout: { ...variant.layout, elements: variant.layout.elements.map((e, i) => (i ? e : { ...e, x: e.x + 300 })) } });
+const broken = async (id: string, skillId: string) => {
+  const { variants } = await designed(id, skillId);
+  return save(id, { variants: variants.map(outside) });
+};
+const DECISION = { verdict: "hold", reason: "Czekamy na geodetę.", person: "", at: "2026-12-30" };
+
+test("a house, a service building and a garden wait when every variant breaks a rule, the last saved first", async () => {
+  await broken(NARROW, "detached-house");
+  await broken(SERVICE, "small-service");
+  await broken(RECT, "garden");
+  const things = await asked();
+  expect(things.map(({ plot }) => plot)).toEqual([RECT, SERVICE, NARROW]);
+  for (const thing of things) {
+    expect(thing).toMatchObject({ id: thing.plot, kind: "plot", many: 1, company: "", amount: "", action: "Popraw układ" });
+    expect(Date.parse(thing.since)).toBeGreaterThan(Date.now() - 60_000);
+  }
+  expect(things[2]!.title).toBe("Złamane zasady: działka 4119.16/9");
+  expect(things[2]!.detail).toContain("Wszystko mieści się na działce");
+  const [, , english] = await asked("en");
+  expect(english!.title).toBe("Broken rules: plot 4119.16/9");
+  expect(english!.detail).toStartWith("The best variant “");
+  expect(english!.detail).not.toMatch(/[ąćęłńóśźż]/i);
+  expect(network).not.toHaveBeenCalled();
+});
+
+test("one variant without a broken rule is enough not to wait, also with rules to verify", async () => {
+  const { variants } = await designed(NARROW, "detached-house");
+  expect(await asked()).toEqual([]);
+  await save(NARROW, { variants: [outside(variants[0]!), variants[1]!] });
+  expect(await asked()).toEqual([]);
+  await save(NARROW, { variants: variants.map(outside) });
+  expect(await asked()).toHaveLength(1);
+});
+
+test("the variant with the fewest broken rules is named with their number, and of equal ones the first", async () => {
+  const { variants } = await designed(NARROW, "detached-house");
+  const few = outside(variants[1]!);
+  const many = { ...few, layout: { ...few.layout, elements: few.layout.elements.map((e) => ({ ...e, x: e.x + 300, height: 40, storeys: e.storeys && 9 })) } };
+  await save(NARROW, { variants: [many, few, few] });
+  const [thing] = await asked();
+  expect(thing!.variant).toBe(1);
+  expect(thing!.detail).toContain(`„${few.layout.name}”`);
+  await save(NARROW, { variants: [many] });
+  const [worse] = await asked();
+  expect(worse!.variant).toBe(0);
+  const count = (one: WaitingPlot) => Number(/zasady: (\d+)/.exec(one.detail)?.[1] ?? 1);
+  expect(count(worse!)).toBeGreaterThan(count(thing!));
+});
+
+test("a project without variants, without a skill, or of a house without limits does not wait", async () => {
+  await save(NARROW, { brief: { buildingType: "dom", minArea: null, wishes: "" } });
+  await save(RECT, { skillId: null, variants: [{ layout: layoutOf(goodElements()), corrections: 0, edited: false }] });
+  await save(SERVICE, { skillId: "small-service", variants: [{ layout: layoutOf(goodElements()), corrections: 0, edited: false }] });
+  expect(await asked()).toEqual([]);
+});
+
+test("a site is listed once, under its main plot, and a decision for other plots lets it wait again", async () => {
+  await send(site, { id: NARROW, plots: [NARROW, DEMO_BESIDE] });
+  await broken(NARROW, "detached-house");
+  const [thing, ...others] = await asked();
+  expect(others).toEqual([]);
+  expect(thing).toMatchObject({ plot: NARROW, title: "Złamane zasady: działki 16/9, 16/10" });
+  await save(NARROW, { decision: { ...DECISION, plots: [NARROW, DEMO_BESIDE] } });
+  expect(await asked()).toEqual([]);
+  await send(site, { id: NARROW, plots: [NARROW] });
+  expect(await asked()).toMatchObject([{ plot: NARROW, title: "Złamane zasady: działka 16/9" }]);
+  await save(NARROW, { decision: DECISION });
+  expect(await asked()).toEqual([]);
+});
+
+test("a check that takes too long is an error and not a part of the list, and the next question goes on from there", async () => {
+  await broken(NARROW, "detached-house");
+  await broken(RECT, "garden");
+  const check = spyOn(rules, "checkLayout");
+  let now = 0;
+  const clock = spyOn(performance, "now").mockImplementation(() => (now += 1_500));
+  const ask = () => { now = 0; return waiting(new Request("http://localhost/api/agent/waiting")); };
+  try {
+    expect((await ask()).status).toBe(429);
+    const before = check.mock.calls.length;
+    expect(before).toBeGreaterThan(0);
+    expect((await ask()).status).toBe(200);
+    expect(check.mock.calls.length).toBe(2 * before);
+    expect(await asked()).toHaveLength(2);
+    expect(check.mock.calls.length).toBe(2 * before);
+  } finally { clock.mockRestore(); check.mockRestore(); }
+});
+
+test("nobody sees a project of somebody else, and the question saves nothing", async () => {
+  await broken(NARROW, "detached-house");
+  signedInAs({ ...OLA, id: "ewa" });
+  expect(await asked()).toEqual([]);
+  expect(await holder.parcelStore!.get("ewa", NARROW)).toBeNull();
+});
+
+test("a plot without a saved file, alone or in a site, is left out and never fetched", async () => {
+  const { variants, zoning: limits } = await broken(NARROW, "detached-house");
+  const put = (parcelId: string, plots?: string[]) => holder.parcelStore!.change(OLA.id, parcelId, () => ({ ...emptyProject(parcelId, "detached-house"), zoning: limits, variants, ...(plots && { plots }) }));
+  await put(UNSAVED);
+  await put(RECT, [RECT, UNSAVED]);
+  await put(SERVICE, [SERVICE, NARROW]);
+  expect((await asked()).map(({ plot }) => plot)).toEqual([NARROW]);
+  expect(network).not.toHaveBeenCalled();
+});
