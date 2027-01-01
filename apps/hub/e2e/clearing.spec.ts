@@ -169,8 +169,21 @@ test("on a phone the menu, the reasons and the way back stay on the screen, and 
   }
   await inside();
   await page.getByRole("button", { name: "W tym miesiącu nie było faktury" }).click();
-  await expect(page.getByRole("button", { name: "Cofnij" })).toBeInViewport({ ratio: 1 });
+  const strip = page.getByRole("status").filter({ hasText: "Oznaczono jako w porządku" });
+  await expect(strip).toContainText("W tym miesiącu nie było faktury");
+  for (const name of ["Cofnij", "Zamknij"]) {
+    await expect(strip.getByRole("button", { name })).toBeInViewport({ ratio: 1 });
+    expect((await strip.getByRole("button", { name }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
+  const [list, own, field] = await Promise.all([page.locator(".messages"), strip, page.locator(".composer")].map(async (one) => (await one.boundingBox())!));
+  expect(own!.y).toBeGreaterThanOrEqual(list!.y + list!.height);
+  expect(own!.y + own!.height).toBeLessThanOrEqual(field!.y);
   await inside();
+  await row(page, PILE).getByRole("button", { name: "Rozwiń" }).click();
+  await expect(strip).toBeVisible();
+  await strip.getByRole("button", { name: "Zamknij" }).click();
+  await expect(strip).toHaveCount(0);
+  await expect(title(page)).toBeFocused();
 });
 
 test("a second tab shows what was put off in the first one after the person comes back to it", async ({ page, context }) => {

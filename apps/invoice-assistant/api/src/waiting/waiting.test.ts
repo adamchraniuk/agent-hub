@@ -70,6 +70,7 @@ test("two hundred Invoices to check make one row for a Company and a month, and 
   expect(sums.length).toBeGreaterThanOrEqual(200);
   expect(new Set(sums.map(({ id }) => id)).size).toBe(sums.length);
   expect(sums[0]).toMatchObject({ company: company.name, many: 1, alike: { title: "Kwoty się nie zgadzają", detail: "listopad 2026", view: { company: company.id, month: "2026-11", tab: "queue" } } });
+  for (const { id, alike } of sums) expect(alike!.view.finding).toBe(id);
   const began = performance.now();
   const size = JSON.stringify(await waiting(ewa)).length;
   const ms = performance.now() - began;

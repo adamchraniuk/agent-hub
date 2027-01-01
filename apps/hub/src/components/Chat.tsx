@@ -72,6 +72,8 @@ export function Chat({ id, exists, head, parcelAgent, invoicesAgent, onChanged }
   const say = useSay();
   const names = agentNames(say);
   const decided = decidedIn(say);
+  /** The place for what was just done on the desk. */
+  const [strip, setStrip] = useState<HTMLElement | null>(null);
   const [agent, setAgent] = useState<AgentId | "">("");
   const [variants, setVariants] = useState<{ pc?: { card: string; name: string }; parcel?: { key: string; at: number } }>({});
   const [shown, setShown] = useState<Shown | null>(null);
@@ -344,12 +346,13 @@ export function Chat({ id, exists, head, parcelAgent, invoicesAgent, onChanged }
       <section className="chat" aria-label={say("Czat", "Chat")}>
         <div className={begun ? "paper" : "blank"}>{head}<div className="messages" ref={list} onScroll={(e) => follow(e.currentTarget)}><div>
           {!begun && (
-            <Desk examples={examplesIn(say)} onAsk={(example) => void ask(example)} onOpen={openWaiting} />
+            <Desk examples={examplesIn(say)} onAsk={(example) => void ask(example)} onOpen={openWaiting} strip={strip} />
           )}
           {messages.map(drawn)}
           {offline && <p className="problem">{say("Hub nie odpowiada. Połączę się ponownie, gdy wróci.", "The hub does not answer. The page will connect again when it is back.")}</p>}
           {problem && <p className="problem">{problem}</p>}
         </div></div></div>
+        <div className="done" role="status" ref={setStrip} />
         <form className="composer" onSubmit={submit}>
           <PickedFiles files={files} onTaker={(taker) => void ask(draft, taker, files)} />
           <div className="composer-box"><AddFiles files={files} /><textarea ref={input} id={FIELD} aria-label={say("Wiadomość", "Message")} rows={1} maxLength={4000} value={draft} placeholder={say("Napisz wiadomość…", "Write a message…")} onChange={(e) => setDraft(e.target.value)}

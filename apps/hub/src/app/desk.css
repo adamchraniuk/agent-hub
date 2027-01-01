@@ -49,10 +49,14 @@ details.later > div form button { padding: 0 12px; border: 1px solid var(--edge)
 .reasons input { flex: 1 1 170px; min-width: 0; min-height: 40px; background: var(--paper); color: var(--ink); }
 .reasons .own .main { min-height: 40px; border-color: var(--on-desk); background: var(--on-desk); color: var(--desk-2); }
 .start .txt { min-height: 40px; color: var(--on-desk); }
-.start .done { position: sticky; z-index: 9; top: 8px; }
-.start .done:empty { display: none; }
-.start .done .txt { flex: none; }
-.start .done p { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; margin: 0; padding: 6px 14px; border: 1px solid var(--on-desk-2); border-radius: var(--r2); background: var(--desk-2); color: var(--on-desk); box-shadow: var(--lift); }
+.done:empty { display: none; }
+.done { flex: none; padding: 8px 18px; border-top: 1px solid var(--on-desk-2); background: var(--desk-2); color: var(--on-desk); }
+.done p { display: flex; align-items: center; gap: 4px 14px; max-width: 860px; margin: 0 auto; font-size: var(--t2); }
+.done span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.done button { flex: none; min-height: 44px; color: var(--on-desk); }
+.done .shut { display: inline-grid; place-items: center; width: 44px; padding: 0; border: 0; background: none; }
+.done button:hover:not(:disabled) { color: var(--on-desk-2); }
+.done :focus-visible { outline-color: var(--on-desk); }
 .start .problem { margin: 0; }
 .start .away + .away { margin-top: -12px; }
 .away { border-top: 1px solid var(--on-desk-2); }
@@ -78,7 +82,5 @@ details.later > div form button { padding: 0 12px; border: 1px solid var(--edge)
   .thing { padding-left: 16px; border-left: 5px solid var(--on-desk-2); }
   .thing:is(.order, .blocking) { border-color: var(--thread); }
   .look { display: none; }
-  .start .done p { flex-wrap: nowrap; justify-content: space-between; padding: 2px 12px; font-size: var(--t2); }
-  .start .done q { display: none; }
   .about .row :is(.main, a:not(.button)), .about .quieter, .about .later > summary, details.later > div :is(button, input), .start .things .reasons :is(button, input), .start :is(.more, .txt), .silent button, .away button { min-height: 44px; }
 }

@@ -4,6 +4,8 @@ import { localeOf, type Say, spoken } from "language";
 import { useSay } from "language/react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Icon } from "ui/react";
 import { agentNames, type WaitingThing } from "@/lib/contract";
 import { countOf, type Row, rowsByDay, rowsOf } from "@/lib/waiting/order";
 import { dated, messageOf } from "../api";
@@ -28,12 +30,14 @@ interface Props {
   onAsk: (example: string) => void;
   /** Shows the place of the decision in the window. */
   onOpen: (thing: WaitingThing) => void;
+  /** Where to say what was done. It is outside the list, so that it covers no row. */
+  strip: HTMLElement | null;
 }
-/** What the person has just done here, until they do something else. */
+/** What the person has just done here, until they close it or do the next thing. */
 interface Done { text: string; reason?: string; things: WaitingThing[]; undo: () => Promise<void> }
 
 /** What waits for the person, from the hub and the agents. Here a thing may be put off or closed as fine. Each other decision is made in its own place, which a button opens. */
-export function Desk({ examples, onAsk, onOpen }: Props) {
+export function Desk({ examples, onAsk, onOpen, strip }: Props) {
   const say = useSay();
   const { talks, artifacts, waiting } = useThings();
   const { mine, asked, later, complete, asking, silent, retry, settle, putOff } = waiting;
@@ -74,7 +78,7 @@ export function Desk({ examples, onAsk, onOpen }: Props) {
     (item?.querySelector<HTMLElement>(".row .main") ?? title.current)?.focus();
   }, [goTo]);
 
-  const open = (key: string, things: WaitingThing[]) => { setDone(null); setGoTo({ to: things[0]!.id }); setOpened(new Set([...opened, key])); setAll(true); };
+  const open = (key: string, things: WaitingThing[]) => { setGoTo({ to: things[0]!.id }); setOpened(new Set([...opened, key])); setAll(true); };
   /** The row goes away, so the next one gets the focus. */
   const change = async (at: number | string, work: () => Promise<void>, next: Done | null) => {
     try {
@@ -103,11 +107,14 @@ export function Desk({ examples, onAsk, onOpen }: Props) {
         <p>{mine.length ? new Date().toLocaleDateString(localeOf(spoken()), { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : say("Napisz, czego potrzebujesz. Hub sam wybierze agenta.", "Write what you need. The hub chooses the agent.")}</p>
         {asking && !begins && <p role="status">{say("Sprawdzam, co na Ciebie czeka…", "Checking what waits for you…")}</p>}
       </header>
-      <div className="done" role="status">{done && <p>{done.text}{done.reason && <> <q>{done.reason}</q></>} <button type="button" className="txt" onClick={() => void change(done.things[0]!.id, done.undo, null)}>{say("Cofnij", "Undo")}</button></p>}</div>
+      {strip && done && createPortal(
+        <p><span>{done.text}{done.reason && <> <q>{done.reason}</q></>}</span>
+          <button type="button" className="txt" onClick={() => void change(done.things[0]!.id, done.undo, null)}>{say("Cofnij", "Undo")}</button>
+          <button type="button" className="shut" aria-label={say("Zamknij", "Close")} onClick={() => { setDone(null); title.current?.focus({ preventScroll: true }); }}><Icon name="close" /></button></p>, strip)}
       {problem && <p className="problem" role="alert">{problem}</p>}
       {listed.length > 0 && <ul className="things" ref={list} aria-label={say("Co na Ciebie czeka", "What waits for you")}>{listed.map((row, at) => {
         const { key, things, pile } = row;
-        return <Thing key={key} things={things} pile={pile} onOpen={(thing) => { setDone(null); onOpen(thing); }} onApart={() => open(key, things)} onLater={awayFrom(at, row)} onFine={fine(at, things[0]!)} />;
+        return <Thing key={key} things={things} pile={pile} onOpen={onOpen} onApart={() => open(key, things)} onLater={awayFrom(at, row)} onFine={fine(at, things[0]!)} />;
       })}</ul>}
       {(rows.length > SHOWN || opened.size > 0) && (
         <button type="button" className="more" aria-expanded={all} onClick={() => { setAll(!all); setOpened(new Set()); }}>{all ? say("Pokaż mniej", "Show fewer") : complete ? say(`Pokaż wszystkie (${count})`, `Show all (${count})`) : say("Pokaż wszystkie", "Show all")}</button>
