@@ -8,7 +8,7 @@ One login for the hub and every agent. NestJS on [Better Auth](https://better-au
 bun run --cwd apps/auth admin you@example.com
 ```
 
-The database has to run: start the system first, or only the database with `bun run database`. The command asks for the password. For an account that exists it sets a new password and gives the admin role, so it also helps when the password is lost. Nobody can register alone: the other accounts are made by an admin, at `/accounts`. There an admin sees the role and the state of every account, and blocks or unblocks it in its row. Behind a name are the role and a new password. Guests are not listed. A block ends all sessions of the person. A block, the admin role and a new password are asked about once.
+The database has to run: start the system first, or only the database with `bun run database`. The command asks for the password. For an account that exists it sets a new password and gives the admin role, so it also helps when the password is lost. Nobody can register alone: the other accounts are made by an admin, at `/accounts`. There an admin sees the role and the state of every account, and blocks or unblocks it in its row. Behind a name are the role and a new password. Guests are not listed. A block ends all sessions of the person. Nobody changes their own role or blocks themselves: the service refuses it, so one admin always stays. A block, the admin role and a new password are asked about once.
 
 ## Roles
 

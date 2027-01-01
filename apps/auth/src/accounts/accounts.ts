@@ -7,6 +7,7 @@ import type { Pool } from "pg";
 import type { Settings } from "../core/settings.ts";
 import { GuestLinks } from "./guestLinks.ts";
 import { GuestVisits } from "./guestVisits.ts";
+import { keepOwnAccess } from "./ownAccess.ts";
 
 export const ACCOUNTS = Symbol("ACCOUNTS");
 export const MIN_PASSWORD = 10;
@@ -53,6 +54,7 @@ export async function openAccounts({ url, database, secret, signInsPerMinute, ip
     advanced: { cookiePrefix: "agent-hub", useSecureCookies: url.protocol === "https:", ipAddress: { ipAddressHeaders: ipHeader ? [ipHeader] : [] } },
     // Tokens come from /api/identity, guests from /guest, nobody signs in as somebody else, and only an admin names people.
     disabledPaths: ["/update-user", "/token", "/sign-in/anonymous", "/delete-anonymous-user", "/admin/impersonate-user", "/admin/stop-impersonating", "/admin/remove-user"],
+    hooks: { before: keepOwnAccess },
     plugins: [
       admin(),
       anonymous({ generateName: () => "Gość", onLinkAccount: ({ anonymousUser, newUser }) => guests.link(anonymousUser.user.id, newUser.user.id) }),

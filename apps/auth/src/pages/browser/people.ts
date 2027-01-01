@@ -3,9 +3,12 @@ import { holdUnsaved } from "ui/browser";
 import { post, showPassword, tell } from "./bar.ts";
 
 const exists = say("Konto z tym adresem już jest.", "An account with this address already exists.");
+const ownAccess = say("Własnej roli i dostępu nie zmienisz. Może to zrobić inny admin.", "You cannot change your own role and access. Another admin can.");
 const KNOWN: Record<string, string> = {
   USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: exists,
   USER_ALREADY_EXISTS: exists,
+  YOU_CANNOT_CHANGE_YOUR_OWN_ACCESS: ownAccess,
+  YOU_CANNOT_BAN_YOURSELF: ownAccess,
   PASSWORD_TOO_SHORT: say("Hasło jest za krótkie.", "The password is too short."),
   PASSWORD_TOO_LONG: say("Hasło jest za długie.", "The password is too long."),
   INVALID_EMAIL: say("Ten adres e-mail jest nieprawidłowy.", "This e-mail address is not valid."),

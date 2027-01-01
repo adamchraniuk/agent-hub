@@ -67,7 +67,6 @@ const access = (person: Person) => `<p>${person.banned
   ? say("Konto jest zablokowane: ta osoba nie może się zalogować.", "The account is blocked: this person cannot sign in.")
   : say("Konto działa. Zablokowanie wylogowuje tę osobę i nie pozwala jej się zalogować.", "The account works. Blocking signs this person out and does not let them sign in.")}</p>${block(person)}`;
 
-/** Nobody blocks or demotes themselves here, so the system does not lose its last admin by a wrong click. */
 const details = (person: Person, me: string) => {
   const isMe = person.id === me;
   const id = idField(person);

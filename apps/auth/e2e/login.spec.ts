@@ -199,6 +199,19 @@ test("a new account is made, gets a new password, and an address is not taken tw
   expect(page.url()).not.toContain("password");
 });
 
+test("a page left open by another admin says why one's own role and access stay", async ({ page }) => {
+  await openAccounts(page);
+  await inList(page, /Ewa Sowa/).click();
+  expect((await page.request.post("/api/auth/sign-in/email", { data: { email: "ewa@example.com", password: PASSWORD }, headers: { origin: new URL(page.url()).origin } })).ok()).toBe(true);
+  const why = "Własnej roli i dostępu nie zmienisz. Może to zrobić inny admin.";
+  await shown(page).getByRole("button", { name: "Zmień na użytkownika" }).click();
+  await expect(shown(page).getByRole("alert")).toHaveText(why);
+  const register = page.getByRole("navigation", { name: "Konta" });
+  await register.getByRole("button", { name: "Zablokuj: Ewa Sowa" }).click();
+  await register.getByRole("button", { name: "Tak, zablokuj" }).click();
+  await expect(register.getByRole("alert")).toHaveText(why);
+});
+
 test("nobody blocks or demotes themselves, and a new password of one's own signs out here", async ({ page }) => {
   await signIn(page, "ewa@example.com", new URL("/accounts", test.info().project.use.baseURL).href);
   await inList(page, /Ewa Sowa.*to Ty/).click();
