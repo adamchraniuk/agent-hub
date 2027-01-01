@@ -2,6 +2,7 @@ import type { AgentGraph, GraphHop } from "agent-graph";
 import type { UIMessage, UIMessageStreamWriter } from "ai";
 import type { Role } from "auth-client";
 import type { Both, Language, Say } from "language";
+import type { PcLine } from "pc-drawing";
 import type { OrderState } from "./agents/vendor/northdesk/types";
 
 export const AGENT_IDS = ["northdesk", "pc-builder", "parcel", "writing", "invoices"] as const;
@@ -57,7 +58,7 @@ export interface PcBuildsData {
     name: string;
     total: string;
     budget: string;
-    lines: { kind: string; name: string; reason: string; price: string }[];
+    lines: PcLine[];
     ok: boolean;
     verdict: string;
     checks: { title: string; detail: string }[];

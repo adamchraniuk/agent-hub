@@ -21,6 +21,7 @@ const ROUTES: Record<string, "guest" | "user" | "admin" | "owner" | "owner or ad
   "DELETE artifacts/[id]": "owner",
   "POST artifacts/[id]/continue": "owner",
   "GET artifacts/[id]/versions/[version]": "owner",
+  "POST budgets": "guest",
   "GET conversations": "guest",
   "DELETE conversations/[id]": "owner",
   "GET conversations/[id]/events": "owner",

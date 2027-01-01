@@ -22,11 +22,13 @@ const sums = { net: grosze, vat: grosze, gross: grosze };
 export const invoicesView = z.object({ company: text.optional(), month: text.optional(), state: text.optional(), invoice: text.optional(), message: text.optional(), import: text.optional(), finding: text.optional(), tab: z.enum(["queue", "add"]).optional() });
 export const saidFindings = z.array(z.object({ said: both(z.object({ title: text, tag: text, detail: text, amount: text })), invoice: text.optional() }));
 
+export const pcLine = z.object({ kind: text, name: text, reason: text, price: text, part: text.optional(), size: z.number().nullish(), shape: text.nullish() });
+
 /** What each kind of card must hold. The rest of a card's data is the agent's own and goes back to it unread. */
 const CARDS = {
   pcBuilds: z.looseObject({
     summary: text,
-    cards: z.array(z.object({ name: text, total: text, budget: text, lines: z.array(z.object({ kind: text, name: text, reason: text, price: text })), ok: z.boolean(), verdict: text, checks: z.array(z.object({ title: text, detail: text })) })),
+    cards: z.array(z.object({ name: text, total: text, budget: text, lines: z.array(pcLine), ok: z.boolean(), verdict: text, checks: z.array(z.object({ title: text, detail: text })) })),
   }),
   parcel: z.looseObject({ parcelId: text, plots: z.array(text).optional(), area: z.number(), zone: text.nullable(), variants: z.number(), zoningRead: z.boolean(), zoningConfirmed: z.boolean() }),
   map: z.object({ label: text, at: z.tuple([z.number(), z.number()]).nullable(), zoom: z.number() }),

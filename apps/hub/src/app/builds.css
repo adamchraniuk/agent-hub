@@ -1,0 +1,10 @@
+.window .pane:has(> .pc-window) { --pc-bleed: -16px; --pc-stick: 0px; padding: 0; }
+.pc-window { --stick: 0px; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 18px; min-height: 100%; padding: 16px; background: var(--desk); color: var(--on-desk); outline: none; }
+.artifact .pc-window { --pc-bleed: -16px; min-height: 0; border-radius: 10px; }
+.pc-views { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; max-width: 1240px; margin: 0 auto; }
+.pc-views button { min-height: 48px; padding: 5px 16px; border: 1.5px solid var(--on-desk-2); border-radius: var(--r2); background: none; color: var(--on-desk); text-align: left; line-height: 1.25; }
+.pc-views small { display: block; color: var(--on-desk-2); font-weight: 400; }
+.pc-views button[aria-pressed=true] { border-color: var(--on-desk); background: var(--on-desk); color: var(--desk-2); font-weight: 700; }
+.pc-views button[aria-pressed=true] small { color: inherit; }
+.pc-both { width: 100%; max-width: 1240px; margin: 0 auto; padding: 18px 22px; border-radius: 2px; background: var(--paper); color: var(--ink); box-shadow: var(--rest); }
+@media (max-width: 720px) { .pc-views button { flex: 1 1 40%; padding-inline: 12px; } .pc-views button:last-child small { display: none; } .pc-both { padding-inline: 12px; } }

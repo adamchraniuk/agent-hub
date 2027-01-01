@@ -23,7 +23,7 @@ function differences(before: Parts, after: Parts, needs: Needs): { gains: string
     (is > was ? gains : losses).push(words(unit(is), unit(was)));
   };
   const use = useName(needs.use);
-  const grade = (name: string) => (is: string, was: string) => say(`${name}: klasa ${is} zamiast ${was} (${use}, nasza ocena od 1 do 5)`, `${name}: grade ${is} instead of ${was} (${use}, our own judgement from 1 to 5)`);
+  const grade = (name: string) => (is: string, was: string) => say(`${name}: klasa ${is} zamiast ${was} (${use}, nasza ocena 1–5)`, `${name}: grade ${is} instead of ${was} (${use}, our own mark 1–5)`);
   if (before.gpu && !after.gpu) losses.push(say("Bez osobnej karty graficznej", "No separate graphics card"));
   if (!before.gpu && after.gpu) gains.push(say("Osobna karta graficzna", "A separate graphics card"));
   compare(before.gpu?.grades?.[needs.use], after.gpu?.grades?.[needs.use], grade(kindName("gpu")));
@@ -90,7 +90,9 @@ export async function trialOf(catalog: Part[], skill: Skill, needs: Needs, fixed
     const title = say(`Zmienione części: ${changed.length}`, `Changed parts: ${changed.length}`);
     const { gains, losses } = builds[placeOf(build)]!;
     const same = gains.length || losses.length ? "" : `${say("Tańsze części, a klasa, pamięć i dysk zostają takie same.", "Cheaper parts, and the grades, the memory and the disk stay the same.")} `;
-    return { title, detail: `${same}${over ? pocket : left(budget, price)}` };
+    const since = steps.find((step) => step.build === build)!.budget;
+    const wait = at > start && since < budget ? `${say(`Ten zestaw starcza już od ${zl(since)}.`, `${zl(since)} is already enough for this build.`)} ` : "";
+    return { title, detail: `${same}${over ? pocket : `${wait}${left(budget, price)}`}` };
   };
   return {
     trial: {

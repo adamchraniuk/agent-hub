@@ -120,8 +120,8 @@ export async function countedFor({ needs, fixed, proposals }: Pick<ChatState, "n
   return trialOf(input.catalog, input.skill, needs, fixed, { ...proposal, name: buildName(proposal.name) });
 }
 
-export async function trial(state: ChatState, name: string, mine: MyPrices): Promise<Counted["trial"]> {
+export async function countedOrWhy(state: Parameters<typeof countedFor>[0], name: string, mine: MyPrices): Promise<Counted> {
   const counted = await countedFor(state, name, mine);
   if (!counted) throw new Conflict(say("Jedna z części nie ma ceny, więc nie da się policzyć innego budżetu.", "One of the parts has no price, so another budget cannot be counted."));
-  return counted.trial;
+  return counted;
 }

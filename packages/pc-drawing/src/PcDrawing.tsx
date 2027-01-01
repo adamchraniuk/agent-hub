@@ -31,7 +31,7 @@ const DRAW: Record<PartKind, Draw> = {
   cooler: ({ size }) => ((size ?? TYPICAL.cooler) < TOWER
     ? <><path className="body" d="M46 168h100v34H46z" /><path className="thin" d="M56 168v34M66 168v34M76 168v34M86 168v34M96 168v34M106 168v34M116 168v34M126 168v34M136 168v34M76 202v10h40v-10" /></>
     : <><path className="body" d="M50 138h92v90H50z" /><path className="thin" d={`${range(8).map((at) => `M50 ${148 + at * 10}h92`).join("")}M76 228v12h40v-12M68 138v-8M96 138v-8M124 138v-8`} /></>),
-  ram: ({ size }) => range(between(size ?? TYPICAL.ram, 1, 4)).map((at) => <g key={at}><path className="body" d={`M48 ${278 + at * 19}h96v15H48z`} /><path className="thin" d={range(4).map((chip) => `M${55 + chip * 21} ${282 + at * 19}h14v7h-14z`).join("")} /></g>),
+  ram: ({ size }) => range(between(size ?? TYPICAL.ram, 1, 4)).map((at) => <g key={at}><path className="body" d={`M48 ${272 + at * 22}h96v15H48z`} /><path className="thin" d={range(4).map((chip) => `M${55 + chip * 21} ${276 + at * 22}h14v7h-14z`).join("")} /></g>),
   storage: ({ shape }) => (shape === "SATA"
     ? <><path className="body" d="M50 390h92v60H50z" /><path className="thin" d="M58 398h76v32H58zM64 450v6h34v-6" /></>
     : <><path className="body" d="M40 408h112v28H40z" /><path className="thin" d="M52 414h26v16H52zM86 414h26v16H86zM144 408v28M120 422h14" /></>),
@@ -48,13 +48,13 @@ const DRAW: Record<PartKind, Draw> = {
 /** From the back to the front. */
 const ORDER: PartKind[] = ["case", "motherboard", "cpu", "cooler", "ram", "storage", "gpu", "psu"];
 /** Where the number stands, and the line from the part to its place in the case. */
-const PLACE: Record<PartKind, { at: [number, number]; line: string }> = {
+const PLACE: Record<PartKind, { at: [number, number]; line: string; small?: [number, number] }> = {
   cpu: { at: [178, 54], line: "M137 76H202L312 124" },
   cooler: { at: [178, 158], line: "M146 186H206L310 142" },
   ram: { at: [178, 272], line: "M144 300H206L352 166" },
   storage: { at: [184, 402], line: "M152 424H214L322 196" },
   motherboard: { at: [336, 330], line: "" },
-  case: { at: [472, 62], line: "" },
+  case: { at: [472, 62], line: "", small: [456, 88] },
   gpu: { at: [506, 140], line: "M480 217H440L380 195" },
   psu: { at: [650, 360], line: "M490 392H404" },
 };
@@ -77,8 +77,9 @@ export function PcDrawing({ lines, numbers, changed = [] }: Props) {
     <svg className="pc-drawing" viewBox="0 0 690 474" role="img" aria-label={`${say("Rysunek montażowy, bez skali", "Assembly drawing, not to scale")}: ${named}`}>
       {parts.map((line) => <g key={line.part} className={fresh(line.part)} data-part={line.part}>{DRAW[line.part](line)}</g>)}
       <path className="guide" d={parts.map(({ part }) => PLACE[part].line).join("")} />
-      {parts.map(({ part }) => {
-        const [x, y] = PLACE[part].at;
+      {parts.map(({ part, shape }) => {
+        const { at, small } = PLACE[part];
+        const [x, y] = shape === "small" && small ? small : at;
         return <g key={part} className={`balloon ${fresh(part) ?? ""}`} data-balloon={part}>{fresh(part) && <circle className="ring" cx={x} cy={y} r="24" />}<circle cx={x} cy={y} r="19" /><text x={x} y={y} dy=".36em">{numbers.get(part)}</text></g>;
       })}
     </svg>

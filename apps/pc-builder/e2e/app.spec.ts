@@ -357,3 +357,49 @@ test("somebody without a session is sent to the login, and the API says why it r
   expect([state.status(), await state.json()]).toEqual([401, { error: "Zaloguj się albo odśwież stronę." }]);
   await visitor.dispose();
 });
+
+test("the same drawing stands over the parts, another budget is tried without a model, and what is taken can be undone", async ({ page }) => {
+  await ask(page, "Komputer do gier w 1440p, do 12000 zł");
+  await propose(page);
+  const first = await edit(page);
+  const drawing = page.getByRole("img", { name: /^Rysunek montażowy/ });
+  const slider = page.getByRole("slider", { name: "A gdyby budżet był" });
+  await expect(drawing).toHaveCount(1);
+  await expect(slider).toBeEnabled();
+  const now = () => first.locator(".slots .what b").allInnerTexts();
+  const own = await now();
+  const asked: string[] = [];
+  page.on("request", (request) => { if (request.url().includes("/api/")) asked.push(new URL(request.url()).pathname); });
+  const note = page.getByRole("region", { name: "Co się zmienia" });
+  const take = note.getByRole("button", { name: /^Weź budżet/ });
+  while (!(await take.count())) await slider.press("ArrowRight");
+  await expect(first).toBeHidden();
+  const list = page.getByRole("list", { name: "Lista części" });
+  const wanted = await list.locator("li:not(.total) strong").allInnerTexts();
+  await page.screenshot({ path: "test-results/5-trial.png", fullPage: true });
+  expect(asked).toEqual([]);
+  await take.click();
+  await expect(first).toBeVisible();
+  expect((await now()).filter((name) => name !== "z zestawu procesora")).toEqual(wanted.filter((name) => name !== "Z zestawu procesora"));
+  await expect.poll(() => asked).toEqual(["/api/budgets"]);
+  await page.getByRole("button", { name: "Cofnij", exact: true }).click();
+  expect(await now()).toEqual(own);
+});
+
+test("a part that the person chose stays in every budget, and the slider fits a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 380, height: 800 });
+  await ask(page, "Komputer do gier w 1440p, do 12000 zł");
+  await propose(page);
+  const first = await edit(page);
+  const slot = first.getByTestId("slot-storage");
+  await change(slot).click();
+  await options(slot).and(page.locator("[data-fit=ok]")).first().click();
+  const chosen = await slot.locator(".what b").innerText();
+  const slider = page.getByRole("slider", { name: "A gdyby budżet był" });
+  await expect(slider).toBeEnabled();
+  await slider.press("End");
+  await expect(page.getByTestId("part-storage")).toContainText(chosen);
+  await expect(page.getByTestId("part-storage")).not.toContainText("zmiana");
+  expect(await sideways(page)).toBeLessThanOrEqual(0);
+  await page.screenshot({ path: "test-results/6-trial-phone.png", fullPage: true });
+});

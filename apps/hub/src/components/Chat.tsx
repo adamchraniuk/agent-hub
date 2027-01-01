@@ -15,7 +15,7 @@ import { useDraft } from "./drafts";
 import { mayDropFrame } from "./leaving";
 import { InvoicesFrame, type MadeInWindow } from "./InvoicesFrame";
 import { PcCard } from "./PcCard";
-import { PcCompare } from "./PcCompare";
+import { PcWindow } from "./PcWindow";
 import { ShopWindow } from "./ShopWindow";
 import { PlotFrame } from "./PlotFrame";
 import { PlotLine } from "./PlotLine";
@@ -26,6 +26,7 @@ import { type Files, useFiles } from "./useFiles";
 import { useWindow } from "./useWindow";
 import { useWho } from "./Who";
 import { useTalk } from "./useTalk";
+import type { Taken } from "pc-drawing";
 import { isLostInPage } from "ui/browser";
 import { useUnsaved } from "ui/react";
 import type { SalesMessage, SalesPart } from "@/lib/agents/vendor/northdesk/salesChat";
@@ -227,6 +228,7 @@ export function Chat({ id, exists, head, parcelAgent, invoicesAgent, onChanged }
     setPicked(null);
     void ask(say(`Pokaż działkę ${picked}`, `Show plot ${picked}`), "parcel", undefined, true);
   }, [picked, parcelBusy, sending]);
+  const takeBudget = ({ label, ...taken }: Taken & { label: string }) => ask(say(`Weź budżet ${label} dla zestawu „${taken.name}”`, `Take the budget of ${label} for the build “${taken.name}”`), "pc-builder", undefined, true, { agentId: "pc-builder", data: { take: "budget", ...taken } });
   const decide = async (messageId: string, approvalId: string, approved: boolean) => {
     pinned.current = true;
     const card = cardOf(messageId, approvalId);
@@ -372,7 +374,7 @@ export function Chat({ id, exists, head, parcelAgent, invoicesAgent, onChanged }
         <ArtifactWindow key="window" {...inWindow} name={say("Okno zestawów", "Builds window")} title={say(`Komputer: ${builds.builds.summary ?? ""}`, `Computer: ${builds.builds.summary ?? ""}`)}
           field={say("Co zmienić", "What to change")} example={say("Napisz, co zmienić, np. mniejsza obudowa albo tańsza karta", "Write what to change, e.g. a smaller case or a cheaper card")} note={pcWork.note} onAsk={(text) => ask(text, "pc-builder", undefined, true)}
           instead={lastBuilds && builds.key !== lastBuilds.key && <p>{say("W rozmowie są już nowsze zestawy.", "The conversation has newer builds now.")} <button type="button" onClick={() => show(lastBuilds)}>{say("Pokaż je", "Show them")}</button></p>}>
-          <div className="pane"><PcCompare data={builds.builds} chosen={pcVariant} onChoose={pcMessage && builds.key.startsWith(pcMessage.id) ? choose : undefined} /></div>
+          <div className="pane"><PcWindow id={builds.key} data={builds.builds} {...(pcMessage && builds.key.startsWith(pcMessage.id) && { chosen: pcVariant, onChoose: choose, onTake: takeBudget })} busy={pcWork.busy || sending} /></div>
         </ArtifactWindow>
       )}
       {text && (

@@ -79,7 +79,7 @@ test("every route needs an account, and a guest gets to the agent only through t
       expect([file, (await status(inHub)) === 403]).toEqual([file, !file.startsWith("agent/")]);
     }
   }
-  expect(routes).toBe(7);
+  expect(routes).toBe(8);
   const go = async (headers: Record<string, string>) => {
     const response = await proxy(new NextRequest("http://127.0.0.1:3030/", { headers: { host: "127.0.0.1:3030", ...headers } }));
     return response.headers.get("location")?.split("?")[0] ?? response.status;

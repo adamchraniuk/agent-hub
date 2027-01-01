@@ -7,6 +7,8 @@ import { PcDrawing } from "./PcDrawing";
 
 export { PcDrawing } from "./PcDrawing";
 
+const SAY_AFTER_MS = 700;
+
 interface ListProps {
   card: Pick<PcCard, "total" | "lines">;
   own: PcLine[];
@@ -46,6 +48,8 @@ const Changes = ({ build: { gains, losses }, children }: { build: TrialBuild; ch
 };
 
 interface Props {
+  /** Another build, or one that has changed, has another one. The trial then begins anew. */
+  id: string;
   card: PcCard;
   /** Asks the agent once for the builds for other budgets. Missing when there is nobody to ask. */
   load?: (signal: AbortSignal) => Promise<Trial>;
@@ -54,30 +58,41 @@ interface Props {
   busy?: boolean;
   /** What to do to take a build, when it cannot be taken here. */
   instead?: ReactNode;
-  /** What the agent said about the build that is there now. */
+  /** About the person's own build, as it is now. */
   children?: ReactNode;
+  /** In place of the list of the person's own build, for example with its parts to change. It stays in the page during a trial, with the work in it. */
+  own?: ReactNode;
 }
 
-/** The drawing of one build, and beside it what another budget would change. Give it a `key` of the build: a new one begins anew. */
-export function PcSheet({ card, load, onTake, busy, instead, children }: Props) {
+/** The drawing of one build, and beside it what another budget would change. */
+export function PcSheet({ id: of, card, load, onTake, busy, instead, children, own: ownParts }: Props) {
   const say = useSay();
   const id = useId();
-  const [trial, setTrial] = useState<Trial | null>(null);
-  const [problem, setProblem] = useState("");
+  const [found, setFound] = useState<{ of: string; trial: Trial; at: number } | null>(null);
+  const [failed, setFailed] = useState<{ of: string; why: string } | null>(null);
   const [asked, setAsked] = useState(0);
-  const [at, setAt] = useState(0);
+  const trial = found?.of === of ? found.trial : null;
+  const at = trial ? found!.at : 0;
+  const setAt = (next: number) => setFound({ of, trial: trial!, at: next });
+  const problem = failed?.of === of ? failed.why : "";
   const [taking, setTaking] = useState(false);
   const slider = useRef<HTMLInputElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const took = useRef(false);
   const loading = useRef(load);
   loading.current = load;
   const may = !!load;
   useEffect(() => {
     if (!may) return;
     const stop = new AbortController();
-    setProblem("");
-    loading.current!(stop.signal).then((found) => { setTrial(found); setAt(found.start); }, (error: unknown) => { if (!stop.signal.aborted) setProblem(error instanceof Error ? error.message : String(error)); });
+    setFailed(null);
+    loading.current!(stop.signal).then((trial) => setFound({ of, trial, at: trial.start }), (error: unknown) => { if (!stop.signal.aborted) setFailed({ of, why: error instanceof Error ? error.message : String(error) }); });
     return () => stop.abort();
-  }, [may, asked]);
+  }, [may, of, asked]);
+  useEffect(() => {
+    if (took.current) root.current?.focus({ preventScroll: true });
+    took.current = false;
+  }, [of]);
 
   const step: TrialStep | undefined = trial?.steps[at];
   const tried = trial && step?.build !== null && step?.build !== undefined && at !== trial.start ? trial.builds[step.build]! : null;
@@ -87,43 +102,55 @@ export function PcSheet({ card, load, onTake, busy, instead, children }: Props) 
   const back = () => { setAt(trial!.start); slider.current?.focus(); };
   const take = async () => {
     setTaking(true);
+    took.current = true;
     await onTake!({ name: trial!.name, budget: step!.budget, seen: tried!.seen, label: step!.label });
     setTaking(false);
   };
   const last = trial ? trial.steps.length - 1 : 0;
   const own = trial?.steps[trial.start];
-  const aside = at !== trial?.start;
+  const aside = !!trial && at !== trial.start;
+  /** Said only when the slider has stopped. Its amount and its heading are said by the slider itself. */
+  const [said, setSaid] = useState("");
+  const words = aside && step ? [...(tried ? [...tried.gains, ...tried.losses] : []), step.detail].join(". ") : "";
+  useEffect(() => {
+    setSaid("");
+    if (!words) return;
+    const wait = setTimeout(() => setSaid(words), SAY_AFTER_MS);
+    return () => clearTimeout(wait);
+  }, [at, words]);
 
   return (
-    <div className="pc-sheet">
+    <div className="pc-sheet" ref={root} tabIndex={-1}>
       <div className="pc-in">
         <figure className={`pc-paper ${step && step.build === null ? "none" : ""}`}><PcDrawing lines={now.lines} numbers={numbers} changed={changed} /></figure>
         {may && (
           <div className="pc-if">
             <label htmlFor={id}>{say("A gdyby budżet był", "What if the budget were")}</label>
-            <output htmlFor={id}>{step?.label ?? "…"}</output>
+            <output htmlFor={id} aria-live="off">{step?.label ?? "…"}</output>
             <div className="pc-track" style={{ "--own": trial && last ? trial.start / last : 0 } as CSSProperties}>
-              <input id={id} ref={slider} type="range" min={0} max={last} step={1} value={at} disabled={!trial || taking} aria-valuetext={step && `${step.label}. ${step.title} ${step.detail}`} onChange={(e) => setAt(Number(e.target.value))} />
+              <input id={id} ref={slider} type="range" min={0} max={last} step={1} value={at} disabled={!trial || taking} aria-valuetext={step && `${step.label}. ${step.title}.`} onChange={(e) => setAt(Number(e.target.value))} />
               {own && <small aria-hidden="true">{say("teraz", "now")} {own.label}</small>}
             </div>
           </div>
         )}
         <div className="pc-side">
-          {may && (
-            <section className="pc-note" aria-label={say("Co się zmienia", "What changes")}>
-              {problem ? <><p>{problem}</p><button type="button" onClick={() => setAsked(asked + 1)}>{say("Spróbuj ponownie", "Try again")}</button></>
-                : !step ? <p role="status">{say("Liczę zestawy dla innych kwot…", "Counting builds for other amounts…")}</p>
+          {(may || children) && (
+            <section className="pc-note" aria-label={aside ? say("Co się zmienia", "What changes") : say("O tym zestawie", "About this build")}>
+              {!may ? children : problem ? <>{children}<p>{problem}</p><button type="button" onClick={() => setAsked(asked + 1)}>{say("Spróbuj ponownie", "Try again")}</button></>
+                : !step ? <>{children}<p role="status">{say("Liczę zestawy dla innych kwot…", "Counting builds for other amounts…")}</p></>
+                : !aside && children ? children
                 : <><h3>{step.title}</h3>{tried && <Changes build={tried} />}{step.detail && <p>{step.detail}</p>}{tried && <p className={tried.ok ? "ok" : "bad"}>{tried.verdict}</p>}</>}
-              {aside && trial && <div className="row">
+              {aside && <div className="row">
                 {step?.offered && (onTake ? <button type="button" className="main" disabled={busy || taking} onClick={() => void take()}>{taking ? say("Zapisuję…", "Saving…") : say(`Weź budżet ${step.label}`, `Take the budget of ${step.label}`)}</button> : instead)}
                 <button type="button" className="txt" disabled={taking} onClick={back}>{say(`Wróć do ${own!.label}`, `Back to ${own!.label}`)}</button>
               </div>}
             </section>
           )}
-          {!tried && children}
-          <PcParts card={now} own={card.lines} changed={changed} numbers={numbers} />
+          <span className="vh" role="status">{said}</span>
+          {(tried || !ownParts) && <PcParts card={now} own={card.lines} changed={changed} numbers={numbers} />}
         </div>
       </div>
+      {ownParts && <div className="pc-own" hidden={!!tried}>{ownParts}</div>}
     </div>
   );
 }

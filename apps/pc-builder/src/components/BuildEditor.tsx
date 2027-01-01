@@ -1,4 +1,5 @@
 import { say } from "language";
+import { PARTS } from "pc-drawing";
 import { useMemo, useRef, useState } from "react";
 import { useUnsaved } from "ui/react";
 import { type Basis, same, type Shown, stateOf } from "./build";
@@ -15,6 +16,8 @@ interface Props {
   shown: Shown;
   busy: boolean;
   working: boolean;
+  /** Of the balloons on the drawing. */
+  numbers: Map<string, number>;
   ready: boolean;
   onChange: (shown: Shown) => void;
   onRevise: (request: string) => Promise<boolean>;
@@ -22,7 +25,7 @@ interface Props {
 
 const Rule = ({ rule: { id, status, title, detail } }: { rule: Result }) => <li className={status} data-testid={`rule-${id}`}><strong>{title}</strong><p>{detail}</p></li>;
 
-export function BuildEditor({ basis, onPrice, shown, busy, working, ready, onChange, onRevise }: Props) {
+export function BuildEditor({ basis, onPrice, shown, busy, working, numbers, ready, onChange, onRevise }: Props) {
   const { catalog, sample, mine } = basis;
   const [request, setRequest] = useState("");
   const [copied, setCopied] = useState("");
@@ -60,7 +63,7 @@ export function BuildEditor({ basis, onPrice, shown, busy, working, ready, onCha
   return (
     <article className="editor" aria-label={name} aria-busy={working} data-testid="editor">
       <div>
-        <ul className="slots">{KINDS.map((kind) => {
+        <ul className="slots">{PARTS.map((kind) => {
           const slot = build[kind];
           const own = slot && isOwned(slot);
           const part = partOf(catalog, kind, slot);
@@ -69,7 +72,8 @@ export function BuildEditor({ basis, onPrice, shown, busy, working, ready, onCha
           return (
             <li key={kind} className={bad.has(kind) ? "bad" : ""} data-testid={`slot-${kind}`}>
               <div className="part">
-                <span><small>{kindName(kind)}</small><b>{slot ? part?.name ?? say("Tej części nie ma już w katalogu", "This part is not in the catalogue any more") : without}</b></span>
+                {numbers.has(kind) && <b className="no" aria-label={say(`Numer ${numbers.get(kind)}`, `Number ${numbers.get(kind)}`)}>{numbers.get(kind)}</b>}
+                <span className="what"><small>{kindName(kind)}</small><b>{slot ? part?.name ?? say("Tej części nie ma już w katalogu", "This part is not in the catalogue any more") : without}</b></span>
                 <span className="price num">{own ? say("już masz", "you have it") : part?.price ? zl(part.price) : slot ? say("brak ceny", "no price") : ""}</span>
                 {!own && <button type="button" ref={(node) => { buttons.current[kind] = node; }} disabled={busy} aria-expanded={isOpen} aria-label={`${isOpen ? say("Zwiń", "Close") : say("Zmień", "Change")}: ${kindName(kind)}`} onClick={() => setOpen(isOpen ? null : kind)}>{isOpen ? say("Zwiń", "Close") : say("Zmień", "Change")}</button>}
               </div>

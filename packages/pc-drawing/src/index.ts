@@ -1,4 +1,5 @@
-export const PARTS = ["cpu", "motherboard", "ram", "gpu", "storage", "psu", "case", "cooler"] as const;
+/** In the order of the numbers: down the left side of the drawing, through the case, and down the right side. */
+export const PARTS = ["cpu", "cooler", "ram", "storage", "motherboard", "case", "gpu", "psu"] as const;
 export type PartKind = (typeof PARTS)[number];
 export const isPartKind = (kind: unknown): kind is PartKind => PARTS.includes(kind as PartKind);
 
@@ -62,8 +63,8 @@ type Drawn = PcLine & { part: PartKind };
 export function drawnOf(lines: PcLine[]): Drawn[] | null {
   return lines.length && lines.every(({ part }) => isPartKind(part)) ? (lines as Drawn[]) : null;
 }
-/** One number for a kind of part in every build of a trial, so that no number moves with the slider. */
-export function numbersOf(...builds: PcLine[][]): Map<string, number> {
-  const there = new Set(builds.flatMap((lines) => lines.map(({ part }) => part)));
-  return new Map(PARTS.filter((part) => there.has(part)).map((part, at) => [part, at + 1]));
+/** The own build is counted first and the parts that only another budget adds come after it, so that no number moves with the slider. */
+export function numbersOf(own: PcLine[], ...others: PcLine[][]): Map<string, number> {
+  const kinds = new Set([own, others.flat()].flatMap((lines) => PARTS.filter((part) => lines.some((line) => line.part === part))));
+  return new Map([...kinds].map((part, at) => [part, at + 1]));
 }

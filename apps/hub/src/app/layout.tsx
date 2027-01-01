@@ -16,6 +16,8 @@ import "./chat.css";
 import "./window.css";
 import "ui/paper.css";
 import "./trail.css";
+import "pc-drawing/style.css";
+import "./builds.css";
 import "./desk.css";
 
 export async function generateMetadata(): Promise<Metadata> {

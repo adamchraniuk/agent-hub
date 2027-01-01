@@ -1,6 +1,7 @@
 "use client";
 
 import { localeOf, say, spoken } from "language";
+import { type Taken } from "pc-drawing";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Proposal, Shortage } from "@/lib/agent/build";
 import { buildName } from "@/lib/buildNames";
@@ -10,10 +11,11 @@ import type { Step } from "@/lib/flow/trace";
 import { zl } from "@/lib/rules";
 import type { AppState } from "@/lib/server/service";
 import { languageOfText } from "@/lib/textLanguage";
-import { type Build, type Fixed, kindName, KINDS, type Needs } from "@/lib/types";
+import { type Build, type Fixed, type Kind, kindName, KINDS, type Needs } from "@/lib/types";
 import { api } from "./api";
-import { type Basis, type Shown } from "./build";
+import { type Basis, same, type Shown } from "./build";
 import { BuildEditor } from "./BuildEditor";
+import { BuildDrawing } from "./BuildDrawing";
 import { Compare } from "./Compare";
 import { NeedsForm } from "./NeedsForm";
 import { NeedsLine } from "./NeedsLine";
@@ -49,6 +51,8 @@ export function Workspace({ app, mine, onPrice, onTrace, onClear }: Props) {
   const [error, setError] = useState("");
   const [short, setShort] = useState<Shortage | null>(null);
 
+  /** What was there before a budget was taken. This app keeps no versions, so one step back is here. */
+  const [before, setBefore] = useState<{ builds: Shown[]; needs: Needs; budget: number } | null>(null);
   const [unfolded, setUnfolded] = useState(false);
   const description = useRef<HTMLTextAreaElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -59,12 +63,14 @@ export function Workspace({ app, mine, onPrice, onTrace, onClear }: Props) {
   useEffect(() => { if (arrived) heading.current?.focus(); }, [arrived]);
   useEffect(() => { if (error || short) message.current?.scrollIntoView({ block: "nearest" }); }, [error, short]);
 
-  const update = (change: Partial<Saved>) =>
+  const update = (change: Partial<Saved>) => {
+    if (change.builds || change.needs) setBefore(null);
     setSaved((old) => {
       const next = { ...old, ...change };
       tab.saveWork(next);
       return next;
     });
+  };
   const work = async (name: string, action: () => Promise<void>): Promise<boolean> => {
     setBusy(name);
     setError("");
@@ -105,9 +111,16 @@ export function Workspace({ app, mine, onPrice, onTrace, onClear }: Props) {
     setArrived((n) => n + 1);
     if (result.lost.length) setError(say(`Nie powstał zestaw: ${result.lost.map(buildName).join(", ")}. Spróbuj ponownie.`, `This build was not made: ${result.lost.map(buildName).join(", ")}. Try again.`));
   });
+  const fixedIn = ({ pins, build }: Shown): Fixed => ({ ...owned, ...Object.fromEntries(pins.map((k) => [k, build[k] ?? null])) });
+  const take = (index: number, { budget }: Taken, build: Build) => {
+    const was = builds[index]!;
+    const reasons = Object.fromEntries(Object.entries(was.reasons).filter(([kind]) => same(was.build[kind as Kind], build[kind as Kind])));
+    update({ needs: { ...needs!, budget }, builds: builds.map((b, i) => (i === index ? { ...b, build, base: build, reasons, summary: "" } : b)) });
+    setBefore({ builds, needs: needs!, budget });
+  };
   const revise = (index: number, request: string) => work(`revise-${index}`, async () => {
     const shown = builds[index]!;
-    const fixed: Fixed = { ...owned, ...Object.fromEntries(shown.pins.map((k) => [k, shown.build[k] ?? null])) };
+    const fixed = fixedIn(shown);
     const result = await api.revise(needs!, fixed, own, shown.build, shown.name, request, languageOfText(request) ?? languageOfText(text));
     onTrace("revise", result.trace);
     if ("shortage" in result) return setShort(result.shortage);
@@ -172,11 +185,14 @@ export function Workspace({ app, mine, onPrice, onTrace, onClear }: Props) {
               ? <span className="seg which" role="group" aria-label={say("Zestaw", "Build")}>{builds.map((b, i) => <button type="button" key={b.name} aria-pressed={i === at} onClick={() => update({ at: i })}>{buildName(b.name)}</button>)}</span>
               : <h3>{buildName(builds[0]!.name)}</h3>)}
           </div>
+          {before && <p className="issue" role="status"><span>{say(`Wzięty budżet: ${zl(before.budget)}.`, `The budget taken: ${zl(before.budget)}.`)}</span> <button type="button" onClick={() => update({ builds: before.builds, needs: before.needs })}>{say("Cofnij", "Undo")}</button></p>}
           {comparing && <Compare basis={basis} builds={builds} working={(i) => busy === `revise-${i}`} onEdit={(i) => { update({ view: "edit", at: i }); setArrived((n) => n + 1); }} />}
           {builds.map((b, i) => (
             <div key={b.name} hidden={comparing || i !== at}>
-              <BuildEditor basis={basis} onPrice={onPrice} shown={b} busy={busy !== null} working={busy === `revise-${i}`} ready={ready}
-                onChange={(next) => update({ builds: builds.map((x, j) => (j === i ? next : x)) })} onRevise={(request) => revise(i, request)} />
+              <BuildDrawing basis={basis} shown={b} fixed={fixedIn(b)} prices={own} visible={!comparing && i === at} busy={busy !== null} onTake={(taken, build) => take(i, taken, build)}>{(numbers) => (
+                <BuildEditor basis={basis} onPrice={onPrice} shown={b} numbers={numbers} busy={busy !== null} working={busy === `revise-${i}`} ready={ready}
+                  onChange={(next) => update({ builds: builds.map((x, j) => (j === i ? next : x)) })} onRevise={(request) => revise(i, request)} />
+              )}</BuildDrawing>
             </div>
           ))}
         </div>
