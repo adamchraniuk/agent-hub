@@ -89,16 +89,16 @@ test("the mode and the language of the cookies are on the page before any script
   await page.goto("/login");
   const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
-  expect(await background()).toBe("rgb(19, 26, 23)");
+  expect(await background()).toBe("rgb(12, 24, 20)");
   expect(await page.evaluate(async () => (await document.fonts.load("16px 'Hanken Grotesk Variable'")).length)).toBeGreaterThan(0);
   await page.unroute("**/assets/*.js");
   await page.reload();
   await expect(page.getByRole("button", { name: "Dark" })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Light" }).click();
-  expect(await background()).toBe("rgb(255, 255, 255)");
+  expect(await background()).toBe("rgb(43, 92, 75)");
   await page.getByRole("button", { name: "Polski" }).click();
   await expect(page.getByRole("heading", { name: "Zaloguj się" })).toBeVisible();
-  expect(await background()).toBe("rgb(255, 255, 255)");
+  expect(await background()).toBe("rgb(43, 92, 75)");
 });
 
 test("a role and a block are asked about once, and what is typed elsewhere stays", async ({ page }) => {
@@ -142,6 +142,31 @@ test("a role and a block are asked about once, and what is typed elsewhere stays
   await expect.poll(() => asked).toBe(true);
 });
 
+test("the register says the role and the state of everybody, and a row blocks after a question", async ({ page }) => {
+  await openAccounts(page);
+  const register = page.getByRole("navigation", { name: "Konta" });
+  const row = register.getByRole("listitem").filter({ hasText: "Olga" });
+  await expect(row).toContainText(/użytkownik\s+działa/);
+  await expect(register.getByRole("listitem").filter({ hasText: "Ada Lis" }).getByRole("button")).toHaveCount(0);
+  const count = await register.getByText(/^Działające konta/).textContent();
+
+  await row.getByRole("button", { name: /^Zablokuj: Olga/ }).click();
+  await expect(row.getByRole("group", { name: /^Zablokować konto: Olga.*wylogowana wszędzie/ })).toBeVisible();
+  await expect(row.getByRole("button", { name: "Nie" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  expect(await canSignIn(page, "olga@example.com")).toBe(true);
+  await row.getByRole("button", { name: /^Zablokuj: Olga/ }).click();
+  await row.getByRole("button", { name: "Tak, zablokuj" }).click();
+  await expect(register.getByRole("status")).toContainText(/^Konto zablokowane: Olga/);
+  await expect(row).toContainText("zablokowane");
+  await expect(register.getByText(/^Działające konta/)).not.toHaveText(count!);
+  expect(await canSignIn(page, "olga@example.com")).toBe(false);
+  await expect(row.getByRole("button", { name: /^Odblokuj: Olga/ })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(row).toContainText("działa");
+  await expect(register.getByText(/^Działające konta/)).toHaveText(count!);
+});
+
 test("a new account is made, gets a new password, and an address is not taken twice", async ({ page }) => {
   await openAccounts(page);
   const fill = async (role: string) => {
@@ -172,6 +197,19 @@ test("a new account is made, gets a new password, and an address is not taken tw
   await expect(shown(page).getByRole("alert")).toHaveText("Konto z tym adresem już jest.");
   await expect(email(page)).toHaveValue("iga@example.com");
   expect(page.url()).not.toContain("password");
+});
+
+test("a page left open by another admin says why one's own role and access stay", async ({ page }) => {
+  await openAccounts(page);
+  await inList(page, /Ewa Sowa/).click();
+  expect((await page.request.post("/api/auth/sign-in/email", { data: { email: "ewa@example.com", password: PASSWORD }, headers: { origin: new URL(page.url()).origin } })).ok()).toBe(true);
+  const why = "Własnej roli i dostępu nie zmienisz. Może to zrobić inny admin.";
+  await shown(page).getByRole("button", { name: "Zmień na użytkownika" }).click();
+  await expect(shown(page).getByRole("alert")).toHaveText(why);
+  const register = page.getByRole("navigation", { name: "Konta" });
+  await register.getByRole("button", { name: "Zablokuj: Ewa Sowa" }).click();
+  await register.getByRole("button", { name: "Tak, zablokuj" }).click();
+  await expect(register.getByRole("alert")).toHaveText(why);
 });
 
 test("nobody blocks or demotes themselves, and a new password of one's own signs out here", async ({ page }) => {
