@@ -23,8 +23,8 @@ interface Events {
   onSaved: () => void;
 }
 
-/** The open plot and its project: loading, autosave, and what happens when another window saved it first. */
-export function useProject(events: Events) {
+/** The open plot and its project: loading, autosave, and what happens when another window saved it first. `search` is used in place of the address of the page. */
+export function useProject(events: Events, search?: string) {
   const say = useSay();
   const words = useRef(say);
   words.current = say;
@@ -125,8 +125,8 @@ export function useProject(events: Events) {
       showSpecies(s.species);
       showPieces(s.pieces);
       setApp(s);
-      const query = new URLSearchParams(location.search);
-      framed.current = query.get("embed") === "1";
+      const query = new URLSearchParams(search ?? location.search);
+      framed.current = query.has("embed");
       const first = query.get("parcel");
       if (first) return void open(first);
       const at = query.get("at")?.split(",").map(Number);
@@ -202,5 +202,5 @@ export function useProject(events: Events) {
   const download = (variant: number, kind: "dxf" | "pdf") => saved().then(() => api.download(current.current, variant, kind)).catch(fail);
   const isOpen = useCallback(() => current.current, []);
 
-  return { app, setApp, card, withPatch, within, project, busy, error, setError, unsaved, start, save, flush, saved, open, work, readZoning, download, isOpen, checkSite, changeSite };
+  return { app, setApp, card, withPatch, within, project, busy, error, setError, unsaved, start, save, flush, saved, forget: saves.forget, open, work, readZoning, download, isOpen, checkSite, changeSite };
 }

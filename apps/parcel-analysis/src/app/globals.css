@@ -25,7 +25,8 @@ p.bad, span.bad, div.bad { color: var(--bad); font-size: var(--t2); }
 
 .columns { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
 .columns.beside { grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); }
-.columns[inert] { opacity: .65; }
+.lock { display: contents; } .lock[disabled] > * { opacity: .65; }
+.plot-name { flex: none; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; padding: 9px 16px 3px; background: var(--side); } .plot-name h1 { font-size: var(--t3); overflow-wrap: anywhere; } .plot-name p { font-size: var(--t1); color: var(--soft); }
 .side { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); }
 .content { flex: 1; min-height: 0; overflow-y: auto; padding: 20px; display: grid; gap: 22px; align-content: start; }
 .content section, .content form { display: grid; gap: 12px; align-content: start; } :is(.content, .content form, .content section) > button { justify-self: start; }

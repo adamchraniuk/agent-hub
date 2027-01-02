@@ -133,11 +133,11 @@ export function Desk({ examples, onAsk, onOpen, strip }: Props) {
         does={() => say("Przywróć", "Bring back")} onDo={({ things }) => void change(things[0]!.id, () => putOff(things, null), null)} />
       {apps.map(({ app }) => {
         const [there, here] = [countIn(app) ?? 0, matters.get(app) ?? 0];
-        const { name } = APPS[app];
+        const { name, apart } = APPS[app];
         return there > here && (
           <div className="app-rest" key={app}>
             {!here && <WayTo app={app} />}
-            <p>{say(`Przy aplikacji ${name.pl} jest ${there}, bo liczą się tam też sprawy odłożone, czekające na odpowiedź firmy i te z niewysłanych wiadomości.`, `The app ${name.en} says ${there}, because it also counts what was put off, what waits for an answer of a company, and what is in messages that are not sent.`)}</p>
+            <p>{say(`Przy aplikacji ${name.pl} jest ${there}, bo liczą się tam też ${apart.pl}.`, `The app ${name.en} says ${there}, because it also counts ${apart.en}.`)}</p>
           </div>
         );
       })}

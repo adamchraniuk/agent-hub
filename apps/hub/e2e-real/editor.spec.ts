@@ -98,7 +98,7 @@ test.describe(() => {
     const plots = () => page.waitForResponse((r) => r.url().endsWith("/api/waiting/parcel"));
     const first = plots();
     await page.goto("/");
-    expect(await (await first).json()).toEqual({ things: [] });
+    expect(await (await first).json()).toEqual({ things: [], matters: 0 });
 
     const api = `http://127.0.0.1:${process.env.PLOTS_TEST_PORT || 3021}`;
     type Element = { x: number; item?: string; plants?: object[] };
@@ -111,6 +111,7 @@ test.describe(() => {
     await expect(waiting).toHaveCount(1);
     await expect(waiting).toContainText("Złamane zasady: działka 9/36");
     await expect(waiting).toContainText("Wszystko mieści się na działce");
+    await expect(waiting.getByRole("link", { name: "Przejdź do Działek (1)" })).toHaveAttribute("href", "/apps/plots");
     await waiting.getByRole("button", { name: /^Popraw układ/ }).click();
     const editor = page.frameLocator("iframe");
     await expect(editor.getByRole("group", { name: "Wariant" }).getByRole("button").nth(1)).toHaveAttribute("aria-pressed", "true");

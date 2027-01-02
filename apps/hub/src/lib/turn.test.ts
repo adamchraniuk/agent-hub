@@ -191,6 +191,9 @@ test("parcel: a plot is named once, and the open layout goes with each message",
   await send("Przesuń taras bliżej domu", { parcelVariant: 1 });
   expect(sent().body).toMatchObject({ selected: 1, last: { parcelId: "326201_1.4119.16/9" } });
   expect((await store.runs())[0]!.ref).toBe("326201_1.4119.16/9");
+  expect(sent().body).not.toHaveProperty("open");
+  await send("Przesuń taras bliżej domu", { plot: "326201_1.2010.9/36" });
+  expect(sent().body).toMatchObject({ open: "326201_1.2010.9/36", last: { parcelId: "326201_1.4119.16/9" } });
 });
 
 test("writing: the text goes to the agent letter for letter, and the next message can be about its result", async () => {

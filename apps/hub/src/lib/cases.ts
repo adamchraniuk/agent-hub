@@ -17,6 +17,7 @@ export interface AgentCase {
   /** Goes to `POST /api/agent/chat` together with `text`. */
   last: unknown;
   selected?: string | number;
+  open?: string;
   wrong: string;
   answer: string;
 }
@@ -43,11 +44,11 @@ export function caseFrom(run: RunRecord, messages: HubMessage[]): { name: CaseFi
   if (rightAgent) return { name: "router", value: { id: run.id, kind: "yours", text, active: activeAgent(question), expected: rightAgent } };
   const thread = run.agentId === "hub" ? question : threadOf(messages, run.agentId, run.messageId).slice(0, -1);
   const before = thread.at(-1)?.role === "user" ? thread.slice(0, -1) : thread;
-  const { pcVariant, parcelVariant } = run.context ?? {};
+  const { pcVariant, parcelVariant, plot } = run.context ?? {};
   return { name: run.agentId, value: {
     id: run.id, date: run.startedAt.slice(0, 10), text, before: before.map((m) => ({ role: m.role, text: textOf(m) })),
     last: run.agentId === "hub" ? null : (lastCard(before, run.agentId)?.data ?? null),
-    ...(run.agentId === "pc-builder" && { selected: pcVariant }), ...(run.agentId === "parcel" && { selected: parcelVariant }),
+    ...(run.agentId === "pc-builder" && { selected: pcVariant }), ...(run.agentId === "parcel" && { selected: parcelVariant, open: plot }),
     wrong: reason, answer: run.result ?? run.error ?? "",
   } };
 }

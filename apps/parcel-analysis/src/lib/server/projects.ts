@@ -47,13 +47,13 @@ const inOrder = (project: Project, variant: number): LayoutElement[] => lowFirst
 const shapesOf = (project: Project, variant: number): Shape[] => inOrder(project, variant).map((e) => ({ kind: e.kind, ring: light(shapeOf(e)) }));
 
 /** What is known without counting. */
-function certain(project: Project): ListedState | null {
+export function certain(project: Project): ListedState | null {
   if (project.decision && !forOtherPlots(project)) return { kind: "decided", verdict: project.decision.verdict };
   return project.variants.length ? null : { kind: "empty" };
 }
 const decidedVariant = ({ decision, variants }: Project) => Math.max(0, variants.findIndex((v) => v.layout.name === decision?.variant));
 
-function counted(project: Project, checked: Checked | null): { state: ListedState; variant: number } {
+export function counted(project: Project, checked: Checked | null): { state: ListedState; variant: number } {
   if (!checked) return { state: { kind: "unchecked" }, variant: 0 };
   const { variant, fails, rule, detail, elements } = checked;
   if (!fails) return { state: { kind: "kept" }, variant };

@@ -42,7 +42,7 @@ export function startFakeAgents(port = 0) {
   const REJECTED = 63_827;
   const { key: reportKey, name: reportName } = invoices.report.find((c) => c.type === "data-artifact")!.data as { key: string; name: string };
   const { key: messageKey, name: messageName } = invoices.message.find((c) => c.type === "data-artifact")!.data as { key: string; name: string };
-  const fresh = () => ({ waiting: { silent: false, things: [], matters: 0, closed: [], plots: [] } as { silent: boolean; things: object[]; matters: number; closed: object[]; plots: object[] }, trail: { silent: [], order: null, invoices: [] } as { silent: string[]; order: object | null; invoices: { id: string }[] }, rejected: false, message: {} as { body?: string; edited?: true; sentAt?: string }, orders: 0, aborted: 0, bodies: [] as { path: string; body: any }[], files: [] as { name: string; size: number; hash: string; person: string | null }[], begun: [] as string[], takes: invoices.about.files, runs: [] as (string | null)[], plan: "none" as "none" | "read" | "confirmed", layouts: false, plotFiles: false });
+  const fresh = () => ({ waiting: { silent: false, things: [], matters: 0, closed: [], plots: [], counting: 0 } as { /** So many answers still say that the plots are being counted. */ counting: number; silent: boolean; things: object[]; matters: number; closed: object[]; plots: object[] }, trail: { silent: [], order: null, invoices: [] } as { silent: string[]; order: object | null; invoices: { id: string }[] }, rejected: false, message: {} as { body?: string; edited?: true; sentAt?: string }, orders: 0, aborted: 0, bodies: [] as { path: string; body: any }[], files: [] as { name: string; size: number; hash: string; person: string | null }[], begun: [] as string[], takes: invoices.about.files, runs: [] as (string | null)[], plan: "none" as "none" | "read" | "confirmed", layouts: false, plotFiles: false });
   let stats = fresh();
 
   const chat = (body: { messages: { role: string; parts: Part[] }[] }, signal: AbortSignal) => {
@@ -221,7 +221,7 @@ export function startFakeAgents(port = 0) {
         case "/trail": Object.assign(stats.trail, body); return Response.json({});
         case "/waiting": Object.assign(stats.waiting, body); return Response.json({});
         case "/invoices/api/agent/waiting": return stats.waiting.silent ? new Promise<Response>(() => {}) : Response.json({ things: stats.waiting.things, matters: stats.waiting.matters });
-        case "/parcel/api/agent/waiting": return Response.json({ things: stats.waiting.plots });
+        case "/parcel/api/agent/waiting": return stats.waiting.counting-- > 0 ? Response.json({ things: [], counting: true }) : Response.json({ things: stats.waiting.plots, matters: stats.waiting.plots.length });
         case "/northdesk/api/agent/order": return trailPart("northdesk", searchParams);
         case "/invoices/api/agent/trail": return trailPart("invoices", searchParams);
         case "/reset": stats = fresh(); return Response.json({});
@@ -240,7 +240,7 @@ export function startFakeAgents(port = 0) {
         case "/parcel/files": stats.plotFiles = true; return Response.json({});
         case "/parcel/api/agent/chat": return local(body, parcelAnswer(body), request.signal);
         case "/parcel/confirm": stats.plan = "confirmed"; return Response.json({});
-        case "/parcel/": case "/": return new Response(Bun.file(new URL("./editor.html", import.meta.url)));
+        case "/parcel/": case "/": return new Response(Bun.file(new URL(searchParams.get("embed") === "app" ? "./plots.html" : "./editor.html", import.meta.url)));
         case "/writing/api/agent": return Response.json({ ...writing.about, skills: true, acts: true });
         case "/writing/api/agent/chat": return local(body, writingAnswer(body), request.signal);
         case "/invoices/api/agent": return Response.json({ ...invoices.about, files: stats.takes });

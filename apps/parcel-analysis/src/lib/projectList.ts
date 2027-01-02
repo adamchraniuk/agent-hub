@@ -24,6 +24,9 @@ export type ListedState =
   /** `marked`: what the first broken rule is about, by its place in the shapes. */
   | { kind: "broken"; fails: number; rule: string; detail: string; marked: number[] };
 
+/** Every variant breaks a rule and nobody has decided yet. The heading of the projects and the number in the hub both count by this. */
+export const isWaiting = ({ state }: { state: ListedState }): boolean => state.kind === "broken";
+
 export interface ListedProject {
   id: string;
   version: string;

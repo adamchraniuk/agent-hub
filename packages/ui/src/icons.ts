@@ -14,6 +14,7 @@ export const ICONS = {
   desk: "M3 9h18M5 9v10M19 9v10M13 9v5h6",
   fit: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5",
   graph: "M4 5h6v5H4zM14 14h6v5h-6zM10 7.500h7V14",
+  map: "M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14",
   layers: "M12 3l9 5-9 5-9-5zM3 13l9 5 9-5",
   list: "M4 6h16M4 12h16M4 18h16",
   minus: "M5 12h14",

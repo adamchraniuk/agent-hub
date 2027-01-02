@@ -112,6 +112,12 @@ export interface InvoicesView {
   tab?: "queue" | "add";
 }
 
+/** What the app of the plots shows: a project, or the map at a place. */
+export interface PlotsView {
+  parcel?: string;
+  at?: string;
+}
+
 export const PLOT_ID = /^\d{6}_\d\.\d{4}\.(?:AR_\d+\.)?\d+(?:\/\d+)?$/;
 
 /** From the first on the desk to the last. */
@@ -126,7 +132,7 @@ export const sourceOf = (kind: WaitingKind): WaitingSource => WAITING_AGENTS.fin
 /** Where a thing opens: a conversation, a view of the invoices, or the main plot of a project with the variant to begin with. */
 export type Opens = { conversation: string } | { view: InvoicesView } | { plot: string; variant?: number };
 export const MAX_REASON = 500;
-export interface WaitingAnswer { things: WaitingThing[]; /** How many the person meets on the screen of the agent, going one by one. */ matters?: number }
+export interface WaitingAnswer { things: WaitingThing[]; /** How many the person meets on the screen of the agent, going one by one. */ matters?: number; /** The agent has not counted everything yet, so it tells nothing and has to be asked again. */ counting?: boolean }
 /** Something that only the person can move on. The texts are ready. It says where the decision is made. */
 export interface WaitingThing {
   id: string;
@@ -324,6 +330,8 @@ export interface TurnContext {
   parcelVariant?: number;
   /** The editor of a plot is open next to the conversation. */
   parcelOpen?: boolean;
+  /** The project that the page of the app shows, when the message is about it. */
+  plot?: string;
 }
 
 /** The agents that know a part of a Trail. */

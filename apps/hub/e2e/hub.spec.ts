@@ -247,7 +247,7 @@ test("a file that the agent refuses stays by the field with the reason, and the 
   await expect(page.getByRole("list", { name: "Wysłane pliki" }).getByRole("listitem")).toHaveText(["dobra.pdf"]);
   await expect(picked.getByRole("listitem")).toHaveCount(1);
   await expect(page.getByRole("textbox", { name: "Wiadomość", exact: true })).toHaveValue("");
-  expect((await stats(page)).bodies.at(-1).body).toMatchObject({ text: "Ile to razem?", files: [{ name: "dobra.pdf" }] });
+  await expect.poll(async () => (await stats(page)).bodies.at(-1)?.body).toMatchObject({ text: "Ile to razem?", files: [{ name: "dobra.pdf" }] });
 });
 
 test("files go also from the field of the window on the whole screen, and the chat fits a phone with them", async ({ page }) => {
@@ -500,7 +500,7 @@ test("the hub answers for itself: its services, and a button that goes straight 
   await expect(hub).toContainText("dobiera części do komputera");
   await expect(hub).not.toContainText("nikt");
   await hub.getByRole("button", { name: "Potrzebuję 30 ryz papieru A4" }).click();
-  await expect(answers(page, "Zamówienia z hurtowni")).toBeVisible();
+  await expect(answers(page, "Zamówienia z hurtowni").getByRole("region", { name: "Dostępność" })).toBeVisible();
   await hub.getByRole("button", { name: "Zła odpowiedź" }).click();
   await page.getByLabel("Co było nie tak?").fill("za długo");
   await page.getByRole("button", { name: "Dodaj do poprawy" }).click();

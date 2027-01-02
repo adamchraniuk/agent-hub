@@ -2,6 +2,8 @@ import { afterAll, beforeAll, beforeEach, expect, spyOn, test } from "bun:test";
 import { GET as waiting } from "@/app/api/agent/waiting/route";
 import { POST as layouts } from "@/app/api/layouts/route";
 import { PUT as project } from "@/app/api/project/route";
+import { GET as projects } from "@/app/api/projects/route";
+import { GET as states } from "@/app/api/projects/states/route";
 import { POST as site } from "@/app/api/site/route";
 import { POST as zoning } from "@/app/api/zoning/route";
 import { goodElements, layoutOf } from "@/testing/cards";
@@ -10,6 +12,7 @@ import { emptyStore } from "@/testing/store";
 import { DEMO_BESIDE } from "../demo";
 import * as rules from "../rules/check";
 import { emptyProject, type Project, type Variant } from "../project";
+import { isWaiting, type ListedProject } from "../projectList";
 import type { ProjectStore } from "./store";
 import type { WaitingPlot } from "./waiting";
 
@@ -147,22 +150,48 @@ test("a site is listed once, under its main plot, and a decision for other plots
   expect(await asked()).toEqual([]);
 });
 
-test("a check that takes too long is an error and not a part of the list, and the next question goes on from there", async () => {
+test("until every project is counted the answer says so and names nothing, and the next question goes on from there", async () => {
   await broken(NARROW, "detached-house");
   await broken(RECT, "garden");
   const check = spyOn(rules, "checkLayout");
   let now = 0;
-  const clock = spyOn(performance, "now").mockImplementation(() => (now += 1_500));
-  const ask = () => { now = 0; return waiting(new Request("http://localhost/api/agent/waiting")); };
+  const clock = spyOn(performance, "now").mockImplementation(() => (now += 2_500));
+  const ask = async () => { now = 0; return (await waiting(new Request("http://localhost/api/agent/waiting"))).json(); };
   try {
-    expect((await ask()).status).toBe(429);
+    expect(await ask()).toEqual({ things: [], counting: true });
     const before = check.mock.calls.length;
     expect(before).toBeGreaterThan(0);
-    expect((await ask()).status).toBe(200);
+    expect(await ask()).toMatchObject({ things: [{ matters: [RECT] }, { matters: [NARROW] }], matters: 2 });
     expect(check.mock.calls.length).toBe(2 * before);
     expect(await asked()).toHaveLength(2);
     expect(check.mock.calls.length).toBe(2 * before);
   } finally { clock.mockRestore(); check.mockRestore(); }
+});
+
+test("a hundred projects are never told as fewer, and a few questions count them all", async () => {
+  const { variants, zoning: limits } = await broken(NARROW, "detached-house");
+  for (let i = 1; i < 100; i++) await holder.parcelStore!.change(OLA.id, `326201_1.9999.${i}`, () => ({ ...emptyProject(`326201_1.9999.${i}`, "detached-house"), plots: [NARROW], zoning: limits, variants }));
+  let answer: { things: WaitingPlot[]; matters?: number; counting?: boolean };
+  let questions = 0;
+  do {
+    answer = (await (await waiting(new Request("http://localhost/api/agent/waiting"))).json()) as typeof answer;
+    questions++;
+    if (answer.counting) expect(answer.things).toEqual([]);
+  } while (answer.counting && questions < 20);
+  expect([answer.matters, answer.things.length]).toEqual([100, 100]);
+});
+
+test("the number for the hub is of the same projects that the list shows as broken", async () => {
+  await broken(NARROW, "detached-house");
+  await broken(SERVICE, "small-service");
+  await broken(RECT, "garden");
+  await save(SERVICE, { decision: DECISION });
+  await projects(new Request("http://localhost/api/projects"));
+  await states(new Request("http://localhost/api/projects/states"));
+  const list = (await (await projects(new Request("http://localhost/api/projects"))).json()) as { projects: ListedProject[] };
+  const { things, matters } = (await (await waiting(new Request("http://localhost/api/agent/waiting"))).json()) as { things: WaitingPlot[]; matters: number };
+  expect(list.projects.filter(isWaiting).map(({ id }) => id)).toEqual(things.map(({ plot }) => plot));
+  expect(matters).toBe(2);
 });
 
 test("nobody sees a project of somebody else, and the question saves nothing", async () => {

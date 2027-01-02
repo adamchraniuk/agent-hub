@@ -93,7 +93,9 @@ test("the agent of plots names only plots, each with the variant to begin with",
   const { plot: id, variant, ...thing } = plot;
   agentSays({ plots: [plot] });
   const response = await asked("gosia", "parcel", "guest");
-  expect([response.status, await response.json()]).toEqual([200, { things: [{ ...thing, opens: { plot: id, variant } }] }]);
+  expect([response.status, await response.json()]).toEqual([200, { things: [{ ...thing, opens: { plot: id, variant } }], matters: 1 }]);
+  agentSays({ counting: 1 });
+  expect(await (await asked("gosia", "parcel", "guest")).json()).toEqual({ things: [], counting: true });
   await quietly(async () => {
     agentSays({ plots: [DUPLICATE] });
     expect((await asked("ola", "parcel")).status).toBe(502);

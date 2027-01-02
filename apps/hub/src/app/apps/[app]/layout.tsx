@@ -4,11 +4,13 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { InvoicesApp } from "@/components/InvoicesApp";
+import { PlotsApp } from "@/components/PlotsApp";
 import { auth } from "@/lib/access";
-import { APPS, isApp, mayUseApp } from "@/lib/apps";
+import { type AppId, APPS, isApp, mayUseApp } from "@/lib/apps";
 import { config } from "@/lib/config";
 import "../../app.css";
 
+const PAGES = { invoices: InvoicesApp, plots: PlotsApp } satisfies Record<AppId, unknown>;
 type Params = Promise<{ app: string }>;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
@@ -24,6 +26,7 @@ export default async function Layout({ children, params }: { children: ReactNode
   const sent = await headers();
   const say = sayIn(languageOf(sent));
   const { name } = APPS[app];
+  const Page = PAGES[app];
   if (!mayUseApp(await auth().identify(sent).catch(() => null), APPS[app])) return <main className="stack"><h1>{say(name.pl, name.en)}</h1><p>{say("To konto nie ma dostępu do tej aplikacji.", "This account has no access to this app.")}</p></main>;
-  return <>{children}<InvoicesApp parcelAgent={config.parcel()} invoicesAgent={config.invoices()} /></>;
+  return <>{children}<Page parcelAgent={config.parcel()} invoicesAgent={config.invoices()} /></>;
 }

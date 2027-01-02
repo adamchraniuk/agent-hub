@@ -8,6 +8,7 @@ const slow = !!process.env.CI;
 export default defineConfig({
   testDir: "e2e",
   globalSetup: "./e2e/setup.ts",
+  globalTeardown: "./e2e/outside.ts",
   timeout: slow ? 120_000 : 30_000,
   workers: slow ? 2 : 4,
   fullyParallel: true,
@@ -22,9 +23,9 @@ export default defineConfig({
     gracefulShutdown: { signal: "SIGTERM", timeout: 8000 },
     reuseExistingServer: false,
   }, {
-    command: `bunx next start -H 127.0.0.1 -p ${port}`,
+    command: `rm -f test-results/outside.txt && bunx next start -H 127.0.0.1 -p ${port}`,
     url: `http://127.0.0.1:${port}/api/state`,
-    env: { AUTH_URL: `http://127.0.0.1:${AUTH_PORT}`, MODEL: "fake:demo", IMAGE_MODEL: "fake:demo", DATABASE_URL, HUB_URL: HOST },
+    env: { NODE_OPTIONS: `--import ${resolve("src/testing/offline.mjs")}`, AUTH_URL: `http://127.0.0.1:${AUTH_PORT}`, MODEL: "fake:demo", IMAGE_MODEL: "fake:demo", DATABASE_URL, HUB_URL: HOST },
     reuseExistingServer: false,
   }],
 });

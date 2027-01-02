@@ -6,7 +6,7 @@ import { type MapData, PLOT_ID } from "@/lib/contract";
 import { AgentFrame } from "./AgentFrame";
 
 /** Dragging an element saves it many times. */
-const SETTLED_MS = 1000;
+export const SETTLED_MS = 1000;
 
 interface Props {
   /** Address of the plots agent. Its own editor is shown here in a frame. */

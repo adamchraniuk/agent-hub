@@ -1,5 +1,5 @@
 import { problems } from "agent-graph";
-import { afterAll, beforeAll, beforeEach, expect, spyOn, test } from "bun:test";
+import { afterAll, beforeAll, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { POST } from "@/app/api/agent/chat/route";
 import { fromButton, readCommand, wantsReplaced } from "../agent/command";
@@ -7,7 +7,9 @@ import { checkedByUser } from "../agent/zoning";
 import { GRAPH } from "../flow/graph";
 import * as fake from "@/testing/fakeModel";
 import { asOla, OLA, signedInAs, signedOut } from "@/testing/people";
+import { emptyProject } from "../project";
 import * as service from "../server/service";
+import type { ProjectStore } from "../server/store";
 import { emptyStore } from "@/testing/store";
 
 const { loadProject, patchProject } = asOla(service);
@@ -25,8 +27,8 @@ afterAll(() => {
 
 const ID = "326201_1.4119.16/9";
 const linked = new Set(GRAPH.edges.flatMap((e) => [`${e.from}|${e.to}`, `${e.to}|${e.from}`]));
-async function say(text: string, selected?: number, last: object | null = { parcelId: ID }, artifact?: string) {
-  const response = await POST(new Request("http://localhost/x", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, last, selected, artifact }) }));
+async function say(text: string, selected?: number, last: object | null = { parcelId: ID }, artifact?: string, open?: string) {
+  const response = await POST(new Request("http://localhost/x", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, last, selected, artifact, open }) }));
   const chunks = (await response.text()).split("\n\n").filter((l) => l.startsWith("data: {")).map((l) => JSON.parse(l.slice(6)));
   const of = (type: string) => chunks.filter((c) => c.type === type);
   const steps = of("data-step").map((c) => c.data as { title: string; path: string[] });
@@ -233,4 +235,43 @@ test("limits typed while the agent reads the plan are not accepted for the perso
   } finally {
     agent.mockRestore();
   }
+});
+
+describe("with a project open beside the conversation", () => {
+  const OTHER = "326201_1.2010.9/36";
+  const rows = async () => (await (holder.parcelStore as ProjectStore).all(OLA.id)).map(({ project }) => project.parcelId).sort();
+
+  test("the words are about the open project and not about the last card, and the answer names it", async () => {
+    await say("Chcę dom wolnostojący z tarasem");
+    await patchProject(OTHER, { name: "Ogród babci" });
+    const answer = await say("Chcę ogród", 0, { parcelId: ID }, undefined, OTHER);
+    expect(answer.card).toMatchObject({ parcelId: OTHER });
+    expect(answer.text).toStartWith("Gotowe warianty (Ogród babci, działka 326201_1.2010.9/36): ");
+    const before = await loadProject(ID);
+    const changed = await say("Usuń pierwszą rabatę", 0, { parcelId: ID }, undefined, OTHER);
+    expect(changed.text).toContain("(Ogród babci, działka 326201_1.2010.9/36)");
+    expect(await loadProject(ID)).toEqual(before);
+  });
+
+  test("a plot named in the words wins over the open one", async () => {
+    await patchProject(OTHER, { name: "Ogród babci" });
+    expect((await say(`Pokaż działkę ${ID}`, 0, null, undefined, OTHER)).card).toMatchObject({ parcelId: ID });
+  });
+
+  test("a project that this person does not have gets a plain answer, and nothing is made or changed", async () => {
+    await patchProject(ID, { name: "Dom" });
+    signedInAs({ ...OLA, id: "ewa" });
+    try {
+      await (holder.parcelStore as ProjectStore).change("ewa", OTHER, () => ({ ...emptyProject(OTHER, null), name: "Ewy" }));
+    } finally { signedInAs(OLA); }
+    const before = await loadProject(ID);
+    for (const open of [OTHER, "326201_1.9999.1", "no such number"]) for (const words of ["Chcę dom wolnostojący z tarasem", "Ile ma działka?", `Dodaj działkę ${OTHER}`]) {
+      const answer = await say(words, 0, { parcelId: ID }, undefined, open);
+      expect(answer.text).toBe(`Nie masz projektu działki ${open}, więc niczego nie zmieniam. Otwórz swój projekt albo napisz numer działki w wiadomości.`);
+      expect([answer.card, answer.artifacts, answer.steps]).toEqual([undefined, [], []]);
+    }
+    expect(await rows()).toEqual([ID]);
+    expect(await loadProject(ID)).toEqual(before);
+    expect((await (holder.parcelStore as ProjectStore).get("ewa", OTHER))?.name).toBe("Ewy");
+  });
 });

@@ -22,7 +22,8 @@ interface Props {
   canUndo: boolean;
   onOpen: (id: string | null) => void;
   onUndo: () => void;
-  onTask: (note: Note) => void;
+  /** Absent while the project is changing. */
+  onTask?: (note: Note) => void;
 }
 
 export function Marks({ place: { toScreen, size: [width, height], covered }, marks, open, canUndo, onOpen, onUndo, onTask }: Props) {
@@ -59,7 +60,7 @@ export function Marks({ place: { toScreen, size: [width, height], covered }, mar
               <strong>{named(n.title)}</strong>
               <p>{n.detail}</p>
               <small>{named(n.source)}</small>
-              {n.status === "verify" && <button type="button" className="s" onClick={() => onTask(n)}>{say("Dodaj zadanie", "Add a task")}</button>}
+              {n.status === "verify" && <button type="button" className="s" disabled={!onTask} onClick={() => onTask?.(n)}>{say("Dodaj zadanie", "Add a task")}</button>}
             </div>
           ))}
           <div className="row">
