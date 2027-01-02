@@ -90,6 +90,7 @@ In a few sentences, in their language:
 - the command from step 5, if they have no account yet;
 - one message to try for each agent: "Do you have A4 printer paper?", "Build me an office PC for up to 5000 PLN", "Show me the plot 326201_1.4119.16/9", "Correct: Yesterday I goed to the shop", "What is missing for Kwarcowa Piekarnia last month?";
 - the invoice assistant answers in the chat, and also has a page of its own for people with an account: http://127.0.0.1:3060. All its data is made up;
+- to save a copy of the key of the invoice files in their password manager, because without it nobody opens those files again. They run `docker compose exec agent-hub cat /data/invoice-assistant/originals.key` in their own terminal; do not run it yourself. Without Docker the key is in `apps/invoice-assistant/.local/originals.key`;
 - how to stop it: `docker compose down`. The data stays, and `docker compose up -d` starts it again. Without Docker it is Ctrl+C in the terminal where it runs.
 
 ## When something is wrong
