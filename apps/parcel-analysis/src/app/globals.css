@@ -43,7 +43,7 @@ p.bad, span.bad, div.bad { color: var(--bad); font-size: var(--t2); }
 .bar .menu > summary { min-height: var(--ctl); }
 .design-bar > button:is([aria-pressed=true], [aria-expanded=true]:not(.state)), .tools > button[aria-pressed=true] { background: var(--pick); border-color: var(--act); }
 .state { font-weight: 600; } .state.bad { background: var(--bad-bg); border-color: var(--bad); color: var(--bad); } .state.warn { background: var(--warn-bg); border-color: var(--warn); color: var(--warn); } .state.ok { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); }
-.tools :is(button, summary) { display: inline-flex; gap: 7px; align-items: center; padding: 0 11px; }
+.tools :is(button, summary) { display: inline-flex; gap: 7px; align-items: center; justify-content: center; min-width: var(--ctl); padding: 0 11px; }
 .words { display: flex; gap: 8px; align-items: end; padding: 9px 14px; border-top: 1px solid var(--line); background: var(--side); } .words textarea { resize: none; field-sizing: content; max-height: 7.5rem; } .words textarea:placeholder-shown { field-sizing: fixed; white-space: nowrap; overflow: hidden; } .words button { flex: none; }
 .canvas { position: relative; min-height: 0; overflow: hidden; background: var(--d-out); }
 .under { position: absolute; inset: 0; } .drawing { position: absolute; inset: 0; }
@@ -151,7 +151,9 @@ p.bad, span.bad, div.bad { color: var(--bad); font-size: var(--t2); }
 .stage aside { position: absolute; top: 0; right: 0; bottom: 0; width: min(24rem, 92vw); overflow-y: auto; padding: 16px; background: var(--bg); display: grid; gap: 12px; align-content: start; } .stage aside > button { justify-self: start; } .stage aside figure { display: grid; gap: 6px; } .stage aside figure img { width: 100%; border-radius: var(--r2); display: block; } .stage aside h2 { font-size: var(--t4); } .stage > .error { position: absolute; left: 12px; right: 12px; top: 12px; border-radius: var(--r2); }
 
 @container plot (max-width: 1240px) { .with-panel .drawing { right: 316px; } }
-@container plot (max-width: 1080px) { .tools > :is(button, .menu > summary, details) > span, .tools summary span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+@container plot (max-width: 1240px) { .tools > .brief > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+@container plot (max-width: 1060px) { .tools summary span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+@container plot (max-width: 980px) { .tools > :is(button, .menu > summary, details) > span, .tools summary span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
 @container plot (max-width: 760px) {
   .columns.beside { grid-template: minmax(150px, 34%) minmax(0, 1fr) / minmax(0, 1fr); } .side { order: 2; border: 0; border-top: 1px solid var(--line); } .beside .tools { position: absolute; right: 0; top: 0; z-index: 2; } .beside .canvas { grid-row: 1 / -1; } .beside .below { position: absolute; inset: 0 0 auto; }
   .with-panel .drawing { right: 0; bottom: 52%; } .with-panel .tip { left: 50%; max-width: calc(100% - 20px); } .details { inset: 48% 0 0; width: auto; border: 0; border-top: 1px solid var(--line); }
@@ -163,6 +165,6 @@ p.bad, span.bad, div.bad { color: var(--bad); font-size: var(--t2); }
   .top > .tag { display: none; }
   .bubble { inset: auto 8px 8px !important; width: auto; max-height: 70% !important; }
 }
-@container plot (max-width: 430px) { .tools > .roomy { display: none; } .tools { flex-wrap: nowrap; gap: 4px; padding: 6px 8px; } .tools > * { flex: 1 1 0; min-width: 0; } .tools > .seg { flex-grow: 3; } .tools .seg button { flex: 1; } .tools :is(button, summary) { padding: 0; justify-content: center; } .tools details.menu > summary { padding: 0; width: 100%; } .tools .menu label { justify-content: start; } .beside .tools > * { flex: none; } .beside .tools :is(button, details.menu > summary) { width: 40px; } .versus button { font-size: var(--t2); padding: 0 8px; } .steps-row .other { padding: 0 12px; font-size: var(--t2); } }
+@container plot (max-width: 430px) { .tools > .roomy { display: none; } .tools { flex-wrap: nowrap; gap: 4px; padding: 6px 8px; } .tools > * { flex: 1 1 0; min-width: 0; } .tools > .seg { flex-grow: 3; } .tools .seg button { flex: 1; } .tools :is(button, summary) { min-width: 0; padding: 0; justify-content: center; } .tools details.menu > summary { padding: 0; width: 100%; } .tools .menu label { justify-content: start; } .beside .tools > * { flex: none; } .beside .tools :is(button, details.menu > summary) { width: 40px; } .versus button { font-size: var(--t2); padding: 0 8px; } .steps-row .other { padding: 0 12px; font-size: var(--t2); } }
 @media (max-width: 960px) { .stage .hint { display: none; } }
 @media (max-width: 600px) { .walk { width: 100vw; height: 100dvh; border: 0; border-radius: 0; } .walk header .time { flex-basis: 100%; gap: 4px 10px; } }

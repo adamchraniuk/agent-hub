@@ -320,3 +320,26 @@ test.describe(() => {
     await expect(page.getByTestId("paving-size")).toContainText("szerokość 1,20 m");
   });
 });
+
+for (const [touch, n] of [[false, 50], [true, 51]] as const) test.describe(() => {
+  test.use({ storageState: ownState(n), hasTouch: touch, isMobile: touch });
+  test(`the toolbar stays in one row, and every button has its name${touch ? ", with a finger too" : ""}`, async ({ page, context }) => {
+    await page.setViewportSize({ width: 1280, height: 700 });
+    await start(page);
+    for (const language of ["pl", "en"]) {
+      await context.addCookies([{ name: "agent-hub.language", value: language, domain: "127.0.0.1", path: "/" }]);
+      await page.reload();
+      await page.getByRole("tab", { name: language === "pl" ? "Projekt" : "Design" }).click();
+      for (const width of [981, 1000, 1060, 1061, 1100, 1240, 1241, 1280]) {
+        await page.setViewportSize({ width, height: 700 });
+        const all = await page.locator(".tools").locator("button, summary").evaluateAll((list) => list.filter((e) => e.checkVisibility()).map((e) => {
+          const { y, width, height, right } = e.getBoundingClientRect();
+          return { name: e.getAttribute("aria-label") ?? e.textContent, titled: e.hasAttribute("title") || e.hasAttribute("aria-label"), y: Math.round(y), width, height, right };
+        }));
+        expect(all.length).toBeGreaterThan(10);
+        expect([language, width, new Set(all.map((b) => b.y)).size]).toEqual([language, width, 1]);
+        expect(all.filter((b) => !b.name || !b.titled || b.right > width || (touch && Math.min(b.width, b.height) < 44))).toEqual([]);
+      }
+    }
+  });
+});
