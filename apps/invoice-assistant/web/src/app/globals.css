@@ -305,6 +305,7 @@ button[aria-disabled="true"], button[aria-disabled="true"]:hover { cursor: progr
 .beginning .blank { display: grid; gap: 14px; justify-items: center; padding: 44px 20px; border: 2px dashed var(--on-desk-2); border-radius: 2px; text-align: center; }
 .first { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 24px 46px; align-items: start; }
 .first > div { display: grid; gap: 14px; }
+.first .todo button { flex-direction: column; align-items: start; justify-content: center; }
 .beginning .pile { position: relative; display: block; width: calc(100% - 14px); padding: 0; border: 0; border-radius: 2px; background: none; color: var(--ink); text-align: left; line-height: 1.5; }
 .pile.p1::before, .pile.p2::before, .pile.p2::after { content: ""; position: absolute; inset: 0; border-radius: 2px; background: color-mix(in srgb, var(--paper), var(--ink) 9%); box-shadow: var(--rest); }
 .pile.p1::before, .pile.p2::before { rotate: 1.6deg; translate: 11px 6px; }
@@ -324,14 +325,14 @@ button[aria-disabled="true"], button[aria-disabled="true"]:hover { cursor: progr
 .face .strip b { display: block; }
 
 .cord { position: relative; display: flex; gap: 18px; margin-top: 8px; padding: 70px 4px 16px; overflow-x: auto; background: linear-gradient(var(--thread), var(--thread)) 0 54px / 100% 3px no-repeat; }
-.cord > li { position: relative; flex: 1 0 150px; max-width: 250px; }
+.cord > li { position: relative; flex: 1 0 190px; max-width: 250px; }
 .cord > li::before { content: ""; position: absolute; z-index: 1; left: 18px; top: -25px; width: 9px; height: 36px; border-radius: 2px; background: light-dark(#d9b27c, #a37c49); box-shadow: 0 1px 2px rgb(0 0 0/.4); }
 .cord p { position: absolute; top: -70px; left: 0; color: var(--on-desk-2); font-size: var(--t2); line-height: 1.35; white-space: nowrap; }
 .cord p b { color: var(--on-desk); }
 .cord p small { display: block; color: inherit; }
 .due { overflow: hidden; padding: 12px 0 4px; border-radius: 2px; background: var(--paper); color: var(--ink); box-shadow: var(--rest); }
 .beginning .due button { display: block; width: 100%; min-height: var(--tap); padding: 8px 14px; border: 0; border-radius: 0; background: none; text-align: left; line-height: 1.35; }
-.due button + button, .due details { border-top: 1px solid var(--line); }
+.beginning .due button + button, .due details { border-top: 1px solid var(--line); }
 .due b { font-size: 17px; }
 .due button:hover b, .accounts button:hover b:first-child, .added button:hover b { text-decoration: underline; text-underline-offset: 3px; }
 .due small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
