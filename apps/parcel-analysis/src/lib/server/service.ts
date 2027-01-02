@@ -17,7 +17,7 @@ import { mainPlan, withUser } from "../card";
 import { factsOf } from "../chat/facts";
 import { plantFacts } from "../chat/plantFacts";
 import { DEMO_PARCELS, fixtureName, resolutionName } from "../demo";
-import { editsSince, takenBack } from "../edits";
+import { editsSince, flattened, takenBack } from "../edits";
 import type { Note } from "../flow/trace";
 import { areaOf, bounds, subtract } from "../geo/polygon";
 import { named, variantName } from "../names";
@@ -539,7 +539,9 @@ async function revise(id: string, index: number, request: string, signal?: Abort
     return { variants: latest.variants.map((v, i) => (i === index ? { ...run, edited: variant.edited } : v)) };
   });
   live?.({ title: say("Zapis wariantu", "Saving the variant"), path: SAVED, ms: null, tone: "ok" });
-  return { ...saved, notice: takenBack(edits, run.layout.elements, variant.layout.elements) };
+  const notice = takenBack(edits, run.layout.elements, variant.layout.elements);
+  const back = flattened(variant.layout.elements, run.layout.elements).length > 0 && say("„Cofnij” przywraca wszystko sprzed tej poprawki.", "“Undo” brings back everything from before this correction.");
+  return { ...saved, notice: [notice, back].filter(Boolean).join(" ") };
 }
 
 export async function exportInput(id: string, index: number) {

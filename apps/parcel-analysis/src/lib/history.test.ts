@@ -42,3 +42,9 @@ test("the same gesture on another variant is a step of its own", () => {
   h = recorded(h, at("second", 1), "x-terrace-1");
   expect(h.past.map((s) => s.at)).toEqual([0, 1]);
 });
+
+test("a step of the agent stays one when it is taken back and repeated", () => {
+  const h = recorded(emptyHistory<string>(), { ...at("before"), agent: true });
+  const back = stepped(h, "past", () => "after")!.history;
+  expect(stepped(back, "next", () => "before")!.history.past).toEqual([{ ...at("before"), agent: true }]);
+});

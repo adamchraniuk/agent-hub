@@ -4,6 +4,7 @@ import { cutByLines, plotArea, plotGround } from "../card";
 import {
   area, areaOf, bounds, capsule, dist, distanceToSides, gap, intersect, overlapArea, type Point, type Polygon, pointInPolygon, pointToSegment, polygonDistance, rectangle, type Ring, type Segment, segmentDistance, segments, subtract, union,
 } from "../geo/polygon";
+import { type Line, lengthOf } from "../geo/ribbon";
 import { decimal, KIND_NAMES, kindName } from "../names";
 import type { Assumptions, Brief, Edge, ElementKind, Layout, LayoutElement, ParcelCard, SourceName, Wall, Zoning, ZoningKey } from "../types";
 import { checkGarden } from "./garden";
@@ -88,6 +89,11 @@ export function shapeOf(e: LayoutElement): Ring {
   const t = (e.rotation * Math.PI) / 180;
   const [cos, sin] = [Math.cos(t), Math.sin(t)];
   return outline.map(([u, v]) => [e.x + u * e.width * cos - v * e.depth * sin, e.y + u * e.width * sin + v * e.depth * cos]);
+}
+
+/** The middle of a path in metres. Null for everything that is not drawn as a line. */
+export function lineOf(e: LayoutElement): Line | null {
+  return e.line ? { ...e.line, points: shapeOf({ ...e, outline: e.line.points }) } : null;
 }
 
 export function wallsOf(e: LayoutElement): { wall: Wall; segment: Segment; normal: Point; openings: boolean }[] {
@@ -499,13 +505,15 @@ export function checkCompany(rule: CompanyRule, id: string, elements: LayoutElem
       return report(`Liczba elementów: ${KIND_NAMES[rule.kind].pl}`, ok ? [] : [{ text: say(`Jest ${n}, dozwolone ${rule.min ?? 0}–${rule.max ?? "∞"}`, `There are ${n}, allowed ${rule.min ?? 0}–${rule.max ?? "∞"}`), ids: of(rule.kind).map((e) => e.id) }], say(`Jest ${n}.`, `There are ${n}.`));
     }
     case "size": {
+      const sizeOf = (e: LayoutElement) => { const line = lineOf(e); return line ? [line.width, lengthOf(line)] as const : [e.width, e.depth] as const; };
       const bad = of(rule.kind).filter((e) => {
-        const [short, long] = rule.kind === "drive" || rule.kind === "path" ? [Math.min(e.width, e.depth), Math.max(e.width, e.depth)] : [e.width, e.depth];
+        const [width, depth] = sizeOf(e);
+        const [short, long] = rule.kind === "drive" || rule.kind === "path" ? [Math.min(width, depth), Math.max(width, depth)] : [width, depth];
         return short < (rule.minWidth ?? 0) - TOLERANCE || short > (rule.maxWidth ?? Infinity) + TOLERANCE || long < (rule.minDepth ?? 0) - TOLERANCE || long > (rule.maxDepth ?? Infinity) + TOLERANCE;
       });
       const range = (min?: number, max?: number) => (min === undefined && max === undefined ? say("dowolna", "any") : `${min ?? 0}–${max ?? "∞"} m`);
       const limits = say(`szerokość ${range(rule.minWidth, rule.maxWidth)}, długość ${range(rule.minDepth, rule.maxDepth)}`, `width ${range(rule.minWidth, rule.maxWidth)}, length ${range(rule.minDepth, rule.maxDepth)}`);
-      return report(`Wymiary: ${KIND_NAMES[rule.kind].pl}`, bad.map((e) => ({ text: `${e.label}: ${m(e.width)} × ${m(e.depth)} (${limits})`, ids: [e.id] })), say(`Zgodne: ${limits}.`, `As required: ${limits}.`));
+      return report(`Wymiary: ${KIND_NAMES[rule.kind].pl}`, bad.map((e) => ({ text: `${e.label}: ${sizeOf(e).map(m).join(" × ")} (${limits})`, ids: [e.id] })), say(`Zgodne: ${limits}.`, `As required: ${limits}.`));
     }
     case "footprint": {
       const total = buildings.reduce((sum, b) => sum + b.width * b.depth, 0);

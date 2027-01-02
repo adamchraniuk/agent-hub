@@ -1,7 +1,8 @@
 import { say } from "language";
 import { area, type Point, type Ring, type Segment, dist, pointInPolygon, segments } from "../geo/polygon";
+import { lengthOf } from "../geo/ribbon";
 import { decimal } from "../names";
-import { shapeOf } from "../rules/check";
+import { lineOf, shapeOf } from "../rules/check";
 import type { LayoutElement, ParcelCard } from "../types";
 import { sizeText } from "./labels";
 import { roofHeight } from "./sun";
@@ -23,6 +24,8 @@ function corners(ring: Ring): Ring {
 /** Sides that a person can measure with a tape. A rectangle gives its width and depth. Null for a circle and for a soft line, which has no sides. */
 export function sidesOf(e: LayoutElement): Segment[] | null {
   if (e.kind === "tree" || (e.round && !e.outline)) return null;
+  const line = lineOf(e);
+  if (line) return line.round && line.points.length > 2 ? null : line.points.slice(1).map((b, i): Segment => [line.points[i]!, b]).filter(([a, b]) => dist(a, b) >= SHORTEST);
   if (!e.outline) return segments(shapeOf(e)).slice(0, 2);
   const ring = corners(shapeOf(e));
   const soft = ring.filter((p, i) => turn(ring[(i + ring.length - 1) % ring.length]!, p, ring[(i + 1) % ring.length]!) < 35).length;
@@ -70,7 +73,9 @@ export function heightText(e: LayoutElement): string | null {
 /** Everything needed to mark an element out on the ground. */
 export function dimensionText(e: LayoutElement): string {
   const parts = [sizeText(e)];
-  if (e.outline) {
+  const line = lineOf(e);
+  if (line) parts.push(say(`szerokość ${n(line.width)} m`, `${n(line.width)} m wide`), say(`długość ${n(lengthOf(line))} m`, `${n(lengthOf(line))} m long`));
+  else if (e.outline) {
     const [length, width] = extent(shapeOf(e));
     const sides = sidesOf(e);
     const rectangular = sides?.length === 4 && area([shapeOf(e)]) > length * width * 0.97;
@@ -96,7 +101,8 @@ const REAL: Partial<Record<string, { least: [short: number, long: number]; most:
 export function unrealSize(e: LayoutElement): string | null {
   const real = REAL[e.kind === "furniture" ? e.item ?? "other" : e.kind];
   if (!real || e.existing) return null;
-  const [long, short] = e.outline ? extent(shapeOf(e)) : [Math.max(e.width, e.depth), Math.min(e.width, e.depth)];
+  const line = lineOf(e);
+  const [long, short] = line ? [Math.max(lengthOf(line), line.width), Math.min(lengthOf(line), line.width)] : e.outline ? extent(shapeOf(e)) : [Math.max(e.width, e.depth), Math.min(e.width, e.depth)];
   const size = ([s, l]: [number, number]) => `${n(l)} × ${n(s)} m`;
   const slack = 0.01;
   if (short < real.least[0] - slack || long < real.least[1] - slack) return say(`${e.label}: ${size([short, long])}, a najmniejszy prawdziwy rozmiar to ${size(real.least)}`, `${e.label}: ${size([short, long])}, but the smallest real size is ${size(real.least)}`);

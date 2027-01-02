@@ -11,12 +11,17 @@ import type { LayoutElement } from "@/lib/types";
 import { num } from "./api";
 import { useStudio } from "./LookPicture";
 import { Picture } from "./PieceGallery";
+import type { PavingMode } from "./usePaving";
 
 const FORMS: Record<Form, Both> = { tree: { pl: "Drzewa", en: "Trees" }, shrub: { pl: "Krzewy", en: "Shrubs" }, perennial: { pl: "Byliny", en: "Perennials" }, grass: { pl: "Trawy", en: "Grasses" } };
+const PAVING_WAYS: { mode: PavingMode; name: Both }[] = [
+  { mode: "area", name: { pl: "Dowolna powierzchnia", en: "A surface of any shape" } },
+  { mode: "path", name: { pl: "Ścieżka z zakrętami", en: "A path with bends" } },
+];
 const MOST_FOUND = 40;
 const EDGE_PX = 8;
 
-export type Choice = { surface: Surface } | { species: Species } | { piece: Piece };
+export type Choice = { paving: PavingMode } | { surface: Surface } | { species: Species } | { piece: Piece };
 type View = "element" | "add" | { set: PieceSet } | { form: Form };
 
 interface Props {
@@ -98,6 +103,7 @@ export function PlanMenu({ screen, above, element, garden, covered, canPaste, ca
   );
   const more = (words: string, to: View) => <button key={words} type="button" onClick={() => setView(to)}><span>{words}</span><small aria-hidden="true">›</small></button>;
   const surface = (kind: Surface) => <button key={kind} type="button" onClick={(e) => onChoose({ surface: kind }, e.detail === 0)}><i className={`swatch ${kind}`} /><span>{SURFACE_NAMES[kind][language]}</span><small>{say("narysuj", "draw")}</small></button>;
+  const paving = ({ mode, name }: (typeof PAVING_WAYS)[number]) => <button key={mode} type="button" onClick={(e) => onChoose({ paving: mode }, e.detail === 0)}><i className="swatch path" /><span>{name[language]}</span><small>{say("po punktach", "by points")}</small></button>;
   const plant = (s: Species) => <button key={s.id} type="button" onClick={(e) => onChoose({ species: s }, e.detail === 0)}><i className="swatch" style={{ background: s.bloom?.[2] ?? s.leaf }} /><span>{s.name[language]}</span><small>{num(s.spread, 1)} × {num(s.height, 1)} m</small></button>;
   const thing = (p: Piece) => <button key={p.id} type="button" className="pictured" data-piece={p.id} onClick={(e) => onChoose({ piece: p }, e.detail === 0)}><Picture piece={p} studio={studio} onDraw={setDrawing} /><span>{p.name[language]}</span><small>{num(p.width, 1)} × {num(p.depth, 1)} m</small></button>;
 
@@ -107,16 +113,19 @@ export function PlanMenu({ screen, above, element, garden, covered, canPaste, ca
       const words = plain(text).split(/\s+/).filter(Boolean);
       const has = (names: string) => words.every((w) => plain(names).includes(w));
       const surfaces = SURFACES.filter((k) => has(`${SURFACE_NAMES[k].pl} ${SURFACE_NAMES[k].en}`));
+      const ways = PAVING_WAYS.filter(({ name }) => has(`${name.pl} ${name.en} kostka paving`));
       const plants = species().filter((s) => has(`${s.name.pl} ${s.name.en} ${s.latin}`));
       const things = findPieces(knownPieces(), { text });
-      if (!surfaces.length && !plants.length && !things.length) return <p role="status">{say("Nic nie pasuje. Wpisz inne słowo.", "Nothing fits. Type another word.")}</p>;
-      return <>{surfaces.map(surface)}{plants.slice(0, MOST_FOUND).map(plant)}{things.slice(0, MOST_FOUND).map(thing)}{things.length > MOST_FOUND && <p>{say(`I jeszcze ${things.length - MOST_FOUND}. Wpisz więcej, żeby zawęzić.`, `And ${things.length - MOST_FOUND} more. Type more to narrow it down.`)}</p>}</>;
+      if (!ways.length && !surfaces.length && !plants.length && !things.length) return <p role="status">{say("Nic nie pasuje. Wpisz inne słowo.", "Nothing fits. Type another word.")}</p>;
+      return <>{ways.map(paving)}{surfaces.map(surface)}{plants.slice(0, MOST_FOUND).map(plant)}{things.slice(0, MOST_FOUND).map(thing)}{things.length > MOST_FOUND && <p>{say(`I jeszcze ${things.length - MOST_FOUND}. Wpisz więcej, żeby zawęzić.`, `And ${things.length - MOST_FOUND} more. Type more to narrow it down.`)}</p>}</>;
     }
     if (typeof view === "object" && "set" in view) return knownPieces().filter((p) => p.set === view.set).map(thing);
     if (typeof view === "object") return species().filter((s) => s.form === view.form).map(plant);
     return (
       <>
-        <h3>{say("Narysuj powierzchnię", "Draw a surface")}</h3>
+        <h3>{say("Narysuj kostkę punkt po punkcie", "Draw paving point by point")}</h3>
+        {PAVING_WAYS.map(paving)}
+        <h3>{say("Narysuj prostokąt", "Draw a rectangle")}</h3>
         {SURFACES.map(surface)}
         <h3>{say("Rośliny", "Plants")}</h3>
         {(Object.keys(FORMS) as Form[]).filter((form) => species().some((s) => s.form === form)).map((form) => more(FORMS[form][language], { form }))}
