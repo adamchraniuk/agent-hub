@@ -4,6 +4,7 @@ import type { Identity } from "auth-client";
 import { type Database, json, type Queries } from "database";
 import { say } from "language";
 import { type Company, type Correction, type Decided, type Decision, type Direction, type Finding, type Invoice, type InvoiceList, type InvoiceState, type InvoiceSummary, type Line, type OutOfScope, STOPS_APPROVAL, type Undone } from "../../../shared/types.ts";
+import { Originals } from "../core/originals.ts";
 import { polishDay } from "../core/polishDay.ts";
 import { type Clock, CLOCK, DATABASE } from "../core/tokens.ts";
 import { saveLinePassages } from "../contents/passages.ts";
@@ -36,7 +37,7 @@ const attentionOf = (id: string, findings: Finding[]) => findings.filter(({ invo
 
 @Injectable()
 export class InvoicesService {
-  constructor(@Inject(DATABASE) private readonly db: Database, @Inject(CLOCK) private readonly clock: Clock, private readonly offices: OfficeService, private readonly findings: FindingsService) {}
+  constructor(@Inject(DATABASE) private readonly db: Database, @Inject(CLOCK) private readonly clock: Clock, private readonly offices: OfficeService, private readonly findings: FindingsService, private readonly originals: Originals) {}
 
   async list(owner: string, query: ListQuery): Promise<InvoiceList> {
     await this.offices.ensure(owner);
@@ -202,22 +203,24 @@ export class InvoicesService {
   }
 
   async original(owner: string, id: string): Promise<{ name: string; type: string; content: Buffer }> {
-    const file = await this.db.one<{ name: string; type: string; content: Buffer }>(
-      "SELECT imports.name, type, content FROM invoices JOIN imports ON imports.id = import_id WHERE invoices.owner = $1 AND invoices.id::text = $2",
+    const safe = await this.originals.safe();
+    const file = await this.db.one<{ id: string; name: string; type: string; content: Buffer }>(
+      "SELECT imports.id, imports.name, type, content FROM invoices JOIN imports ON imports.id = import_id WHERE invoices.owner = $1 AND invoices.id::text = $2",
       [owner, id],
     );
     if (!file) throw new NotFoundException(say("Ta faktura nie ma pliku.", "This invoice has no file."));
-    return file;
+    return { name: file.name, type: file.type, content: safe.openContent(file.id, file.content) };
   }
 
   async picture(owner: string, id: string, page: string): Promise<Buffer> {
     const none = () => new NotFoundException(say("Nie ma takiej strony.", "There is no such page."));
-    const file = await this.db.one<{ type: string; content: Buffer }>(
-      "SELECT type, content FROM invoices JOIN imports ON imports.id = import_id WHERE invoices.owner = $1 AND invoices.id::text = $2 AND $3 IN (SELECT number::text FROM generate_series(1, pages) AS number)",
+    const safe = await this.originals.safe();
+    const file = await this.db.one<{ id: string; type: string; content: Buffer }>(
+      "SELECT imports.id, type, content FROM invoices JOIN imports ON imports.id = import_id WHERE invoices.owner = $1 AND invoices.id::text = $2 AND $3 IN (SELECT number::text FROM generate_series(1, pages) AS number)",
       [owner, id, page],
     );
     if (!file) throw none();
-    const picture = await pictureOf(file.content, file.type, Number(page));
+    const picture = await pictureOf(safe.openContent(file.id, file.content), file.type, Number(page));
     if (!picture) throw none();
     return picture;
   }

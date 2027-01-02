@@ -4,10 +4,11 @@ import type { Identity } from "auth-client";
 import type { Database } from "database";
 import { type Both, inSpoken, say } from "language";
 import type { Import, Imported, ImportList, Source as SourceName } from "../../../shared/types.ts";
+import { Originals } from "../core/originals.ts";
 import { DATABASE } from "../core/tokens.ts";
 import { OfficeService } from "../office/office.service.ts";
 import { newSide } from "./bringIn.ts";
-import { type Asking, type ReadInvoice, SOURCES, type Sources } from "./source.ts";
+import { type Asking, SOURCES, type Sources } from "./source.ts";
 import { ImportWorker } from "./worker.ts";
 
 /** Together with their originals, which stay in the database. */
@@ -21,10 +22,12 @@ export class ImportsService {
     @Inject(SOURCES) private readonly sources: Sources,
     private readonly offices: OfficeService,
     private readonly worker: ImportWorker,
+    private readonly originals: Originals,
   ) {}
 
   async list(owner: string, only?: string[]): Promise<ImportList> {
-    const imports = await this.db.all<Omit<Import, "error" | "sides"> & { error: Both | null; read: ReadInvoice | null }>(
+    const safe = await this.originals.safeOrNull();
+    const imports = await this.db.all<Omit<Import, "error" | "sides"> & { error: Both | null; read: Buffer | null }>(
       `SELECT id, source, name, state, error, known, (
          SELECT COALESCE(json_agg(json_build_object('id', invoices.id, 'companyId', company_id, 'number', number) ORDER BY direction DESC), '[]')
          FROM invoices WHERE invoices.id = ANY (invoice_ids)
@@ -32,18 +35,23 @@ export class ImportsService {
        FROM imports WHERE owner = $1 AND ($2::uuid[] IS NULL OR id = ANY ($2)) ORDER BY position DESC`,
       [owner, only],
     );
-    return { imports: imports.map(({ error, read, ...one }) => ({ ...one, error: error && inSpoken(error), sides: read && { number: read.number, seller: newSide(read, "seller"), buyer: newSide(read, "buyer") } })) };
+    return { imports: imports.map(({ error, read: sealed, ...one }) => {
+      const read = sealed && safe && safe.openRead(one.id, sealed);
+      return { ...one, error: error && inSpoken(error), sides: read && { number: read.number, seller: newSide(read, "seller"), buyer: newSide(read, "buyer") } };
+    }) };
   }
 
   async add(name: SourceName, asking: Omit<Asking, "openedOn">): Promise<Imported> {
     const owner = asking.person.id;
     const originals = await this.sources[name].collect({ ...asking, openedOn: await this.offices.openedOn(owner) });
+    const safe = await this.originals.safe();
     const rows = await this.db.together(async (on) => {
       const kept = [];
       for (const { key, name: file, type, content } of originals) {
+        const id = randomUUID();
         const added = await on.one<{ id: string }>(
-          `INSERT INTO imports (id, owner, source, key, name, type, content, by_guest) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT DO NOTHING RETURNING id`,
-          [randomUUID(), owner, name, key, file, type, Buffer.from(content), isGuest(asking.person)],
+          `INSERT INTO imports (id, owner, source, key, name, type, content, by_guest, sealed) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, true) ON CONFLICT DO NOTHING RETURNING id`,
+          [id, owner, name, key, file, type, safe.sealContent(id, content), isGuest(asking.person)],
         );
         if (added) kept.push({ ...added, fresh: true });
         else {

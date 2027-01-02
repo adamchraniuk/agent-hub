@@ -1,5 +1,5 @@
 import { expect, spyOn, test } from "bun:test";
-import { openInvoices } from "../testing/app.ts";
+import { openInvoices, TEST_KEY } from "../testing/app.ts";
 import { ksef } from "./ksef.ts";
 import type { Source } from "./source.ts";
 
@@ -97,7 +97,7 @@ test("an import survives a program that is killed in the middle", async () => {
   const { promise: taken, resolve: go } = Promise.withResolvers<void>();
   breaking(async (original, signal) => { await taken; return ksef.read(original, signal); });
   const program = Bun.spawn(["bun", "--no-env-file", new URL("../testing/stuck.ts", import.meta.url).pathname], {
-    env: { ...process.env, DATABASE_URL: one.database, AUTH_URL: one.auth }, stdout: "pipe", stderr: "inherit",
+    env: { ...process.env, DATABASE_URL: one.database, AUTH_URL: one.auth, INVOICES_KEY: TEST_KEY }, stdout: "pipe", stderr: "inherit",
   });
   const output = program.stdout.pipeThrough(new TextDecoderStream()).getReader();
   expect((await output.read()).value).toContain("ready");

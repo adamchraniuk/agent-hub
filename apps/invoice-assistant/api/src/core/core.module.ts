@@ -6,6 +6,7 @@ import type { Database } from "database";
 import { openInvoicesDatabase } from "./database.ts";
 import { ErrorFilter } from "./error.filter.ts";
 import { openModel } from "./model.ts";
+import { Originals } from "./originals.ts";
 import { readSettings, type Settings } from "./settings.ts";
 import { AUTH, CLOCK, DATABASE, MODEL, SETTINGS } from "./tokens.ts";
 import { validationPipe } from "./validation.ts";
@@ -18,11 +19,12 @@ import { validationPipe } from "./validation.ts";
     { provide: DATABASE, useFactory: ({ database }: Settings) => openInvoicesDatabase(database), inject: [SETTINGS] },
     { provide: MODEL, useFactory: ({ model }: Settings) => openModel(model), inject: [SETTINGS] },
     { provide: AUTH, useFactory: ({ auth, screen }: Settings) => createAuth({ url: auth, origins: [screen.origin] }), inject: [SETTINGS] },
+    Originals,
     { provide: APP_GUARD, useFactory: (auth: Auth) => new AccessGuard(auth), inject: [AUTH] },
     { provide: APP_PIPE, useValue: validationPipe },
     { provide: APP_FILTER, useClass: ErrorFilter },
   ],
-  exports: [CLOCK, DATABASE, MODEL, SETTINGS],
+  exports: [CLOCK, DATABASE, MODEL, Originals, SETTINGS],
 })
 export class CoreModule implements OnApplicationShutdown {
   constructor(@Inject(DATABASE) private readonly database: Database) {}

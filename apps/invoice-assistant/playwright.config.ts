@@ -5,7 +5,7 @@ import { AUTH_PORT, HOST, NORTHDESK, STATE } from "./e2e/setup.ts";
 const SCREEN = "http://127.0.0.1:3061";
 const API = "http://127.0.0.1:3071";
 const DATABASE_URL = "postgres://agent_hub:test@127.0.0.1:3069/agent_hub";
-const env = { DATABASE_URL, AUTH_URL: `http://127.0.0.1:${AUTH_PORT}`, INVOICES_URL: SCREEN, INVOICES_API_URL: API, HUB_URL: HOST, NORTHDESK_URL: NORTHDESK };
+const env = { DATABASE_URL, AUTH_URL: `http://127.0.0.1:${AUTH_PORT}`, INVOICES_URL: SCREEN, INVOICES_API_URL: API, HUB_URL: HOST, NORTHDESK_URL: NORTHDESK, INVOICES_KEY: "0".repeat(64) };
 export default defineConfig({
   testDir: "e2e",
   globalSetup: "./e2e/setup.ts",
