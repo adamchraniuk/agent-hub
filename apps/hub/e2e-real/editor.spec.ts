@@ -98,7 +98,7 @@ test.describe(() => {
     const plots = () => page.waitForResponse((r) => r.url().endsWith("/api/waiting/parcel"));
     const first = plots();
     await page.goto("/");
-    expect(await (await first).json()).toEqual([]);
+    expect(await (await first).json()).toEqual({ things: [] });
 
     const api = `http://127.0.0.1:${process.env.PLOTS_TEST_PORT || 3021}`;
     type Element = { x: number; item?: string; plants?: object[] };

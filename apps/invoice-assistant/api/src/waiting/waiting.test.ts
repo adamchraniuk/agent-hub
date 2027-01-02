@@ -54,6 +54,23 @@ test("every open Finding and every Invoice to check is counted once, and an Invo
   if (missing) expect(things.find(({ id }) => id === missing.id)).toMatchObject({ view: { finding: missing.id } });
 });
 
+test("the matters are those of the queue: each Finding without an Invoice and each Invoice once, and only a decision changes their number", async () => {
+  const ula = app.person("ula-matters");
+  const { companies } = await ula.office();
+  const matters = async () => ((await ula.viaHub("agent/waiting"))[1] as WaitingThings).matters;
+  const { invoices } = await ula.list();
+  const findings = await openFindings(ula);
+  const keys = new Set([...findings.flatMap(({ id, invoices }) => (invoices.length ? invoices : [id])), ...invoices.flatMap(({ id, state }) => (state === "to_check" ? [id] : []))]);
+  const before = await matters();
+  expect(before).toBe(keys.size);
+  for (const query of ["", `?company=${companies[0]!.id}`, "?month=2026-10"]) expect((await ula.ask<FindingList>(`findings${query}`)).matters).toBe(before);
+  await ula.chat("Napisz do Northdesk");
+  expect(await matters()).toBe(before);
+  const missing = findings.find(({ invoices }) => !invoices.length)!;
+  await ula.send(`findings/${missing.id}/close`, { reason: "W porządku" });
+  expect(await matters()).toBe(before - 1);
+});
+
 test("two hundred Invoices to check make one row for a Company and a month, and many Findings of a month stay apart but are alike", async () => {
   const ewa = app.person("ewa");
   const { companies } = await ewa.office();

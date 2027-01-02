@@ -3,6 +3,7 @@ import { WAITING_KINDS, type WaitingThing } from "../contract";
 /** What one source has said: the hub itself or an agent. `things` stay from its last answer while it is silent. */
 export interface Part {
   things: WaitingThing[] | null;
+  matters?: number;
   silent: boolean;
 }
 

@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { Menu } from "ui/react";
 import { type Finding, type InvoiceSummary, SOURCES, type Waiting } from "../../../shared/types";
 import { useActs } from "./acts";
-import type { Case } from "./cases";
+import type { Case } from "../../../shared/cases";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { type Filters, isClean, isFound, isShown, type Shown, sumsOf } from "./filters";
 import { Scope, type ScopeProps } from "./Scope";

@@ -37,7 +37,16 @@ export function useAddress(): URLSearchParams {
   return useMemo(() => new URLSearchParams(query), [query]);
 }
 
-export function changeAddress(query: URLSearchParams, how: "pushState" | "replaceState") {
-  window.history[how](null, "", query.size ? `?${query}` : location.pathname);
+export type How = "pushState" | "replaceState";
+let outside: ((how: How) => void) | null = null;
+/** The hub around the screen writes the history, so that Back has one list of places and not two. `moved` tells it of each change. Returns the way to stop. */
+export function leaveHistory(moved: (how: How) => void): () => void {
+  outside = moved;
+  return () => { outside = null; };
+}
+
+export function changeAddress(query: URLSearchParams, how: How) {
+  window.history[outside ? "replaceState" : how](null, "", query.size ? `?${query}` : location.pathname);
   tell();
+  outside?.(how);
 }

@@ -7,5 +7,5 @@ import { withLater } from "@/lib/waiting/later";
 export const dynamic = "force-dynamic";
 export const GET = (request: Request) => respond(request, async () => {
   const { id } = await person(request, "guest");
-  return withLater(await ownCards(id), await store().later.of(id));
+  return { things: withLater(await ownCards(id), await store().later.of(id)) };
 });

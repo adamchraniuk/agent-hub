@@ -13,8 +13,8 @@ export function keepDraft(id: string, text: string): void {
 }
 
 /** A message that waits in its conversation while the person looks at another tab. Only the page remembers it, so the browser asks before it closes the page. */
-export function useDraft(id: string, begun: boolean) {
-  const place = begun ? id : DESK;
+export function useDraft(id: string, begun: boolean, start = DESK) {
+  const place = begun ? id : start;
   const [draft, setDraft] = useState(() => kept.get(place) ?? "");
   const last = useRef(place);
   useEffect(() => {

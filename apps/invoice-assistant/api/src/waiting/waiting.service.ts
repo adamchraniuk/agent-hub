@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 import { Inject, Injectable } from "@nestjs/common";
 import type { Database } from "database";
 import { localeOf, say, spoken } from "language";
+import { casesOf } from "../../../shared/cases.ts";
 import { formatsIn } from "../../../shared/formats.ts";
 import { findingName } from "../../../shared/words.ts";
 import { type Finding, type FindingKind, type InvoiceSummary, type SaidFinding, STOPS_APPROVAL, type WaitingThing, type WaitingThings } from "../../../shared/types.ts";
@@ -48,9 +49,10 @@ export class WaitingService {
     const safe = await this.originals.safeOrNull();
     return this.db.together(async (on) => {
       const companies = await on.all<{ id: string; name: string }>("SELECT id, name FROM companies WHERE owner = $1", [owner]);
-      if (!companies.length) return { things: [] };
+      if (!companies.length) return { things: [], matters: 0 };
       const invoices = await this.invoices.listed(on, owner, {});
-      const open = openOf(invoices, await this.findings.all(on, owner));
+      const findings = await this.findings.all(on, owner);
+      const open = openOf(invoices, findings);
       const drafts = await on.all<Draft>(`SELECT id, company_id AS "companyId", month, subject, about, changed_at AS at FROM messages WHERE owner = $1 AND sent_at IS NULL ORDER BY changed_at, position`, [owner]);
       const sent = await on.all<Sent>("SELECT about, sent_at AS at FROM messages WHERE owner = $1 AND sent_at > $2 ORDER BY sent_at", [owner, new Date(this.clock().getTime() - (ANSWER_DAYS + 1) * 86_400_000).toISOString()]);
       const homeless = (await on.all<Omit<Homeless, "read"> & { read: Buffer }>("SELECT id, name, read FROM imports WHERE owner = $1 AND state = 'no_company' ORDER BY position", [owner])).map((one): Homeless => ({ ...one, read: safe && safe.openRead(one.id, one.read) }));
@@ -65,7 +67,7 @@ export class WaitingService {
         const answer = { asked: new Date(at).toISOString(), until: after(polishDay(new Date(at)), ANSWER_DAYS) };
         return today < answer.until ? namedIn(about).map((finding): [Finding, typeof answer] => [finding, answer]) : [];
       }));
-      return { things: [...ofFindings(open.filter((one) => !told.has(one)), invoices, nameOf, asked), ...written.map(({ draft, findings }) => ofDraft(draft, findings, nameOf)), ...ofImports(homeless), ...ofInvoices(invoices, open, nameOf)] };
+      return { matters: casesOf(invoices, findings).length, things: [...ofFindings(open.filter((one) => !told.has(one)), invoices, nameOf, asked), ...written.map(({ draft, findings }) => ofDraft(draft, findings, nameOf)), ...ofImports(homeless), ...ofInvoices(invoices, open, nameOf)] };
     }, { readOnly: true });
   }
 }

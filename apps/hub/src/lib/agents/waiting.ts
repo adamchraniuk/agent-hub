@@ -1,7 +1,7 @@
 import { say } from "language";
 import { z } from "zod";
 import { config } from "../config";
-import { type Acting, agentNames, MAX_REASON, PLOT_ID, WAITING_AGENTS, WAITING_FROM, WAITING_KINDS, type WaitingAgent, type WaitingKind, type WaitingThing } from "../contract";
+import { type Acting, agentNames, MAX_REASON, PLOT_ID, WAITING_AGENTS, WAITING_FROM, WAITING_KINDS, type WaitingAgent, type WaitingAnswer, type WaitingKind } from "../contract";
 import { askAgent } from "../http";
 import { NotFound } from "../respond";
 import { inTime, invoicesView } from "./protocol";
@@ -25,13 +25,12 @@ const opening = z.union([
     .transform(({ view, alike, ...thing }) => ({ ...thing, ...(alike && { alike: { key: alike.key, name: alike.name, title: alike.title, detail: alike.detail, opens: { view: alike.view } } }), opens: { view } })),
   row.extend({ plot: text.regex(PLOT_ID), variant: z.number().int().nonnegative().optional() }).transform(({ plot, variant, ...thing }) => ({ ...thing, opens: { plot, variant } })),
 ]);
-export const answerWith = (kinds: readonly WaitingKind[]) => z.object({ things: z.array(z.object({ kind: z.enum(WAITING_KINDS).refine((kind) => kinds.includes(kind)) }).and(opening)) });
+export const answerWith = (kinds: readonly WaitingKind[]) => z.object({ things: z.array(z.object({ kind: z.enum(WAITING_KINDS).refine((kind) => kinds.includes(kind)) }).and(opening)), matters: z.number().int().nonnegative().optional() });
 
 /** What waits for this person at one agent. A silent one is an error, so the page keeps what it had. */
-export async function waitingAt(agent: WaitingAgent, { headers }: Acting): Promise<WaitingThing[]> {
+export async function waitingAt(agent: WaitingAgent, { headers }: Acting): Promise<WaitingAnswer> {
   const name = agentNames(say)[agent];
-  const { things } = await inTime(name, ANSWER_MS, (signal) => askAgent(`${config[agent]()}/api/agent/waiting`, name, answerWith(WAITING_FROM[agent]), { headers, signal }));
-  return things;
+  return inTime(name, ANSWER_MS, (signal) => askAgent(`${config[agent]()}/api/agent/waiting`, name, answerWith(WAITING_FROM[agent]), { headers, signal }));
 }
 
 export const settling = z.strictObject({ fine: text.trim().min(1).max(MAX_REASON, { error: () => say(`Powód może mieć najwyżej ${MAX_REASON} znaków.`, `A reason may have at most ${MAX_REASON} characters.`) }).nullable() });
@@ -39,7 +38,7 @@ export const settling = z.strictObject({ fine: text.trim().min(1).max(MAX_REASON
 /** Closes a thing as fine, or opens it again with null. Only what the agent itself named as such for this person can be closed, and the agent checks again whose it is. */
 export async function settleAt(agent: WaitingAgent, id: string, { fine }: z.infer<typeof settling>, who: Acting): Promise<void> {
   const name = agentNames(say)[agent];
-  if (fine !== null && !(await waitingAt(agent, who)).some((thing) => thing.id === id && thing.fine)) throw new NotFound(say("Tej rzeczy już tu nie ma albo nie można jej zamknąć na biurku.", "This thing is not here any more, or it cannot be closed on the desk."));
+  if (fine !== null && !(await waitingAt(agent, who)).things.some((thing) => thing.id === id && thing.fine)) throw new NotFound(say("Tej rzeczy już tu nie ma albo nie można jej zamknąć na biurku.", "This thing is not here any more, or it cannot be closed on the desk."));
   await inTime(name, SETTLE_MS, (signal) => askAgent(`${config[agent]()}/api/agent/waiting/${encodeURIComponent(id)}`, name, z.object({}), { headers: who.headers, body: { fine }, signal }));
 }
 

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { AccessRefused, allows, type Auth, AuthUnavailable, createAuth, type Identity, type Role } from "auth-client";
 import { say } from "language";
 import { languageHeaders } from "language/server";
+import { type AppId, APPS, mayUseApp } from "./apps";
 import { config } from "./config";
 import type { Acting } from "./contract";
 import { AgentProblem } from "./http";
@@ -20,6 +21,11 @@ export async function person(request: Pick<Request, "headers">, needed: Role): P
   if (!allows(who, needed)) throw new Forbidden(say("To konto nie ma tu dostępu.", "This account has no access here."));
   await store().adopt(who);
   return who;
+}
+
+/** The page only says from which app a message comes, so the right to its agent is checked here. */
+export function mustUseApp(who: Identity, app: AppId): void {
+  if (!mayUseApp(who, APPS[app])) throw new Forbidden(say("To konto nie ma tu dostępu.", "This account has no access here."));
 }
 
 /** What the hub needs to work for a person whose page may be closed. */

@@ -3,7 +3,7 @@ import { generateId } from "ai";
 import { type Database, json, openDatabase, type Queries } from "database";
 import { say } from "language";
 import { inLanguage } from "language/server";
-import { type TrailRequest, confirmedOrder, ACTIVE, linkTo, type HubMessage, type Review, type RunRecord, type RunStatus } from "../contract";
+import { type AgentId, type TrailRequest, confirmedOrder, ACTIVE, linkTo, type HubMessage, type Review, type RunRecord, type RunStatus } from "../contract";
 import { startOf } from "../period";
 import { Conflict, NotFound } from "../respond";
 import { lastCard, openPlot } from "../stream/thread";
@@ -17,10 +17,12 @@ export interface ConversationRow {
   title: string;
   updatedAt: string;
   active: boolean;
+  /** Those that answered in it, or are about to. */
+  agents: AgentId[];
 }
 
 /** A message is kept as json, not jsonb: agents sign parts of it, so the order of its fields must not change. */
-const MIGRATIONS = [
+export const MIGRATIONS = [
   `CREATE TABLE conversations (id TEXT PRIMARY KEY, title TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL, owner TEXT);
    CREATE INDEX conversations_by_owner ON conversations (owner, updated_at DESC);
    CREATE TABLE messages (conversation_id TEXT NOT NULL REFERENCES conversations ON DELETE CASCADE, id TEXT NOT NULL, turn INTEGER NOT NULL, slot INTEGER NOT NULL, content JSON NOT NULL, PRIMARY KEY (conversation_id, id));
@@ -42,6 +44,12 @@ const MIGRATIONS = [
    CREATE INDEX artifacts_by_owner ON artifacts (owner, updated_at DESC);
    CREATE TABLE artifact_versions (artifact_id TEXT NOT NULL REFERENCES artifacts ON DELETE CASCADE, version INTEGER NOT NULL, content JSON, conversation_id TEXT, run_id TEXT, created_at TIMESTAMPTZ NOT NULL, PRIMARY KEY (artifact_id, version));`,
   `CREATE TABLE put_off (owner TEXT NOT NULL, kind TEXT NOT NULL, thing TEXT NOT NULL, many INTEGER NOT NULL, until DATE NOT NULL, PRIMARY KEY (owner, kind, thing));`,
+  `ALTER TABLE conversations ADD COLUMN agents TEXT[] NOT NULL DEFAULT '{}';
+   UPDATE conversations SET agents = found.agents FROM (
+     SELECT conversation_id, array_agg(DISTINCT agent_id) AS agents FROM (
+       SELECT conversation_id, agent_id FROM runs
+       UNION SELECT conversation_id, content -> 'metadata' ->> 'agentId' FROM messages WHERE content -> 'metadata' ->> 'continued' = 'true') AS answers
+     WHERE agent_id <> 'hub' GROUP BY conversation_id) AS found WHERE found.conversation_id = id;`,
 ];
 export const openHubDatabase = (url?: string) => openDatabase({ schema: "hub", migrations: MIGRATIONS, url });
 
@@ -78,10 +86,19 @@ const on = (db: Queries) => ({
   },
   active: async (conversationId?: string) => (await db.all<Row>(`${RUN} WHERE ${IS_ACTIVE} AND ($1::text IS NULL OR conversation_id = $1) ORDER BY place, seq`, [conversationId ?? null])).map(recordOf),
   saveMessage: (conversationId: string, message: HubMessage) => db.run("UPDATE messages SET content = $1 WHERE conversation_id = $2 AND id = $3", [json(message), conversationId, message.id]),
-  saveRun: (run: RunRecord) => db.run("UPDATE runs SET agent_id = $1, status = $2, record = $3 WHERE id = $4", [run.agentId, run.status, json(run), run.id]),
+  async saveRun(run: RunRecord): Promise<void> {
+    await db.run("UPDATE runs SET agent_id = $1, status = $2, record = $3 WHERE id = $4", [run.agentId, run.status, json(run), run.id]);
+    await this.join(run.conversationId, run.agentId);
+  },
+  async join(conversationId: string, agentId: RunRecord["agentId"]): Promise<void> {
+    if (agentId !== "hub") await db.run("UPDATE conversations SET agents = array_append(agents, $2) WHERE id = $1 AND NOT $2 = ANY(agents)", [conversationId, agentId]);
+  },
   insertMessage: (conversationId: string, message: HubMessage, turn: number, slot: number) => db.run("INSERT INTO messages VALUES ($1, $2, $3, $4, $5)", [conversationId, message.id, turn, slot, json(message)]),
-  insertRun: (run: RunRecord) => db.run("INSERT INTO runs (id, conversation_id, agent_id, started_at, record, status, place) SELECT $1, conversation_id, $2, $3, $4, $5, turn * 100 + slot FROM messages WHERE conversation_id = $6 AND id = $7",
-    [run.id, run.agentId, run.startedAt, json(run), run.status, run.conversationId, run.messageId]),
+  async insertRun(run: RunRecord): Promise<void> {
+    await db.run("INSERT INTO runs (id, conversation_id, agent_id, started_at, record, status, place) SELECT $1, conversation_id, $2, $3, $4, $5, turn * 100 + slot FROM messages WHERE conversation_id = $6 AND id = $7",
+      [run.id, run.agentId, run.startedAt, json(run), run.status, run.conversationId, run.messageId]);
+    await this.join(run.conversationId, run.agentId);
+  },
   async nextTurn(conversationId: string): Promise<number> {
     const { turn, count } = (await db.one<{ turn: number; count: number }>("SELECT COALESCE(MAX(turn), -1) + 1 AS turn, COUNT(*) AS count FROM messages WHERE conversation_id = $1", [conversationId]))!;
     if (count >= MAX_MESSAGES) throw tooLong();
@@ -182,6 +199,7 @@ export class HubStore {
       const last = lastCard(messages, agentId)?.artifact;
       if (linkTo[kind] ? openPlot(messages) === key : last?.id === artifactId && last.version === version) return true;
       await does.insertMessage(conversationId, message, await does.nextTurn(conversationId), 0);
+      await does.join(conversationId, agentId);
       await does.touch(conversationId);
       return true;
     });
@@ -190,6 +208,7 @@ export class HubStore {
     await this.changing(fresh, async (db, does) => {
       await db.run("INSERT INTO conversations (id, title, updated_at, owner) VALUES ($1, $2, $3, $4)", [fresh, name, new Date().toISOString(), owner]);
       await does.insertMessage(fresh, message, 0, 0);
+      await does.join(fresh, agentId);
     });
     return fresh;
   }
@@ -296,8 +315,9 @@ export class HubStore {
     return on(this.db).message(conversationId, id);
   }
 
-  conversations(owner: string): Promise<ConversationRow[]> {
-    return this.db.all(`SELECT id, title, updated_at AS "updatedAt", EXISTS (SELECT 1 FROM runs WHERE conversation_id = conversations.id AND ${IS_ACTIVE}) AS active FROM conversations WHERE owner = $1 ORDER BY updated_at DESC LIMIT 100`, [owner]);
+  /** The newest ones, or the newest in which this agent answered. */
+  conversations(owner: string, agent?: AgentId): Promise<ConversationRow[]> {
+    return this.db.all(`SELECT id, title, updated_at AS "updatedAt", EXISTS (SELECT 1 FROM runs WHERE conversation_id = conversations.id AND ${IS_ACTIVE}) AS active, agents FROM conversations WHERE owner = $1 AND ($2::text IS NULL OR $2 = ANY(agents)) ORDER BY updated_at DESC LIMIT 100`, [owner, agent ?? null]);
   }
 
   async titles(ids: string[]): Promise<Map<string, string>> {

@@ -55,7 +55,7 @@ flowchart LR
 - **Both listen only on 127.0.0.1**, and the API takes a browser's request only from the screen.
 - **After signing in** the Office of a guest moves to the account, with its imports, decisions and their history. An account that has an Office keeps its own.
 - **An answer goes on with the Office with which it began,** also when that moves to an account while it is written. It never opens another one: a message for a guest whose Office has already moved is refused, and the person is asked to send it again.
-- **Login:** a page of its own needs an account. In the hub's frame (`?embed=1`) a guest is enough. Only the hub may show the frame.
+- **Login:** a page of its own needs an account. In the hub's frame (`?embed=1`, or `?embed=app` when it is an app of the hub) a guest is enough. Only the hub may show the frame.
 - **Deleting:** a person deletes an Invoice from an uploaded file together with the file, its copy in the other Company and a second file of the same Invoice. Nothing of it stays in the tables of this app, except messages that a person already has. Conversations and artifacts of the hub, and backups, stay, and the dialog says so. The agent cannot delete.
 - **Who did what** goes to the [log](../../packages/audit-log): opening, pages, originals, CSV, imports, decisions, corrections, payments, deleting and documents sent to a model. It has the ids and never what was in the document.
 - **Every row belongs to a person.** Data of somebody else looks like something that does not exist.
@@ -67,7 +67,8 @@ flowchart LR
   - **An edit or a sending names the `revision` that the person saw.** When the message has changed since then, it is refused with 409, so nobody sends words that they have not seen.
   - **What a person types is not compared with the facts.** It is only text, never HTML, with a limit of length.
   - **It remembers what the Findings said then,** so an old version does not change with the Invoices. Restoring the data removes the messages of the Office, and the Artifacts stay in the hub.
-- **The address of the page** holds the filters, the open Invoice, the open message and the tab (`?company=…&month=2026-12&state=to_check&source=ksef&invoice=…&message=…&report=1`), so a link shows the same view. `state` can also be `attention`, for those with open Findings, and `unsure`, for those with a value that was not read. `tab` is `queue`, `messages` or `add`, `finding=…` opens one Finding, and `import=…` opens the choice of a Company for one import that waits for it.
+- **The address of the page** holds the filters, the open Invoice, the open message and the tab (`?company=…&month=2026-12&state=to_check&source=ksef&invoice=…&message=…&report=1`), so a link shows the same view. `state` can also be `attention`, for those with open Findings, and `unsure`, for those with a value that was not read. As an app of the hub the screen leaves the history to the hub and says each place to it. `tab` is `queue`, `messages` or `add`, `finding=…` opens one Finding, and `import=…` opens the choice of a Company for one import that waits for it.
+- **One number of what waits.** A matter is an Invoice to check, an Invoice with an open Finding, or an open Finding that has no Invoice, each once. `casesOf` in `shared/cases.ts` is the only place that says so: the queue goes through these matters, and the API counts them for the hub (`matters`). A matter left for later, or put off on the desk, still counts, and only a decision takes it away. Messages that were not sent are counted apart.
 - **The look** comes from [ui](../../packages/ui), in a light and a dark mode. On its own page the screen has buttons for the mode, and in the hub's frame the hub gives it.
 - **An open Invoice is a document** (`web/src/components/InvoiceSheet.tsx`), the same on the list and one by one. What the office adds, such as the category, the Source and the payment, stands apart from the paper.
   - **A Finding is a note that follows its place** in the order of reading. On a wide screen it is drawn in the margin, level with its place, and moves down when the one before it needs the room (`useMargin` from [ui](../../packages/ui)). In a narrow frame, and beside the original, it is a strip under its row.
@@ -97,7 +98,7 @@ flowchart LR
 | `POST /api/invoices/decide` | `{ ids, state }`: approves or rejects up to 500 Invoices, and says which it left out and why |
 | `POST /api/invoices/undo` | `{ ids }`: takes the decisions back, so up to 500 Invoices wait for one again, and says which it left out and why |
 | `POST /api/invoices/:id/paid` | `{ paid }`: says that a cost Invoice is paid today, or takes it back. When the document states a day of payment, marking it again brings that day back |
-| `GET /api/findings?company=&month=` | the Findings, open and closed |
+| `GET /api/findings?company=&month=` | the Findings, open and closed, and `matters`, how many wait in the whole Office |
 | `POST /api/findings/:id/close`, `POST /api/findings/:id/reopen` | closes a Finding as fine with a `{ reason }`, or opens it again |
 | `POST /api/invoices/:id/correct` | the values of an Invoice that a model read, as a person corrected them; only while the Invoice is to check |
 | `GET /api/invoices/:id/pages/:page` | one page of a PDF or a picture, as a new JPEG |

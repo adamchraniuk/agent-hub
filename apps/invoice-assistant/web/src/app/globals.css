@@ -19,6 +19,8 @@ details.menu > div .seg button:first-child { border-radius: var(--r2) 0 0 var(--
 details.menu > div .seg button:last-child { border-radius: 0 var(--r2) var(--r2) 0; }
 details.menu > div .seg button[aria-pressed=true] { background: var(--act); border-color: var(--act); color: var(--on-act); }
 .demo { flex: none; margin-left: auto; align-self: center; padding-left: 14px; }
+.slip { flex: none; display: flex; align-items: center; gap: 14px; margin: 0; padding: 4px 16px; background: var(--desk-2); color: var(--on-desk-2); font-size: var(--t2); }
+.slip .demo { color: inherit; }
 .error.bar { flex: none; padding: 8px 16px; background: var(--bad-bg); }
 main { flex: 1; min-height: 0; container: main / inline-size; }
 

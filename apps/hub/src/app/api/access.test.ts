@@ -135,6 +135,25 @@ test("a person sees only their own conversations, runs, skills and artifacts", a
   expect(JSON.stringify(await read("jan", "GET skills/[id]"))).not.toContain("Tajne");
 });
 
+test("the server decides who may write in an app, and lists the conversations of one agent", async () => {
+  const { APPS } = await import("../../lib/apps");
+  const before = APPS.invoices.role;
+  const body = { id: "c-app", text: "Czego brakuje?", app: "invoices" };
+  const write = async (who: string, sent: object = body) => (await call(who, "POST chat", { body: sent })).status;
+  try {
+    APPS.invoices.role = "user";
+    expect(await write("guest")).toBe(403);
+    // Redis is away here, so a message that may be sent gets no further.
+    expect([await write("jan"), await write("guest", { ...body, app: undefined })]).toEqual([503, 503]);
+  } finally {
+    APPS.invoices.role = before;
+  }
+  expect(await write("guest")).toBe(503);
+  expect(await write("jan", { ...body, app: "nowhere" })).toBe(400);
+  const list = async (agent: string) => { const response = await call("ola", "GET conversations", { query: `?agent=${agent}` }); return [response.status, response.ok ? ((await response.json()) as object[]).length : 0]; };
+  expect([await list("northdesk"), await list("invoices"), await list("nobody")]).toEqual([[200, 1], [200, 0], [400, 0]]);
+});
+
 test("the history takes only a known period and time zone", async () => {
   const status = async (query: string) => (await call("admin", "GET monitoring/history", { query })).status;
   for (const query of ["", "?days=1&zone=Europe/Warsaw", "?days=30&zone=UTC"]) expect(await status(query)).toBe(200);
