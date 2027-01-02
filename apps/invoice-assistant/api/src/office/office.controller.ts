@@ -14,7 +14,7 @@ export class OfficeController {
   }
 
   @Post("restore")
-  restore(@Who() { id }: Identity) {
-    return this.offices.restore(id);
+  restore(@Who() who: Identity) {
+    return this.offices.restore(who);
   }
 }

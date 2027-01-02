@@ -15,6 +15,7 @@
     "@nestjs/common": "^12",
     "@nestjs/core": "^12",
     "@nestjs/platform-express": "^12",
+    "audit-log": "workspace:*",
     "auth-client": "workspace:*",
     "better-auth": "^1.7.32",
     "language": "workspace:*",

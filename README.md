@@ -86,7 +86,7 @@ apps/northdesk-sales-assistant  office supplies                          :3006, 
 apps/pc-builder                 PC builder                               :3030
 apps/writing-assistant          translation, Chrome extension            :3010
 apps/invoice-assistant          invoices of an accounting office         :3060, API :3070
-packages/                       database, login check, graphs, languages, models, model costs, evaluations, opening of documents, the drawing of a computer, look: shared by the apps
+packages/                       database, login check, graphs, languages, models, model costs, the log of who did what, evaluations, opening of documents, the drawing of a computer, look: shared by the apps
 ```
 
 `bun run test`, `bun run typecheck` and `bun run test:e2e` check everything. Run them before a merge to `staging`, because GitHub Actions does it only for `main`: in a pull request to it and after every push. There it also builds the Docker image and starts it.

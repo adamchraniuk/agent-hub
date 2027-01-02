@@ -161,7 +161,7 @@ test("on a phone the window is always the whole screen, and Back closes it", asy
   await expect(shown(page)).toBeHidden();
   await page.getByRole("button", { name: "Menu i rozmowy" }).click();
   await page.locator("summary", { hasText: "Konto" }).click();
-  await expect(page.getByRole("navigation", { name: "Pozostałe strony" }).getByRole("link")).toHaveCount(6);
+  await expect(page.getByRole("navigation", { name: "Pozostałe strony" }).getByRole("link")).toHaveCount(7);
   const menu = await box(page.locator(".side .account > div"));
   expect(menu.x + menu.width).toBeLessThanOrEqual(390);
   expect(await sideways(page)).toBeLessThanOrEqual(0);
@@ -209,7 +209,7 @@ test("each mode comes from the cookie with the first drawing, and the system dec
   await expect(editor(page).locator("html")).toHaveAttribute("data-mode", "light");
   await context.addCookies([{ name: "agent-hub.mode", value: "dark", url: page.url() }]);
   expect(await (await page.request.get(page.url())).text()).toContain('data-mode="dark"');
-  for (const path of ["/", "/conversations", "/artifacts", "/runs", "/monitoring", "/agents", "/skills", "/graphs", "/evals"]) {
+  for (const path of ["/", "/conversations", "/artifacts", "/runs", "/monitoring", "/log", "/agents", "/skills", "/graphs", "/evals"]) {
     await page.goto(path);
     expect(await paper()).toBe("rgb(19, 26, 23)");
   }

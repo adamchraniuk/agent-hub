@@ -16,7 +16,7 @@ import { useThings } from "./Things";
 import { useWho } from "./Who";
 
 type Page = [href: string, name: string, role: Role, icon: IconName];
-const others = (say: Say): Page[] => [["/runs", say("Przebiegi", "Runs"), "admin", "list"], ["/monitoring", "Monitoring", "admin", "chart"], ["/agents", say("Agenci", "Agents"), "admin", "agents"], ["/skills", say("Skille", "Skills"), "user", "skill"], ["/graphs", say("Grafy", "Graphs"), "admin", "graph"], ["/evals", say("Oceny", "Evaluations"), "admin", "check"]];
+const others = (say: Say): Page[] => [["/runs", say("Przebiegi", "Runs"), "admin", "list"], ["/monitoring", "Monitoring", "admin", "chart"], ["/log", say("Dziennik", "Log"), "admin", "list"], ["/agents", say("Agenci", "Agents"), "admin", "agents"], ["/skills", say("Skille", "Skills"), "user", "skill"], ["/graphs", say("Grafy", "Graphs"), "admin", "graph"], ["/evals", say("Oceny", "Evaluations"), "admin", "check"]];
 
 /** The same as in chat.css. */
 const TAB = 150;

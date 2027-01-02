@@ -59,6 +59,10 @@ The server draws the pages as HTML, so the mode and the language from the cookie
 
 On `/accounts` the address says who is open beside the list (`#u-…`), so the browser's Back works on a phone, where the person takes the place of the list. After a change the page takes only the new state of the accounts from the server, and what is typed stays.
 
+## Events
+
+Sign-ins, also failed ones, sign-outs and every change of an account go to the [log](../../packages/audit-log), which an admin reads in the hub. A failed sign-in names the account when there is one, and never what was typed.
+
 ## On a server
 
 The apps answer only on this computer today. What the login already has for a server: over `https://` the cookie is secure, `AUTH_SECRET` and `AUTH_SERVICE_KEY` replace the files with keys, and `AUTH_IP_HEADER` makes the limits of sign-ins and new guests count for each visitor behind a proxy. The proxy must replace that header, not add to it, because a visitor could otherwise write a new address each time. It must also pass on the public `Host`.
