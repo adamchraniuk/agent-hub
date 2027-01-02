@@ -19,14 +19,18 @@ The first place in the hub, where a person sees every **Waiting Thing** and a ne
 _Avoid_: Home, dashboard, start page
 
 **Waiting Thing**:
-Something that only the person can move on: an order without a decision, an open **Finding**, **Invoices** to check, a **Company Message** that was not sent, an import without a **Company**, or a plot whose every design breaks a rule. The **Desk** leads to it. A row for many **Invoices** is one thing, and so are **Findings** that are alike and share a row. In Polish "rzecz".
+Something that only the person can move on: an order without a decision, an open **Finding**, **Invoices** to check, a **Company Message** that was not sent, an import without a **Company**, or a plot whose every design breaks a rule. The **Desk** leads to it. Of an **App** it shows the first **Matter** and the way to the rest. In Polish "rzecz".
+
+**Matter**:
+What a person settles in one step when they go through an **App** one by one. In the **Invoices** it is an **Invoice** to check or with an open **Finding**, or an open **Finding** that has no **Invoice**. The agent counts them, and its number is the same everywhere. In Polish "sprawa".
+_Avoid_: Case, task, item
 
 **Put Off**:
 A **Waiting Thing** that the person took off the **Desk** until a day. It comes back on that day, or at once when its row stands for more or its values have changed. The agent does not know of it. In Polish "odłożone".
 
 **Asked Company**:
 A **Finding** named in a **Company Message** that was sent less than seven days ago. It is listed apart, because it waits for the **Company** and not for the person. In Polish "czeka na odpowiedź firmy".
-_Avoid_: Matter, task, to-do, notification
+_Avoid_: Task, to-do, notification
 
 **Recent Work**:
 The computer builds and texts changed last, on the **Desk**. They have no state that waits for anybody. In Polish "Ostatnio".
@@ -39,6 +43,10 @@ _Avoid_: Card, window, page
 **App**:
 An agent with places of its own in the hub, such as **Invoices**: its screen on the whole page, its places and its conversations in the column, and a field that writes only to it. In Polish "aplikacja".
 _Avoid_: Module, section, tool, window
+
+**Start**:
+The first place of the **Invoices** as an **App**: the **Matter** to begin with, the unpaid costs by day, the costs of a month and the **Invoices** added last. In Polish "Start".
+_Avoid_: Dashboard, home, summary
 
 **Conversation List**:
 The person's own conversations in the column on the left of the hub, the newest first. Deleting a conversation there deletes it for good, unlike closing a **Tab**. In Polish "Twoje rozmowy".
