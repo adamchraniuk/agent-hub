@@ -290,6 +290,44 @@ export interface View {
   tab?: "queue" | "add";
 }
 
+/** An Invoice that a sum of the start may hold more than once, until a person rejects one or closes the Finding. */
+export type Twice = Pick<InvoiceSummary, "id" | "partner" | "number">;
+type OnStart = Pick<InvoiceSummary, "id" | "companyId" | "partner" | "number" | "gross">;
+export interface DueDay {
+  dueOn: string;
+  gross: number;
+  invoices: OnStart[];
+}
+/** What the start shows beside the matters. Only cost Invoices are in the payments and in the costs. */
+export interface StartView {
+  /** The day in Poland. */
+  today: string;
+  /** Those that are not paid. */
+  payments: {
+    /** From the earliest. Those before `today` are late. */
+    days: DueDay[];
+    late: number;
+    /** The document gives no day of payment. */
+    undated: number;
+    /** Not here until a person fills in what was not read. */
+    waiting: number;
+    twice: Twice[];
+  };
+  costs: {
+    /** YYYY-MM, or null when no month has a cost. */
+    month: string | null;
+    /** Those with a cost, from the newest. */
+    months: string[];
+    /** Only those with a cost in this month, from the largest. */
+    companies: { id: string; gross: number; categories: { category: Category; gross: number }[] }[];
+    gross: number;
+    waiting: number;
+    twice: Twice[];
+  };
+  /** The last ones that came from a file, KSeF or Northdesk, from the newest. */
+  added: (OnStart & Pick<InvoiceSummary, "source" | "currency" | "unsure">)[];
+}
+
 /** Something that only a person can move on, as the desk of the hub shows it. The texts are ready, so the hub need not know Invoices. */
 export interface WaitingThing {
   id: string;
