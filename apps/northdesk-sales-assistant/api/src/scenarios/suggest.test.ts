@@ -67,3 +67,9 @@ test("suggestions come from what the tools find and are marked as suggested", as
   ]);
   expect(suggestion.conversation).toEqual([{ id: "s5", kind: "language", language: "pl", suggested: true }]);
 });
+
+test("a long message that only looks like an e-mail address does not hold the program", () => {
+  const started = performance.now();
+  readRequests([{ text: "+".repeat(100_000) }, { text: `a@${"-".repeat(100_000)}` }]);
+  expect(performance.now() - started).toBeLessThan(1000);
+});
