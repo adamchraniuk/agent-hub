@@ -44,6 +44,7 @@ const SHORT = 8;
 export default function LogPage() {
   const say = useSay();
   const names = eventNames(say);
+  const details: Record<string, string> = { user: say("użytkownik", "user"), file: say("plik", "file"), ksef: "KSeF", northdesk: "Northdesk", command: "–" };
   const router = useRouter();
   const path = usePathname();
   const [chosen, setChosen] = useOptimistic(useSearchParams().toString());
@@ -82,7 +83,7 @@ export default function LogPage() {
             { name: say("Zdarzenie", "Event"), cell: (one) => <>{names[one.event] ?? one.event}{one.failed && <> <span className="state bad">{say("nieudane", "failed")}</span></>}</> },
             { name: say("Kto", "Who"), narrow: "brief", cell: (one) => <>{whoOf(one)}{one.viaHub && <small>{say("przez czat huba", "through the hub's chat")}</small>}</> },
             { name: say("Czego dotyczy", "About"), narrow: "more", cell: (one) => one.thing ? <span title={one.thing}>{one.thingName ?? one.thing.slice(0, SHORT)}</span> : "–" },
-            { name: say("Szczegół", "Detail"), narrow: "more", cell: (one) => (one.detail && one.detail !== "command" ? one.detail : "–") },
+            { name: say("Szczegół", "Detail"), narrow: "more", cell: (one) => (one.detail ? details[one.detail] ?? one.detail : "–") },
           ]} />
           <div className="row">
             {before && <button type="button" onClick={() => choose("before", "")}>{say("Najnowsze", "Newest")}</button>}

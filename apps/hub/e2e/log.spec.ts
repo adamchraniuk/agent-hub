@@ -15,9 +15,11 @@ test("the log shows a sign-in and a failed one, and narrows to an event and a pe
   await page.screenshot({ path: "test-results/log.png", fullPage: true });
   await page.getByLabel("Zdarzenie").selectOption({ label: "Logowanie" });
   await expect(page).toHaveURL(/event=signed-in/);
-  await page.getByLabel("Osoba").selectOption({ index: 1 });
+  await page.getByLabel("Osoba").selectOption({ label: "szef" });
   await expect(page).toHaveURL(/person=/);
   await expect(table.getByText("nieznana osoba")).toHaveCount(0);
+  await page.getByLabel("Osoba").selectOption({ label: "Ola" });
+  await expect(table.getByRole("row", { name: /nieudane.*nieznana osoba.*Ola/ }).first()).toBeVisible();
   await page.getByLabel("Dzień").fill("2020-01-01");
   await expect(page.getByText("Nie ma takich wpisów.")).toBeVisible();
   await page.setViewportSize({ width: 390, height: 800 });

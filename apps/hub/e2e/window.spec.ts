@@ -161,7 +161,7 @@ test("on a phone the window is always the whole screen, and Back closes it", asy
   await expect(shown(page)).toBeHidden();
   await page.getByRole("button", { name: "Menu i rozmowy" }).click();
   await page.locator("summary", { hasText: "Konto" }).click();
-  await expect(page.getByRole("navigation", { name: "Pozostałe strony" }).getByRole("link")).toHaveCount(6);
+  await expect(page.getByRole("navigation", { name: "Pozostałe strony" }).getByRole("link")).toHaveCount(7);
   const menu = await box(page.locator(".side .account > div"));
   expect(menu.x + menu.width).toBeLessThanOrEqual(390);
   expect(await sideways(page)).toBeLessThanOrEqual(0);
