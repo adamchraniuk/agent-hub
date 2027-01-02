@@ -1,4 +1,4 @@
-import type { Category, DueDay, Finding, InvoiceSummary, StartView, Twice } from "../../../shared/types.ts";
+import type { Category, DueDay, Finding, InvoiceSummary, StartSums, Twice } from "../../../shared/types.ts";
 import { doubledIn } from "../findings/findingRow.ts";
 import { isCounted, isWaiting } from "../invoices/sums.ts";
 import { mayMatch, monthOf } from "../invoices/unread.ts";
@@ -20,7 +20,7 @@ const total = (invoices: Pick<InvoiceSummary, "gross">[]) => invoices.reduce((su
 const brief = ({ id, companyId, partner, number, gross }: InvoiceSummary) => ({ id, companyId, partner, number, gross });
 
 /** What the start shows, counted from the Invoices by the same rules as the list and the Month Report. */
-export function startOf({ invoices, findings, imported, today, month: asked }: Facts): StartView {
+export function startOf({ invoices, findings, imported, today, month: asked }: Facts): StartSums {
   const costs = invoices.filter(({ direction }) => direction === "cost");
   const counted = costs.filter(isCounted);
   const unread = costs.filter(isWaiting);

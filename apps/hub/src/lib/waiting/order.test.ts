@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { WaitingKind, WaitingThing } from "../contract";
-import { countOf, inOrder, joined, rowsByDay, rowsOf, sorted } from "./order";
+import { countOf, deskOf, inOrder, joined, rowsByDay, rowsOf, sorted } from "./order";
 
 const thing = (kind: WaitingKind, id: string, since: string | null = null): WaitingThing => ({ id, kind, since, title: "", company: "", detail: "", amount: "", action: "", many: 1, opens: { conversation: "c" } });
 const ids = (things: WaitingThing[]) => things.map(({ id }) => id).join(" ");
@@ -54,4 +54,16 @@ test("each thing is in one place: for the person, for somebody else or put off, 
   const answer = { asked: "2026-12-30T10:00:00Z", until: "2027-01-06" };
   const found = sorted([thing("order", "mine"), { ...thing("finding", "asked"), answer }, { ...thing("finding", "both"), answer, later: { until: "2027-02-01" } }, { ...thing("import", "soon"), later: { until: "2027-01-02" } }]);
   expect([ids(found.mine), ids(found.asked), ids(found.later)]).toEqual(["mine", "asked", "soon both"]);
+});
+
+test("of the matters of an app only the first has a row, by the order of the app, and every one is in the number once", () => {
+  const matter = (kind: WaitingKind, id: string, ...matters: string[]): WaitingThing => ({ ...thing(kind, id), matters });
+  const [double, missing, many, draft] = [matter("finding", "double", "i1", "i2"), matter("blocking", "missing", "m"), matter("invoices", "many", "i2", "i3"), thing("message", "draft")];
+  const [order, plot] = [thing("order", "order"), matter("plot", "plot", "p")];
+  const mine = inOrder([order, double, missing, many, draft, plot]);
+  const shown = (apps: Parameters<typeof deskOf>[1], from = mine) => { const { rows, count } = deskOf(from, apps); return [rows.map(({ things, app }) => `${ids(things)}${app ? ` ${app}` : ""}`), count]; };
+  expect(shown([{ app: "invoices", things: [double, missing, many, draft] }])).toEqual([["order", "draft", "double invoices", "plot"], 7]);
+  expect(shown([{ app: "invoices", things: [double, missing, many, draft] }], mine.filter((one) => one !== double))).toEqual([["order", "missing invoices", "draft", "plot"], 6]);
+  expect(shown([])).toEqual([["order", "missing", "draft", "double", "plot", "many"], 6]);
+  expect(shown([{ app: "invoices", things: [draft] }], [draft])).toEqual([["draft"], 1]);
 });

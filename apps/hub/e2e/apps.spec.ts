@@ -114,18 +114,18 @@ test("the number at the invoices is that of their agent, unsent messages are cou
 
 test("an app without a place leads to the first one, and Back does not come round to it", async ({ page }) => {
   await side(page).getByRole("navigation", { name: "Aplikacje" }).getByRole("link", { name: /^Faktury/ }).click();
-  await expect(page).toHaveURL(/\/apps\/invoices\/list$/);
+  await expect(page).toHaveURL(/\/apps\/invoices\/start$/);
   await page.goBack();
   await expect(page).toHaveURL(/:\d+\/$/);
   await page.goto("/apps/invoices");
-  await expect(page).toHaveURL(/\/apps\/invoices\/list$/);
+  await expect(page).toHaveURL(/\/apps\/invoices\/start$/);
   await page.goBack();
   await expect(page).toHaveURL(/:\d+\/$/);
 });
 
 test("an unknown place leads to the first one, and a conversation deleted here closes beside the same place", async ({ page }) => {
   await page.goto("/apps/invoices/nowhere?company=k1");
-  await expect(page).toHaveURL(/\/apps\/invoices\/list\?company=k1$/);
+  await expect(page).toHaveURL(/\/apps\/invoices\/start\?company=k1$/);
   await expect(page).toHaveTitle("Faktury · Agent Hub");
   expect((await page.request.get("/apps/nowhere")).status()).toBe(404);
   await field(page).fill("Czego brakuje?");
@@ -135,6 +135,6 @@ test("an unknown place leads to the first one, and a conversation deleted here c
   page.on("dialog", (dialog) => void dialog.accept());
   await talks(page).getByRole("listitem").hover();
   await talks(page).getByRole("button", { name: /^Usuń z listy/ }).click();
-  await expect(page).toHaveURL(/\/apps\/invoices\/list\?company=k1$/);
+  await expect(page).toHaveURL(/\/apps\/invoices\/start\?company=k1$/);
   await expect(talks(page)).toContainText("Tu pojawią się Twoje rozmowy.");
 });

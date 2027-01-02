@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { Finding, InvoiceSummary, StartView } from "../../../shared/types.ts";
+import type { Finding, InvoiceSummary, StartSums } from "../../../shared/types.ts";
 import { openInvoices } from "../testing/app.ts";
 import { type Facts, startOf } from "./start.ts";
 
@@ -59,11 +59,11 @@ const app = await openInvoices({ today: TODAY });
 test("the start of an Office agrees with its list, and a Company of somebody else looks like one that does not exist", async () => {
   const [ola, jan] = [app.person("ola"), app.person("jan")];
   const [{ companies }, { companies: foreign }] = await Promise.all([ola.office(), jan.office()]);
-  const all = await ola.ask<StartView>("start");
+  const all = await ola.ask<StartSums>("start");
   const { sums } = await ola.list({ month: all.costs.month! });
   expect(all.today).toBe(TODAY);
   expect(all.costs.gross).toBe(sums.cost.gross);
-  const each = await Promise.all(companies.map(({ id }) => ola.ask<StartView>(`start?company=${id}&month=${all.costs.month}`)));
+  const each = await Promise.all(companies.map(({ id }) => ola.ask<StartSums>(`start?company=${id}&month=${all.costs.month}`)));
   expect(each.reduce((sum, { costs }) => sum + costs.gross, 0)).toBe(all.costs.gross);
   expect(each.reduce((sum, { payments }) => sum + payments.late, 0)).toBe(all.payments.late);
   expect(all.costs.twice).toMatchObject([{ partner: "Regały Łasica Sp. z o.o.", number: "FV/2026/12/1187" }]);

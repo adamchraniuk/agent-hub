@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { APP_IDS, APPS } from "@/lib/apps";
 import { sourceOf, WAITING_AGENTS, type WaitingAnswer, type WaitingSource, type WaitingThing } from "@/lib/contract";
-import { countOf, joined, type Part, sorted } from "@/lib/waiting/order";
+import { deskOf, joined, type Part, sorted } from "@/lib/waiting/order";
 import { api } from "./api";
 import type { TalkRow } from "./Things";
+import { useWho } from "./Who";
 
 const SOURCES: readonly WaitingSource[] = ["hub", ...WAITING_AGENTS];
 const addressOf = (source: WaitingSource) => (source === "hub" ? "/api/waiting" : `/api/waiting/${source}`);
@@ -16,6 +18,8 @@ export const mayHaveChanged = (before: TalkRow[], now: TalkRow[]): boolean =>
 
 /** What waits for the person, for the desk and for the number beside it. Asks each source by itself, so none waits for another, and only when something may have changed. */
 export function useWaiting(talks: TalkRow[] | null) {
+  const { may } = useWho();
+  const usable = APP_IDS.filter((id) => may(APPS[id].role)).join(" ");
   const [parts, setParts] = useState<Record<string, Part & { again?: boolean }>>({});
   const turns = useRef<Record<string, number>>({});
   const askedAt = useRef(-Infinity);
@@ -45,10 +49,11 @@ export function useWaiting(talks: TalkRow[] | null) {
     };
     const { things, complete, asking } = joined(SOURCES.map(partOf));
     const { mine, asked, later } = sorted(things);
+    const apps = APP_IDS.filter((id) => usable.split(" ").includes(id)).map((app) => ({ app, things: partOf(APPS[app].agent).things ?? [] }));
     return {
-      mine, asked, later, complete, asking,
+      mine, asked, later, apps, complete, asking,
       /** Null when a source is silent, because the number would not be true. */
-      count: complete ? countOf(mine) : null,
+      count: complete ? deskOf(mine, apps).count : null,
       silent: SOURCES.filter((source) => partOf(source).silent).map((source) => ({ source, hasOld: !!partOf(source).things?.length, asking: !!parts[source]?.again })),
       partOf, ask, askOnce,
       retry: (source: WaitingSource) => {
@@ -65,6 +70,6 @@ export function useWaiting(talks: TalkRow[] | null) {
         change(things, (all) => all.map(({ later, ...one }) => (things.some((thing) => same(thing, one)) ? { ...one, ...(until && { later: { until } }) } : { ...one, ...(later && { later }) })));
       },
     };
-  }, [parts, ask, askOnce]);
+  }, [parts, ask, askOnce, usable]);
 }
 export type Waiting = ReturnType<typeof useWaiting>;

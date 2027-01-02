@@ -15,11 +15,14 @@ test("each place of the invoices has an address, and reload, Back and Forward ke
   await page.goto("/");
   const apps = side(page).getByRole("navigation", { name: "Aplikacje" });
   await apps.getByRole("link", { name: /^Faktury/ }).click();
-  await expect.poll(() => at(page)).toBe("/apps/invoices/list");
+  await expect.poll(() => at(page)).toBe("/apps/invoices/start");
   const screen = screenOf(page);
+  await expect(screen.getByRole("region", { name: "Start", exact: true })).toBeVisible();
+  await places(page).getByRole("link", { name: /^Faktury/ }).click();
+  await expect.poll(() => at(page)).toBe("/apps/invoices/list");
   await expect(rows(screen).first()).toBeVisible();
   await expect(screen.getByRole("navigation", { name: "Widok" })).toHaveCount(0);
-  await expect(places(page).getByRole("link")).toHaveText([/^Faktury/, /^Do sprawdzenia/, /^Wiadomości/, /^Raporty/]);
+  await expect(places(page).getByRole("link")).toHaveText([/^Start/, /^Faktury/, /^Do sprawdzenia/, /^Wiadomości/, /^Raporty/]);
   await leaveMark(page);
 
   await companyOf(screen).selectOption({ label: "Kwarcowa Piekarnia" });
@@ -188,7 +191,7 @@ test("text that is not saved on the screen is asked about once, also from the co
 
 test("on a phone the places are a row at the top, and the conversation lies over the screen", async ({ page }) => {
   await page.setViewportSize({ width: 380, height: 800 });
-  await page.goto("/apps/invoices");
+  await page.goto("/apps/invoices/list");
   const screen = screenOf(page);
   const row = page.getByRole("main").getByRole("navigation", { name: "Faktury" });
   await expect(rows(screen).first()).toBeVisible();
@@ -205,4 +208,63 @@ test("on a phone the places are a row at the top, and the conversation lies over
   await page.goBack();
   await expect(card).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test.describe("the start", () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test("the desk, the column and the start say one number, and each part of the start leads where it says and back", async ({ page }) => {
+    await page.goto("/apps/invoices");
+    const start = screenOf(page).getByRole("region", { name: "Start", exact: true });
+    const title = start.getByRole("heading", { level: 2 });
+    await expect(title).toHaveText(/^\d+ spraw(y czekają|a? czeka) na Twoją decyzję$/);
+    const all = Number(/\d+/.exec((await title.textContent())!)![0]);
+    await side(page).getByRole("link", { name: "Cały Agent Hub" }).click();
+    const first = page.getByRole("list", { name: "Co na Ciebie czeka" }).getByRole("listitem");
+    await expect(first).toHaveCount(1);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(`${all} rzeczy`);
+    const way = first.getByRole("link", { name: `Przejdź do Faktur (${all})` });
+    const desk = await first.getByRole("heading").textContent();
+    await way.click();
+    await expect.poll(() => at(page)).toBe("/apps/invoices/start");
+
+    const pile = start.getByRole("button", { name: /^Otwórz sprawę: / });
+    expect(desk!.split(": ")[1]).toBeTruthy();
+    await expect(pile).toContainText(desk!.split(": ")[1]!);
+    await pile.click();
+    await expect.poll(() => at(page)).toBe("/apps/invoices/queue");
+    const queue = screenOf(page).getByRole("region", { name: "Po kolei", exact: true });
+    await expect(queue).toContainText(`Sprawa 1 z ${all}`);
+    await page.goBack();
+    const third = start.getByRole("list", { name: "Następne sprawy" }).getByRole("button").nth(1);
+    const name = await third.locator("b").textContent();
+    await third.click();
+    await expect(queue).toContainText(`Sprawa 3 z ${all}`);
+    await expect(queue.getByRole("heading", { level: 2 }).locator("xpath=ancestor::section[1]")).toContainText(name!);
+
+    await page.goBack();
+    await start.getByRole("list", { name: "Niezapłacone koszty według terminu" }).getByRole("button").first().click();
+    await expect.poll(() => at(page)).toBe("/apps/invoices/list invoice");
+    await screenOf(page).getByRole("button", { name: "Wróć do startu" }).click();
+    await expect.poll(() => at(page)).toBe("/apps/invoices/start");
+    const account = start.getByRole("list", { name: "Koszty według firm" }).getByRole("button").first();
+    const sum = await account.locator(".num").first().textContent();
+    await account.click();
+    await expect.poll(() => at(page)).toBe("/apps/invoices/report company month");
+    await expect(screenOf(page).getByRole("group", { name: "Koszty" }).locator("b")).toHaveText(sum!);
+    await page.goBack();
+    await expect.poll(() => at(page)).toBe("/apps/invoices/start");
+
+    await companyOf(screenOf(page)).selectOption({ label: "Kwarcowa Piekarnia" });
+    await expect.poll(() => at(page)).toBe("/apps/invoices/start company");
+    await expect(start).toContainText(`w całym biurze: ${all}`);
+    await expect(start.getByRole("list", { name: "Koszty według firm" }).getByRole("listitem")).toHaveCount(1);
+    const own = Number(/\d+/.exec((await title.textContent())!)![0]);
+    expect(own).toBeLessThan(all);
+    await start.getByRole("combobox", { name: "Miesiąc kosztów" }).selectOption({ index: 2 });
+    await expect.poll(() => at(page)).toBe("/apps/invoices/start company month");
+    await expect(title).toContainText(String(own));
+    await start.getByRole("button", { name: "Sprawdzaj po kolei" }).click();
+    await expect(queue).toContainText(`z ${own} · w całym biurze: ${all}`);
+  });
 });

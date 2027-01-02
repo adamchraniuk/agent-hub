@@ -17,6 +17,7 @@ export const day = z.iso.date();
 const row = z.object({
   id: text, title: text, company: text, detail: text, amount: text, action: text, many: z.number().int().positive(), since: z.union([day, z.iso.datetime()]).nullable(),
   fine: z.object({ reasons: z.array(text.trim().min(1).max(MAX_LABEL)).max(MAX_REASONS) }).optional(), answer: z.object({ asked: z.iso.datetime(), until: day }).optional(),
+  matters: z.array(text.min(1).max(200)).optional(),
 });
 const alike = z.object({ key: text.min(1).max(200), name: text, title: text, detail: text });
 

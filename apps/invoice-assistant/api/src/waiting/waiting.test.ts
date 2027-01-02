@@ -63,9 +63,13 @@ test("the matters are those of the queue: each Finding without an Invoice and ea
   const keys = new Set([...findings.flatMap(({ id, invoices }) => (invoices.length ? invoices : [id])), ...invoices.flatMap(({ id, state }) => (state === "to_check" ? [id] : []))]);
   const before = await matters();
   expect(before).toBe(keys.size);
+  const things = await waiting(ula);
+  expect(new Set(things.flatMap(({ matters }) => matters ?? []))).toEqual(keys);
   for (const query of ["", `?company=${companies[0]!.id}`, "?month=2026-10"]) expect((await ula.ask<FindingList>(`findings${query}`)).matters).toBe(before);
   await ula.chat("Napisz do Northdesk");
   expect(await matters()).toBe(before);
+  const drafts = of(await waiting(ula), "message");
+  expect(drafts.map(({ matters }) => matters)).toEqual([undefined]);
   const missing = findings.find(({ invoices }) => !invoices.length)!;
   await ula.send(`findings/${missing.id}/close`, { reason: "W porządku" });
   expect(await matters()).toBe(before - 1);

@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "ui/react";
 import { agentNames, type WaitingThing } from "@/lib/contract";
-import { countOf, type Row, rowsByDay, rowsOf } from "@/lib/waiting/order";
+import { deskOf, type Row, rowsByDay } from "@/lib/waiting/order";
 import { dated, messageOf } from "../api";
 import { useThings } from "../Things";
 import { Aside } from "./Aside";
@@ -40,7 +40,7 @@ interface Done { text: string; reason?: string; things: WaitingThing[]; undo: ()
 export function Desk({ examples, onAsk, onOpen, strip }: Props) {
   const say = useSay();
   const { talks, artifacts, waiting } = useThings();
-  const { mine, asked, later, complete, asking, silent, retry, settle, putOff } = waiting;
+  const { mine, asked, later, apps, complete, asking, silent, retry, settle, putOff } = waiting;
   useEffect(() => { waiting.askOnce(); if (artifacts.data) artifacts.reload(); }, []);
   const comeBack = useRef(() => {});
   comeBack.current = () => { waiting.ask(); talks.reload(); artifacts.reload(); };
@@ -67,8 +67,7 @@ export function Desk({ examples, onAsk, onOpen, strip }: Props) {
   const recent = (artifacts.data ?? []).filter(({ kind }) => kind === "pcBuilds" || kind === "text").slice(0, RECENT);
   const isNew = talks.data?.length === 0 && artifacts.data?.length === 0;
   const begins = isNew && !mine.length && !asked.length && !later.length;
-  const rows = rowsOf(mine, opened);
-  const count = countOf(mine);
+  const { rows, count } = deskOf(mine, apps, opened);
   const listed = all ? rows : rows.slice(0, SHOWN);
   useEffect(() => {
     if (!goTo) return;
@@ -113,11 +112,11 @@ export function Desk({ examples, onAsk, onOpen, strip }: Props) {
           <button type="button" className="shut" aria-label={say("Zamknij", "Close")} onClick={() => { setDone(null); title.current?.focus({ preventScroll: true }); }}><Icon name="close" /></button></p>, strip)}
       {problem && <p className="problem" role="alert">{problem}</p>}
       {listed.length > 0 && <ul className="things" ref={list} aria-label={say("Co na Ciebie czeka", "What waits for you")}>{listed.map((row, at) => {
-        const { key, things, pile } = row;
-        return <Thing key={key} things={things} pile={pile} onOpen={onOpen} onApart={() => open(key, things)} onLater={awayFrom(at, row)} onFine={fine(at, things[0]!)} />;
+        const { key, things, pile, app } = row;
+        return <Thing key={key} things={things} pile={pile} app={app} onOpen={onOpen} onApart={() => open(key, things)} onLater={awayFrom(at, row)} onFine={fine(at, things[0]!)} />;
       })}</ul>}
       {(rows.length > SHOWN || opened.size > 0) && (
-        <button type="button" className="more" aria-expanded={all} onClick={() => { setAll(!all); setOpened(new Set()); }}>{all ? say("Pokaż mniej", "Show fewer") : complete ? say(`Pokaż wszystkie (${count})`, `Show all (${count})`) : say("Pokaż wszystkie", "Show all")}</button>
+        <button type="button" className="more" aria-expanded={all} onClick={() => { setAll(!all); setOpened(new Set()); }}>{all ? say("Pokaż mniej", "Show fewer") : complete ? say(`Pokaż wszystkie (${rows.length})`, `Show all (${rows.length})`) : say("Pokaż wszystkie", "Show all")}</button>
       )}
       {silent.map(({ source, hasOld, asking }) => (
         <div className="silent" role="status" key={source}>

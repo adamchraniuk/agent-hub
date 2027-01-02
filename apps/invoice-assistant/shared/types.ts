@@ -299,7 +299,7 @@ export interface DueDay {
   invoices: OnStart[];
 }
 /** What the start shows beside the matters. Only cost Invoices are in the payments and in the costs. */
-export interface StartView {
+export interface StartSums {
   /** The day in Poland. */
   today: string;
   /** Those that are not paid. */
@@ -353,6 +353,8 @@ export interface WaitingThing {
   answer?: { asked: string; until: string };
   /** Things with the same key can be one row. `name` is what tells this one from the others. */
   alike?: { key: string; name: string; title: string; detail: string; view: View };
+  /** The keys of the matters that this row stands for. A draft and an import are none. */
+  matters?: string[];
 }
 export interface WaitingThings {
   things: WaitingThing[];
