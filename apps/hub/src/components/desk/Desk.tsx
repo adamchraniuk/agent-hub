@@ -135,7 +135,7 @@ export function Desk({ examples, onAsk, onOpen, strip }: Props) {
         const [there, here] = [countIn(app) ?? 0, matters.get(app) ?? 0];
         const { name } = APPS[app];
         return there > here && (
-          <div className="elsewhere" key={app}>
+          <div className="app-rest" key={app}>
             {!here && <WayTo app={app} />}
             <p>{say(`Przy aplikacji ${name.pl} jest ${there}, bo liczą się tam też sprawy odłożone, czekające na odpowiedź firmy i te z niewysłanych wiadomości.`, `The app ${name.en} says ${there}, because it also counts what was put off, what waits for an answer of a company, and what is in messages that are not sent.`)}</p>
           </div>
