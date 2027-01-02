@@ -39,7 +39,7 @@ import { PavingPanel } from "./panels/PavingPanel";
 import { RulesPanel } from "./panels/RulesPanel";
 import { TrialPanel } from "./panels/TrialPanel";
 import type { Layers, SunLayer } from "./PlotScene";
-import type { Step } from "./Steps";
+import type { Step } from "@/lib/asked";
 import { SunBar } from "./SunBar";
 import { START } from "./TimeBar";
 import { ToolBar } from "./ToolBar";

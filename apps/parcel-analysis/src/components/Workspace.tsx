@@ -5,11 +5,12 @@ import { useMemo, useRef, useState } from "react";
 import { useUnsaved } from "ui/react";
 import { EMPTY_VALUES, limitsNow, mainArea, movedLimits } from "@/lib/agent/zoning";
 import { alike } from "@/lib/alike";
-import { askedVariant } from "@/lib/askedVariant";
+import { askedStep, askedVariant, type Step } from "@/lib/asked";
 import { emptyGarden } from "@/lib/garden/handmade";
 import { variantName } from "@/lib/names";
 import { zoneAllows } from "@/lib/rules/check";
 import type { Project, ProjectPatch } from "@/lib/project";
+import { tellOfChange } from "@/lib/projectChanges";
 import { planAreas } from "@/lib/zoneAreas";
 import { siteTitle } from "@/lib/site";
 import { api, num } from "./api";
@@ -21,7 +22,7 @@ import { MapDialog, Replace } from "./Dialogs";
 import { MapPicker } from "./MapPicker";
 import { PlanTab } from "./PlanTab";
 import { SitePlots } from "./SitePlots";
-import { type Step, Steps } from "./Steps";
+import { Steps } from "./Steps";
 import { TopBar } from "./TopBar";
 import { countOf, useChecks } from "./useChecks";
 import { useHost } from "./useHost";
@@ -42,8 +43,8 @@ export function Workspace({ hub }: { hub: string }) {
   const [visit, setVisit] = useState(0);
   const forget = useRef(() => {});
   const changed = useRef(() => {});
-  /** The hub names a variant for the first plot of its frame. Later the person is the one who chooses. */
-  const asked = useRef(true);
+  /** A link names a variant and a step for the first plot. Later the person is the one who chooses. Kept here, because the address of the page changes before the plot is there. */
+  const asked = useRef<string | null>(typeof location === "undefined" ? "" : location.search);
 
   const plot = useProject({
     onLeave: () => { setStep("card"); setComparing(false); setPicking(null); setVisit((v) => v + 1); setActive(0); },
@@ -52,13 +53,16 @@ export function Workspace({ hub }: { hub: string }) {
       const newVariants = !before || !alike(before.variants, made);
       if (newVariants) forget.current();
       if (active >= made.length) setActive(0);
-      if (asked.current) setActive(askedVariant(location.search, made.length));
-      asked.current = false;
+      const link = asked.current;
+      asked.current = null;
+      if (link !== null) setActive(askedVariant(link, made.length));
+      const named = link !== null && askedStep(link, made.length);
+      if (named) return setStep(named);
       if (!kept) return;
       if (made.length) { if (newVariants) setStep("design"); }
       else if (zoning && !zoning.confirmed && !alike(before?.zoning, zoning)) setStep("plan");
     },
-    onSaved: () => changed.current(),
+    onSaved: () => { changed.current(); tellOfChange(); },
   });
   const { app, card, busy, error, setError, unsaved, save } = plot;
   const project = useMemo(() => plot.project && card && { ...plot.project, zoning: limitsNow(plot.project.zoning, card) }, [plot.project, card]);
@@ -98,7 +102,7 @@ export function Workspace({ hub }: { hub: string }) {
     setPicking(null);
   };
   const addTask = (title: string, about: string) => {
-    if (!project.tasks.some((t) => t.about === about && !t.done)) save({ tasks: [...project.tasks, { id: crypto.randomUUID(), title, about, person: app.team[0] ?? "", due: "", done: false, result: "" }] });
+    if (!project.tasks.some((t) => t.about === about && !t.done)) save({ tasks: [...project.tasks, { id: crypto.randomUUID(), title, about, step, person: app.team[0] ?? "", due: "", done: false, result: "" }] });
     go("decision");
   };
   const generate = async () => {
@@ -133,7 +137,7 @@ export function Workspace({ hub }: { hub: string }) {
   }));
   const check = checks[active];
   const side = {
-    card: <CardTab card={card} tasks={project.tasks} busy={busy !== null} site={<SitePlots card={card} within={plot.within} onOpen={(id) => void plot.open(id)} locked={busy !== null || host.busy} working={busy === "site"} onChange={(plots) => void site.change(plots, card.plots.length === 1, opened)} onMap={() => setMap("site")} />} onRefresh={() => void plot.open(card.id, true)} onTask={addTask} onNext={() => go("plan")} />,
+    card: <CardTab card={card} name={project.name ?? ""} onName={(name) => save({ name })} tasks={project.tasks} busy={busy !== null} site={<SitePlots card={card} within={plot.within} onOpen={(id) => void plot.open(id)} locked={busy !== null || host.busy} working={busy === "site"} onChange={(plots) => void site.change(plots, card.plots.length === 1, opened)} onMap={() => setMap("site")} />} onRefresh={() => void plot.open(card.id, true)} onTask={addTask} onNext={() => go("plan")} />,
     plan: <PlanTab card={card} zoneSymbol={project.zoneSymbol ?? ""} onZone={(zoneSymbol) => saveSymbol({ zoneSymbol })} zoneSymbols={project.zoneSymbols ?? {}} onZones={(zoneSymbols) => saveSymbol({ zoneSymbols })} withLines={!project.withoutReadLines} onLines={(on) => save({ withoutReadLines: !on })} zoning={project.zoning} buildingType={project.brief.buildingType} canRead={app.model.ready} message={app.model.message} busy={busy === "zoning"}
       onRead={() => void plot.readZoning()} onChange={(zoning) => save({ zoning: { ...zoning, area: mainArea(card) } })} onNext={() => go("brief")}
       onManual={() => save({ zoning: { origin: "manual", quotes: [], conditions: [], allowedBuildings: [], values: EMPTY_VALUES, area: mainArea(card), confirmed: false } })} />,
@@ -147,13 +151,13 @@ export function Workspace({ hub }: { hub: string }) {
         {byHand && <button type="button" disabled={busy !== null} onClick={byHand}>{say("Ułóż ogród ręcznie", "Lay out a garden by hand")}</button>}
       </div>
     ),
-    decision: <DecisionTab project={project} team={app.team} variant={check && variants.variant ? { name: variantName(variants.variant.layout.name, app.skills), broken: countOf(check, "fail"), toCheck: countOf(check, "verify") } : null} onDecision={(decision) => save({ decision: { ...decision, ...(project.plots && { plots: project.plots }) } })} onTasks={(tasks) => save({ tasks })} />,
+    decision: <DecisionTab project={project} team={app.team} variant={check && variants.variant ? { name: variantName(variants.variant.layout.name, app.skills), broken: countOf(check, "fail"), toCheck: countOf(check, "verify") } : null} onDecision={(decision) => save({ decision: { ...decision, ...(variants.variant && { variant: variants.variant.layout.name }), ...(project.plots && { plots: project.plots }) } })} onTasks={(tasks) => save({ tasks })} />,
   }[step];
 
   return (
     <main className={frame}>
       {host.busy && <p className="working" role="status">{say("Agent pracuje nad tą działką w czacie. Edycja wróci, gdy skończy.", "The agent is working on this plot in the chat. You can edit again when it finishes.")}</p>}
-      {!host.framed && <TopBar app={app} title={siteTitle(card.plots.map((p) => p.id))}>{[card.region, card.commune, `${num(card.measurements.area, 0)} m²`].filter(Boolean).join(", ")}</TopBar>}
+      {!host.framed && <TopBar app={app} title={project.name?.trim() || siteTitle(card.plots.map((p) => p.id))}>{[project.name?.trim() && siteTitle(card.plots.map((p) => p.id)), card.region, card.commune, `${num(card.measurements.area, 0)} m²`].filter(Boolean).join(", ")}</TopBar>}
       <Steps step={step} onStep={go} onOther={host.framed ? undefined : () => setMap("other")}
         done={{ card: true, plan: Boolean(project.zoning?.confirmed), brief: project.variants.length > 0, design: project.variants.length > 0, decision: project.decision !== null }} />
       {notSaved}
