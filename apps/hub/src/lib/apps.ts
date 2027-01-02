@@ -4,6 +4,8 @@ import type { IconName } from "ui/react";
 import type { InvoicesView, WaitingAgent, WaitingKind } from "./contract";
 
 export interface AppPlace { id: string; name: Both<string>; icon: IconName; /** What waits there for the person: the matters to go through one by one, or the things of one kind. */ counts?: "matters" | WaitingKind }
+/** What an address may say about a screen, besides the place. */
+type Name = "company" | "month" | "state" | "source" | "invoice" | "finding" | "message" | "import";
 interface App {
   agent: WaitingAgent;
   role: Role;
@@ -15,6 +17,9 @@ interface App {
   /** The first one opens when the address names none. */
   places: readonly [AppPlace, ...AppPlace[]];
   add: { id: string; name: Both<string> };
+  names: readonly Name[];
+  /** What stays when the person goes to another place. */
+  kept: readonly Name[];
 }
 export const APP_IDS = ["invoices"] as const;
 export type AppId = (typeof APP_IDS)[number];
@@ -31,16 +36,12 @@ export const APPS: Record<AppId, App> = {
       { id: "report", name: { pl: "Raporty", en: "Reports" }, icon: "chart" },
     ],
     add: { id: "add", name: { pl: "Dodaj faktury", en: "Add invoices" } },
+    names: ["company", "month", "state", "source", "invoice", "finding", "message", "import"], kept: ["company", "month", "state", "source"],
   },
 };
 export const isApp = (id: string): id is AppId => (APP_IDS as readonly string[]).includes(id);
 export const mayUseApp = (who: Pick<Identity, "role"> | null, { role }: Pick<App, "role">): boolean => !!who && allows({ id: "", name: "", guests: [], viaHub: false, ...who }, role);
 
-/** What the address may say about the screen, besides the place. */
-const NAMES = ["company", "month", "state", "source", "invoice", "finding", "message", "import"] as const;
-/** What stays when the person goes to another place. */
-const KEPT: readonly Name[] = ["company", "month", "state", "source"];
-type Name = (typeof NAMES)[number];
 export type AppView = Partial<Record<Name, string>>;
 export interface AppAddress { app: AppId; place: string; view: AppView; talk: string | null }
 const MAX_VALUE = 200;
@@ -50,14 +51,14 @@ export const placesOf = (app: AppId): string[] => [...APPS[app].places, APPS[app
 export function appAt(path: string, query: URLSearchParams): AppAddress | null {
   const [, app, place = ""] = /^\/apps\/([^/]+)(?:\/([^/]+))?\/?$/.exec(path) ?? [];
   if (!app || !isApp(app)) return null;
-  return { app, place: placesOf(app).includes(place) ? place : APPS[app].places[0].id, view: viewIn(Object.fromEntries(query)), talk: query.get("c") };
+  return { app, place: placesOf(app).includes(place) ? place : APPS[app].places[0].id, view: viewIn(app, Object.fromEntries(query)), talk: query.get("c") };
 }
-/** Only the known names, in one order, so that the same view has one address. */
-export const viewIn = (said: Record<string, unknown>): AppView => Object.fromEntries(NAMES.flatMap((name) => { const value = said[name]; return typeof value === "string" && value && value.length <= MAX_VALUE ? [[name, value]] : []; }));
+/** Only the names that the app knows, in one order, so that the same view has one address. */
+export const viewIn = (app: AppId, said: Record<string, unknown>): AppView => Object.fromEntries(APPS[app].names.flatMap((name) => { const value = said[name]; return typeof value === "string" && value && value.length <= MAX_VALUE ? [[name, value]] : []; }));
 export function addressIn({ app, place, view, talk }: AppAddress): string {
-  const query = new URLSearchParams([...Object.entries(viewIn(view)), ...(talk ? [["c", talk]] : [])]);
+  const query = new URLSearchParams([...Object.entries(viewIn(app, view)), ...(talk ? [["c", talk]] : [])]);
   return `/apps/${app}/${place}${query.size ? `?${query}` : ""}`;
 }
-export const atPlace = (at: AppAddress, place: string): string => addressIn({ ...at, place, view: Object.fromEntries(KEPT.flatMap((name) => (at.view[name] ? [[name, at.view[name]]] : []))) });
+export const atPlace = (at: AppAddress, place: string): string => addressIn({ ...at, place, view: Object.fromEntries(APPS[at.app].kept.flatMap((name) => (at.view[name] ? [[name, at.view[name]]] : []))) });
 /** Where an app shows what an answer is about. */
 export const placeFor = ({ tab, ...view }: InvoicesView): Pick<AppAddress, "place" | "view"> => ({ place: tab ?? (view.import ? "add" : view.message ? "messages" : "list"), view });
