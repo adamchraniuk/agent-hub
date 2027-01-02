@@ -6,6 +6,7 @@ import { formatsIn } from "../../../shared/formats.ts";
 import { findingName } from "../../../shared/words.ts";
 import { type Finding, type FindingKind, type InvoiceSummary, type SaidFinding, STOPS_APPROVAL, type WaitingThing, type WaitingThings } from "../../../shared/types.ts";
 import { polishDay } from "../core/polishDay.ts";
+import { Originals } from "../core/originals.ts";
 import { type Clock, CLOCK, DATABASE } from "../core/tokens.ts";
 import { aboutOf, findingRow, openOf, saidFinding } from "../findings/findingRow.ts";
 import { FindingsService } from "../findings/findings.service.ts";
@@ -41,9 +42,10 @@ const after = (day: string, days: number) => new Date(Date.parse(day) + days * 8
  */
 @Injectable()
 export class WaitingService {
-  constructor(@Inject(DATABASE) private readonly db: Database, @Inject(CLOCK) private readonly clock: Clock, private readonly invoices: InvoicesService, private readonly findings: FindingsService) {}
+  constructor(@Inject(DATABASE) private readonly db: Database, @Inject(CLOCK) private readonly clock: Clock, private readonly invoices: InvoicesService, private readonly findings: FindingsService, private readonly originals: Originals) {}
 
-  all(owner: string): Promise<WaitingThings> {
+  async all(owner: string): Promise<WaitingThings> {
+    const safe = await this.originals.safeOrNull();
     return this.db.together(async (on) => {
       const companies = await on.all<{ id: string; name: string }>("SELECT id, name FROM companies WHERE owner = $1", [owner]);
       if (!companies.length) return { things: [] };
@@ -51,7 +53,7 @@ export class WaitingService {
       const open = openOf(invoices, await this.findings.all(on, owner));
       const drafts = await on.all<Draft>(`SELECT id, company_id AS "companyId", month, subject, about, changed_at AS at FROM messages WHERE owner = $1 AND sent_at IS NULL ORDER BY changed_at, position`, [owner]);
       const sent = await on.all<Sent>("SELECT about, sent_at AS at FROM messages WHERE owner = $1 AND sent_at > $2 ORDER BY sent_at", [owner, new Date(this.clock().getTime() - (ANSWER_DAYS + 1) * 86_400_000).toISOString()]);
-      const homeless = await on.all<Homeless>("SELECT id, name, read FROM imports WHERE owner = $1 AND state = 'no_company' ORDER BY position", [owner]);
+      const homeless = (await on.all<Omit<Homeless, "read"> & { read: Buffer }>("SELECT id, name, read FROM imports WHERE owner = $1 AND state = 'no_company' ORDER BY position", [owner])).map((one): Homeless => ({ ...one, read: safe && safe.openRead(one.id, one.read) }));
       const names = new Map(companies.map(({ id, name }) => [id, name]));
       const nameOf = (id: string) => names.get(id) ?? "";
       const said = drafts.length || sent.length ? open.map((finding) => ({ finding, words: saidFinding(finding, invoices) })) : [];

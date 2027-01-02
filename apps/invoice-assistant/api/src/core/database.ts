@@ -188,6 +188,10 @@ const MIGRATIONS = [
   UPDATE invoices SET stated_paid_on = paid_on FROM offices WHERE offices.owner = invoices.owner AND paid_on < (created_at AT TIME ZONE 'Europe/Warsaw')::date;
   ALTER TABLE imports ADD COLUMN by_guest BOOLEAN NOT NULL DEFAULT false;
   `,
+  `
+  -- The program seals the rows from before this itself, because only it has the key.
+  ALTER TABLE imports ADD COLUMN sealed BOOLEAN NOT NULL DEFAULT false, ALTER COLUMN read TYPE BYTEA USING convert_to(read::text, 'UTF8');
+  `,
 ];
 
 export const openInvoicesDatabase = (url?: string): Database => openDatabase({ schema: "invoices", migrations: MIGRATIONS, url });

@@ -3,6 +3,7 @@ import { Inject, Injectable, type OnApplicationBootstrap, type OnModuleDestroy }
 import { type Database, json, type Queries } from "database";
 import type { Both } from "language";
 import type { Source as SourceName } from "../../../shared/types.ts";
+import { LOCKED, Originals, type OriginalsSafe } from "../core/originals.ts";
 import { DATABASE } from "../core/tokens.ts";
 import { bringIn } from "./bringIn.ts";
 import { Held, type Original, type ReadInvoice, Refused, SOURCES, type Sources } from "./source.ts";
@@ -55,7 +56,7 @@ export class ImportWorker implements OnApplicationBootstrap, OnModuleDestroy {
   private calls = 0;
   private troubled = false;
 
-  constructor(@Inject(DATABASE) private readonly db: Database, @Inject(SOURCES) private readonly sources: Sources, @Inject(TIMES) private readonly times: Times) {
+  constructor(@Inject(DATABASE) private readonly db: Database, @Inject(SOURCES) private readonly sources: Sources, @Inject(TIMES) private readonly times: Times, private readonly originals: Originals) {
     this.stopped.catch(() => {});
   }
 
@@ -80,8 +81,9 @@ export class ImportWorker implements OnApplicationBootstrap, OnModuleDestroy {
       const calls = this.calls;
       let job: Job | undefined;
       try {
+        const safe = await this.originals.safeOrNull();
         job = await this.take(forModel);
-        if (job) await this.work(job, forModel);
+        if (job) await this.work(job, safe, forModel);
         this.troubled = false;
       } catch (error) {
         if (!this.troubled) console.error("Imports:", error);
@@ -121,15 +123,17 @@ export class ImportWorker implements OnApplicationBootstrap, OnModuleDestroy {
     );
   }
 
-  private async work(job: Job, forModel: boolean) {
+  private async work(job: Job, safe: OriginalsSafe | null, forModel: boolean) {
     const holding = setInterval(() => void this.db.run(`UPDATE imports SET free_at = now() + $3 ${MS} WHERE id = $1 AND turn = $2 AND state = 'reading'`, [job.id, job.turn, this.times.hold]).catch(() => {}), this.times.hold / 3);
     try {
       if (job.tries > TRIES) throw new Refused(GAVE_UP);
+      if (!safe) throw new Held(LOCKED);
+      const content = safe.openContent(job.id, job.content);
       if (forModel && (await this.readsOf(job)) > MODEL_READS) throw new Held(READ_ENOUGH);
       if (forModel && job.byGuest && (await this.readsOf(job, GUESTS)) > GUEST_READS) throw new Held(GUESTS_READ_ENOUGH);
       const source = this.sources[job.source];
       if (!source) throw new Error(`No Source ${job.source}`);
-      await this.finish(job, await Promise.race([source.read(job, this.stopping.signal), this.stopped]));
+      await this.finish(job, safe, await Promise.race([source.read({ ...job, content }, this.stopping.signal), this.stopped]));
     } catch (error) {
       if (this.stopping.signal.aborted) await this.leave(job, "state = 'waiting', tries = tries - 1, free_at = now()");
       else if (error instanceof Refused) await this.leave(job, "state = 'failed', error = $3", json(error.both));
@@ -152,14 +156,14 @@ export class ImportWorker implements OnApplicationBootstrap, OnModuleDestroy {
    * Under the lock of the Office. A job of an Office that was restored in the meantime is gone, and then nothing is added.
    * The Office may move to an account while its file is read, so the owner is the one of now.
    */
-  private async finish({ id, source, turn }: Job, read: ReadInvoice) {
+  private async finish({ id, source, turn }: Job, safe: OriginalsSafe, read: ReadInvoice) {
     const ownerOf = async (on: Queries, more = "") => (await on.one<{ owner: string }>(`SELECT owner FROM imports WHERE id = $1 AND turn = $2 AND state = 'reading' ${more}`, [id, turn]))?.owner;
     for (let owner = await ownerOf(this.db); owner; ) {
       const locked = owner;
       owner = await this.db.together(async (on) => {
         const now = await ownerOf(on, "FOR UPDATE");
         if (now !== locked) return now;
-        await bringIn(on, { id, source, owner: now }, read);
+        await bringIn(on, safe, { id, source, owner: now }, read);
         return undefined;
       }, { lock: locked });
     }

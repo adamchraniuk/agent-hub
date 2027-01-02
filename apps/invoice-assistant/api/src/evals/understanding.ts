@@ -80,10 +80,10 @@ function searchCheck({ right, asks }: Message, asked: Question | null, found: st
 }
 
 async function openBooks(): Promise<{ books: Books; close: () => Promise<void> }> {
-  const { db, offices } = await openOffice();
+  const { db, offices, originals } = await openOffice();
   const findings = new FindingsService(db, clock, offices);
-  const contents = new ContentsService(db);
-  const service = new InvoicesService(db, clock, offices, findings);
+  const contents = new ContentsService(db, originals);
+  const service = new InvoicesService(db, clock, offices, findings, originals);
   const { invoices } = await service.list(OWNER, {});
   return {
     books: {

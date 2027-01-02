@@ -1,6 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { Database } from "database";
 import type { Invoice } from "../../../shared/types.ts";
+import { Originals } from "../core/originals.ts";
 import { DATABASE } from "../core/tokens.ts";
 import { pagesOf, TooSlow } from "../documents/pages.ts";
 import { readFa3 } from "../imports/fa3.ts";
@@ -23,10 +24,10 @@ const AT_ONCE = 3;
 /** One file that can never be read must not slow down every question. */
 const TRIES = 3;
 
-type Old = Pick<Invoice, "id" | "number" | "direction" | "source" | "seller" | "buyer"> & { type: string | null; content: Uint8Array | null };
+type Old = Pick<Invoice, "id" | "number" | "direction" | "source" | "seller" | "buyer"> & { importId: string | null; type: string | null; content: Uint8Array | null };
 
 /** What a document says, without a model: nothing of a picture. Null when it could not be read this time. */
-async function textsOf({ type, content, ...invoice }: Old, signal: AbortSignal): Promise<string[] | null> {
+async function textsOf({ importId: _, type, content, ...invoice }: Old, signal: AbortSignal): Promise<string[] | null> {
   if (!type || !content) return demoTexts(invoice);
   try {
     if (type === XML) return readFa3(content).texts ?? [];
@@ -42,16 +43,19 @@ async function textsOf({ type, content, ...invoice }: Old, signal: AbortSignal):
 /** Finds places in the contents of Invoices. */
 @Injectable()
 export class ContentsService {
-  constructor(@Inject(DATABASE) private readonly db: Database) {}
+  constructor(@Inject(DATABASE) private readonly db: Database, private readonly originals: Originals) {}
 
   /** Each Invoice is saved by itself, so a stopped work goes on with the next question. */
   async catchUp(owner: string, signal: AbortSignal): Promise<void> {
     const ids = (await this.db.all<{ id: string }>("SELECT id FROM invoices WHERE owner = $1 AND NOT has_passages ORDER BY issued_on DESC", [owner])).map(({ id }) => id);
+    if (!ids.length) return;
+    const safe = await this.originals.safeOrNull();
     await Promise.all(Array.from({ length: AT_ONCE }, async () => {
       for (let id = ids.shift(); id; id = ids.shift()) {
         signal.throwIfAborted();
-        const old = await this.db.one<Old>("SELECT invoices.id, number, direction, invoices.source, seller, buyer, type, content FROM invoices LEFT JOIN imports ON imports.id = import_id WHERE invoices.id = $1", [id]);
-        if (old) await this.fill(old, await textsOf(old, signal));
+        const old = await this.db.one<Old>(`SELECT invoices.id, number, direction, invoices.source, seller, buyer, import_id AS "importId", type, content FROM invoices LEFT JOIN imports ON imports.id = import_id WHERE invoices.id = $1`, [id]);
+        if (!old || (old.content && !safe)) continue;
+        await this.fill(old, await textsOf({ ...old, content: old.content && safe!.openContent(old.importId!, old.content) }, signal));
       }
     }));
   }

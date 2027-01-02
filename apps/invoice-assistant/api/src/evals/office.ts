@@ -1,6 +1,8 @@
 import type { Identity } from "auth-client";
 import { testDatabase } from "database/testing";
 import { openInvoicesDatabase } from "../core/database.ts";
+import { Originals } from "../core/originals.ts";
+import { readSettings } from "../core/settings.ts";
 import { invoiceOf } from "../imports/bringIn.ts";
 import { ksef } from "../imports/ksef.ts";
 import { saveInvoices } from "../invoices/save.ts";
@@ -24,5 +26,5 @@ export async function openOffice() {
     const read = await ksef.read(original, new AbortController().signal);
     await saveInvoices(db, sidesOf(companies, read).map(({ direction, companyId }) => invoiceOf(read, { direction, companyId, id: uuid(++saved), owner: OWNER, source: "ksef", importId: null })));
   }
-  return { db, offices, companies };
+  return { db, offices, companies, originals: new Originals(db, { ...readSettings({}), originalsKey: "0".repeat(64) }) };
 }
