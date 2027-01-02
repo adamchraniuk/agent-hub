@@ -209,7 +209,7 @@ test("each mode comes from the cookie with the first drawing, and the system dec
   await expect(editor(page).locator("html")).toHaveAttribute("data-mode", "light");
   await context.addCookies([{ name: "agent-hub.mode", value: "dark", url: page.url() }]);
   expect(await (await page.request.get(page.url())).text()).toContain('data-mode="dark"');
-  for (const path of ["/", "/conversations", "/artifacts", "/runs", "/monitoring", "/agents", "/skills", "/graphs", "/evals"]) {
+  for (const path of ["/", "/conversations", "/artifacts", "/runs", "/monitoring", "/log", "/agents", "/skills", "/graphs", "/evals"]) {
     await page.goto(path);
     expect(await paper()).toBe("rgb(19, 26, 23)");
   }

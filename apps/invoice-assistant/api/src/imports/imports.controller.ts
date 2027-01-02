@@ -42,7 +42,7 @@ export class ImportsController {
   }
 
   @Delete(":id")
-  remove(@Who() { id: owner }: Identity, @Param("id") id: string) {
-    return this.imports.remove(owner, id);
+  remove(@Who() who: Identity, @Param("id") id: string) {
+    return this.imports.remove(who, id);
   }
 }

@@ -1,10 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { Inject, Injectable, type OnApplicationBootstrap, type OnModuleDestroy } from "@nestjs/common";
+import type { AuditLog } from "audit-log";
+import type { ModelCall } from "agent-models";
 import { type Database, json, type Queries } from "database";
 import type { Both } from "language";
 import type { Source as SourceName } from "../../../shared/types.ts";
 import { LOCKED, Originals, type OriginalsSafe } from "../core/originals.ts";
-import { DATABASE } from "../core/tokens.ts";
+import type { Settings } from "../core/settings.ts";
+import { AUDIT, DATABASE, MODEL, SETTINGS } from "../core/tokens.ts";
 import { bringIn } from "./bringIn.ts";
 import { Held, type Original, type ReadInvoice, Refused, SOURCES, type Sources } from "./source.ts";
 
@@ -44,7 +47,7 @@ const GUESTS_READ_ENOUGH: Both = {
   en: "The model has already read as many documents of guests today as it may. The file waits: sign in, or try again tomorrow.",
 };
 
-type Job = Original & { id: string; source: SourceName; tries: number; turn: string; byGuest: boolean };
+type Job = Original & { id: string; owner: string; source: SourceName; tries: number; turn: string; byGuest: boolean };
 
 /** Does the import jobs, which wait in Postgres. Every program with the API has one, and they share the work. */
 @Injectable()
@@ -56,7 +59,15 @@ export class ImportWorker implements OnApplicationBootstrap, OnModuleDestroy {
   private calls = 0;
   private troubled = false;
 
-  constructor(@Inject(DATABASE) private readonly db: Database, @Inject(SOURCES) private readonly sources: Sources, @Inject(TIMES) private readonly times: Times, private readonly originals: Originals) {
+  constructor(
+    @Inject(DATABASE) private readonly db: Database,
+    @Inject(SOURCES) private readonly sources: Sources,
+    @Inject(TIMES) private readonly times: Times,
+    private readonly originals: Originals,
+    @Inject(AUDIT) private readonly audit: AuditLog,
+    @Inject(MODEL) private readonly model: ModelCall | null,
+    @Inject(SETTINGS) private readonly settings: Settings,
+  ) {
     this.stopped.catch(() => {});
   }
 
@@ -118,7 +129,7 @@ export class ImportWorker implements OnApplicationBootstrap, OnModuleDestroy {
       `UPDATE imports SET state = 'reading', tries = tries + 1, turn = $1, free_at = now() + $2 ${MS}
        WHERE id = (SELECT id FROM imports WHERE state IN ('waiting', 'reading') AND free_at <= now() AND ${FOR_MODEL} = $3
          ORDER BY (SELECT count(*) FROM imports AS busy WHERE busy.owner = imports.owner AND busy.state = 'reading' AND busy.free_at > now()), position LIMIT 1 FOR UPDATE SKIP LOCKED)
-       RETURNING id, source, key, name, type, content, tries, turn, by_guest AS "byGuest"`,
+       RETURNING id, owner, source, key, name, type, content, tries, turn, by_guest AS "byGuest"`,
       [randomUUID(), this.times.hold, forModel],
     );
   }
@@ -133,6 +144,7 @@ export class ImportWorker implements OnApplicationBootstrap, OnModuleDestroy {
       if (forModel && job.byGuest && (await this.readsOf(job, GUESTS)) > GUEST_READS) throw new Held(GUESTS_READ_ENOUGH);
       const source = this.sources[job.source];
       if (!source) throw new Error(`No Source ${job.source}`);
+      if (forModel && this.model) await this.audit.write({ event: "sent-to-model", who: { id: job.owner, name: null, role: job.byGuest ? "guest" : null }, things: [job.id], detail: this.settings.model });
       await this.finish(job, safe, await Promise.race([source.read({ ...job, content }, this.stopping.signal), this.stopped]));
     } catch (error) {
       if (this.stopping.signal.aborted) await this.leave(job, "state = 'waiting', tries = tries - 1, free_at = now()");

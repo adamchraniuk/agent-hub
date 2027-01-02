@@ -19,6 +19,7 @@
     "agent-graph": "workspace:*",
     "agent-models": "workspace:*",
     "ai": "7.1.20",
+    "audit-log": "workspace:*",
     "auth-client": "workspace:*",
     "bullmq": "6.9.3",
     "language": "workspace:*",

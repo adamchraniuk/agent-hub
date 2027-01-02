@@ -1,6 +1,6 @@
 # database
 
-The one Postgres of the whole system. Each app has a schema of its own in it, and nobody reads the tables of another app. Only `usage` is shared: every app writes there through [model-usage](../model-usage), and the hub reads it.
+The one Postgres of the whole system. Each app has a schema of its own in it, and nobody reads the tables of another app. Two are shared, and the hub reads both: every app writes to `usage` through [model-usage](../model-usage), and the login and the invoices to `audit` through [audit-log](../audit-log).
 
 | Schema | App | What is in it |
 |---|---|---|
@@ -8,6 +8,7 @@ The one Postgres of the whole system. Each app has a schema of its own in it, an
 | `hub` | apps/hub | conversations, messages, tasks with their history and marks, artifacts with their versions, skills |
 | `parcel` | apps/parcel-analysis | the plot projects of each person, the plant species of the garden planner |
 | `usage` | packages/model-usage | one row for each model call: tokens, cost, time, for whom; never what was written |
+| `audit` | packages/audit-log | who signed in, and who opened, took, changed or removed an Invoice; never what was in it |
 | `northdesk` | apps/northdesk-sales-assistant | customer accounts, orders, recounts, quality, scenarios |
 | `invoices` | apps/invoice-assistant | the Office of each person: its Companies, Invoices with the passages of their documents, closed Findings, messages to the Companies, and imports with the original files |
 

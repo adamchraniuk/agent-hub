@@ -1,12 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import type { AuditLog } from "audit-log";
 import type { Identity } from "auth-client";
 import { type Database, json, type Queries } from "database";
 import { say } from "language";
 import { type Company, type Correction, type Decided, type Decision, type Direction, type Finding, type Invoice, type InvoiceList, type InvoiceState, type InvoiceSummary, type Line, type OutOfScope, STOPS_APPROVAL, type Undone } from "../../../shared/types.ts";
 import { Originals } from "../core/originals.ts";
 import { polishDay } from "../core/polishDay.ts";
-import { type Clock, CLOCK, DATABASE } from "../core/tokens.ts";
+import { AUDIT, type Clock, CLOCK, DATABASE } from "../core/tokens.ts";
 import { saveLinePassages } from "../contents/passages.ts";
 import { pictureOf } from "../documents/pages.ts";
 import { FindingsService } from "../findings/findings.service.ts";
@@ -37,7 +38,7 @@ const attentionOf = (id: string, findings: Finding[]) => findings.filter(({ invo
 
 @Injectable()
 export class InvoicesService {
-  constructor(@Inject(DATABASE) private readonly db: Database, @Inject(CLOCK) private readonly clock: Clock, private readonly offices: OfficeService, private readonly findings: FindingsService, private readonly originals: Originals) {}
+  constructor(@Inject(DATABASE) private readonly db: Database, @Inject(CLOCK) private readonly clock: Clock, private readonly offices: OfficeService, private readonly findings: FindingsService, private readonly originals: Originals, @Inject(AUDIT) private readonly audit: AuditLog) {}
 
   async list(owner: string, query: ListQuery): Promise<InvoiceList> {
     await this.offices.ensure(owner);
@@ -132,19 +133,21 @@ export class InvoicesService {
   }
 
   /** The only place where the state of an Invoice changes, so that none changes without its entry in the history. */
-  private async move(on: Queries, { name, role }: Identity, ids: string[], state: InvoiceState): Promise<void> {
+  private async move(on: Queries, who: Identity, ids: string[], state: InvoiceState): Promise<void> {
     await on.run(
       "INSERT INTO decisions (invoice_id, state_before, state_after, person, decided_at) SELECT id, state, $2, $3, $4 FROM invoices WHERE id = ANY ($1::uuid[])",
-      [ids, state, json({ name: role === "guest" ? null : name }), this.clock().toISOString()],
+      [ids, state, json({ name: who.role === "guest" ? null : who.name }), this.clock().toISOString()],
     );
     await on.run("UPDATE invoices SET state = $2 WHERE id = ANY ($1::uuid[])", [ids, state]);
+    await this.audit.write({ event: state === "to_check" ? "decision-undone" : state, who, things: ids }, on);
   }
 
   /**
    * Under the lock of the Office, so nobody approves the Invoice in the middle. A copy of the other Company from the same file
    * has the same values, so it gets them too, unless it is decided. When the values show the other side to be a Company too, it gets a copy.
    */
-  async correct(owner: string, id: string, { lines, ...said }: Correction): Promise<Invoice> {
+  async correct(who: Identity, id: string, { lines, ...said }: Correction): Promise<Invoice> {
+    const owner = who.id;
     const outOfScope: OutOfScope[] = [...(said.currency === "PLN" ? [] : ["currency" as const]), ...new Set(said.outOfScope)];
     const values = { ...said, outOfScope, lines: outOfScope.length ? [] : lines.map((line) => ({ ...line, gross: line.net + line.vat })) };
     const newKey = invoiceKey(values);
@@ -186,16 +189,22 @@ export class InvoicesService {
       const { side: own, key } = placed[0]!;
       const other = sides.find(({ direction, companyId }) => direction !== own.direction && companyId !== own.companyId && !all.some((copy) => copy.id !== id && (copy.direction === direction || copy.companyId === companyId)));
       if (other && !(await hasOther(other, newKey))) await copyToOtherSide(on, owner, [{ from: id, to: randomUUID() }], other.companyId, await keyIn(other, key));
+      await this.audit.write({ event: "corrected", who, things: ids }, on);
     }, { lock: owner });
     return this.one(owner, id);
   }
 
-  async pay(owner: string, id: string, paid: boolean): Promise<Invoice> {
+  async pay(who: Identity, id: string, paid: boolean): Promise<Invoice> {
+    const owner = who.id;
     const { direction, state } = await this.one(owner, id);
-    const changed = await this.db.run(
-      "UPDATE invoices SET paid_on = CASE WHEN $3 THEN COALESCE(paid_on, stated_paid_on, $4::date) END WHERE owner = $1 AND id::text = $2 AND direction = 'cost' AND state <> 'rejected'",
-      [owner, id, paid, polishDay(this.clock())],
-    );
+    const changed = await this.db.together(async (on) => {
+      const rows = await on.run(
+        "UPDATE invoices SET paid_on = CASE WHEN $3 THEN COALESCE(paid_on, stated_paid_on, $4::date) END WHERE owner = $1 AND id::text = $2 AND direction = 'cost' AND state <> 'rejected'",
+        [owner, id, paid, polishDay(this.clock())],
+      );
+      if (rows) await this.audit.write({ event: paid ? "paid" : "unpaid", who, things: [id.toLowerCase()] }, on);
+      return rows;
+    });
     if (!changed) {
       throw new ConflictException(direction === "cost" && state === "rejected" ? say("Ta faktura jest odrzucona.", "This invoice is rejected.") : say("Zapłatę zaznacza się tylko przy kosztach.", "Only costs are marked as paid."));
     }

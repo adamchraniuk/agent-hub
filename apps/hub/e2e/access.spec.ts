@@ -80,7 +80,7 @@ test("a person writes a skill for themselves and cannot open an admin's page", a
   await expect(page.getByRole("heading", { name: /^Po imieniu/ })).toBeVisible();
   await page.goto("/skills");
   await expect(page.getByRole("row", { name: /Po imieniu/ })).toContainText("Twoje");
-  for (const path of ["/runs", "/monitoring"]) {
+  for (const path of ["/runs", "/monitoring", "/log"]) {
     await page.goto(path);
     await expect(page).toHaveURL("/");
   }

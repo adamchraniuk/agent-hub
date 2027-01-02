@@ -30,6 +30,7 @@ const ROUTES: Record<string, "guest" | "user" | "admin" | "owner" | "owner or ad
   "GET files": "guest",
   "POST files": "guest",
   "GET graphs/[agentId]": "admin",
+  "GET log": "admin",
   "GET monitoring": "admin",
   "GET monitoring/history": "admin",
   "GET runs": "admin",
@@ -69,7 +70,7 @@ const before = { ...process.env };
 beforeAll(async () => {
   login = await startTestAuth({ serviceKey: "test-key" });
   // The store and the login of the hub live as long as the process, so another test file must not have made them earlier.
-  Object.assign(globalThis, { hubStore: undefined, hubAuth: undefined, hubTasks: undefined });
+  Object.assign(globalThis, { hubStore: undefined, hubAuditLog: undefined, hubAuth: undefined, hubTasks: undefined });
   Object.assign(process.env, agents.urls, { AUTH_URL: login.url, AUTH_SERVICE_KEY: "test-key", DATABASE_URL: await testDatabase(), REDIS_URL: "redis://127.0.0.1:1", ROUTER_MODEL: "rules" });
   people.guest = login.signIn({ role: "guest", id: "guest" });
   people.jan = login.signIn({ role: "user", id: "jan" });
@@ -83,7 +84,7 @@ afterAll(async () => {
   agents.stop();
   await login.stop();
   for (const name of ["AUTH_URL", "AUTH_SERVICE_KEY", "DATABASE_URL", "REDIS_URL", ...Object.keys(agents.urls)]) if (before[name] === undefined) delete process.env[name]; else process.env[name] = before[name];
-  Object.assign(globalThis, { hubStore: undefined, hubAuth: undefined, hubTasks: undefined });
+  Object.assign(globalThis, { hubStore: undefined, hubAuditLog: undefined, hubAuth: undefined, hubTasks: undefined });
 });
 
 async function call(who: string, name: string, { id = name.includes("artifacts/") ? build : name.includes("skills/") ? "oli" : name.includes("conversations/") ? "c-ola" : "r-ola", query = "", body = BODIES[name] }: { id?: string; query?: string; body?: unknown } = {}): Promise<Response> {
@@ -140,6 +141,12 @@ test("the history takes only a known period and time zone", async () => {
   for (const query of ["?days=2", "?days=1;DROP", "?zone=Nowhere/City", "?zone=%2B25:99"]) expect(await status(query)).toBe(400);
 });
 
+test("the log takes only known filters", async () => {
+  const status = async (query: string) => (await call("admin", "GET log", { query })).status;
+  for (const query of ["", "?event=signed-in&zone=Europe/Warsaw&day=2026-12-29", "?person=ola&before=5"]) expect(await status(query)).toBe(200);
+  for (const query of ["?event=other", "?day=yesterday", "?before=-1", "?before=x", "?zone=Nowhere/City"]) expect(await status(query)).toBe(400);
+});
+
 test("the owner marks an answer, but the list to fix is for admins", async () => {
   expect((await call("ola", "PATCH runs/[id]", { body: { mark: "bad" } })).status).toBe(200);
   expect((await call("ola", "PATCH runs/[id]", { body: { fixed: true } })).status).toBe(403);
@@ -158,7 +165,7 @@ test("pages lead a visitor to a session, and away from what is not for them", as
   expect(await go("guest", "/artifacts")).toBe(200);
   expect(await go("guest", "/runs")).toBe(`${login.url}/login?to=${back("/runs")}`);
   expect(await go("jan", "/skills")).toBe(200);
-  for (const path of ["/runs", "/runs/r-ola", "/monitoring", "/evals", "/graphs", "/agents"]) {
+  for (const path of ["/runs", "/runs/r-ola", "/monitoring", "/log", "/evals", "/graphs", "/agents"]) {
     expect(await go("jan", path)).toBe("http://127.0.0.1:3040/");
     expect(await go("admin", path)).toBe(200);
   }

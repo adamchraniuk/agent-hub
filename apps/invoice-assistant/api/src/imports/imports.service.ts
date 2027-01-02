@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import type { AuditLog } from "audit-log";
 import type { Identity } from "auth-client";
 import type { Database } from "database";
 import { type Both, inSpoken, say } from "language";
 import type { Import, Imported, ImportList, Source as SourceName } from "../../../shared/types.ts";
 import { Originals } from "../core/originals.ts";
-import { DATABASE } from "../core/tokens.ts";
+import { AUDIT, DATABASE } from "../core/tokens.ts";
 import { OfficeService } from "../office/office.service.ts";
 import { newSide } from "./bringIn.ts";
 import { type Asking, SOURCES, type Sources } from "./source.ts";
@@ -23,6 +24,7 @@ export class ImportsService {
     private readonly offices: OfficeService,
     private readonly worker: ImportWorker,
     private readonly originals: Originals,
+    @Inject(AUDIT) private readonly audit: AuditLog,
   ) {}
 
   async list(owner: string, only?: string[]): Promise<ImportList> {
@@ -67,6 +69,7 @@ export class ImportsService {
       if (bytes > MAX_BYTES && kept.some(({ fresh }) => fresh)) {
         throw new ConflictException(say("Pliki biura zajmują już 200 MB. Usuń nieudane importy albo przywróć dane.", "The files of the office already take 200 MB. Remove the failed imports or restore the data."));
       }
+      await this.audit.write({ event: "file-added", who: asking.person, things: kept.filter(({ fresh }) => fresh).map(({ id }) => id), detail: name }, on);
       return kept;
     }, { lock: owner });
     this.worker.wake();
@@ -80,11 +83,15 @@ export class ImportsService {
     return this.one(owner, id);
   }
 
-  async remove(owner: string, id: string): Promise<Import> {
+  async remove(who: Identity, id: string): Promise<Import> {
+    const owner = who.id;
     const one = await this.one(owner, id);
-    if (!(await this.db.run("DELETE FROM imports WHERE owner = $1 AND id = $2 AND state IN ('failed', 'held', 'no_company')", [owner, one.id]))) {
-      throw new ConflictException(say("Usunąć można tylko import, który niczego nie dodał.", "Only an import that added nothing can be removed."));
-    }
+    await this.db.together(async (on) => {
+      if (!(await on.run("DELETE FROM imports WHERE owner = $1 AND id = $2 AND state IN ('failed', 'held', 'no_company')", [owner, one.id]))) {
+        throw new ConflictException(say("Usunąć można tylko import, który niczego nie dodał.", "Only an import that added nothing can be removed."));
+      }
+      await this.audit.write({ event: "file-removed", who, things: [one.id] }, on);
+    });
     return one;
   }
 

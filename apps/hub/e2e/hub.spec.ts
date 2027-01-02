@@ -668,7 +668,7 @@ test("on a phone the list of conversations and the plot open over the chat", asy
   await page.screenshot({ path: "test-results/phone-list.png" });
   await page.getByRole("list", { name: "Lista rozmów" }).getByRole("link", { name: /^Pokaż działkę/ }).first().click();
   await expect(page.getByText("Działka 326201_1.4119.16/9: 1039 m²")).toBeVisible();
-  for (const path of ["/", "/conversations", "/artifacts", "/runs", "/monitoring", "/evals", "/graphs", "/agents", "/skills", "/skills/new"]) {
+  for (const path of ["/", "/conversations", "/artifacts", "/runs", "/monitoring", "/log", "/evals", "/graphs", "/agents", "/skills", "/skills/new"]) {
     await page.goto(path);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
