@@ -17,6 +17,8 @@
     "start": "bun run --cwd apps/hub start",
     "dev": "bun run --cwd apps/hub dev",
     "database": "bun run --cwd packages/database start",
+    "backup": "bun --no-env-file packages/database/src/backupNow.ts",
+    "backup:restore": "bun --no-env-file packages/database/src/restoreBackup.ts",
     "build": "bun run --filter './apps/*' build",
     "test": "bun run --filter './apps/*' --filter './packages/*' test",
     "test:e2e": "bun run --cwd apps/hub e2e && bun run --cwd apps/auth e2e && bun run --cwd apps/pc-builder e2e && bun run --cwd apps/parcel-analysis e2e && bun run --cwd apps/invoice-assistant e2e && bun run --cwd apps/northdesk-sales-assistant e2e && bun run --cwd apps/writing-assistant e2e",

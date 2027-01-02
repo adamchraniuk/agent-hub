@@ -125,7 +125,7 @@ One Postgres holds everything that people make: accounts, conversations, artifac
 
 How well an agent works is measured by commands of its app, never in CI when they ask a model. Northdesk and the invoice assistant compare each result with a baseline through [evals](../packages/evals).
 
-On this computer the data is in `.local/postgres`, outside git. Deleting a conversation deletes its messages and runs, but not its artifacts, which a person deletes on their own page, and not the test cases made from it: those are files in `apps/hub/.local/cases`.
+On this computer the data is in `.local/postgres`, outside git. On macOS `bun run backup` makes an encrypted copy of it while the system runs ([backups](../packages/database/README.md#backups)). Deleting a conversation deletes its messages and runs, but not its artifacts, which a person deletes on their own page, and not the test cases made from it: those are files in `apps/hub/.local/cases`.
 
 ## Checks
 

@@ -21,6 +21,20 @@ pc-builder and writing-assistant keep nothing of their own and write only to `us
 
 Any Postgres program opens the address from `.local/database.url` (`cat .local/database.url`). With Docker the database has no port on the computer; `docker compose exec database psql -U agent_hub` opens it.
 
+## Backups
+
+```sh
+bun run backup before-release          # in the top folder; the words name the copy
+bun run backup:restore .local/backups/<file>.sparseimage <empty folder>
+```
+
+- **It works while the system runs.** Postgres makes a base backup of itself, so nobody has to stop, and the waiting tasks of Redis are copied with it.
+- **The copy is one encrypted disk image** (AES-256, `hdiutil`) in `.local/backups`, or in `BACKUP_DIR`. It works only on macOS and only for the database that `bun run start` keeps.
+- **It counts only after a trial.** A second Postgres starts from it on a free port, and the rows of every table are compared. A copy that fails is removed.
+- **The password is in the keychain of the Mac**, under `agent-hub backup`, made with the first copy. Keep it in a password manager too: without it nobody opens the copies. To see it: `security find-generic-password -s "agent-hub backup" -w`. On another Mac give it as `BACKUP_PASSWORD`.
+- **Restoring never touches the running system.** It unpacks `postgres`, `redis` and `database.url` into an empty folder. To go back to them, stop the system and put them in the place of `.local/postgres`, `apps/hub/.local/redis` and `.local/database.url`.
+- **The keys of the login are not in a copy.** With new ones everybody signs in again.
+
 ## In an app
 
 ```ts
