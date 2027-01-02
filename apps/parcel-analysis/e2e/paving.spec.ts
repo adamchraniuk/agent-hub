@@ -293,3 +293,30 @@ test.describe(() => {
     await expect(heading(page)).not.toHaveText("Kostka zajmuje 40,0 m²");
   });
 });
+
+test.describe(() => {
+  test.use({ storageState: ownState(49) });
+  test("a path that the agent draws again loses its width and bends: the app says so, and one undo brings the whole path back", async ({ page }) => {
+    const ring: Point[] = [[30, 20], [44, 20], [44, 21.2], [30, 21.2]];
+    const road: Shape = { id: "path", kind: "path", label: "Alejka", x: 37, y: 20.6, width: 14, depth: 1.2, rotation: 0, outline: ring.map(([x, y]) => [(x - 37) / 14, (y - 20.6) / 1.2]), line: { points: [[-0.5, 0], [0.5, 0]], width: 1.2, round: true } };
+    await start(page, [TREE, road]);
+    await put(page, { variants: [{ ...garden([TREE, road]).variants[0], base: [TREE, road] }] });
+    await open(page);
+    const words = page.getByLabel("Opisz zmianę słowami");
+    await words.fill("Poszerz alejkę");
+    await words.press("Enter");
+    const told = page.getByRole("alert").filter({ hasText: "bez szerokości i zakrętów" });
+    await expect(told).toContainText("Alejka", { timeout: 30_000 });
+    await expect(told).toContainText("„Cofnij” przywraca wszystko sprzed tej poprawki.");
+    expect((await elements(page)).find((e) => e.id === "path")!.line).toBeUndefined();
+    await page.screenshot({ path: "test-results/85-flattened.png" });
+    const saved = saving(page);
+    await button(page, "Cofnij").click();
+    await saved;
+    await expect(told).toHaveCount(0);
+    expect(await elements(page)).toEqual([TREE, road]);
+    await page.getByTestId("element-path").click();
+    await page.getByRole("button", { name: "Popraw kształt" }).click();
+    await expect(page.getByTestId("paving-size")).toContainText("szerokość 1,20 m");
+  });
+});

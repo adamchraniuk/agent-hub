@@ -5,7 +5,7 @@ import { brief, layoutOf, squareCard, zoning } from "@/testing/cards";
 import { gardenAnswer, gardenText, keepPaving } from "../agent/garden";
 import { runLayout } from "../agent/layout";
 import type { ModelCall } from "../agent/model";
-import { describeEdits, editsSince, editText, lostEdits } from "../edits";
+import { describeEdits, editsSince, editText, lostEdits, takenBack } from "../edits";
 import { area, areaOf, overlapArea, type Point, rectangle } from "../geo/polygon";
 import { lengthOf, ribbon, walked } from "../geo/ribbon";
 import { layoutSchema } from "../project";
@@ -17,7 +17,7 @@ import type { LayoutElement } from "../types";
 import { showSpecies } from "./catalogue";
 import { dimensionText, sidesOf } from "./dimensions";
 import { copyTo, hasCorners } from "./handmade";
-import { canReshape, type Drawn, drawnOf, pave, type PavingKind, reshaped, tangled } from "./paving";
+import { canReshape, type Drawn, drawnOf, pave, type PavingKind, reshaped, resized, tangled } from "./paving";
 import { showPieces } from "./pieces/known";
 import { STARTER_PIECES } from "./pieces/sets/rows";
 import { allOnPlot, keptOnPlot, snapTo } from "./snapping";
@@ -63,7 +63,25 @@ describe("a path drawn as a line", () => {
     expect(e!.outline!.length).toBeLessThanOrEqual(MOST_CORNERS);
     expect(reopened([e!])).toHaveLength(1);
   });
-  test("that closes a loop is refused, because one shape has no hole", () => {
+  test("is drawn whatever its bend is", () => {
+    const refused = [0, 0.3, 0.9, Math.PI / 2, 2.1, 2.8].flatMap((angle) => [1, 2.25, 5, 9.5].flatMap((length) => [0.6, 1.2, 2.5, 4].flatMap((width) => [true, false].filter((round) =>
+      !ribbon({ points: [[3, 7], [3 + length, 7], [3 + length + 5 * Math.cos(angle), 7 + 5 * Math.sin(angle)]], width, round })).map((round) => [angle, length, width, round]))));
+    expect(refused).toEqual([]);
+  });
+  test("may touch or cross itself when no lawn is closed inside", () => {
+    const shapes: [string, Point[], number, number][] = [
+      ["back along itself", [[2, 2], [12, 2], [6, 2]], 1, 10],
+      ["a side road and back", [[2, 2], [12, 2], [12, 7], [12, 2], [20, 2]], 1, 22.5],
+      ["two runs side by side", [[2, 2], [12, 2], [12, 3], [2, 3]], 1, 21],
+      ["across itself in a loop that it fills", [[2, 5], [12, 5], [12, 6], [11, 6], [11, 1]], 1.2, 19],
+    ];
+    for (const [name, points, width, size] of shapes) {
+      const [e] = reopened(laid(path(points, width)));
+      expect([name, sizeOf(e!)]).toEqual([name, expect.closeTo(size, 2)]);
+    }
+  });
+  test("that closes lawn in a loop is refused, because one shape has no hole", () => {
+    expect(pave([], "path", path([[2, 2], [12, 2], [12, 10], [7, 10], [7, -3]], 1))).toHaveProperty("problem");
     const loop: Point[] = [[5, 5], [15, 5], [15, 12], [8, 12], [8, 2]];
     expect(ribbon({ points: loop, width: 1 })).toBeNull();
     expect(pave([], "path", path(loop, 1))).toMatchObject({ problem: expect.stringContaining("dwie ścieżki") });
@@ -176,6 +194,52 @@ describe("pulling to walls and angles", () => {
   });
 });
 
+describe("the outline is always the one that the line makes", () => {
+  const [bent] = laid(path([[6, 6], [14, 6], [14, 11], [18, 13]], 1.4, true));
+  const agrees = (e: LayoutElement) => {
+    const [own, made] = [[shapeOf(e)], [ribbon(lineOf(e)!)!]];
+    return [area(own) > 5, areaOf([own]) + areaOf([made]) - 2 * overlapArea([own], [made]) < 0.02];
+  };
+  const size = { ...bent!, width: bent!.width * 1.5, depth: bent!.depth * 0.8 };
+  test("in a copy", () => {
+    for (const rotation of [0, 90]) {
+      const next = copyTo(card, [{ ...bent!, rotation }], { ...bent!, rotation });
+      expect("elements" in next && next.elements).toHaveLength(2);
+      if ("elements" in next) expect(next.elements.map(agrees)).toEqual([[true, true], [true, true]]);
+    }
+  });
+  test("after a turn", () => {
+    for (const rotation of [90, 35, 270]) expect(agrees({ ...bent!, rotation })).toEqual([true, true]);
+  });
+  test("after another size, with the width of the path and the turn kept", () => {
+    expect(agrees(size)).toEqual([true, false]);
+    for (const rotation of [0, 35]) {
+      const other = resized({ ...bent!, rotation }, { width: size.width, depth: size.depth });
+      expect(agrees(other)).toEqual([true, true]);
+      expect([other.line!.width, other.line!.round, other.rotation]).toEqual([1.4, true, rotation]);
+      expect(other.width).toBeGreaterThan(bent!.width * 1.3);
+      expect(agrees(reopened([other])[0]!)).toEqual([true, true]);
+    }
+  });
+  test("and nothing but the size changes it", () => {
+    expect(resized(bent!, { x: 9 })).toEqual({ ...bent!, x: 9 });
+    const box: LayoutElement = { id: "t", kind: "terrace", label: "Taras", x: 10, y: 8, width: 5, depth: 3, rotation: 20 };
+    expect(resized(box, { width: 7 })).toEqual({ ...box, width: 7 });
+  });
+});
+
+test("an app that does not know the line still gets the whole path, and a path without the line stays a shape with corners", () => {
+  const [full] = laid(path([[4, 4], [12, 4], [12, 9]], 1.2, true));
+  const { line: _, ...older } = full!;
+  expect(shapeOf(older)).toEqual(shapeOf(full!));
+  const [opened] = reopened([older]);
+  expect(opened).toEqual(older);
+  expect([lineOf(opened!), drawnOf(opened!).line, drawnOf(opened!).points.length]).toEqual([null, null, full!.outline!.length]);
+  expect(resized(opened!, { width: 12 })).toEqual({ ...older, width: 12 });
+  const pulled = changed(opened!, { points: drawnOf(opened!).points.with(0, [3, 3]), line: null });
+  expect("line" in pulled).toBe(false);
+});
+
 test("a project saved before opens as it was", () => {
   const old: LayoutElement[] = [
     { id: "p", kind: "path", label: "Ścieżka", x: 10, y: 8, width: 6, depth: 1.2, rotation: 15 },
@@ -206,6 +270,14 @@ describe("the agent's correction", () => {
   });
 });
 
+test("a path that keeps its line, or that was taken out, is not called changed", () => {
+  const all = laid(path([[4, 4], [14, 4], [14, 12]]));
+  expect(takenBack([], all, all)).toBe("");
+  expect(takenBack([], [], all)).toBe("");
+  const { line: _, ...plain } = all[0]!;
+  expect(takenBack([], [{ ...plain, id: "walk" }], all)).toContain("Ścieżka");
+});
+
 describe("a correction by the agent, from the question to the layout", () => {
   const before = [...laid(path([[4, 5], [14, 5], [14, 12]], 1.2, true)), ...laid(surface([[28, 6], [36, 6], [36, 12], [31, 10]]), "terrace")];
   const element = (id: string, kind: string, points: Point[]) => ({ id, kind, label: id, shape: "polygon", x: null, y: null, width: null, depth: null, rotation: null, points: points.map(([x, y]) => ({ x, y })), curved: null, height: null, spaces: null, item: null, piece: null, existing: null, plants: null });
@@ -221,6 +293,8 @@ describe("a correction by the agent, from the question to the layout", () => {
   test("with words takes the new path, and still gives back the terrace that was not changed", async () => {
     const [road, terrace] = await revised("szersza ścieżka");
     expect(road!.line).toBeUndefined();
+    expect(takenBack([], [road!, terrace!], before)).toBe("Agent narysował od nowa, już bez szerokości i zakrętów do zmiany: Ścieżka. Zostały same narożniki.");
+    expect(takenBack(editsSince([], before), [road!, terrace!], before).match(/Ścieżka/g)).toHaveLength(1);
     expect(sizeOf(road!)).toBeCloseTo(30, 5);
     expect(terrace!.outline).toEqual(before[1]!.outline!);
   });

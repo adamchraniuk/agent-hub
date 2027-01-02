@@ -56,7 +56,8 @@ export function bodyOf({ points, line }: Drawn): { body: Body } | { problem: str
     return { body: frame(points) };
   }
   const ring = ribbon({ points, ...line });
-  if (!ring || ring.length > MOST_CORNERS) return { problem: say("Ścieżka nie może zamknąć pętli. Narysuj ją jako dwie ścieżki.", "A path must not close a loop. Draw it as two paths.") };
+  if (!ring) return { problem: say("Ścieżka nie może otoczyć trawnika. Narysuj ją jako dwie ścieżki.", "A path must not go around a piece of lawn. Draw it as two paths.") };
+  if (ring.length > MOST_CORNERS) return { problem: say("Ta ścieżka ma za dużo zakrętów. Usuń któryś punkt.", "This path has too many bends. Remove a point.") };
   const body = frame(ring);
   return { body: { ...body, line: { points: points.map(([x, y]) => [(x - body.x) / body.width, (y - body.y) / body.depth]), width: line.width, ...(line.round && { round: true }) } } };
 }
@@ -67,6 +68,18 @@ export function reshaped(e: LayoutElement, drawn: Drawn): { element: LayoutEleme
   if ("problem" in made) return made;
   const { line: _, round: __, outline: ___, ...rest } = e;
   return { element: { ...rest, ...made.body } };
+}
+
+/** The element with other values. A path keeps its width when its box grows, so its outline is made again from the longer line, and the box follows it. */
+export function resized(e: LayoutElement, change: Partial<LayoutElement>): LayoutElement {
+  const next = { ...e, ...change };
+  if (!e.line || (next.width === e.width && next.depth === e.depth)) return next;
+  const { points, ...line } = e.line;
+  const made = bodyOf({ points: points.map(([u, v]) => [u * next.width, v * next.depth]), line });
+  if ("problem" in made) return { ...next, width: e.width, depth: e.depth };
+  const t = (next.rotation * Math.PI) / 180;
+  const { x, y, ...body } = made.body;
+  return { ...next, ...body, x: next.x + x * Math.cos(t) - y * Math.sin(t), y: next.y + x * Math.sin(t) + y * Math.cos(t), rotation: next.rotation };
 }
 
 export function pave(elements: LayoutElement[], kind: PavingKind, drawn: Drawn, base: LayoutElement[] = []): Placed {

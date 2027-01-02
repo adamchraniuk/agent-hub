@@ -289,6 +289,7 @@ export function Design({ plot, variants, checks, checkOf, skill, garden, step, h
   const chosen = (go: () => void) => () => { setMenu(null); setToFocus({ id: menu?.element ?? undefined }); go(); };
   useEffect(() => { if (menu?.element && !inMenu) setMenu(null); }, [menu, inMenu]);
   const step2 = (go: () => void) => { setMark(null); setNotice(""); go(); };
+  const undo = () => { step2(variants.undo); plot.setError(""); };
   const work = (i: number) => {
     trial.end();
     paving.end();
@@ -313,7 +314,7 @@ export function Design({ plot, variants, checks, checkOf, skill, garden, step, h
       else return false;
       return true;
     },
-    onUndo: () => { if (pave && paving.draft.length) paving.undoPoint(); else if (editing && !comparison && !trial.on && variants.canUndo && !locked) step2(variants.undo); },
+    onUndo: () => { if (pave && paving.draft.length) paving.undoPoint(); else if (editing && !comparison && !trial.on && variants.canUndo && !locked) undo(); },
     onRedo: () => { if (!paving.draft.length && editing && !comparison && !trial.on && variants.canRedo && !locked) step2(variants.redo); },
     onRemove: () => {
       if (!editing || comparison || locked || trial.on || !element) return false;
@@ -375,7 +376,7 @@ export function Design({ plot, variants, checks, checkOf, skill, garden, step, h
                 failing={marked("fail")} verify={marked("verify")} selected={editing && !trial.done ? selected : null} access={project.assumptions.access} editable={editing} only={trial.on?.id ?? null} paving={pave ? paving : null} was={trial.on?.moved ? trial.on.was : trial.done?.was ?? null} measured={editing && !pave ? trial.on?.id ?? trial.done?.element.id ?? selected ?? wrong?.move ?? null : null} covered={covered} marks={signs} picking={picking !== null} armed={species ?? (piece && { id: piece.id, spread: Math.max(piece.width, piece.depth) })}
                 surface={surface} onDraw={draw} onMenu={openMenu}
                 onZoom={setZoom} onPlant={put} onSelect={select} onMove={(id, change, gesture) => (trial.on ? trial.to([change.x ?? trial.on.element.x, change.y ?? trial.on.element.y]) : variants.move(id, change, gesture))} onRemove={remove} onPick={([x, y]) => onPicked([Math.round(x * 100) / 100, Math.round(y * 100) / 100])}>
-                {(place) => signs.length > 0 && <Marks place={place} marks={signs} open={mark} canUndo={variants.canUndo} onOpen={setMark} onUndo={() => step2(variants.undo)} onTask={task} />}
+                {(place) => signs.length > 0 && <Marks place={place} marks={signs} open={mark} canUndo={variants.canUndoMove} onOpen={setMark} onUndo={() => undo()} onTask={task} />}
               </Drawing>
               {tip && !(surface && notice) ? <p className="tip arming" role="status">{tip}</p> : notice && <p className="tip notice" role="status">{notice}</p>}
             </div>
@@ -416,7 +417,7 @@ export function Design({ plot, variants, checks, checkOf, skill, garden, step, h
                 onZoom={(factor) => drawing.current?.zoom(factor)} onWhole={() => drawing.current?.whole()}
                 design={editing ? {
                   adding: menu?.above === true, onAdd: (screen) => { trial.end(); paving.end(); letGo(); setMark(null); setMenu(menu ? null : { screen, at: null, element: null, above: true }); },
-                  canUndo: (pave && paving.draft.length > 0) || (variants.canUndo && !locked && !trial.on), canRedo: variants.canRedo && !locked && !trial.on && !paving.draft.length, paving: pave, onPaving: (byKey) => (pave ? endPaving() : startPaving("area", byKey)), garden, palette, sun: moment !== null, onUndo: () => (pave && paving.draft.length ? paving.undoPoint() : step2(variants.undo)), onRedo: () => step2(variants.redo),
+                  canUndo: (pave && paving.draft.length > 0) || (variants.canUndo && !locked && !trial.on), canRedo: variants.canRedo && !locked && !trial.on && !paving.draft.length, paving: pave, onPaving: (byKey) => (pave ? endPaving() : startPaving("area", byKey)), garden, palette, sun: moment !== null, onUndo: () => (pave && paving.draft.length ? paving.undoPoint() : undo()), onRedo: () => step2(variants.redo),
                   onPalette: (kind) => { trial.end(); paving.end(); only("palette"); setPalette(palette === kind ? null : kind); letGo(); }, onSun: () => { only("sun"); setMoment(moment ? null : START); }, onWalk: () => { letGo(); paving.end(); setWalk({ photo: false }); },
                 } : null} />
             </div>

@@ -111,8 +111,9 @@ export function Workspace({ hub }: { hub: string }) {
     setComparing(true);
   };
   const revise = async (request: string) => {
+    const before = project.variants[active]!;
     const made = await plot.work("revise", (id) => api.revise(id, active, request));
-    if (made) variants.forget();
+    if (made && plot.isOpen() === card.id) variants.corrected(active, before);
     return made;
   };
   const askToReplace = (then: () => void, maybe = false) => (project.variants.length ? setReplacing({ then, maybe }) : then());

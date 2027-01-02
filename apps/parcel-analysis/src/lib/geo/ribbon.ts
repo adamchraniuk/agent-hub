@@ -14,8 +14,10 @@ const SHARPEST = 1.5;
 const MOST_STEPS = 8;
 /** Corners that both sides of all bends may have together. */
 const BEND_CORNERS = 340;
-/** Metres. Pieces that share a side meet in the same points. */
+/** Metres. */
 const GRID = 1e-4;
+/** Radians. The library that joins the pieces returns torn shapes for some of them, and the same pieces turned a little come out whole. */
+const TURNS = [0, 0.37, 0.81, 1.23, 1.94];
 /** Square metres. A smaller gap between the pieces comes from rounding. */
 const CRACK = 0.01;
 
@@ -45,7 +47,7 @@ export function walked({ points, round }: Pick<Line, "points" | "round">): Point
 
 export const lengthOf = (line: Pick<Line, "points" | "round">) => walked(line).reduce((sum, p, i, all) => sum + (i ? dist(all[i - 1]!, p) : 0), 0);
 
-/** The ground that a path covers. Null when it closes a loop, because one ring cannot have a hole. */
+/** The ground that a path covers. Null when it goes around a piece of land, because one ring cannot have a hole. */
 export function ribbon(line: Line): Ring | null {
   const points = walked(line).filter((p, i, all) => !i || dist(p, all[i - 1]!) > 1e-6);
   if (points.length < 2) return null;
@@ -54,7 +56,7 @@ export function ribbon(line: Line): Ring | null {
     const a = points[i]!;
     const length = dist(a, b);
     const [x, y] = [(-(b[1] - a[1]) / length) * half, ((b[0] - a[0]) / length) * half];
-    return { x, y, ring: [[a[0] + x, a[1] + y], [a[0] - x, a[1] - y], [b[0] - x, b[1] - y], [b[0] + x, b[1] + y]] as Ring };
+    return { x, y, length, ring: [[a[0] + x, a[1] + y], [a[0] - x, a[1] - y], [b[0] - x, b[1] - y], [b[0] + x, b[1] + y]] as Ring };
   });
   const corners = sides.slice(1).flatMap((next, i): Polygon[] => {
     const [before, p] = [sides[i]!, points[i + 1]!];
@@ -66,10 +68,28 @@ export function ribbon(line: Line): Ring | null {
     const length = Math.hypot(...middle);
     const reach = length > 1e-9 ? (2 * half * half) / length : Infinity;
     const at = ([x, y]: Point): Point => [p[0] + x, p[1] + y];
-    return [[[p, at(from!), ...(reach <= 2 * half * SHARPEST ? [at([(middle[0] / length) * reach, (middle[1] / length) * reach])] : []), at(to!)]]];
+    // The tip lies inside both sides. With the tip in the middle of the path, rounding leaves cracks along the edges that should meet there.
+    const inside = 0.5 * Math.min(half, Math.min(before.length, next.length) / Math.sqrt(Math.max(1e-6, 1 - (length / (2 * half)) ** 2)));
+    const tip = length > 1e-9 ? at([(-middle[0] / length) * inside, (-middle[1] / length) * inside]) : p;
+    return [[[tip, at(from!), ...(reach <= 2 * half * SHARPEST ? [at([(middle[0] / length) * reach, (middle[1] / length) * reach])] : []), at(to!)]]];
   });
-  const pieces = [...sides.map((s): Polygon => [s.ring]), ...corners].map((p) => p.map((ring) => ring.map(([x, y]): Point => [Math.round(x / GRID) * GRID, Math.round(y / GRID) * GRID])));
-  const shapes = union(pieces).filter((p) => area(p) > CRACK);
-  const [outer, ...holes] = shapes[0] ?? [];
-  return outer && shapes.length === 1 && !holes.some((hole) => area([hole]) > CRACK) ? outer : null;
+  const pieces = [...sides.map((s): Polygon => [s.ring]), ...corners];
+  for (const turn of TURNS) {
+    const shapes = joined(pieces, turn);
+    const [outer, ...holes] = shapes[0] ?? [];
+    if (outer && shapes.length === 1 && !holes.some((hole) => area([hole]) > CRACK)) return outer;
+  }
+  return null;
+}
+
+/** In whole steps of the grid, so pieces that share a corner have exactly the same numbers there. */
+function joined(pieces: Polygon[], turn: number): Polygon[] {
+  const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+  const each = (polygons: Polygon[], to: (p: Point) => Point) => polygons.map((p) => p.map((ring) => ring.map(to)));
+  const turned = each(pieces, ([x, y]) => [Math.round((x * cos - y * sin) / GRID), Math.round((x * sin + y * cos) / GRID)]);
+  try {
+    return each(union(turned), ([x, y]) => [(x * cos + y * sin) * GRID, (y * cos - x * sin) * GRID]).filter((p) => area(p) > CRACK);
+  } catch {
+    return [];
+  }
 }

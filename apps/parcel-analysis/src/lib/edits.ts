@@ -104,8 +104,20 @@ export function otherShape(a: LayoutElement, b: LayoutElement): number {
 
 /** What the user set by hand and the answer changed, with names for the user. A request in words may ask for it, so it is told and not refused. */
 export function takenBack(edits: Edit[], answer: LayoutElement[], sent: LayoutElement[]): string {
-  const names = [...new Set(edits.filter((e) => lostEdits([e], answer, sent).length).map((e) => e.label))].join(", ");
-  return names && say(`Tych ręcznych zmian agent nie zachował: ${names}. Jeśli mają zostać, napisz to w kolejnej prośbie.`, `The agent did not keep these changes made by hand: ${names}. If they should stay, say so in the next request.`);
+  const flat = flattened(sent, answer);
+  const names = [...new Set(edits.filter((e) => !flat.includes(e.label) && lostEdits([e], answer, sent).length).map((e) => e.label))].join(", ");
+  const changes = names && say(`Tych ręcznych zmian agent nie zachował: ${names}. Jeśli mają zostać, napisz to w kolejnej prośbie.`, `The agent did not keep these changes made by hand: ${names}. If they should stay, say so in the next request.`);
+  const lines = flat.length ? say(`Agent narysował od nowa, już bez szerokości i zakrętów do zmiany: ${flat.join(", ")}. Zostały same narożniki.`, `The agent drew this again, without a width and bends to change: ${flat.join(", ")}. Only corners are left.`) : "";
+  return [changes, lines].filter(Boolean).join(" ");
+}
+
+/** Names of the paths that had a width and bends, and came back from the agent as a plain shape. */
+export function flattened(sent: LayoutElement[], answer: LayoutElement[]): string[] {
+  const known = new Set(sent.map((e) => e.id));
+  return [...new Set(sent.filter((e) => e.line).filter((e) => {
+    const found = answer.find((a) => a.id === e.id) ?? answer.find((a) => !known.has(a.id) && a.label === e.label);
+    return found && PAVING.includes(found.kind) && !found.line;
+  }).map((e) => e.label))];
 }
 
 /** Changes that the answer took back. `sent` is the layout that the agent got: a thing of the same name in it is not the removed one. Beds and hedges are left out, because code trims them to what stands next to them. */
