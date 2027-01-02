@@ -56,7 +56,7 @@ export function UsageReport({ report: { total, evalCalls, by }, me, evals, onEva
           {(Object.keys(splits) as Split[]).map((key) => <button key={key} type="button" aria-pressed={key === split} onClick={() => setSplit(key)}>{splits[key][0]}</button>)}
         </div>
         <Records label={say("Koszt", "Cost")} rows={by[split]} keyOf={(r) => r.key} columns={[
-          { name: title, cell: (r) => nameOf(r.key) },
+          { name: title, cell: (r) => <span className={split === "day" ? "date" : undefined}>{nameOf(r.key)}</span> },
           { name: say("Koszt API", "API cost"), number: true, cell: (r) => apiCost(r, say) },
           { name: say("Wartość z abonamentu", "Worth, on the subscription"), number: true, cell: (r) => dollars(r.subscriptionUsd) },
           { name: say("Wywołania", "Calls"), number: true, narrow: "more", cell: (r) => number(r.calls) },

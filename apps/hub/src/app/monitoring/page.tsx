@@ -86,7 +86,7 @@ export default function MonitoringPage() {
         <div role="group" aria-labelledby="cost" className={waits ? "waits" : undefined}>
           <h2 id="cost">{say("Ile to kosztowało?", "What did it cost?")}</h2>
           <p className="answer">{cost ? (cost.calls ? apiCost(cost, say) : dollars(0)) : history.error ? unknown : checking}</p>
-          {!!cost?.unpriced && <p>{say(`Kwota jest niepełna. Wywołania bez znanej ceny: ${number(cost.unpriced)}.`, `The sum is not complete. Calls without a known price: ${number(cost.unpriced)}.`)}</p>}
+          {!!cost?.unpriced && <p>{say(`Kwota jest niepełna. Wywołania bez znanej ceny:\u00a0${number(cost.unpriced)}.`, `The sum is not complete. Calls without a known price:\u00a0${number(cost.unpriced)}.`)}</p>}
           {!!cost?.cutOff && <p>{say(`Przerwane wywołania, których kosztu nikt nie podał: ${number(cost.cutOff)}.`, `Calls that were cut off, whose cost nobody told: ${number(cost.cutOff)}.`)}</p>}
           {!!cost?.subscriptionUsd && <p className="quiet">{say(`Na abonamencie: praca warta ${dollars(cost.subscriptionUsd)}, której nikt nie płaci osobno.`, `On the subscription: work worth ${dollars(cost.subscriptionUsd)}, which nobody pays for separately.`)}</p>}
         </div>
@@ -137,7 +137,7 @@ export default function MonitoringPage() {
             {past.choices.some((c) => c.by === "rules-fallback") && <p className="hint">{say("„Słowa kluczowe” znaczą, że model wybierający agenta nie odpowiedział.", "“Keywords” mean that the model that chooses the agent did not answer.")}</p>}</>}
           <h3>{say("Zadania według dni", "Tasks by day")}</h3>
           <Records label={say("Zadania według dni", "Tasks by day")} rows={past.days} keyOf={(d) => d.day} columns={[
-            { name: say("Dzień", "Day"), cell: (d) => d.day },
+            { name: say("Dzień", "Day"), cell: (d) => <span className="date">{d.day}</span> },
             { name: say("Zadania, także w toku", "Tasks, also in progress"), number: true, cell: (d) => number(d.tasks) },
             { name: say("Błędy i przerwane", "Errors and interrupted"), number: true, cell: (d) => <span className={d.failed ? "bad" : undefined}>{number(d.failed)}</span> },
           ]} />

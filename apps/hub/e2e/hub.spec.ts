@@ -346,7 +346,7 @@ test("the monitoring shows work at hand, and then its time, tokens and cost", as
   await expect(page.getByRole("region", { name: "Zdrowie" }).getByRole("row", { name: /^Działki/ })).toContainText(" s");
   const cost = page.getByRole("region", { name: "Tokeny i koszt" });
   await expect(page.getByRole("group", { name: "Czy teraz wszystko działa?" })).toContainText(/Wszystko działa.*sprawdzone o \d.*Odpowiada 5 z 5 agentów, sprawdzone o \d/);
-  await expect(page.getByRole("group", { name: "Ile to kosztowało?" })).toContainText(/co najmniej 0,0285.*Kwota jest niepełna. Wywołania bez znanej ceny: 1\./);
+  await expect(page.getByRole("group", { name: "Ile to kosztowało?" })).toContainText(/co najmniej 0,0285.*Kwota jest niepełna. Wywołania bez znanej ceny:\s1\./);
   await cost.getByRole("button", { name: "Do czego" }).click();
   await expect(cost.getByRole("row", { name: /^Działki: układanie wariantów/ })).toBeVisible();
   await cost.getByRole("button", { name: "Model" }).click();
@@ -577,6 +577,37 @@ test("graphs: the recorded example plays to the end, and a box shows its links",
   await expect(page.getByRole("button", { name: "Od nowa" })).toBeVisible();
   await page.getByRole("button", { name: /^checkBuild/ }).click();
   await expect(page.getByRole("region", { name: "checkBuild" })).toContainText("src/lib/rules.ts");
+});
+
+test("the page of graphs says that the graph can be moved exactly when a part of it is cut", async ({ page }) => {
+  await page.goto("/graphs");
+  const note = page.getByText("Graf nie mieści się tu w całości");
+  const frame = page.locator(".flow-scroll");
+  const seen = new Set<boolean>();
+  const check = async () => {
+    await expect(frame).toBeVisible();
+    const isCut = await frame.evaluate((one) => one.scrollWidth > one.clientWidth);
+    await expect(note).toBeVisible({ visible: isCut });
+    seen.add(isCut);
+  };
+  await check();
+  await page.getByRole("button", { name: "Zwiń listę" }).click();
+  await check();
+  for (const width of [1300, 1200, 1100, 950, 850, 380]) {
+    await page.setViewportSize({ width, height: 900 });
+    await check();
+  }
+  expect(seen.size).toBe(2);
+});
+
+test("on a phone the monitoring keeps each date in one line", async ({ page }) => {
+  await say(page, "Potrzebuję papieru");
+  await expect(page.getByRole("region", { name: "Dostępność" })).toBeVisible();
+  await page.setViewportSize({ width: 380, height: 800 });
+  await page.goto("/monitoring");
+  const date = page.getByRole("table", { name: "Zadania według dni" }).getByText(/^\d{4}-\d\d-\d\d$/).first();
+  expect(await date.evaluate((one) => one.getClientRects().length)).toBe(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
 });
 
 test("a bad answer: the reason goes to the list to fix, and one click makes a test case", async ({ page }) => {

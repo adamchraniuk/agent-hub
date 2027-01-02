@@ -93,10 +93,13 @@
 .report .versions li { box-shadow: none; }
 
 .report .flow { grid-template-columns: minmax(0, 1fr) 360px; grid-template-rows: repeat(2, auto) minmax(0, 1fr); gap: 28px; }
-.report .flow-canvas { grid-area: 1 / 1 / span 3; }
+.report .flow-canvas { container: canvas / inline-size; grid-area: 1 / 1 / span 3; }
 .report .flow > section:not(.flow-canvas) { grid-column: 2; }
 .report .flow-step { padding-left: 14px; }
 .sideways { display: none; }
+/* The graph is never narrower than 820px, and its frame is 8px wider than this container. */
+@container canvas (width < 812px) { .sideways { display: block; } }
+.date { white-space: nowrap; }
 
 @container report (max-width: 760px) {
   .answers { grid-template-columns: minmax(0, 1fr); }
@@ -114,5 +117,4 @@
 }
 @container report (max-width: 1060px) {
   .report .flow { display: flex; flex-direction: column; align-items: stretch; }
-  .sideways { display: block; }
 }

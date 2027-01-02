@@ -119,7 +119,7 @@ function Flow({ tab, view, loading, onSource }: { tab: Tab; view: GraphView; loa
         )}
       <section className="flow-canvas">
         <p className="hint">{say("Najedź na pole, żeby zobaczyć jego połączenia. Kliknij, żeby zobaczyć szczegóły.", "Point at a box to see its links. Click it to see the details.")}</p>
-        <p className="hint sideways">{say("Graf jest szerszy niż ekran: przesuń go w bok.", "The graph is wider than the screen: move it sideways.")}</p>
+        <p className="hint sideways">{say("Graf nie mieści się tu w całości: przesuń go w bok.", "The whole graph does not fit here: move it sideways.")}</p>
         <div className="flow-scroll"><GraphCanvas graph={graph} selected={selected} onSelect={setSelected} walked={step?.hops.slice(0, hop + 1) ?? []} hopKey={`${at}-${hop}`} /></div>
         <ul className="flow-legend" aria-label={say("Legenda", "Legend")}>
           {kinds.map((k) => <li key={k}><span className={`swatch kind-${k}`} />{kindName(k, tab)}</li>)}
