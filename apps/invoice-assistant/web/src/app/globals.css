@@ -292,6 +292,7 @@ button[aria-disabled="true"], button[aria-disabled="true"]:hover { cursor: progr
 
 /* The start of the app: a pile with the first matter, a line of payments and a book of costs. */
 .beginning > .pad { gap: 34px; }
+.beginning[aria-busy=true] :is(.first, .cord, .book) { opacity: .6; }
 .beginning header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 10px 20px; }
 .beginning header select { width: auto; max-width: 100%; }
 .beginning h2 { font-size: var(--t6); }

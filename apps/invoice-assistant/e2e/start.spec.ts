@@ -79,7 +79,11 @@ test("an Office without an invoice says how to begin, and what could not be coun
 
 test("the keyboard goes through the start in its order, an old link still opens its invoice, and English has its own words", async ({ page, baseURL, browser }) => {
   const { screen, start } = await openStart(page, baseURL!);
+  const number = await start.getByRole("heading", { level: 2 }).textContent();
   await companyOf(screen).focus();
+  await companyOf(screen).selectOption({ label: "Kwarcowa Piekarnia" });
+  await expect(start.getByRole("heading", { level: 2 })).not.toHaveText(number!);
+  await expect(companyOf(screen)).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(start.getByRole("button", { name: /^Otwórz sprawę: / })).toBeFocused();
   await page.keyboard.press("Tab");

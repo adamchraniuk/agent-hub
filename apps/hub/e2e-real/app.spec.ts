@@ -247,6 +247,7 @@ test.describe("the start", () => {
     await expect.poll(() => at(page)).toBe("/apps/invoices/list invoice");
     await screenOf(page).getByRole("button", { name: "Wróć do startu" }).click();
     await expect.poll(() => at(page)).toBe("/apps/invoices/start");
+    await expect(title).toBeFocused();
     const account = start.getByRole("list", { name: "Koszty według firm" }).getByRole("button").first();
     const sum = await account.locator(".num").first().textContent();
     await account.click();

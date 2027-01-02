@@ -102,6 +102,9 @@ export function Workspace({ host, isApp }: { host: string | null; isApp: boolean
   /** Null while the answers may still be about another Company or month. */
   const cases = isLoaded ? listed : null;
   const queue = useQueue(cases, String(scope));
+  /** Another Company on the start must not take the field away in which the person has just chosen it. */
+  const begun = useRef<typeof cases>(null);
+  begun.current = tab === "start" ? cases ?? begun.current : null;
 
   /** Only the place to begin. It leaves the address, so that coming back to the queue keeps the place of the person. */
   const begin = tab === "queue" && cases ? finding : null;
@@ -228,7 +231,7 @@ export function Workspace({ host, isApp }: { host: string | null; isApp: boolean
         {problem && <p role="alert" className="error bar">{problem} <button type="button" className="s" onClick={refresh}>{say("Spróbuj ponownie", "Try again")}</button></p>}
         <main>
           {tab === "start" ? (
-            <StartView cases={cases} everywhere={company ? found.body?.matters ?? null : null} isEmpty={!!list.body && !list.body.invoices.length && !cases?.length} companies={companies} company={company} sums={sums.body}
+            <StartView cases={begun.current} busy={!cases || sums.stale} quiet={asked} everywhere={company ? found.body?.matters ?? null : null} isEmpty={!!list.body && !list.body.invoices.length && !begun.current?.length} companies={companies} company={company} sums={sums.body}
               error={sums.error && <p role="alert" className="error bar">{sums.error} <button type="button" className="s" onClick={sums.again}>{say("Spróbuj ponownie", "Try again")}</button></p>}
               onCompany={(id) => move({ company: id }, "replaceState")} onMonth={(one) => move({ month: one }, "replaceState")}
               onCase={(key) => { if (key) queue.begin(key); move({ ...CLEAR, tab: "queue", month: "" }); }} onInvoice={(id) => open(id)} onReport={(id, of) => move({ ...CLEAR, company: id, month: of, report: "1" })} onAdd={() => turn("add")} />

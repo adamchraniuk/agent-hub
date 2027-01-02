@@ -1,6 +1,6 @@
 import { localeOf } from "language";
 import { useLanguage, useSay } from "language/react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { Case } from "../../../shared/cases";
 import { type Company, type DueDay, type InvoiceSummary, type StartSums, STOPS_APPROVAL, type Twice } from "../../../shared/types";
 import { caseLine, caseName, caseQuestion } from "./caseWords";
@@ -25,6 +25,10 @@ const invoicesName = (say: Say, count: number) => counted(say, count, "faktura",
 interface Props {
   /** Of the chosen Company, or of all. Null as long as they are not known. */
   cases: Case[] | null;
+  /** The numbers are still those of before. */
+  busy: boolean;
+  /** Opened without a click here, so the focus stays where it is. */
+  quiet: boolean;
   /** In the whole Office, when a Company is chosen. */
   everywhere: number | null;
   isEmpty: boolean;
@@ -42,9 +46,12 @@ interface Props {
 }
 
 /** The first place of the app: what waits, what is to be paid, what a month cost and what came last. Every number comes counted from the API. */
-export function StartView({ cases, everywhere, isEmpty, companies, company, sums, error, onCompany, onMonth, onCase, onInvoice, onReport, onAdd }: Props) {
+export function StartView({ cases, busy, quiet, everywhere, isEmpty, companies, company, sums, error, onCompany, onMonth, onCase, onInvoice, onReport, onAdd }: Props) {
   const say = useSay();
   const language = useLanguage();
+  const title = useRef<HTMLHeadingElement>(null);
+  const isReady = !!cases;
+  useEffect(() => { if (isReady && !quiet) title.current?.focus(); }, [isReady]);
   const nameOf = (id: string) => companies.find((one) => one.id === id)?.name ?? "";
   const today = sums && new Date(sums.today).toLocaleDateString(localeOf(language), { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
   const pick = companies.length > 1 && (
@@ -56,9 +63,9 @@ export function StartView({ cases, everywhere, isEmpty, companies, company, sums
   if (!cases) return <section className="step on-desk beginning">{error ? <div className="pad">{error}</div> : <div className="sk" role="status" aria-label={say("Wczytuję start", "Loading the start")}><i /><i /><i /></div>}</section>;
   if (isEmpty) {
     return (
-      <section className="step on-desk beginning" aria-label={say("Start", "Start")}>
+      <section className="step on-desk beginning" aria-label={say("Start", "Start")} aria-busy={busy}>
         <div className="pad">
-          <header><h2>{company ? say("Ta firma nie ma jeszcze żadnej faktury", "This company has no invoice yet") : say("Nie ma jeszcze żadnej faktury", "There is no invoice yet")}</h2>{pick}</header>
+          <header><h2 ref={title} tabIndex={-1}>{company ? say("Ta firma nie ma jeszcze żadnej faktury", "This company has no invoice yet") : say("Nie ma jeszcze żadnej faktury", "There is no invoice yet")}</h2>{pick}</header>
           <div className="blank"><p>{say("Dodaj PDF, zdjęcie albo plik XML z KSeF. Firmę założysz z pierwszej faktury.", "Add a PDF, a photo or an XML file from KSeF. The first invoice can open its company.")}</p><div className="row"><button type="button" className="main" onClick={onAdd}>{say("Dodaj faktury", "Add invoices")}</button></div></div>
         </div>
       </section>
@@ -67,11 +74,11 @@ export function StartView({ cases, everywhere, isEmpty, companies, company, sums
   const [first, ...rest] = cases;
   const waits = new Intl.PluralRules("pl").select(cases.length) === "few" ? "czekają" : "czeka";
   return (
-    <section className="step on-desk beginning" aria-label={say("Start", "Start")}>
+    <section className="step on-desk beginning" aria-label={say("Start", "Start")} aria-busy={busy}>
       <div className="pad">
         <header>
           <div>
-            <h2>{first ? `${casesName(say, cases.length)} ${say(`${waits} na Twoją decyzję`, `${cases.length === 1 ? "waits" : "wait"} for your decision`)}` : say("Wszystko jest sprawdzone", "Everything is checked")}</h2>
+            <h2 ref={title} tabIndex={-1}>{first ? `${casesName(say, cases.length)} ${say(`${waits} na Twoją decyzję`, `${cases.length === 1 ? "waits" : "wait"} for your decision`)}` : say("Wszystko jest sprawdzone", "Everything is checked")}</h2>
             <p>{[today, everywhere !== null && say(`w całym biurze: ${everywhere}`, `in the whole office: ${everywhere}`)].filter(Boolean).join(" · ")}</p>
           </div>
           {pick}
