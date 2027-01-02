@@ -6,12 +6,14 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "ui/react";
+import { APPS } from "@/lib/apps";
 import { agentNames, type WaitingThing } from "@/lib/contract";
 import { deskOf, type Row, rowsByDay } from "@/lib/waiting/order";
 import { dated, messageOf } from "../api";
+import { useAppCount } from "../AppPlaces";
 import { useThings } from "../Things";
 import { Aside } from "./Aside";
-import { Thing } from "./Thing";
+import { Thing, WayTo } from "./Thing";
 import { dayOf, saidOf, wholeOf } from "./words";
 
 const SHOWN = 6;
@@ -56,6 +58,7 @@ export function Desk({ examples, onAsk, onOpen, strip }: Props) {
     return () => { document.removeEventListener("visibilitychange", back); window.removeEventListener("focus", back); };
   }, []);
 
+  const countIn = useAppCount();
   const [all, setAll] = useState(false);
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   const [done, setDone] = useState<Done | null>(null);
@@ -67,7 +70,7 @@ export function Desk({ examples, onAsk, onOpen, strip }: Props) {
   const recent = (artifacts.data ?? []).filter(({ kind }) => kind === "pcBuilds" || kind === "text").slice(0, RECENT);
   const isNew = talks.data?.length === 0 && artifacts.data?.length === 0;
   const begins = isNew && !mine.length && !asked.length && !later.length;
-  const { rows, count } = deskOf(mine, apps, opened);
+  const { rows, count, matters } = deskOf(mine, apps, opened);
   const listed = all ? rows : rows.slice(0, SHOWN);
   useEffect(() => {
     if (!goTo) return;
@@ -128,6 +131,16 @@ export function Desk({ examples, onAsk, onOpen, strip }: Props) {
         does={({ things, pile }) => (pile ? say("Przejrzyj po kolei", "Go one by one") : things[0]!.action)} onDo={(row) => onOpen(wholeOf(say, row))} />
       <Aside title={say("Odłożone", "Put off")} rows={rowsByDay(later, ({ later }) => later!.until)} when={({ kind, later }) => say(`wróci ${dayOf(later!.until)}${kind === "order" ? ", niewysłane" : ""}`, `comes back on ${dayOf(later!.until)}${kind === "order" ? ", not sent" : ""}`)}
         does={() => say("Przywróć", "Bring back")} onDo={({ things }) => void change(things[0]!.id, () => putOff(things, null), null)} />
+      {apps.map(({ app }) => {
+        const [there, here] = [countIn(app) ?? 0, matters.get(app) ?? 0];
+        const { name } = APPS[app];
+        return there > here && (
+          <div className="elsewhere" key={app}>
+            {!here && <WayTo app={app} />}
+            <p>{say(`Przy aplikacji ${name.pl} jest ${there}, bo liczą się tam też sprawy odłożone, czekające na odpowiedź firmy i te z niewysłanych wiadomości.`, `The app ${name.en} says ${there}, because it also counts what was put off, what waits for an answer of a company, and what is in messages that are not sent.`)}</p>
+          </div>
+        );
+      })}
       {recent.length > 0 && (
         <section className="recent" aria-label={say("Ostatnio", "Recently")}>
           <h2>{say("Ostatnio", "Recently")}</h2>

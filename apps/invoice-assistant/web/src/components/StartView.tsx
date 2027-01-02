@@ -2,7 +2,7 @@ import { localeOf } from "language";
 import { useLanguage, useSay } from "language/react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { Case } from "../../../shared/cases";
-import { type Company, type DueDay, type InvoiceSummary, type StartSums, STOPS_APPROVAL, type Twice } from "../../../shared/types";
+import { type Company, type DueDay, type InvoiceSummary, type Outside, type StartSums, STOPS_APPROVAL, type Twice } from "../../../shared/types";
 import { caseLine, caseName, caseQuestion } from "./caseWords";
 import { casesName, categoryName, findingTitle, formats, numberName, sourceName } from "./words";
 
@@ -143,7 +143,15 @@ function Doubled({ twice, onInvoice }: { twice: Twice[]; onInvoice: (id: string)
   return <p className="twice"><b>{say("Uwaga, ta suma może liczyć dwa razy", "Careful, this sum may count twice")}:</b> {twice.map((one, at) => <span key={one.id}>{at > 0 && ", "}<button type="button" className="txt" onClick={() => onInvoice(one.id)}><span lang="pl">{one.partner}</span> {numberName(say, one)}</button></span>)}. {say("Tak jest, dopóki nie odrzucisz jednej z faktur albo nie zamkniesz uwagi.", "It stays so until you reject one of the invoices or close the finding.")}</p>;
 }
 
-function Payments({ today, payments: { days, late, undated, waiting, twice }, nameOf, withCompany, onInvoice }: StartSums & { nameOf: (id: string) => string; withCompany: boolean; onInvoice: (id: string) => void }) {
+/** Each currency apart. */
+function LeftOut({ outside }: { outside: Outside[] }) {
+  const say = useSay();
+  const format = formats(useLanguage());
+  if (!outside.length) return null;
+  return <p className="q">{say("Poza zakresem asystenta i nie ma ich w tych kwotach", "Out of the assistant's scope and not in these amounts")}: {outside.map(({ currency, gross, invoices }) => `${currency ? format.money(gross, currency) : say("kwota nieodczytana", "amount not read")} (${invoicesName(say, invoices)})`).join(", ")}.</p>;
+}
+
+function Payments({ today, payments: { days, late, undated, waiting, outside, twice }, nameOf, withCompany, onInvoice }: StartSums & { nameOf: (id: string) => string; withCompany: boolean; onInvoice: (id: string) => void }) {
   const say = useSay();
   const language = useLanguage();
   const format = formats(language);
@@ -155,9 +163,10 @@ function Payments({ today, payments: { days, late, undated, waiting, twice }, na
   const slip = ({ id, gross, partner, companyId }: DueDay["invoices"][number]) => <button key={id} type="button" onClick={() => onInvoice(id)}><b className="num">{format.money(gross)}</b><small lang="pl">{partner}</small>{withCompany && <small lang="pl">{nameOf(companyId)}</small>}</button>;
   return (
     <section aria-labelledby="due">
-      <h3 id="due">{say("Do zapłaty", "To pay")}{late > 0 && <>, {say("po terminie", "late")} <span className="num">{format.money(late)}</span></>}</h3>
+      <h3 id="due">{say("Koszty bez odnotowanej zapłaty", "Costs with no payment noted")}</h3>
+      {late > 0 && <p className="q">{say("Termin minął", "Past the day of payment")}: <span className="num">{format.money(late)}</span></p>}
       {days.length ? (
-        <ol className="cord" aria-label={say("Niezapłacone koszty według terminu", "Unpaid costs by the day they are due")}>
+        <ol className="cord" aria-label={say("Koszty bez odnotowanej zapłaty według terminu", "Costs with no payment noted, by the day of payment")}>
           {shown.map(({ dueOn, invoices, gross }) => {
             const open = invoices.length > APART ? invoices.slice(0, 2) : invoices;
             const folded = invoices.slice(open.length);
@@ -170,16 +179,17 @@ function Payments({ today, payments: { days, late, undated, waiting, twice }, na
           })}
           {hidden.length > 0 && <li><p><b>{say("Później", "Later")}</b></p><div className="due"><button type="button" onClick={() => setAll(true)}><b className="num">{format.money(totalOf(hidden))}</b><small>{say("i jeszcze", "and")} {counted(say, hidden.length, "termin", "terminy", "terminów", "more day")}, {say("pokaż", "show")}</small></button></div></li>}
         </ol>
-      ) : <p className="q">{say("Nie ma niezapłaconych kosztów z terminem.", "There are no unpaid costs with a day of payment.")}</p>}
+      ) : <p className="q">{say("Nie ma takich kosztów z terminem płatności.", "There are no such costs with a day of payment.")}</p>}
       <Doubled twice={twice} onInvoice={onInvoice} />
       {undated > 0 && <p className="q">{say("Bez terminu na dokumencie, więc nie ma ich wyżej", "Without a day of payment on the document, so not shown above")}: {invoicesName(say, undated)}.</p>}
       {waiting > 0 && <p className="q">{say("Czekają na uzupełnienie i nie ma ich w tych kwotach", "Wait for values to fill in and are not in these amounts")}: {invoicesName(say, waiting)}.</p>}
+      <LeftOut outside={outside} />
     </section>
   );
 }
 
 type CostsProps = StartSums & { nameOf: (id: string) => string; onInvoice: (id: string) => void; onMonth: (month: string) => void; onReport: (company: string, month: string) => void; onAdd: () => void };
-function Costs({ costs: { month, months, companies, gross, waiting, twice }, added, nameOf, onInvoice, onMonth, onReport, onAdd }: CostsProps) {
+function Costs({ costs: { month, months, companies, gross, waiting, outside, twice }, added, nameOf, onInvoice, onMonth, onReport, onAdd }: CostsProps) {
   const say = useSay();
   const format = formats(useLanguage());
   const account = ({ id, gross, categories }: StartSums["costs"]["companies"][number]) => (
@@ -205,6 +215,7 @@ function Costs({ costs: { month, months, companies, gross, waiting, twice }, add
         ) : <p className="q">{month ? say("W tym miesiącu nie ma kosztów.", "There are no costs in this month.") : say("Nie ma jeszcze kosztów.", "There are no costs yet.")}</p>}
         <Doubled twice={twice} onInvoice={onInvoice} />
         {waiting > 0 && <p className="q">{say("Czekają na uzupełnienie i nie ma ich w tej sumie", "Wait for values to fill in and are not in this sum")}: {invoicesName(say, waiting)}.</p>}
+        <LeftOut outside={outside} />
       </section>
       <section aria-labelledby="added">
         <h3 id="added">{say("Ostatnio dodane", "Last added")}</h3>

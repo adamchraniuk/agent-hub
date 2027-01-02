@@ -45,7 +45,7 @@ An agent with places of its own in the hub, such as **Invoices**: its screen on 
 _Avoid_: Module, section, tool, window
 
 **Start**:
-The first place of the **Invoices** as an **App**: the **Matter** to begin with, the unpaid costs by day, the costs of a month and the **Invoices** added last. In Polish "Start".
+The first place of the **Invoices** as an **App**: the **Matter** to begin with, the costs with no payment noted, by day, the costs of a month and the **Invoices** added last. In Polish "Start".
 _Avoid_: Dashboard, home, summary
 
 **Conversation List**:

@@ -53,14 +53,15 @@ export function rowsOf(things: WaitingThing[], opened: ReadonlySet<string>): Row
 /** What the agent of an app waits with, in the order in which the person meets it there. */
 export interface AppThings { app: AppId; things: WaitingThing[] }
 
-/** The rows of the desk, and how many things wait. Of the matters of an app only the first has a row, and the app has the rest. All of them are in the number. */
-export function deskOf(mine: WaitingThing[], apps: AppThings[], opened: ReadonlySet<string> = new Set()): { rows: Row[]; count: number } {
+/** The rows of the desk, how many things wait, and how many of them are matters of each app. Of the matters of an app only the first has a row, and the app has the rest. All of them are in the number. */
+export function deskOf(mine: WaitingThing[], apps: AppThings[], opened: ReadonlySet<string> = new Set()): { rows: Row[]; count: number; matters: Map<AppId, number> } {
   const own = apps.map(({ app, things }) => ({ app, things: things.filter((thing) => thing.matters?.length && mine.includes(thing)) })).filter(({ things }) => things.length);
   const inApps = new Set(own.flatMap(({ things }) => things));
   const firsts = new Map(own.map(({ app, things }) => [things[0]!, app]));
-  const matters = own.reduce((sum, { things }) => sum + new Set(things.flatMap(({ matters }) => matters!)).size, 0);
+  const matters = new Map(own.map(({ app, things }) => [app, new Set(things.flatMap(({ matters }) => matters!)).size]));
   return {
     rows: rowsOf(mine.filter((thing) => !inApps.has(thing) || firsts.has(thing)), opened).map((row) => { const app = firsts.get(row.things[0]!); return app ? { ...row, app } : row; }),
-    count: countOf(mine.filter((thing) => !inApps.has(thing))) + matters,
+    count: countOf(mine.filter((thing) => !inApps.has(thing))) + [...matters.values()].reduce((sum, one) => sum + one, 0),
+    matters,
   };
 }

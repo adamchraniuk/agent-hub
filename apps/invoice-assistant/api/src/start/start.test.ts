@@ -20,7 +20,7 @@ test("only a cost that is counted and not paid is on the line of payments, by it
     large, small, today, late, invoice({ direction: "sales", dueOn: "2026-12-01" }), invoice({ paidOn: "2026-12-20" }), invoice({ state: "rejected" }),
     invoice({ outOfScope: ["currency"], currency: "EUR" }), invoice({ dueOn: null }), invoice({ unsure: ["dueOn"], dueOn: null }),
   ]);
-  expect(payments).toMatchObject({ late: 500, undated: 1, waiting: 1, twice: [] });
+  expect(payments).toMatchObject({ late: 500, undated: 1, waiting: 1, outside: [{ currency: "EUR", gross: 123, invoices: 1 }], twice: [] });
   expect(payments.days.map(({ dueOn, gross, invoices }) => [dueOn, gross, invoices.map(({ id }) => id)])).toEqual([["2026-12-10", 500, [late.id]], [TODAY, 50, [today.id]], ["2027-01-08", 30, [large.id, small.id]]]);
 });
 
@@ -30,13 +30,23 @@ test("the costs are of the newest month that is over, or of the asked one, by co
     invoice({ issuedOn: "2027-01-01", gross: 7 }), invoice({ issuedOn: "2026-11-30", gross: 8, paidOn: "2026-12-01" }), invoice({ direction: "sales", category: null }), invoice({ issuedOn: "2026-12-31", unsure: ["issuedOn"] }),
   ];
   expect(start(all).costs).toEqual({
-    month: "2026-12", months: ["2027-01", "2026-12", "2026-11"], gross: 1350, waiting: 1, twice: [],
+    month: "2026-12", months: ["2027-01", "2026-12", "2026-11"], gross: 1350, waiting: 1, outside: [], twice: [],
     companies: [{ id: "k2", gross: 900, categories: [{ category: "fuel", gross: 900 }] }, { id: "k1", gross: 450, categories: [{ category: "materials", gross: 350 }, { category: "rent", gross: 100 }] }],
   });
   expect(start(all, { month: "2026-11" }).costs).toMatchObject({ month: "2026-11", gross: 8 });
   expect(start(all, { month: "2020-01" }).costs).toMatchObject({ month: "2020-01", gross: 0, companies: [] });
   expect(start([invoice({ issuedOn: "2027-01-01" })]).costs.month).toBe("2027-01");
   expect(start([])).toMatchObject({ payments: { days: [], late: 0 }, costs: { month: null, months: [], gross: 0 }, added: [] });
+});
+
+test("other currencies are never added to the sums or to each other, and an amount that was not read has no currency", () => {
+  const other = (currency: string, gross: number, rest: Partial<InvoiceSummary> = {}) => invoice({ currency, gross, outOfScope: ["currency"], ...rest });
+  const all = [invoice({ gross: 100 }), other("USD", 7), other("EUR", 5), other("EUR", 6, { paidOn: TODAY }), other("EUR", 9, { state: "rejected" }), other("USD", 0, { unsure: ["gross"] }), other("EUR", 50, { issuedOn: "2026-11-02" })];
+  const unread = { currency: null, gross: 0, invoices: 1 };
+  const { payments, costs } = start(all, { month: "2026-12" });
+  expect(payments.outside).toEqual([{ currency: "EUR", gross: 55, invoices: 2 }, { currency: "USD", gross: 7, invoices: 1 }, unread]);
+  expect(costs).toMatchObject({ gross: 100, outside: [{ currency: "EUR", gross: 11, invoices: 2 }, { currency: "USD", gross: 7, invoices: 1 }, unread] });
+  expect(payments.days.flatMap(({ invoices }) => invoices)).toHaveLength(1);
 });
 
 test("a sum that may hold an Invoice twice names it, until a person rejects one, closes the Finding, or it is in another sum", () => {

@@ -64,6 +64,7 @@ test("of the matters of an app only the first has a row, by the order of the app
   const shown = (apps: Parameters<typeof deskOf>[1], from = mine) => { const { rows, count } = deskOf(from, apps); return [rows.map(({ things, app }) => `${ids(things)}${app ? ` ${app}` : ""}`), count]; };
   expect(shown([{ app: "invoices", things: [double, missing, many, draft] }])).toEqual([["order", "draft", "double invoices", "plot"], 7]);
   expect(shown([{ app: "invoices", things: [double, missing, many, draft] }], mine.filter((one) => one !== double))).toEqual([["order", "missing invoices", "draft", "plot"], 6]);
+  expect(deskOf(mine, [{ app: "invoices", things: [double, missing, many, draft] }]).matters).toEqual(new Map([["invoices", 4]]));
   expect(shown([])).toEqual([["order", "missing", "draft", "double", "plot", "many"], 6]);
   expect(shown([{ app: "invoices", things: [draft] }], [draft])).toEqual([["draft"], 1]);
 });

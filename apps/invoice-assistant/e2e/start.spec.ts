@@ -17,7 +17,7 @@ test("the screen begins with the start only as an app, and with the list everywh
   const errors = watch(page);
   const { start } = await openStart(page, baseURL!);
   await expect(start.getByRole("heading", { level: 2 })).toContainText("na Twoją decyzję");
-  await expect(start.getByRole("heading", { level: 3 })).toHaveText([/^Do zapłaty/, /^Koszty brutto: /, "Ostatnio dodane"]);
+  await expect(start.getByRole("heading", { level: 3 })).toHaveText(["Koszty bez odnotowanej zapłaty", /^Koszty brutto: /, "Ostatnio dodane"]);
   await expect(start.getByText("Nic jeszcze nie dodano.")).toBeVisible();
   const twice = start.locator(".book .twice");
   await expect(twice).toContainText("ta suma może liczyć dwa razy: Regały Łasica Sp. z o.o.");
@@ -29,12 +29,13 @@ test("the screen begins with the start only as an app, and with the list everywh
 });
 
 test("more than thirty payments stay one short line: a full day is folded, and the later days open with their sum", async ({ page, baseURL }) => {
-  await withSums(page, (sums) => ({ ...sums, today: "2027-01-02", payments: { late: 5000, undated: 2, waiting: 1, twice: [{ id: "i1", partner: "Dostawca 1", number: "F/1" }], days: Array.from({ length: 35 }, (_, n) => ({ dueOn: new Date(Date.UTC(2027, 0, 1 + n)).toISOString().slice(0, 10), gross: n ? 1000 : 5000, invoices: n ? [slip(n + 10)] : [1, 2, 3, 4, 5].map((one) => slip(one)) })) } }));
+  await withSums(page, (sums) => ({ ...sums, today: "2027-01-02", payments: { late: 5000, undated: 2, waiting: 1, outside: [{ currency: "EUR", gross: 120_000, invoices: 2 }, { currency: null, gross: 0, invoices: 1 }], twice: [{ id: "i1", partner: "Dostawca 1", number: "F/1" }], days: Array.from({ length: 35 }, (_, n) => ({ dueOn: new Date(Date.UTC(2027, 0, 1 + n)).toISOString().slice(0, 10), gross: n ? 1000 : 5000, invoices: n ? [slip(n + 10)] : [1, 2, 3, 4, 5].map((one) => slip(one)) })) } }));
   for (const width of [1200, 380]) {
     const { screen, start } = await openStart(page, baseURL!, width);
-    const line = start.getByRole("list", { name: "Niezapłacone koszty według terminu" });
+    const line = start.getByRole("list", { name: "Koszty bez odnotowanej zapłaty według terminu" });
     await expect(line.getByRole("listitem")).toHaveCount(11);
-    await expect(start.getByRole("heading", { name: /^Do zapłaty, po terminie 50,00/ })).toBeVisible();
+    await expect(start.getByText(/^Termin minął: 50,00/)).toBeVisible();
+    await expect(start.getByText(/nie ma ich w tych kwotach: 1200,00\s€ \(2 faktury\), kwota nieodczytana \(1 faktura\)\./)).toBeVisible();
     const day = line.getByRole("listitem").first();
     await expect(day).toContainText("wczoraj");
     await expect(line.getByRole("listitem").nth(1)).toContainText("dzisiaj");
@@ -74,7 +75,7 @@ test("an Office without an invoice says how to begin, and what could not be coun
   await expect(start.getByRole("button", { name: /^Otwórz sprawę: / })).toBeVisible();
   await page.unrouteAll();
   await start.getByRole("button", { name: "Spróbuj ponownie" }).click();
-  await expect(start.getByRole("heading", { name: /^Do zapłaty/ })).toBeVisible();
+  await expect(start.getByRole("heading", { name: "Koszty bez odnotowanej zapłaty" })).toBeVisible();
 });
 
 test("the keyboard goes through the start in its order, an old link still opens its invoice, and English has its own words", async ({ page, baseURL, browser }) => {
@@ -97,6 +98,6 @@ test("the keyboard goes through the start in its order, an old link still opens 
   const context = await browser.newContext({ storageState: GUEST, locale: "en-GB" });
   const english = await openStart(await context.newPage(), baseURL!);
   await expect(english.start.getByRole("heading", { level: 2 })).toContainText(/matters wait for your decision$/);
-  await expect(english.start.getByRole("heading", { name: /^To pay/ })).toBeVisible();
+  await expect(english.start.getByRole("heading", { name: "Costs with no payment noted" })).toBeVisible();
   await context.close();
 });

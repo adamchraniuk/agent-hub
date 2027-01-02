@@ -62,7 +62,7 @@ export function Thing({ things, pile, app, onOpen, onApart, onLater, onFine }: P
 }
 
 /** From the first matter of an app to all of them. The number is the one that the app has in the column. */
-function WayTo({ app }: { app: AppId }) {
+export function WayTo({ app }: { app: AppId }) {
   const say = useSay();
   const matters = useAppCount()(app);
   const { go } = APPS[app];

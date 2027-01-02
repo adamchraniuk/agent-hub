@@ -283,3 +283,19 @@ test("of the matters of an app the desk shows the first one, which is done there
   await way.click();
   await expect(page).toHaveURL(/\/apps\/invoices\/start$/);
 });
+
+test("the way to an app stays when its matters are put off, and the desk says why the app has the higher number", async ({ page }) => {
+  const only = waits({ id: "only", matters: ["i1"] });
+  await agentHas(page, { things: [only], matters: 1 });
+  await page.goto("/");
+  const why = page.getByText(/^Przy aplikacji Faktury jest 1, bo liczą się tam też sprawy odłożone/);
+  await expect(title(page)).toHaveText("Czeka na Ciebie jedna rzecz");
+  await expect(why).toHaveCount(0);
+  await things(page).first().locator("summary", { hasText: "Odłóż" }).click();
+  await things(page).first().getByRole("button", { name: "Do jutra" }).click();
+  await expect(title(page)).toHaveText("Nic na Ciebie nie czeka");
+  await expect(page.locator("details.away", { hasText: "Odłożone (1)" })).toBeVisible();
+  await expect(why).toBeVisible();
+  await page.getByRole("link", { name: "Przejdź do Faktur (1)" }).click();
+  await expect(page).toHaveURL(/\/apps\/invoices\/start$/);
+});

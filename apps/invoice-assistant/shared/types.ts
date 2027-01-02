@@ -292,6 +292,8 @@ export interface View {
 
 /** An Invoice that a sum of the start may hold more than once, until a person rejects one or closes the Finding. */
 export type Twice = Pick<InvoiceSummary, "id" | "partner" | "number">;
+/** Invoices that the assistant does not check and never counts in its sums, each currency apart. No currency: the amount was not read. */
+export interface Outside { currency: string | null; gross: number; invoices: number }
 type OnStart = Pick<InvoiceSummary, "id" | "companyId" | "partner" | "number" | "gross">;
 export interface DueDay {
   dueOn: string;
@@ -302,7 +304,7 @@ export interface DueDay {
 export interface StartSums {
   /** The day in Poland. */
   today: string;
-  /** Those that are not paid. */
+  /** Those without a noted payment. Whether they are paid, nobody knows here. */
   payments: {
     /** From the earliest. Those before `today` are late. */
     days: DueDay[];
@@ -311,6 +313,7 @@ export interface StartSums {
     undated: number;
     /** Not here until a person fills in what was not read. */
     waiting: number;
+    outside: Outside[];
     twice: Twice[];
   };
   costs: {
@@ -322,6 +325,7 @@ export interface StartSums {
     companies: { id: string; gross: number; categories: { category: Category; gross: number }[] }[];
     gross: number;
     waiting: number;
+    outside: Outside[];
     twice: Twice[];
   };
   /** The last ones that came from a file, KSeF or Northdesk, from the newest. */

@@ -244,7 +244,7 @@ test.describe("the start", () => {
     await expect(queue.getByRole("heading", { level: 2 }).locator("xpath=ancestor::section[1]")).toContainText(name!);
 
     await page.goBack();
-    await start.getByRole("list", { name: "Niezapłacone koszty według terminu" }).getByRole("button").first().click();
+    await start.getByRole("list", { name: "Koszty bez odnotowanej zapłaty według terminu" }).getByRole("button").first().click();
     await expect.poll(() => at(page)).toBe("/apps/invoices/list invoice");
     await screenOf(page).getByRole("button", { name: "Wróć do startu" }).click();
     await expect.poll(() => at(page)).toBe("/apps/invoices/start");
