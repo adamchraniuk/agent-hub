@@ -67,7 +67,7 @@ export function Workspace({ hub }: { hub: string }) {
   useReload(host.version, () => { const id = plot.isOpen(); if (id) void plot.open(id, false, true); });
   const variants = useVariant({ card, project, active, setActive, locked: busy === "layouts" || busy === "revise" || host.busy, save });
   forget.current = variants.forget;
-  const { skill, garden, checks } = useChecks(app, card, project);
+  const { skill, garden, checks, checkOf } = useChecks(app, card, project);
 
   useUnsaved(!!unsaved);
   const notSaved = unsaved && <p className="error" role="alert">{say("Ostatnie zmiany nie są zapisane.", "The last changes are not saved.")} {unsaved} <button type="button" className="s" onClick={() => void plot.flush()}>{say("Zapisz teraz", "Save now")}</button></p>;
@@ -157,7 +157,7 @@ export function Workspace({ hub }: { hub: string }) {
         done={{ card: true, plan: Boolean(project.zoning?.confirmed), brief: project.variants.length > 0, design: project.variants.length > 0, decision: project.decision !== null }} />
       {notSaved}
       {problem}
-      <Design key={`${card.id}-${visit}`} plot={{ ...plot, app, card, project }} variants={variants} checks={checks} skill={skill} garden={garden} step={step} host={host} side={side}
+      <Design key={`${card.id}-${visit}`} plot={{ ...plot, app, card, project }} variants={variants} checks={checks} checkOf={checkOf} skill={skill} garden={garden} step={step} host={host} side={side}
         comparing={comparing} onComparing={setComparing} picking={picking} onPicked={(access) => { if (access) save({ assumptions: { access } }); setPicking(null); }} onStep={go} onTask={addTask} onRevise={revise} />
       {map && <MapDialog site={map === "site"} onClose={() => setMap(null)}>{problem}<MapPicker start={{ at: null, zoom: 6 }} card={card} site={map === "site"} busy={busy !== null || host.busy} parcels={map === "site" ? [] : app.parcels} onPick={choose} /></MapDialog>}
       {site.dialog}

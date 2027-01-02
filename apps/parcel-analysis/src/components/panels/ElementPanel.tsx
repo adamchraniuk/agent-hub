@@ -23,9 +23,11 @@ interface Props {
   onCount: (id: string, plant: number, by: number) => void;
   onReplace: (id: string, piece: Piece) => void;
   onRemove: (id: string) => void;
+  /** Absent where a trial of another place is not offered. */
+  onTry?: () => void;
 }
 
-export function ElementPanel({ element: e, busy, choosing = false, onMove, onReplace, onCount, onRemove }: Props) {
+export function ElementPanel({ element: e, busy, choosing = false, onMove, onReplace, onCount, onRemove, onTry }: Props) {
   const say = useSay();
   const language = useLanguage();
   const visit = useRef(0);
@@ -39,6 +41,7 @@ export function ElementPanel({ element: e, busy, choosing = false, onMove, onRep
   );
   return (
     <div className="inspector" data-testid="inspector">
+      {onTry && <button type="button" disabled={busy} onClick={onTry}>{say("Przymierz inne miejsce", "Try another place")}</button>}
       <div className="pairs">
         {field("x", say("Położenie X", "Position X"), "m")}{field("y", say("Położenie Y", "Position Y"), "m")}{field("width", say("Szerokość", "Width"), "m")}{field("depth", say("Głębokość", "Depth"), "m")}{field("rotation", say("Obrót", "Rotation"), "°")}
         {(e.piece || ["building", "carport", "gazebo", "shed"].includes(e.kind)) && field("height", say("Wysokość", "Height"), "m")}

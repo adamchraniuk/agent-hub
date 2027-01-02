@@ -4,7 +4,7 @@ import { variantName } from "@/lib/names";
 import type { Variant } from "@/lib/project";
 import type { Skill } from "@/lib/skills";
 
-export type PanelKind = "element" | "rules" | "parts" | "edits";
+export type PanelKind = "element" | "rules" | "parts" | "edits" | "trial";
 
 interface Props {
   skills: Skill[];

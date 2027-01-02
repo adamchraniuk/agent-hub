@@ -48,13 +48,31 @@ const isFire = (e: LayoutElement) => {
   return piece ? !!piece.traits.fire : e.item === "firepit";
 };
 
+/** How far from the boundary a thing must stand, and the id of the rule that says so. */
+export function boundaryLimit(e: LayoutElement): { rule: string; metres: number } | null {
+  if (isFire(e)) return { rule: "fire", metres: 3 };
+  if (e.existing) return null;
+  if (e.kind === "terrace") return { rule: "boundary-terrace", metres: 1.5 };
+  return ROOFED.has(e.kind) ? { rule: "boundary-roof", metres: 3 } : null;
+}
+export const tooClose = (distance: number, e: LayoutElement) => distance < (boundaryLimit(e)?.metres ?? 0) - 0.01;
+
+/** To the boundary with other plots. The one with a road does not count. */
+export const toBoundary = (card: ParcelCard, e: LayoutElement) =>
+  Math.min(Infinity, ...card.edges.filter((x) => !x.road).flatMap((x) => segments(shapeOf(e)).map((s) => segmentDistance(s, x.segment))));
+
+const housesOn = (card: ParcelCard) => card.buildings.filter((b) => b.onParcel).flatMap((b) => intersect([b.polygon], [card.polygon]));
+/** From a fire to the house and to everything with a roof. */
+export const toRoofs = (card: ParcelCard, elements: LayoutElement[], e: LayoutElement) =>
+  Math.min(Infinity, ...[...housesOn(card), ...elements.filter((x) => ROOFED.has(x.kind) && !x.existing).map((x): Polygon => [shapeOf(x)])].map((p) => polygonDistance([shapeOf(e)], p)));
+
 export function checkGarden(card: ParcelCard, zoning: Zoning, skill: SkillRules, assumptions: Assumptions, layout: Layout): CheckResult {
   const results: RuleResult[] = [];
   const add: Add = (level, id, source, title, status, detail, elements = []) => results.push({ id, level, source, title, status, detail, elements });
   const elements = layout.elements;
   const of = (...kinds: ElementKind[]) => elements.filter((e) => kinds.includes(e.kind));
   const shape = (e: LayoutElement): Polygon => [shapeOf(e)];
-  const houses = card.buildings.filter((b) => b.onParcel).flatMap((b) => intersect([b.polygon], [card.polygon]));
+  const houses = housesOn(card);
   const design = "zasada projektowa";
 
   const outside = elements.filter((e) => !e.existing).map((e) => ({ e, out: areaOf(subtract([shape(e)], [card.polygon])) })).filter((x) => x.out > 0.1);
@@ -138,25 +156,23 @@ export function checkGarden(card: ParcelCard, zoning: Zoning, skill: SkillRules,
       cut.length ? say(`Bez dojazdu od granicy działki: ${cut.map((c) => c.label).join(", ")}.`, `Without a drive from the boundary of the plot: ${cut.map((c) => c.label).join(", ")}.`) : known ? say("Dojazd łączy miejsce na auto z wjazdem.", "The drive links the place for the car with the entrance.") : say("Ewidencja nie pokazuje, gdzie jest droga. Wskaż wjazd w zakładce „Zamierzenie”.", "The register does not show where the road is. Point to the entrance in the “Brief” tab."), cut.map((c) => c.id));
   }
 
-  const toBoundary = (e: LayoutElement) =>
-    Math.min(Infinity, ...card.edges.filter((x) => !x.road).flatMap((x) => segments(shapeOf(e)).map((s) => segmentDistance(s, x.segment))));
-  const closer = (list: LayoutElement[], limit: number) => list.filter((e) => !e.existing).map((e) => ({ e, d: toBoundary(e) })).filter((x) => x.d < limit - 0.01);
+  const closer = (list: LayoutElement[]) => list.filter((e) => !e.existing).map((e) => ({ e, d: toBoundary(card, e) })).filter((x) => tooClose(x.d, x.e));
   const terraces = of("terrace");
   if (terraces.length) {
-    const bad = closer(terraces, 1.5);
+    const bad = closer(terraces);
     add("law", "boundary-terrace", "§ 11 ust. 2 pkt 4", "Taras min. 1,5 m od granicy", bad.length ? "verify" : "pass",
       bad.length ? say(`${bad.map((x) => `${x.e.label}: ${m(x.d)}`).join("; ")}. Sprawdź, czy przepis dotyczy tarasu na gruncie.`, `${bad.map((x) => `${x.e.label}: ${m(x.d)}`).join("; ")}. Check whether the rule applies to a terrace on the ground.`) : say("Zachowane.", "Kept."), bad.map((x) => x.e.id));
   }
   const roofs = of("carport", "gazebo", "shed").filter((e) => !e.existing);
   if (roofs.length) {
-    const bad = closer(roofs, 3);
+    const bad = closer(roofs);
     add("law", "boundary-roof", "§ 11", "Wiata, altana i domek min. 3 m od granicy", bad.length ? "verify" : "pass",
       bad.length ? say(`${bad.map((x) => `${x.e.label}: ${m(x.d)}`).join("; ")}. Sprawdź wyjątki dla małych obiektów albo zgodę sąsiada.`, `${bad.map((x) => `${x.e.label}: ${m(x.d)}`).join("; ")}. Check the exceptions for small structures or ask the neighbour for consent.`) : say("Zachowane.", "Kept."), bad.map((x) => x.e.id));
     checkInnerLines(card, roofs, add);
   }
   const fires = elements.filter((e) => isFire(e));
   if (fires.length) {
-    const bad = fires.filter((f) => Math.min(...[...houses, ...roofs.map(shape)].map((p) => polygonDistance(shape(f), p)), toBoundary(f)) < 3 - 0.01);
+    const bad = fires.filter((f) => tooClose(Math.min(toRoofs(card, elements, f), toBoundary(card, f)), f));
     add("layout", "fire", design, "Palenisko min. 3 m od budynków i granicy", bad.length ? "fail" : "pass", bad.length ? bad.map((e) => e.label).join(", ") : say("Zachowane.", "Kept."), bad.map((e) => e.id));
   }
 

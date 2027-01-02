@@ -9,8 +9,10 @@ import { lowFirst } from "@/lib/garden/order";
 import { plantList } from "@/lib/garden/plants";
 import { lightFor, shadowOf, solidsOf, sunMap, sunOn, treeAt } from "@/lib/garden/sun";
 import { ORTHOPHOTO_MARGIN } from "@/lib/geo/photo";
-import { bounds, type Point, type Polygon, type Ring } from "@/lib/geo/polygon";
+import { bounds, capsule, type Point, type Polygon, type Ring, union } from "@/lib/geo/polygon";
 import { buildableArea, shapeOf } from "@/lib/rules/check";
+import { boundaryLimit, tooClose } from "@/lib/rules/garden";
+import { wayToBoundary } from "@/lib/rules/place";
 import { plotNumbers } from "@/lib/parcelId";
 import { insideOf, morePlots } from "@/lib/site";
 import type { LayoutElement, ParcelCard } from "@/lib/types";
@@ -27,6 +29,8 @@ export interface Layers {
 }
 
 const UNIT_PX = 12;
+const GRID_M = 5;
+const GRID_REACH_M = 60;
 /** Below this size on the screen the corners would cover the element, which could not be dragged any more. */
 const CORNERS_FROM_PX = 40;
 /** Shorter sides, in text units, get their length only after zooming in. The table of sides has them all. */
@@ -55,6 +59,10 @@ export interface SceneProps {
   verify: Set<string>;
   selected: string | null;
   access: Point | null;
+  /** The element whose distance to the boundary is written on the plan, with the strip that its rule keeps free. */
+  measured?: string | null;
+  /** Where the element that is being moved stands now. */
+  was?: LayoutElement | null;
 }
 
 interface Props extends SceneProps {
@@ -62,9 +70,11 @@ interface Props extends SceneProps {
   /** Absent in a picture that nobody edits. */
   onGrab?: (e: PointerEvent, element: LayoutElement, mode: "move" | "turn" | "size", corner?: Corner) => void;
   editable?: boolean;
+  /** The element can be moved, but not turned or made larger. */
+  fixedShape?: boolean;
 }
 
-export function PlotScene({ card, elements, garden, layers, planLayer, zones: allowed, moment, sunLayer, failing, verify, selected, access, perPixel, onGrab, editable = false }: Props) {
+export function PlotScene({ card, elements, garden, layers, planLayer, zones: allowed, moment, sunLayer, failing, verify, selected, access, measured = null, was = null, perPixel, onGrab, editable = false, fixedShape = false }: Props) {
   const say = useSay();
   const id = useId();
   const unit = perPixel * UNIT_PX;
@@ -90,7 +100,11 @@ export function PlotScene({ card, elements, garden, layers, planLayer, zones: al
   const sides = useMemo(() => (garden && layers.labels && elements.length ? allSides(card, elements) : []), [garden, layers.labels, card, elements]);
   const lengths = useMemo(() => placeSides(sides, unit * 0.9, [...points.values()].map((at) => ({ at, radius: unit * 0.85 })), selected), [sides, unit, points, selected]);
   const current = elements.find((e) => e.id === selected);
-  const handle = current && (() => {
+  const measuredElement = garden ? elements.find((e) => e.id === measured) : undefined;
+  const way = measuredElement && wayToBoundary(card, measuredElement);
+  const limit = (measuredElement && boundaryLimit(measuredElement)?.metres) ?? 0;
+  const strip = useMemo(() => (limit ? union(card.edges.filter((e) => !e.road).map((e) => capsule(e.segment, limit))) : []), [card, limit]);
+  const handle = current && !fixedShape && (() => {
     const t = ((current.rotation + 90) * Math.PI) / 180;
     const r = current.depth / 2 + unit * 2.4;
     return [current.x + Math.cos(t) * r, current.y + Math.sin(t) * r] as Point;
@@ -110,9 +124,11 @@ export function PlotScene({ card, elements, garden, layers, planLayer, zones: al
       <defs>
         <pattern id={`${id}slabs`} width={0.6} height={0.6} patternUnits="userSpaceOnUse"><rect width={0.6} height={0.6} className="slab" /><path d="M0,0H.6M0,0V.6" className="slab-line" strokeWidth={0.02} /></pattern>
         <pattern id={`${id}cobble`} width={0.4} height={0.2} patternUnits="userSpaceOnUse"><rect width={0.4} height={0.2} className="cobble" /><path d="M0,0H.4M0,.1H.4M0,0V.1M.2,.1V.2" className="cobble-line" strokeWidth={0.015} /></pattern>
+        <pattern id={`${id}grid`} width={GRID_M} height={GRID_M} patternUnits="userSpaceOnUse"><path d={`M${GRID_M / 2 - 0.35},${GRID_M / 2}h.7M${GRID_M / 2},${GRID_M / 2 - 0.35}v.7`} className="grid-cross" strokeWidth={0.05} /></pattern>
         <clipPath id={`${id}plot`}><path d={path(card.polygon)} /></clipPath>
       </defs>
       {card.neighbours.map((n, i) => <path key={`${n.id}-${i}`} d={path(n.polygon)} className="near" />)}
+      {!layers.photo && <rect x={b.minX - GRID_REACH_M} y={-b.maxY - GRID_REACH_M} width={b.maxX - b.minX + 2 * GRID_REACH_M} height={b.maxY - b.minY + 2 * GRID_REACH_M} fill={`url(#${id}grid)`} className="map-grid" />}
       {layers.photo && (([x, y, width, height]) => (
         <>
           <image href={`/api/orthophoto?id=${encodeURIComponent(card.id)}${morePlots(card) && `&plots=${encodeURIComponent(card.plots.map((p) => p.id).join(" "))}`}`} x={x} y={y} width={width} height={height} preserveAspectRatio="none" />
@@ -124,6 +140,7 @@ export function PlotScene({ card, elements, garden, layers, planLayer, zones: al
       {card.buildings.map((x, i) => <path key={`${x.id}-${i}`} d={path(x.polygon)} className="existing"><title>{say("Budynek w ewidencji", "Building in the register")}</title></path>)}
       <path d={path(card.polygon)} className={garden && elements.length ? "lawn" : layers.photo || layers.plan ? "parcel-fill photo" : "parcel-fill"} />
       {garden && elements.length > 0 && card.buildings.filter((x) => x.onParcel).map((x, i) => <path key={i} d={path(x.polygon)} className="house" />)}
+      {strip.length > 0 && <g className={measuredElement && way && tooClose(way.distance, measuredElement) ? (failing.has(measuredElement.id) ? "strip near-boundary" : "strip check-boundary") : "strip"} data-testid="strip" clipPath={`url(#${id}plot)`}>{strip.map((p, i) => <path key={i} d={path(p)} fillRule="evenodd" />)}</g>}
       {!garden && layers.area && buildable.map((p, i) => <path key={i} d={path(p)} className="buildable" />)}
       {garden && ordered.map((e) => (
         <g key={e.id} className={`garden ${e.kind} ${e.existing ? "existing-part" : ""} ${state(e)}`} {...grip(e)}>
@@ -132,9 +149,11 @@ export function PlotScene({ card, elements, garden, layers, planLayer, zones: al
           <title>{`${e.label}, ${dimensionText(e)}`}</title>
         </g>
       ))}
+      {was && <polygon points={line(shapeOf(was))} className="was" data-testid="was" />}
       {shadows.length > 0 && <g className="shadows" data-testid="shadows"><g>{shadows.filter((s) => !s.thin).map((s, i) => <path key={i} d={s.d} />)}</g><g className="thin">{shadows.filter((s) => s.thin).map((s, i) => <path key={i} d={s.d} />)}</g></g>}
       {light && <g className="sun-map" data-testid="sun-map" clipPath={`url(#${id}plot)`}>{light.cells.map(({ at: [x, y], hours }) => <rect key={`${x},${y}`} x={x - light.size / 2} y={-y - light.size / 2} width={light.size} height={light.size} fill={SUNNY[lightFor(hours)]} />)}</g>}
       {garden && layers.labels && elements.map((e, i) => {
+        if (fixedShape && e.id === selected) return null;
         const size = unit * 1.05;
         const [x, y] = points.get(e.id)!;
         const text = sizeText(e);
@@ -173,13 +192,27 @@ export function PlotScene({ card, elements, garden, layers, planLayer, zones: al
         const angle = upright((-Math.atan2(q[1] - p[1], q[0] - p[0]) * 180) / Math.PI);
         return <text key={s.from} x={at[0]} y={-at[1]} fontSize={unit * 1.2} className="dimension" transform={`rotate(${angle} ${at[0]} ${-at[1]})`} textAnchor="middle" dominantBaseline="middle">{num(s.length)} m</text>;
       })}
+      {way && way.distance > 0.005 && (() => {
+        const [p, q] = [way.from, way.to];
+        const [u, v] = [(q[0] - p[0]) / way.distance, (q[1] - p[1]) / way.distance];
+        const tick = ([x, y]: Point) => `M${x - v * unit * 0.5},${-(y + u * unit * 0.5)}L${x + v * unit * 0.5},${-(y - u * unit * 0.5)}`;
+        const aside = unit * (1.2 + 3.2 * Math.abs(v));
+        const side = u < 0 || (u === 0 && v < 0) ? -1 : 1;
+        const at: Point = [(p[0] + q[0]) / 2 - v * aside * side, (p[1] + q[1]) / 2 + u * aside * side];
+        return (
+          <g className="measure" data-testid="measure">
+            <path d={`M${p[0]},${-p[1]}L${q[0]},${-q[1]}${tick(p)}${tick(q)}`} />
+            <text x={at[0]} y={-at[1]} fontSize={unit * 1.5} strokeWidth={unit * 0.35} textAnchor="middle" dominantBaseline="central">{num(way.distance, 2)} m</text>
+          </g>
+        );
+      })()}
       {onGrab && editable && current && handle && (
         <g className="turn" onPointerDown={(e) => onGrab(e, current, "turn")}>
           <line x1={current.x} y1={-current.y} x2={handle[0]} y2={-handle[1]} />
           <circle cx={handle[0]} cy={-handle[1]} r={unit * 0.85} data-testid="turn-handle"><title>{say("Obróć", "Turn")}</title></circle>
         </g>
       )}
-      {onGrab && editable && current && hasCorners(current) && Math.min(current.width, current.depth) / perPixel >= CORNERS_FROM_PX && (
+      {onGrab && editable && !fixedShape && current && hasCorners(current) && Math.min(current.width, current.depth) / perPixel >= CORNERS_FROM_PX && (
         <g className="corners">{CORNERS.map((corner, i) => {
           const [x, y] = cornerOf(current, corner);
           return <rect key={i} x={x - unit * 0.45} y={-y - unit * 0.45} width={unit * 0.9} height={unit * 0.9} data-testid={`corner-${i}`} onPointerDown={(e) => onGrab(e, current, "size", corner)}><title>{say("Zmień rozmiar", "Change the size")}</title></rect>;

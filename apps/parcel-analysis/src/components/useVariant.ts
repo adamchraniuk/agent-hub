@@ -57,6 +57,8 @@ export function useVariant({ card, project, active, setActive, locked, save }: P
     canRedo: !locked && history.next.length > 0,
     undo: () => step("past"),
     redo: () => step("next"),
+    /** Tells whether a change is still the last one: another step means that something was changed or taken back since. */
+    lastStep: () => kept.current.past.at(-1),
     forget: () => keep(emptyHistory()),
     move: (id: string, change: Partial<LayoutElement>, gesture?: string) => edit((all) => all.map((e) => (e.id === id ? { ...e, ...change } : e)), gesture),
     remove: (id: string) => edit((all) => all.filter((e) => e.id !== id)),
