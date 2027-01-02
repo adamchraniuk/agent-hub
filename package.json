@@ -19,7 +19,7 @@
     "database": "bun run --cwd packages/database start",
     "build": "bun run --filter './apps/*' build",
     "test": "bun run --filter './apps/*' --filter './packages/*' test",
-    "test:e2e": "bun run --cwd apps/hub e2e && bun run --cwd apps/pc-builder e2e && bun run --cwd apps/parcel-analysis e2e && bun run --cwd apps/invoice-assistant e2e && bun run --cwd apps/northdesk-sales-assistant e2e && bun run --cwd apps/writing-assistant e2e",
+    "test:e2e": "bun run --cwd apps/hub e2e && bun run --cwd apps/auth e2e && bun run --cwd apps/pc-builder e2e && bun run --cwd apps/parcel-analysis e2e && bun run --cwd apps/invoice-assistant e2e && bun run --cwd apps/northdesk-sales-assistant e2e && bun run --cwd apps/writing-assistant e2e",
     "typecheck": "bun run --filter './apps/*' --filter './packages/*' typecheck"
   }
 }
