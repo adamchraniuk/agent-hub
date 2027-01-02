@@ -22,7 +22,7 @@ _Avoid_: Home, dashboard, start page
 Something that only the person can move on: an order without a decision, an open **Finding**, **Invoices** to check, a **Company Message** that was not sent, an import without a **Company**, or a plot whose every design breaks a rule. The **Desk** leads to it. Of an **App** it shows the first **Matter** and the way to the rest. In Polish "rzecz".
 
 **Matter**:
-What a person settles in one step when they go through an **App** one by one. In the **Invoices** it is an **Invoice** to check or with an open **Finding**, or an open **Finding** that has no **Invoice**. The agent counts them, and its number is the same everywhere. In Polish "sprawa".
+What a person settles in one step when they go through an **App** one by one. In the **Invoices** it is an **Invoice** to check or with an open **Finding**, or an open **Finding** that has no **Invoice**. In the plots it is a project whose every design breaks a rule and that has no decision. The agent counts them, and its number is the same everywhere. In Polish "sprawa".
 _Avoid_: Case, task, item
 
 **Put Off**:

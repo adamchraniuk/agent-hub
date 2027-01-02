@@ -16,6 +16,8 @@ interface App {
   ask: Both<string>;
   talks: Both<string>;
   go: Both<string>;
+  /** What the number of the app counts and the desk does not. */
+  apart: Both<string>;
   /** The first one opens when the address names none. */
   places: readonly [AppPlace, ...AppPlace[]];
   add: { id: string; name: Both<string> };
@@ -30,6 +32,7 @@ export const APPS: Record<AppId, App> = {
   invoices: {
     agent: "invoices", role: "guest", icon: "layers",
     name: { pl: "Faktury", en: "Invoices" }, ask: { pl: "Zapytaj o faktury", en: "Ask about the invoices" }, talks: { pl: "Rozmowy o fakturach", en: "Conversations about invoices" }, go: { pl: "Przejdź do Faktur", en: "Go to the Invoices" },
+    apart: { pl: "sprawy odłożone, czekające na odpowiedź firmy i te z niewysłanych wiadomości", en: "what was put off, what waits for an answer of a company, and what is in messages that are not sent" },
     places: [
       { id: "start", name: { pl: "Start", en: "Start" }, icon: "desk" },
       { id: "list", name: { pl: "Faktury", en: "Invoices" }, icon: "list" },
@@ -42,7 +45,8 @@ export const APPS: Record<AppId, App> = {
   },
   plots: {
     agent: "parcel", role: "guest", icon: "map",
-    name: { pl: "Działki", en: "Plots" }, ask: { pl: "Zapytaj o działki", en: "Ask about the plots" }, talks: { pl: "Rozmowy o działkach", en: "Conversations about plots" },
+    name: { pl: "Działki", en: "Plots" }, ask: { pl: "Zapytaj o działki", en: "Ask about the plots" }, talks: { pl: "Rozmowy o działkach", en: "Conversations about plots" }, go: { pl: "Przejdź do Działek", en: "Go to the Plots" },
+    apart: { pl: "sprawy odłożone", en: "what was put off" },
     places: [
       { id: "projects", name: { pl: "Projekty", en: "Projects" }, icon: "layers", counts: "matters" },
       { id: "tasks", name: { pl: "Zadania", en: "Tasks" }, icon: "check" },
