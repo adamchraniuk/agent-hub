@@ -2,7 +2,7 @@
 
 One chat, five AI agents. You write what you need, and the hub finds the right agent, shows its work step by step and keeps the history.
 
-![The desk beside the list of conversations: an order that waits for a click, a duplicate that can be closed as fine, three missing invoices in one row, and one about which the company was asked](apps/hub/docs/chat.png)
+![The desk, with the Invoices and Plots apps in the column on the left: an order that waits for a click, a duplicate invoice with the way to the 14 matters of the invoices, a message that is not sent, an import that needs a company, and a plot that breaks rules with the way to the 2 plots](apps/hub/docs/chat.png)
 
 ## The agents
 
@@ -44,7 +44,7 @@ flowchart LR
 - **Results stay.** Computer builds, texts, month reports and messages to companies are kept as artifacts with every version, and you can go on from any of them. A plot opens with its current project.
 - **The invoices and the plots are apps too.** Their screen takes the whole page, each place in it has an address, and a question beside it goes straight to their agent. Beside an open plot project the field says which project the question is about.
 - **Your conversations stay at hand.** A column on the left of every page lists them by day, says in which one an agent works, and folds to icons.
-- **The desk shows what waits for you.** Orders without a decision, findings, drafts, invoices to check and plots whose every design breaks a rule come from all agents in one list. Of the invoices it shows the first matter and the way to the rest. The number at the desk adds up the matters of the apps that wait for you now and every other row of the list; what you put off is not in it, but the app still counts it, and the desk says so. A button leads to the decision. Things that are alike share one row. On the desk itself you can put a thing off until a day, or close a finding as fine with a reason, and take both back. It never approves, orders, sends or pays.
+- **The desk shows what waits for you.** Orders without a decision, findings, drafts, invoices to check and plots whose every design breaks a rule come from all agents in one list. Of the invoices and of the plots it shows the first matter each, and the way to the rest in the app. The number at the desk adds up the matters of the apps that wait for you now and every other row of the list; what you put off is not in it, but the app still counts it, and the desk says so. A button leads to the decision. Things that are alike share one row. On the desk itself you can put a thing off until a day, or close a finding as fine with a reason, and take both back. It never approves, orders, sends or pays.
 - **An order is a form.** Type another quantity, and you see at once the sum, what comes from the shelf and what must wait. The agent gives the date, and nothing goes out without your click.
 - **One matter, one trail.** From an order you can follow its amount, quantity and company through the invoice, the month report and the message. The hub asks the agents each time and saves nothing of it.
 - **One database.** Accounts, conversations, artifacts, tasks, plots, orders and invoices are in one Postgres, each app in a schema of its own.
