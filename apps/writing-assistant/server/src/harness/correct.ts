@@ -48,23 +48,36 @@ export async function correct({ model, rules, request, notesIn = spoken(), timeo
   const source = request.segments ?? [request.text];
   if (!sameShape(source, output.segments)) throw new SegmentMismatchError("The model changed the number of segments");
 
-  const changes = source.flatMap((text, segment) => {
+  const pause = pauses();
+  const changes: Change[] = [];
+  for (const [segment, text] of source.entries()) {
+    await pause();
     const check = correctionCheck(text, rules.glossary);
-    return joinMoves(
-      text,
-      wordDiff(text, keepOuterSpacing(text, output.segments[segment]!, request.segments !== undefined)),
-      check,
-    ).map(
-      (hunk): Change => ({
+    const hunks = wordDiff(text, keepOuterSpacing(text, output.segments[segment]!, request.segments !== undefined));
+    for (const hunk of await joinMoves(text, hunks, check, pause)) {
+      await pause();
+      changes.push({
         segment,
         ...hunk,
         reason: reasonFor(hunk, output.changes),
         // Each edit is checked alone, so any subset the person accepts keeps every protected value.
         warnings: check(applyChanges(text, [hunk])),
-      }),
-    );
-  });
+      });
+    }
+  }
   return { status: "corrected", language: output.language, changes, notes: output.notes.trim(), rulesVersion: rules.version };
+}
+
+const LONGEST_TURN_MS = 20;
+
+/** Checking hundreds of changes takes seconds, and the server has to answer other people in the meantime. */
+function pauses(): () => Promise<void> {
+  let since = performance.now();
+  return async () => {
+    if (performance.now() - since < LONGEST_TURN_MS) return;
+    await new Promise((resolve) => setImmediate(resolve));
+    since = performance.now();
+  };
 }
 
 function joinHunks(text: string, hunks: Hunk[]): Hunk {
@@ -89,7 +102,7 @@ const LONGEST_MOVE = 8;
  * A phrase moved within a sentence is a deletion and an insertion in the diff. Accepting only one of them garbles
  * the text, so when the deletion would be blocked, both become one change: allowed if together they lose nothing.
  */
-function joinMoves(text: string, source: Hunk[], check: ReturnType<typeof correctionCheck>): Hunk[] {
+async function joinMoves(text: string, source: Hunk[], check: ReturnType<typeof correctionCheck>, pause: () => Promise<void>): Promise<Hunk[]> {
   const checked = new Map<string, boolean>();
   const loses = (hunk: Hunk) => {
     const key = `${hunk.start} ${hunk.end} ${hunk.after}`;
@@ -97,10 +110,16 @@ function joinMoves(text: string, source: Hunk[], check: ReturnType<typeof correc
     checked.set(key, known);
     return known;
   };
-  if (!source.some(loses)) return source;
+  let isAnyBlocked = false;
+  for (const hunk of source) {
+    await pause();
+    if (loses(hunk)) isAnyBlocked = true;
+  }
+  if (!isAnyBlocked) return source;
   let hunks = source;
   for (let size = 2; size <= Math.min(hunks.length, LONGEST_MOVE); size++) {
     for (let from = 0; from + size <= hunks.length; from++) {
+      await pause();
       const group = hunks.slice(from, from + size);
       if (!group.some(loses)) continue;
       const joined = joinHunks(text, group);

@@ -1,19 +1,22 @@
 "use client";
 
 import { useSay } from "language/react";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useUnsaved } from "ui/react";
 import type { TextBefore, TextData } from "@/lib/contract";
-import { beforeChanges, type Piece, wordsIn } from "@/lib/textChanges";
+import { type Change, correctionOf, type Piece, textWith, wordsIn } from "@/lib/textChanges";
 import { CopyText, Lacking } from "./TextCard";
+import { CorrectedSheet, ownWords, Reasons } from "./TextSheet";
 
 type View = "changes" | "both" | "ready";
+/** How many kept words the message names. */
+const NAMED = 4;
 
-function Marked({ pieces, side }: { pieces: Piece[]; side?: "before" | "after" }) {
-  const say = useSay();
+function Marked({ pieces, left, side }: { pieces: Piece[]; left: ReadonlySet<Change>; side: "before" | "after" }) {
   return pieces.map((piece, i) => {
     if (typeof piece === "string") return piece;
-    if (piece.blocked) return <mark key={i} title={piece.blocked}>{piece.before}<span className="vh"> ({say("zmiana pominięta", "change left out")})</span></mark>;
-    return <span key={i}>{side !== "after" && piece.before && <del>{piece.before}</del>}{side !== "before" && piece.after && <ins>{piece.after}</ins>}</span>;
+    if (piece.blocked || left.has(piece)) return piece.before;
+    return side === "before" ? piece.before && <del key={i}>{piece.before}</del> : piece.after && <ins key={i}>{piece.after}</ins>;
   });
 }
 
@@ -21,57 +24,92 @@ interface Props {
   data: TextData;
   /** Null when nothing says what the text was before. Undefined while the hub still looks for it. */
   before: TextBefore | null | undefined;
-  /** More beside the text, such as its versions. */
+  /** Sends the choice of the person to the agent, with the words for the conversation. Missing where the agent works on another text. */
+  onSave?: (words: string, act: Record<string, unknown>) => Promise<boolean>;
+  /** Asks the agent's model for another version. */
+  onAsk?: (words: string) => unknown;
+  /** The agent works now. */
+  busy?: boolean;
+  /** Another value means that the agent has answered. */
+  answered?: string;
+  /** More under the text, such as its versions. */
   children?: ReactNode;
 }
 
-/** A text of the agent beside what it was before, with the reasons of the changes. */
-export function TextCompare({ data, before, children }: Props) {
+/** A text of the agent as an editor's correction: each fix is taken or left, and the person copies or saves what is on the page. */
+export function TextCompare({ data, before, onSave, onAsk, busy = false, answered, children }: Props) {
   const say = useSay();
+  const cost = useId();
   const [chosen, setChosen] = useState<View>("changes");
-  const pieces = useMemo(() => {
-    const found = before?.exact ? beforeChanges(before.text, data) : null;
-    return found?.text === before?.text ? found?.pieces : undefined;
-  }, [before, data]);
-  const views: [View, string][] = [...(pieces ? [["changes", say("Różnice", "Differences")] as [View, string]] : []), ...(before ? [["both", say("Obok siebie", "Side by side")] as [View, string]] : []), ["ready", say("Gotowy tekst", "Finished text")]];
+  const saved = useMemo(() => new Set(data.changes.filter((c) => c.left)), [data]);
+  const [left, setLeft] = useState<ReadonlySet<Change>>(saved);
+  const [saving, setSaving] = useState(false);
+  const isChanged = left.size !== saved.size || [...left].some((c) => !saved.has(c));
+  useUnsaved(isChanged && !saving);
+  const askedAt = useRef(answered);
+  // A new version has a window of its own. This one is still here only when the agent did not make it. Until its answer nothing can be chosen, so that the answer replaces no newer choice.
+  useEffect(() => { if (!busy && answered !== askedAt.current) setSaving(false); }, [busy, answered]);
+
+  const pieces = useMemo(() => correctionOf(data, before)?.pieces, [before, data]);
+  const now = pieces ? textWith(pieces, left) : data.result;
+  const views: [View, string][] = [...(pieces ? [["changes", say("Korekta", "Correction")] as [View, string]] : []), ...(before ? [["both", say("Obok siebie", "Side by side")] as [View, string]] : []), ["ready", say("Gotowy tekst", "Finished text")]];
   const view = views.some(([one]) => one === chosen) ? chosen : views[0]![0];
-  const blocked = data.changes.filter((c) => c.blocked);
-  const made = data.changes.filter((c) => !c.blocked);
-  /** The word before an added sign: a lone comma in the list would not say where it goes. */
-  const wordBefore = (change: Piece) => {
-    const earlier = pieces?.[pieces.indexOf(change) - 1];
-    return typeof earlier === "string" ? /\S+\s*$/.exec(earlier)?.[0] : undefined;
+  const open = data.changes.filter((c) => !c.blocked);
+  const turn = (change: Change) => setLeft((all) => { const next = new Set(all); if (!next.delete(change)) next.add(change); return next; });
+  const save = async () => {
+    const kept = data.changes.filter((c) => left.has(c));
+    const words = kept.slice(0, NAMED).map((c) => { const own = ownWords(say, c); return own.length > 60 ? `${own.slice(0, 60)}…` : own; }).join(", ");
+    const more = kept.length - NAMED;
+    askedAt.current = answered;
+    setSaving(true);
+    const sent = await onSave!(
+      !kept.length ? say("Zapisz tę wersję ze wszystkimi poprawkami.", "Save this version with all the fixes.") : say(`Zapisz tę wersję. Zostaw moje: ${words}${more > 0 ? ` i jeszcze ${more}` : ""}.`, `Save this version. Keep mine: ${words}${more > 0 ? ` and ${more} more` : ""}.`),
+      { of: data.source!.id, left: kept.map((c) => data.changes.indexOf(c)) },
+    );
+    if (!sent) setSaving(false);
   };
-  const nothing = pieces && !data.changes.length;
+  const isLost = data.changes.length > 0 && !pieces && before !== undefined;
+
   return (
     <div className="text-compare">
-      <section className="text-main" aria-label={data.title}>
-        <div className="row">
-          {views.length > 1 && <span className="seg" role="group" aria-label={say("Widok", "View")}>{views.map(([one, name]) => <button type="button" key={one} aria-pressed={one === view} onClick={() => setChosen(one)}>{name}</button>)}</span>}
-          <span className="push" /><CopyText text={data.result} />
+      <header>
+        {pieces && <div className="lead"><h3 role="status">{open.length ? say(`Przyjęte poprawki: ${open.length - left.size} z ${open.length}`, `Fixes taken: ${open.length - left.size} of ${open.length}`) : data.changes.length ? say(`Poprawki pominięte: ${data.changes.length}`, `Fixes left out: ${data.changes.length}`) : say("Agent nic nie zmienił", "The agent changed nothing")}</h3>
+          {view === "changes" && open.length > 0 && <p>{say("Przekreślone są Twoje słowa, a obok stoi poprawka. Kliknij ją, żeby zostawić swoje. Drugie kliknięcie znów ją przyjmuje.", "Your words are crossed out, with the fix beside them. Click it to keep yours. A second click takes the fix again.")}</p>}</div>}
+        {views.length > 1 && <span className="seg" role="group" aria-label={say("Widok", "View")}>{views.map(([one, name]) => <button type="button" key={one} aria-pressed={one === view} onClick={() => setChosen(one)}>{name}</button>)}</span>}
+      </header>
+      {onAsk && (
+        <div className="what-if" role="group" aria-label={say("A gdyby napisać", "What if it were")}>
+          <b aria-hidden="true">{say("A gdyby napisać", "What if it were")}</b>
+          <button type="button" disabled={busy} aria-describedby={cost} onClick={() => onAsk(say("Napisz to krócej", "Write it shorter"))}>{say("Krócej", "Shorter")}</button>
+          <button type="button" disabled={busy} aria-describedby={cost} onClick={() => onAsk(say("Napisz to oficjalnie", "Write it formally"))}>{say("Oficjalnie", "More formal")}</button>
+          <small id={cost}>{say("Napisze to model i powstanie nowa wersja. Ta zostanie bez zmian.", "The model writes it as a new version. This one stays as it is.")}</small>
         </div>
-        {view === "both" && before ? (
+      )}
+      <Lacking warnings={data.warnings} />
+      {view === "changes" && pieces ? <CorrectedSheet title={data.title} pieces={pieces} changes={data.changes} left={left} onTurn={turn} isFixed={saving} />
+        : view === "both" && before ? (
           <div className="both">
-            <section><h3>{before.exact ? say("Przed", "Before") : say("Twoja wiadomość", "Your message")}</h3><p className="prose">{pieces ? <Marked pieces={pieces} side="before" /> : before.text}</p></section>
-            <section><h3>{data.title}</h3><p className="prose">{pieces ? <Marked pieces={pieces} side="after" /> : data.result}</p></section>
+            <section className="doc manuscript"><h3>{before.exact ? say("Przed", "Before") : say("Twoja wiadomość", "Your message")}</h3><p className="prose">{pieces ? <Marked pieces={pieces} left={left} side="before" /> : before.text}</p></section>
+            <section className="doc manuscript"><h3>{data.title}</h3><p className="prose">{pieces ? <Marked pieces={pieces} left={left} side="after" /> : now}</p></section>
           </div>
-        ) : <p className="prose">{view === "changes" && pieces ? <Marked pieces={pieces} /> : data.result}</p>}
-        {view !== "ready" && made.length > 0 && pieces && <p className="quiet"><del>{say("przekreślone", "crossed out")}</del> {say("usunięte", "removed")}, <ins>{say("podkreślone", "underlined")}</ins> {say("dodane", "added")}</p>}
-        <p className="quiet">{say("Słowa:", "Words:")} {wordsIn(data.result)}{before?.exact && `, ${say("wcześniej", "before")} ${wordsIn(before.text)}`}</p>
-        {before === null && <p className="quiet">{say("Nie ma już rozmowy, w której powstał ten tekst, więc nie widać, jaki był wcześniej.", "The conversation in which this text was made is gone, so what it was before cannot be shown.")}</p>}
-      </section>
-      <aside>
-        <section aria-label={say("Co i dlaczego", "What and why")}>
-          <h3>{say("Co i dlaczego", "What and why")}</h3>
-          <Lacking warnings={data.warnings} />
-          {data.changes.length > 0 && <ul className="why">{[...blocked, ...made].map((c, i) => (
-            <li key={i} className={c.blocked ? "issue" : ""}><span>{c.before ? <><del>{c.before}</del> </> : wordBefore(c)}{c.after && <ins>{c.after}</ins>}</span>{c.reason && <small>{c.reason}</small>}{c.blocked && <strong>{c.blocked}</strong>}</li>
-          ))}</ul>}
-          {data.notes && <p className="remark"><strong>{say("Uwaga:", "Note:")}</strong> {data.notes}</p>}
-          {!data.changes.length && !data.notes && !data.warnings.length && <p className="quiet">{nothing ? say("Agent nic nie zmienił.", "The agent changed nothing.") : say("Agent nie ma uwag.", "The agent has no remarks.")}</p>}
-        </section>
-        {children}
-      </aside>
+        ) : <div className="doc manuscript"><p className="prose">{now}</p></div>}
+      {before === undefined && <p className="quiet" role="status">{say("Sprawdzam, jaki był ten tekst wcześniej…", "Looking for what this text was before…")}</p>}
+      {before === null && <p className="quiet">{say("Nie ma już rozmowy, w której powstał ten tekst. Nie wiadomo, jaki był wcześniej, więc widać tylko gotowy.", "The conversation in which this text was made is gone. Nobody knows what it was before, so only the finished one is shown.")}</p>}
+      {before && isLost && <p className="quiet">{say("Nie da się pokazać na pewno, gdzie stoją poprawki, więc nie można ich tu zostawić.", "The places of the fixes cannot be shown for certain, so they cannot be left here.")}</p>}
+      {isLost && <Reasons changes={data.changes} />}
+      {data.notes && <p className="remark"><strong>{say("Uwaga:", "Note:")}</strong> {data.notes}</p>}
+      <footer>
+        <p className="quiet">{say("Słowa:", "Words:")} {wordsIn(now)}{before?.exact && wordsIn(before.text) !== wordsIn(now) && `, ${say("wcześniej", "before")} ${wordsIn(before.text)}`}</p>
+        {isChanged && !(onSave && data.source) && <p>{data.source
+          ? say("Zapisać wybór można tylko w ostatnim tekście rozmowy. Ten tekst skopiuj albo otwórz w Artefaktach.", "A choice can be saved only in the last text of the conversation. Copy this text, or open it in Artifacts.")
+          : say("Ten tekst powstał, zanim agent umiał zapisać wybór. Skopiuj go albo popraw jeszcze raz.", "This text was made before the agent could save a choice. Copy it, or correct it again.")}</p>}
+        <div className="row">
+          {isChanged && <button type="button" className="txt" disabled={saving} onClick={() => setLeft(saved)}>{say("Cofnij wybór", "Undo the choice")}</button>}
+          <CopyText text={now} isMain={!isChanged} />
+          {isChanged && onSave && data.source && <button type="button" className="main" disabled={busy || saving} onClick={() => void save()}>{saving ? say("Zapisuję…", "Saving…") : say("Zapisz tę wersję", "Save this version")}</button>}
+        </div>
+      </footer>
+      {children && <div className="text-more">{children}</div>}
     </div>
   );
 }

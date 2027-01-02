@@ -76,6 +76,7 @@ export function collectKnowledge(messages: SalesMessage[]): Knowledge {
         case "tool-amendOrderRequest":
         case "tool-cancelOrderRequest":
           if (part.output?.request?.id) knowledge.requests.set(part.output.request.id, part.output.request);
+          if ("createdCustomer" in part.output && part.output.createdCustomer) knowledge.customers.set(part.output.createdCustomer.id, part.output.createdCustomer);
           break;
         case "tool-findProducts":
           remember(knowledge, part.output.matches);
@@ -113,6 +114,18 @@ function latestDate(dates: string[]): string | undefined {
   return dates.length === 0 ? undefined : dates.reduce((a, b) => (a > b ? a : b));
 }
 
+const inGrosze = (amount: number) => Math.round(amount * 100);
+
+/** The server's own sum, in whole grosze: the customer must not confirm another amount than the one that is sent. */
+const netTotal = (lines: SummaryLine[]) => lines.reduce((sum, line) => sum + line.quantity * inGrosze(line.unitPrice ?? 0), 0) / 100;
+const withVat = (net: number, vatRate: number) => Math.round(inGrosze(net) * (1 + vatRate)) / 100;
+
+/** A cheap product's gross price is rounded too much to show the rate, so the dearest one is asked. */
+function rateFromPrices(items: CatalogueItem[]): number | undefined {
+  const dearest = items.toSorted((a, b) => b.unitPrice - a.unitPrice)[0];
+  return dearest?.unitPriceGross === undefined ? undefined : Math.round((dearest.unitPriceGross / dearest.unitPrice - 1) * 100) / 100;
+}
+
 /**
  * The approval step only carries skus and quantities, so the summary the customer confirms is
  * rebuilt from what the assistant already showed in this conversation.
@@ -125,21 +138,16 @@ export function previewOrder(
   const deliveryDates: string[] = [];
   let unknownShip = false;
   let unknownDelivery = false;
-  let gross: number | undefined = 0;
   const lines = (input.lines ?? []).map((line): SummaryLine => {
     const item = knowledge.catalogue.get(line.sku);
     if (!item) {
       unknownShip = true;
       unknownDelivery = true;
-      gross = undefined;
       return { sku: line.sku, name: line.sku, quantity: line.quantity };
     }
     const check = knowledge.checks.get(line.sku);
     const fromStock = Math.max(0, Math.min(line.quantity, item.available));
     const toOrder = line.quantity - fromStock;
-    gross = gross === undefined || item.unitPriceGross === undefined
-      ? undefined
-      : gross + line.quantity * item.unitPriceGross;
     const exact = check?.requestedQuantity === line.quantity ? check : undefined;
     if (exact?.shipDate) {
       shipDates.push(exact.shipDate);
@@ -165,20 +173,21 @@ export function previewOrder(
       toOrderSource: toOrder > 0 ? check?.orderOption?.source : undefined,
     };
   });
-  const priced = lines.every((line) => line.unitPrice !== undefined);
+  const total = lines.every((line) => line.unitPrice !== undefined) ? netTotal(lines) : undefined;
+  const vatRate = [...knowledge.checks.values()].find((check) => check.vatRate !== undefined)?.vatRate;
+  const rate = vatRate ?? rateFromPrices(lines.flatMap((line) => knowledge.catalogue.get(line.sku) ?? []));
   return {
     relatedOrderId: input.relatedOrderId,
     lines,
-    total: priced ? lines.reduce((sum, line) => sum + line.quantity * (line.unitPrice ?? 0), 0) : undefined,
-    totalGross: priced ? grossTotal(lines, gross, knowledge) : undefined,
-    vatRate: [...knowledge.checks.values()].find((check) => check.vatRate !== undefined)?.vatRate,
+    total,
+    totalGross: total !== undefined && rate !== undefined ? withVat(total, rate) : undefined,
+    vatRate,
     shipDate: unknownShip ? undefined : latestDate(shipDates),
     deliveryDate: unknownShip || unknownDelivery ? undefined : latestDate(deliveryDates),
     allFromStock: lines.every((line) => line.toOrder === 0),
   };
 }
 
-/** The server applies VAT to the net total, so prefer its rate over summing per-unit gross prices. */
 /** Who the customer confirms the request is sent by; the e-mail is the one they gave in the chat. */
 export type Orderer =
   | ({ kind: "new"; email: string } & NewCustomer)
@@ -191,13 +200,6 @@ export function previewOrderer(input: AgentTools["requestOrder"]["input"], knowl
     customer: input.customerId ? knowledge.customers.get(input.customerId) : undefined,
     email: input.proof,
   };
-}
-
-function grossTotal(lines: SummaryLine[], perUnitSum: number | undefined, knowledge: Knowledge) {
-  const vatRate = [...knowledge.checks.values()].find((check) => check.vatRate !== undefined)?.vatRate;
-  if (vatRate === undefined) return perUnitSum;
-  const net = lines.reduce((sum, line) => sum + line.quantity * (line.unitPrice ?? 0), 0);
-  return Math.round(net * (1 + vatRate) * 100) / 100;
 }
 
 export function summaryFromRequest(
@@ -281,7 +283,7 @@ export function previewAmendment(
     request,
     total,
     totalGross:
-      total !== undefined && vatRate !== undefined ? Math.round(total * (1 + vatRate) * 100) / 100 : undefined,
+      total !== undefined && vatRate !== undefined ? withVat(total, vatRate) : undefined,
     vatRate,
     shipDate: request && lineDates ? latestDate([request.expectedDate, ...lineDates]) : undefined,
     delivery: input.delivery,
@@ -313,9 +315,8 @@ export function previewDelivery(input: AgentTools["requestOrder"]["input"], know
 
 export type SalesDocument = "invoice" | "receipt";
 
-/** Mirrors the server: a receipt when the customer asked for one or a new customer gave no tax id. */
-export function salesDocument(input: AgentTools["requestOrder"]["input"]): SalesDocument {
-  return input.receipt === true || (input.newCustomer !== undefined && !input.newCustomer.taxId?.trim())
-    ? "receipt"
-    : "invoice";
+/** Mirrors the server: a receipt when the customer asked for one or the account, new or old, has no tax id. */
+export function salesDocument(input: AgentTools["requestOrder"]["input"], knowledge: Knowledge): SalesDocument {
+  const withoutTaxId = input.newCustomer ? !input.newCustomer.taxId?.trim() : knowledge.customers.get(input.customerId ?? "")?.withoutTaxId === true;
+  return input.receipt === true || withoutTaxId ? "receipt" : "invoice";
 }

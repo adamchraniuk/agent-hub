@@ -1,0 +1,29 @@
+.doc { padding: 20px 22px; border-radius: 2px; background: var(--paper); color: var(--ink); box-shadow: var(--rest); overflow-wrap: anywhere; }
+.doc small { display: block; color: var(--soft); font-size: var(--t1); }
+.doc h2 { margin: 0 0 8px; font-size: var(--t4); }
+.doc table { margin-top: 12px; font-size: var(--t2); }
+.doc td { padding: 7px 0; border: 0; border-top: 1px solid var(--line); }
+.doc td:last-child { padding-left: 10px; text-align: right; white-space: nowrap; }
+.doc .sum td { border-top: 2px solid var(--ink); font-weight: 700; }
+.doc .sum small { font-weight: 400; }
+.doc dl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin-top: 10px; font-size: var(--t2); }
+.doc dt { color: var(--soft); font-size: var(--t1); }
+.doc dd { font-weight: 600; }
+.doc details { margin: 0; }
+.stamp { width: fit-content; margin: 16px 0 8px; padding: 7px 13px; border: 3px solid var(--act); border-radius: 4px; color: var(--act); font-size: var(--t4); font-weight: 800; line-height: 1.15; transform: rotate(-4deg); }
+.stamp span { display: block; font-size: var(--t1); font-weight: 600; }
+.stamp.bad { border-color: var(--bad); color: var(--bad); }
+.stamp.off { border-color: var(--soft); color: var(--soft); }
+.doc .margin { margin: 12px -22px 0; padding: 10px 22px; background: var(--mark); font-size: var(--t2); }
+.doc .margin b { display: block; }
+.doc .margin.off { background: none; box-shadow: inset 0 1px var(--line); }
+.doc .margin del { color: var(--soft); }
+/* A sheet with notes beside it. `useMargin` puts each level with its place. A narrow sheet has them as strips. */
+.margined { container: sheet / inline-size; }
+.spread { position: relative; }
+.spread > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; fill: none; stroke: var(--on-desk-2); stroke-width: 1.5; }
+.spread > svg > path:first-child { stroke: var(--edge); }
+@container sheet (min-width: 740px) {
+  .margined .spread { --note-width: clamp(240px, 35cqw, 320px); padding-right: calc(var(--note-width) + 32px); }
+  .margined .doc .margin { position: absolute; top: 0; right: 0; width: var(--note-width); margin: 0; padding: 12px 14px; border-radius: 2px; box-shadow: var(--rest); }
+}

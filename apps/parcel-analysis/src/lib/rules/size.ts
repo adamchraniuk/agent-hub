@@ -7,6 +7,9 @@ export const FARTHEST = 10_000;
 /** The longest side and the greatest height of an element, in metres. */
 export const LONGEST = 500;
 export const TALLEST = 100;
+/** Of one outline, and of the line that a path is drawn with. */
+export const MOST_CORNERS = 400;
+export const MOST_LINE_POINTS = 40;
 
 /** Together they keep one check of a layout under about a second. The agent returns at most 70 elements, and its gardens have a few hundred corners. */
 export const LARGEST = { elements: 70, corners: 4000, crossings: 6000, plants: 12_000 };

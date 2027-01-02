@@ -1,6 +1,9 @@
 import { expect, test } from "bun:test";
 import type { HubMessage, RunRecord } from "../contract";
+import { openDatabase } from "database";
+import { testDatabase } from "database/testing";
 import { emptyStore, hubDatabase } from "../../testing/store";
+import { HubStore, MIGRATIONS, openHubDatabase } from "./db";
 
 test("a bad answer stays on the list to fix until it is fixed, and a changed mark forgets the reason", async () => {
   const store = await emptyStore();
@@ -69,6 +72,16 @@ test("many clicks on one card make one decision", async () => {
   expect(JSON.stringify((await store.message("c1", "ar1"))!.parts[0])).toContain('"input":{"z":1,"a":2}');
 });
 
+test("a card whose answer does not wait any more takes no decision, also one saved before failed answers closed their cards", async () => {
+  const store = await emptyStore();
+  const [run] = question("r1");
+  await store.ask(...question("r1"));
+  await store.finish({ ...run, status: "error" }, null);
+  await store.saveMessage("c1", { ...(await store.message("c1", "ar1"))!, parts: [{ type: "tool-requestOrder", toolCallId: "t", state: "approval-requested", input: {}, approval: { id: "x" } }] } as unknown as HubMessage);
+  await expect(store.decide({ ...run, id: "d1", decides: true }, "x", true)).rejects.toThrow("nie czeka już");
+  expect(await store.active("c1")).toHaveLength(0);
+});
+
 test("of two tasks that ask for the same agent at once only one goes in, and the other follows it", async () => {
   const store = await emptyStore();
   const runs = ["r1", "r2"].map((n) => question(n));
@@ -102,4 +115,47 @@ test("an answer and the end of its task are saved together or not at all", async
   await store.finish({ ...run, status: "ok" }, answer);
   expect(await store.talk("c1")).toEqual({ messages: [expect.objectContaining({ id: "u" }), answer], runs: [] });
   expect(await store.talk("none")).toBeNull();
+});
+
+test("a conversation is in the list of each agent that answered in it, and of no other", async () => {
+  const store = await emptyStore();
+  const listed = async (...asked: Parameters<typeof store.conversations>) => (await store.conversations(...asked)).map(({ id }) => id).sort();
+  const invoices = { agentId: "invoices" } as const;
+  await store.ask(...question("r1", "mixed"));
+  await store.ask(...question("r2", "mixed", invoices));
+  await store.ask(...question("r3", "orders"));
+  const unknown = { ...question("r4", "chosen")[0], agentId: "hub", route: null } as RunRecord;
+  await store.ask(unknown, { id: "q", role: "user", parts: [] }, "T", "ola");
+  expect(await listed("ola", "invoices")).toEqual(["mixed"]);
+  await store.saveRun({ ...unknown, ...invoices });
+  await store.saveRun({ ...unknown, ...invoices });
+  expect(await listed("ola", "invoices")).toEqual(["chosen", "mixed"]);
+  expect(await listed("ola", "northdesk")).toEqual(["mixed", "orders"]);
+  expect(await listed("ola")).toEqual(["chosen", "mixed", "orders"]);
+  expect(await listed("jan", "invoices")).toEqual([]);
+  expect((await store.conversations("ola")).find(({ id }) => id === "chosen")!.agents).toEqual(["invoices"]);
+});
+
+test("conversations from before get their agents from their answers, and nothing else of them changes", async () => {
+  const url = await testDatabase();
+  const old = openDatabase({ schema: "hub", migrations: MIGRATIONS.slice(0, 3), url });
+  const talk = (id: string) => old.run("INSERT INTO conversations VALUES ($1, 'T', '2026-12-01T10:00:00Z', 'ola')", [id]);
+  const run = (id: string, conversation: string, agent: string, status = "ok") => old.run("INSERT INTO runs (id, conversation_id, agent_id, started_at, status, place, record) VALUES ($1, $2, $3, now(), $4, 1, '{}')", [id, conversation, agent, status]);
+  for (const id of ["mixed", "asked", "failed", "continued", "empty", "wordless"]) await talk(id);
+  for (const [id, conversation, agent] of [["1", "mixed", "invoices"], ["2", "mixed", "parcel"], ["3", "mixed", "invoices"], ["4", "mixed", "hub"], ["5", "asked", "hub"]] as const) await run(id, conversation, agent);
+  await old.run("INSERT INTO messages VALUES ('continued', 'a', 0, 0, $1)", [JSON.stringify({ id: "a", role: "assistant", metadata: { agentId: "invoices", runId: "", continued: true }, parts: [] })]);
+  for (const [id, agent, status] of [["6", "invoices", "error"], ["7", "northdesk", "interrupted"], ["8", "hub", "error"]] as const) await run(id, "failed", agent, status);
+  await old.run("INSERT INTO messages VALUES ('wordless', 'u', 0, 0, $1), ('wordless', 'n', 1, 0, $2)", [JSON.stringify({ id: "u", role: "user", parts: [] }), JSON.stringify({ id: "n", role: "assistant", metadata: null, parts: [] })]);
+  // The conversation was continued from it.
+  await old.run("INSERT INTO artifacts (id, owner, agent_id, kind, key, name, version, updated_at) VALUES ('gone', 'ola', 'invoices', 'monthReport', 'k/m', 'R', 1, now())");
+  await old.run("INSERT INTO artifact_versions VALUES ('gone', 1, '{}', 'continued', NULL, now())");
+  await old.run("DELETE FROM artifacts");
+  await old.close();
+  await openHubDatabase(url).close();
+  const now = openHubDatabase(url);
+  const rows = await new HubStore(now).conversations("ola");
+  expect(await now.one("SELECT count(*)::int AS done FROM migrations")).toEqual({ done: MIGRATIONS.length });
+  expect(Object.fromEntries(rows.map(({ id, agents }) => [id, agents]))).toEqual({ mixed: ["invoices", "parcel"], asked: [], failed: ["invoices", "northdesk"], continued: ["invoices"], empty: [], wordless: [] });
+  expect(new Set(rows.map(({ updatedAt }) => updatedAt))).toEqual(new Set(["2026-12-01T10:00:00.000Z"]));
+  await now.close();
 });

@@ -1,19 +1,19 @@
 import { languageOf, sayIn } from "language";
 import { type NextRequest, NextResponse } from "next/server";
-import { allows, AuthUnavailable, fromThisApp, type Role } from "auth-client";
+import { allows, AuthUnavailable, fromThisApp, moveTo, type Role } from "auth-client";
 import { auth } from "@/lib/access";
 import { config as hub } from "@/lib/config";
 
 export { fromThisApp as allowed };
 
-const PAGES: [string, Role][] = [["/skills", "user"], ["/runs", "admin"], ["/monitoring", "admin"], ["/evals", "admin"], ["/graphs", "admin"], ["/agents", "admin"]];
+const PAGES: [string, Role][] = [["/skills", "user"], ["/runs", "admin"], ["/monitoring", "admin"], ["/log", "admin"], ["/evals", "admin"], ["/graphs", "admin"], ["/agents", "admin"]];
 
 /** Leads a visitor to a session, or away from a page that is not for them. The data behind the pages is guarded by each route of the API. */
-async function gate({ nextUrl, headers }: NextRequest): Promise<NextResponse | null> {
+async function gate({ nextUrl, headers }: NextRequest): Promise<Response | null> {
   if (/^\/(api|_next)\//.test(nextUrl.pathname)) return null;
   const here = `http://${headers.get("host")}${nextUrl.pathname}${nextUrl.search}`;
   const right = auth().canonical(here);
-  if (right) return NextResponse.redirect(right);
+  if (right) return moveTo(right);
   const needed = PAGES.find(([path]) => nextUrl.pathname === path || nextUrl.pathname.startsWith(`${path}/`))?.[1] ?? "guest";
   try {
     const who = await auth().identify(headers);

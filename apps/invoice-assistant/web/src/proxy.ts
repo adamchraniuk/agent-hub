@@ -19,7 +19,7 @@ async function answer(request: NextRequest): Promise<Response> {
   if (pathname.startsWith("/api/")) return NextResponse.rewrite(new URL(pathname + search, apiUrl()));
   if (pathname.startsWith("/_next/")) return NextResponse.next();
   // Guests have the screen only in the hub's frame, as a part of its chat. An older browser does not say what it opens, and then the address decides.
-  const framed = searchParams.get("embed") === "1" && request.headers.get("sec-fetch-dest") !== "document";
+  const framed = ["1", "app"].includes(searchParams.get("embed") ?? "") && request.headers.get("sec-fetch-dest") !== "document";
   const elsewhere = await gatePage(auth(), request, framed ? "guest" : "user");
   // The headers of a redirect made by the platform cannot be changed.
   return elsewhere ? new NextResponse(elsewhere.body, elsewhere) : NextResponse.next();

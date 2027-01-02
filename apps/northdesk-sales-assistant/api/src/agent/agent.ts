@@ -20,6 +20,7 @@ import { addOnsAfterOrder } from "./addOnsAfterOrder.ts";
 import { neverSilent } from "./emptyAnswer.ts";
 import { createNoLookup, mustLookUp, NO_LOOKUP } from "./noLookup.ts";
 import { createOrderApproval } from "./orderApproval.ts";
+import type { ProofAttempts } from "./proofAttempts.ts";
 import { createTools, type AgentDeps, type OnToolCall, type SalesTools } from "./tools.ts";
 
 export const STEP_LIMIT = 8;
@@ -90,6 +91,9 @@ export type RunAgentOptions = {
   onToolCall?: OnToolCall;
   onError?: (error: unknown) => void;
   abortSignal?: AbortSignal;
+  proofs?: ProofAttempts;
+  /** Signs each confirmation card, and refuses an approval of a card that it did not sign. */
+  approvalSecret?: Uint8Array;
 };
 
 const IN_ENGLISH = `
@@ -109,8 +113,8 @@ function writesEnglish(messages: ModelMessage[]): boolean {
 }
 
 export function runAgent(
-  { model, messages, skills = [], deps, today = new Date(), onToolCall, onError, abortSignal, cartridgeHint }: RunAgentOptions,
-  tools: SalesTools = createTools(deps, onToolCall, today, { cartridgeHint: cartridgeHint ?? modelCartridgeHint(model) }),
+  { model, messages, skills = [], deps, today = new Date(), onToolCall, onError, abortSignal, cartridgeHint, proofs, approvalSecret }: RunAgentOptions,
+  tools: SalesTools = createTools(deps, onToolCall, today, { cartridgeHint: cartridgeHint ?? modelCartridgeHint(model), proofs }),
 ) {
   const allTools = { ...tools, [NO_LOOKUP]: createNoLookup(deps.inventory) };
   const lookups = Object.keys(tools) as (keyof SalesTools)[];
@@ -124,7 +128,8 @@ export function runAgent(
       mustLookUp(stepNumber, current)
         ? { toolChoice: "required" }
         : { toolChoice: stepNumber === STEP_LIMIT - 1 ? "none" : "auto", activeTools: lookups },
-    toolApproval: createOrderApproval(deps, today),
+    toolApproval: createOrderApproval(deps, today, proofs),
+    experimental_toolApprovalSecret: approvalSecret,
     stopWhen: isStepCount(STEP_LIMIT),
     abortSignal,
     // The SDK's default handler prints the whole error, and provider errors carry the request with the conversation.

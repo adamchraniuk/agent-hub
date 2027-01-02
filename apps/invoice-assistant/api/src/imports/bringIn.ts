@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { json, type Queries } from "database";
+import type { Queries } from "database";
 import type { Company, NewSide, Source as SourceName } from "../../../shared/types.ts";
+import type { OriginalsSafe } from "../core/originals.ts";
 import { hadOf } from "../invoices/same.ts";
 import { invoiceKey, type NewInvoice, saveInvoices } from "../invoices/save.ts";
 import { type Side, sidesOf, unsureOn } from "../invoices/sides.ts";
@@ -19,13 +20,13 @@ export const invoiceOf = ({ key, pages: _, ...invoice }: ReadInvoice, saved: Pic
  * Adds what was read to the Office, or lets it wait for a Company. Under the lock of the Office. `chosen` is the side that a person has just named.
  * When it refuses, it has written nothing yet.
  */
-export async function bringIn(on: Queries, { id, source, owner }: { id: string; source: SourceName; owner: string }, read: ReadInvoice, chosen?: Side): Promise<void> {
+export async function bringIn(on: Queries, safe: OriginalsSafe, { id, source, owner }: { id: string; source: SourceName; owner: string }, read: ReadInvoice, chosen?: Side): Promise<void> {
   const { key, pages = 0, ...invoice } = read;
   const companies = await on.all<Pick<Company, "id" | "name" | "taxId">>(`SELECT id, name, tax_id AS "taxId" FROM companies WHERE owner = $1`, [owner]);
   const all = [...(chosen ? [chosen] : []), ...sidesOf(companies, invoice).filter(({ direction }) => direction !== chosen?.direction)];
   const sides = all.filter(({ companyId }, at) => all.findIndex((one) => one.companyId === companyId) === at);
   if (!sides.length) {
-    await on.run("UPDATE imports SET state = 'no_company', read = $2 WHERE id = $1", [id, json(read)]);
+    await on.run("UPDATE imports SET state = 'no_company', read = $2 WHERE id = $1", [id, safe.sealRead(id, read)]);
     return;
   }
 

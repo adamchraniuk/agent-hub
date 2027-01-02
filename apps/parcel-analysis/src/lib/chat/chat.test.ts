@@ -1,5 +1,5 @@
 import { problems } from "agent-graph";
-import { afterAll, beforeAll, beforeEach, expect, spyOn, test } from "bun:test";
+import { afterAll, beforeAll, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { POST } from "@/app/api/agent/chat/route";
 import { fromButton, readCommand, wantsReplaced } from "../agent/command";
@@ -7,7 +7,9 @@ import { checkedByUser } from "../agent/zoning";
 import { GRAPH } from "../flow/graph";
 import * as fake from "@/testing/fakeModel";
 import { asOla, OLA, signedInAs, signedOut } from "@/testing/people";
+import { emptyProject } from "../project";
 import * as service from "../server/service";
+import type { ProjectStore } from "../server/store";
 import { emptyStore } from "@/testing/store";
 
 const { loadProject, patchProject } = asOla(service);
@@ -25,8 +27,8 @@ afterAll(() => {
 
 const ID = "326201_1.4119.16/9";
 const linked = new Set(GRAPH.edges.flatMap((e) => [`${e.from}|${e.to}`, `${e.to}|${e.from}`]));
-async function say(text: string, selected?: number, last: object | null = { parcelId: ID }, artifact?: string) {
-  const response = await POST(new Request("http://localhost/x", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, last, selected, artifact }) }));
+async function say(text: string, selected?: number, last: object | null = { parcelId: ID }, artifact?: string, open?: string) {
+  const response = await POST(new Request("http://localhost/x", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, last, selected, artifact, open }) }));
   const chunks = (await response.text()).split("\n\n").filter((l) => l.startsWith("data: {")).map((l) => JSON.parse(l.slice(6)));
   const of = (type: string) => chunks.filter((c) => c.type === type);
   const steps = of("data-step").map((c) => c.data as { title: string; path: string[] });
@@ -180,6 +182,13 @@ test("an answer with a figure that is not known is not shown, and a change witho
   expect((await read({ action: "revise", variant: 2 }, ["A", "B"])).variant).toBe(1);
 });
 
+test("the model is told the language of the message, not that of the plot data", async () => {
+  const prompts: string[] = [];
+  const call = (async ({ prompt }: { prompt: string }) => { prompts.push(prompt); return { value: { action: "question", skill: null, variant: null, answer: null, add: [], remove: [], asks: false }, usage: { input: 0, output: 0 } }; }) as never;
+  for (const text of ["Czy mogę tu postawić dom?", "Can I build a house here?"]) await readCommand(call, { shown: "Plot, perimeter and zone", variants: [], skills: [] }, text);
+  expect(prompts.map((p) => p.split("\n").at(-1))).toEqual(["Write the answer in Polish.", "Write the answer in English."]);
+});
+
 test("an unknown plot is an error in the stream, and other data is refused", async () => {
   expect((await say("Pokaż działkę 326201_1.4119.16/9", 0, { parcelId: 5 as never })).status).toBe(400);
   expect((await say("ile?", 0, { parcelId: "../x" })).errors[0]).toContain("Nie znaleziono działki");
@@ -188,6 +197,22 @@ test("an unknown plot is an error in the stream, and other data is refused", asy
 test("the graph names real files and its boxes do not overlap", () => {
   expect(problems(GRAPH)).toEqual([]);
   for (const file of GRAPH.nodes.flatMap((n) => n.code ?? [])) expect([file, existsSync(file)]).toEqual([file, true]);
+});
+
+test("limits of another zone are read again before a design, and a rate read for another use stays marked", async () => {
+  await say("Chcę dom wolnostojący z tarasem");
+  const { zoning } = await loadProject(ID);
+  await patchProject(ID, ({ brief }) => ({ zoning: { ...zoning!, area: "326201|older plan|9U", values: { ...zoning!.values, maxCoverage: 77 } }, brief: { ...brief, buildingType: "biuro" } }));
+  expect((await say("Ile ma działka?")).card).toMatchObject({ zoningConfirmed: false });
+  const again = await say("Ułóż warianty od nowa");
+  expect(again.steps).toContain("Odczyt planu");
+  const now = (await loadProject(ID)).zoning!;
+  expect(now).toMatchObject({ area: zoning!.area!, confirmed: true, acceptedBy: "agent" });
+  expect(now.values.maxCoverage).not.toBe(77);
+
+  await patchProject(ID, ({ zoning }) => ({ zoning: { ...zoning!, confirmed: false, acceptedBy: undefined, rateUse: "sklep" } }));
+  await say("Ułóż warianty od nowa");
+  expect((await loadProject(ID)).zoning).toMatchObject({ confirmed: true, rateUse: "sklep" });
 });
 
 test("limits typed while the agent reads the plan are not accepted for the person", async () => {
@@ -210,4 +235,43 @@ test("limits typed while the agent reads the plan are not accepted for the perso
   } finally {
     agent.mockRestore();
   }
+});
+
+describe("with a project open beside the conversation", () => {
+  const OTHER = "326201_1.2010.9/36";
+  const rows = async () => (await (holder.parcelStore as ProjectStore).all(OLA.id)).map(({ project }) => project.parcelId).sort();
+
+  test("the words are about the open project and not about the last card, and the answer names it", async () => {
+    await say("Chcę dom wolnostojący z tarasem");
+    await patchProject(OTHER, { name: "Ogród babci" });
+    const answer = await say("Chcę ogród", 0, { parcelId: ID }, undefined, OTHER);
+    expect(answer.card).toMatchObject({ parcelId: OTHER });
+    expect(answer.text).toStartWith("Gotowe warianty (Ogród babci, działka 326201_1.2010.9/36): ");
+    const before = await loadProject(ID);
+    const changed = await say("Usuń pierwszą rabatę", 0, { parcelId: ID }, undefined, OTHER);
+    expect(changed.text).toContain("(Ogród babci, działka 326201_1.2010.9/36)");
+    expect(await loadProject(ID)).toEqual(before);
+  });
+
+  test("a plot named in the words wins over the open one", async () => {
+    await patchProject(OTHER, { name: "Ogród babci" });
+    expect((await say(`Pokaż działkę ${ID}`, 0, null, undefined, OTHER)).card).toMatchObject({ parcelId: ID });
+  });
+
+  test("a project that this person does not have gets a plain answer, and nothing is made or changed", async () => {
+    await patchProject(ID, { name: "Dom" });
+    signedInAs({ ...OLA, id: "ewa" });
+    try {
+      await (holder.parcelStore as ProjectStore).change("ewa", OTHER, () => ({ ...emptyProject(OTHER, null), name: "Ewy" }));
+    } finally { signedInAs(OLA); }
+    const before = await loadProject(ID);
+    for (const open of [OTHER, "326201_1.9999.1", "no such number"]) for (const words of ["Chcę dom wolnostojący z tarasem", "Ile ma działka?", `Dodaj działkę ${OTHER}`]) {
+      const answer = await say(words, 0, { parcelId: ID }, undefined, open);
+      expect(answer.text).toBe(`Nie masz projektu działki ${open}, więc niczego nie zmieniam. Otwórz swój projekt albo napisz numer działki w wiadomości.`);
+      expect([answer.card, answer.artifacts, answer.steps]).toEqual([undefined, [], []]);
+    }
+    expect(await rows()).toEqual([ID]);
+    expect(await loadProject(ID)).toEqual(before);
+    expect((await (holder.parcelStore as ProjectStore).get("ewa", OTHER))?.name).toBe("Ewy");
+  });
 });

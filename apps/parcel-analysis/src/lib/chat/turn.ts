@@ -17,8 +17,10 @@ import type { Project, ProjectPatch } from "../project";
 import { FILES } from "../server/messageFiles";
 import { asTask } from "../server/gate";
 import { shownError } from "../server/respond";
+import { limitsNow, mainArea } from "../agent/zoning";
 import { changeSite, command, generateLayouts, LayoutRefused, loadCard, locate, locateFiles, loadProject, patchProject, ParcelNotFound, readZoning, reviseLayout, suggest } from "../server/service";
-import { withCatalogue } from "../server/store";
+import { owner } from "../server/owner";
+import { store, withCatalogue } from "../server/store";
 import { ONE_SITE, plotsOf, SiteRefused, siteTitle } from "../site";
 import { loadSkills } from "../skills";
 import { replyLanguage } from "../textLanguage";
@@ -34,6 +36,8 @@ export const chatRequest = z.strictObject({
   files: z.array(z.object({ id: z.string().max(200), name: z.string().max(255) })).max(FILES.atOnce, { error: () => say(`Najwyżej ${FILES.atOnce} pliki naraz.`, `At most ${FILES.atOnce} files at once.`) }).default([]),
   /** The data of the last card that this agent sent in the conversation. */
   last: z.object({ parcelId: z.string().max(60) }).nullable(),
+  /** The project that is open beside the conversation. Only a hint from the page: the person may have no such project. */
+  open: z.string().max(60).optional(),
   /** The layout that is open in the editor. */
   selected: z.number().int().min(0).max(10).optional(),
   /** The key of the Artifact that the last card is. */
@@ -94,7 +98,7 @@ function readFrom(files: FilePlace[]): string {
 }
 
 /** One answer in a chat about a plot. It uses the same functions as the editor, so both see the same project. */
-export function chatTurn({ text: message, files, last, selected = 0, skills: fromHub }: z.infer<typeof chatRequest>, signal: AbortSignal): ReadableStream<Chunk> {
+export function chatTurn({ text: message, files, last: lastCard, open, selected = 0, skills: fromHub }: z.infer<typeof chatRequest>, signal: AbortSignal): ReadableStream<Chunk> {
   let doing = say("Pracuję.", "Working.");
   let noteChange = async () => {};
   const pressed = fromSiteButton(message);
@@ -120,6 +124,10 @@ export function chatTurn({ text: message, files, last, selected = 0, skills: fro
       const choose = (data: { label: string; send: string }[]) => writer.write({ type: "data-choices", data });
 
       const inText = parcelsIn(text);
+      const beside = open && !pressed ? await store().get(owner(), open) : null;
+      const last = open && !pressed ? beside && { parcelId: open } : lastCard;
+      if (open && !pressed && !beside && !files.length && (inText.length ? changesSite(text) : !coordinates(text)))
+        return reply(() => say(`Nie masz projektu działki ${open}, więc niczego nie zmieniam. Otwórz swój projekt albo napisz numer działki w wiadomości.`, `You have no project of plot ${open}, so I change nothing. Open a project of yours, or write the number of the plot in the message.`));
       const aboutOpen = !!last && inText.length > 0 && !inText.includes(last.parcelId) && changesSite(text);
       /** The plots that are to be one site. */
       let site = pressed?.ids ?? (inText.length > 1 && !aboutOpen ? inText : null);
@@ -206,10 +214,13 @@ export function chatTurn({ text: message, files, last, selected = 0, skills: fro
       live({ title: say("Karta działki", "Plot card"), detail: say("Wymiary liczy kod.", "Code computes the dimensions."), path: ["hub", "chat", "loadCard", "cache", "loadCard", "chat"], ms: Math.round(performance.now() - started) });
       const plot = id;
       const title = () => siteTitle(card.plots.map((p) => p.id));
+      /** Which project was changed, because several may be open or named in one conversation. */
+      const whose = () => { const site = title(); return ` (${[project.name?.trim(), site[0]!.toLowerCase() + site.slice(1)].filter(Boolean).join(", ")})`; };
       let project: Project = await loadProject(plot);
+      const limits = () => limitsNow(project.zoning, card);
       const show = () => writer.write({
         type: "data-parcel", id: `parcel-${plot}`,
-        data: { parcelId: plot, ...(card.plots.length > 1 && { plots: card.plots.map((p) => p.id) }), area: card.measurements.area, zone: (card.localPlan?.zone || card.generalPlan?.symbol) ?? null, variants: project.variants.length, zoningRead: !!project.zoning, zoningConfirmed: !!project.zoning?.confirmed },
+        data: { parcelId: plot, ...(card.plots.length > 1 && { plots: card.plots.map((p) => p.id) }), area: card.measurements.area, zone: (card.localPlan?.zone || card.generalPlan?.symbol) ?? null, variants: project.variants.length, zoningRead: !!limits(), zoningConfirmed: !!limits()?.confirmed },
       });
       const before = seen(project);
       let noted = false;
@@ -219,20 +230,22 @@ export function chatTurn({ text: message, files, last, selected = 0, skills: fro
         writer.write({ type: "data-artifact", data: { kind: "parcel", key: plot, name: card.plots.length > 1 ? `${title()}, ${card.region}` : title() } });
       };
       /** Makes the plots one site, and says so. The answer is null when it was said why not, or when the person has to decide first. */
-      const joinPlots = async (plots: string[], wish: string, worded: boolean): Promise<true | null> => {
+      const joinPlots = async (plots: string[], wish: string, { worded, asks = false }: { worded: boolean; asks?: boolean }): Promise<true | null> => {
         const now = plotsOf(project);
         if (now.length === plots.length && now.every((p) => plots.includes(p))) return true;
         status(say("Sprawdzam, czy działki się stykają.", "Checking that the plots touch."));
         const began = performance.now();
         try {
-          const sure = pressed?.sure || (!project.variants.length && (worded || now.every((p) => plots.includes(p))));
+          const sure = pressed?.sure || (!asks && !project.variants.length && (worded || now.every((p) => plots.includes(p))));
           const changed = await changeSite(plot, plots, project.version ?? "", !sure);
           const numbers = plotNumbers(plots).join(", ");
           if (!sure) {
             show();
             const { outside, zone } = changed;
             choose([{ label: plots.length > 1 ? say("Zmień działki terenu", "Change the plots of the site") : say(`Zostaw tylko ${numbers}`, `Keep only ${numbers}`), send: inSpoken(siteWords(plots, true, wish)) }]);
-            reply(() => `${intro()}${project.variants.length ? say(`Ten projekt ma już ułożone warianty. Po zmianie obejmie działki: ${numbers}. Warianty zostaną, ale reguły policzę od nowa.`, `This project already has variants. After the change it will have the plots: ${numbers}. The variants stay, but the rules will be counted again.`) : say(`Ten projekt ma teraz działki: ${plotNumbers(now).join(", ")}. Po zmianie obejmie: ${numbers}.`, `This project now has the plots: ${plotNumbers(now).join(", ")}. After the change it will have: ${numbers}.`)}${outside.length ? ` ${say(`Poza terenem znajdą się: ${outside.join(", ")}.`, `These will be outside the site: ${outside.join(", ")}.`)}` : ""}${zone ? ` ${say("Zmienią się też parametry planu do zatwierdzenia.", "The parameters of the plan will also have to be confirmed again.")}` : ""} ${say("Zmienić?", "Change it?")}`);
+            const can = () => !asks ? "" : now.every((p) => plots.includes(p)) ? say("Tak, te działki się stykają, więc mogę je liczyć jako jeden teren. Nie sprawdzam, czyje są, i nie jest to ich formalne połączenie w urzędzie. ", "Yes, these plots touch, so I can count them as one site. I do not check who owns them, and this does not merge them formally at the office. ")
+              : say("Tak, mogę zmienić działki tego terenu. ", "Yes, I can change the plots of this site. ");
+            reply(() => `${intro()}${can()}${project.variants.length ? say(`Ten projekt ma już ułożone warianty. Po zmianie obejmie działki: ${numbers}. Warianty zostaną, ale reguły policzę od nowa.`, `This project already has variants. After the change it will have the plots: ${numbers}. The variants stay, but the rules will be counted again.`) : say(`Ten projekt ma teraz działki: ${plotNumbers(now).join(", ")}. Po zmianie obejmie: ${numbers}.`, `This project now has the plots: ${plotNumbers(now).join(", ")}. After the change it will have: ${numbers}.`)}${outside.length ? ` ${say(`Poza terenem znajdą się: ${outside.join(", ")}.`, `These will be outside the site: ${outside.join(", ")}.`)}` : ""}${zone ? ` ${say("Zmienią się też parametry planu do zatwierdzenia.", "The parameters of the plan will also have to be confirmed again.")}` : ""} ${say("Zmienić?", "Change it?")}`);
             return null;
           }
           card = changed.card;
@@ -253,7 +266,7 @@ export function chatTurn({ text: message, files, last, selected = 0, skills: fro
           return null;
         }
       };
-      if (site && !(await joinPlots(site, withoutParcels(text).replace(/^[\s,:.]+/, "").trim(), !!pressed))) return;
+      if (site && !(await joinPlots(site, withoutParcels(text).replace(/^[\s,:.]+/, "").trim(), { worded: !!pressed }))) return;
       show();
 
       const carried = button ? buttonWish(text) : "";
@@ -272,9 +285,9 @@ export function chatTurn({ text: message, files, last, selected = 0, skills: fro
         const gone = (read.remove ?? []).map(find);
         const wanted = [...new Set([...now.filter((p) => !gone.includes(p)), ...(read.add ?? []).map(find)])];
         if (wanted.length === now.length && wanted.every((p) => now.includes(p))) {
-          return reply(() => intro() + (read!.add?.length || gone.length ? say("Teren ma już takie działki.", "The site already has these plots.") : say("Napisz numer działki, którą mam dodać albo odłączyć.", "Write the number of the plot to add or to take out.")) + ` ${title()}.`);
+          return reply(() => intro() + (read!.add?.length || gone.length ? say("Teren ma już takie działki.", "The site already has these plots.") : `${read!.asks ? say("Działki, które się stykają, mogę liczyć jako jeden teren. ", "I can count plots that touch as one site. ") : ""}${say("Napisz numer działki, którą mam dodać albo odłączyć.", "Write the number of the plot to add or to take out.")}`) + ` ${title()}.`);
         }
-        if (!(await joinPlots(wanted, "", true))) return;
+        if (!(await joinPlots(wanted, "", { worded: true, asks: read.asks }))) return;
         show();
         await noteChange();
         read = ONLY_SHOW;
@@ -290,6 +303,8 @@ export function chatTurn({ text: message, files, last, selected = 0, skills: fro
         status(say("Czytam plan i wyciągam z niego parametry.", "Reading the plan and taking its parameters."));
         const { notice, ...saved } = await readZoning(plot, signal, live);
         project = saved;
+        // The zone may have just been read from the drawing.
+        card = (await loadCard(plot)).card;
         return !notice;
       };
       const askToConfirm = () => {
@@ -302,8 +317,8 @@ export function chatTurn({ text: message, files, last, selected = 0, skills: fro
         if (kept) return askToConfirm();
         choose([{ label: say("Ułóż warianty", "Lay out variants"), send: inSpoken(BUTTONS.layout) }]);
         const { origin, unread } = project.zoning!;
-        return reply(() => intro() + (origin === "local-plan" ? say("Odczytałem parametry planu. Są w oknie działki, każdy z cytatem.", "I have read the parameters of the plan. They are in the plot window, each with a quote.")
-          : `${unread ? `${saidUnread(unread)}.` : card.localPlan ? say("Nie odczytałem planu miejscowego, bo rejestr nie podaje tu symbolu strefy i nie udało się go odczytać z rysunku. Odczytaj go sam z rysunku planu i wpisz w zakładce „Plan”.", "I have not read the local plan, because the register does not give the zone symbol here and it could not be read from the drawing. Read it yourself from the drawing of the plan and type it in the “Plan” tab.") : say("Nie znam tu planu miejscowego.", "I know of no local plan here.")} ${card.generalPlan ? say("W oknie działki są wartości z planu ogólnego.", "The panel shows the values of the general plan.") : say("Limity możesz wpisać sam w zakładce „Plan”.", "You can type the limits yourself in the “Plan” tab.")}`));
+        return reply(() => intro() + (origin === "local-plan" ? say(`Odczytałem parametry planu${whose()}. Są w oknie działki, każdy z cytatem.`, `I have read the parameters of the plan${whose()}. They are in the plot window, each with a quote.`)
+          : `${unread ? `${saidUnread(unread)}.` : card.localPlan ? say("Nie odczytałem planu miejscowego, bo rejestr nie podaje tu symbolu strefy i nie udało się go odczytać z rysunku. Odczytaj go sam z rysunku planu i wpisz w zakładce „Plan”.", "I have not read the local plan, because the register does not give the zone symbol here and it could not be read from the drawing. Read it yourself from the drawing of the plan and type it in the “Plan” tab.") : say("Nie znam tu planu miejscowego.", "I know of no local plan here.")} ${card.generalPlan ? say(`W oknie działki są wartości z planu ogólnego${whose()}.`, `The panel shows the values of the general plan${whose()}.`) : say(`Limity możesz wpisać sam w zakładce „Plan”${whose()}.`, `You can type the limits yourself in the “Plan” tab${whose()}.`)}`));
       }
 
       if (read.action === "layout") {
@@ -337,14 +352,15 @@ export function chatTurn({ text: message, files, last, selected = 0, skills: fro
         const garden = use === "garden";
         if (!garden && card.failed.includes("landUse") && !card.edges.some((e) => e.road)) {
           choose([{ label: say("Zjazd wskazany, ułóż warianty", "The access is marked, lay out variants"), send: inSpoken(BUTTONS.layout) }]);
-          return reply(() => say(`${intro()}Zapisałem życzenia, ale rejestry nie mówią tu, przy której granicy jest droga. Wskaż zjazd na rysunku: zakładka „${briefTab}”, przycisk „${pointButton}”.`, `${intro()}I have saved your wishes, but the registers do not say here which boundary is by the road. Mark the access on the drawing: the “${briefTab}” tab, the button “${pointButton}”.`));
+          return reply(() => say(`${intro()}Zapisałem życzenia${whose()}, ale rejestry nie mówią tu, przy której granicy jest droga. Wskaż zjazd na rysunku: zakładka „${briefTab}”, przycisk „${pointButton}”.`, `${intro()}I have saved your wishes${whose()}, but the registers do not say here which boundary is by the road. Mark the access on the drawing: the “${briefTab}” tab, the button “${pointButton}”.`));
         }
         let accepted = () => "";
-        if (!garden && !project.zoning?.confirmed) {
-          const mine = (!!project.zoning && !project.zoning.toRead) || await readPlan();
+        if (!garden && !limits()?.confirmed) {
+          const before = limits();
+          const mine = (!!before && !before.toRead) || await readPlan();
           const seen = project.zoning;
-          project = await patchProject(plot, (now) => (!mine || !now.zoning || !isDeepStrictEqual(now.zoning, seen) ? {} : { zoning: { ...now.zoning, confirmed: true, acceptedBy: "agent", rateUse: now.brief.buildingType.trim() } }));
-          if (!project.zoning?.confirmed) {
+          project = await patchProject(plot, (now) => (!mine || !now.zoning || !isDeepStrictEqual(now.zoning, seen) ? {} : { zoning: { ...limitsNow(now.zoning, card), area: mainArea(card), toRead: undefined, confirmed: true, acceptedBy: "agent" } }));
+          if (!limits()?.confirmed) {
             show();
             return askToConfirm();
           }
@@ -374,7 +390,7 @@ export function chatTurn({ text: message, files, last, selected = 0, skills: fro
         // Only in a garden, where the reasons say which plants were not on the list and what to check.
         const about = garden ? project.variants.map((v) => ({ name: shownName(v.layout.name), layout: v.layout })).filter((v) => replyLanguage(v.layout.rationale) === language) : [];
         const why = await withCatalogue(async () => reasons(about));
-        return reply(() => `${intro()}${say(`Gotowe warianty: ${names()}. Obejrzysz je w oknie działki.`, `Variants ready: ${names()}. You can see them in the plot window.`)}${accepted()}${notice ? ` ${missed()}` : ""}${why && `\n\n${why}`}`);
+        return reply(() => `${intro()}${say(`Gotowe warianty${whose()}: ${names()}. Obejrzysz je w oknie działki.`, `Variants ready${whose()}: ${names()}. You can see them in the plot window.`)}${accepted()}${notice ? ` ${missed()}` : ""}${why && `\n\n${why}`}`);
       }
 
       const index = read.variant ?? Math.min(selected, project.variants.length - 1);
@@ -385,7 +401,7 @@ export function chatTurn({ text: message, files, last, selected = 0, skills: fro
       show();
       const { layout } = project.variants[index]!;
       const design = await withCatalogue(async () => designText(layout));
-      reply(() => `${intro()}${isDeepStrictEqual(layout.elements, old.elements) ? say(`Rysunek wariantu „${shownName(layout.name)}” zostaje bez zmian.`, `The drawing of the variant “${shownName(layout.name)}” stays as it was.`) : say(`Zmieniłem wariant „${shownName(layout.name)}”.`, `I have changed the variant “${shownName(layout.name)}”.`)} ${[takenBack(editsSince(base, old.elements), layout.elements, old.elements), design].filter(Boolean).join(" ")}`);
+      reply(() => `${intro()}${isDeepStrictEqual(layout.elements, old.elements) ? say(`Rysunek wariantu „${shownName(layout.name)}”${whose()} zostaje bez zmian.`, `The drawing of the variant “${shownName(layout.name)}”${whose()} stays as it was.`) : say(`Zmieniłem wariant „${shownName(layout.name)}”${whose()}.`, `I have changed the variant “${shownName(layout.name)}”${whose()}.`)} ${[takenBack(editsSince(base, old.elements), layout.elements, old.elements), design].filter(Boolean).join(" ")}`);
     }, (waits) => writer.write({ type: "data-status", data: { text: waits ? say("Czekam na wolny model.", "Waiting for a free model.") : doing }, transient: true })).finally(() => noteChange().catch((error: unknown) => console.error("The change of the plot was not noted:", error)))),
   });
 }

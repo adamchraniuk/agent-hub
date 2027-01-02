@@ -9,7 +9,7 @@ import { named } from "../names";
 import type { Project, Variant } from "../project";
 import { checkLayout, shapeOf } from "../rules/check";
 import { plotNumbers } from "../parcelId";
-import { insideOf, ONE_SITE, siteTitle } from "../site";
+import { insideOf, missingPlots, ONE_SITE, siteTitle } from "../site";
 import type { Skill } from "../skills";
 import type { ElementKind, ParcelCard } from "../types";
 
@@ -17,8 +17,8 @@ const LAYERS: Record<string, number> = { PARCEL: 1, PARCEL_PARTS: 9, NEIGHBOURS:
 const LAYER_OF: Record<ElementKind, string> = { building: "BUILDING", parking: "PARKING", drive: "DRIVE", path: "PATH", terrace: "TERRACE", waste: "WASTE",
   bed: "BED", hedge: "HEDGE", tree: "TREE", water: "WATER", carport: "CARPORT", gazebo: "GAZEBO", shed: "SHED", furniture: "FURNITURE" };
 
-/** R12 files are ASCII. AutoCAD and other programs read \U+XXXX as the character. */
-const ascii = (s: string) => s.replace(/[\r\n]+/g, " ").replace(/[^\x20-\x7e]/g, (c) => `\\U+${c.charCodeAt(0).toString(16).toUpperCase().padStart(4, "0")}`);
+/** R12 files are ASCII. AutoCAD and other programs read \U+XXXX as the character, which has no form for emoji, and %% as the start of a code. */
+const ascii = (s: string) => s.replace(/[\r\n]+/g, " ").replace(/%(?=%)/g, "% ").replace(/[\u{10000}-\u{10ffff}]/gu, "?").replace(/[^\x20-\x7e]/g, (c) => `\\U+${c.charCodeAt(0).toString(16).toUpperCase().padStart(4, "0")}`);
 
 const NOTE_WIDTH = 110;
 const wrap = (text: string) => {
@@ -36,6 +36,7 @@ function notes(card: ParcelCard, project: Project, skill: Skill, variant: Varian
   const by = (status: string, prefix: string) =>
     check.results.filter((r) => r.status === status).map((r) => `${prefix}: ${named(r.title)} (${named(r.source)}). ${r.detail}`);
   return [
+    ...(missingPlots(card, project) ? [missingPlots(card, project)] : []),
     ...(card.plots.length > 1 ? [`${siteTitle(card.plots.map((p) => p.id))}. ${ONE_SITE()}`] : []),
     say(`Układ współrzędnych: PL-2000, ${card.crs}.`, `Coordinate system: PL-2000, ${card.crs}.`),
     say("To nie jest pomiar ani mapa do celów projektowych. Wymaga potwierdzenia przez geodetę.", "This is not a survey or a map for design. A surveyor must confirm it."),

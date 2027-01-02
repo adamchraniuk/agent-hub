@@ -84,6 +84,7 @@ test("an Invoice has its sides, Source and lines, and the lines add up to its su
     outOfScope: [],
     attention: [],
     findings: [],
+    ifPaid: [],
     decisions: [],
   });
 });

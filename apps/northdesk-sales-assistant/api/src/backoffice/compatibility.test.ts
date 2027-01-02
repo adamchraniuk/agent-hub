@@ -338,3 +338,15 @@ describe("the model hint, for a device the table does not know", () => {
     }
   });
 });
+
+test("a code of another device does not hide the printer that was named", async () => {
+  const printer = await find({ device: "Brother HL-L2350DW", kind: "toner" });
+  expect(printer.products.length).toBeGreaterThan(0);
+  const other = await find({ device: "Brother HL-L2350DW", code: "CF259A", kind: "toner" });
+  expect(other).toEqual({ ...printer, codeOfAnotherDevice: "CF259A" });
+
+  const right = await find({ device: "Brother HL-L2350DW", code: "TN-2420" });
+  expect(right.cartridgeCodes).toEqual(["TN-2420"]);
+  expect(right.codeOfAnotherDevice).toBeUndefined();
+  expect(await find({ device: "drukarka, której nie znamy XQ9", code: "TN-2420" })).toEqual(await find({ code: "TN-2420" }));
+});

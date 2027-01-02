@@ -14,6 +14,7 @@ import { type Sources, SOURCES } from "../imports/source.ts";
 import { type Times, TIMES } from "../imports/worker.ts";
 
 export const SCREEN = "http://127.0.0.1:3060";
+export const TEST_KEY = "a1".repeat(32);
 
 type Card = InvoicesCard | MonthReport | CompanyMessage;
 interface Answer {
@@ -39,6 +40,8 @@ interface Options {
   database?: string;
   sources?: Partial<Sources>;
   times?: Partial<Times>;
+  /** Of the original files. */
+  originalsKey?: string;
   /** Stands for the language model. Without it the app has none. */
   model?: ModelCall | null;
   /** Starts something that stands at Northdesk's address and uses the same login service. */
@@ -48,9 +51,9 @@ interface Options {
 }
 
 /** The whole API over HTTP, with an empty database and a login service of its own. Call it at the top of a test file, not in a test, or give `closing`. */
-export async function openInvoices({ today = "2026-11-20", database, sources, times, model = null, northdesk, closing = afterAll }: Options = {}) {
+export async function openInvoices({ today = "2026-11-20", database, sources, times, model = null, northdesk, originalsKey = TEST_KEY, closing = afterAll }: Options = {}) {
   const login = await startTestAuth();
-  const settings: Settings = { api: new URL("http://127.0.0.1:0"), screen: new URL(SCREEN), northdesk: new URL((await northdesk?.(login.url)) ?? "http://127.0.0.1:1"), model: model ? "test:model" : undefined, auth: login.url, database: database ?? (await testDatabase()) };
+  const settings: Settings = { api: new URL("http://127.0.0.1:0"), screen: new URL(SCREEN), northdesk: new URL((await northdesk?.(login.url)) ?? "http://127.0.0.1:1"), model: model ? "test:model" : undefined, auth: login.url, database: database ?? (await testDatabase()), originalsKey };
   let now = new Date(`${today}T12:00:00Z`);
   const building = Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(SETTINGS).useValue(settings)
@@ -109,9 +112,9 @@ export async function openInvoices({ today = "2026-11-20", database, sources, ti
         const response = await request(`agent/files?name=${encodeURIComponent(name)}`, { ...(headers ?? await fromHub()), "content-type": "application/octet-stream" }, "POST", content);
         return [response.status, { ...((await response.json()) as { id: string; error?: string }), name }];
       },
-      /** What the hub reads for this person. */
-      viaHub: async (path: string): Promise<[status: number, body: unknown]> => {
-        const response = await request(path, await fromHub());
+      /** What the hub reads for this person, or sends with a body. */
+      viaHub: async (path: string, body?: unknown): Promise<[status: number, body: unknown]> => {
+        const response = body === undefined ? await request(path, await fromHub()) : await request(path, { ...(await fromHub()), "content-type": "application/json", "accept-language": "pl" }, "POST", JSON.stringify(body));
         return [response.status, await response.json()];
       },
       imports,

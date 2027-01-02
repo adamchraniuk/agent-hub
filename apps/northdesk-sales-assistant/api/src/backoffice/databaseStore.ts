@@ -26,29 +26,33 @@ function customersIn(db: Queries, seed: Customer[]) {
   };
 }
 
+/** Without `sentBy`, which only its own question reads. */
+const REQUEST = "data - 'sentBy' AS data";
+
 function orderRequestsIn(db: Queries) {
   /** `at`: the column or expression that orders the list. */
   const page = async (at: string, where: string, { limit, after }: PageQuery, values: unknown[] = []) => {
     const start = after === undefined ? undefined : placeOf(after);
     return records<OrderRequest>(
       db,
-      `SELECT data FROM order_requests WHERE ${where} AND ($1::text IS NULL OR (${at}, id COLLATE "C") < ($1, $2)) ORDER BY ${at} DESC, id COLLATE "C" DESC LIMIT $3`,
+      `SELECT ${REQUEST} FROM order_requests WHERE ${where} AND ($1::text IS NULL OR (${at}, id COLLATE "C") < ($1, $2)) ORDER BY ${at} DESC, id COLLATE "C" DESC LIMIT $3`,
       [start?.at, start?.id, limit + 1, ...values],
     );
   };
   return {
-    list: () => records<OrderRequest>(db, "SELECT data FROM order_requests ORDER BY number"),
-    ofCustomer: (id: string) => records<OrderRequest>(db, "SELECT data FROM order_requests WHERE customer_id = $1 ORDER BY number", [key(id)]),
+    list: () => records<OrderRequest>(db, `SELECT ${REQUEST} FROM order_requests ORDER BY number`),
+    ofCustomer: (id: string) => records<OrderRequest>(db, `SELECT ${REQUEST} FROM order_requests WHERE customer_id = $1 ORDER BY number`, [key(id)]),
     open: (customerId?: string) =>
       customerId === undefined
-        ? records<OrderRequest>(db, "SELECT data FROM order_requests WHERE status = 'open' ORDER BY number")
-        : records<OrderRequest>(db, "SELECT data FROM order_requests WHERE status = 'open' AND customer_id = $1 ORDER BY number", [key(customerId)]),
+        ? records<OrderRequest>(db, `SELECT ${REQUEST} FROM order_requests WHERE status = 'open' ORDER BY number`)
+        : records<OrderRequest>(db, `SELECT ${REQUEST} FROM order_requests WHERE status = 'open' AND customer_id = $1 ORDER BY number`, [key(customerId)]),
     decidedPage: async (query: PageQuery) => newestFirst(await page("decided_at", "status <> 'open'", query), byDecision, query),
     invoicedPage: async (query: PageQuery) =>
       newestFirst(await page("decided_at", "status = 'accepted' AND data->'receipt' IS DISTINCT FROM 'true'", query), byDecision, query),
     pageOfCustomer: async (id: string, query: PageQuery) =>
       newestFirst(await page(`(data->>'createdAt') COLLATE "C"`, "customer_id = $4", query, [key(id)]), byCreation, query),
-    get: async (id: string) => (await records<OrderRequest>(db, "SELECT data FROM order_requests WHERE id = $1", [key(id)]))[0],
+    get: async (id: string) => (await records<OrderRequest>(db, `SELECT ${REQUEST} FROM order_requests WHERE id = $1`, [key(id)]))[0],
+    sentBy: async (id: string) => (await db.one<{ sentBy: string | null }>(`SELECT data->>'sentBy' AS "sentBy" FROM order_requests WHERE id = $1`, [key(id)]))?.sentBy ?? undefined,
   };
 }
 
@@ -57,17 +61,17 @@ function deskIn(tx: Queries, seed: Customer[], randomBytes?: RandomBytes): Desk 
   const accounts = customersIn(tx, seed);
   const requests = orderRequestsIn(tx);
 
-  const add: OrderRequests["add"] = async (draft, createdAt) => {
+  const add: OrderRequests["add"] = async (draft, createdAt, sentBy) => {
     for (;;) {
       const request = createMemoryOrderRequests(randomBytes).add(draft, createdAt);
-      if (await tx.run("INSERT INTO order_requests (data) VALUES ($1) ON CONFLICT (id) DO NOTHING", [json(request)])) return request;
+      if (await tx.run("INSERT INTO order_requests (data) VALUES ($1) ON CONFLICT (id) DO NOTHING", [json({ ...request, sentBy })])) return request;
     }
   };
 
   async function change(id: string, apply: (book: OrderRequestBook) => ReturnType<OrderRequestBook["decide"]>) {
-    const found = await records<OrderRequest>(tx, "SELECT data FROM order_requests WHERE id = $1 FOR UPDATE", [key(id)]);
+    const found = await records<OrderRequest>(tx, `SELECT ${REQUEST} FROM order_requests WHERE id = $1 FOR UPDATE`, [key(id)]);
     const result = apply(createMemoryOrderRequests(undefined, found));
-    if (result.ok) await tx.run("UPDATE order_requests SET data = $2 WHERE id = $1", [result.request.id, json(result.request)]);
+    if (result.ok) await tx.run("UPDATE order_requests SET data = jsonb_strip_nulls(jsonb_build_object('sentBy', data->'sentBy')) || $2 WHERE id = $1", [result.request.id, json(result.request)]);
     return result;
   }
 
@@ -87,9 +91,9 @@ function deskIn(tx: Queries, seed: Customer[], randomBytes?: RandomBytes): Desk 
     orderRequests: {
       ...requests,
       add,
-      async send(draft, createdAt, second) {
+      async send(draft, createdAt, second, sentBy) {
         await hold(tx, `requests of ${key(draft.customer.id)}`);
-        return alreadySent(await requests.ofCustomer(draft.customer.id), draft, second) ?? { request: await add(draft, createdAt) };
+        return alreadySent(await requests.ofCustomer(draft.customer.id), draft, second) ?? { request: await add(draft, createdAt, sentBy) };
       },
       decide: (id, decision, decidedAt, seen) => change(id, (book) => book.decide(id, decision, decidedAt, seen)),
       cancel: (id, cancelledAt) => change(id, (book) => book.cancel(id, cancelledAt)),

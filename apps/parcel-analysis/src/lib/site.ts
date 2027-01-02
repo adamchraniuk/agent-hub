@@ -30,6 +30,12 @@ export const plotsOf = ({ parcelId, plots }: Pick<Project, "parcelId" | "plots">
 
 export const ONE_SITE = () => say("Działki są liczone jako jeden teren inwestycji. Nie sprawdzono, czyje są.", "The plots count as one building site. Who owns them was not checked.");
 
+/** Says which plots of the project are not on the card, because the site cannot be put together any more. Empty when all are. */
+export function missingPlots(card: Pick<ParcelCard, "plots">, project: Pick<Project, "parcelId" | "plots">): string {
+  const missing = plotsOf(project).filter((id) => !card.plots.some((p) => p.id === id));
+  return missing.length ? say(`UWAGA: terenu nie da się już złożyć z zapisanych działek. Rysunek i wyniki dotyczą tylko działki ${card.plots.map((p) => p.id).join(", ")}. Brakuje: ${missing.join(", ")}.`, `WARNING: the site cannot be put together from its saved plots any more. The drawing and the results are only about plot ${card.plots.map((p) => p.id).join(", ")}. Missing: ${missing.join(", ")}.`) : "";
+}
+
 /** Whether the decision was made when the site had other plots. */
 export const forOtherPlots = (project: Pick<Project, "parcelId" | "plots" | "decision">) =>
   project.decision !== null && plotsOf({ parcelId: project.parcelId, plots: project.decision.plots }).toSorted().join() !== plotsOf(project).toSorted().join();

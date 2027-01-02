@@ -57,7 +57,7 @@ for (const c of cases.filter((c) => c.kind === "two")) {
 
 test("a translation asked for after the invoices goes to the writing agent without asking the model, and changing the letter does not", async () => {
   const after = (text: string) => route([user("u0", "Napisz do Kwarcowej Piekarni"), from("invoices"), user("u1", text)], {}, never, says({ matters: [matter("invoices")], question: null }));
-  for (const text of ["Przetłumacz tę wiadomość do firmy na angielski", "Możesz przetłumaczyć ją na angielski?", "Popraw błędy w tym tekście: Brakuje nam faktóry", "Please translate this message into English"]) {
+  for (const text of ["Przetłumacz tę wiadomość do firmy na angielski", "Możesz przetłumaczyć ją na angielski?", "Popraw błędy w tym tekście: Brakuje nam faktóry", "Napisz to krócej: Brakuje nam faktury za papier", "Make it more formal: we need that invoice", "Please translate this message into English"]) {
     expect([text, await after(text)]).toMatchObject([text, [{ route: { agentId: "writing", by: "rule" } }]]);
   }
   for (const text of ["Skróć ją", "Napisz ją po angielsku", "Przetłumacz ją na angielski i pokaż faktury po terminie"]) expect([text, await after(text)]).toMatchObject([text, [{ route: { agentId: "invoices", by: "model" } }]]);

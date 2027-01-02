@@ -117,8 +117,11 @@ test("an unknown Invoice says so, a month that is none is left out, and the pers
   // Next.js keeps an empty alert of its own on every page.
   const refused = (text: string) => page.getByRole("alert").filter({ hasText: text });
   await page.goto("/?invoice=nothing");
-  await expect(refused("Nie ma takiej faktury.")).toBeVisible();
+  await expect(refused("Tej faktury już nie ma")).toBeVisible();
   await expect(rows(page).first()).toBeVisible();
+  await page.getByRole("button", { name: "Wróć do listy" }).click();
+  await expect(refused("Tej faktury już nie ma")).toHaveCount(0);
+  await expect(page).not.toHaveURL(/invoice=/);
   await page.goto("/?month=never");
   await expect(rows(page).first()).toBeVisible();
   await expect(monthOf(page).locator("option:checked")).toHaveText("Wszystkie miesiące");
@@ -302,7 +305,7 @@ test.describe(() => {
     await shoot(page, "english");
     await page.getByRole("group", { name: "State" }).getByRole("button", { name: /^Findings/ }).click();
     await page.getByRole("list", { name: "Invoices", exact: true }).getByRole("button", { name: /Sums disagree/ }).click();
-    await expect(page.getByTestId("total")).toContainText("comes to PLN");
+    await expect(page.getByRole("region", { name: "Sums disagree" })).toContainText(/VAT from the lines\s*PLN/);
     expect(await leftover()).toEqual([]);
     await tab(page, "One by one").click();
     await expect(page.getByRole("button", { name: "Leave for later" })).toBeVisible();

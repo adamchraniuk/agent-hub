@@ -159,6 +159,7 @@ test.describe(() => {
     expect(await page.frames()[1]!.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
     await page.evaluate(() => (window as unknown as { tell: (busy: boolean, version: string) => void }).tell(true, "1"));
     await expect(editor.getByRole("status")).toHaveCount(1);
-    await expect(editor.locator("#step")).toHaveAttribute("inert", "");
+    await expect(editor.locator("#step")).toHaveAttribute("aria-busy", "true");
+    await expect(editor.locator(".tools").getByRole("button", { name: "Dodaj", exact: true })).toBeDisabled();
   });
 });

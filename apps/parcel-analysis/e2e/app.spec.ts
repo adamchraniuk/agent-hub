@@ -391,6 +391,39 @@ test("in the hub's frame the editor tells which layout is open and waits while t
   await expect(editor.getByRole("tab", { name: "Działka" })).toBeVisible();
 });
 
+test.describe(() => {
+  test.use({ storageState: ownState(62) });
+  test("while the agent works the project can be looked at and not changed", async ({ page, baseURL }) => {
+    const garden = { corrections: 0, edited: false, layout: { name: "Ogród", priority: "", rationale: "", elements: [{ id: "terrace", kind: "terrace", label: "Taras", x: 40, y: 25, width: 6, depth: 4, rotation: 0 }] } };
+    expect((await page.request.put("/api/project", { data: { id: RECT, patch: { skillId: "garden", variants: [garden] } } })).status()).toBe(200);
+    await page.goto(HOST + framing(`${baseURL}/?embed=1&parcel=${encodeURIComponent(RECT)}&step=design`));
+    const editor = page.frameLocator("iframe");
+    const tell = (busy: boolean) => page.evaluate((busy) => (window as unknown as { tell: (busy: boolean, version: string) => void }).tell(busy, "1"), busy);
+    const terrace = editor.locator("[data-element=terrace]");
+    await expect(terrace).toBeVisible();
+    await tell(true);
+    await expect(editor.getByText("Agent pracuje w rozmowie. Edycja wróci, gdy skończy.")).toBeVisible();
+    await terrace.click();
+    const x = editor.getByLabel("Położenie X");
+    await expect(x).toHaveValue("40");
+    await expect(x).toBeDisabled();
+    for (const name of ["Dodaj", "Kostka", "Cofnij"]) await expect(editor.locator(".tools").getByRole("button", { name, exact: true })).toBeDisabled();
+    await terrace.press("Delete");
+    await terrace.press("ArrowRight");
+    const out = editor.getByRole("button", { name: "Oddal" });
+    await expect(out).toBeDisabled();
+    await editor.getByRole("button", { name: "Przybliż" }).click();
+    await expect(out).toBeEnabled();
+    await editor.getByRole("tab", { name: "Działka" }).click();
+    await expect(editor.getByTestId("area")).toBeVisible();
+    await expect(editor.getByRole("button", { name: "Pobierz dane na nowo" })).toBeDisabled();
+    await editor.getByRole("tab", { name: /Projekt/ }).click();
+    await tell(false);
+    await expect(x).toBeEnabled();
+    await expect(x).toHaveValue("40");
+  });
+});
+
 test("the hub's frame changes the mode of an open editor, and hears an Escape that the editor does not need", async ({ page, baseURL }) => {
   await page.goto(HOST + framing(`${baseURL}/?embed=1&parcel=${encodeURIComponent(NARROW)}`));
   const editor = page.frameLocator("iframe");

@@ -1,6 +1,7 @@
 import { localeOf } from "language";
 import { useLanguage, useSay } from "language/react";
 import { type FormEvent, useState } from "react";
+import { useUnsaved } from "ui/react";
 import { named, VERDICTS } from "@/lib/names";
 import type { Decision, Project, Task } from "@/lib/project";
 import { forOtherPlots, OTHER_PLOTS } from "@/lib/site";
@@ -22,6 +23,7 @@ export function DecisionTab({ project, team, variant, onDecision, onTasks }: Pro
   const [verdict, setVerdict] = useState<Decision["verdict"]>(project.decision?.verdict ?? "continue");
   const [reason, setReason] = useState(project.decision?.reason ?? "");
   const [person, setPerson] = useState(project.decision?.person ?? team[0] ?? "");
+  useUnsaved(reason.trim() !== (project.decision?.reason ?? ""));
   const save = (e: FormEvent) => {
     e.preventDefault();
     if (reason.trim()) onDecision({ verdict, reason: reason.trim(), person, at: new Date().toISOString() });

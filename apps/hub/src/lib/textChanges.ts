@@ -1,7 +1,7 @@
 import type { ArtifactData, HubMessage, TextBefore, TextData } from "./contract";
 import { lastCard, textOf, threadOf } from "./stream/thread";
 
-type Change = TextData["changes"][number];
+export type Change = TextData["changes"][number];
 /** A stretch of a text: the same in both, or a change of the agent. A blocked one was left out, so its words are in both. */
 export type Piece = string | Change;
 
@@ -75,12 +75,36 @@ export function beforeChanges(said: string, { result, changes }: Pick<TextData, 
   return { text, pieces: marked.filter((piece) => piece !== "") };
 }
 
+/** The text of a correction with each change in its place, or null when nobody knows it for certain. */
+export function correctionOf(data: TextData, before: TextBefore | null | undefined): { text: string; pieces: Piece[] } | null {
+  if (data.source) return placed(data, data.source);
+  const found = before?.exact ? beforeChanges(before.text, data) : null;
+  return found?.text === before?.text ? found : null;
+}
+
+function placed({ result, changes }: TextData, { text, at }: NonNullable<TextData["source"]>): { text: string; pieces: Piece[] } | null {
+  const pieces: Piece[] = [];
+  let end = 0;
+  for (const [i, change] of changes.entries()) {
+    const start = at[i];
+    if (start === undefined || start < end || !text.startsWith(change.before, start)) return null;
+    pieces.push(text.slice(end, start), change);
+    end = start + change.before.length;
+  }
+  pieces.push(text.slice(end));
+  return textWith(pieces, new Set(changes.filter((c) => c.left))) === result ? { text, pieces: pieces.filter((piece) => piece !== "") } : null;
+}
+
+/** The text when the person keeps their own words in place of the changes that are `left`. */
+export const textWith = (pieces: Piece[], left: ReadonlySet<Change>): string => pieces.map((p) => (typeof p === "string" ? p : p.blocked || left.has(p) ? p.before : p.after)).join("");
+
 /** The Artifact that the text of this answer is. */
 export const artifactIn = (answer: HubMessage): ArtifactData | undefined => answer.parts.flatMap((p) => (p.type === "data-artifact" && p.data.kind === "text" ? [p.data] : [])).at(-1);
 
 /** What the agent worked on in this answer: its last result, or the message of the person. */
 export function beforeAnswer(messages: HubMessage[], answer: HubMessage): TextBefore | null {
   const data = answer.parts.findLast((p) => p.type === "data-text")?.data;
+  if (data?.source) return { text: data.source.text, exact: true };
   if (!data || answer.metadata?.continued) return null;
   const thread = threadOf(messages, "writing", answer.id);
   const earlier = thread.slice(0, thread.findIndex((m) => m.id === answer.id));

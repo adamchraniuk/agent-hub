@@ -1,6 +1,6 @@
 import { say } from "language";
 import type { AgentId, HubMessage, RouteDecision, TurnContext } from "../contract";
-import { activeAgent, filesOf, textOf } from "../stream/thread";
+import { activeAgent, actOf, filesOf, textOf } from "../stream/thread";
 
 export const PARCEL_ID = /(?<![\d.])\d{6}_\d\.\d{4}\.(?:AR_\d+\.)?\d+(?:\/\d+)?/;
 /** A latitude and a longitude in Poland, in any order. */
@@ -18,6 +18,8 @@ export function certain(messages: HubMessage[], context: TurnContext): Decided |
   const active = activeAgent(messages);
   const [file] = filesOf(messages.at(-1));
   if (file) return toAgent(file.agentId, active, "rule", say("Wiadomość ma pliki, które przyjmuje ten agent.", "The message has files that this agent takes."));
+  const act = actOf(messages.at(-1));
+  if (act) return toAgent(act.agentId, active, "rule", say("Przycisk na karcie tego agenta.", "A button on the card of this agent."));
   if (context.agentId) return toAgent(context.agentId, active, "rule", say("Agent wybrany ręcznie.", "Agent chosen by hand."));
   const text = textOf(messages.at(-1));
   if (WITH_TEXT.test(text)) return toAgent("writing", active, "rule", say("Wiadomość to polecenie i tekst do tłumaczenia albo poprawy.", "The message is a request and a text to translate or correct."));
@@ -33,7 +35,7 @@ const ABOUT_HUB = /jaki(?:e|ch|mi)\s+(?:\S+\s+)?(?:usług|uslug|agent)|co\s+(?:\
 const STOP = /^\s*(?:zatrzymaj|przerwij|stop)(?=[\s,.!]|$)/iu;
 
 /** What follows the colon is the text to work on, and it may name anything, also paper or a plot. */
-const WITH_TEXT = /^\s*(?:(?:proszę|możesz|please|can you|could you)\s+)?(?:przetłumacz|translate|proofread|(?:correct|fix|check)\s+(?:the\s+|my\s+)?(?:mistakes|errors|text|spelling|punctuation|grammar)|popraw\s+(?:błędy|tekst|ortografię|pisownię|interpunkcję|gramatykę)|sprawdź\s+(?:ortografię|pisownię|interpunkcję|gramatykę))[^:\n]{0,60}:/iu;
+const WITH_TEXT = /^\s*(?:(?:proszę|możesz|please|can you|could you)\s+)?(?:przetłumacz|translate|proofread|(?:correct|fix|check)\s+(?:the\s+|my\s+)?(?:mistakes|errors|text|spelling|punctuation|grammar)|popraw\s+(?:błędy|tekst|ortografię|pisownię|interpunkcję|gramatykę)|sprawdź\s+(?:ortografię|pisownię|interpunkcję|gramatykę)|skróć\s+(?:ten\s+)?tekst|napisz\s+(?:to|ten\s+tekst)\s+(?:krócej|oficjalnie|formalnie)|shorten\s+(?:this|the)\s+text|(?:write|make)\s+(?:it|this)\s+(?:shorter|(?:more\s+)?formal(?:ly)?))[^:\n]{0,60}:/iu;
 
 /** Without a text of its own it is about the last answer, and the model then tends to stay with the agent that wrote it. */
 const TRANSLATE = /^\s*(?:(?:proszę|możesz|please|can you|could you)\s+)?(?:przetłumacz(?:yć)?|translate)(?!\p{L})/iu;

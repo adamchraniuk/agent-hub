@@ -53,7 +53,7 @@ test("restoring later moves the dates to that day, also over the end of a year",
   const darek = person("darek");
   const before = await everything(darek);
   // Findings follow the day also without a restore: a payment gets late.
-  const lasting = ({ office, invoices }: typeof before) => ({ office, invoices: invoices.map(({ attention: _, findings: __, ...rest }) => rest) });
+  const lasting = ({ office, invoices }: typeof before) => ({ office, invoices: invoices.map(({ attention: _, findings: __, ifPaid: ___, ...rest }) => rest) });
   setToday("2027-01-02");
   expect(lasting(await everything(darek))).toEqual(lasting(before));
   const { months } = await darek.ask<Office>("office/restore", "POST");

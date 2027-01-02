@@ -4,17 +4,18 @@ import type { Say } from "language";
 import { useSay } from "language/react";
 import { generateId } from "ai";
 import Link from "next/link";
-import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, type RefObject, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { api, messageOf, seconds, useApi } from "./api";
 import { ArtifactWindow } from "./ArtifactWindow";
 import { BadForm } from "./BadForm";
 import { Fields, NorthdeskPart } from "./NorthdeskCards";
 import { invoicesCardOf, isInvoicesPart } from "./invoicesCards";
 import { AddFiles, pasteFiles, PickedFiles } from "./FilesField";
-import { mayLeave } from "./leaving";
-import { InvoicesFrame, type MadeInWindow } from "./InvoicesFrame";
+import { useDraft } from "./drafts";
+import { mayDropFrame } from "./leaving";
+import { InvoicesFrame } from "./InvoicesFrame";
 import { PcCard } from "./PcCard";
-import { PcCompare } from "./PcCompare";
+import { PcWindow } from "./PcWindow";
 import { ShopWindow } from "./ShopWindow";
 import { PlotFrame } from "./PlotFrame";
 import { PlotLine } from "./PlotLine";
@@ -24,14 +25,21 @@ import { TextWindow } from "./TextWindow";
 import { type Files, useFiles } from "./useFiles";
 import { useWindow } from "./useWindow";
 import { useWho } from "./Who";
+import { FIELD } from "./places";
+import { useThings } from "./Things";
+import { useKeep } from "./useKeep";
 import { useTalk } from "./useTalk";
-import { isUnsaved } from "ui/browser";
+import type { Taken } from "pc-drawing";
+import { isLostInPage } from "ui/browser";
+import { Icon, useUnsaved } from "ui/react";
 import type { SalesMessage, SalesPart } from "@/lib/agents/vendor/northdesk/salesChat";
-import { AGENT_IDS, orderSent, agentNames, type AgentId, type ArtifactSaved, linkTo, type HubMessage, type InvoicesView, type MapData, type PcBuildsData, type RunRecord, type TaskView, type TextData } from "@/lib/contract";
+import { AGENT_IDS, confirmedOrder, agentNames, type AgentId, type CardAct, linkTo, type HubMessage, type InvoicesView, type MapData, type PcBuildsData, type RunRecord, type TaskView, type TextData, type WaitingThing } from "@/lib/contract";
+import { type AppAddress, type AppId, APPS, placeFor, plotsPlaceFor } from "@/lib/apps";
 import { limitsOf } from "@/lib/files";
 import { isWaiting, partKey, shopOf, type ShopTab } from "@/lib/northdeskShop";
 import { fits } from "@/lib/router/rules";
 import { activeAgent, filesOf, textOf, threadOf } from "@/lib/stream/thread";
+import { Desk } from "./desk/Desk";
 import { artifactIn, beforeAnswer } from "@/lib/textChanges";
 
 const examplesIn = (say: Say) => [
@@ -40,13 +48,14 @@ const examplesIn = (say: Say) => [
 ];
 const decidedIn = (say: Say) => ({ rule: say("reguła", "rule"), model: "router", "rules-fallback": say("słowa kluczowe, router nie odpowiedział", "keywords, the router did not answer") });
 type Mark = "good" | "bad";
+const answerAbout = (say: Say, title: string) => say(`Odpowiedź o: ${title}`, `The answer is about: ${title}`);
 
 const waits = (message: HubMessage) => message.parts.some((p) => "state" in p && p.state === "approval-requested" && !p.approval.isAutomatic);
 /** The answers after the last message of the user. Only these can be handed over or repeated. */
 const latest = (messages: HubMessage[]) => new Set(messages.slice(messages.findLastIndex((m) => m.role === "user") + 1).map((m) => m.id));
 
 /** What the window shows. `key` makes it anew for a plot, and for Invoices shows the view again. */
-type Shown = { key: string } & ({ plot: { id: string | null; map?: MapData } } | { view: InvoicesView; title: string } | { builds: PcBuildsData } | { text: TextData; answer: string; picked?: number } | { shop: ShopTab; request?: string });
+type Shown = { key: string } & ({ plot: { id: string | null; map?: MapData; variant?: number } } | { view: InvoicesView; title: string } | { builds: PcBuildsData } | { text: TextData; answer: string; picked?: number } | { shop: ShopTab; request?: string });
 /** A screen of an agent stands in a frame. The hub draws the others itself. */
 const placeOf = (shown: Shown | null) => (!shown ? "none" : "builds" in shown ? "builds" : "text" in shown ? "text" : "shop" in shown ? "shop" : "frame");
 
@@ -54,16 +63,21 @@ interface Props {
   id: string;
   /** False until the first message creates the conversation in the hub. */
   exists: boolean;
+  /** The title of the conversation, on top of its paper. */
+  head: ReactNode;
   parcelAgent: string;
   invoicesAgent: string;
   onChanged: () => void;
+  /** The chat stands beside an app, and each message is for its agent. `onShow` leads its screen to what an answer is about, `asker` sends a question from that screen, and `about` is the project that it shows. */
+  app?: { id: AppId; onShow: (to: Pick<AppAddress, "place" | "view">) => void; asker: RefObject<(text: string) => Promise<boolean>>; about?: { id: string; title: string; variant: number } };
 }
 
-export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Props) {
+export function Chat({ id, exists, head, parcelAgent, invoicesAgent, onChanged, app }: Props) {
   const say = useSay();
   const names = agentNames(say);
   const decided = decidedIn(say);
-  const [draft, setDraft] = useState("");
+  /** The place for what was just done on the desk. */
+  const [strip, setStrip] = useState<HTMLElement | null>(null);
   const [agent, setAgent] = useState<AgentId | "">("");
   const [variants, setVariants] = useState<{ pc?: { card: string; name: string }; parcel?: { key: string; at: number } }>({});
   const [shown, setShown] = useState<Shown | null>(null);
@@ -71,11 +85,15 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
   const followed = useRef<number | null>(null);
   /** A plot picked on the map, maybe while the agent still finishes its answer. */
   const [picked, setPicked] = useState<string | null>(null);
-  /** The result that the person has just saved in the window of Invoices. */
-  const [kept, setKept] = useState<ArtifactSaved | "saving" | { problem: string } | null>(null);
+  const { keep, said: saidOfKept, forget } = useKeep("invoices");
   const { may } = useWho();
   const [explaining, setExplaining] = useState<string | null>(null);
   const [marks, setMarks] = useState<Record<string, Mark | null>>({});
+  /** The person asks without the project that stands beside. Another project is asked about again. */
+  const [apart, setApart] = useState<string | null>(null);
+  const project = app?.about?.id;
+  useEffect(() => setApart(null), [project]);
+  const about = apart === project ? undefined : app?.about;
   const [problem, setProblem] = useState("");
   const [sending, setSending] = useState(false);
   /** The cards with a decision on its way. The card in the chat and the one in the window share it. */
@@ -87,6 +105,8 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
   const pinned = useRef(true);
   const lastTop = useRef(0);
   const { messages, tasks, offline, connect } = useTalk(id, exists);
+  const begun = exists || messages.length > 0;
+  const [draft, setDraft] = useDraft(id, begun, app?.id);
   const history = useApi<RunRecord[]>(exists ? `/api/runs?conversation=${encodeURIComponent(id)}` : null);
 
   /** An answer written again has a new run, and its card is a new one. */
@@ -105,7 +125,7 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
     if (p.type === "data-pcBuilds") return p.data.cards?.length ? [{ key, builds: p.data }] : [];
     if (p.type === "data-text") return [{ key, text: p.data, answer: m.id }];
     if (p.type.startsWith("tool-")) return shop.cards.flatMap(({ key: own, tab }) => ("toolCallId" in p && own === partKey(m, p) ? [{ key: own, shop: tab }] : []));
-    return isInvoicesPart(p) ? [{ key, view: p.data.view, title: invoicesCardOf(p).titleOf(p.data) }] : [];
+    return isInvoicesPart(p) ? [{ key, view: p.data.view, title: answerAbout(say, invoicesCardOf(p).titleOf(p.data)) }] : [];
   }));
   /** Builds and texts are asked about only in their own window, so in another one they do not take its place. */
   const followable = forWindow.filter((one) => placeOf(one) === placeOf(shown));
@@ -123,36 +143,29 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
   const textBefore = useMemo(() => (textAnswer ? beforeAnswer(messages, textAnswer) : null), [messages, textAnswer]);
   /** The agent changes the last plot of the conversation, and the window may show an earlier one. */
   const plotIsCurrent = plot?.key === lastPlot?.key;
-  /** Another plot or another agent has a frame of its own, and the one that is there goes away. So do the typed quantities. */
-  const takesFrame = (next: Shown) => !!shown && placeOf(shown) === "shop" ? placeOf(next) !== "shop" : !!shown && placeOf(shown) === "frame" && (placeOf(next) !== "frame" || "plot" in shown !== "plot" in next || ("plot" in next && next.key !== shown.key));
+  /** Another plot or another agent has a frame of its own, and the one that is there goes away. So do the typed quantities, and the choices in a text. */
+  const takesFrame = (next: Shown) => text ? !("text" in next) || next.key !== text.key || next.picked !== text.picked : !!shown && placeOf(shown) === "shop" ? placeOf(next) !== "shop" : !!shown && placeOf(shown) === "frame" && (placeOf(next) !== "frame" || "plot" in shown !== "plot" in next || ("plot" in next && next.key !== shown.key));
   const show = (next: Shown) => {
-    if (takesFrame(next) && !mayLeave(say)) return;
+    if (takesFrame(next) && !mayDropFrame(say)) return;
     followed.current = null;
     setShown(next);
     openWindow();
   };
   /** Each click is a new key, so that the window shows the Invoice also when the user has gone elsewhere in it. */
-  const showInvoices = (card: string, view: InvoicesView, title: string) => show({ key: `${card} ${generateId()}`, view, title });
+  const showInvoices = (card: string, view: InvoicesView, title: string) => app?.id === "invoices" ? app.onShow(placeFor(view)) : show({ key: `${card} ${generateId()}`, view, title });
+  const { ask: askWaiting } = useThings().waiting;
+  const openWaiting = ({ id, title, company, opens }: WaitingThing) => {
+    if ("view" in opens) showInvoices(id, opens.view, [title, company].filter(Boolean).join(" · "));
+    if ("plot" in opens) show({ key: opens.plot, plot: { id: opens.plot, variant: opens.variant } });
+  };
   useEffect(() => {
     if (!place) followed.current = null;
     if (followed.current === null || !newest || followed.current === cards) return;
     followed.current = null;
-    if (!takesFrame(newest) || !isUnsaved()) setShown(newest);
+    if (!takesFrame(newest) || !isLostInPage()) setShown(newest);
   }, [cards, place]);
   const shownInvoices = invoices?.key;
-  useEffect(() => setKept(null), [shownInvoices]);
-  /** One after another, because a message may be edited and sent while the hub still saves the edit. */
-  const keeping = useRef<Promise<unknown>>(Promise.resolve());
-  const keep = (made: MadeInWindow) => {
-    setKept("saving");
-    const saving = keeping.current.then(() => api<ArtifactSaved>("/api/artifacts", { method: "POST", body: { agentId: "invoices", ...made } })).then((saved) => { setKept(saved); return saved; }, (e: unknown) => { setKept({ problem: messageOf(e) }); return null; });
-    keeping.current = saving;
-    return saving;
-  };
-  const saidOfKept = kept === "saving" ? <p className="quiet">{say("Zapisuję w Artefaktach…", "Saving in Artifacts…")}</p>
-    : !kept ? null
-    : "problem" in kept ? <p className="problem">{kept.problem}</p>
-    : <p className="kept">{kept.added ? say("Zapisane w Artefaktach:", "Saved in Artifacts:") : say("Nic się nie zmieniło, więc nie ma nowej wersji:", "Nothing has changed, so there is no new version:")} <Link href={`/artifacts/${kept.id}?v=${kept.version}`}>{kept.name}</Link> · v{kept.version}</p>;
+  useEffect(forget, [shownInvoices]);
   // Each new or finished answer of an agent makes the window load its data again.
   const work = (agentId: AgentId) => {
     const task = tasks.find((t) => t.agentId === agentId);
@@ -174,9 +187,21 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
   const shopWork = work("northdesk");
   const showShop = (tab: ShopTab, request?: string) => show({ key: "shop", shop: tab, request });
   const textIsCurrent = !!text && !text.picked && text.key === lastText?.key;
+  /** Grows when the person drops their choices in a text, which then begins anew. */
+  const [dropped, setDropped] = useState(0);
+  const askAboutText = async (words: string) => {
+    const isLost = isLostInPage();
+    if (isLost && !mayDropFrame(say)) return false;
+    const sent = await ask(words, "writing", undefined, true);
+    if (sent && isLost) setDropped((n) => n + 1);
+    return sent;
+  };
+  const saveText = (words: string, data: Record<string, unknown>) => ask(words, "writing", undefined, true, { agentId: "writing", data });
   const choose = (name: string) => setVariants((v) => ({ ...v, pc: { card: pcCard!, name } }));
   const invoicesWork = work("invoices");
-  const files = useFiles(place !== "full" || !!invoices);
+  const allFiles = useFiles(place !== "full" || !!invoices);
+  const files = app ? { ...allFiles, offers: allFiles.offers.filter(({ agentId }) => agentId === APPS[app.id].agent) } : allFiles;
+  useUnsaved(files.picked.length > 0, true);
   const act = async (work: () => Promise<unknown>) => {
     try {
       await work();
@@ -188,29 +213,33 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
       return false;
     }
   };
-  const ask = async (text: string, chosen?: AgentId, added?: Files, inWindow = false) => {
+  const ask = async (text: string, chosen?: AgentId, added?: Files, inWindow = false, button?: CardAct, fromAnswer = false) => {
     if ((!text.trim() && !added?.ready) || sending) return false;
     pinned.current = true;
     followed.current = inWindow ? cards : null;
     setSending(true);
     const own = text === draft;
-    const agentId = chosen ?? (agent || undefined);
+    const agentId = chosen ?? (app ? APPS[app.id].agent : agent || undefined);
+    // A button of an answer is about what the answer was about, and the page may show another project by now.
+    const shownPlot = agentId === "parcel" && !inWindow && !fromAnswer ? about : undefined;
     const refs = added?.ready ? await added.pass({ chosen: agentId, worded: fits(text), present: place && plot ? "parcel" : activeAgent(messages) }) : [];
     if (added?.ready && !refs.length) {
       setSending(false);
       return false;
     }
-    const sent = await act(() => api("/api/chat", { method: "POST", body: { id, text: text.trim(), files: refs, context: { agentId, pcVariant, parcelVariant: variants.parcel && variants.parcel.key === lastPlot?.key ? variants.parcel.at : 0, parcelOpen: !!place && !!plot && plotIsCurrent } } }));
+    const sent = await act(() => api("/api/chat", { method: "POST", body: { id, text: text.trim(), files: refs, act: button, app: app && agentId === APPS[app.id].agent ? app.id : undefined, context: { agentId, pcVariant, plot: shownPlot?.id, parcelVariant: shownPlot ? shownPlot.variant : variants.parcel && variants.parcel.key === lastPlot?.key ? variants.parcel.at : 0, parcelOpen: !!place && !!plot && plotIsCurrent } } }));
     if (sent && own) setDraft("");
     if (sent) added?.sent(refs);
     setSending(false);
     return sent;
   };
+  useImperativeHandle(app?.asker, () => (text: string) => ask(text));
   useEffect(() => {
     if (!picked || parcelBusy || sending) return;
     setPicked(null);
     void ask(say(`Pokaż działkę ${picked}`, `Show plot ${picked}`), "parcel", undefined, true);
   }, [picked, parcelBusy, sending]);
+  const takeBudget = ({ label, better, ...taken }: Taken & { label: string; better: boolean }) => ask(better ? say(`Weź lepszy zestaw w budżecie ${label} zamiast „${taken.name}”`, `Take the better build for ${label} in place of “${taken.name}”`) : say(`Weź budżet ${label} dla zestawu „${taken.name}”`, `Take the budget of ${label} for the build “${taken.name}”`), "pc-builder", undefined, true, { agentId: "pc-builder", data: { take: "budget", ...taken } });
   const decide = async (messageId: string, approvalId: string, approved: boolean) => {
     pinned.current = true;
     const card = cardOf(messageId, approvalId);
@@ -245,7 +274,7 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
   useEffect(() => {
     const box = list.current;
     if (!box) return;
-    const watch = new ResizeObserver(() => { if (pinned.current && !box.querySelector(".welcome")) box.scrollTop = box.scrollHeight; });
+    const watch = new ResizeObserver(() => { if (pinned.current && !box.querySelector(".start")) box.scrollTop = box.scrollHeight; });
     watch.observe(box.firstElementChild!);
     return () => watch.disconnect();
   }, []);
@@ -259,22 +288,22 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
 
   const part = (message: HubMessage, p: HubMessage["parts"][number], i: number) => {
     const open = recent.has(message.id) && !taskOf(message);
-    const repeatable = open && !orderSent(message);
+    const repeatable = open && !confirmedOrder(message);
     if (p.type === "text") return p.text.trim() ? <div key={i} className="bubble"><Text text={p.text} /></div> : null;
     if (p.type === "data-problem") return <p key={i} className="problem">{p.data.text}{repeatable && message.metadata && <> <button type="button" className="txt" onClick={() => void again(message.metadata!.runId)}>{say("Spróbuj ponownie", "Try again")}</button></>}</p>;
     if (p.type === "data-pcBuilds") return <PcCard key={i} data={p.data} chosen={pcVariant} onChoose={message.id === pcMessage?.id ? choose : undefined} onOpen={() => show({ key: `${message.id}${i}`, builds: p.data })} />;
     if (isInvoicesPart(p)) {
       const key = `${message.id}${i}`;
       const { Card, titleOf } = invoicesCardOf(p);
-      return <Card key={i} data={p.data} chat={{ onShow: (view) => showInvoices(key, view, titleOf(p.data)) }} />;
+      return <Card key={i} data={p.data} chat={{ onShow: (view) => showInvoices(key, view, answerAbout(say, titleOf(p.data))) }} />;
     }
     if (p.type === "data-text") return <TextCard key={i} data={p.data} onOpen={() => show({ key: `${message.id}${i}`, text: p.data, answer: message.id })} />;
     if (p.type === "data-artifact") return p.data.id ? <p key={i} className="quiet">{say("Artefakt:", "Artifact:")} <Link href={`/artifacts/${p.data.id}?v=${p.data.version}`}>{p.data.name}</Link>{!linkTo[p.data.kind] && ` · v${p.data.version}`}</p> : null;
-    if (p.type === "data-parcel") return <PlotLine key={i} data={p.data} onOpen={p.data.parcelId === lastPlot?.key ? () => show(lastPlot) : undefined} />;
+    if (p.type === "data-parcel") return <PlotLine key={i} data={p.data} onOpen={app?.id === "plots" ? () => app.onShow(plotsPlaceFor({ parcel: p.data.parcelId })) : p.data.parcelId === lastPlot?.key ? () => show(lastPlot) : undefined} />;
     if (p.type === "data-map") return (
-      <div key={i} className="card plot-line"><span><strong>{say("Mapa działek", "Map of plots")}</strong><small>{p.data.label || say("cała Polska", "the whole of Poland")}</small></span>{`${message.id}${i}` === lastPlot?.key && <button type="button" className="main" onClick={() => show(lastPlot)}>{say("Otwórz mapę", "Open the map")}</button>}</div>
+      <div key={i} className="card plot-line"><span><strong>{say("Mapa działek", "Map of plots")}</strong><small>{p.data.label || say("cała Polska", "the whole of Poland")}</small></span>{`${message.id}${i}` === lastPlot?.key && <button type="button" className="main" onClick={() => app?.id === "plots" ? app.onShow(plotsPlaceFor({ at: p.data.at ? [...p.data.at, p.data.zoom].join(",") : undefined })) : show(lastPlot)}>{say("Otwórz mapę", "Open the map")}</button>}</div>
     );
-    if (p.type === "data-choices") return <div key={i} className="row">{p.data.map((c) => <button type="button" className="round" key={c.send} disabled={!open} onClick={() => void ask(c.send, c.agentId ?? (message.metadata?.agentId === "hub" ? undefined : message.metadata?.agentId))}>{c.label}</button>)}</div>;
+    if (p.type === "data-choices") return <div key={i} className="row">{p.data.map((c) => <button type="button" className="round" key={c.send} disabled={!open} onClick={() => void ask(c.send, c.agentId ?? (message.metadata?.agentId === "hub" ? undefined : message.metadata?.agentId), undefined, false, undefined, true)}>{c.label}</button>)}</div>;
     if (p.type.startsWith("tool-")) {
       const thread = threadOf(messages, "northdesk", message.id) as unknown as SalesMessage[];
       return <NorthdeskPart key={i} part={p as unknown as SalesPart} message={message as unknown as SalesMessage} thread={thread} shop={shop} lost={lostIn(message)} decisionOf={(approvalId) => decisionOf(message.id, approvalId)} onOpen={showShop} />;
@@ -291,7 +320,7 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
     const task = taskOf(message);
     /** The hub needs the user to point to an agent. */
     const asks = agentId === "hub" && decision?.decision !== "self" && decision?.decision !== "none";
-    const others = recent.has(message.id) && !filesOf(messages.findLast((m) => m.role === "user")).length && !waits(message) && !orderSent(message) && <div className="row">{AGENT_IDS.filter((a) => a !== agentId).map((a) => <button type="button" key={a} className="round" onClick={() => void again(meta!.runId, a)}>{names[a]}</button>)}</div>;
+    const others = !app && recent.has(message.id) && !filesOf(messages.findLast((m) => m.role === "user")).length && !waits(message) && !confirmedOrder(message) && <div className="row">{AGENT_IDS.filter((a) => a !== agentId).map((a) => <button type="button" key={a} className="round" onClick={() => void again(meta!.runId, a)}>{names[a]}</button>)}</div>;
     return (
       <article key={message.id} className={`message agent-${agentId}`} aria-label={names[agentId]}>
         <div className="parts">
@@ -325,23 +354,27 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
   return (
     <div className={`talk ${files.over ? "dropping" : ""}`}>
       <section className="chat" aria-label={say("Czat", "Chat")}>
-        <div className="messages" ref={list} onScroll={(e) => follow(e.currentTarget)}><div>
-          {!messages.length && !exists && (
-            <div className="welcome"><h2>{say("Dzień dobry! W czym mogę pomóc?", "Hello! How can I help?")}</h2><p>{say("Napisz, czego potrzebujesz. Hub sam wybierze agenta.", "Write what you need. The hub chooses the agent.")}</p>
-              <div className="examples">{examplesIn(say).map((e) => <button type="button" key={e} onClick={() => void ask(e)}>{e}</button>)}</div></div>
+        <div className={begun ? "paper" : app ? "bare" : "blank"}>{head}<div className="messages" ref={list} onScroll={(e) => follow(e.currentTarget)}><div>
+          {!begun && !app && (
+            <Desk examples={examplesIn(say)} onAsk={(example) => void ask(example)} onOpen={openWaiting} strip={strip} />
           )}
           {messages.map(drawn)}
           {offline && <p className="problem">{say("Hub nie odpowiada. Połączę się ponownie, gdy wróci.", "The hub does not answer. The page will connect again when it is back.")}</p>}
           {problem && <p className="problem">{problem}</p>}
-        </div></div>
+        </div></div></div>
+        <div className="done" role="status" ref={setStrip} />
         <form className="composer" onSubmit={submit}>
+          {app && !begun && problem && <p className="problem" role="alert">{problem}</p>}
           <PickedFiles files={files} onTaker={(taker) => void ask(draft, taker, files)} />
-          <div className="composer-box"><AddFiles files={files} /><textarea ref={input} aria-label={say("Wiadomość", "Message")} rows={1} maxLength={4000} value={draft} placeholder={say("Napisz wiadomość…", "Write a message…")} onChange={(e) => setDraft(e.target.value)}
+          {app?.about && <p className="subject">{about
+            ? <><span>{say("Dotyczy:", "About:")} <b>{about.title}</b></span><button type="button" aria-label={say(`Zapytaj bez projektu: ${about.title}`, `Ask without the project: ${about.title}`)} title={say("Zapytaj bez tego projektu", "Ask without this project")} onClick={() => { setApart(about.id); input.current?.focus(); }}><Icon name="close" /></button></>
+            : <button type="button" className="txt" onClick={() => { setApart(null); input.current?.focus(); }}>{say(`Zapytaj o: ${app.about.title}`, `Ask about: ${app.about.title}`)}</button>}</p>}
+          <div className="composer-box"><AddFiles files={files} /><textarea ref={input} id={FIELD} aria-label={say("Wiadomość", "Message")} rows={1} maxLength={4000} value={draft} placeholder={!app ? say("Napisz wiadomość…", "Write a message…") : begun ? say("Pisz dalej w tej rozmowie…", "Go on in this conversation…") : `${say(APPS[app.id].ask.pl, APPS[app.id].ask.en)}…`} onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void ask(draft, undefined, files); } }} onPaste={pasteFiles(files)} />
             <button type="submit" className="main" disabled={(!draft.trim() && !files.ready) || sending}>{say("Wyślij", "Send")}</button>
           </div>
           <div className="under"><span>{say("Enter wysyła · Shift+Enter to nowa linia", "Enter sends · Shift+Enter makes a new line")}{!files.picked.length && files.offers.length > 0 && <span className="limits"> · {say("Pliki", "Files")}: {limitsOf(say, ...files.offers)}</span>}</span>
-            <label>Agent: <select value={agent} onChange={(e) => setAgent(e.target.value as AgentId | "")}><option value="">{say("wybierz automatycznie", "choose automatically")}</option>{AGENT_IDS.map((a) => <option key={a} value={a}>{names[a]}</option>)}</select></label>
+            {!app && <label>Agent: <select value={agent} onChange={(e) => setAgent(e.target.value as AgentId | "")}><option value="">{say("wybierz automatycznie", "choose automatically")}</option>{AGENT_IDS.map((a) => <option key={a} value={a}>{names[a]}</option>)}</select></label>}
           </div>
         </form>
       </section>
@@ -349,22 +382,23 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
         <ArtifactWindow key="window" {...inWindow} name={say("Okno działki", "Plot window")} title={plot.plot.id ? say(`Działka ${plot.plot.id}`, `Plot ${plot.plot.id}`) : say("Wybierz działkę", "Choose a plot")}
           tools={plot.plot.id && plotIsCurrent && <button type="button" disabled={parcelBusy} onClick={() => void ask(say("Chcę wybrać inną działkę", "I want to choose another plot"), "parcel", undefined, true)}>{say("Inna działka", "Another plot")}</button>}
           field={say("Co zmienić", "What to change")} example={say("Napisz, co zmienić, np. więcej kwiatów przy tarasie", "Write what to change, e.g. more flowers by the terrace")} note={parcelWork.note} onAsk={(text) => ask(text, "parcel", undefined, true)}
-          instead={!plotIsCurrent && lastPlot && <p>{say("Rozmowa dotyczy już innej działki.", "The conversation is about another plot now.")} <button type="button" onClick={() => show(lastPlot)}>{say("Pokaż ją", "Show it")}</button></p>}>
-          <PlotFrame key={plot.key} agent={parcelAgent} id={plot.plot.id} map={plot.plot.map} version={parcelWork.version} busy={parcelBusy} onVariant={(at) => setVariants((v) => (v.parcel?.key === plot.key && v.parcel.at === at ? v : { ...v, parcel: { key: plot.key, at } }))} onPick={setPicked} onEscape={close} />
+          instead={!lastPlot && plot.plot.id ? <p>{say("W tej rozmowie nie było jeszcze mowy o tej działce.", "This conversation has not been about this plot yet.")} <button type="button" disabled={parcelBusy || sending} onClick={() => setPicked(plot.plot.id)}>{say("Zapytaj o nią", "Ask about it")}</button></p> : !plotIsCurrent && lastPlot && <p>{say("Rozmowa dotyczy już innej działki.", "The conversation is about another plot now.")} <button type="button" onClick={() => show(lastPlot)}>{say("Pokaż ją", "Show it")}</button></p>}>
+          <PlotFrame key={plot.key} agent={parcelAgent} id={plot.plot.id} map={plot.plot.map} variant={plot.plot.variant} version={parcelWork.version} busy={parcelBusy} onVariant={(at) => setVariants((v) => (v.parcel?.key === plot.key && v.parcel.at === at ? v : { ...v, parcel: { key: plot.key, at } }))} onPick={setPicked} onChanged={() => askWaiting()} onEscape={close} />
         </ArtifactWindow>
       )}
       {builds && (
         <ArtifactWindow key="window" {...inWindow} name={say("Okno zestawów", "Builds window")} title={say(`Komputer: ${builds.builds.summary ?? ""}`, `Computer: ${builds.builds.summary ?? ""}`)}
           field={say("Co zmienić", "What to change")} example={say("Napisz, co zmienić, np. mniejsza obudowa albo tańsza karta", "Write what to change, e.g. a smaller case or a cheaper card")} note={pcWork.note} onAsk={(text) => ask(text, "pc-builder", undefined, true)}
           instead={lastBuilds && builds.key !== lastBuilds.key && <p>{say("W rozmowie są już nowsze zestawy.", "The conversation has newer builds now.")} <button type="button" onClick={() => show(lastBuilds)}>{say("Pokaż je", "Show them")}</button></p>}>
-          <div className="pane"><PcCompare data={builds.builds} chosen={pcVariant} onChoose={pcMessage && builds.key.startsWith(pcMessage.id) ? choose : undefined} /></div>
+          <div className="pane"><PcWindow id={builds.key} data={builds.builds} {...(pcMessage && builds.key.startsWith(pcMessage.id) && { chosen: pcVariant, onChoose: choose, onTake: takeBudget })} busy={pcWork.busy || sending} /></div>
         </ArtifactWindow>
       )}
       {text && (
         <ArtifactWindow key="window" {...inWindow} name={say("Okno tekstu", "Text window")} title={text.picked ? say(`Tekst, wersja ${text.picked}`, `Text, version ${text.picked}`) : text.text.title}
-          field={say("Co zrobić z tekstem", "What to do with the text")} example={say("Np. a teraz po angielsku", "E.g. now in English")} note={textWork.note} onAsk={(asked) => ask(asked, "writing", undefined, true)}
+          field={say("Co zrobić z tekstem", "What to do with the text")} example={say("Np. a teraz po angielsku", "E.g. now in English")} note={textWork.note} onAsk={askAboutText}
           instead={!textIsCurrent && lastText && <p>{say("Agent pracuje na ostatnim tekście z rozmowy.", "The agent works on the last text of the conversation.")} <button type="button" onClick={() => show(lastText)}>{say("Pokaż go", "Show it")}</button></p>}>
-          <div className="pane"><TextWindow key={text.key} data={text.text} artifact={textAnswer && artifactIn(textAnswer)} before={textBefore} picked={text.picked} onPick={(picked) => setShown({ ...text, picked })} onAsk={textIsCurrent && !textWork.busy && !sending ? (asked) => void ask(asked, "writing", undefined, true) : undefined} /></div>
+          <div className="pane"><TextWindow key={`${text.key} ${dropped}`} data={text.text} artifact={textAnswer && artifactIn(textAnswer)} before={textBefore} picked={text.picked} onPick={(picked) => { if (mayDropFrame(say)) setShown({ ...text, picked }); }}
+            onAsk={textIsCurrent ? askAboutText : undefined} onSave={textIsCurrent ? saveText : undefined} busy={textWork.busy || sending} answered={textWork.version} /></div>
         </ArtifactWindow>
       )}
       {shopping && (
@@ -374,9 +408,9 @@ export function Chat({ id, exists, parcelAgent, invoicesAgent, onChanged }: Prop
         </ArtifactWindow>
       )}
       {invoices && (
-        <ArtifactWindow key="window" {...inWindow} name={say("Okno faktur", "Invoices window")} title={say(`Odpowiedź o: ${invoices.title}`, `The answer is about: ${invoices.title}`)}
+        <ArtifactWindow key="window" {...inWindow} name={say("Okno faktur", "Invoices window")} title={invoices.title}
           field={say("Zapytaj o faktury", "Ask about the invoices")} example={say("Zapytaj, np. jakie są koszty według kategorii?", "Ask, e.g. what are the costs by category?")} said={saidOfKept} note={invoicesWork.note} files={files.offers.some(({ agentId }) => agentId === "invoices") || files.picked.length ? files : undefined} onAsk={(text) => ask(text, "invoices", files, true)}>
-          <InvoicesFrame key="invoices" agent={invoicesAgent} showing={{ key: invoices.key, view: invoices.view }} version={invoicesWork.version} busy={invoicesWork.busy} onKeep={keep} onAsk={(text) => ask(text, "invoices")} onEscape={close} />
+          <InvoicesFrame key="invoices" agent={invoicesAgent} showing={{ key: invoices.key, view: invoices.view }} version={invoicesWork.version} busy={invoicesWork.busy} onKeep={keep} onAsk={(text) => ask(text, "invoices")} onEscape={close} onChanged={() => askWaiting()} />
         </ArtifactWindow>
       )}
     </div>

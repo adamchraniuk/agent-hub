@@ -53,7 +53,7 @@ function digitRuns(text: string): string[] {
     const before = plain.slice(Math.max(0, match.index - 64), match.index);
     const after = plain.slice(match.index + run.length);
     const isThousands = run.length === 3 && /\d[.,\s]$/.test(before);
-    const isDecimal = /(?<![\d.,])\d+[.,]$/.test(before) && !/^[.,]\d/.test(after);
+    const isDecimal = /[.,]$/.test(before) && /(?<![\d.,])\d+[.,]$/.test(before) && !/^[.,]\d/.test(after);
     return isThousands || isDecimal ? run : run.replace(/^0+(?=\d)/, "");
   });
 }
@@ -97,6 +97,18 @@ export function correctionCheck(source: string, glossary: Glossary): (corrected:
     ...missingValues(values, corrected),
     ...missing(terms, occurrences(corrected)).map((value) => ({ kind: "term" as const, value })),
   ];
+}
+
+export const checkCorrected = (source: string, corrected: string, glossary: Glossary): CheckWarning[] => correctionCheck(source, glossary)(corrected);
+
+/** `missing` is what the new version lost, and `added` what the text never said. */
+export function checkRewrite(source: string, result: string, glossary: Glossary): { missing: CheckWarning[]; added: CheckWarning[] } {
+  const names = (text: string, other: string): CheckWarning[] =>
+    glossary.keep.filter((term) => containsTerm(text, term, false) && !containsTerm(other, term, false)).map((value) => ({ kind: "term", value }));
+  return {
+    missing: [...missingValues(valuesIn(source), result), ...names(source, result)],
+    added: [...missingValues(valuesIn(result), source), ...names(result, source)],
+  };
 }
 
 export function checkTranslation(

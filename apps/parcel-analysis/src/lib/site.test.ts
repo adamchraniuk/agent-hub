@@ -1,13 +1,13 @@
 import { beforeAll, describe, expect, test } from "bun:test";
-import { squareSources, zoning } from "@/testing/cards";
+import { squareCard, squareSources, zoning } from "@/testing/cards";
 import { demoCard, demoPart, siteLayout } from "@/testing/demo";
 import { DEMO_BESIDE } from "./demo";
-import { classifyEdges, withUser } from "./card";
+import { classifyEdges, plotArea, withUser } from "./card";
 import { join, type Joined, sharedLength } from "./geo/join";
 import { area, dist, type Point, type Polygon, rectangle } from "./geo/polygon";
 import { checkLayout, zoneAllows } from "./rules/check";
 import { plotNumbers } from "./parcelId";
-import { buildSiteCard, mixedPlots, plotsOf, type SitePart, SiteRefused, siteTitle } from "./site";
+import { buildSiteCard, missingPlots, mixedPlots, plotsOf, type SitePart, SiteRefused, siteTitle } from "./site";
 import { loadSkills, type Skill } from "./skills";
 import type { LayoutElement, ParcelCard, ParcelSources, Zoning } from "./types";
 import { planAreas } from "./zoneAreas";
@@ -161,6 +161,18 @@ describe("plots that differ", () => {
     const road = site({ zones: [], landUse: [{ code: "dr", polygon: [rectangle(60, 20, 40, 40, 0)] }] });
     expect(road.gaps.map((g) => g.id)).toContain("road-in-site");
     expect(mixedPlots(road).plan).toBe(false);
+  });
+
+  test("a road plot does not count towards the area that the limits are of", () => {
+    const own = plotArea(site({ zones: [] }));
+    const road = site({ zones: [], landUse: [{ code: "dr", polygon: [rectangle(60, 20, 40, 40, 0)] }] });
+    expect([own, plotArea(road)].map(Math.round)).toEqual([3200, 1600]);
+  });
+
+  test("a site that cannot be put together says which plots are missing", () => {
+    const { id } = squareSources();
+    expect(missingPlots(site(), { parcelId: id, plots: [id, EAST] })).toBe("");
+    expect(missingPlots(squareCard(), { parcelId: id, plots: [id, EAST] })).toContain(`Brakuje: ${EAST}`);
   });
 
   test("what cannot be one site is refused with the reason", () => {

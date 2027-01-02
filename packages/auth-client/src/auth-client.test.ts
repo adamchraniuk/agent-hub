@@ -56,6 +56,19 @@ test("a service that is down is a failure, not a missing session", async () => {
   await expect(client.identify(new Headers({ authorization: `Bearer ${token}` }))).rejects.toThrow(AuthUnavailable);
 });
 
+test("keys that the service cannot give are a failure too, and nobody is signed out because of it", async () => {
+  const failing = await startTestAuth();
+  const headers = new Headers(failing.signIn({ role: "user", id: "u2" }));
+  for (const answer of [{ status: 500, body: "{}" }, { status: 200, body: "<html>" }, { status: 200, body: "{}" }]) {
+    const client = createAuth({ url: failing.url });
+    failing.breakKeys(answer);
+    await expect(client.identify(headers)).rejects.toThrow(AuthUnavailable);
+    failing.breakKeys();
+    expect(await client.identify(headers)).toMatchObject({ id: "u2" });
+  }
+  await failing.stop();
+});
+
 test("pages move to the host that has the cookie", () => {
   const client = auth();
   expect(client.canonical("http://localhost:3040/skills?a=1")).toBe("http://127.0.0.1:3040/skills?a=1");

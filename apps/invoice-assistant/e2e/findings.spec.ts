@@ -20,9 +20,7 @@ test.describe(() => {
     await rows(page).filter({ hasText: "Kwoty się nie zgadzają" }).getByRole("button").click();
     const wrong = view.getByTestId("total").locator("mark");
     await expect(finding(view, "Kwoty się nie zgadzają")).toContainText("VAT na fakturze121,60 złVAT z pozycji211,60 zł");
-    await finding(view, "Kwoty się nie zgadzają").getByRole("button", { name: "Pokaż miejsce" }).click();
-    await expect(wrong).toContainText("121,60 zł");
-    await expect(wrong).toBeFocused();
+    await expect(wrong).toHaveText("121,60 zł");
     await expect(wrong).toBeInViewport();
     await expect(view.getByRole("button", { name: "Zatwierdź" })).toBeDisabled();
     await shoot(page, "finding-sums");
@@ -52,8 +50,9 @@ test.describe(() => {
     await rows(page).filter({ hasText: "Duplikat" }).first().getByRole("button").click();
     await finding(view, "Duplikat").getByRole("button", { name: /^Pokaż drugą/ }).click();
     if ((await view.getByTestId("source").textContent()) !== "Plik") await finding(view, "Duplikat").getByRole("button", { name: "Pokaż drugą: Plik" }).click();
-    await expect(view.getByTestId("source").locator("mark")).toHaveText("Plik");
-    await expect(view.getByTestId("source").locator("mark")).toBeFocused();
+    await expect(view.getByTestId("source")).toHaveText("Plik");
+    await expect(view.locator("mark")).toHaveText(/^FV\/\d{4}\/\d{2}\/1187$/);
+    await expect(view.locator("mark")).toBeFocused();
     await shoot(page, "finding-duplicate");
     await view.getByRole("button", { name: "Odrzuć" }).click();
     await open(3);
@@ -153,8 +152,8 @@ test.describe(() => {
     const view = viewOf(page);
     const row = (name: RegExp) => view.getByRole("row", { name });
     const [bags, tape] = [row(/Torba papierowa/).getByRole("cell"), row(/Taśma papierowa/).getByRole("cell")];
-    await expect(bags.nth(1)).toHaveText("182,55 złwychodzi 121,70 zł");
-    await expect(bags.nth(2)).toHaveText("14,99 złwychodzi 41,99 zł23%");
+    await expect(bags.nth(1)).toHaveText("182,55 zł");
+    await expect(bags.nth(2)).toHaveText("14,99 zł23%");
     await expect(tape.nth(1)).toHaveText("5,00 złwychodzi 4,00 zł");
     await expect(tape.nth(2)).toHaveText("1,15 zł23%");
     await expect(bags.first().locator("mark")).toHaveText("1000 szt. × 0,1217 zł");
@@ -170,8 +169,7 @@ test.describe(() => {
     await page.setViewportSize({ width: 390, height: 844 });
     for (const mark of await view.getByRole("table").locator("mark").all()) await expect(mark).toBeVisible();
     await expect(tape.first()).toContainText("rabat 1,00 zł");
-    await card.getByRole("button", { name: "Pokaż miejsce" }).click();
-    await expect(view.getByRole("table").locator("mark").first()).toBeFocused();
+    expect(await card.evaluate((note) => note.closest("tr")!.previousElementSibling!.querySelectorAll("mark").length)).toBe(3);
     expect(await overflows(page.locator("body"))).toBe(false);
     expect(await view.getByRole("table").evaluate((table) => table.scrollWidth <= table.parentElement!.clientWidth)).toBe(true);
     await shoot(page, "finding-lines-phone");

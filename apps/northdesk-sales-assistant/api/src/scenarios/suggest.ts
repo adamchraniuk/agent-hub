@@ -92,7 +92,7 @@ export function namesAProduct(product: string): boolean {
 }
 
 const TAX_ID = /(?<![\d])(?:PL\s?)?(\d{3}[-\s]?\d{3}[-\s]?\d{2}[-\s]?\d{2}|\d{10})(?!\d)/iu;
-const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/u;
+const EMAIL = /(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+/u;
 
 function identifiersIn(message: string): IdentifyExpectation["identifiers"] | undefined {
   const taxId = TAX_ID.exec(message)?.[0]?.trim();

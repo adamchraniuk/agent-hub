@@ -1,5 +1,6 @@
 import type { Measurements } from "./geo/measure";
 import type { Point, Polygon, Segment } from "./geo/polygon";
+import type { Line } from "./geo/ribbon";
 import type { SurveyCrs } from "./geo/projection";
 import type { PlanDrawing } from "./sources/planDrawing";
 
@@ -167,6 +168,8 @@ export interface Zoning {
   conditions: { text: string; quote: string; page: number | null; verified: boolean }[];
   allowedBuildings: string[];
   values: ZoningValues;
+  /** The id of the ZoneArea that the limits are of. Older projects do not have it. */
+  area?: string;
   /** The building type that the parking rate was read or confirmed for. */
   rateUse?: string;
   confirmed: boolean;
@@ -223,6 +226,8 @@ export interface LayoutElement {
   round?: boolean;
   /** A polygon inside the rectangle, as parts of its width and depth from the centre, so it moves, turns and scales with it. */
   outline?: Point[];
+  /** The middle of a path drawn by a person, in the same parts as `outline`, which is made from it. The width is in metres. */
+  line?: Line;
   /** Already there and staying, for example a driveway on the photo. */
   existing?: boolean;
   item?: Furniture;

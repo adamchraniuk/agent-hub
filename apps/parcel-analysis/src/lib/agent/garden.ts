@@ -1,7 +1,8 @@
 import { say } from "language";
 import { z } from "zod";
 import { plotArea } from "../card";
-import { area, areaOf, bounds, intersect, type Point, type Polygon, pointInPolygon, segments, subtract } from "../geo/polygon";
+import { middle, NUDGE, otherShape, PAVING } from "../edits";
+import { area, areaOf, bounds, dist, intersect, type Point, type Polygon, pointInPolygon, segments, subtract } from "../geo/polygon";
 import { lightFor, solidsOf, sunHours, sunMap } from "../garden/sun";
 import { frame, smooth, trimBeds } from "../rules/garden";
 import type { Skill } from "../skills";
@@ -167,7 +168,7 @@ ${screenLanguage()}`;
 }
 
 /** `wrong` is what only this answer can tell. The rules of the layout are checked apart. `words` are the person's own. */
-export function toGarden(answer: Answer, card: ParcelCard, variant: Skill["variants"][number], book = new PlantBook(), words = "", earlier: Layout["about"] = undefined, pieces = new PieceBook()): { layout: Layout; wrong: string[]; lost: string[] } {
+export function toGarden(answer: Answer, card: ParcelCard, variant: Skill["variants"][number], book = new PlantBook(), words = "", earlier: Layout["about"] = undefined, pieces = new PieceBook(), kept: (elements: LayoutElement[]) => LayoutElement[] = (all) => all): { layout: Layout; wrong: string[]; lost: string[] } {
   const seen = new Set<string>();
   const { read, wrong, left } = book.reader(answer.language);
   const chosen = pieces.reader();
@@ -200,11 +201,30 @@ export function toGarden(answer: Answer, card: ParcelCard, variant: Skill["varia
       ...(grown && { ...book.tree(id, plants[0]!), round: true }),
     }];
   });
-  const trimmed = trimBeds(card, elements);
+  const trimmed = trimBeds(card, kept(elements));
   const safeFor = [...new Set([...(earlier?.safeFor ?? []), ...answer.safeFor])];
   const judged = book.judge(card, trimmed, { ...answer, safeFor }, words, left);
   return { layout: { name: variant.name, priority: variant.priority, rationale: answer.rationale, about: { language: answer.language, safeFor, notes: judged.notes }, elements: trimmed }, wrong: [...wrong, ...chosen.wrong, ...pieces.judge(trimmed), ...judged.wrong], lost: judged.lost };
 }
+
+/**
+ * The model returns corners only, and fewer than a round shape has. Paving that it kept gets its own shape back, with the line of a path.
+ * Paving in `held` gets it back in any case, moved at most as far as the agent may move it.
+ */
+export function keepPaving(sent: LayoutElement[], answer: LayoutElement[], held: Set<string>): LayoutElement[] {
+  return answer.map((e) => {
+    const own = sent.find((s) => s.id === e.id);
+    if (!own?.outline || !PAVING.includes(own.kind) || (own.kind !== e.kind && !held.has(own.id))) return e;
+    const seen = { ...own, outline: thin(own.outline) };
+    if (!held.has(own.id) && otherShape(e, seen) > SAME_SHAPE) return e;
+    const [from, to] = [middle(seen), middle(e)];
+    const moved = dist(from, to);
+    const [dx, dy] = moved < 0.02 || (held.has(own.id) && moved > NUDGE) ? [0, 0] : [to[0] - from[0], to[1] - from[1]];
+    const { x, y, width, depth, rotation, outline, line, kind } = own;
+    return { ...e, kind, x: x + dx, y: y + dy, width, depth, rotation, outline, ...(line && { line }) };
+  });
+}
+const SAME_SHAPE = 0.02;
 
 /** The design in the words of the answer, so the model can return the parts it keeps. */
 export function gardenText(elements: LayoutElement[], book = new PlantBook()): string {

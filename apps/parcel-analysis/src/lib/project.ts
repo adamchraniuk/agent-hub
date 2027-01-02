@@ -1,6 +1,7 @@
+import { STEP_IDS, type Step } from "./asked";
 import { say } from "language";
 import { z } from "zod";
-import { cornersOf, crossingsOf, FARTHEST, LARGEST, lighter, LONGEST, plantsIn, TALLEST } from "./rules/size";
+import { cornersOf, crossingsOf, FARTHEST, LARGEST, lighter, LONGEST, MOST_CORNERS, MOST_LINE_POINTS, plantsIn, TALLEST } from "./rules/size";
 import { type Assumptions, type Brief, ELEMENT_KINDS, FURNITURE, type Layout, type LayoutElement, type Zoning } from "./types";
 
 export interface Variant {
@@ -18,6 +19,8 @@ export interface Task {
   due: string;
   /** Card field, rule or assumption that the task is about. */
   about: string;
+  /** Where in the editor it was added. */
+  step?: Step;
   done: boolean;
   result: string;
 }
@@ -27,12 +30,16 @@ export interface Decision {
   reason: string;
   person: string;
   at: string;
+  /** The name of the variant that was shown with it. */
+  variant?: string;
   /** The plots that it was made for, when there were several. */
   plots?: string[];
 }
 
 export interface Project {
   parcelId: string;
+  /** What the person calls it. Without it the project goes by its plots. */
+  name?: string;
   /** The plots of the site, the main one first. Missing for a site of one plot. Only the server changes it, after it has joined them. */
   plots?: string[];
   brief: Brief;
@@ -68,6 +75,8 @@ const wall = z.enum(["front", "right", "back", "left"]);
 export const MAX_NOTES = 4000;
 const place = z.number().min(-FARTHEST).max(FARTHEST);
 const part = z.number().min(-1).max(1);
+/** The corner that a round bend cuts may lie outside the box of the path. */
+const linePart = z.number().min(-2).max(2);
 const tooLarge = { error: () => say("Układ jest zbyt złożony: ma za dużo elementów, narożników, przecięć albo roślin.", "The layout is too complex: it has too many elements, corners, crossings or plants.") };
 
 export const elementsSchema: z.ZodType<LayoutElement[]> = z.array(z.object({
@@ -75,7 +84,8 @@ export const elementsSchema: z.ZodType<LayoutElement[]> = z.array(z.object({
     x: place, y: place, width: z.number().positive().max(LONGEST), depth: z.number().positive().max(LONGEST), rotation: z.number().finite(),
     storeys: z.number().int().positive().max(10).optional(), height: z.number().positive().max(TALLEST).optional(), dwellings: z.number().int().min(0).max(50).optional(),
     openings: z.array(wall).max(8).optional(), spaces: z.number().int().positive().max(500).optional(),
-    round: z.boolean().optional(), outline: z.array(z.tuple([part, part])).min(3).max(400).optional(), existing: z.boolean().optional(),
+    round: z.boolean().optional(), outline: z.array(z.tuple([part, part])).min(3).max(MOST_CORNERS).optional(),
+    line: z.object({ points: z.array(z.tuple([linePart, linePart])).min(2).max(MOST_LINE_POINTS), width: z.number().positive().max(LONGEST), round: z.boolean().optional() }).optional(), existing: z.boolean().optional(),
     item: z.enum(FURNITURE).optional(), piece: text(60).optional(),
     plants: z.array(z.object({ species: text(80).min(1).optional(), name: text(80), count: z.number().int().positive().max(500), spread: z.number().positive().max(20), height: z.number().positive().max(40) })).max(12).optional(),
   })).max(LARGEST.elements, tooLarge).refine((all) => cornersOf(all) <= LARGEST.corners && plantsIn(all) <= LARGEST.plants, tooLarge);
@@ -104,6 +114,7 @@ const zoning = z.object({
   conditions: z.array(z.object({ text: text(1000), ...quote })).max(12),
   allowedBuildings: z.array(text(200)).max(10),
   values: z.object({ maxCoverage: limit, maxFloorAreaRatio: limit, minGreen: limit, maxHeight: limit, parkingPerDwelling: limit, parkingPer1000: limit }),
+  area: text(200).optional(),
   rateUse: text(200).optional(),
   confirmed: z.boolean(),
   acceptedBy: z.literal("agent").optional(),
@@ -112,14 +123,15 @@ const zoning = z.object({
 
 /** What the browser may change. */
 export const projectPatch = z.object({
+  name: text(80).trim(),
   brief: z.object({ buildingType: text(200), minArea: z.number().positive().max(100_000).nullable(), wishes: text(1500) }),
   assumptions: z.object({ access: z.tuple([place, place]).nullable() }),
   zoning: zoning.extend({ others: z.array(z.object({ area: text(200), zoning })).max(5).optional(), toRead: z.literal(true).optional() }).nullable(),
   zoneSymbol: text(40), zoneSymbols: z.record(text(60), text(40)).refine((all) => Object.keys(all).length <= 6), withoutReadLines: z.boolean(),
   skillId: text(80).nullable(), skillReason: text(500),
   variants: z.array(z.object({ layout: layoutSchema, corrections: z.number().int().min(0), edited: z.boolean(), base: elementsSchema.optional() })).max(4),
-  decision: z.object({ verdict: z.enum(["continue", "hold", "reject"]), reason: text(1500).trim().min(1, { error: () => say("Podaj powód decyzji.", "Give a reason for the decision.") }), person: text(100), at: text(40), plots: z.array(text(60)).max(6).optional() }).nullable(),
-  tasks: z.array(z.object({ id: text(60), title: text(300).trim().min(1, { error: () => say("Zadanie musi mieć treść.", "A task needs a text.") }), person: text(100), due: text(20), about: text(200), done: z.boolean(), result: text(1500) })
+  decision: z.object({ verdict: z.enum(["continue", "hold", "reject"]), reason: text(1500).trim().min(1, { error: () => say("Podaj powód decyzji.", "Give a reason for the decision.") }), person: text(100), at: text(40), variant: text(80).optional(), plots: z.array(text(60)).max(6).optional() }).nullable(),
+  tasks: z.array(z.object({ id: text(60), title: text(300).trim().min(1, { error: () => say("Zadanie musi mieć treść.", "A task needs a text.") }), person: text(100), due: text(20), about: text(200), step: z.enum(STEP_IDS).optional(), done: z.boolean(), result: text(1500) })
     .refine((t) => !t.done || t.result.trim(), { error: () => say("Zamknięcie zadania wymaga wpisania wyniku.", "A task closes only with a result.") })).max(100),
 }).partial();
 

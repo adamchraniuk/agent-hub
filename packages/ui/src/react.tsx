@@ -8,6 +8,7 @@ import { holdUnsaved } from "./unsaved";
 
 export { Icon } from "./icon";
 export type { IconName } from "./icons";
+export { useMargin } from "./margin";
 export { Menu } from "./menu";
 
 /** For a form with typed text. `kept` when the page itself keeps the text in another view. */

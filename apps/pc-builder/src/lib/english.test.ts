@@ -4,7 +4,7 @@ import { POST } from "@/app/api/agent/chat/route";
 import { GET } from "@/app/api/agent/route";
 import { POST as readNeedsRoute } from "@/app/api/needs/route";
 import * as fake from "@/testing/fakeModel";
-import { minimums, needs, PARTS } from "@/testing/parts";
+import { minimums, needs, PARTS, worth } from "@/testing/parts";
 import { signedIn, signedOut } from "@/testing/people";
 import { proposeBuild, VARIANTS, withoutClaims } from "./agent/build";
 import { readCommand } from "./agent/command";
@@ -101,7 +101,7 @@ test("a correction goes to the model in the language in which it has to write", 
   const seen: { system: string; prompt: string }[] = [];
   const bad = { cpu: "cpu", motherboard: "board-small", ram: "ram", gpu: "gpu", storage: "disk-sata", psu: "psu", case: "case", cooler: "cooler" };
   const call: ModelCall = async ({ system, prompt, schema }) => { seen.push({ system, prompt }); return schema.parse({ parts: bad, reasons: Object.fromEntries(Object.keys(bad).map((k) => [k, "x"])), summary: "x" }); };
-  await proposeBuild(call, { catalog: PARTS, needs: needs(), fixed: {}, skill: { id: "gaming", title: "", guidance: "", minimums }, variant: VARIANTS[0], language: "en" });
+  await proposeBuild(call, { catalog: PARTS, needs: needs(), fixed: {}, skill: { id: "gaming", title: "", guidance: "", minimums, worth }, variant: VARIANTS[0], language: "en" });
   expect(seen[1]!.prompt).toContain("Disk connector (Motherboard, Disk)");
   expect(seen[0]!.system).toContain("simple English");
   expect(seen[0]!.system).not.toContain("Polish");

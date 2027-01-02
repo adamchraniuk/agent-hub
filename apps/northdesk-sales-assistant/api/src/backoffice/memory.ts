@@ -264,6 +264,7 @@ export const byDecision = ({ decidedAt, createdAt, id }: OrderRequest) => ({ at:
 // Ids are random, not numbered: a sequential id told anyone the next customer's request number.
 export function createMemoryOrderRequests(randomBytes: RandomBytes = cryptoBytes, initial: OrderRequest[] = []): OrderRequestBook {
   const requests: OrderRequest[] = structuredClone(initial);
+  const senders = new Map<string, string>();
   function newId(): string {
     for (;;) {
       const id = `OR-${[...randomBytes(6)].map((byte) => BASE32[byte % 32]).join("")}`;
@@ -272,7 +273,7 @@ export function createMemoryOrderRequests(randomBytes: RandomBytes = cryptoBytes
   }
   const changed = (request: OrderRequest) => { request.version = (request.version ?? 0) + 1; };
   const find = (id: string) => requests.find((item) => item.id === key(id));
-  const add: OrderRequestBook["add"] = (draft, createdAt) => {
+  const add: OrderRequestBook["add"] = (draft, createdAt, sentBy) => {
     const request: OrderRequest = {
       id: newId(),
       ...structuredClone(draft),
@@ -280,6 +281,7 @@ export function createMemoryOrderRequests(randomBytes: RandomBytes = cryptoBytes
       createdAt: createdAt.toISOString(),
     };
     requests.push(request);
+    if (sentBy !== undefined) senders.set(request.id, sentBy);
     return structuredClone(request);
   };
   return {
@@ -296,7 +298,8 @@ export function createMemoryOrderRequests(randomBytes: RandomBytes = cryptoBytes
       return found && structuredClone(found);
     },
     add,
-    send: (draft, createdAt, second) => structuredClone(alreadySent(requests, draft, second)) ?? { request: add(draft, createdAt) },
+    send: (draft, createdAt, second, sentBy) => structuredClone(alreadySent(requests, draft, second)) ?? { request: add(draft, createdAt, sentBy) },
+    sentBy: (id) => senders.get(key(id)),
     decide(id, decision, decidedAt, seen) {
       const request = find(id);
       if (!request) return { ok: false, reason: "not_found" };

@@ -30,6 +30,20 @@ test("work at hand is counted for each agent and state, with the age of the olde
   ]);
 });
 
+test("the log of tasks can show only the errors of the same period that the sums count", async () => {
+  const { store, add } = await setup();
+  const old = await add({ status: "error", startedAt: iso(NOW - 10 * 24 * 60 * 60_000) });
+  const [failed, lost] = [await add({ status: "error" }), await add({ status: "interrupted", agentId: "hub" })];
+  await add({ status: "ok" });
+  await add({ status: "aborted" });
+  const ids = async (asked: Parameters<typeof store.runs>[0]) => (await store.runs(asked)).map(({ id }) => id).sort();
+  expect(await ids({ wrong: true })).toEqual([old, failed, lost].sort());
+  expect(await ids({ wrong: true, period: { days: 7, zone: "Europe/Warsaw" } })).toEqual([failed, lost].sort());
+  expect(await ids({ wrong: true, agentId: "hub", period: { days: 30, zone: "UTC" } })).toEqual([lost]);
+  const { agents } = await store.monitoring.history(7, "Europe/Warsaw");
+  expect(agents.reduce((sum, a) => sum + a.failed + a.interrupted, 0)).toBe(2);
+});
+
 test("stopped and interrupted tasks are counted, but do not spoil the times", async () => {
   const { store, add } = await setup();
   const done = (ms: number, waited: number, rest: Partial<RunRecord> = {}) => add({ ms, endedAt: iso(NOW + ms + waited), ...rest });

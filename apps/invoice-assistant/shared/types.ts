@@ -99,6 +99,11 @@ export interface Undone {
   skipped: { id: string; number: string; why: "undecided" | "taken"; other?: string }[];
 }
 
+/** What went together with one file. */
+export interface Removed {
+  invoices: string[];
+}
+
 /** One click of a person. After taking a decision back the Invoice is `to_check` again. */
 export interface Decision {
   before: InvoiceState;
@@ -128,6 +133,8 @@ export interface Invoice extends InvoiceSummary {
   lines: Line[];
   /** Also those closed as fine. */
   findings: Finding[];
+  /** The ids of the open ones that would go if it were paid today. */
+  ifPaid: string[];
   /** From the first. A decision of the demo data, or from before this history, is not here. */
   decisions: Decision[];
   /** The name of the file from which it was read. */
@@ -204,6 +211,8 @@ export type Finding = DuplicateFinding | SumsFinding | TaxIdFinding | MissingFin
 
 export interface FindingList {
   findings: Finding[];
+  /** Of the whole Office, whatever Company and month were asked about. */
+  matters: number;
 }
 
 /** As in KSeF, for an e-invoice without attachments. */
@@ -276,6 +285,85 @@ export interface View {
   message?: string;
   /** One that waits for a Company. */
   import?: string;
+  /** With the tab "queue", the one to begin with. */
+  finding?: string;
+  tab?: "queue" | "add";
+}
+
+/** An Invoice that a sum of the start may hold more than once, until a person rejects one or closes the Finding. */
+export type Twice = Pick<InvoiceSummary, "id" | "partner" | "number">;
+/** Invoices that the assistant does not check and never counts in its sums, each currency apart. No currency: the amount was not read. */
+export interface Outside { currency: string | null; gross: number; invoices: number }
+type OnStart = Pick<InvoiceSummary, "id" | "companyId" | "partner" | "number" | "gross">;
+export interface DueDay {
+  dueOn: string;
+  gross: number;
+  invoices: OnStart[];
+}
+/** What the start shows beside the matters. Only cost Invoices are in the payments and in the costs. */
+export interface StartSums {
+  /** The day in Poland. */
+  today: string;
+  /** Those without a noted payment. Whether they are paid, nobody knows here. */
+  payments: {
+    /** From the earliest. Those before `today` are late. */
+    days: DueDay[];
+    late: number;
+    /** The document gives no day of payment. */
+    undated: number;
+    /** Not here until a person fills in what was not read. */
+    waiting: number;
+    outside: Outside[];
+    twice: Twice[];
+  };
+  costs: {
+    /** YYYY-MM, or null when no month has a cost. */
+    month: string | null;
+    /** Those with a cost, from the newest. */
+    months: string[];
+    /** Only those with a cost in this month, from the largest. */
+    companies: { id: string; gross: number; categories: { category: Category; gross: number }[] }[];
+    gross: number;
+    waiting: number;
+    outside: Outside[];
+    twice: Twice[];
+  };
+  /** The last ones that came from a file, KSeF or Northdesk, from the newest. */
+  added: (OnStart & Pick<InvoiceSummary, "source" | "currency" | "unsure">)[];
+}
+
+/** Something that only a person can move on, as the desk of the hub shows it. The texts are ready, so the hub need not know Invoices. */
+export interface WaitingThing {
+  id: string;
+  /** "blocking" is a Finding that stops an approval. */
+  kind: "blocking" | "message" | "import" | "finding" | "invoices";
+  title: string;
+  /** The Company, or empty when it is not known yet. */
+  company: string;
+  detail: string;
+  amount: string;
+  /** What the button does. */
+  action: string;
+  /** How many Invoices, Findings or imports this one row stands for. */
+  many: number;
+  /** From when it waits, or null when nobody knows. */
+  since: string | null;
+  view: View;
+  /** The one Invoice whose trail can be followed from here. */
+  invoice?: string;
+  /** The person may close it as fine, with one of these reasons or their own. None are offered where closing opens the way to an approval. */
+  fine?: { reasons: string[] };
+  /** The Company has been asked about it: when, and the day from which it waits for the person again. */
+  answer?: { asked: string; until: string };
+  /** Things with the same key can be one row. `name` is what tells this one from the others. */
+  alike?: { key: string; name: string; title: string; detail: string; view: View };
+  /** The keys of the matters that this row stands for. A draft and an import are none. */
+  matters?: string[];
+}
+export interface WaitingThings {
+  things: WaitingThing[];
+  /** How many there are to go through one by one. Alike ones are not put together, and a draft does not hide the Findings that it is about. */
+  matters: number;
 }
 
 /** An answer of the agent as a card, with ready texts, so that the hub can draw it without knowing Invoices. */
@@ -310,6 +398,32 @@ export interface FindingText {
 export interface SaidFinding {
   said: Both<FindingText>;
   invoice?: string;
+}
+
+/** An Invoice as a person who follows a matter sees it. A value that was not read is null, or an empty text. */
+export interface FollowedInvoice extends Pick<InvoiceSummary, "id" | "direction" | "state" | "source" | "dueOn" | "paidOn" | "currency"> {
+  /** In whose books it is. */
+  company: string;
+  number: string;
+  seller: string;
+  buyer: string;
+  issuedOn: string | null;
+  net: number | null;
+  vat: number | null;
+  gross: number | null;
+  lines: Pick<Line, "name" | "quantity" | "unit" | "unitPrice" | "net">[];
+  /** From the oldest. */
+  decisions: Decision[];
+  /** The open ones. */
+  findings: SaidFinding[];
+  /** Those of them that would go if it were paid today. */
+  ifPaid: SaidFinding[];
+  view: View;
+}
+/** The Invoices of one order of Northdesk: the sale, and the cost when the buyer is a Company of the Office too. Or one Invoice without an order. */
+export interface FollowedInvoices {
+  order: string | null;
+  invoices: FollowedInvoice[];
 }
 
 /**

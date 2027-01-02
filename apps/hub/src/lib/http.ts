@@ -3,6 +3,8 @@ import { z } from "zod";
 
 /** The message is safe to show: it was written in this app or by an agent for its own user. */
 export class AgentProblem extends Error {}
+/** The agent refused the confirmation before it did anything with it. */
+export class NothingSent extends AgentProblem {}
 
 const problem = z.object({ error: z.string() });
 

@@ -102,7 +102,7 @@ export function createCompatibility(devices: DeviceEntry[]): Compatibility {
 
       function answer(
         codes: string[],
-        found: Pick<CompatibilityResult, "device" | "source" | "deviceKind">,
+        found: Pick<CompatibilityResult, "device" | "source" | "deviceKind" | "codeOfAnotherDevice">,
         status: "matched" | "suggested",
       ): CompatibilityResult {
         const products = productsFor(codes);
@@ -116,27 +116,31 @@ export function createCompatibility(devices: DeviceEntry[]): Compatibility {
       }
 
       const key = deviceKey(asked);
-      const code = givenCode ?? [key, asked].find((text) => text && isCode(text)) ?? sizeCode(asked);
+      const ownDevice = asked ? ownNamed(asked) : undefined;
+      const table = ownDevice ? [ownDevice] : ((key && byKey.get(key)) || []);
+      const codeOfAnotherDevice = givenCode && table.length && !table.some((entry) => codesOf(entry).some((each) => codeKey(each) === codeKey(givenCode)))
+        ? display(givenCode)
+        : undefined;
+      const other = codeOfAnotherDevice && { codeOfAnotherDevice };
+      const code = codeOfAnotherDevice ? undefined : givenCode ?? [key, asked].find((text) => text && isCode(text)) ?? sizeCode(asked);
       if (code) {
         const codeKind = kindOfCode.get(codeKey(code));
         const deviceKind = (codeKind && DEVICE_OF[codeKind]) ?? askedKind;
         return answer([code], { ...(deviceKind && { deviceKind }), ...(isCode(code) && { source: "catalogue" as const }) }, "matched");
       }
 
-      const ownDevice = asked ? ownNamed(asked) : undefined;
       if (ownDevice) {
-        return answer(codesOf(ownDevice, kind), { deviceKind: deviceKindOf(ownDevice), device: ownDevice.device, source: "catalogue" }, "matched");
+        return answer(codesOf(ownDevice, kind), { deviceKind: deviceKindOf(ownDevice), device: ownDevice.device, source: "catalogue", ...other }, "matched");
       }
 
       if (!key) return unknown();
 
-      const known = byKey.get(key);
-      if (known) {
-        const [first] = known;
-        const codes = [...new Set(known.flatMap((entry) => codesOf(entry, kind)))];
+      if (table.length) {
+        const [first] = table;
+        const codes = [...new Set(table.flatMap((entry) => codesOf(entry, kind)))];
         return answer(
           codes,
-          { deviceKind: first ? deviceKindOf(first) : "printer", device: known.length === 1 && first ? first.device : asked, source: "catalogue" },
+          { deviceKind: first ? deviceKindOf(first) : "printer", device: table.length === 1 && first ? first.device : asked, source: "catalogue", ...other },
           "matched",
         );
       }

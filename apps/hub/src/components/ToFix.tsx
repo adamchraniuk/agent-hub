@@ -14,8 +14,9 @@ export function ToFix() {
   const [problem, setProblem] = useState("");
   const act = (work: Promise<unknown>) => work.then(() => { setProblem(""); reload(); }, (e) => setProblem(messageOf(e)));
   return (
-    <section className="panel" aria-label={say("Do poprawy", "To fix")}>
-      <h2>{say("Do poprawy", "To fix")}</h2>
+    <section aria-label={say("Do poprawy", "To fix")}>
+      <h2>{say("Do poprawy", "To fix")}{!!data && `: ${data.length}`}</h2>
+      {!!data?.length && <p>{say("Odpowiedzi ocenione w czacie jako złe.", "Answers marked as bad in the chat.")}</p>}
       {(problem || error) && <p className="problem">{problem || error}</p>}
       {data?.length === 0 && <p className="quiet">{say("Nic tu nie ma. Oceń odpowiedź w czacie jako złą, a trafi na tę listę.", "Nothing here. Mark an answer in the chat as bad, and it comes to this list.")}</p>}
       <ul className="lines">{data?.map((run) => {
@@ -24,7 +25,7 @@ export function ToFix() {
         return (
           <li key={run.id}>
             <span><small>{names[run.agentId]} · {when(run.startedAt)}</small><strong>{run.request ?? say("Bez treści", "No content")}</strong>{reason && <small>{say("Źle:", "Wrong:")} {reason}</small>}{rightAgent && <small>{say("Powinien odpowiedzieć:", "Should have answered:")} {names[rightAgent]}</small>}</span>
-            <span className="tools"><Link href={`/runs/${run.id}`}>{say("Przebieg", "Run")}</Link>
+            <span className="tools"><Link className="tap" href={`/runs/${run.id}`}>{say("Przebieg", "Run")}</Link>
               {caseAt ? <span className="flag good">{say("przypadek zapisany", "case saved")}</span> : <button type="button" onClick={() => void act(api(`${url}/case`, { method: "POST" }))}>{say("Utwórz przypadek testowy", "Make a test case")}</button>}
               <button type="button" onClick={() => void act(api(url, { method: "PATCH", body: { fixed: true } }))}>{say("Poprawione", "Fixed")}</button></span>
           </li>

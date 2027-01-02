@@ -1,5 +1,6 @@
 import { useSay } from "language/react";
 import { useEffect, useRef } from "react";
+import type { Box, Point } from "@/lib/geo/polygon";
 import { named } from "@/lib/names";
 import type { Mark, Note } from "@/lib/rules/marks";
 import type { Place } from "./Drawing";
@@ -7,6 +8,12 @@ import type { Place } from "./Drawing";
 const EDGE = 18;
 const BUBBLE = { width: 292, height: 210 };
 const LIFT = 24;
+const SIGN_PX = 17;
+/** Where the signs lie on the plot, so that nothing is written under them. */
+export const signSpots = (marks: Mark[], perPixel: number, view: Box) => {
+  const inside = (v: number, from: number, to: number) => Math.min(Math.max(v, from + EDGE * perPixel), to - EDGE * perPixel);
+  return marks.map((m) => ({ at: [inside(m.at[0], view.minX, view.maxX), inside(m.at[1] + (m.elements.length > 1 ? 0 : LIFT) * perPixel, view.minY, view.maxY)] as Point, radius: SIGN_PX * perPixel }));
+};
 
 interface Props {
   place: Place;
@@ -15,7 +22,8 @@ interface Props {
   canUndo: boolean;
   onOpen: (id: string | null) => void;
   onUndo: () => void;
-  onTask: (note: Note) => void;
+  /** Absent while the project is changing. */
+  onTask?: (note: Note) => void;
 }
 
 export function Marks({ place: { toScreen, size: [width, height], covered }, marks, open, canUndo, onOpen, onUndo, onTask }: Props) {
@@ -52,7 +60,7 @@ export function Marks({ place: { toScreen, size: [width, height], covered }, mar
               <strong>{named(n.title)}</strong>
               <p>{n.detail}</p>
               <small>{named(n.source)}</small>
-              {n.status === "verify" && <button type="button" className="s" onClick={() => onTask(n)}>{say("Dodaj zadanie", "Add a task")}</button>}
+              {n.status === "verify" && <button type="button" className="s" disabled={!onTask} onClick={() => onTask?.(n)}>{say("Dodaj zadanie", "Add a task")}</button>}
             </div>
           ))}
           <div className="row">

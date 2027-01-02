@@ -10,6 +10,8 @@ export interface Settings {
   model?: string;
   auth?: string;
   database?: string;
+  /** 64 hexadecimal digits. Without it the key is in a file that the program makes. */
+  originalsKey?: string;
 }
 
 /** Docker without a model starts every agent with `fake:demo`, for which this one has no prepared answers. */
@@ -26,5 +28,6 @@ export function readSettings(env: Env = process.env): Settings {
     model: NO_MODEL.includes(model) ? undefined : model,
     auth: env.AUTH_URL?.trim() || undefined,
     database: env.DATABASE_URL?.trim() || undefined,
+    originalsKey: env.INVOICES_KEY?.trim() || undefined,
   };
 }

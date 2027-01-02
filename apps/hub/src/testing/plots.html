@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8"><title>Działki</title>
+<h1></h1><p role="status"></p><p id="version"></p><button id="open">Otwórz projekt</button><button id="other">Wariant 2</button>
+<script>
+  // Takes messages from the hub like the real app of parcel-analysis.
+  const [PLOT, NAME] = ["326201_1.4119.16/9", "Dom dla rodziców"];
+  let now = {};
+  const send = (message) => parent.postMessage(message, "*");
+  const show = (view) => {
+    now = view;
+    document.querySelector("h1").textContent = view.parcel ? `projekt ${view.parcel} wariant ${view.variant ?? 0}` : { tasks: "zadania", new: `mapa ${view.at ?? ""}` }[view.tab] ?? "projekty";
+    if (view.parcel === PLOT) send({ type: "open", parcel: PLOT, variant: Number(view.variant ?? 0), title: NAME });
+  };
+  const go = (view, how) => { show(view); send({ type: "place", ...view, how }); };
+  show(Object.fromEntries(new URLSearchParams(location.search)));
+  addEventListener("message", ({ data }) => {
+    document.querySelector("[role=status]").textContent = data.busy ? "Agent pracuje" : "";
+    document.querySelector("#version").textContent = data.version;
+    show(data.showing.view);
+  });
+  document.querySelector("#open").onclick = () => go({ parcel: PLOT, step: "design" }, "pushState");
+  document.querySelector("#other").onclick = () => go({ ...now, variant: "1" }, "replaceState");
+  send({ type: "ready" });
+</script>

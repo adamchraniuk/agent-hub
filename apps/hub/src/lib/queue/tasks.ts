@@ -2,12 +2,13 @@ import { generateId } from "ai";
 import { Queue } from "bullmq";
 import { say, spoken } from "language";
 import type { Redis } from "ioredis";
+import { type AppId, APPS } from "../apps";
 import { config } from "../config";
-import { type AgentId, type FileRef, type HubLoad, isActive, type RunRecord, type TalkEvent, type TurnContext } from "../contract";
+import { type AgentId, type CardAct, type FileRef, type HubLoad, isActive, type RunRecord, type TalkEvent, type TurnContext } from "../contract";
 import { Conflict, NotFound, Unavailable } from "../respond";
 import { requestOf, titleOf } from "../files";
 import type { HubStore } from "../store/db";
-import { filesOf, textOf, untilQuestion } from "../stream/thread";
+import { actOf, filesOf, textOf, untilQuestion } from "../stream/thread";
 import { RunLog } from "./log";
 import { ALIVE, CANCEL, connect, DAY, DESK, QUEUE } from "./redis";
 import { settle } from "./settle";
@@ -81,10 +82,12 @@ export class Tasks {
     return { id: generateId(), agentId: "hub", route: null, status: "queued", startedAt: new Date().toISOString(), ms: 0, steps: [], language: spoken(), ...rest };
   }
 
-  async ask({ id, text, files = [], context, owner }: { id: string; text: string; files?: FileRef[]; context: TurnContext; owner: string }): Promise<string> {
+  async ask({ id, text, files = [], act, context, owner, app }: { id: string; text: string; files?: FileRef[]; act?: CardAct; context: TurnContext; owner: string; /** Written in it, so the message is for its agent and nobody has to choose. */ app?: AppId }): Promise<string> {
+    const agentId = app && APPS[app].agent;
+    if (agentId && [...files, ...(act ? [act] : [])].some((one) => one.agentId !== agentId)) throw new Conflict(say("To jest dla innego agenta niż ta aplikacja.", "This is for another agent than that of this app."));
     await this.ready();
-    const run = this.create({ conversationId: id, messageId: generateId(), context, request: requestOf(say, text, files).slice(0, MAX_REQUEST) });
-    await this.store.ask(run, { id: generateId(), role: "user", parts: [...(text ? [{ type: "text" as const, text }] : []), ...(files.length ? [{ type: "data-files" as const, data: files }] : [])] }, titleOf(text, files).slice(0, TITLE), owner);
+    const run = this.create({ conversationId: id, messageId: generateId(), context, ...(agentId && { agentId, route: { decision: "stay", agentId, by: "rule", reason: say("Wiadomość napisana w aplikacji tego agenta.", "A message written in the app of this agent."), ms: 0 } }), request: requestOf(say, text, files).slice(0, MAX_REQUEST) });
+    await this.store.ask(run, { id: generateId(), role: "user", parts: [...(text ? [{ type: "text" as const, text }] : []), ...(files.length ? [{ type: "data-files" as const, data: files }] : []), ...(act ? [{ type: "data-act" as const, data: act }] : [])] }, titleOf(text, files).slice(0, TITLE), owner);
     return this.start(run);
   }
 
@@ -107,9 +110,13 @@ export class Tasks {
     if (!message || !question) throw new Conflict(say("Tej odpowiedzi już nie ma.", "This answer no longer exists."));
     const files = filesOf(question);
     if (files[0] && chosen && chosen !== files[0].agentId) throw new Conflict(say("Ten agent nie przyjmuje plików z tej wiadomości.", "This agent does not take the files of this message."));
+    const act = actOf(question);
+    if (act && chosen && chosen !== act.agentId) throw new Conflict(say("To przycisk z karty innego agenta.", "This is a button on the card of another agent."));
     const agentId = chosen ?? (old.agentId === "hub" ? undefined : old.agentId);
     const run = this.create({
       conversationId: old.conversationId, messageId: old.messageId, context: old.context, request: message.metadata?.asked ?? requestOf(say, textOf(question), files).slice(0, MAX_REQUEST),
+      // Chosen anew, the whole message would go to the other agents a second time.
+      ...(!agentId && message.metadata?.asked && old.route && { route: { ...old.route, ms: 0 } }),
       ...(agentId && { agentId, route: { decision: agentId === old.agentId ? "stay" as const : "handoff" as const, agentId, by: "rule" as const, reason: chosen ? say("Agent wybrany ręcznie.", "Agent chosen by hand.") : say("Powtórzone na Twoją prośbę.", "Repeated at your request."), ms: 0 } }),
     });
     await this.store.again(run);

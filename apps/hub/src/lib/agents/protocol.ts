@@ -19,18 +19,20 @@ const both = <T extends z.ZodType>(value: T) => z.object({ pl: value, en: value 
 const direction = z.enum(["sales", "cost"]);
 const grosze = z.number().int();
 const sums = { net: grosze, vat: grosze, gross: grosze };
-const invoicesView = z.object({ company: text.optional(), month: text.optional(), state: text.optional(), invoice: text.optional(), message: text.optional(), import: text.optional() });
-const saidFindings = z.array(z.object({ said: both(z.object({ title: text, tag: text, detail: text, amount: text })), invoice: text.optional() }));
+export const invoicesView = z.object({ company: text.optional(), month: text.optional(), state: text.optional(), invoice: text.optional(), message: text.optional(), import: text.optional(), finding: text.optional(), tab: z.enum(["queue", "add"]).optional() });
+export const saidFindings = z.array(z.object({ said: both(z.object({ title: text, tag: text, detail: text, amount: text })), invoice: text.optional() }));
+
+export const pcLine = z.object({ kind: text, name: text, reason: text, price: text, part: text.optional(), size: z.number().nullish(), shape: text.nullish() });
 
 /** What each kind of card must hold. The rest of a card's data is the agent's own and goes back to it unread. */
 const CARDS = {
   pcBuilds: z.looseObject({
     summary: text,
-    cards: z.array(z.object({ name: text, total: text, budget: text, lines: z.array(z.object({ kind: text, name: text, reason: text, price: text })), ok: z.boolean(), verdict: text, checks: z.array(z.object({ title: text, detail: text })) })),
+    cards: z.array(z.object({ name: text, total: text, budget: text, lines: z.array(pcLine), ok: z.boolean(), verdict: text, checks: z.array(z.object({ title: text, detail: text })) })),
   }),
   parcel: z.looseObject({ parcelId: text, plots: z.array(text).optional(), area: z.number(), zone: text.nullable(), variants: z.number(), zoningRead: z.boolean(), zoningConfirmed: z.boolean() }),
   map: z.object({ label: text, at: z.tuple([z.number(), z.number()]).nullable(), zoom: z.number() }),
-  text: z.looseObject({ title: text, result: text, changes: z.array(z.object({ before: text, after: text, reason: text, blocked: text })), notes: text, warnings: z.array(text) }),
+  text: z.looseObject({ title: text, result: text, changes: z.array(z.object({ before: text, after: text, reason: text, blocked: text, left: z.boolean().optional() })), source: z.object({ id: text, text, at: z.array(z.number().int().nonnegative()) }).optional(), notes: text, warnings: z.array(text) }),
   invoices: z.looseObject({
     title: text, label: text, attention: z.boolean(), more: text,
     rows: z.array(z.object({ title: text, detail: text, amount: text, tag: text.optional(), invoice: text.optional(), import: text.optional() })),
@@ -63,6 +65,7 @@ const about = z.object({
   protocol: z.literal(1),
   model: z.object({ ready: z.boolean(), name: text, message: text }),
   skills: z.boolean().optional(),
+  acts: z.boolean().optional(),
   files: takenFiles.optional(),
   graph,
   example: z.object({ date: text, steps: z.array(step) }).nullable(),
@@ -111,10 +114,12 @@ async function passOn(body: ReadableStream<Uint8Array>, name: string, writer: Hu
 interface Local extends Omit<AgentAdapter, "status" | "run" | "result" | "takeFile"> {
   id: Exclude<AgentId, "northdesk">;
   selected?: (context: TurnContext) => string | number | undefined;
+  /** What the page beside the conversation shows. */
+  open?: (context: TurnContext) => string | undefined;
 }
 
 /** Says by name that the agent does not answer when its time is up. Work that somebody else stopped ends as it was stopped. */
-async function inTime<Found>(agent: string, ms: number, work: (signal: AbortSignal) => Promise<Found>, stop?: AbortSignal): Promise<Found> {
+export async function inTime<Found>(agent: string, ms: number, work: (signal: AbortSignal) => Promise<Found>, stop?: AbortSignal): Promise<Found> {
   const limit = AbortSignal.timeout(ms);
   return work(stop ? AbortSignal.any([stop, limit]) : limit).catch((cause: unknown) => {
     throw limit.aborted && !stop?.aborted ? new AgentProblem(say(`Agent „${agent}” nie odpowiada. Spróbuj ponownie.`, `The agent “${agent}” does not answer. Try again.`), { cause }) : cause;
@@ -122,12 +127,12 @@ async function inTime<Found>(agent: string, ms: number, work: (signal: AbortSign
 }
 
 /** An agent that speaks the common protocol: `GET /api/agent`, `POST /api/agent/chat` and, when it needs them, `GET /api/agent/artifact` and `POST /api/agent/files`. */
-export function localAgent({ selected, ...own }: Local): AgentAdapter {
+export function localAgent({ selected, open, ...own }: Local): AgentAdapter {
   const agent: AgentAdapter = {
     ...own,
     async status(who) {
-      const { model, skills, files } = await aboutAgent(agent, who, AbortSignal.timeout(STATUS_MS));
-      return { up: true, modelReady: model.ready, skills, files, model: model.name, message: model.message || undefined };
+      const { model, skills, acts, files } = await aboutAgent(agent, who, AbortSignal.timeout(STATUS_MS));
+      return { up: true, modelReady: model.ready, skills, acts, files, model: model.name, message: model.message || undefined };
     },
     async result(kind, key, who) {
       const name = agentNames(say)[own.id];
@@ -140,11 +145,11 @@ export function localAgent({ selected, ...own }: Local): AgentAdapter {
         return (await answerOf(response, agentName, z.object({ id: text.min(1).max(200) }))).id;
       }, stop);
     },
-    async run({ runId, thread, text, files, context, skills, who, writer, step, signal }) {
+    async run({ runId, thread, text, files, act, context, skills, who, writer, step, signal }) {
       const name = agentNames(say)[own.id];
       const last = lastCard(thread, own.id);
       const response = await reach(`${own.url()}/api/agent/chat`, name, {
-        method: "POST", headers: { ...who.headers, [RUN_HEADER]: runId, "Content-Type": "application/json" }, body: JSON.stringify({ text, last: last?.data ?? null, selected: selected?.(context), artifact: last?.artifact?.key, ...(skills.length && { skills }), ...(files.length && { files: files.map(({ id, name }) => ({ id, name })) }) }), signal,
+        method: "POST", headers: { ...who.headers, [RUN_HEADER]: runId, "Content-Type": "application/json" }, body: JSON.stringify({ text, last: last?.data ?? null, selected: selected?.(context), open: open?.(context), artifact: last?.artifact?.key, ...(skills.length && { skills }), ...(files.length && { files: files.map(({ id, name }) => ({ id, name })) }), act }), signal,
       });
       if (response.status === 404) throw new AgentProblem(say(`Agent „${name}” działa w starej wersji, bez czatu dla huba. Zaktualizuj go i uruchom ponownie.`, `The agent “${name}” runs in an old version, without a chat for the hub. Update it and start it again.`));
       if (!response.ok || !response.body) throw await problemFrom(response, name);

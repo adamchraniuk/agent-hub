@@ -52,9 +52,9 @@ test("nobody registers alone, takes a role, or uses the closed addresses", async
   for (const cookie of ["", jan, await guest()]) {
     expect([401, 403]).toContain(await post("admin/create-user", { email: "x@example.com", password: PASSWORD, name: "X", role: "admin" }, cookie));
   }
-  await post("update-user", { role: "admin" }, jan);
-  await post("update-user", { isAnonymous: true }, jan);
-  expect((await who(jan))?.role).toBe("user");
+  const visitor = await guest();
+  for (const body of [{ role: "admin" }, { isAnonymous: true }, { name: "Boss" }]) for (const cookie of [jan, visitor]) for (const path of ["update-user", "update-user/"]) expect(await post(path, body, cookie)).toBe(404);
+  expect([await who(jan), await who(visitor)]).toMatchObject([{ role: "user", name: "jan" }, { role: "guest", name: "Gość" }]);
   for (const path of ["sign-in/anonymous", "admin/impersonate-user", "admin/remove-user", "delete-anonymous-user"]) expect(await post(path, {}, jan)).toBe(404);
   expect((await request("/api/auth/token", { headers: { cookie: jan } })).status).toBe(404);
 });
@@ -144,6 +144,29 @@ test("the changes on that page work at once for the person's session", async () 
   await change("revoke-user-sessions", { userId: user.id });
   expect(await who(zoe)).toBeNull();
   expect(await signIn("zoe@example.com")).toBe("");
+});
+
+test("no admin takes the role or the access from themselves, so one always stays", async () => {
+  const id = await addPerson("ostatnia@example.com", "admin");
+  const other = await addPerson("inny@example.com", "admin");
+  const cookie = await signIn("ostatnia@example.com");
+  const ask = (path: string, json: unknown) => request(`/api/auth/${path}`, { json, headers: { cookie } });
+  for (const userId of [id, [id]]) {
+    for (const role of ["user", ["user"], [], "admin"]) {
+      expect((await ask("admin/set-role", { userId, role })).status).toBe(400);
+      expect((await ask("admin/update-user", { userId, data: { name: "Ostatnia", role } })).status).toBe(400);
+    }
+    for (const data of [{ banned: true }, { banned: "true" }, { banned: 1 }, { isAnonymous: true }]) expect((await ask("admin/update-user", { userId, data })).status).toBe(400);
+    expect((await ask("admin/ban-user", { userId })).status).toBe(400);
+  }
+  for (const path of ["admin/remove-user", "delete-user", "delete-anonymous-user"]) expect((await ask(path, { userId: id, password: PASSWORD })).status).toBe(404);
+  expect(await who(cookie)).toMatchObject({ id, role: "admin", name: "ostatnia" });
+
+  expect(((await (await ask("admin/set-role", { userId: id, role: "user" })).json()) as { code: string }).code).toBe("YOU_CANNOT_CHANGE_YOUR_OWN_ACCESS");
+  expect((await ask("admin/update-user", { userId: id, data: { name: "Nowe imię" } })).status).toBe(200);
+  expect((await ask("admin/update-user", { userId: other, data: { role: ["user"] } })).status).toBe(200);
+  expect((await ask("admin/set-role", { userId: other, role: "admin" })).status).toBe(200);
+  expect(await makeAdmin(accounts, "ostatnia@example.com", PASSWORD)).toBe("changed");
 });
 
 test("no answer to a person carries a token, and one that they get is of no use without the session", async () => {

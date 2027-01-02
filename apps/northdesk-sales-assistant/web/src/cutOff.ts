@@ -16,6 +16,13 @@ export const isLost = (part: SalesPart): boolean =>
 export const canRetry = (last: SalesMessage | undefined): boolean =>
   last?.role !== "assistant" || !last.parts.some((part) => isTool(part) && (("approval" in part && part.approval?.approved !== undefined && !part.approval.isAutomatic) || (isOrder(part) && "state" in part && part.state === "output-available")));
 
+/** The server refused the confirmation before it started anything, so this order is known not to have been sent. */
+export function withRefusal(messages: SalesMessage[], message: string): SalesMessage[] {
+  const errorText = `ToolRefusal: ${JSON.stringify({ code: "confirmation_required", message })}`;
+  return messages.map((each, index) =>
+    index < messages.length - 1 ? each : { ...each, parts: each.parts.map((part) => (isConfirmed(part) ? ({ ...part, state: "output-error", errorText } as SalesPart) : part)) });
+}
+
 /** The model refuses a history that holds a call without a result, so each one gets a result that says it is not known. */
 export function withResults(messages: SalesMessage[]): SalesMessage[] {
   return messages.map((message) => ({

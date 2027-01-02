@@ -73,6 +73,11 @@ const ACCOUNT_EXISTS: ToolRefusal = {
   message: "Ta firma ma już konto w Northdesk. Sprawdzimy je i wyślemy prośbę na to konto.",
 };
 
+const EMAIL_OF_ANOTHER: ToolRefusal = {
+  code: "account_exists",
+  message: "Ten adres e-mail jest już zarejestrowany na koncie innej firmy w Northdesk. Proszę podać inny adres e-mail dla nowej firmy albo zamówić na tamto konto.",
+};
+
 async function refusal(promise: Promise<unknown>) {
   try {
     await promise;
@@ -908,7 +913,7 @@ describe("requestOrder from someone without the registered e-mail", () => {
     expect(await refusal(run(tools, "requestOrder", { delivery: DELIVERY, newCustomer: known, proof: GUEST, lines: LINES }))).toEqual(ACCOUNT_EXISTS);
     expect(await refusal(run(tools, "requestOrder", { delivery: DELIVERY, newCustomer: known, proof: PROOF_0002, lines: LINES }))).toEqual(ACCOUNT_EXISTS);
     // A new tax id with the e-mail registered on another account.
-    expect(await refusal(run(tools, "requestOrder", { delivery: DELIVERY, newCustomer: NEW_CUSTOMER, proof: PROOF_0002, lines: LINES }))).toEqual(ACCOUNT_EXISTS);
+    expect(await refusal(run(tools, "requestOrder", { delivery: DELIVERY, newCustomer: NEW_CUSTOMER, proof: PROOF_0002, lines: LINES }))).toEqual(EMAIL_OF_ANOTHER);
     expect(await deps.customers.list()).toHaveLength(3);
     expect(await deps.orderRequests.list()).toHaveLength(1);
   });
@@ -933,6 +938,20 @@ describe("requestOrder from someone without the registered e-mail", () => {
     expect((await deps.orderRequests.list()).filter((request) => request.receipt).map((request) => request.customer.id)).toEqual(["CUS-0004", "CUS-0004"]);
   });
 
+  test("a second company with the same e-mail and no NIP is not sent to the first one's account", async () => {
+    const { tools, deps } = setup();
+    const { taxId: _, ...first } = NEW_CUSTOMER;
+    const send = (company: string, lines = LINES) => run(tools, "requestOrder", { delivery: DELIVERY, newCustomer: { ...first, company }, proof: GUEST, lines });
+    await send(first.company);
+    expect(await refusal(send("Brzozowa Pracownia"))).toEqual(EMAIL_OF_ANOTHER);
+    expect((await send(first.company.toUpperCase(), [{ sku: "WRI-BP-BLU", quantity: 1 }])).request.customer.company).toBe(first.company);
+    expect(await deps.customers.list()).toHaveLength(4);
+    expect(await deps.orderRequests.list()).toHaveLength(2);
+
+    await run(tools, "requestOrder", { delivery: DELIVERY, newCustomer: { ...first, company: "Biuro Rachunkowe" }, proof: "biuro@example.com", lines: LINES });
+    expect((await run(tools, "requestOrder", { delivery: DELIVERY, newCustomer: { ...first, company: "Biuro Rachunkowe" }, proof: "biuro@example.com", lines: LINES })).alreadyOpen).toBe(true);
+  });
+
   test("an empty tax id matches no account", async () => {
     const { tools, deps } = setup();
     const { taxId: _, ...withoutTaxId } = NEW_CUSTOMER;
@@ -942,7 +961,7 @@ describe("requestOrder from someone without the registered e-mail", () => {
     expect(other.createdCustomer?.id).toBe("CUS-0005");
     // The same e-mail without a NIP under another company is still the account it is registered on.
     expect(await refusal(run(tools, "requestOrder", { delivery: DELIVERY, newCustomer: { ...NEW_CUSTOMER, taxId: "1234563218" }, proof: GUEST, lines: LINES }))).toEqual(
-      ACCOUNT_EXISTS,
+      EMAIL_OF_ANOTHER,
     );
     for (const taxId of ["PL", " - ", "0000000000"]) {
       expect(await run(tools, "identifyCustomer", { taxId })).toEqual({ status: "not_found" });

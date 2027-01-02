@@ -4,14 +4,14 @@ import { RUN_HEADER } from "model-usage";
 import { z } from "zod";
 import { config } from "../config";
 import type { Acting, AgentAdapter, GraphView, HubMessage, RunStep } from "../contract";
-import { AgentProblem, askAgent, problemFrom, reach } from "../http";
+import { AgentProblem, askAgent, NothingSent, problemFrom, reach } from "../http";
 import { INTERNAL_TOOLS } from "@/components/northdeskNames";
 
 const NAME = "Northdesk";
 /** The agent's own limit for one chat. */
 const MAX_THREAD = 60;
 
-const unfinished = (part: HubMessage["parts"][number], isLast: boolean) => "state" in part && (part.state === "input-streaming" || part.state === "input-available" || (part.state === "approval-responded" && !isLast));
+const unfinished = (part: HubMessage["parts"][number], isLast: boolean) => "state" in part && (part.state === "input-streaming" || part.state === "input-available" || ((part.state === "approval-requested" || part.state === "approval-responded") && !isLast));
 
 /** Tool and approval parts must reach the agent unchanged: it checks the approval against them. A stopped answer may leave a call without a result, which no model accepts, or an old approval, which must never run its tool later. */
 export const forNorthdesk = (thread: HubMessage[]) =>
@@ -93,7 +93,13 @@ export const northdesk: AgentAdapter = {
     const response = await reach(`${config.northdesk()}/api/chat`, NAME, {
       method: "POST", headers: { ...who.headers, [RUN_HEADER]: runId, "Content-Type": "application/json" }, body: JSON.stringify({ id: conversationId, messages: forNorthdesk(thread), ...(skills.length && { skills }) }), signal,
     });
-    if (!response.ok || !response.body) throw await problemFrom(response, NAME);
+    if (!response.ok || !response.body) {
+      const refused = await problemFrom(response, NAME);
+      const confirmed = (thread.at(-1)?.parts ?? []).flatMap((p) => ("approval" in p && p.state === "approval-responded" && p.approval.approved ? [p.toolCallId] : []));
+      if (response.status !== 409 || !confirmed.length) throw refused;
+      for (const toolCallId of confirmed) writer.write({ type: "tool-output-error", toolCallId, errorText: JSON.stringify({ code: "card_expired", message: refused.message }) });
+      throw new NothingSent(refused.message);
+    }
 
     step({ title: say("Rozmowa trafia do agenta", "The conversation goes to the agent"), path: ["customer", "salesUi", "chatRoute", "agentLoop", "chatModel", "agentLoop"] });
     const tools = new Map<string, { name: string; at: number }>();
@@ -127,7 +133,7 @@ export const northdesk: AgentAdapter = {
     ]);
     const finished = batches.filter((b) => b.status === "finished").toSorted((a, b) => b.createdAt.localeCompare(a.createdAt));
     return [
-      { source: "northdesk", title: say("Scenariusze", "Scenarios"), ...(!finished.length && { missing: say("Nie ma jeszcze zakończonego uruchomienia scenariuszy.", "No run of the scenarios has finished yet.") }), meta: say("Każdy wiersz to jedno uruchomienie całego zestawu.", "Each row is one run of the whole set."),
+      { source: "northdesk", title: say("Scenariusze", "Scenarios"), runs: true, ...(!finished.length && { missing: say("Nie ma jeszcze zakończonego uruchomienia scenariuszy.", "No run of the scenarios has finished yet.") }), meta: say("Każdy wiersz to jedno uruchomienie całego zestawu.", "Each row is one run of the whole set."),
         rows: finished.slice(0, 12).map((b) => ({ subject: `${b.id}${b.isBaseline ? say(" · punkt odniesienia", " · baseline") : ""}`, passed: b.passed, total: b.runs, note: [b.meta.model, `prompt ${b.meta.promptHash ?? "?"}`, say(`narzędzia ${b.meta.toolsHash ?? "?"}`, `tools ${b.meta.toolsHash ?? "?"}`)].join(" · ") })) },
       { source: "northdesk", title: say("Zgodność sędziego z oceną człowieka", "Agreement of the judge with a person"), ...(rows.length
         ? { rows: rows.map((r) => ({ subject: r.ruleId, passed: r.agreed, total: r.compared, note: say(`${r.judge.model} · bez werdyktu: ${r.undecided}`, `${r.judge.model} · without a verdict: ${r.undecided}`) })) }

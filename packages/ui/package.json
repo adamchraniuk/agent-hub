@@ -9,6 +9,7 @@
     ".": "./src/index.ts",
     "./browser": "./src/browser.ts",
     "./icons": "./src/icons.ts",
+    "./paper.css": "./src/paper.css",
     "./react": "./src/react.tsx",
     "./style.css": "./src/style.css",
     "./tokens.css": "./src/tokens.css"

@@ -186,7 +186,13 @@ export type AvailabilityResult = {
   deviceKind?: DeviceKind;
 };
 
-export type CustomerRef = { id: string; company: string; city: string };
+export type CustomerRef = {
+  id: string;
+  company: string;
+  city: string;
+  /** Set in tool results: orders of this account get a receipt, not a VAT invoice. */
+  withoutTaxId?: true;
+};
 
 /**
  * What someone without an account gives to send an order request; the e-mail is the request's `proof`.
@@ -275,6 +281,12 @@ export type OrderRequest = {
   click?: string;
 };
 
+/** An order request for its sender or an admin, without who sent it and where it goes. */
+export type OrderState = Pick<OrderRequest, "id" | "status" | "createdAt" | "amendedAt" | "decidedAt" | "receipt" | "total" | "totalGross"> & {
+  company: string;
+  lines: Pick<OrderRequestLine, "name" | "namePl" | "unitPl" | "quantity" | "unitPrice">[];
+};
+
 export type InvoiceParty = { name: string; taxId: string; address: string };
 
 /** The sales Invoice of an accepted order request. All amounts are in PLN. */
@@ -327,6 +339,8 @@ export type CompatibilityResult = {
   /** Codes the device takes that Northdesk does not sell (e.g. the black toner of a colour printer), so the assistant can say so. */
   notCarried: string[];
   source?: "catalogue" | "model_hint";
+  /** The code the customer gave, when the table does not list it for their device; the rest is then about the device. */
+  codeOfAnotherDevice?: string;
   products: CatalogueItem[];
 };
 

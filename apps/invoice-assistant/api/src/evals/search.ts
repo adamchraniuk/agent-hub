@@ -15,9 +15,9 @@ type Way = keyof typeof WAYS;
 type QuestionCase = EvalCase & { question: EvalQuestion };
 
 async function openSearch() {
-  const { db, companies } = await openOffice();
+  const { db, companies, originals } = await openOffice();
   const invoices = await db.all<{ id: string; number: string; companyId: string }>(`SELECT id, number, company_id AS "companyId" FROM invoices WHERE owner = $1`, [OWNER]);
-  const contents = new ContentsService(db);
+  const contents = new ContentsService(db, originals);
 
   return {
     /** The numbers of the Invoices of the Passages that were found, from the best. */

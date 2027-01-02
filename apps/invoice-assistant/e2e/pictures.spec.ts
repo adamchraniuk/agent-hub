@@ -26,7 +26,7 @@ test.describe(() => {
 
     await history(page).getByRole("button", { name: "SK/12/2026/7" }).click();
     const view = viewOf(page);
-    await expect(view.getByText("Odczytał model", { exact: true })).toBeVisible();
+    await expect(view.getByText("Wartości odczytał model.")).toBeVisible();
     await expect(view.getByRole("region", { name: "Kwoty się nie zgadzają" })).toBeVisible();
     await expect(view.getByRole("button", { name: "Zatwierdź" })).toBeDisabled();
     await pageIsShown(view);
@@ -94,8 +94,11 @@ test.describe(() => {
     await pageIsShown(view);
     await shoot(page, "frame-380-read");
 
-    await view.getByRole("button", { name: "Uzupełnij wartości" }).click();
     const form = formOf(screen);
+    await view.getByTestId("due").getByRole("button", { name: "termin płatności: nie odczytano, uzupełnij" }).click();
+    await expect(form.getByLabel("Termin płatności nie odczytano")).toBeFocused();
+    await form.getByRole("button", { name: "Anuluj" }).click();
+    await view.getByRole("button", { name: "Uzupełnij wartości" }).click();
     await expect(form.getByLabel("Numer nie odczytano")).toBeFocused();
     const [field, original] = await Promise.all([form.getByLabel("Numer nie odczytano").boundingBox(), view.getByRole("region", { name: "Oryginał" }).boundingBox()]);
     expect(field!.y).toBeGreaterThanOrEqual(original!.y + original!.height);
@@ -103,6 +106,7 @@ test.describe(() => {
     await form.getByLabel("Numer nie odczytano").fill("SK/12/2026/8");
     await expect(form.getByLabel("Sprzedaż")).toHaveValue("");
     await form.getByLabel("Termin płatności nie odczytano").fill("2026-12-24");
+    await expect(form.getByRole("group", { name: "Razem" }).getByLabel("Brutto")).toHaveValue("");
     await form.getByRole("group", { name: "Razem" }).getByLabel("Brutto").fill("2 460,00");
     await form.getByRole("group", { name: "Pozycja 1" }).getByLabel("Ilość").fill("40");
     await shoot(page, "frame-380-lines");
@@ -151,5 +155,16 @@ test.describe(() => {
     await expect(note).toContainText(`${month}.`);
     await expect(note).not.toContainText(all);
     await look("waiting-report");
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await report.getByRole("button", { name: "SK/12/2026/9" }).click();
+    await viewOf(page).getByRole("button", { name: "Uzupełnij wartości" }).click();
+    const form = formOf(page);
+    await expect(form.getByLabel("Wystawiona nie odczytano")).toHaveValue("");
+    await form.getByRole("button", { name: "Zapisz wartości" }).click();
+    await expect(form).toBeVisible();
+    await form.getByLabel("Wystawiona nie odczytano").fill("2026-12-10");
+    await form.getByRole("button", { name: "Zapisz wartości" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Wartości zapisane" })).toBeVisible();
   });
 });

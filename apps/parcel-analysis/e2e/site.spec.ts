@@ -83,7 +83,10 @@ test.describe(() => {
     await expect(page.getByTestId("area")).toHaveText("1039,0 m²");
     await expect(dialog).toHaveCount(0);
   });
+});
 
+test.describe(() => {
+  test.use({ storageState: ownState(30) });
   test("the plot between two is offered, and a plot tells of the site that has it", async ({ page }) => {
     await page.goto(`/?parcel=${encodeURIComponent(NARROW)}`);
     let asked: string[] = [];
@@ -92,6 +95,7 @@ test.describe(() => {
       if (asked.at(-1)!.endsWith("16/7")) return route.fulfill({ status: 409, json: { error: "Leży między nimi działka 16/10.", between: BESIDE.id } });
       return asked.length > 2 ? route.fulfill({ status: 409, json: { error: "Dość." } }) : route.continue();
     });
+    await expect(page.getByTestId("area")).toHaveText("1039,0 m²");
     await page.getByText("Dodaj sąsiednią działkę").click();
     await page.getByRole("button", { name: "Dodaj 16/7" }).click();
     const offer = page.getByRole("dialog", { name: "Dodać też działkę 16/10?" });
@@ -125,6 +129,7 @@ test.describe(() => {
     await map.click({ position: { x: 700, y: 200 } });
     await editor.getByRole("button", { name: /Analizuj jako jeden teren/ }).click();
     await expect.poll(() => page.evaluate(() => (window as unknown as { heard: unknown[] }).heard.at(-1))).toEqual({ type: "pick", parcel: NARROW });
+    expect(await page.evaluate(() => (window as unknown as { heard: { type: string }[] }).heard.filter(({ type }) => type === "changed"))).toHaveLength(1);
     const { project } = await (await page.request.get(`${baseURL}/api/parcel?id=${encodeURIComponent(NARROW)}`)).json();
     expect(project.plots).toEqual([NARROW, BESIDE.id]);
   });
@@ -134,6 +139,7 @@ test.describe(() => {
   test.use({ storageState: ownState(29) });
   test("a plot in another zone gets its own limits", async ({ page }) => {
     await page.goto(`/?parcel=${encodeURIComponent(NARROW)}`);
+    await expect(page.getByTestId("area")).toHaveText("1039,0 m²");
     await page.getByText("Dodaj sąsiednią działkę").click();
     await page.getByRole("button", { name: "Dodaj 16/10" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Połącz" }).click();

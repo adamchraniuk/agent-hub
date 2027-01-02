@@ -17,7 +17,7 @@ async function answer(request: NextRequest): Promise<Response> {
   if (!fromThisApp(request.headers)) return new NextResponse(sayIn(languageOf(request.headers))("Ta aplikacja działa tylko lokalnie.", "This app works only on this computer."), { status: 403 });
   if (/^\/(api|_next)\//.test(request.nextUrl.pathname)) return NextResponse.next();
   // Guests have the editor only in the hub's frame, as a part of its chat. An older browser does not say what it opens, and then the address decides.
-  const framed = !forAdmins(request) && request.nextUrl.searchParams.get("embed") === "1" && request.headers.get("sec-fetch-dest") !== "document";
+  const framed = !forAdmins(request) && ["1", "app"].includes(request.nextUrl.searchParams.get("embed") ?? "") && request.headers.get("sec-fetch-dest") !== "document";
   const elsewhere = await gatePage(auth(), request, framed ? "guest" : "user");
   if (!elsewhere && forAdmins(request)) {
     const who = await auth().identify(request.headers);

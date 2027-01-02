@@ -1,9 +1,10 @@
 import { type Both, say } from "language";
-import { isAssumed, rateNeedsReview, zoningFromGeneralPlan } from "../agent/zoning";
-import { cutByLines, plotArea } from "../card";
+import { isAssumed, limitsNow, rateNeedsReview, zoningFromGeneralPlan } from "../agent/zoning";
+import { cutByLines, plotArea, plotGround } from "../card";
 import {
   area, areaOf, bounds, capsule, dist, distanceToSides, gap, intersect, overlapArea, type Point, type Polygon, pointInPolygon, pointToSegment, polygonDistance, rectangle, type Ring, type Segment, segmentDistance, segments, subtract, union,
 } from "../geo/polygon";
+import { type Line, lengthOf } from "../geo/ribbon";
 import { decimal, KIND_NAMES, kindName } from "../names";
 import type { Assumptions, Brief, Edge, ElementKind, Layout, LayoutElement, ParcelCard, SourceName, Wall, Zoning, ZoningKey } from "../types";
 import { checkGarden } from "./garden";
@@ -88,6 +89,11 @@ export function shapeOf(e: LayoutElement): Ring {
   const t = (e.rotation * Math.PI) / 180;
   const [cos, sin] = [Math.cos(t), Math.sin(t)];
   return outline.map(([u, v]) => [e.x + u * e.width * cos - v * e.depth * sin, e.y + u * e.width * sin + v * e.depth * cos]);
+}
+
+/** The middle of a path in metres. Null for everything that is not drawn as a line. */
+export function lineOf(e: LayoutElement): Line | null {
+  return e.line ? { ...e.line, points: shapeOf({ ...e, outline: e.line.points }) } : null;
 }
 
 export function wallsOf(e: LayoutElement): { wall: Wall; segment: Segment; normal: Point; openings: boolean }[] {
@@ -184,7 +190,8 @@ export function reachable(first: LayoutElement[], all: LayoutElement[], linked: 
 
 const plain = (text: string) => text.toLowerCase().replace(/[\s-]+/g, "");
 
-export function checkLayout(card: ParcelCard, zoning: Zoning, skill: SkillRules, assumptions: Assumptions, layout: Layout, brief: Brief): CheckResult {
+export function checkLayout(card: ParcelCard, saved: Zoning, skill: SkillRules, assumptions: Assumptions, layout: Layout, brief: Brief): CheckResult {
+  const zoning = limitsNow(saved, card);
   if (skill.use === "garden") return checkGarden(card, zoning, skill, assumptions, layout);
   const results: RuleResult[] = [];
   const add = (level: Level, id: string, source: string, title: string, status: Status, detail: string, elements: string[] = []) =>
@@ -338,7 +345,7 @@ export function checkLayout(card: ParcelCard, zoning: Zoning, skill: SkillRules,
   const footprint = areaOf(union([...buildings.map(shape), ...onExisting.flatMap((b) => intersect([b.polygon], [card.polygon]))]));
   const newFloor = buildings.reduce((sum, b) => sum + area(shape(b)) * (b.storeys ?? 1), 0);
   const grossFloorArea = newFloor + onExisting.reduce((sum, b) => sum + overlapArea([b.polygon], [card.polygon]) * (b.storeys ?? 1), 0);
-  const plotShape = subtract([card.polygon], card.zones.filter((z) => z.road).flatMap((z) => z.polygons));
+  const plotShape = plotGround(card);
   const hard = union([...elements.map(shape), ...onExisting.map((b) => b.polygon)]);
   const usableArea = newFloor * skill.usableAreaFactor;
   const v = zoning.values;
@@ -398,6 +405,7 @@ export function checkLayout(card: ParcelCard, zoning: Zoning, skill: SkillRules,
     one("height", "maxHeight", "Wysokość budynku", values.height, on.height, m, noHeight.length ? say(`Układ nie podaje wysokości: ${labels(noHeight)}.`, `The layout does not give the height: ${labels(noHeight)}.`) : "");
   };
   const origin = (key: ZoningKey) => (isAssumed(zoning, key) ? "założenie użytkownika" : `plan nr ${card.localPlan?.plan ?? "?"}`);
+  if (zoning.toRead) add("plan", "plan-unread", "plan miejscowy", "Limity strefy", "verify", say(`Nie odczytano limitów obecnej strefy: ${areaName(card, areas[0]!)}. Odczytaj plan ponownie albo wpisz je w zakładce „Plan”.`, `The limits of the present zone were not read: ${areaName(card, areas[0]!)}. Read the plan again, or type them in the “Plan” tab.`));
   const unread = areas.slice(1).filter((part) => !zoningOf(zoning, part.id));
   areas.forEach((part, i) => {
     const { maxCoverage, maxFloorAreaRatio, minGreen, maxHeight } = zoningIn(part).values;
@@ -497,13 +505,15 @@ export function checkCompany(rule: CompanyRule, id: string, elements: LayoutElem
       return report(`Liczba elementów: ${KIND_NAMES[rule.kind].pl}`, ok ? [] : [{ text: say(`Jest ${n}, dozwolone ${rule.min ?? 0}–${rule.max ?? "∞"}`, `There are ${n}, allowed ${rule.min ?? 0}–${rule.max ?? "∞"}`), ids: of(rule.kind).map((e) => e.id) }], say(`Jest ${n}.`, `There are ${n}.`));
     }
     case "size": {
+      const sizeOf = (e: LayoutElement) => { const line = lineOf(e); return line ? [line.width, lengthOf(line)] as const : [e.width, e.depth] as const; };
       const bad = of(rule.kind).filter((e) => {
-        const [short, long] = rule.kind === "drive" || rule.kind === "path" ? [Math.min(e.width, e.depth), Math.max(e.width, e.depth)] : [e.width, e.depth];
+        const [width, depth] = sizeOf(e);
+        const [short, long] = rule.kind === "drive" || rule.kind === "path" ? [Math.min(width, depth), Math.max(width, depth)] : [width, depth];
         return short < (rule.minWidth ?? 0) - TOLERANCE || short > (rule.maxWidth ?? Infinity) + TOLERANCE || long < (rule.minDepth ?? 0) - TOLERANCE || long > (rule.maxDepth ?? Infinity) + TOLERANCE;
       });
       const range = (min?: number, max?: number) => (min === undefined && max === undefined ? say("dowolna", "any") : `${min ?? 0}–${max ?? "∞"} m`);
       const limits = say(`szerokość ${range(rule.minWidth, rule.maxWidth)}, długość ${range(rule.minDepth, rule.maxDepth)}`, `width ${range(rule.minWidth, rule.maxWidth)}, length ${range(rule.minDepth, rule.maxDepth)}`);
-      return report(`Wymiary: ${KIND_NAMES[rule.kind].pl}`, bad.map((e) => ({ text: `${e.label}: ${m(e.width)} × ${m(e.depth)} (${limits})`, ids: [e.id] })), say(`Zgodne: ${limits}.`, `As required: ${limits}.`));
+      return report(`Wymiary: ${KIND_NAMES[rule.kind].pl}`, bad.map((e) => ({ text: `${e.label}: ${sizeOf(e).map(m).join(" × ")} (${limits})`, ids: [e.id] })), say(`Zgodne: ${limits}.`, `As required: ${limits}.`));
     }
     case "footprint": {
       const total = buildings.reduce((sum, b) => sum + b.width * b.depth, 0);

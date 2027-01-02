@@ -49,6 +49,87 @@ test("the real screen of invoices stands beside the chat, shows what the answer 
   await expect(waiting).toHaveCount(before);
 });
 
+const first = (page: Page) => page.getByRole("list", { name: "Co na Ciebie czeka" }).getByRole("listitem");
+const waited = async (page: Page) => Number(/\d+/.exec((await page.getByRole("heading", { level: 1 }).textContent())!)?.[0]);
+/** The desk shows one matter of the invoices. The ones before the wanted one are put off. */
+async function putOffUntil(page: Page, wanted: RegExp) {
+  const heading = first(page).getByRole("heading");
+  for (let left = 40; left && !wanted.test((await heading.textContent())!); left--) {
+    const before = await first(page).getAttribute("data-thing");
+    await first(page).locator("summary", { hasText: "Odłóż" }).click();
+    await first(page).getByRole("button", { name: "Do jutra" }).click();
+    await expect(first(page)).not.toHaveAttribute("data-thing", before!);
+  }
+  await expect(heading).toHaveText(wanted);
+}
+
+test("the desk asks for no Office of a new guest, and later shows the first real matter, which is closed, put off or opened there, and then the next one", async ({ browser }) => {
+  const page = await (await browser.newContext({ storageState: { cookies: [], origins: [] } })).newPage();
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Od czego zaczniemy?");
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Od czego zaczniemy?");
+  await send(page, "Czego brakuje w fakturach Kwarcowej Piekarni w zeszłym miesiącu?");
+  await expect(page.getByRole("region", { name: /^Kwarcowa Piekarnia/ })).toBeVisible();
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Czeka(ją)? na Ciebie \d+ rzeczy$/);
+  await expect(first(page)).toHaveCount(1);
+  await page.screenshot({ path: "test-results/real-desk.png", fullPage: true });
+  const total = () => waited(page);
+  await expect(first(page).getByRole("link", { name: `Przejdź do Faktur (${await total()})` })).toBeVisible();
+
+  await putOffUntil(page, /^Brak faktury: /);
+  const before = await total();
+  const closed = await first(page).getAttribute("data-thing");
+  await first(page).getByRole("button", { name: "W porządku…" }).click();
+  await page.screenshot({ path: "test-results/real-desk-reasons.png" });
+  await page.getByRole("button", { name: "W tym miesiącu nie było faktury" }).click();
+  await expect.poll(total).toBe(before - 1);
+  await expect(first(page)).not.toHaveAttribute("data-thing", closed!);
+  await page.reload();
+  await expect.poll(total).toBe(before - 1);
+
+  await putOffUntil(page, /^Faktury do sprawdzenia: \d+$/);
+  const many = await total();
+  await first(page).getByRole("button", { name: /^Przejrzyj po kolei/ }).click();
+  const screen = page.frameLocator("iframe");
+  await expect(tab(screen, "Po kolei")).toHaveAttribute("aria-current", "page");
+  await page.screenshot({ path: "test-results/real-desk-queue.png" });
+  const matter = screen.getByRole("region", { name: "Po kolei", exact: true }).getByRole("heading", { level: 2 });
+  await expect(matter).toBeVisible();
+  // The matters with Findings come first, and they are not in the number of this row.
+  for (let left = 30; left && !(await matter.textContent())!.startsWith("Zatwierdzić"); left--) await screen.getByRole("button", { name: "Zostaw na później" }).click();
+  await screen.getByRole("button", { name: "Zatwierdź", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect.poll(total).toBe(many - 1);
+  await page.context().close();
+});
+
+test("a Finding closed on the desk stands in the invoices with its reason, and can be opened again there", async ({ browser }) => {
+  const page = await (await browser.newContext({ storageState: { cookies: [], origins: [] } })).newPage();
+  await page.goto("/");
+  await send(page, "Czego brakuje w fakturach Kwarcowej Piekarni w zeszłym miesiącu?");
+  await expect(page.getByRole("region", { name: /^Kwarcowa Piekarnia/ })).toBeVisible();
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Czeka(ją)? na Ciebie \d+ rzeczy$/);
+  await putOffUntil(page, /^Brak faktury: /);
+  const missing = await first(page).getAttribute("data-thing");
+  await first(page).getByRole("button", { name: /^Sprawdź uwagę/ }).click();
+  const own = new URL((await page.locator("iframe").getAttribute("src"))!);
+  await page.keyboard.press("Escape");
+  await first(page).getByRole("button", { name: "W porządku…" }).click();
+  await page.getByRole("button", { name: "W tym miesiącu nie było faktury" }).click();
+  await expect(page.getByText(/^Oznaczono jako w porządku: /)).toBeVisible();
+  await page.goto(`/apps/invoices/list?${new URLSearchParams([...own.searchParams].filter(([name]) => ["company", "month", "finding"].includes(name)))}`);
+  const screen = page.frameLocator("iframe");
+  await expect(screen.getByText("W tym miesiącu nie było faktury").first()).toBeVisible();
+  await screen.getByRole("button", { name: "Otwórz ponownie" }).first().click();
+  await expect(screen.getByRole("button", { name: "To jest w porządku…" }).first()).toBeVisible();
+  await page.goto("/");
+  await expect(first(page)).toHaveAttribute("data-thing", missing!);
+  await page.context().close();
+});
+
 test("a question about what stands in the documents is answered with the Invoice, which opens in the window", async ({ page }) => {
   await page.goto("/");
   await send(page, "Co jest napisane o reklamacji pudełek?");
@@ -155,7 +236,7 @@ test("a message to a company: drafted in the chat, edited and sent in the real p
   await send(page, "Wyślij to");
   await expect(page.getByText(/^Tego nie robię/)).toBeVisible();
   await page.goto("/artifacts");
-  await page.getByRole("link", { name: /wiadomość/ }).click();
+  await page.getByRole("list", { name: "Lista artefaktów" }).getByRole("link", { name: /wiadomość/ }).click();
   await expect(page.getByRole("region", { name: "Wersja 3" })).toContainText("Wysłana (symulacja)");
   await page.screenshot({ path: "test-results/real-message-v3.png" });
   await page.getByRole("button", { name: "Pokaż v2" }).click();
@@ -202,7 +283,8 @@ test("the report in the chat says how many Invoices wait for a person, also thos
   await tab(screen, "Dodaj faktury").click();
   await screen.getByTestId("files").setInputFiles(["samples/cost-bakery.jpg", "e2e/undated.pdf"].map((name) => new URL(`../../invoice-assistant/${name}`, import.meta.url).pathname));
   await expect(history(screen).getByText("Dodana", { exact: true })).toHaveCount(2);
-  await page.getByRole("button", { name: "Nowa rozmowa" }).click();
+  await page.getByRole("link", { name: "Nowa rozmowa" }).click();
+  await expect(page.getByRole("heading", { name: /^(Nic na Ciebie nie czeka|Czeka)/ })).toBeVisible();
   await send(page, "Przygotuj raport Kwarcowej Piekarni za zeszły miesiąc");
   const note = page.getByText(/^Czekają na uzupełnienie przez człowieka i nie ma ich w sumach/);
   await expect(note).toContainText("W tym bez odczytanej daty: 1. Mogą być z tego miesiąca albo z innego.");

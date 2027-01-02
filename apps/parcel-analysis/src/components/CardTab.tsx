@@ -15,7 +15,7 @@ const USE_NAMES: Record<string, Both> = {
   Bz: { pl: "tereny rekreacyjne", en: "recreational land" }, Br: { pl: "grunty rolne zabudowane", en: "built-up farmland" }, Tp: { pl: "grunty pod drogi", en: "land for roads" }, W: { pl: "rowy", en: "ditches" },
 };
 
-export function CardTab({ card, site, tasks, onRefresh, busy, onTask, onNext }: { card: ParcelCard; site: ReactNode; tasks: Task[]; onRefresh: () => void; busy: boolean; onTask: (title: string, about: string) => void; onNext: () => void }) {
+export function CardTab({ card, name, onName, site, tasks, onRefresh, busy, onTask, onNext }: { card: ParcelCard; name: string; onName: (name: string) => void; site: ReactNode; tasks: Task[]; onRefresh: () => void; busy: boolean; onTask: (title: string, about: string) => void; onNext: () => void }) {
   const say = useSay();
   const language = useLanguage();
   const m = card.measurements;
@@ -25,6 +25,7 @@ export function CardTab({ card, site, tasks, onRefresh, busy, onTask, onNext }: 
       <section>
         <h2 className="big" data-testid="area">{num(m.area, 1)} m²</h2>
         <p>{siteTitle(card.plots.map((p) => p.id))}, {say("obręb", "precinct")} {[card.region, card.commune].filter(Boolean).join(", ")}</p>
+        <label className="f">{say("Nazwa projektu", "Name of the project")}<input value={name} maxLength={80} placeholder={say("np. Dom dla rodziców", "e.g. House for my parents")} onChange={(e) => onName(e.target.value)} /></label>
         <dl className="kv">
           {card.registeredArea && <div><dt>{say("Powierzchnia ewidencyjna", "Registered area")}</dt><dd>{num(card.registeredArea, 0)} m²</dd></div>}
           <div><dt>{say("Obwód", "Perimeter")}</dt><dd>{num(m.perimeter)} m</dd></div>

@@ -191,6 +191,8 @@ test("an order request reaches staff only after the customer approves it, and on
   });
   const requests = await deps.orderRequests.list();
   expect(requests).toHaveLength(1);
+  expect(await deps.orderRequests.sentBy("OR-AAAAAA")).toBe("staff");
+  expect(JSON.stringify(chat.messages)).not.toContain("sentBy");
   expect(requests[0]).toMatchObject({
     id: "OR-AAAAAA",
     status: "open",

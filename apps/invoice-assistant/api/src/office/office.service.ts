@@ -1,11 +1,13 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomUUID } from "node:crypto";
 import { ConflictException, Inject, Injectable } from "@nestjs/common";
+import type { AuditLog } from "audit-log";
+import type { Identity } from "auth-client";
 import { type Database, json, type Queries } from "database";
 import { say } from "language";
 import type { Company, Office } from "../../../shared/types.ts";
 import { polishDay } from "../core/polishDay.ts";
-import { type Clock, CLOCK, DATABASE } from "../core/tokens.ts";
+import { AUDIT, type Clock, CLOCK, DATABASE } from "../core/tokens.ts";
 import { invoiceKey, saveInvoices } from "../invoices/save.ts";
 import { DEMO, demoInvoices } from "./demo.ts";
 
@@ -25,7 +27,7 @@ export class OfficeMoved extends ConflictException {
 export class OfficeService {
   private readonly following = new AsyncLocalStorage<true>();
 
-  constructor(@Inject(DATABASE) private readonly db: Database, @Inject(CLOCK) private readonly clock: Clock) {}
+  constructor(@Inject(DATABASE) private readonly db: Database, @Inject(CLOCK) private readonly clock: Clock, @Inject(AUDIT) private readonly audit: AuditLog) {}
 
   async show(owner: string): Promise<Office> {
     await this.ensure(owner);
@@ -92,10 +94,12 @@ export class OfficeService {
     return polishDay(office ? new Date(office.at) : this.clock());
   }
 
-  async restore(owner: string): Promise<Office> {
+  async restore(who: Identity): Promise<Office> {
+    const owner = who.id;
     await this.db.together(async (on) => {
       const before = await on.one<{ seed: string; guests: string[] }>("DELETE FROM offices WHERE owner = $1 RETURNING seed, guests", [owner]);
       await this.open(on, owner, before);
+      await this.audit.write({ event: "office-restored", who }, on);
     }, { lock: owner });
     return this.show(owner);
   }

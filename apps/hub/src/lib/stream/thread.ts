@@ -1,9 +1,11 @@
-import { type AgentId, type ArtifactData, type CardKind, cardsOf, type FileRef, type HubMessage } from "../contract";
+import { type AgentId, type ArtifactData, type CardAct, type CardKind, cardsOf, type FileRef, type HubMessage } from "../contract";
 
 export const textOf = (message: HubMessage | undefined): string =>
   (message?.parts ?? []).flatMap((p) => (p.type === "text" ? [p.text] : [])).join("\n").trim();
 
 export const filesOf = (message: HubMessage | undefined): FileRef[] => (message?.parts ?? []).flatMap((p) => (p.type === "data-files" ? p.data : []));
+
+export const actOf = (message: HubMessage | undefined): CardAct | undefined => (message?.parts ?? []).flatMap((p) => (p.type === "data-act" ? [p.data] : []))[0];
 
 /** A name of a file comes from whoever made the file, so it must not look like a part of a prompt. */
 const harmless = (name: string) => name.replace(/[<>[\]\s\p{C}]+/gu, " ").trim();
@@ -26,12 +28,14 @@ export const activeAgent = (messages: HubMessage[]): AgentId | null => {
 export function threadOf(messages: HubMessage[], agentId: AgentId, untilId?: string): HubMessage[] {
   const thread: HubMessage[] = [];
   let question: HubMessage | undefined;
+  let answered = false;
   for (const message of messages) {
-    if (message.role === "user") question = message;
+    if (message.role === "user") [question, answered] = [message, false];
     else if (message.metadata?.agentId === agentId) {
-      const { asked } = message.metadata;
-      if (question && !message.metadata.continued) thread.push(asked ? { ...question, parts: [{ type: "text", text: asked }] } : question);
-      question = undefined;
+      const { asked, continued } = message.metadata;
+      if (question && !continued && asked) thread.push({ ...question, id: answered ? `${question.id}-${message.id}` : question.id, parts: [{ type: "text", text: asked }] });
+      else if (question && !continued && !answered) thread.push(question);
+      answered = true;
       if (message.parts.length) thread.push(message);
     }
     if (message.id === untilId) break;

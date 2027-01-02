@@ -1,10 +1,9 @@
 import type { Both } from "language";
 import { useLanguage, useSay } from "language/react";
 import { type KeyboardEvent, useEffect, useRef } from "react";
+import { STEP_IDS, type Step } from "@/lib/asked";
 
-export const STEPS = { card: { pl: "Działka", en: "Plot" }, plan: { pl: "Plan", en: "Plan" }, brief: { pl: "Zamierzenie", en: "Brief" }, design: { pl: "Projekt", en: "Design" }, decision: { pl: "Decyzja", en: "Decision" } } satisfies Record<string, Both>;
-export type Step = keyof typeof STEPS;
-const ORDER = Object.keys(STEPS) as Step[];
+export const STEPS = { card: { pl: "Działka", en: "Plot" }, plan: { pl: "Plan", en: "Plan" }, brief: { pl: "Zamierzenie", en: "Brief" }, design: { pl: "Projekt", en: "Design" }, decision: { pl: "Decyzja", en: "Decision" } } satisfies Record<Step, Both>;
 
 interface Props {
   step: Step;
@@ -27,13 +26,13 @@ export function Steps({ step, done, onStep, onOther }: Props) {
     const by = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
     if (!by) return;
     e.preventDefault();
-    onStep(ORDER[(ORDER.indexOf(step) + by + ORDER.length) % ORDER.length]!);
+    onStep(STEP_IDS[(STEP_IDS.indexOf(step) + by + STEP_IDS.length) % STEP_IDS.length]!);
     requestAnimationFrame(() => tabs.current?.querySelector<HTMLElement>("[aria-selected=true]")?.focus());
   };
   return (
     <div className="steps-row">
       <div ref={tabs} className="tabs" role="tablist" aria-label={say("Kroki", "Steps")} onKeyDown={keys}>
-        {ORDER.map((id) => (
+        {STEP_IDS.map((id) => (
           <button key={id} type="button" role="tab" id={`step-${id}`} aria-selected={step === id} aria-controls="step" tabIndex={step === id ? 0 : -1} onClick={() => onStep(id)}>
             {done[id] && <><span className="done" aria-hidden="true">✓</span><span className="vh">{say("Gotowe:", "Done:")} </span> </>}{STEPS[id][language]}
           </button>

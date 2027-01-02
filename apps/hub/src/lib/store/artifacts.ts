@@ -2,7 +2,7 @@ import { generateId } from "ai";
 import { type Database, json, type Queries } from "database";
 import { say } from "language";
 import { z } from "zod";
-import { type AgentId, type ArtifactCompared, type ArtifactKind, type ArtifactRow, type ArtifactSaved, type ArtifactVersion, type ArtifactView, linkTo } from "../contract";
+import { type TrailArtifact, type AgentId, type ArtifactCompared, type ArtifactKind, type ArtifactRow, type ArtifactSaved, type ArtifactVersion, type ArtifactView, linkTo } from "../contract";
 import { NotFound } from "../respond";
 
 const MAX_NAME = 200;
@@ -55,6 +55,19 @@ export class ArtifactStore {
     if (!found) throw noVersion();
     const { kind, key, content, ...rest } = found;
     return { ...rest, content: content ?? linkTo[kind]?.(key) };
+  }
+
+  /** The reports and messages of a person in which these Invoices are. */
+  async withInvoices(ids: string[], owner: string): Promise<TrailArtifact[]> {
+    const found = await this.db.all<TrailArtifact>(`WITH found AS (
+        SELECT a.id, a.kind, a.version AS last, v.version, v.created_at, v.content FROM artifacts a JOIN artifact_versions v ON v.artifact_id = a.id
+        WHERE a.owner = $1 AND a.agent_id = 'invoices' AND CASE a.kind
+          WHEN 'monthReport' THEN EXISTS (SELECT 1 FROM json_array_elements(v.content -> 'invoices') AS one WHERE one ->> 'id' = ANY ($2))
+          WHEN 'companyMessage' THEN EXISTS (SELECT 1 FROM json_array_elements(v.content -> 'about') AS one WHERE one ->> 'invoice' = ANY ($2)) END)
+      SELECT DISTINCT ON (id) id, kind, last, version, created_at AS "createdAt", content,
+        ARRAY(SELECT other.version FROM found AS other WHERE other.id = found.id AND other.version <> found.version ORDER BY other.version DESC) AS others
+      FROM found ORDER BY id, version DESC`, [owner, ids]);
+    return found.map((one) => (one.kind === "monthReport" ? { ...one, content: { ...one.content, invoices: one.content.invoices.filter(({ id }) => ids.includes(id)) } } : one));
   }
 
   /** Everything that an agent and a conversation need to go on from this version. */

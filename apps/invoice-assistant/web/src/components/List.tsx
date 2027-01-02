@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { Menu } from "ui/react";
 import { type Finding, type InvoiceSummary, SOURCES, type Waiting } from "../../../shared/types";
 import { useActs } from "./acts";
-import type { Case } from "./cases";
+import type { Case } from "../../../shared/cases";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { type Filters, isClean, isFound, isShown, type Shown, sumsOf } from "./filters";
 import { Scope, type ScopeProps } from "./Scope";
@@ -68,7 +68,7 @@ export function List({ invoices, findings, cases, filters, waiting, undated, loa
   const ask = (state: typeof wanted) => { setWanted(state); dialog.current?.showModal(); };
 
   return (
-    <section className="l" aria-label={say("Lista faktur", "List of invoices")} aria-busy={loading}>
+    <section className="l on-desk" aria-label={say("Lista faktur", "List of invoices")} aria-busy={loading}>
       <div className="find">
         <Scope {...scope} />
         <div className="narrowing">

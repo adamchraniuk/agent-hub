@@ -95,6 +95,34 @@ test("an error in the stream and an agent that is down are shown and saved", asy
   expect((await store.runs()).map((r) => r.status)).toEqual(["error", "error"]);
 });
 
+test("a confirmation that did not get through says that the order may have been sent", async () => {
+  await send("Zamawiam ten papier");
+  process.env.NORTHDESK_URL = "http://127.0.0.1:1";
+  const messages = await decide(true);
+  process.env.NORTHDESK_URL = agents.urls.NORTHDESK_URL;
+  expect(problem(messages)).toContain("nie odpowiada");
+  expect(problem(messages)).toContain("mogła już dotrzeć");
+  await expect(store.again(create({ messageId: messages.at(-1)!.id, agentId: "northdesk" }))).rejects.toThrow("Nie wiadomo, czy zamówienie");
+});
+
+test("a card that the agent no longer knows says that nothing was sent, and the answer can be written again", async () => {
+  await send("Zamawiam ten papier, stara karta");
+  const messages = await decide(true);
+  expect(problem(messages)).toBe("Ta karta straciła ważność, więc nic nie zostało wysłane.");
+  expect(find(messages, "tool-requestOrder").state).toBe("output-error");
+  expect(agents.stats().orders).toBe(0);
+  await store.again(create({ messageId: messages.at(-1)!.id, agentId: "northdesk" }));
+});
+
+test("a refusal that did not get through can be tried again", async () => {
+  await send("Zamawiam ten papier");
+  process.env.NORTHDESK_URL = "http://127.0.0.1:1";
+  const messages = await decide(false);
+  process.env.NORTHDESK_URL = agents.urls.NORTHDESK_URL;
+  expect(problem(messages)).not.toContain("mogła już dotrzeć");
+  await store.again(create({ messageId: messages.at(-1)!.id, agentId: "northdesk" }));
+});
+
 test("Stop reaches the agent", async () => {
   const run = create({ agentId: "northdesk", route: { decision: "handoff", agentId: "northdesk", by: "rule", reason: "", ms: 0 } });
   await store.ask(run, { id: "u", role: "user", parts: [{ type: "text", text: "papier wolno" }] }, "Test", OLA.id);
@@ -163,6 +191,9 @@ test("parcel: a plot is named once, and the open layout goes with each message",
   await send("Przesuń taras bliżej domu", { parcelVariant: 1 });
   expect(sent().body).toMatchObject({ selected: 1, last: { parcelId: "326201_1.4119.16/9" } });
   expect((await store.runs())[0]!.ref).toBe("326201_1.4119.16/9");
+  expect(sent().body).not.toHaveProperty("open");
+  await send("Przesuń taras bliżej domu", { plot: "326201_1.2010.9/36" });
+  expect(sent().body).toMatchObject({ open: "326201_1.2010.9/36", last: { parcelId: "326201_1.4119.16/9" } });
 });
 
 test("writing: the text goes to the agent letter for letter, and the next message can be about its result", async () => {

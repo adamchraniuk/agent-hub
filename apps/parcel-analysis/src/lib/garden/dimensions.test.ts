@@ -89,4 +89,15 @@ describe("dimensions", () => {
     expect(lines).toContain("3.21");
     expect(lines).toContain("2.34");
   });
+  test("a DXF takes no codes from a label, has no halves of emoji and warns about missing plots", () => {
+    const skill = parseSkill("garden", readFileSync("skills/garden/SKILL.md", "utf8"), readFileSync("skills/garden/rules.json", "utf8"));
+    const bed = { ...el(frame([[5, 5], [8, 5], [8, 8], [5, 8]])), label: "A%%u 50% \u{1F331} ż" };
+    const variant = { layout: layoutOf([bed]), corrections: 0 } as unknown as Variant;
+    const card = squareCard();
+    const project = { parcelId: card.id, plots: [card.id, "326201_1.0001.2"], zoning: zoning(), assumptions: { access: null }, brief, tasks: [], decision: null, variants: [variant] } as unknown as Project;
+    const text = toDxf({ card, project, skill, variant });
+    expect(text).toContain("A% %u 50% ? \\U+017C");
+    expect(text).not.toMatch(/%%|\\U\+D[89A-F]/);
+    expect(text).toContain("UWAGA: terenu nie da si");
+  });
 });

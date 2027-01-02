@@ -1,4 +1,4 @@
-import type { Minimums } from "@/lib/skills";
+import type { Minimums, Worth } from "@/lib/skills";
 import type { Build, Needs, Part } from "@/lib/types";
 
 const g = (n: number) => ({ gaming: n, creator: n, office: n });
@@ -36,3 +36,4 @@ export const needs = (over: Partial<Needs> = {}): Needs => ({
   use: "gaming", budget: 7000, resolution: "1440p", quiet: false, small: false, wifi: false, ramGb: null, storageGb: null, wishes: "", ...over,
 });
 export const minimums: Minimums = { cpu: 3, gpu: { "1080p": 2, "1440p": 3, "4k": 4 }, ramGb: 16, storageGb: 1000 };
+export const worth: Worth = { enough: { cpu: 5, gpu: { "1080p": 4, "1440p": 5, "4k": 5 }, ramGb: 64, storageGb: 2000 }, points: { cpu: 4, gpu: 10, ram: 5, storage: 3 }, cpuUpToCard: true };

@@ -14,7 +14,8 @@ interface Props {
   check: CheckResult;
   misplaced: WrongLight[];
   onShow: (element: string) => void;
-  onTask: (note: Note) => void;
+  /** Absent while the project is changing. */
+  onTask?: (note: Note) => void;
 }
 
 export function RulesPanel({ garden, zoning, check, misplaced, onShow, onTask }: Props) {
@@ -29,7 +30,7 @@ export function RulesPanel({ garden, zoning, check, misplaced, onShow, onTask }:
       {(r.status === "verify" || (r.status === "fail" && r.elements[0])) && (
         <div className="row">
           {r.elements[0] && <button type="button" className="s" onClick={() => onShow(r.elements[0]!)}>{say("Pokaż na rysunku", "Show on the drawing")}</button>}
-          {r.status === "verify" && <button type="button" className="s" onClick={() => onTask(r)}>{say("Dodaj zadanie", "Add a task")}</button>}
+          {r.status === "verify" && <button type="button" className="s" disabled={!onTask} onClick={() => onTask?.(r)}>{say("Dodaj zadanie", "Add a task")}</button>}
         </div>
       )}
     </li>

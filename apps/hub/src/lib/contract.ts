@@ -2,6 +2,8 @@ import type { AgentGraph, GraphHop } from "agent-graph";
 import type { UIMessage, UIMessageStreamWriter } from "ai";
 import type { Role } from "auth-client";
 import type { Both, Language, Say } from "language";
+import type { PcLine } from "pc-drawing";
+import type { OrderState } from "./agents/vendor/northdesk/types";
 
 export const AGENT_IDS = ["northdesk", "pc-builder", "parcel", "writing", "invoices"] as const;
 export type AgentId = (typeof AGENT_IDS)[number];
@@ -35,6 +37,11 @@ export interface FileRef {
   id: string;
   name: string;
 }
+/** What a button on a card tells its agent besides the words of the message. Only the agent reads `data`. */
+export interface CardAct {
+  agentId: AgentId;
+  data: Record<string, unknown>;
+}
 /** Which files an agent takes with a message. */
 export interface TakenFiles {
   /** Extensions with the dot, in small letters. */
@@ -51,7 +58,7 @@ export interface PcBuildsData {
     name: string;
     total: string;
     budget: string;
-    lines: { kind: string; name: string; reason: string; price: string }[];
+    lines: PcLine[];
     ok: boolean;
     verdict: string;
     checks: { title: string; detail: string }[];
@@ -65,12 +72,15 @@ export interface PcBuildsData {
 export interface TextData {
   title: string;
   result: string;
-  changes: { before: string; after: string; reason: string; blocked: string }[];
+  /** In the order of the text. A `blocked` one is not in the result, because something would be lost. Nor is one that the person `left`. */
+  changes: { before: string; after: string; reason: string; blocked: string; left?: boolean }[];
+  /** What the agent corrected and where each change stands in it. Missing in other texts, and in cards saved before the agent sent it. `id` names this state of the card, for the act that changes it. */
+  source?: { id: string; text: string; at: number[] };
   notes: string;
   /** What the source has and the result lost. */
   warnings: string[];
 }
-/** The text on which the agent worked. The card does not have it, so the hub takes it from the conversation. */
+/** The text on which the agent worked: from the card when it has it, otherwise from the conversation. */
 export interface TextBefore {
   text: string;
   /** False when it is the whole message, with the request in it. */
@@ -98,6 +108,59 @@ export interface InvoicesView {
   message?: string;
   /** An import that waits for a company, which the person picks in the window. */
   import?: string;
+  finding?: string;
+  tab?: "queue" | "add";
+}
+
+/** What the app of the plots shows: a project, or the map at a place. */
+export interface PlotsView {
+  parcel?: string;
+  at?: string;
+}
+
+export const PLOT_ID = /^\d{6}_\d\.\d{4}\.(?:AR_\d+\.)?\d+(?:\/\d+)?$/;
+
+/** From the first on the desk to the last. */
+export const WAITING_KINDS = ["order", "blocking", "message", "import", "finding", "plot", "invoices"] as const;
+export type WaitingKind = (typeof WAITING_KINDS)[number];
+/** The agents that the desk asks what waits for the person, and what each may name. An agent joins the desk with an entry here. The hub knows its own cards itself. */
+export const WAITING_FROM = { invoices: ["blocking", "message", "import", "finding", "invoices"], parcel: ["plot"] } as const satisfies Partial<Record<AgentId, readonly WaitingKind[]>>;
+export type WaitingAgent = keyof typeof WAITING_FROM;
+export const WAITING_AGENTS = Object.keys(WAITING_FROM) as WaitingAgent[];
+export type WaitingSource = "hub" | WaitingAgent;
+export const sourceOf = (kind: WaitingKind): WaitingSource => WAITING_AGENTS.find((agent) => (WAITING_FROM[agent] as readonly WaitingKind[]).includes(kind)) ?? "hub";
+/** Where a thing opens: a conversation, a view of the invoices, or the main plot of a project with the variant to begin with. */
+export type Opens = { conversation: string } | { view: InvoicesView } | { plot: string; variant?: number };
+export const MAX_REASON = 500;
+export interface WaitingAnswer { things: WaitingThing[]; /** How many the person meets on the screen of the agent, going one by one. */ matters?: number; /** The agent has not counted everything yet, so it tells nothing and has to be asked again. */ counting?: boolean }
+/** Something that only the person can move on. The texts are ready. It says where the decision is made. */
+export interface WaitingThing {
+  id: string;
+  kind: WaitingKind;
+  title: string;
+  /** For whom it is, or empty when nobody knows yet. */
+  company: string;
+  detail: string;
+  amount: string;
+  /** What the button does. */
+  action: string;
+  /** How many invoices, findings or imports this one row stands for. */
+  many: number;
+  /** From when it waits, or null when nobody knows. */
+  since: string | null;
+  /** The invoice whose trail begins here. */
+  invoice?: string;
+  opens: Opens;
+  /** It may be closed as fine on the desk. Without ready reasons the person has to write one. */
+  fine?: { reasons: string[] };
+  /** Somebody else was asked about it, and it waits for the person again from the day `until`. */
+  answer?: { asked: string; until: string };
+  /** Things with the same key are one row, from two up. `name` tells this one from the others, and `opens` is where the whole row leads. */
+  alike?: { key: string; name: string; title: string; detail: string; opens: Opens };
+  /** The person put it off until this day. */
+  later?: { until: string };
+  /** Which of the matters of its agent it stands for. The desk shows one such row for an app of the hub, and the way to the rest. */
+  matters?: string[];
 }
 
 export interface InvoicesData {
@@ -237,8 +300,9 @@ export type HubData = {
   artifact: ArtifactData;
   problem: { text: string };
   choices: { label: string; send: string; agentId?: AgentId }[];
-  /** Only in a message of a person. */
+  /** Only in a message of a person, like the act. */
   files: FileRef[];
+  act: CardAct;
 };
 export type HubMessage = UIMessage<HubMetadata, HubData>;
 export type HubWriter = UIMessageStreamWriter<HubMessage>;
@@ -266,7 +330,69 @@ export interface TurnContext {
   parcelVariant?: number;
   /** The editor of a plot is open next to the conversation. */
   parcelOpen?: boolean;
+  /** The project that the page of the app shows, when the message is about it. */
+  plot?: string;
 }
+
+/** The agents that know a part of a Trail. */
+export const TRAIL_AGENTS = ["northdesk", "invoices"] as const satisfies AgentId[];
+export type TrailAgent = (typeof TRAIL_AGENTS)[number];
+/** In złoty, as every amount of Northdesk. */
+export type TrailOrder = OrderState;
+/** The invoices agent has it now like this. Amounts are in grosze. A value that was not read is null, or an empty text. */
+export interface TrailInvoice {
+  id: string;
+  /** In whose books it is. */
+  company: string;
+  direction: Direction;
+  state: "to_check" | "approved" | "rejected";
+  number: string;
+  seller: string;
+  buyer: string;
+  issuedOn: string | null;
+  dueOn: string | null;
+  paidOn: string | null;
+  currency: string;
+  net: number | null;
+  vat: number | null;
+  gross: number | null;
+  lines: { name: string; quantity: number; unit: string; unitPrice: number; net: number }[];
+  /** From the oldest. */
+  decisions: { before: TrailInvoice["state"]; after: TrailInvoice["state"]; by: string | null; at: string }[];
+  /** The open ones. */
+  findings: SaidFinding[];
+  /** Those of them that would go if it were paid today. */
+  ifPaid: SaidFinding[];
+  view: InvoicesView;
+}
+/** The newest version of an Artifact that has an Invoice of the Trail. */
+export type TrailArtifact = {
+  id: string;
+  version: number;
+  /** The number of the last version, which may no longer have the Invoice. */
+  last: number;
+  /** The other versions that have it, from the newest. */
+  others: number[];
+  createdAt: string;
+} & ({ kind: "monthReport"; content: MonthReportData } | { kind: "companyMessage"; content: CompanyMessageData });
+export interface TrailRequest {
+  text: string;
+  at: string;
+  conversation: { id: string; title: string };
+}
+/** What Northdesk and the person's own conversations know of the order. */
+export interface TrailOfOrder {
+  /** Null when the person did not ask for the order here, or has deleted the conversation. */
+  request: TrailRequest | null;
+  /** `chat`: as the conversation has it, because Northdesk did not give it. */
+  placed: { from: "agent" | "chat"; now: TrailOrder } | null;
+}
+export interface TrailOfInvoices {
+  invoices: TrailInvoice[];
+  artifacts: TrailArtifact[];
+}
+/** What the hub found about one matter. Nothing of it is stored. A part that was not asked for is missing. */
+export type Trail = { order: string | null; silent: TrailAgent[] } & Partial<TrailOfOrder & TrailOfInvoices>;
 
 /** The person for whom the hub works, with the headers that tell it to an agent. */
 export interface Acting {
@@ -418,6 +544,8 @@ export interface EvalView {
   title: string;
   meta?: string;
   rows?: { subject: string; passed: number; total: number; note?: string }[];
+  /** Each row is one run of the whole set, from the newest, and not one case of it. */
+  runs?: boolean;
   markdown?: string;
   missing?: string;
 }
@@ -427,6 +555,8 @@ export interface AgentStatus {
   modelReady: boolean;
   /** The agent accepts skills from the hub. */
   skills?: boolean;
+  /** The agent reads what its buttons add to a message. */
+  acts?: boolean;
   /** Missing in an agent that takes no files. */
   files?: TakenFiles;
   model?: string;
@@ -441,6 +571,7 @@ export interface Turn {
   /** Empty when the message has only files. */
   text: string;
   files: FileRef[];
+  act?: CardAct["data"];
   context: TurnContext;
   skills: Skill[];
   who: Acting;
@@ -467,5 +598,8 @@ export interface AgentAdapter {
   evals: (who: Acting) => Promise<EvalView[]>;
 }
 
-/** The customer confirmed the card and the agent sent the order: writing this answer again would hide it. */
-export const orderSent = (message: HubMessage): boolean => message.parts.some((p) => "approval" in p && p.approval?.approved === true && !p.approval.isAutomatic && p.state === "output-available");
+/** What became of an order that the customer confirmed in this answer. Writing the answer again would hide it, or send the order twice when its outcome is unknown. */
+export const confirmedOrder = (message: HubMessage): "sent" | "unknown" | null => {
+  const states = message.parts.flatMap((p) => ("approval" in p && p.approval?.approved === true && !p.approval.isAutomatic ? [p.state] : []));
+  return states.includes("approval-responded") ? "unknown" : states.includes("output-available") ? "sent" : null;
+};

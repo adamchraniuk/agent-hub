@@ -11,6 +11,7 @@
         "@nestjs/common": "^12",
         "@nestjs/core": "^12",
         "@nestjs/platform-express": "^12",
+        "audit-log": "workspace:*",
         "auth-client": "workspace:*",
         "better-auth": "^1.7.32",
         "database": "workspace:*",
@@ -34,9 +35,11 @@
       "name": "hub",
       "version": "0.1.0",
       "dependencies": {
+        "@fontsource-variable/newsreader": "^5.3.1",
         "agent-graph": "workspace:*",
         "agent-models": "workspace:*",
         "ai": "7.1.20",
+        "audit-log": "workspace:*",
         "auth-client": "workspace:*",
         "bullmq": "6.9.3",
         "database": "workspace:*",
@@ -44,6 +47,7 @@
         "language": "workspace:*",
         "model-usage": "workspace:*",
         "next": "16.5.3",
+        "pc-drawing": "workspace:*",
         "react": "19.3.1",
         "react-dom": "19.3.1",
         "redis-memory-server": "0.18.2",
@@ -79,6 +83,7 @@
         "agent-graph": "workspace:*",
         "agent-models": "workspace:*",
         "ai": "^7",
+        "audit-log": "workspace:*",
         "auth-client": "workspace:*",
         "database": "workspace:*",
         "dejavu-fonts-ttf": "^2.37.3",
@@ -228,6 +233,7 @@
         "language": "workspace:*",
         "model-usage": "workspace:*",
         "next": "16.5.3",
+        "pc-drawing": "workspace:*",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
         "ui": "workspace:*",
@@ -317,6 +323,18 @@
       "peerDependencies": {
         "ai": "^7.0.0",
         "zod": "^4.0.0",
+      },
+    },
+    "packages/audit-log": {
+      "name": "audit-log",
+      "version": "0.1.0",
+      "dependencies": {
+        "database": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/bun": "^1.5.0",
+        "@types/node": "^26.6.12",
+        "typescript": "~5.9.0",
       },
     },
     "packages/auth-client": {
@@ -423,6 +441,24 @@
         "ai": "^7.0.0",
       },
     },
+    "packages/pc-drawing": {
+      "name": "pc-drawing",
+      "version": "0.1.0",
+      "dependencies": {
+        "language": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/bun": "^1.5.0",
+        "@types/react": "^19.3.4",
+        "@types/react-dom": "^19.3.0",
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1",
+        "typescript": "~5.9.0",
+      },
+      "peerDependencies": {
+        "react": "^19",
+      },
+    },
     "packages/ui": {
       "name": "ui",
       "version": "0.1.0",
@@ -511,6 +547,8 @@
     "@emnapi/runtime": ["@emnapi/runtime@1.11.3", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-Xz4Tpyki7XyrpbUK1jR1AhdAdaXyhhY4lZ3neLodmhpuWfy2PAQN5B46sAiU4liOXGLkHypn/qU+jvfWSCYYLA=="],
 
     "@fontsource-variable/hanken-grotesk": ["@fontsource-variable/hanken-grotesk@5.3.1", "", {}, "sha512-ySeVPck2WO9F12RQchVM102SIfKWVR7mnP0cMBMO9XN2hKduqluDJkZ3mCVKRcWP9YaZj4ZZ9gKNitzGc9izFA=="],
+
+    "@fontsource-variable/newsreader": ["@fontsource-variable/newsreader@5.3.1", "", {}, "sha512-4Q0C5ZKVhL2s6H89ZGsbqdSkA7mc4mcbjw1281TLggSU5ukNrCmF4Ut+4FQmirV/uXzqJ8bw68oe6xRs+tDf3A=="],
 
     "@img/colour": ["@img/colour@1.1.0", "", {}, "sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ=="],
 
@@ -813,6 +851,8 @@
     "async-function": ["async-function@1.0.0", "", {}, "sha512-hsU18Ae8CDTR6Kgu9DYf0EbCr/a5iGL0rytQDobUcdpYOKokk8LEjVphnXkDkgpi0wYVsqrXuP0bZxJaTqdgoA=="],
 
     "async-generator-function": ["async-generator-function@1.0.0", "", {}, "sha512-+NAXNqgCrB95ya4Sr66i1CL2hqLVckAk7xwRYWdcm39/ELQ6YNn1aw5r0bdQtqNZgQpEWzc5yc/igXc7aL5SLA=="],
+
+    "audit-log": ["audit-log@workspace:packages/audit-log"],
 
     "auth": ["auth@workspace:apps/auth"],
 
@@ -1129,6 +1169,8 @@
     "path-to-regexp": ["path-to-regexp@8.4.2", "", {}, "sha512-qRcuIdP69NPm4qbACK+aDogI5CBDMi1jKe0ry5rSQJz8JVLsC7jV8XpiJjGRLLol3N+R5ihGYcrPLTno6pAdBA=="],
 
     "pc-builder": ["pc-builder@workspace:apps/pc-builder"],
+
+    "pc-drawing": ["pc-drawing@workspace:packages/pc-drawing"],
 
     "pdfkit": ["pdfkit@0.21.0", "", { "dependencies": { "@noble/ciphers": "^2.4.0", "@noble/hashes": "^2.4.0", "fflate": "^0.8.3", "fontkit": "^3.0.0", "linebreak": "^2.0.0", "png-js": "^3.0.0" } }, "sha512-AMqXGfsLVac+x/OwXY7cGcRMbztphIYm1MZ4kIerVUKU9fja6pA2pxOm2bwKisutu7Gg/4YT2thz2OrNNFYmzg=="],
 

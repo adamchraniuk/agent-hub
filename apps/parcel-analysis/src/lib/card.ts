@@ -7,7 +7,7 @@ import { LEAST_SHARED, sharedLength } from "./geo/join";
 import { translate } from "./geo/projection";
 import { named } from "./names";
 import type { Project } from "./project";
-import { largestZone } from "./zoneAreas";
+import { largestZone, lotsOf } from "./zoneAreas";
 import type { Edge, Note, ParcelCard, ParcelSources, PlanReading, PlotBeside, SitePlot, SourceName } from "./types";
 
 export const ROAD_USE = /^(dr|Tp)$/;
@@ -258,6 +258,10 @@ export function withUser(card: ParcelCard, { zoneSymbol, zoneSymbols, assumption
   };
 }
 
-/** Area that road zones do not take. Plan ratios refer to it. */
+/** The ground without road zones and without road plots. Plan ratios refer to it. */
+export const plotGround = (card: ParcelCard): Polygon[] => {
+  const lots = lotsOf(card);
+  return subtract(lots.length < card.plots.length ? lots.map((p) => p.polygon) : [card.polygon], card.zones.filter((z) => z.road).flatMap((z) => z.polygons));
+};
 export const plotArea = (card: ParcelCard) =>
-  card.measurements.area * (1 - card.zones.filter((z) => z.road).reduce((sum, z) => sum + z.share, 0));
+  lotsOf(card).length < card.plots.length ? areaOf(plotGround(card)) : card.measurements.area * (1 - card.zones.filter((z) => z.road).reduce((sum, z) => sum + z.share, 0));

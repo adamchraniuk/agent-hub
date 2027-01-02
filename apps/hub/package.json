@@ -15,15 +15,18 @@
     "eval:hub": "bun evals/hub.ts"
   },
   "dependencies": {
+    "@fontsource-variable/newsreader": "^5.3.1",
     "agent-graph": "workspace:*",
     "agent-models": "workspace:*",
     "ai": "7.1.20",
+    "audit-log": "workspace:*",
     "auth-client": "workspace:*",
     "bullmq": "6.9.3",
     "language": "workspace:*",
     "model-usage": "workspace:*",
     "ioredis": "5.11.1",
     "next": "16.5.3",
+    "pc-drawing": "workspace:*",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "redis-memory-server": "0.18.2",

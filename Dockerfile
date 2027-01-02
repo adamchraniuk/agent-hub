@@ -13,7 +13,7 @@ COPY --chown=node:node . .
 RUN bun install --frozen-lockfile && rm -rf node_modules/.bun/@embedded-postgres*
 # One after another: together the Next.js builds need more memory than Docker often has.
 RUN for app in hub pc-builder parcel-analysis northdesk-sales-assistant writing-assistant invoice-assistant; do bun run --cwd apps/$app build || exit 1; done
-RUN for app in auth hub northdesk-sales-assistant parcel-analysis; do ln -s /data/$app apps/$app/.local; done
+RUN for app in auth hub northdesk-sales-assistant parcel-analysis invoice-assistant; do ln -s /data/$app apps/$app/.local; done
 VOLUME /data
 HEALTHCHECK --interval=30s --start-period=60s --timeout=10s CMD ["bun", "docker/health.ts"]
 CMD ["bun", "docker/start.ts"]

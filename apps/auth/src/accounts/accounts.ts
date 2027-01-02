@@ -1,3 +1,4 @@
+import { openAuditLog } from "audit-log";
 import { AUDIENCE } from "auth-client";
 import { betterAuth } from "better-auth";
 import { getMigrations } from "better-auth/db/migration";
@@ -7,6 +8,8 @@ import type { Pool } from "pg";
 import type { Settings } from "../core/settings.ts";
 import { GuestLinks } from "./guestLinks.ts";
 import { GuestVisits } from "./guestVisits.ts";
+import { keepOwnAccess } from "./ownAccess.ts";
+import { actorOf, noted, noteSigning } from "./signEvents.ts";
 
 export const ACCOUNTS = Symbol("ACCOUNTS");
 export const MIN_PASSWORD = 10;
@@ -41,6 +44,7 @@ export async function openAccounts({ url, database, secret, signInsPerMinute, ip
   await db.all("SELECT 1");
   const pool = connections(SCHEMA, { url: database });
   const guests = new GuestLinks(db);
+  const log = openAuditLog("auth", database);
   const auth = betterAuth({
     appName: "Agent Hub",
     baseURL: url.origin,
@@ -51,11 +55,15 @@ export async function openAccounts({ url, database, secret, signInsPerMinute, ip
     session: { expiresIn: 30 * DAY, updateAge: DAY },
     rateLimit: { enabled: true, storage: "database", customRules: { "/sign-in/email": { window: 60, max: signInsPerMinute } } },
     advanced: { cookiePrefix: "agent-hub", useSecureCookies: url.protocol === "https:", ipAddress: { ipAddressHeaders: ipHeader ? [ipHeader] : [] } },
-    // Tokens come from /api/identity, guests from /guest, and nobody signs in as somebody else.
-    disabledPaths: ["/token", "/sign-in/anonymous", "/delete-anonymous-user", "/admin/impersonate-user", "/admin/stop-impersonating", "/admin/remove-user"],
+    // Tokens come from /api/identity, guests from /guest, nobody signs in as somebody else, and only an admin names people.
+    disabledPaths: ["/update-user", "/token", "/sign-in/anonymous", "/delete-anonymous-user", "/admin/impersonate-user", "/admin/stop-impersonating", "/admin/remove-user"],
+    hooks: { before: keepOwnAccess(log), after: noteSigning(log) },
     plugins: [
       admin(),
-      anonymous({ generateName: () => "Gość", onLinkAccount: ({ anonymousUser, newUser }) => guests.link(anonymousUser.user.id, newUser.user.id) }),
+      anonymous({ generateName: () => "Gość", onLinkAccount: async ({ anonymousUser, newUser }) => {
+        await guests.link(anonymousUser.user.id, newUser.user.id);
+        await noted(log, { event: "guest-joined", who: actorOf(newUser.user), things: [anonymousUser.user.id] });
+      } }),
       jwt({ disableSettingJwtHeader: true, jwt: { issuer: url.origin, audience: AUDIENCE, expirationTime: "5m" } }),
     ],
   });
@@ -67,10 +75,10 @@ export async function openAccounts({ url, database, secret, signInsPerMinute, ip
   /** Accounts only: guests come and go by themselves. */
   const people = () => db.all<Person>(`SELECT id, name, email, role, coalesce(banned, false) AS banned FROM "user" WHERE NOT coalesce("isAnonymous", false) ORDER BY lower(name), email`);
   return {
-    auth, guests, visits, people,
+    auth, guests, visits, people, log,
     close: async () => {
       clearInterval(sweeping);
-      await Promise.all([db.close(), pool.end()]);
+      await Promise.all([db.close(), pool.end(), log.close()]);
     },
   };
 }

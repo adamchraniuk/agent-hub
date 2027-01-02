@@ -2,10 +2,13 @@ import type { Identity } from "auth-client";
 import { generateId } from "ai";
 import { type Database, json, openDatabase, type Queries } from "database";
 import { say } from "language";
-import { orderSent, ACTIVE, linkTo, type HubMessage, type Review, type RunRecord, type RunStatus } from "../contract";
+import { inLanguage } from "language/server";
+import { type AgentId, type TrailRequest, confirmedOrder, ACTIVE, linkTo, type HubMessage, type Review, type RunRecord, type RunStatus } from "../contract";
+import { startOf } from "../period";
 import { Conflict, NotFound } from "../respond";
 import { lastCard, openPlot } from "../stream/thread";
 import { ArtifactStore, type Joined } from "./artifacts";
+import { LaterStore } from "./later";
 import { MonitoringStore } from "./monitoring";
 import { SkillStore } from "./skills";
 
@@ -14,10 +17,12 @@ export interface ConversationRow {
   title: string;
   updatedAt: string;
   active: boolean;
+  /** Those that answered in it, or are about to. */
+  agents: AgentId[];
 }
 
 /** A message is kept as json, not jsonb: agents sign parts of it, so the order of its fields must not change. */
-const MIGRATIONS = [
+export const MIGRATIONS = [
   `CREATE TABLE conversations (id TEXT PRIMARY KEY, title TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL, owner TEXT);
    CREATE INDEX conversations_by_owner ON conversations (owner, updated_at DESC);
    CREATE TABLE messages (conversation_id TEXT NOT NULL REFERENCES conversations ON DELETE CASCADE, id TEXT NOT NULL, turn INTEGER NOT NULL, slot INTEGER NOT NULL, content JSON NOT NULL, PRIMARY KEY (conversation_id, id));
@@ -38,6 +43,13 @@ const MIGRATIONS = [
      version INTEGER NOT NULL, updated_at TIMESTAMPTZ NOT NULL, UNIQUE (owner, agent_id, kind, key));
    CREATE INDEX artifacts_by_owner ON artifacts (owner, updated_at DESC);
    CREATE TABLE artifact_versions (artifact_id TEXT NOT NULL REFERENCES artifacts ON DELETE CASCADE, version INTEGER NOT NULL, content JSON, conversation_id TEXT, run_id TEXT, created_at TIMESTAMPTZ NOT NULL, PRIMARY KEY (artifact_id, version));`,
+  `CREATE TABLE put_off (owner TEXT NOT NULL, kind TEXT NOT NULL, thing TEXT NOT NULL, many INTEGER NOT NULL, until DATE NOT NULL, PRIMARY KEY (owner, kind, thing));`,
+  `ALTER TABLE conversations ADD COLUMN agents TEXT[] NOT NULL DEFAULT '{}';
+   UPDATE conversations SET agents = found.agents FROM (
+     SELECT conversation_id, array_agg(DISTINCT agent_id) AS agents FROM (
+       SELECT conversation_id, agent_id FROM runs
+       UNION SELECT conversation_id, content -> 'metadata' ->> 'agentId' FROM messages WHERE content -> 'metadata' ->> 'continued' = 'true') AS answers
+     WHERE agent_id <> 'hub' GROUP BY conversation_id) AS found WHERE found.conversation_id = id;`,
 ];
 export const openHubDatabase = (url?: string) => openDatabase({ schema: "hub", migrations: MIGRATIONS, url });
 
@@ -47,6 +59,16 @@ const MAX_MESSAGES = 300;
 const noConversation = () => say("Nie ma takiej rozmowy.", "There is no such conversation.");
 const tooLong = () => new Conflict(say("Ta rozmowa jest już za długa. Zacznij nową.", "This conversation is too long now. Start a new one."));
 const emptyAnswer = ({ messageId, agentId, id }: RunRecord, asked?: string): HubMessage => ({ id: messageId!, role: "assistant", metadata: { agentId, runId: id, ...(asked && { asked }) }, parts: [] });
+/** An answer that ended without waiting leaves no card to decide on: the conversation goes on, and a late confirmation would send an old order. */
+const withoutCards = ({ status, language }: RunRecord, message: HubMessage): HubMessage => (status === "waiting" ? message : {
+  ...message,
+  parts: message.parts.map((part) => {
+    if (!("state" in part) || part.state !== "approval-requested" || part.approval.isAutomatic) return part;
+    const { approval: _, ...call } = part;
+    const words = inLanguage(language ?? "pl", () => say("ta karta jest już nieaktywna, bo odpowiedź nie została dokończona, i nic nie zostało wysłane.", "this card is no longer active, because the answer was not finished, and nothing was sent."));
+    return { ...call, state: "output-error", errorText: JSON.stringify({ code: "card_expired", message: words }) } as unknown as typeof part;
+  }),
+});
 const IS_ACTIVE = `status IN (${ACTIVE.map((s) => `'${s}'`).join(", ")})`;
 
 const RUN = "SELECT record, mark, status, review FROM runs";
@@ -64,10 +86,19 @@ const on = (db: Queries) => ({
   },
   active: async (conversationId?: string) => (await db.all<Row>(`${RUN} WHERE ${IS_ACTIVE} AND ($1::text IS NULL OR conversation_id = $1) ORDER BY place, seq`, [conversationId ?? null])).map(recordOf),
   saveMessage: (conversationId: string, message: HubMessage) => db.run("UPDATE messages SET content = $1 WHERE conversation_id = $2 AND id = $3", [json(message), conversationId, message.id]),
-  saveRun: (run: RunRecord) => db.run("UPDATE runs SET agent_id = $1, status = $2, record = $3 WHERE id = $4", [run.agentId, run.status, json(run), run.id]),
+  async saveRun(run: RunRecord): Promise<void> {
+    await db.run("UPDATE runs SET agent_id = $1, status = $2, record = $3 WHERE id = $4", [run.agentId, run.status, json(run), run.id]);
+    await this.join(run.conversationId, run.agentId);
+  },
+  async join(conversationId: string, agentId: RunRecord["agentId"]): Promise<void> {
+    if (agentId !== "hub") await db.run("UPDATE conversations SET agents = array_append(agents, $2) WHERE id = $1 AND NOT $2 = ANY(agents)", [conversationId, agentId]);
+  },
   insertMessage: (conversationId: string, message: HubMessage, turn: number, slot: number) => db.run("INSERT INTO messages VALUES ($1, $2, $3, $4, $5)", [conversationId, message.id, turn, slot, json(message)]),
-  insertRun: (run: RunRecord) => db.run("INSERT INTO runs (id, conversation_id, agent_id, started_at, record, status, place) SELECT $1, conversation_id, $2, $3, $4, $5, turn * 100 + slot FROM messages WHERE conversation_id = $6 AND id = $7",
-    [run.id, run.agentId, run.startedAt, json(run), run.status, run.conversationId, run.messageId]),
+  async insertRun(run: RunRecord): Promise<void> {
+    await db.run("INSERT INTO runs (id, conversation_id, agent_id, started_at, record, status, place) SELECT $1, conversation_id, $2, $3, $4, $5, turn * 100 + slot FROM messages WHERE conversation_id = $6 AND id = $7",
+      [run.id, run.agentId, run.startedAt, json(run), run.status, run.conversationId, run.messageId]);
+    await this.join(run.conversationId, run.agentId);
+  },
   async nextTurn(conversationId: string): Promise<number> {
     const { turn, count } = (await db.one<{ turn: number; count: number }>("SELECT COALESCE(MAX(turn), -1) + 1 AS turn, COUNT(*) AS count FROM messages WHERE conversation_id = $1", [conversationId]))!;
     if (count >= MAX_MESSAGES) throw tooLong();
@@ -84,11 +115,13 @@ export class HubStore {
   readonly skills: SkillStore;
   readonly artifacts: ArtifactStore;
   readonly monitoring: MonitoringStore;
+  readonly later: LaterStore;
 
   constructor(private readonly db: Database) {
     this.skills = new SkillStore(db);
     this.artifacts = new ArtifactStore(db);
     this.monitoring = new MonitoringStore(db);
+    this.later = new LaterStore(db);
   }
 
   /** Changes of one conversation go one after another, also from the pages and the worker at once. Other conversations do not wait. */
@@ -121,8 +154,9 @@ export class HubStore {
     const from = `(owner = ANY($1) OR ($2 AND owner IS NULL))`;
     const values = [guests, role === "admin"];
     // Asked at every request, so it only looks when nothing is left to hand over.
-    const found = await this.db.one<{ conversations: boolean; skills: boolean; artifacts: boolean }>(`SELECT EXISTS (SELECT 1 FROM conversations WHERE ${from}) AS conversations, EXISTS (SELECT 1 FROM skills WHERE ${from}) AS skills, EXISTS (SELECT 1 FROM artifacts WHERE owner = ANY($1)) AS artifacts`, values);
+    const found = await this.db.one<{ conversations: boolean; skills: boolean; artifacts: boolean; later: boolean }>(`SELECT EXISTS (SELECT 1 FROM conversations WHERE ${from}) AS conversations, EXISTS (SELECT 1 FROM skills WHERE ${from}) AS skills, EXISTS (SELECT 1 FROM artifacts WHERE owner = ANY($1)) AS artifacts, EXISTS (SELECT 1 FROM put_off WHERE owner = ANY($1)) AS later`, values);
     for (const table of ["conversations", "skills"] as const) if (found![table]) await this.db.run(`UPDATE ${table} SET owner = $3 WHERE ${from}`, [...values, id]);
+    if (found!.later) await this.db.together((db) => this.later.adopt(id, guests, db), { lock: `put_off:${id}` });
     if (found!.artifacts) await this.db.together(async (db) => {
       const joined = await this.artifacts.adopt(id, guests, db);
       if (joined.length) await this.pointTo(db, id, joined);
@@ -165,6 +199,7 @@ export class HubStore {
       const last = lastCard(messages, agentId)?.artifact;
       if (linkTo[kind] ? openPlot(messages) === key : last?.id === artifactId && last.version === version) return true;
       await does.insertMessage(conversationId, message, await does.nextTurn(conversationId), 0);
+      await does.join(conversationId, agentId);
       await does.touch(conversationId);
       return true;
     });
@@ -173,6 +208,7 @@ export class HubStore {
     await this.changing(fresh, async (db, does) => {
       await db.run("INSERT INTO conversations (id, title, updated_at, owner) VALUES ($1, $2, $3, $4)", [fresh, name, new Date().toISOString(), owner]);
       await does.insertMessage(fresh, message, 0, 0);
+      await does.join(fresh, agentId);
     });
     return fresh;
   }
@@ -194,11 +230,12 @@ export class HubStore {
     return this.changing(run.conversationId, async (db, does) => {
       const message = await does.message(run.conversationId, run.messageId!);
       const part = message?.parts.find((p) => "state" in p && p.state === "approval-requested" && p.approval.id === approvalId);
-      if (!message || !part) throw new Conflict(say("Ta decyzja została już wysłana.", "This decision has already been sent."));
-      Object.assign(part, { state: "approval-responded", approval: { id: approvalId, approved } });
+      if (!message || !part || !("approval" in part)) throw new Conflict(say("Ta decyzja została już wysłana.", "This decision has already been sent."));
+      const waited = await db.run("UPDATE runs SET status = 'ok' WHERE conversation_id = $1 AND status = 'waiting' AND record ->> 'messageId' = $2", [run.conversationId, message.id]);
+      if (!waited) throw new Conflict(say("Ta karta nie czeka już na decyzję, bo jej odpowiedź nie została dokończona. Nic nie zostało wysłane. Napisz nową wiadomość.", "This card no longer waits for a decision, because its answer was not finished. Nothing was sent. Write a new message."));
+      Object.assign(part, { state: "approval-responded", approval: { ...part.approval, approved } });
       message.metadata = { ...message.metadata!, runId: run.id };
       await does.saveMessage(run.conversationId, message);
-      await db.run("UPDATE runs SET status = 'ok' WHERE conversation_id = $1 AND status = 'waiting' AND record ->> 'messageId' = $2", [run.conversationId, message.id]);
       await does.insertRun(run);
       await does.touch(run.conversationId);
     });
@@ -212,7 +249,9 @@ export class HubStore {
       const busy = await db.one(`SELECT 1 FROM runs WHERE conversation_id = $1 AND record ->> 'messageId' = $2 AND (${IS_ACTIVE} OR status = 'waiting') LIMIT 1`, [run.conversationId, run.messageId]);
       if (busy) throw new Conflict(say("Ta odpowiedź jeszcze powstaje albo czeka na Twoją decyzję.", "This answer is still being written or waits for your decision."));
       const old = await does.message(run.conversationId, run.messageId!);
-      if (old && orderSent(old)) throw new Conflict(say("Zamówienie z tej odpowiedzi jest już wysłane, więc nie można jej napisać od nowa. Napisz nową wiadomość.", "The order in this answer has already been sent, so it cannot be written again. Write a new message."));
+      const order = old && confirmedOrder(old);
+      if (order === "unknown") throw new Conflict(say("Nie wiadomo, czy zamówienie z tej odpowiedzi doszło do agenta, więc nie można jej napisać od nowa. Zapytaj o nie agenta w nowej wiadomości.", "It is not known whether the order in this answer reached the agent, so it cannot be written again. Ask the agent about it in a new message."));
+      if (order === "sent") throw new Conflict(say("Zamówienie z tej odpowiedzi jest już wysłane, więc nie można jej napisać od nowa. Napisz nową wiadomość.", "The order in this answer has already been sent, so it cannot be written again. Write a new message."));
       await does.saveMessage(run.conversationId, emptyAnswer(run, old?.metadata?.asked));
       await does.insertRun(run);
       await does.touch(run.conversationId);
@@ -276,8 +315,9 @@ export class HubStore {
     return on(this.db).message(conversationId, id);
   }
 
-  conversations(owner: string): Promise<ConversationRow[]> {
-    return this.db.all(`SELECT id, title, updated_at AS "updatedAt", EXISTS (SELECT 1 FROM runs WHERE conversation_id = conversations.id AND ${IS_ACTIVE}) AS active FROM conversations WHERE owner = $1 ORDER BY updated_at DESC LIMIT 100`, [owner]);
+  /** The newest ones, or the newest in which this agent answered. */
+  conversations(owner: string, agent?: AgentId): Promise<ConversationRow[]> {
+    return this.db.all(`SELECT id, title, updated_at AS "updatedAt", EXISTS (SELECT 1 FROM runs WHERE conversation_id = conversations.id AND ${IS_ACTIVE}) AS active, agents FROM conversations WHERE owner = $1 AND ($2::text IS NULL OR $2 = ANY(agents)) ORDER BY updated_at DESC LIMIT 100`, [owner, agent ?? null]);
   }
 
   async titles(ids: string[]): Promise<Map<string, string>> {
@@ -301,7 +341,8 @@ export class HubStore {
   }
 
   /** Ends a task together with its answer: a page that sees the whole answer must not see the task as still at work. */
-  finish(run: RunRecord, message: HubMessage | null): Promise<void> {
+  finish(run: RunRecord, answer: HubMessage | null): Promise<void> {
+    const message = answer && withoutCards(run, answer);
     return this.changing(run.conversationId, async (db, does) => {
       const owner = message && (await does.ownerOf(run.conversationId));
       if (message) await does.saveMessage(run.conversationId, owner ? await this.withArtifacts(db, owner, run, message) : message);
@@ -332,11 +373,26 @@ export class HubStore {
     }, { readOnly: true });
   }
 
-  async runs({ agentId, conversationId, owner, marked }: { agentId?: string; conversationId?: string; owner?: string; marked?: boolean } = {}, limit = 200): Promise<RunRecord[]> {
+  async runs({ agentId, conversationId, owner, marked, wrong, period }: { agentId?: string; conversationId?: string; owner?: string; marked?: boolean; /** Only tasks that failed or were interrupted. */ wrong?: boolean; period?: { days: number; zone: string } } = {}, limit = 200): Promise<RunRecord[]> {
     const values: unknown[] = [limit];
     const is = (sql: string, value: unknown) => (value === undefined ? [] : [sql.replace("?", `$${values.push(value)}`)]);
-    const where = [...is("agent_id = ?", agentId), ...is("conversation_id = ?", conversationId), ...is("conversation_id IN (SELECT id FROM conversations WHERE owner = ?)", owner), ...(marked ? ["mark IS NOT NULL"] : [])];
+    const where = [...is("agent_id = ?", agentId), ...is("conversation_id = ?", conversationId), ...is("conversation_id IN (SELECT id FROM conversations WHERE owner = ?)", owner), ...(marked ? ["mark IS NOT NULL"] : []), ...(wrong ? ["status IN ('error', 'interrupted')"] : []),
+      ...(period ? [`started_at >= ${startOf(`$${values.push(period.days)}`, `$${values.push(period.zone)}`)}`] : [])];
     return (await this.db.all<Row>(`${RUN} ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY started_at DESC, seq DESC LIMIT $1`, values)).map(recordOf);
+  }
+
+  /** The answers of a person's own conversations that sent or changed this order, from the oldest, each with the words that led to it. */
+  ofOrder(order: string, owner: string): Promise<(TrailRequest & { message: HubMessage })[]> {
+    return this.db.all(`SELECT asked.record ->> 'request' AS text, asked.started_at AS at, json_build_object('id', c.id, 'title', c.title) AS conversation, m.content AS message
+      FROM runs r JOIN conversations c ON c.id = r.conversation_id JOIN messages m ON m.conversation_id = c.id AND m.id = r.record ->> 'messageId'
+      JOIN LATERAL (SELECT record, started_at FROM runs WHERE conversation_id = c.id AND record ->> 'messageId' = m.id AND record ->> 'decides' IS DISTINCT FROM 'true' ORDER BY seq DESC LIMIT 1) AS asked ON true
+      WHERE c.owner = $1 AND r.agent_id = 'northdesk' AND r.record ->> 'ref' = $2 ORDER BY r.seq`, [owner, order]);
+  }
+
+  /** The answers of this person with a card that waits for a decision. */
+  waiting(owner: string): Promise<{ conversation: string; message: string; at: string }[]> {
+    return this.db.all(`SELECT c.id AS conversation, r.record ->> 'messageId' AS message, r.started_at AS at
+      FROM runs r JOIN conversations c ON c.id = r.conversation_id WHERE c.owner = $1 AND r.status = 'waiting' ORDER BY r.seq`, [owner]);
   }
 
   async run(id: string): Promise<RunRecord | null> {

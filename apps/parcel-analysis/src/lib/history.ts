@@ -3,6 +3,8 @@ const MOST = 100;
 interface Step<T> {
   at: number;
   state: T;
+  /** The agent made this change, not the person. */
+  agent?: true;
 }
 
 export interface History<T> {
@@ -24,5 +26,5 @@ export function stepped<T>(h: History<T>, to: "past" | "next", now: (at: number)
   const step = h[to].at(-1);
   if (!step) return null;
   const other = to === "past" ? "next" : "past";
-  return { step, history: { ...h, [to]: h[to].slice(0, -1), [other]: [...h[other], { at: step.at, state: now(step.at) }], gesture: null } };
+  return { step, history: { ...h, [to]: h[to].slice(0, -1), [other]: [...h[other], { ...step, state: now(step.at) }], gesture: null } };
 }

@@ -25,7 +25,7 @@ function models(): Record<string, string> {
 
 // Compose passes a setting that is not in .env as an empty text.
 for (const [name, value] of Object.entries(process.env)) if (value === "") delete process.env[name];
-for (const app of ["auth", "hub", "northdesk-sales-assistant", "parcel-analysis"]) mkdirSync(`/data/${app}`, { recursive: true, mode: 0o700 });
+for (const app of ["auth", "hub", "northdesk-sales-assistant", "parcel-analysis", "invoice-assistant"]) mkdirSync(`/data/${app}`, { recursive: true, mode: 0o700 });
 for (const { address, family, internal } of Object.values(networkInterfaces()).flatMap((all) => all ?? [])) if (!internal && family === "IPv4") for (const port of PORTS) passOn(address, port);
 
 const hub = spawn("bun", ["scripts/start.ts", "--built"], { cwd: "apps/hub", env: { ...process.env, ...models() }, stdio: "inherit" });

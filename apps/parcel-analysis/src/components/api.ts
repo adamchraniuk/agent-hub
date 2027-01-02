@@ -1,5 +1,6 @@
 import { localeOf, say, spoken } from "language";
 import type { Project, ProjectPatch } from "@/lib/project";
+import type { CountedStates, ListedProject } from "@/lib/projectList";
 import type { Species } from "@/lib/garden/catalogue";
 import type { Moment } from "@/lib/garden/growth";
 import type { Piece } from "@/lib/garden/pieces/piece";
@@ -42,6 +43,8 @@ const send = <T,>(method: string, path: string, body: unknown) =>
   fetch(`/api/${path}`, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => read<T>(r));
 
 export const api = {
+  projects: () => fetch("/api/projects").then((r) => read<{ projects: ListedProject[] }>(r)),
+  projectStates: (signal: AbortSignal) => fetch("/api/projects/states", { signal }).then((r) => read<CountedStates>(r)),
   state: () => fetch("/api/state").then((r) => read<AppState>(r)),
   parcel: (id: string, refresh = false) =>
     fetch(`/api/parcel?id=${encodeURIComponent(id)}${refresh ? "&refresh=1" : ""}`).then((r) => read<{ card: ParcelCard; stale: string | null; project: Project; within: string[][] }>(r)),

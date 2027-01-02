@@ -14,7 +14,8 @@ test("artifacts: found on their page, opened in an earlier version, continued fr
   await expect(page.getByTestId("build")).toHaveCount(2);
   await say(page, "Zrób to ciszej");
   await expect(page.getByText(/^Artefakt: Komputer: .* v2$/)).toBeVisible();
-  await page.getByRole("button", { name: "Nowa rozmowa" }).click();
+  await page.getByRole("link", { name: "Nowa rozmowa" }).click();
+  await expect(page.getByRole("heading", { name: /^(Od czego zaczniemy|Nic na Ciebie nie czeka|Czeka|Biurko)/ })).toBeVisible();
   await say(page, "Popraw błędy: Wczoraj poszłem do sklepu po 2 chleby i masło");
   await expect(page.getByText(/^Artefakt: Poprawiony tekst: .* v1$/)).toBeVisible();
 
@@ -36,6 +37,7 @@ test("artifacts: found on their page, opened in an earlier version, continued fr
   await expect(history).toHaveCount(2);
   await expect(history.last()).toContainText("Komputer do gier w 1440p do 9000 zł");
   await page.getByRole("button", { name: "Pokaż v1" }).click();
+  await page.getByRole("region", { name: "Wersja 1" }).getByRole("button", { name: "Porównanie" }).click();
   await expect(page.getByRole("region", { name: "Wersja 1" }).getByTestId("build")).toHaveCount(2);
   await page.screenshot({ path: "test-results/artifact.png" });
   await page.setViewportSize({ width: 390, height: 800 });
@@ -59,10 +61,10 @@ test("artifacts: found on their page, opened in an earlier version, continued fr
   await page.getByRole("button", { name: "Zapisz" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Prezent");
   page.once("dialog", (dialog) => void dialog.dismiss());
-  await page.getByRole("button", { name: "Usuń" }).click();
+  await page.getByRole("button", { name: "Usuń", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Prezent");
   page.once("dialog", (dialog) => void dialog.accept());
-  await page.getByRole("button", { name: "Usuń" }).click();
+  await page.getByRole("button", { name: "Usuń", exact: true }).click();
   await expect(page).toHaveURL("/artifacts");
   await expect(list.filter({ hasText: "Prezent" })).toHaveCount(0);
 
@@ -81,9 +83,11 @@ test("a plot: one artifact that opens its current project, and the way back to t
   const dialogs: string[] = [];
   page.on("dialog", (dialog) => { dialogs.push(dialog.message()); void dialog.accept(); });
   const talk = page.getByRole("button", { name: /^Usuń rozmowę: Odczytaj plan działki/ }).first();
-  await talk.hover();
+  await page.getByRole("link", { name: "Wszystkie rozmowy" }).click();
+  await expect(talk).toBeVisible();
+  const before = await page.getByRole("list", { name: "Lista rozmów" }).getByRole("listitem").count();
   await talk.click();
-  await expect(page.getByRole("heading", { name: "Dzień dobry! W czym mogę pomóc?" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Usuń rozmowę/ })).toHaveCount(before - 1);
   expect(dialogs).toEqual([expect.stringContaining("Artefakty, które w niej powstały, zostaną")]);
 
   await page.getByRole("link", { name: "Artefakty" }).click();
@@ -121,7 +125,7 @@ test("a plot opens from its page in the same window as in the chat, and a messag
   await page.goto("/");
   await say(page, "Odczytaj plan działki 326201_1.4119.16/9");
   await expect(page.getByRole("button", { name: "Zatrzymaj" })).toHaveCount(0);
-  await page.getByRole("link", { name: "Działka 326201_1.4119.16/9" }).click();
+  await page.getByRole("article").getByRole("link", { name: "Działka 326201_1.4119.16/9" }).click();
   await expect(page).toHaveURL(/\/artifacts\//);
   const address = page.url();
   const card = page.getByRole("button", { name: "Otwórz działkę" });

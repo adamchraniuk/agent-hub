@@ -32,8 +32,8 @@ export class ImportsController {
   }
 
   @Post(":id/retry")
-  retry(@Who() { id: owner }: Identity, @Param("id") id: string) {
-    return this.imports.retry(owner, id);
+  retry(@Who() person: Identity, @Param("id") id: string) {
+    return this.imports.retry(person, id);
   }
 
   @Post(":id/company")
@@ -42,7 +42,7 @@ export class ImportsController {
   }
 
   @Delete(":id")
-  remove(@Who() { id: owner }: Identity, @Param("id") id: string) {
-    return this.imports.remove(owner, id);
+  remove(@Who() who: Identity, @Param("id") id: string) {
+    return this.imports.remove(who, id);
   }
 }

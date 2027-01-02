@@ -21,6 +21,7 @@ const ROUTES: Record<string, "guest" | "user" | "admin" | "owner" | "owner or ad
   "DELETE artifacts/[id]": "owner",
   "POST artifacts/[id]/continue": "owner",
   "GET artifacts/[id]/versions/[version]": "owner",
+  "POST budgets": "guest",
   "GET conversations": "guest",
   "DELETE conversations/[id]": "owner",
   "GET conversations/[id]/events": "owner",
@@ -29,6 +30,7 @@ const ROUTES: Record<string, "guest" | "user" | "admin" | "owner" | "owner or ad
   "GET files": "guest",
   "POST files": "guest",
   "GET graphs/[agentId]": "admin",
+  "GET log": "admin",
   "GET monitoring": "admin",
   "GET monitoring/history": "admin",
   "GET runs": "admin",
@@ -37,6 +39,12 @@ const ROUTES: Record<string, "guest" | "user" | "admin" | "owner" | "owner or ad
   "POST runs/[id]/again": "owner",
   "POST runs/[id]/case": "admin",
   "POST runs/[id]/stop": "owner or admin",
+  "GET trails/invoice/[id]": "owner",
+  "GET trails/order/[id]": "owner",
+  "GET waiting": "guest",
+  "GET waiting/[agentId]": "guest",
+  "POST waiting/[agentId]/[id]": "guest",
+  "POST waiting/later": "guest",
   "GET skills": "user",
   "POST skills": "user",
   "GET skills/[id]": "user",
@@ -47,6 +55,8 @@ const BODIES: Record<string, unknown> = {
   "PATCH artifacts/[id]": { name: "Nie moje" },
   "POST artifacts/[id]/continue": { version: 1 },
   "POST decisions": { conversationId: "c-ola", messageId: "a", approvalId: "x", approved: true },
+  "POST waiting/[agentId]/[id]": { fine: "Znam sprawę" },
+  "POST waiting/later": { things: [{ kind: "order", id: "x", many: 1 }], until: null },
   "PATCH runs/[id]": { mark: "good" },
   "POST runs/[id]/again": {},
 };
@@ -60,7 +70,7 @@ const before = { ...process.env };
 beforeAll(async () => {
   login = await startTestAuth({ serviceKey: "test-key" });
   // The store and the login of the hub live as long as the process, so another test file must not have made them earlier.
-  Object.assign(globalThis, { hubStore: undefined, hubAuth: undefined, hubTasks: undefined });
+  Object.assign(globalThis, { hubStore: undefined, hubAuditLog: undefined, hubAuth: undefined, hubTasks: undefined });
   Object.assign(process.env, agents.urls, { AUTH_URL: login.url, AUTH_SERVICE_KEY: "test-key", DATABASE_URL: await testDatabase(), REDIS_URL: "redis://127.0.0.1:1", ROUTER_MODEL: "rules" });
   people.guest = login.signIn({ role: "guest", id: "guest" });
   people.jan = login.signIn({ role: "user", id: "jan" });
@@ -74,7 +84,7 @@ afterAll(async () => {
   agents.stop();
   await login.stop();
   for (const name of ["AUTH_URL", "AUTH_SERVICE_KEY", "DATABASE_URL", "REDIS_URL", ...Object.keys(agents.urls)]) if (before[name] === undefined) delete process.env[name]; else process.env[name] = before[name];
-  Object.assign(globalThis, { hubStore: undefined, hubAuth: undefined, hubTasks: undefined });
+  Object.assign(globalThis, { hubStore: undefined, hubAuditLog: undefined, hubAuth: undefined, hubTasks: undefined });
 });
 
 async function call(who: string, name: string, { id = name.includes("artifacts/") ? build : name.includes("skills/") ? "oli" : name.includes("conversations/") ? "c-ola" : "r-ola", query = "", body = BODIES[name] }: { id?: string; query?: string; body?: unknown } = {}): Promise<Response> {
@@ -125,10 +135,35 @@ test("a person sees only their own conversations, runs, skills and artifacts", a
   expect(JSON.stringify(await read("jan", "GET skills/[id]"))).not.toContain("Tajne");
 });
 
+test("the server decides who may write in an app, and lists the conversations of one agent", async () => {
+  const { APPS } = await import("../../lib/apps");
+  const before = APPS.invoices.role;
+  const body = { id: "c-app", text: "Czego brakuje?", app: "invoices" };
+  const write = async (who: string, sent: object = body) => (await call(who, "POST chat", { body: sent })).status;
+  try {
+    APPS.invoices.role = "user";
+    expect(await write("guest")).toBe(403);
+    // Redis is away here, so a message that may be sent gets no further.
+    expect([await write("jan"), await write("guest", { ...body, app: undefined })]).toEqual([503, 503]);
+  } finally {
+    APPS.invoices.role = before;
+  }
+  expect(await write("guest")).toBe(503);
+  expect(await write("jan", { ...body, app: "nowhere" })).toBe(400);
+  const list = async (agent: string) => { const response = await call("ola", "GET conversations", { query: `?agent=${agent}` }); return [response.status, response.ok ? ((await response.json()) as object[]).length : 0]; };
+  expect([await list("northdesk"), await list("invoices"), await list("nobody")]).toEqual([[200, 1], [200, 0], [400, 0]]);
+});
+
 test("the history takes only a known period and time zone", async () => {
   const status = async (query: string) => (await call("admin", "GET monitoring/history", { query })).status;
   for (const query of ["", "?days=1&zone=Europe/Warsaw", "?days=30&zone=UTC"]) expect(await status(query)).toBe(200);
   for (const query of ["?days=2", "?days=1;DROP", "?zone=Nowhere/City", "?zone=%2B25:99"]) expect(await status(query)).toBe(400);
+});
+
+test("the log takes only known filters", async () => {
+  const status = async (query: string) => (await call("admin", "GET log", { query })).status;
+  for (const query of ["", "?event=signed-in&zone=Europe/Warsaw&day=2026-12-29", "?person=ola&before=5"]) expect(await status(query)).toBe(200);
+  for (const query of ["?event=other", "?day=yesterday", "?before=-1", "?before=x", "?zone=Nowhere/City"]) expect(await status(query)).toBe(400);
 });
 
 test("the owner marks an answer, but the list to fix is for admins", async () => {
@@ -140,7 +175,7 @@ test("the owner marks an answer, but the list to fix is for admins", async () =>
 test("pages lead a visitor to a session, and away from what is not for them", async () => {
   const go = async (who: string, path: string, host = "127.0.0.1:3040") => {
     const response = await proxy(new NextRequest(`http://${host}${path}`, { headers: { host, ...people[who] } }));
-    return response.headers.get("location") ?? response.status;
+    return response.headers.get("location") ?? response.headers.get("refresh") ?? response.status;
   };
   const back = (path: string) => encodeURIComponent(`http://127.0.0.1:3040${path}`);
   expect(await go("nobody", "/?c=1")).toBe(`${login.url}/guest?to=${back("/?c=1")}`);
@@ -149,11 +184,11 @@ test("pages lead a visitor to a session, and away from what is not for them", as
   expect(await go("guest", "/artifacts")).toBe(200);
   expect(await go("guest", "/runs")).toBe(`${login.url}/login?to=${back("/runs")}`);
   expect(await go("jan", "/skills")).toBe(200);
-  for (const path of ["/runs", "/runs/r-ola", "/monitoring", "/evals", "/graphs", "/agents"]) {
+  for (const path of ["/runs", "/runs/r-ola", "/monitoring", "/log", "/evals", "/graphs", "/agents"]) {
     expect(await go("jan", path)).toBe("http://127.0.0.1:3040/");
     expect(await go("admin", path)).toBe(200);
   }
-  expect(await go("admin", "/skills", "localhost:3040")).toBe("http://127.0.0.1:3040/skills");
+  expect(await go("admin", "/skills", "localhost:3040")).toBe("0; url=http://127.0.0.1:3040/skills");
   expect(await go("admin", "/", "evil.example")).toBe(403);
 });
 

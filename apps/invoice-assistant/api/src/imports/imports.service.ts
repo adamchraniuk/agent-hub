@@ -1,12 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import type { AuditLog } from "audit-log";
+import type { Identity } from "auth-client";
 import type { Database } from "database";
 import { type Both, inSpoken, say } from "language";
 import type { Import, Imported, ImportList, Source as SourceName } from "../../../shared/types.ts";
-import { DATABASE } from "../core/tokens.ts";
+import { Originals } from "../core/originals.ts";
+import { AUDIT, DATABASE } from "../core/tokens.ts";
 import { OfficeService } from "../office/office.service.ts";
 import { newSide } from "./bringIn.ts";
-import { type Asking, type ReadInvoice, SOURCES, type Sources } from "./source.ts";
+import { type Asking, SOURCES, type Sources } from "./source.ts";
 import { ImportWorker } from "./worker.ts";
 
 /** Together with their originals, which stay in the database. */
@@ -20,10 +23,13 @@ export class ImportsService {
     @Inject(SOURCES) private readonly sources: Sources,
     private readonly offices: OfficeService,
     private readonly worker: ImportWorker,
+    private readonly originals: Originals,
+    @Inject(AUDIT) private readonly audit: AuditLog,
   ) {}
 
   async list(owner: string, only?: string[]): Promise<ImportList> {
-    const imports = await this.db.all<Omit<Import, "error" | "sides"> & { error: Both | null; read: ReadInvoice | null }>(
+    const safe = await this.originals.safeOrNull();
+    const imports = await this.db.all<Omit<Import, "error" | "sides"> & { error: Both | null; read: Buffer | null }>(
       `SELECT id, source, name, state, error, known, (
          SELECT COALESCE(json_agg(json_build_object('id', invoices.id, 'companyId', company_id, 'number', number) ORDER BY direction DESC), '[]')
          FROM invoices WHERE invoices.id = ANY (invoice_ids)
@@ -31,23 +37,28 @@ export class ImportsService {
        FROM imports WHERE owner = $1 AND ($2::uuid[] IS NULL OR id = ANY ($2)) ORDER BY position DESC`,
       [owner, only],
     );
-    return { imports: imports.map(({ error, read, ...one }) => ({ ...one, error: error && inSpoken(error), sides: read && { number: read.number, seller: newSide(read, "seller"), buyer: newSide(read, "buyer") } })) };
+    return { imports: imports.map(({ error, read: sealed, ...one }) => {
+      const read = sealed && safe && safe.openRead(one.id, sealed);
+      return { ...one, error: error && inSpoken(error), sides: read && { number: read.number, seller: newSide(read, "seller"), buyer: newSide(read, "buyer") } };
+    }) };
   }
 
   async add(name: SourceName, asking: Omit<Asking, "openedOn">): Promise<Imported> {
     const owner = asking.person.id;
     const originals = await this.sources[name].collect({ ...asking, openedOn: await this.offices.openedOn(owner) });
+    const safe = await this.originals.safe();
     const rows = await this.db.together(async (on) => {
       const kept = [];
       for (const { key, name: file, type, content } of originals) {
+        const id = randomUUID();
         const added = await on.one<{ id: string }>(
-          `INSERT INTO imports (id, owner, source, key, name, type, content) VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT DO NOTHING RETURNING id`,
-          [randomUUID(), owner, name, key, file, type, Buffer.from(content)],
+          `INSERT INTO imports (id, owner, source, key, name, type, content, by_guest, sealed) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, true) ON CONFLICT DO NOTHING RETURNING id`,
+          [id, owner, name, key, file, type, safe.sealContent(id, content), isGuest(asking.person)],
         );
         if (added) kept.push({ ...added, fresh: true });
         else {
           const known = await on.one<{ id: string }>("SELECT id FROM imports WHERE owner = $1 AND source = $2 AND key = $3", [owner, name, key]);
-          await on.run(`${AGAIN} AND id = $2`, [owner, known!.id]);
+          await on.run(`${AGAIN} AND id = $3`, [owner, isGuest(asking.person), known!.id]);
           kept.push({ ...known!, fresh: false });
         }
       }
@@ -58,23 +69,29 @@ export class ImportsService {
       if (bytes > MAX_BYTES && kept.some(({ fresh }) => fresh)) {
         throw new ConflictException(say("Pliki biura zajmują już 200 MB. Usuń nieudane importy albo przywróć dane.", "The files of the office already take 200 MB. Remove the failed imports or restore the data."));
       }
+      await this.audit.write({ event: "file-added", who: asking.person, things: kept.filter(({ fresh }) => fresh).map(({ id }) => id), detail: name }, on);
       return kept;
     }, { lock: owner });
     this.worker.wake();
     return { ...(await this.list(owner, rows.map(({ id }) => id))), fresh: rows.filter(({ fresh }) => fresh).length };
   }
 
-  async retry(owner: string, id: string): Promise<Import> {
-    await this.db.run(`${AGAIN} AND id::text = $2`, [owner, id]);
+  async retry(person: Identity, id: string): Promise<Import> {
+    const owner = person.id;
+    await this.db.run(`${AGAIN} AND id::text = $3`, [owner, isGuest(person), id]);
     this.worker.wake();
     return this.one(owner, id);
   }
 
-  async remove(owner: string, id: string): Promise<Import> {
+  async remove(who: Identity, id: string): Promise<Import> {
+    const owner = who.id;
     const one = await this.one(owner, id);
-    if (!(await this.db.run("DELETE FROM imports WHERE owner = $1 AND id = $2 AND state IN ('failed', 'held', 'no_company')", [owner, one.id]))) {
-      throw new ConflictException(say("Usunąć można tylko import, który niczego nie dodał.", "Only an import that added nothing can be removed."));
-    }
+    await this.db.together(async (on) => {
+      if (!(await on.run("DELETE FROM imports WHERE owner = $1 AND id = $2 AND state IN ('failed', 'held', 'no_company')", [owner, one.id]))) {
+        throw new ConflictException(say("Usunąć można tylko import, który niczego nie dodał.", "Only an import that added nothing can be removed."));
+      }
+      await this.audit.write({ event: "file-removed", who, things: [one.id] }, on);
+    });
     return one;
   }
 
@@ -85,4 +102,5 @@ export class ImportsService {
   }
 }
 
-const AGAIN = "UPDATE imports SET state = 'waiting', tries = 0, free_at = now(), error = NULL WHERE state IN ('failed', 'held') AND owner = $1";
+const isGuest = ({ role }: Identity) => role === "guest";
+const AGAIN = "UPDATE imports SET state = 'waiting', tries = 0, free_at = now(), error = NULL, by_guest = $2 WHERE state IN ('failed', 'held') AND owner = $1";

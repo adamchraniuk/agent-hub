@@ -21,6 +21,9 @@ export const isUnsaved = () => held.size > 0;
 /** Something would go away with a move to another view of the same page. */
 export const isLostInPage = () => [...held.values()].includes(false);
 
+/** Something would go away only together with the part of the page that keeps it. */
+export const isKeptInPage = () => [...held.values()].includes(true);
+
 export function watchUnsaved(watcher: () => void): () => void {
   watchers.add(watcher);
   return () => { watchers.delete(watcher); };

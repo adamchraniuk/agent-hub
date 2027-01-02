@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { correctPrompt, loadRules, translatePrompt } from "./prompt.ts";
+import { correctPrompt, loadRules, rewritePrompt, translatePrompt, withSkills } from "./prompt.ts";
 
 function rulesDir(rulesText: string): string {
   const dir = mkdtempSync(join(tmpdir(), "rules-"));
@@ -10,6 +10,8 @@ function rulesDir(rulesText: string): string {
   writeFileSync(join(dir, "rules.md"), rulesText);
   writeFileSync(join(dir, "correct-system-prompt.md"), "You proofread.");
   writeFileSync(join(dir, "correct-rules.md"), "1. Fix typos.");
+  writeFileSync(join(dir, "rewrite-system-prompt.md"), "You rewrite.");
+  writeFileSync(join(dir, "rewrite-rules.md"), "1. Add nothing.");
   writeFileSync(join(dir, "glossary.json"), JSON.stringify({ keep: ["Intrano"], translate: [{ pl: "baza wiedzy", en: "knowledge base" }] }));
   return dir;
 }
@@ -28,6 +30,15 @@ test("correction has its own prompt and rules, with the same glossary", () => {
   expect(correctSystem).toContain("- Intrano");
   expect(correctSystem).not.toContain("Be faithful");
   expect(correctPrompt({ text: "Ala" }, "pl")).toContain('["Ala"]');
+});
+
+test("a new version has its own prompt and rules, and names what to write", () => {
+  const rules = loadRules(rulesDir("1. Be faithful."));
+  expect(rules.rewriteSystem).toContain("You rewrite.\n\n1. Add nothing.");
+  expect(rules.rewriteSystem).toContain("- Intrano");
+  expect(withSkills(rules, [{ name: "x", description: "", content: "Write simply." }]).rewriteSystem).toContain("Write simply.");
+  expect(rewritePrompt("Ala", "shorter", "pl")).toContain("Version to write: Shorter.");
+  expect(rewritePrompt("Ala", "formal", "pl")).toContain("Version to write: Formal.");
 });
 
 test("the rules version changes with any rules file", () => {

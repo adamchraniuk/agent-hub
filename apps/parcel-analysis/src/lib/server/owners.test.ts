@@ -75,17 +75,18 @@ test("the private plots of the computer's owner are listed only for an admin", a
 test("a page needs an account, and a guest has the editor only in the hub's frame", async () => {
   const go = async (who: string, path: string, host = "127.0.0.1:3020", opens?: string) => {
     const response = await proxy(new NextRequest(`http://${host}${path}`, { headers: { host, ...people[who], ...(opens && { "sec-fetch-dest": opens }) } }));
-    return response.headers.get("location") ?? response.status;
+    return response.headers.get("location") ?? response.headers.get("refresh") ?? response.status;
   };
   const toLogin = (path: string) => `${login.url}/login?to=${encodeURIComponent(`http://127.0.0.1:3020${path}`)}`;
   expect(await go("nobody", "/")).toBe(toLogin("/"));
   expect(await go("guest", "/")).toBe(toLogin("/"));
   expect(await go("guest", "/?embed=1")).toBe(200);
   expect(await go("guest", "/?embed=1", undefined, "iframe")).toBe(200);
+  expect([await go("guest", "/?embed=app", undefined, "iframe"), await go("guest", "/?embed=app", undefined, "document"), await go("guest", "/?embed=other", undefined, "iframe")]).toEqual([200, toLogin("/?embed=app"), toLogin("/?embed=other")]);
   expect(await go("guest", "/?embed=1", undefined, "document")).toBe(toLogin("/?embed=1"));
   expect(await go("ola", "/?embed=1", undefined, "document")).toBe(200);
   expect(await go("ola", "/")).toBe(200);
-  expect(await go("ola", "/", "localhost:3020")).toBe("http://127.0.0.1:3020/");
+  expect(await go("ola", "/", "localhost:3020")).toBe("0; url=http://127.0.0.1:3020/");
   expect(await go("ola", "/", "evil.example")).toBe(403);
   for (const path of ["/species", "/species?embed=1", "/species/", "/species/x"]) {
     expect([path, await go("nobody", path), await go("guest", path, undefined, "iframe")]).toEqual([path, toLogin(path), toLogin(path)]);

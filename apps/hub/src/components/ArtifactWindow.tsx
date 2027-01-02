@@ -3,9 +3,10 @@
 import { useSay } from "language/react";
 import { type CSSProperties, type FormEvent, type KeyboardEvent, type PointerEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Icon } from "ui/react";
+import { Icon, useUnsaved } from "ui/react";
 import { AddFiles, pasteFiles, PickedFiles } from "./FilesField";
 import { type Place, PLACES, SHELL } from "./places";
+import { useThings } from "./Things";
 import type { Files } from "./useFiles";
 
 const KEYS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
@@ -78,6 +79,7 @@ export function ArtifactWindow({ name, title, place, narrow, onPlace, onClose, b
   const drag = useRef<{ what: "move" | "size" | "split"; x: number; y: number; from: Box } | null>(null);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
+  useUnsaved(!!draft.trim(), true);
   const box = inside(asked, screen);
   const split = ofSplit(askedSplit, screen);
   const full = place === "full";
@@ -95,6 +97,8 @@ export function ArtifactWindow({ name, title, place, narrow, onPlace, onClose, b
     return () => { delete root.dataset.window; shell.inert = false; };
   }, [place, full, split]);
   const opened = place !== null;
+  const { ask } = useThings().waiting;
+  useEffect(() => { if (opened) return () => ask(); }, [opened]);
   useEffect(() => { if (opened) heading.current?.focus({ preventScroll: true }); }, [opened]);
 
   const grab = (what: "move" | "size" | "split") => (e: PointerEvent<HTMLElement>) => {

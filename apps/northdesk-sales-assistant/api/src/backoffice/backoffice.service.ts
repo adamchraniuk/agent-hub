@@ -1,6 +1,7 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import type { Identity } from "auth-client";
 import { say } from "language";
-import type { Page, SalesInvoice } from "../../../shared/types.ts";
+import type { OrderState, Page, SalesInvoice } from "../../../shared/types.ts";
 import type { AgentDeps } from "../agent/tools.ts";
 import { CLOCK, type Clock } from "../core/tokens.ts";
 import { PAGE_SIZE } from "../core/page.ts";
@@ -51,6 +52,18 @@ export class BackofficeService {
       }),
     );
     return { items: invoices.flat(), ...(next && { next }) };
+  }
+
+  /** An admin sees every request in the panel, so here too. For anybody else one that is not theirs does not exist. */
+  async orderState({ id: person, guests, ...who }: Pick<Identity, "id" | "guests" | "role">, id: string): Promise<OrderState> {
+    const [request, sentBy] = await Promise.all([this.stores.orderRequests.get(id), this.stores.orderRequests.sentBy(id)]);
+    const isTheirs = sentBy !== undefined && [person, ...guests].includes(sentBy);
+    if (!request || !(isTheirs || who.role === "admin")) throw new NotFoundException(say(`Nie znaleziono: prośba o zamówienie ${id}`, `Not found: order request ${id}`));
+    const { status, createdAt, amendedAt, decidedAt, receipt, total, totalGross, customer, lines } = request;
+    return {
+      id: request.id, status, createdAt, ...(amendedAt && { amendedAt }), ...(decidedAt && { decidedAt }), ...(receipt && { receipt }), total, totalGross, company: customer.company,
+      lines: lines.map(({ name, namePl, unitPl, quantity, unitPrice }) => ({ name, namePl, unitPl, quantity, unitPrice })),
+    };
   }
 
   async decide(id: string, { decision, version }: DecisionBody) {

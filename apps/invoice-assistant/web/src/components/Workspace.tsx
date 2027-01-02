@@ -1,12 +1,12 @@
 "use client";
 
 import { useLanguage, useSay } from "language/react";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { type FindingList, type InvoiceList, type MessageList, type Office, SOURCES, type View } from "../../../shared/types";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type FindingList, type InvoiceList, type MessageList, type Office, SOURCES, type StartSums, type View } from "../../../shared/types";
 import { Acts, type Open, type Told, useMakeActs } from "./acts";
 import { AddView, useSending, waitsForPerson } from "./AddView";
 import { Ask } from "./Ask";
-import { casesOf } from "./cases";
+import { casesOf } from "../../../shared/cases";
 import { type Filters, shownOf } from "./filters";
 import { FindingView } from "./FindingView";
 import { InvoiceView, type Point } from "./InvoiceView";
@@ -19,9 +19,10 @@ import { ReportView } from "./ReportView";
 import { RestoreDialog } from "./RestoreDialog";
 import { Scope, type ScopeProps } from "./Scope";
 import { Start } from "./Start";
+import { StartView } from "./StartView";
 import { Toast } from "./Toast";
 import { TopBar } from "./TopBar";
-import { changeAddress, useAddress } from "./useAddress";
+import { changeAddress, leaveHistory, useAddress } from "./useAddress";
 import { useAnswer } from "./useAnswer";
 import { useHost } from "./useHost";
 import { useImports } from "./useImports";
@@ -31,24 +32,34 @@ import { formats } from "./words";
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 
-type Tab = "month" | "queue" | "report" | "messages" | "add";
+/** The hub has a start and calls the list by its name. On a page of its own the screen begins with the list. */
+const LIST = "list";
+type Tab = "start" | "month" | "queue" | "report" | "messages" | "add";
 type Name = "company" | "month" | "state" | "source" | "tab" | "invoice" | "finding" | "report" | "message" | "import";
 type Changes = Partial<Record<Name, string>>;
-/** What stands in the way of another view. The Company, the month and the filters stay. */
-const CLEAR: Changes = { tab: "", invoice: "", finding: "", report: "", message: "", import: "" };
+const NOTHING: Changes = { tab: "", invoice: "", finding: "", report: "", message: "", import: "" };
 
 /** An address with an Invoice shows it on the desk, whatever else it names. */
-function tabOf(address: URLSearchParams): Tab {
+function tabOf(address: URLSearchParams, isApp: boolean): Tab {
   const tab = address.get("tab");
   if (address.get("import") || tab === "add") return "add";
-  if (address.get("invoice") || address.get("finding")) return "month";
+  if (address.get("invoice") || (address.get("finding") && tab !== "queue")) return "month";
   if (address.get("message") || tab === "messages") return "messages";
-  if (address.get("report") === "1") return "report";
-  return tab === "queue" ? "queue" : "month";
+  if (address.get("report") === "1" || tab === "report") return "report";
+  if (tab === "queue") return "queue";
+  return isApp && tab !== LIST ? "start" : "month";
 }
 
-/** The address holds what is shown, so that a link, "back" and the hub can open the same view. `host` is the hub when the screen stands in its frame. */
-export function Workspace({ host }: { host: string | null }) {
+/** What the hub puts in its own address. */
+function placeOf(address: URLSearchParams): Record<string, string> {
+  const { embed: _, report: __, tab: ___, ...rest } = Object.fromEntries(address);
+  const tab = tabOf(address, true);
+  return { ...rest, ...(tab !== "start" && { tab: tab === "month" ? LIST : tab }) };
+}
+const isSame = (a: Record<string, string>, b: Record<string, string>) => Object.keys({ ...a, ...b }).every((name) => a[name] === b[name]);
+
+/** The address holds what is shown, so that a link, "back" and the hub can open the same view. `host` is the hub when the screen stands in its frame, and with `isApp` the column of the hub has the places of this screen. */
+export function Workspace({ host, isApp }: { host: string | null; isApp: boolean }) {
   const say = useSay();
   const format = formats(useLanguage());
   const address = useAddress();
@@ -57,10 +68,10 @@ export function Workspace({ host }: { host: string | null }) {
   const [point, setPoint] = useState<Point | null>(null);
   const [sought, setSought] = useState("");
   const [wanted, setWanted] = useState<{ text: string } | null>(null);
-  /** The view from which the person opened an Invoice. */
   /** The view from which the person opened a message. */
   const [before, setBefore] = useState<{ message: string; label: string; address: string } | null>(null);
   const latestAnswered = useRef<(busy: boolean) => void>(() => {});
+  /** The view from which the person opened an Invoice. */
   const [from, setFrom] = useState<{ tab: Tab; address: string } | null>(null);
   /** What the hub or an answer shows must not take the focus from the field in which the person writes. */
   const [asked, setAsked] = useState(true);
@@ -68,17 +79,21 @@ export function Workspace({ host }: { host: string | null }) {
 
   const [company, named] = [address.get("company"), address.get("month")];
   const month = named && MONTH.test(named) ? named : null;
-  const scope = new URLSearchParams([...(company ? [["company", company]] : []), ...(month ? [["month", month]] : [])]);
-  const tab = tabOf(address);
+  const tab = tabOf(address, isApp);
+  /** What stands in the way of another view. The Company, the month and the filters stay. */
+  const CLEAR: Changes = { ...NOTHING, tab: isApp ? LIST : "" };
+  /** The start has the matters of every month, and its month is only that of the costs. */
+  const scope = new URLSearchParams([...(company ? [["company", company]] : []), ...(month && tab !== "start" ? [["month", month]] : [])]);
   const [invoice, finding, written] = [address.get("invoice"), address.get("finding"), address.get("message")];
   const filters: Filters = { shown: shownOf(address.get("state")), source: SOURCES.find((one) => one === address.get("source")) ?? null, sought };
 
   const office = useAnswer<Office>("office", version);
   const list = useAnswer<InvoiceList>(`invoices?${scope}`, version);
   const found = useAnswer<FindingList>(`findings?${scope}`, version);
+  const sums = useAnswer<StartSums>(tab === "start" ? `start?${new URLSearchParams([...(company ? [["company", company]] : []), ...(month ? [["month", month]] : [])])}` : null, version);
   /** Of all Companies and months, because the person goes on elsewhere while a draft is written. */
   const messages = useAnswer<MessageList>("messages", version);
-  const refresh = () => setVersion((n) => n + 1);
+  const refresh = () => { setVersion((n) => n + 1); hub?.changed(); };
   const imports = useImports(refresh);
   const files = useSending(imports.again);
   const companies = office.body?.companies ?? [];
@@ -87,6 +102,17 @@ export function Workspace({ host }: { host: string | null }) {
   /** Null while the answers may still be about another Company or month. */
   const cases = isLoaded ? listed : null;
   const queue = useQueue(cases, String(scope));
+  /** Another Company on the start must not take the field away in which the person has just chosen it. */
+  const begun = useRef<typeof cases>(null);
+  begun.current = tab === "start" ? cases ?? begun.current : null;
+
+  /** Only the place to begin. It leaves the address, so that coming back to the queue keeps the place of the person. */
+  const begin = tab === "queue" && cases ? finding : null;
+  useLayoutEffect(() => {
+    if (!begin) return;
+    queue.begin(begin);
+    go({ finding: "" }, "replaceState");
+  }, [begin]);
 
   const go = (changes: Changes, how: "pushState" | "replaceState") => {
     const next = new URLSearchParams(location.search);
@@ -100,7 +126,7 @@ export function Workspace({ host }: { host: string | null }) {
     setTold(null);
     go(changes, how);
   });
-  const turn = (to: Tab) => move({ ...CLEAR, ...(to === "report" ? { report: "1" } : to === "month" ? {} : { tab: to }) });
+  const turn = (to: Tab) => move({ ...CLEAR, ...(to === "report" ? { report: "1" } : to === "month" ? {} : { tab: to === "start" ? "" : to }) });
   const open: Open = (id, kind) => leave(() => {
     setAsked(false);
     setTold(null);
@@ -116,12 +142,28 @@ export function Workspace({ host }: { host: string | null }) {
     setSought("");
     go({ ...CLEAR, company: "", month: "", state: "", source: "", ...view, report: report ? "1" : "" }, how);
   });
-  const hub = useHost(host, { onAnswer: (busy) => latestAnswered.current(busy), onView: (view) => show(view, "replaceState") });
+  const hub = useHost(host, isApp, {
+    onAnswer: (busy) => latestAnswered.current(busy), onView: (view) => show(view, "replaceState"),
+    onPlace: (place) => {
+      if (isSame(place, placeOf(new URLSearchParams(location.search)))) return;
+      setAsked(true);
+      setPoint(null);
+      setFrom(null);
+      setTold(null);
+      changeAddress(new URLSearchParams([["embed", "app"], ...Object.entries(placeOf(new URLSearchParams(place)))]), "replaceState");
+    },
+  });
+  const latestHub = useRef(hub);
+  latestHub.current = hub;
+  useLayoutEffect(() => (isApp ? leaveHistory((how) => latestHub.current?.place(placeOf(new URLSearchParams(location.search)), how)) : undefined), [isApp]);
+  const hasOffice = !!found.body;
+  // The first visit opens the Office, and the hub has asked before that what waits in it.
+  useEffect(() => { if (isApp && hasOffice) latestHub.current?.changed(); }, [isApp, hasOffice]);
   const acts = useMakeActs({ refresh, tell: setTold, open, isStale: list.stale });
 
   // A report of a guest that went to an account with an Office of its own names a Company that is not there.
   const gone = !!office.body && !!company && !companies.some(({ id }) => id === company);
-  useEffect(() => { if (gone) go({ ...CLEAR, company: "" }, "replaceState"); }, [gone]);
+  useEffect(() => { if (gone) go({ ...CLEAR, company: "", ...(tab === "start" && { tab: "" }) }, "replaceState"); }, [gone]);
 
   const opened = invoice ? `invoice-${invoice}` : finding ? `finding-${finding}` : null;
   const last = useRef(opened);
@@ -131,6 +173,7 @@ export function Workspace({ host }: { host: string | null }) {
   }, [opened]);
 
   const backs: Record<Tab, string> = {
+    start: say("Wróć do startu", "Back to the start"),
     month: say("Wróć do listy", "Back to the list"), queue: say("Wróć do sprawy", "Back to the matter"), report: say("Wróć do raportu", "Back to the report"),
     messages: say("Wróć do wiadomości", "Back to the message"), add: say("Wróć do dodawania", "Back to adding"),
   };
@@ -166,7 +209,7 @@ export function Workspace({ host }: { host: string | null }) {
 
   const pair: ScopeProps = { companies, months: office.body?.months ?? [], company, month, onScope: (change) => move({ ...change, invoice: "", finding: "", message: "" }, "replaceState") };
   const title = `${companies.find(({ id }) => id === company)?.name ?? say("Wszystkie firmy", "All companies")}, ${month ? format.month(month) : say("wszystkie miesiące", "all months")}`;
-  const names: Record<Tab, string> = { month: say("Miesiąc", "Month"), queue: say("Po kolei", "One by one"), report: say("Raport", "Report"), messages: say("Wiadomość", "Message"), add: say("Dodaj faktury", "Add invoices") };
+  const names: Record<Exclude<Tab, "start">, string> = { month: say("Miesiąc", "Month"), queue: say("Po kolei", "One by one"), report: say("Raport", "Report"), messages: say("Wiadomość", "Message"), add: say("Dodaj faktury", "Add invoices") };
   const back = { isFar: !!from, back: backs[from?.tab ?? "month"], onBack: () => (from ? leave(() => { setAsked(false); setTold(null); changeAddress(new URLSearchParams(from.address), "pushState"); }) : move({ invoice: "", finding: "" })) };
   const [busy, undecided] = [imports.working + files.sending, imports.imports.filter(waitsForPerson).length];
   const counts: Partial<Record<Tab, string>> = {
@@ -181,13 +224,18 @@ export function Workspace({ host }: { host: string | null }) {
     <Acts.Provider value={acts}>
       <div className={host ? "workspace framed" : "workspace"}>
         {!host && <TopBar />}
-        <nav className="tabs" aria-label={say("Widok", "View")}>
-          {(Object.keys(names) as Tab[]).map((one) => <button key={one} type="button" aria-current={tab === one ? "page" : undefined} onClick={() => turn(one)}>{names[one]}{counts[one]}</button>)}
+        {isApp ? <p className="slip">{busy ? <span role="status">{say("Czytam pliki", "Reading files")}: {busy}</span> : null}<small className="demo">{say("Dane są zmyślone", "All data is made up")}</small></p> : <nav className="tabs" aria-label={say("Widok", "View")}>
+          {(Object.keys(names) as (keyof typeof names)[]).map((one) => <button key={one} type="button" aria-current={tab === one ? "page" : undefined} onClick={() => turn(one)}>{names[one]}{counts[one]}</button>)}
           <small className="demo">{say("Dane są zmyślone", "All data is made up")}</small>
-        </nav>
+        </nav>}
         {problem && <p role="alert" className="error bar">{problem} <button type="button" className="s" onClick={refresh}>{say("Spróbuj ponownie", "Try again")}</button></p>}
         <main>
-          {tab === "month" ? (
+          {tab === "start" ? (
+            <StartView cases={begun.current} busy={!cases || sums.stale} quiet={asked} everywhere={company ? found.body?.matters ?? null : null} isEmpty={!!list.body && !list.body.invoices.length && !begun.current?.length} companies={companies} company={company} sums={sums.body}
+              error={sums.error && <p role="alert" className="error bar">{sums.error} <button type="button" className="s" onClick={sums.again}>{say("Spróbuj ponownie", "Try again")}</button></p>}
+              onCompany={(id) => move({ company: id }, "replaceState")} onMonth={(one) => move({ month: one }, "replaceState")}
+              onCase={(key) => { if (key) queue.begin(key); move({ ...CLEAR, tab: "queue", month: "" }); }} onInvoice={(id) => open(id)} onReport={(id, of) => move({ ...CLEAR, company: id, month: of, report: "1" })} onAdd={() => turn("add")} />
+          ) : tab === "month" ? (
             <div className={opened ? "desk has" : "desk"}>
               {list.body && found.body ? (
                 <List {...pair} {...list.body} findings={found.body.findings} cases={listed} filters={filters} loading={list.waiting || found.waiting} opened={invoice ?? finding} csv={`/api/invoices/csv?${new URLSearchParams([...scope, ...(filters.source ? [["source", filters.source]] : [])])}`}
@@ -196,18 +244,26 @@ export function Workspace({ host }: { host: string | null }) {
                     if (shown !== undefined || source !== undefined) move({ invoice: "", finding: "", ...(shown !== undefined && { state: shown }), ...(source !== undefined && { source: source ?? "" }) }, "replaceState");
                   }}
                   onFinding={(id) => { setFrom(null); move({ ...CLEAR, finding: id }); }} onQueue={() => turn("queue")} onAdd={() => turn("add")} onRestore={() => leave(() => restoring.current?.showModal())} />
-              ) : !problem && <div className="l sk" role="status" aria-label={say("Wczytuję faktury", "Loading the invoices")}><i /><i /><i /><i /></div>}
+              ) : !problem && <div className="l sk on-desk" role="status" aria-label={say("Wczytuję faktury", "Loading the invoices")}><i /><i /><i /><i /></div>}
               <div className="d">
                 {invoice ? (
                   <InvoiceView key={invoice} id={invoice} companies={companies} version={version} point={point} quiet={asked} {...back} letterOf={letters.letterOf}
-                    next={next && <button type="button" className="main" onClick={() => (next.invoice ? open(next.key) : move({ ...CLEAR, finding: next.key }))}>{say("Następna sprawa", "The next matter")}: <span lang="pl">{(next.invoice ?? next.finding).partner || say("bez nazwy", "no name")}</span></button>} />
+                    onDeleted={() => {
+                      setAsked(false);
+                      setFrom(null);
+                      go({ invoice: "", finding: "" }, "replaceState");
+                      imports.again();
+                      setTold({ text: say("Faktura i plik są usunięte.", "The invoice and the file are deleted.") });
+                      refresh();
+                    }}
+                    next={next && <button type="button" className="main next" onClick={() => (next.invoice ? open(next.key) : move({ ...CLEAR, finding: next.key }))}>{say("Następna sprawa", "The next matter")}: <span lang="pl">{(next.invoice ?? next.finding).partner || say("bez nazwy", "no name")}</span></button>} />
                 ) : finding ? (
                   found.body && <FindingView finding={found.body.findings.find(({ id }) => id === finding)} company={companies.find(({ id }) => id === found.body!.findings.find((one) => one.id === finding)?.companyId)?.name} {...back} letterOf={letters.letterOf} />
                 ) : cases && <Start title={title} cases={cases} invoices={list.body!.invoices} onFinding={(id) => { setFrom(null); move({ ...CLEAR, finding: id }); }} onQueue={() => turn("queue")} onReport={() => turn("report")} />}
               </div>
             </div>
           ) : tab === "queue" ? (
-            <QueueView queue={queue} title={title} companies={companies} version={version} loading={!cases} quiet={asked} letterOf={letters.letterOf} onReport={() => turn("report")} onList={() => turn("month")} />
+            <QueueView queue={queue} title={title} everywhere={company || month ? found.body?.matters ?? null : null} companies={companies} version={version} loading={!cases} quiet={asked} letterOf={letters.letterOf} onReport={() => turn("report")} onList={() => turn("month")} />
           ) : tab === "report" ? (
             <ReportView path={company && month ? `reports?${scope}` : null} version={version} quiet={asked} host={hub}><Scope {...pair} /></ReportView>
           ) : tab === "add" ? (

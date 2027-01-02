@@ -53,7 +53,7 @@ const order = computed(() => {
         : [orderer.email],
     },
     to: previewDelivery(part.input, knowledge),
-    document: salesDocument(part.input),
+    document: salesDocument(part.input, knowledge),
     summary: previewOrder(part.input, knowledge),
   };
 });

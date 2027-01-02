@@ -25,8 +25,8 @@ export async function startNorthdesk({ env, port = 0, now = () => new Date(), ch
   const deps = app.get<AgentDeps>(BACKOFFICE);
   return {
     url: await app.getUrl(),
-    async order(input: Asked): Promise<Pick<OrderRequest, "id">> {
-      const execute = createTools(deps, undefined, now()).requestOrder.execute as unknown as (input: Asked, options: object) => Promise<AgentTools["requestOrder"]["output"]>;
+    async order(input: Asked, sentBy?: string): Promise<Pick<OrderRequest, "id">> {
+      const execute = createTools(deps, undefined, now(), { sentBy }).requestOrder.execute as unknown as (input: Asked, options: object) => Promise<AgentTools["requestOrder"]["output"]>;
       return (await execute(input, { toolCallId: crypto.randomUUID(), messages: [], context: {} })).request;
     },
     stop: () => app.close(),
