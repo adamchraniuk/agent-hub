@@ -1,11 +1,13 @@
 "use client";
 
+import "../app/admin.css";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { seconds, useApi, when } from "./api";
 import { useSay } from "language/react";
 import type { GraphNode } from "agent-graph";
 import { GraphCanvas } from "agent-graph/react";
 import { AGENT_IDS, agentNames, type GraphView } from "@/lib/contract";
+import { stepTitle } from "./stepWords";
 
 const TABS = ["hub", ...AGENT_IDS] as const;
 type Tab = (typeof TABS)[number];
@@ -25,7 +27,8 @@ export function GraphsPage({ agent, source }: { agent?: string; source?: string 
   if (data && shown?.view !== data) setShown({ tab, view: data });
   const view = shown?.tab === tab ? shown.view : null;
   return (
-    <main className="stack wide">
+    <main className="stack wide report">
+      <header><h1>{say("Jak to jest połączone", "How it is connected")}</h1></header>
       <div className="subtabs" role="group" aria-label={say("Graf", "Graph")}>{TABS.map((t) => <button type="button" key={t} aria-pressed={t === tab} onClick={() => { setTab(t); setWanted(""); }}>{t === "hub" ? say("Cały hub", "The whole hub") : names[t]}</button>)}</div>
       {error && <p className="problem">{error}</p>}
       {!view && !error && <p className="quiet">{say("Wczytuję graf…", "Loading the graph…")}</p>}
@@ -79,17 +82,7 @@ function Flow({ tab, view, loading, onSource }: { tab: Tab; view: GraphView; loa
   const kinds = (Object.keys(KINDS) as GraphNode["kind"][]).filter((k) => k !== "actor" && k !== "storage" && graph.nodes.some((n) => n.kind === k || (k === "state" && n.kind === "storage")));
   return (
     <div className="flow" onKeyDown={onKey}>
-      <section className="panel flow-canvas">
-        <header className="flow-head"><h1>{say("Jak to jest połączone", "How it is connected")}</h1><p className="hint">{say("Najedź na pole, żeby zobaczyć jego połączenia. Kliknij, żeby zobaczyć szczegóły.", "Point at a box to see its links. Click it to see the details.")}</p></header>
-        <div className="flow-scroll"><GraphCanvas graph={graph} selected={selected} onSelect={setSelected} walked={step?.hops.slice(0, hop + 1) ?? []} hopKey={`${at}-${hop}`} /></div>
-        <ul className="flow-legend" aria-label={say("Legenda", "Legend")}>
-          {kinds.map((k) => <li key={k}><span className={`swatch kind-${k}`} />{kindName(k, tab)}</li>)}
-          {graph.nodes.some((n) => n.needsApproval) && <li><span className="approval-dot" aria-hidden="true">✓</span>{say("Klient najpierw potwierdza", "The customer confirms first")}</li>}
-          {graph.edges.some((e) => e.secondary) && <li><span className="dash" aria-hidden="true" />{say("Tylko w niektórych przypadkach", "Only in some cases")}</li>}
-        </ul>
-      </section>
-      <aside className="flow-side">
-        <section className="panel">
+        <section className="flow-replay">
           <h2>{say("Odtwórz prawdziwy przebieg", "Replay a real run")}</h2>
           {view.sources.length > 0 && (
             <label className="field">{say("Rozmowa lub przebieg", "Conversation or run")}
@@ -109,14 +102,14 @@ function Flow({ tab, view, loading, onSource }: { tab: Tab; view: GraphView; loa
                 <label>{say("Tempo", "Speed")} <select value={speed} onChange={(e) => setSpeed(Number(e.target.value))}><option value={0.5}>0,5×</option><option value={1}>1×</option><option value={2}>2×</option></select></label>
                 <span className="flow-count">{at + 1} / {steps.length}</span>
               </div>
-              <ol className="flow-steps" ref={list}>{steps.map((s, i) => <li key={i}><button type="button" className={`tone-${s.tone ?? "ok"}${i < at ? " past" : ""}`} aria-current={i === at ? "step" : undefined} onClick={() => go(i)}><span className="step-dot" aria-hidden="true" /><span className="step-title">{s.title}</span>{!!s.ms && <small>{seconds(s.ms)}</small>}</button></li>)}</ol>
+              <ol className="flow-steps" ref={list}>{steps.map((s, i) => <li key={i}><button type="button" className={`tone-${s.tone ?? "ok"}${i < at ? " past" : ""}`} aria-current={i === at ? "step" : undefined} onClick={() => go(i)}><span className="step-dot" aria-hidden="true" /><span className="step-title">{stepTitle(s.title, say)}</span>{!!s.ms && <small>{seconds(s.ms)}</small>}</button></li>)}</ol>
             </>
           )}
         </section>
         {step && (
-          <section className={`panel flow-step tone-${step.tone ?? "ok"}`}>
+          <section className={`flow-step tone-${step.tone ?? "ok"}`}>
             <h2>{say("Krok", "Step")} {at + 1}</h2>
-            <p className="heading">{step.title}</p>
+            <p className="heading">{stepTitle(step.title, say)}</p>
             {step.detail && <p className="text">{step.detail}</p>}
             {step.error && step.error !== step.detail && <p className="refusal">{step.error}</p>}
             {step.input !== undefined && <details><summary>{say("Dane wejściowe", "Input")}</summary><pre>{json(step.input)}</pre></details>}
@@ -124,8 +117,18 @@ function Flow({ tab, view, loading, onSource }: { tab: Tab; view: GraphView; loa
             {step.hops.length > 0 && <p className="hint">{[step.hops[0]!.from, ...step.hops.map((h) => h.to)].map(nameOf).join(" → ")}</p>}
           </section>
         )}
+      <section className="flow-canvas">
+        <p className="hint">{say("Najedź na pole, żeby zobaczyć jego połączenia. Kliknij, żeby zobaczyć szczegóły.", "Point at a box to see its links. Click it to see the details.")}</p>
+        <p className="hint sideways">{say("Graf nie mieści się tu w całości: przesuń go w bok.", "The whole graph does not fit here: move it sideways.")}</p>
+        <div className="flow-scroll"><GraphCanvas graph={graph} selected={selected} onSelect={setSelected} walked={step?.hops.slice(0, hop + 1) ?? []} hopKey={`${at}-${hop}`} /></div>
+        <ul className="flow-legend" aria-label={say("Legenda", "Legend")}>
+          {kinds.map((k) => <li key={k}><span className={`swatch kind-${k}`} />{kindName(k, tab)}</li>)}
+          {graph.nodes.some((n) => n.needsApproval) && <li><span className="approval-dot" aria-hidden="true">✓</span>{say("Klient najpierw potwierdza", "The customer confirms first")}</li>}
+          {graph.edges.some((e) => e.secondary) && <li><span className="dash" aria-hidden="true" />{say("Tylko w niektórych przypadkach", "Only in some cases")}</li>}
+        </ul>
+      </section>
         {node ? (
-          <section className="panel" aria-label={node.label}>
+          <section className="flow-node" aria-label={node.label}>
             <header className="split"><h2>{kindName(node.kind, tab)}</h2><button type="button" className="txt" aria-label={say("Zamknij szczegóły", "Close the details")} onClick={() => setSelected(null)}>✕</button></header>
             <p className="heading">{node.label}{node.needsApproval && <span className="flag warn">{say("klient najpierw potwierdza", "the customer confirms first")}</span>}</p>
             {node.what && <p>{node.what}</p>}
@@ -133,8 +136,7 @@ function Flow({ tab, view, loading, onSource }: { tab: Tab; view: GraphView; loa
             {links.length > 0 && <><h3>{say("Połączenia", "Links")}</h3><ul className="flow-links">{links.map((l) => <li key={`${l.other}-${l.out}`}><button type="button" className="txt" onClick={() => setSelected(l.other)}>{l.out ? "→" : "←"} {nameOf(l.other)}</button>{l.label && <small>{l.label}</small>}</li>)}</ul></>}
             {!!node.code?.length && <><h3>{say("Kod", "Code")}</h3><ul className="flow-links">{node.code.map((c) => <li key={c}><code>{c.replace("#L", ":")}</code></li>)}</ul></>}
           </section>
-        ) : <section className="panel hint"><p>{say("Kliknij pole, żeby zobaczyć, co robi, z czym się łączy i gdzie jest w kodzie.", "Click a box to see what it does, what it connects to and where it is in the code.")}</p>{steps.length > 0 && <p>{say("← i → przechodzą po krokach.", "← and → go through the steps.")}</p>}</section>}
-      </aside>
+        ) : <section className="flow-node hint"><p>{say("Kliknij pole, żeby zobaczyć, co robi, z czym się łączy i gdzie jest w kodzie.", "Click a box to see what it does, what it connects to and where it is in the code.")}</p>{steps.length > 0 && <p>{say("← i → przechodzą po krokach.", "← and → go through the steps.")}</p>}</section>}
     </div>
   );
 }

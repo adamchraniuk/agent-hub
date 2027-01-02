@@ -4,6 +4,7 @@ import { type Database, json, openDatabase, type Queries } from "database";
 import { say } from "language";
 import { inLanguage } from "language/server";
 import { type TrailRequest, confirmedOrder, ACTIVE, linkTo, type HubMessage, type Review, type RunRecord, type RunStatus } from "../contract";
+import { startOf } from "../period";
 import { Conflict, NotFound } from "../respond";
 import { lastCard, openPlot } from "../stream/thread";
 import { ArtifactStore, type Joined } from "./artifacts";
@@ -352,10 +353,11 @@ export class HubStore {
     }, { readOnly: true });
   }
 
-  async runs({ agentId, conversationId, owner, marked }: { agentId?: string; conversationId?: string; owner?: string; marked?: boolean } = {}, limit = 200): Promise<RunRecord[]> {
+  async runs({ agentId, conversationId, owner, marked, wrong, period }: { agentId?: string; conversationId?: string; owner?: string; marked?: boolean; /** Only tasks that failed or were interrupted. */ wrong?: boolean; period?: { days: number; zone: string } } = {}, limit = 200): Promise<RunRecord[]> {
     const values: unknown[] = [limit];
     const is = (sql: string, value: unknown) => (value === undefined ? [] : [sql.replace("?", `$${values.push(value)}`)]);
-    const where = [...is("agent_id = ?", agentId), ...is("conversation_id = ?", conversationId), ...is("conversation_id IN (SELECT id FROM conversations WHERE owner = ?)", owner), ...(marked ? ["mark IS NOT NULL"] : [])];
+    const where = [...is("agent_id = ?", agentId), ...is("conversation_id = ?", conversationId), ...is("conversation_id IN (SELECT id FROM conversations WHERE owner = ?)", owner), ...(marked ? ["mark IS NOT NULL"] : []), ...(wrong ? ["status IN ('error', 'interrupted')"] : []),
+      ...(period ? [`started_at >= ${startOf(`$${values.push(period.days)}`, `$${values.push(period.zone)}`)}`] : [])];
     return (await this.db.all<Row>(`${RUN} ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY started_at DESC, seq DESC LIMIT $1`, values)).map(recordOf);
   }
 

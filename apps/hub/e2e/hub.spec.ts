@@ -345,15 +345,72 @@ test("the monitoring shows work at hand, and then its time, tokens and cost", as
   await page.getByRole("button", { name: "Dziś" }).click();
   await expect(page.getByRole("region", { name: "Zdrowie" }).getByRole("row", { name: /^Działki/ })).toContainText(" s");
   const cost = page.getByRole("region", { name: "Tokeny i koszt" });
-  await expect(cost.getByRole("row", { name: /^claude-code:opus/ })).toContainText("0,75");
+  await expect(page.getByRole("group", { name: "Czy teraz wszystko działa?" })).toContainText(/Wszystko działa.*sprawdzone o \d.*Odpowiada 5 z 5 agentów, sprawdzone o \d/);
+  await expect(page.getByRole("group", { name: "Ile to kosztowało?" })).toContainText(/co najmniej 0,0285.*Kwota jest niepełna. Wywołania bez znanej ceny:\s1\./);
+  await cost.getByRole("button", { name: "Do czego" }).click();
   await expect(cost.getByRole("row", { name: /^Działki: układanie wariantów/ })).toBeVisible();
-  await expect(cost).toContainText("Wywołania bez znanej ceny: 1.");
-  await expect(cost.getByRole("row", { name: /^google:made-up/ })).toContainText("+ ?");
+  await cost.getByRole("button", { name: "Model" }).click();
+  await expect(cost.getByRole("row", { name: /^claude-code:opus/ })).toContainText("0,75");
+  await expect(cost.getByRole("row", { name: /^google:made-up/ })).toContainText("nieznany");
   await expect(cost.getByRole("row", { name: /gpt-6.1-terra/ })).toHaveCount(0);
   await cost.getByLabel("Licz też testy modeli (wywołania: 1)").check();
   await expect(cost.getByRole("row", { name: /gpt-6.1-terra/ })).toBeVisible();
   await page.screenshot({ path: "test-results/monitoring.png", fullPage: true });
   await cost.screenshot({ path: "test-results/costs.png" });
+});
+
+test("the monitoring says that all works only when everything has just answered", async ({ page }) => {
+  const works = page.getByRole("group", { name: "Czy teraz wszystko działa?" });
+  await page.route("**/api/agents", async (route) => {
+    const answer = await (await route.fetch()).json();
+    await route.fulfill({ json: { ...answer, agents: answer.agents.map((one: { id: string }) => (one.id === "parcel" ? { ...one, up: false, modelReady: false } : one)) } });
+  });
+  await page.goto("/monitoring");
+  await expect(works.getByRole("alert")).toHaveText("Nie wszystko działaDziałki: nie odpowiada.");
+  await expect(works).toContainText("Odpowiada 4 z 5 agentów");
+
+  await page.route("**/api/agents", (route) => route.fulfill({ status: 500, json: { error: "Test" } }));
+  await page.reload();
+  await expect(works).toContainText("Nie wiadomo");
+  await expect(works).toContainText("Agenci: brak odpowiedzi.");
+  await expect(works).not.toContainText("Wszystko działa");
+  await page.unroute("**/api/agents");
+
+  await page.clock.install();
+  await page.reload();
+  await expect(works).toContainText("Wszystko działa");
+  await page.route("**/api/monitoring", () => {});
+  await page.clock.runFor(20_000);
+  await expect(works).toContainText(/Nie wiadomo.*Kolejka i worker: ostatnia odpowiedź o \d/);
+});
+
+test("the log shows only errors when asked, and a failed run ends where it broke", async ({ page }) => {
+  await say(page, "Papier, awaria");
+  await expect(page.getByText("Northdesk nie dokończył odpowiedzi.").first()).toBeVisible();
+  await say(page, "Potrzebuję papieru");
+  await expect(page.getByRole("region", { name: "Dostępność" })).toBeVisible();
+  await page.goto("/monitoring");
+  await page.getByRole("button", { name: "Dziś" }).click();
+  await page.getByRole("link", { name: "Zobacz przebiegi z błędem" }).click();
+  await expect(page).toHaveURL("/runs?wrong=1&days=1");
+  await expect(page.getByLabel("Tylko błędy")).toBeChecked();
+  await expect(page.getByRole("button", { name: "Dziś" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("row", { name: /^błąd Papier, awaria/ }).first()).toBeVisible();
+  await expect(page.getByRole("row", { name: /Potrzebuję papieru/ })).toHaveCount(0);
+  await page.getByLabel("Tylko błędy").uncheck();
+  await expect(page.getByRole("row", { name: /^gotowe Potrzebuję papieru/ }).first()).toBeVisible();
+  await page.getByRole("main").getByRole("link", { name: "Papier, awaria" }).first().click();
+  const way = page.getByRole("region", { name: "Droga odpowiedzi" }).getByRole("listitem");
+  await expect(way.first()).toContainText("Papier, awaria");
+  await expect(way.last()).toContainText(/Wynik: błąd.*Northdesk nie dokończył odpowiedzi/);
+  expect((await page.request.get("/api/runs?days=5")).status()).toBe(400);
+
+  await page.goto("/runs");
+  await page.getByRole("main").getByRole("link", { name: "Potrzebuję papieru" }).first().click();
+  await expect(way.filter({ hasText: "Agent sprawdza dostępność" })).toHaveCount(1);
+  await expect(page.getByText("checkAvailability")).toBeHidden();
+  await page.getByText("Nazwy wewnętrzne kroków").click();
+  await expect(page.getByText("checkAvailability")).toBeVisible();
 });
 
 test("the agent goes on after the page is closed, and the page shows its work again", async ({ page }) => {
@@ -467,7 +524,7 @@ test("no agent fits: the user hands the message over, marks the answer and opens
   await expect(page.getByRole("button", { name: "Zła odpowiedź" })).toHaveAttribute("aria-pressed", "true");
   await saved;
   await page.getByRole("link", { name: "Przebieg", exact: true }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("zła odpowiedź");
+  await expect(page.getByRole("main")).toContainText("zła odpowiedź");
   await page.getByRole("link", { name: "Pokaż na grafie" }).click();
   await page.getByRole("button", { name: "Tool", exact: true }).click();
   await expect(page.locator(".node.walked")).toHaveCount(2);
@@ -481,6 +538,29 @@ test("agents and scores", async ({ page }) => {
   await expect(page.getByRole("link", { name: /^Gatunki roślin/ })).toHaveAttribute("href", "http://127.0.0.1:3042/parcel/species");
   await page.goto("/evals");
   await expect(page.getByRole("row", { name: /B-1/ })).toContainText("90%");
+  const cases = page.getByRole("region", { name: "Składanie komputera" });
+  await expect(cases).toContainText("Bez błędu: 13 z 13 przypadków z wynikiem. Bez wyniku: 2.");
+  await expect(cases.getByRole("row")).toHaveCount(0);
+  await cases.getByText("Pokaż wszystkie przypadki").click();
+  await expect(cases.getByRole("row", { name: /mam 3000 zł/ })).toContainText("bez wyniku");
+});
+
+test("the agents' page does not say who works when the check fails", async ({ page }) => {
+  await page.goto("/agents");
+  const main = page.getByRole("main");
+  const answer = main.getByRole("status");
+  await expect(answer).toContainText(/Działa 5 z 5 agentów.*Sprawdzone o \d/);
+  await page.route("**/api/agents", (route) => route.fulfill({ status: 500, json: { error: "Test" } }));
+  await main.getByRole("button", { name: "Sprawdź teraz" }).click();
+  await expect(answer).toContainText(/Nie wiadomo, kto działa.*Ostatnia odpowiedź przyszła o \d/);
+  await expect(answer).not.toContainText("5 z 5");
+  await expect(main.getByRole("heading", { name: "Składanie komputera: ostatnio działa" })).toBeVisible();
+
+  await page.reload();
+  await expect(answer).toHaveText("Nie wiadomo, kto działa");
+  await page.unroute("**/api/agents");
+  await main.getByRole("button", { name: "Sprawdź teraz" }).click();
+  await expect(answer).toContainText("Działa 5 z 5 agentów");
 });
 
 test("graphs: the recorded example plays to the end, and a box shows its links", async ({ page }) => {
@@ -497,6 +577,37 @@ test("graphs: the recorded example plays to the end, and a box shows its links",
   await expect(page.getByRole("button", { name: "Od nowa" })).toBeVisible();
   await page.getByRole("button", { name: /^checkBuild/ }).click();
   await expect(page.getByRole("region", { name: "checkBuild" })).toContainText("src/lib/rules.ts");
+});
+
+test("the page of graphs says that the graph can be moved exactly when a part of it is cut", async ({ page }) => {
+  await page.goto("/graphs");
+  const note = page.getByText("Graf nie mieści się tu w całości");
+  const frame = page.locator(".flow-scroll");
+  const seen = new Set<boolean>();
+  const check = async () => {
+    await expect(frame).toBeVisible();
+    const isCut = await frame.evaluate((one) => one.scrollWidth > one.clientWidth);
+    await expect(note).toBeVisible({ visible: isCut });
+    seen.add(isCut);
+  };
+  await check();
+  await page.getByRole("button", { name: "Zwiń listę" }).click();
+  await check();
+  for (const width of [1300, 1200, 1100, 950, 850, 380]) {
+    await page.setViewportSize({ width, height: 900 });
+    await check();
+  }
+  expect(seen.size).toBe(2);
+});
+
+test("on a phone the monitoring keeps each date in one line", async ({ page }) => {
+  await say(page, "Potrzebuję papieru");
+  await expect(page.getByRole("region", { name: "Dostępność" })).toBeVisible();
+  await page.setViewportSize({ width: 380, height: 800 });
+  await page.goto("/monitoring");
+  const date = page.getByRole("table", { name: "Zadania według dni" }).getByText(/^\d{4}-\d\d-\d\d$/).first();
+  expect(await date.evaluate((one) => one.getClientRects().length)).toBe(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
 });
 
 test("a bad answer: the reason goes to the list to fix, and one click makes a test case", async ({ page }) => {
@@ -568,6 +679,7 @@ test("a skill: written once, given to an agent, changed, restored and switched o
   await page.getByRole("link", { name: "Skille" }).click();
   await page.getByRole("link", { name: "Nowy skill" }).click();
   await expect(page.getByText("nie przyjmuje skilli")).toHaveCount(1);
+  await expect(page.getByLabel(/^Działki/)).not.toBeChecked();
   await page.getByLabel("Nazwa").fill("Ceny z VAT");
   await page.getByLabel("Kiedy używać").fill("Gdy podajesz cenę");
   await page.getByLabel("Treść").fill("Podawaj też cenę brutto.");

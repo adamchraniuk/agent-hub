@@ -25,6 +25,8 @@ export const messageOf = (error: unknown) => (error instanceof Error ? error.mes
 
 export interface Loaded<T> {
   data: T | null;
+  /** When the data came. */
+  at: number;
   error: string;
   reload: () => void;
   set: (data: T) => void;
@@ -32,18 +34,18 @@ export interface Loaded<T> {
 
 /** A null address loads nothing. A late answer to an earlier address is dropped. */
 export function useApi<T>(url: string | null): Loaded<T> {
-  const [state, setState] = useState<{ url: string | null; data: T | null; error: string }>({ url: null, data: null, error: "" });
+  const [state, setState] = useState<{ url: string | null; data: T | null; at: number; error: string }>({ url: null, data: null, at: 0, error: "" });
   const [turn, setTurn] = useState(0);
   useEffect(() => {
     if (!url) return;
     let current = true;
-    api<T>(url).then((data) => current && setState({ url, data, error: "" }), (error) => current && setState((s) => ({ url, data: s.url === url ? s.data : null, error: messageOf(error) })));
+    api<T>(url).then((data) => current && setState({ url, data, at: Date.now(), error: "" }), (error) => current && setState((s) => ({ url, data: s.url === url ? s.data : null, at: s.at, error: messageOf(error) })));
     return () => { current = false; };
   }, [url, turn]);
   const reload = useCallback(() => setTurn((t) => t + 1), []);
-  const set = useCallback((data: T) => setState((s) => ({ ...s, data, error: "" })), []);
+  const set = useCallback((data: T) => setState((s) => ({ ...s, data, at: Date.now(), error: "" })), []);
   const own = state.url === url;
-  return { data: own ? state.data : null, error: own ? state.error : "", reload, set };
+  return { data: own ? state.data : null, at: state.at, error: own ? state.error : "", reload, set };
 }
 
 export const seconds = (ms: number) => `${(ms / 1000).toLocaleString(localeOf(spoken()), { maximumFractionDigits: 1 })} s`;
