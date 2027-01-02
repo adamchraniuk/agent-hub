@@ -82,6 +82,7 @@ test("a page needs an account, and a guest has the editor only in the hub's fram
   expect(await go("guest", "/")).toBe(toLogin("/"));
   expect(await go("guest", "/?embed=1")).toBe(200);
   expect(await go("guest", "/?embed=1", undefined, "iframe")).toBe(200);
+  expect([await go("guest", "/?embed=app", undefined, "iframe"), await go("guest", "/?embed=app", undefined, "document"), await go("guest", "/?embed=other", undefined, "iframe")]).toEqual([200, toLogin("/?embed=app"), toLogin("/?embed=other")]);
   expect(await go("guest", "/?embed=1", undefined, "document")).toBe(toLogin("/?embed=1"));
   expect(await go("ola", "/?embed=1", undefined, "document")).toBe(200);
   expect(await go("ola", "/")).toBe(200);

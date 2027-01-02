@@ -128,7 +128,7 @@ describe("a message in another language than the screen", () => {
       const missing = await chat("Find the plot in Szczecin, Lipowa 999", null, "pl");
       expect(missing.text).toContain("The address register does not have");
       const made = await chat("Lay out a detached house with a terrace on the plot", undefined, "pl");
-      expect(made.text).toContain("Variants ready: **Więcej zabudowy**, **Więcej zieleni**");
+      expect(made.text).toContain("Variants ready (plot 326201_1.4119.16/9): **Więcej zabudowy**, **Więcej zieleni**");
       expect(made.text).toContain("without your check");
       const changed = await chat("Make the terrace smaller in the second variant", undefined, "pl");
       expect(changed.text).toMatch(/variant “Więcej zieleni”.*The building stands/);
@@ -147,7 +147,7 @@ describe("a message in another language than the screen", () => {
 
   test("a Polish message on an English screen gets a wholly Polish reply", async () => {
     const made = await chat("Ułóż dom z tarasem na działce");
-    expect(made.text).toStartWith("Gotowe warianty: **More building**, **More green space**.");
+    expect(made.text).toStartWith("Gotowe warianty (działka 326201_1.4119.16/9): **More building**, **More green space**.");
     const changed = await chat("Zmniejsz taras w drugim wariancie");
     expect(changed.text).toMatch(/wariant „More green space”.*Budynek stoi/);
     for (const { text, around } of [made, changed]) expect([text, ENGLISH.test(own(text)), around, polishIn(around)]).toEqual([text, false, around, false]);
@@ -164,7 +164,7 @@ describe("a message in another language than the screen", () => {
     }) as typeof plain);
     try {
       const made = await chat("Lay out a detached house on the plot", undefined, "pl");
-      expect(made.text).toContain("Variants ready: **Więcej zieleni**.");
+      expect(made.text).toContain("Variants ready (plot 326201_1.4119.16/9): **Więcej zieleni**.");
       expect(made.text).toEndWith("The variant “Więcej zabudowy” was not made.");
       expect(polishIn(made.text)).toBe(false);
       expect(made.around).toContain("Nie powstał wariant „Więcej zabudowy”: Dostawca nie odpowiada");

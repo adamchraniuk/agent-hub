@@ -10,6 +10,16 @@ const SOURCES: readonly WaitingSource[] = ["hub", ...WAITING_AGENTS];
 const addressOf = (source: WaitingSource) => (source === "hub" ? "/api/waiting" : `/api/waiting/${source}`);
 /** Two reasons to ask that come together, such as the first load and the desk on it, are one. */
 const TWICE_MS = 1000;
+/** An agent that still counts goes on with each question, so it is asked again after a short rest. */
+const COUNTING = { restMs: 150, most: 60 };
+const countedBy = async (source: WaitingSource, isNewest: () => boolean): Promise<WaitingAnswer> => {
+  for (let i = 0; i < COUNTING.most; i++) {
+    const answer = await api<WaitingAnswer>(addressOf(source));
+    if (!answer.counting || !isNewest()) return answer;
+    await new Promise((done) => setTimeout(done, COUNTING.restMs));
+  }
+  throw new Error(`${source} is still counting`);
+};
 const same = (a: WaitingThing, b: WaitingThing) => a.kind === b.kind && a.id === b.id;
 
 /** An answer has ended, or a conversation with its cards is gone. The start of an answer changes nothing that waits. */
@@ -28,7 +38,7 @@ export function useWaiting(talks: TalkRow[] | null) {
     for (const source of sources) {
       const turn = (turns.current[source] = (turns.current[source] ?? 0) + 1);
       const settle = (next: (before: Part | undefined) => Part) => { if (turns.current[source] === turn) setParts((all) => ({ ...all, [source]: next(all[source]) })); };
-      api<WaitingAnswer>(addressOf(source)).then((answer) => settle(() => ({ ...answer, silent: false })), () => settle((before) => ({ ...before, things: before?.things ?? null, silent: true })));
+      countedBy(source, () => turns.current[source] === turn).then((answer) => settle(() => ({ ...answer, silent: false })), () => settle((before) => ({ ...before, things: before?.things ?? null, silent: true })));
     }
   }, []);
   const askOnce = useCallback(() => { if (performance.now() - askedAt.current > TWICE_MS) ask(); }, [ask]);

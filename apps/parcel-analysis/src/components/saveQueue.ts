@@ -75,6 +75,11 @@ export function saveQueue({ send, onUnsaved, onSaved, onOutdated, offline, delay
   }
 
   return {
+    /** Forgets what waits, because the person has agreed to lose it. */
+    forget() {
+      clearTimeout(timer);
+      for (const id of [...waiting.keys()]) drop(id);
+    },
     add(id: string, patch: ProjectPatch) {
       waiting.set(id, { ...waiting.get(id), ...patch });
       later(delay);

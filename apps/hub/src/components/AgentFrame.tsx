@@ -30,6 +30,8 @@ export function AgentFrame({ title, silent, address, busy, version, showing, kep
   const frame = useRef<HTMLIFrameElement>(null);
   const [state, setState] = useState<"loading" | "ready" | "silent">("loading");
   const [attempt, setAttempt] = useState(0);
+  /** A quick screen says that it is ready only once, so it loads after the hub has begun to listen. */
+  const [listening, setListening] = useState(false);
   const { origin } = new URL(address);
   const latest = useRef({ busy, version, showing, kept, refused, onSaid });
   latest.current = { busy, version, showing, kept, refused, onSaid };
@@ -51,6 +53,7 @@ export function AgentFrame({ title, silent, address, busy, version, showing, kep
       } else latest.current.onSaid?.(data);
     };
     window.addEventListener("message", listen);
+    setListening(true);
     const timer = setTimeout(() => setState((now) => (now === "loading" ? "silent" : now)), READY_MS);
     return () => { letGo?.(); window.removeEventListener("message", listen); clearTimeout(timer); };
   }, [address, attempt]);
@@ -60,7 +63,7 @@ export function AgentFrame({ title, silent, address, busy, version, showing, kep
   return (
     <>
       {state === "silent" && <p className="problem">{silent} <button type="button" className="txt" onClick={() => { setState("loading"); setAttempt((n) => n + 1); }}>{say("Wczytaj ponownie", "Load again")}</button></p>}
-      <iframe key={attempt} ref={frame} title={title} src={address} />
+      {listening && <iframe key={attempt} ref={frame} title={title} src={address} />}
     </>
   );
 }

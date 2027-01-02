@@ -19,7 +19,8 @@ import { asTask } from "../server/gate";
 import { shownError } from "../server/respond";
 import { limitsNow, mainArea } from "../agent/zoning";
 import { changeSite, command, generateLayouts, LayoutRefused, loadCard, locate, locateFiles, loadProject, patchProject, ParcelNotFound, readZoning, reviseLayout, suggest } from "../server/service";
-import { withCatalogue } from "../server/store";
+import { owner } from "../server/owner";
+import { store, withCatalogue } from "../server/store";
 import { ONE_SITE, plotsOf, SiteRefused, siteTitle } from "../site";
 import { loadSkills } from "../skills";
 import { replyLanguage } from "../textLanguage";
@@ -35,6 +36,8 @@ export const chatRequest = z.strictObject({
   files: z.array(z.object({ id: z.string().max(200), name: z.string().max(255) })).max(FILES.atOnce, { error: () => say(`Najwyżej ${FILES.atOnce} pliki naraz.`, `At most ${FILES.atOnce} files at once.`) }).default([]),
   /** The data of the last card that this agent sent in the conversation. */
   last: z.object({ parcelId: z.string().max(60) }).nullable(),
+  /** The project that is open beside the conversation. Only a hint from the page: the person may have no such project. */
+  open: z.string().max(60).optional(),
   /** The layout that is open in the editor. */
   selected: z.number().int().min(0).max(10).optional(),
   /** The key of the Artifact that the last card is. */
@@ -95,7 +98,7 @@ function readFrom(files: FilePlace[]): string {
 }
 
 /** One answer in a chat about a plot. It uses the same functions as the editor, so both see the same project. */
-export function chatTurn({ text: message, files, last, selected = 0, skills: fromHub }: z.infer<typeof chatRequest>, signal: AbortSignal): ReadableStream<Chunk> {
+export function chatTurn({ text: message, files, last: lastCard, open, selected = 0, skills: fromHub }: z.infer<typeof chatRequest>, signal: AbortSignal): ReadableStream<Chunk> {
   let doing = say("Pracuję.", "Working.");
   let noteChange = async () => {};
   const pressed = fromSiteButton(message);
@@ -121,6 +124,10 @@ export function chatTurn({ text: message, files, last, selected = 0, skills: fro
       const choose = (data: { label: string; send: string }[]) => writer.write({ type: "data-choices", data });
 
       const inText = parcelsIn(text);
+      const beside = open && !pressed ? await store().get(owner(), open) : null;
+      const last = open && !pressed ? beside && { parcelId: open } : lastCard;
+      if (open && !pressed && !beside && !files.length && (inText.length ? changesSite(text) : !coordinates(text)))
+        return reply(() => say(`Nie masz projektu działki ${open}, więc niczego nie zmieniam. Otwórz swój projekt albo napisz numer działki w wiadomości.`, `You have no project of plot ${open}, so I change nothing. Open a project of yours, or write the number of the plot in the message.`));
       const aboutOpen = !!last && inText.length > 0 && !inText.includes(last.parcelId) && changesSite(text);
       /** The plots that are to be one site. */
       let site = pressed?.ids ?? (inText.length > 1 && !aboutOpen ? inText : null);
@@ -207,6 +214,8 @@ export function chatTurn({ text: message, files, last, selected = 0, skills: fro
       live({ title: say("Karta działki", "Plot card"), detail: say("Wymiary liczy kod.", "Code computes the dimensions."), path: ["hub", "chat", "loadCard", "cache", "loadCard", "chat"], ms: Math.round(performance.now() - started) });
       const plot = id;
       const title = () => siteTitle(card.plots.map((p) => p.id));
+      /** Which project was changed, because several may be open or named in one conversation. */
+      const whose = () => { const site = title(); return ` (${[project.name?.trim(), site[0]!.toLowerCase() + site.slice(1)].filter(Boolean).join(", ")})`; };
       let project: Project = await loadProject(plot);
       const limits = () => limitsNow(project.zoning, card);
       const show = () => writer.write({
@@ -308,8 +317,8 @@ export function chatTurn({ text: message, files, last, selected = 0, skills: fro
         if (kept) return askToConfirm();
         choose([{ label: say("Ułóż warianty", "Lay out variants"), send: inSpoken(BUTTONS.layout) }]);
         const { origin, unread } = project.zoning!;
-        return reply(() => intro() + (origin === "local-plan" ? say("Odczytałem parametry planu. Są w oknie działki, każdy z cytatem.", "I have read the parameters of the plan. They are in the plot window, each with a quote.")
-          : `${unread ? `${saidUnread(unread)}.` : card.localPlan ? say("Nie odczytałem planu miejscowego, bo rejestr nie podaje tu symbolu strefy i nie udało się go odczytać z rysunku. Odczytaj go sam z rysunku planu i wpisz w zakładce „Plan”.", "I have not read the local plan, because the register does not give the zone symbol here and it could not be read from the drawing. Read it yourself from the drawing of the plan and type it in the “Plan” tab.") : say("Nie znam tu planu miejscowego.", "I know of no local plan here.")} ${card.generalPlan ? say("W oknie działki są wartości z planu ogólnego.", "The panel shows the values of the general plan.") : say("Limity możesz wpisać sam w zakładce „Plan”.", "You can type the limits yourself in the “Plan” tab.")}`));
+        return reply(() => intro() + (origin === "local-plan" ? say(`Odczytałem parametry planu${whose()}. Są w oknie działki, każdy z cytatem.`, `I have read the parameters of the plan${whose()}. They are in the plot window, each with a quote.`)
+          : `${unread ? `${saidUnread(unread)}.` : card.localPlan ? say("Nie odczytałem planu miejscowego, bo rejestr nie podaje tu symbolu strefy i nie udało się go odczytać z rysunku. Odczytaj go sam z rysunku planu i wpisz w zakładce „Plan”.", "I have not read the local plan, because the register does not give the zone symbol here and it could not be read from the drawing. Read it yourself from the drawing of the plan and type it in the “Plan” tab.") : say("Nie znam tu planu miejscowego.", "I know of no local plan here.")} ${card.generalPlan ? say(`W oknie działki są wartości z planu ogólnego${whose()}.`, `The panel shows the values of the general plan${whose()}.`) : say(`Limity możesz wpisać sam w zakładce „Plan”${whose()}.`, `You can type the limits yourself in the “Plan” tab${whose()}.`)}`));
       }
 
       if (read.action === "layout") {
@@ -343,7 +352,7 @@ export function chatTurn({ text: message, files, last, selected = 0, skills: fro
         const garden = use === "garden";
         if (!garden && card.failed.includes("landUse") && !card.edges.some((e) => e.road)) {
           choose([{ label: say("Zjazd wskazany, ułóż warianty", "The access is marked, lay out variants"), send: inSpoken(BUTTONS.layout) }]);
-          return reply(() => say(`${intro()}Zapisałem życzenia, ale rejestry nie mówią tu, przy której granicy jest droga. Wskaż zjazd na rysunku: zakładka „${briefTab}”, przycisk „${pointButton}”.`, `${intro()}I have saved your wishes, but the registers do not say here which boundary is by the road. Mark the access on the drawing: the “${briefTab}” tab, the button “${pointButton}”.`));
+          return reply(() => say(`${intro()}Zapisałem życzenia${whose()}, ale rejestry nie mówią tu, przy której granicy jest droga. Wskaż zjazd na rysunku: zakładka „${briefTab}”, przycisk „${pointButton}”.`, `${intro()}I have saved your wishes${whose()}, but the registers do not say here which boundary is by the road. Mark the access on the drawing: the “${briefTab}” tab, the button “${pointButton}”.`));
         }
         let accepted = () => "";
         if (!garden && !limits()?.confirmed) {
@@ -381,7 +390,7 @@ export function chatTurn({ text: message, files, last, selected = 0, skills: fro
         // Only in a garden, where the reasons say which plants were not on the list and what to check.
         const about = garden ? project.variants.map((v) => ({ name: shownName(v.layout.name), layout: v.layout })).filter((v) => replyLanguage(v.layout.rationale) === language) : [];
         const why = await withCatalogue(async () => reasons(about));
-        return reply(() => `${intro()}${say(`Gotowe warianty: ${names()}. Obejrzysz je w oknie działki.`, `Variants ready: ${names()}. You can see them in the plot window.`)}${accepted()}${notice ? ` ${missed()}` : ""}${why && `\n\n${why}`}`);
+        return reply(() => `${intro()}${say(`Gotowe warianty${whose()}: ${names()}. Obejrzysz je w oknie działki.`, `Variants ready${whose()}: ${names()}. You can see them in the plot window.`)}${accepted()}${notice ? ` ${missed()}` : ""}${why && `\n\n${why}`}`);
       }
 
       const index = read.variant ?? Math.min(selected, project.variants.length - 1);
@@ -392,7 +401,7 @@ export function chatTurn({ text: message, files, last, selected = 0, skills: fro
       show();
       const { layout } = project.variants[index]!;
       const design = await withCatalogue(async () => designText(layout));
-      reply(() => `${intro()}${isDeepStrictEqual(layout.elements, old.elements) ? say(`Rysunek wariantu „${shownName(layout.name)}” zostaje bez zmian.`, `The drawing of the variant “${shownName(layout.name)}” stays as it was.`) : say(`Zmieniłem wariant „${shownName(layout.name)}”.`, `I have changed the variant “${shownName(layout.name)}”.`)} ${[takenBack(editsSince(base, old.elements), layout.elements, old.elements), design].filter(Boolean).join(" ")}`);
+      reply(() => `${intro()}${isDeepStrictEqual(layout.elements, old.elements) ? say(`Rysunek wariantu „${shownName(layout.name)}”${whose()} zostaje bez zmian.`, `The drawing of the variant “${shownName(layout.name)}”${whose()} stays as it was.`) : say(`Zmieniłem wariant „${shownName(layout.name)}”${whose()}.`, `I have changed the variant “${shownName(layout.name)}”${whose()}.`)} ${[takenBack(editsSince(base, old.elements), layout.elements, old.elements), design].filter(Boolean).join(" ")}`);
     }, (waits) => writer.write({ type: "data-status", data: { text: waits ? say("Czekam na wolny model.", "Waiting for a free model.") : doing }, transient: true })).finally(() => noteChange().catch((error: unknown) => console.error("The change of the plot was not noted:", error)))),
   });
 }

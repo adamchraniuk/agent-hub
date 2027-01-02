@@ -114,6 +114,8 @@ async function passOn(body: ReadableStream<Uint8Array>, name: string, writer: Hu
 interface Local extends Omit<AgentAdapter, "status" | "run" | "result" | "takeFile"> {
   id: Exclude<AgentId, "northdesk">;
   selected?: (context: TurnContext) => string | number | undefined;
+  /** What the page beside the conversation shows. */
+  open?: (context: TurnContext) => string | undefined;
 }
 
 /** Says by name that the agent does not answer when its time is up. Work that somebody else stopped ends as it was stopped. */
@@ -125,7 +127,7 @@ export async function inTime<Found>(agent: string, ms: number, work: (signal: Ab
 }
 
 /** An agent that speaks the common protocol: `GET /api/agent`, `POST /api/agent/chat` and, when it needs them, `GET /api/agent/artifact` and `POST /api/agent/files`. */
-export function localAgent({ selected, ...own }: Local): AgentAdapter {
+export function localAgent({ selected, open, ...own }: Local): AgentAdapter {
   const agent: AgentAdapter = {
     ...own,
     async status(who) {
@@ -147,7 +149,7 @@ export function localAgent({ selected, ...own }: Local): AgentAdapter {
       const name = agentNames(say)[own.id];
       const last = lastCard(thread, own.id);
       const response = await reach(`${own.url()}/api/agent/chat`, name, {
-        method: "POST", headers: { ...who.headers, [RUN_HEADER]: runId, "Content-Type": "application/json" }, body: JSON.stringify({ text, last: last?.data ?? null, selected: selected?.(context), artifact: last?.artifact?.key, ...(skills.length && { skills }), ...(files.length && { files: files.map(({ id, name }) => ({ id, name })) }), act }), signal,
+        method: "POST", headers: { ...who.headers, [RUN_HEADER]: runId, "Content-Type": "application/json" }, body: JSON.stringify({ text, last: last?.data ?? null, selected: selected?.(context), open: open?.(context), artifact: last?.artifact?.key, ...(skills.length && { skills }), ...(files.length && { files: files.map(({ id, name }) => ({ id, name })) }), act }), signal,
       });
       if (response.status === 404) throw new AgentProblem(say(`Agent „${name}” działa w starej wersji, bez czatu dla huba. Zaktualizuj go i uruchom ponownie.`, `The agent “${name}” runs in an old version, without a chat for the hub. Update it and start it again.`));
       if (!response.ok || !response.body) throw await problemFrom(response, name);

@@ -4,7 +4,7 @@ import { asUsage } from "model-usage";
 import { z } from "zod";
 import { agentById, statusOf } from "./agents/registry";
 import { APP_IDS } from "./apps";
-import { type Acting, AGENT_IDS, agentNames, confirmedOrder, type HubMessage, type RunRecord, type RunStatus, type RunStep, type Skill, type SkillOwner } from "./contract";
+import { type Acting, AGENT_IDS, agentNames, confirmedOrder, type HubMessage, PLOT_ID, type RunRecord, type RunStatus, type RunStep, type Skill, type SkillOwner } from "./contract";
 import { AgentProblem, NothingSent } from "./http";
 import { type HubTurn, hubTurn } from "./hub";
 import { interruptedText, maybeSentText, SHUTDOWN, timeUpText } from "./queue/words";
@@ -25,7 +25,7 @@ export const chatRequest = z.object({
   files: z.array(z.strictObject({ agentId: z.enum(AGENT_IDS), id: z.string().min(1).max(200), name: z.string().min(1).max(255).regex(/^\P{C}+$/u) })).max(MAX_FILES).default([]),
   act: z.strictObject({ agentId: z.enum(AGENT_IDS), data: z.record(z.string(), z.unknown()).refine((data) => JSON.stringify(data).length <= MAX_ACT, { error: () => say("Nieprawidłowe dane.", "Invalid data.") }) }).optional(),
   app: z.enum(APP_IDS).optional(),
-  context: z.object({ agentId: z.enum(AGENT_IDS).optional(), pcVariant: z.string().max(80).optional(), parcelVariant: z.number().int().min(0).max(10).optional(), parcelOpen: z.boolean().optional() }).default({}),
+  context: z.object({ agentId: z.enum(AGENT_IDS).optional(), pcVariant: z.string().max(80).optional(), parcelVariant: z.number().int().min(0).max(10).optional(), parcelOpen: z.boolean().optional(), plot: z.string().regex(PLOT_ID).optional() }).default({}),
 }).refine(({ text, files }) => text || files.length, { error: () => say("Wiadomość jest pusta.", "The message is empty.") })
   .refine(({ files }) => new Set(files.map(({ agentId }) => agentId)).size <= 1, { error: () => say("Pliki dla różnych agentów wyślij w osobnych wiadomościach.", "Send files for different agents in separate messages.") })
   .refine(({ text, files, act }) => !act || (text && !files.length), { error: () => say("Nieprawidłowe dane.", "Invalid data.") });

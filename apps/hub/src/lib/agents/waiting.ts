@@ -26,7 +26,7 @@ const opening = z.union([
     .transform(({ view, alike, ...thing }) => ({ ...thing, ...(alike && { alike: { key: alike.key, name: alike.name, title: alike.title, detail: alike.detail, opens: { view: alike.view } } }), opens: { view } })),
   row.extend({ plot: text.regex(PLOT_ID), variant: z.number().int().nonnegative().optional() }).transform(({ plot, variant, ...thing }) => ({ ...thing, opens: { plot, variant } })),
 ]);
-export const answerWith = (kinds: readonly WaitingKind[]) => z.object({ things: z.array(z.object({ kind: z.enum(WAITING_KINDS).refine((kind) => kinds.includes(kind)) }).and(opening)), matters: z.number().int().nonnegative().optional() });
+export const answerWith = (kinds: readonly WaitingKind[]) => z.object({ things: z.array(z.object({ kind: z.enum(WAITING_KINDS).refine((kind) => kinds.includes(kind)) }).and(opening)), matters: z.number().int().nonnegative().optional(), counting: z.boolean().optional() });
 
 /** What waits for this person at one agent. A silent one is an error, so the page keeps what it had. */
 export async function waitingAt(agent: WaitingAgent, { headers }: Acting): Promise<WaitingAnswer> {

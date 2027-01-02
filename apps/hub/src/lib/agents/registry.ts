@@ -17,7 +17,7 @@ export const agents: AgentAdapter[] = [
     evals: pcEvals,
   }),
   localAgent({
-    id: "parcel", url: config.parcel, selected: (context) => context.parcelVariant,
+    id: "parcel", url: config.parcel, selected: (context) => context.parcelVariant, open: (context) => context.plot,
     offers: {
       pl: "znajduje dowolną działkę w Polsce po adresie, współrzędnych, numerze, na mapie albo z dodanego pliku, takiego jak wypis i wyrys, analizuje ją i układa na niej dom, mały budynek usługowy albo ogród",
       en: "finds any plot in Poland by address, coordinates, number, on a map or from an added file, such as an extract from the land register, analyses it and lays out a house, a small service building or a garden on it",

@@ -3,10 +3,10 @@
 import { generateId } from "ai";
 import { useSay } from "language/react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "ui/react";
-import { type AppAddress, addressIn, appAt, type AppId, APPS, type AppView, placeFor, placesOf, viewIn } from "@/lib/apps";
-import type { ArtifactSaved, InvoicesView } from "@/lib/contract";
+import { type AppAddress, addressIn, appAt, type AppId, APPS, type AppView, placesOf, viewIn } from "@/lib/apps";
+import type { ArtifactSaved } from "@/lib/contract";
 import { Chat } from "./Chat";
 import type { MadeInWindow } from "./InvoicesFrame";
 import { mayDropFrame, mayDropTalk } from "./leaving";
@@ -36,6 +36,8 @@ export interface AppScreen {
   onAsk: (text: string) => Promise<boolean>;
   onPlace: (said: Record<string, unknown>) => void;
   onChanged: () => void;
+  /** The screen has opened a project, and names it. */
+  onOpened: (open: { id: string; title: string }) => void;
 }
 interface Props {
   app: AppId;
@@ -87,11 +89,14 @@ export function AgentApp({ app, parcelAgent, invoicesAgent, screen: screenWith }
     before.current = talks.data ?? before.current;
   }, [talks.data]);
 
-  const show = (view: InvoicesView) => {
+  const show = (to: Pick<AppAddress, "place" | "view">) => {
     const here = now() ?? at;
-    const next: AppAddress = { ...here, ...placeFor(view), talk: narrow ? null : here.talk };
+    const next: AppAddress = { ...here, ...to, talk: narrow ? null : here.talk };
     if (screenOf(next) === screenOf(here) || mayDropFrame(say)) goInPage(addressIn(next));
   };
+  const [opened, setOpened] = useState<{ id: string; title: string }>();
+  const project = at.place === firstOf(app) ? at.view.parcel : undefined;
+  const about = useMemo(() => (project ? { id: project, title: opened?.id === project ? opened.title : say(`Działka ${project}`, `Plot ${project}`), variant: Number(at.view.variant ?? 0) } : undefined), [project, opened, at.view.variant, say]);
   const closed = useRef(false);
   // The field of the next conversation is another one.
   useEffect(() => { if (closed.current && !at.talk) document.getElementById(FIELD)?.focus(); closed.current = false; }, [at.talk]);
@@ -116,9 +121,9 @@ export function AgentApp({ app, parcelAgent, invoicesAgent, screen: screenWith }
       <AppPlaces at={at} row />
       <div className="app-screen">
         <div className="said" role="status">{said}</div>
-        {screenWith({ showing, version: String(version), busy: !!talks.data?.some((one) => one.active), onKeep: keep, onAsk: (text) => asker.current(text), onPlace: placed, onChanged: () => waiting.ask() })}
+        {screenWith({ showing, version: String(version), busy: !!talks.data?.some((one) => one.active), onKeep: keep, onAsk: (text) => asker.current(text), onPlace: placed, onChanged: () => waiting.ask(), onOpened: setOpened })}
       </div>
-      {open && <Chat key={open.id} id={open.id} exists={open.exists} head={head} parcelAgent={parcelAgent} invoicesAgent={invoicesAgent} onChanged={changed} app={{ id: app, onShow: show, asker }} />}
+      {open && <Chat key={open.id} id={open.id} exists={open.exists} head={head} parcelAgent={parcelAgent} invoicesAgent={invoicesAgent} onChanged={changed} app={{ id: app, onShow: show, asker, about }} />}
     </main>
   );
 }

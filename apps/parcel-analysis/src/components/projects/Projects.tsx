@@ -1,18 +1,17 @@
-"use client";
-
 import { localeOf } from "language";
 import { useLanguage, useSay } from "language/react";
-import { type ReactNode, useRef, useState } from "react";
+import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { Icon } from "ui/react";
 import type { Step } from "@/lib/asked";
 import { counted } from "@/lib/counted";
 import { named, VERDICTS } from "@/lib/names";
 import { plotNumbers } from "@/lib/parcelId";
 import type { Task } from "@/lib/project";
-import type { ListedProject } from "@/lib/projectList";
+import { isWaiting, type ListedProject } from "@/lib/projectList";
 import { AccountMenu } from "../AccountMenu";
 import { num } from "../api";
-import { useHost } from "../useHost";
+import type { Host, View } from "../useHost";
+import { useReload } from "../useReload";
 import { useWidth } from "../useWidth";
 import { PlotSheet, sizeOf } from "./PlotSheet";
 import { ProjectName } from "./ProjectName";
@@ -22,8 +21,11 @@ import { useProjects } from "./useProjects";
 export type Place = "projects" | "tasks";
 interface Props {
   place: Place;
-  embedded: boolean;
-  hub: string;
+  host: Host;
+  /** The list stands in the window of the hub, without an account of its own. */
+  embedded?: boolean;
+  /** The list is a page of the app in the hub, whose column has the places. */
+  app?: { hub: string; onGo: (view: View) => void };
   account: { name: string; url: string } | null;
 }
 
@@ -32,11 +34,11 @@ const SCALE = 4.3;
 const LEAST = { width: 150, height: 110 };
 const HIGHEST = 420;
 const NEAREST = 3;
+const PLACES: Record<string, { tab: string }> = { "/projects": { tab: "projects" }, "/projects/tasks": { tab: "tasks" } };
 
-export function Projects({ place, embedded, hub, account }: Props) {
+export function Projects({ place, embedded, host, app, account }: Props) {
   const say = useSay();
   const language = useLanguage();
-  useHost(hub, null);
   const { projects, error, setError, stuck, again, save } = useProjects();
   const [words, setWords] = useState("");
   const [told, setTold] = useState("");
@@ -45,7 +47,9 @@ export function Projects({ place, embedded, hub, account }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const width = useWidth(box, projects !== null);
 
+  /** In the app the address is that of the hub, so that a new tab opens there too. */
   const link = (path: string, query: Record<string, string> = {}) => {
+    if (app) return `${app.hub}/apps/plots/${PLACES[path]?.tab ?? (query.parcel ? "projects" : "new")}${query.parcel ? `?${new URLSearchParams(query)}` : ""}`;
     const all = new URLSearchParams({ ...query, ...(embedded && { embed: "1" }) });
     return all.size ? `${path}?${all}` : path;
   };
@@ -55,6 +59,14 @@ export function Projects({ place, embedded, hub, account }: Props) {
   const short = new Map(all.map((p) => [p.id, numbers.splice(0, p.plots.length)]));
   const plotsText = (p: ListedProject) => { const own = short.get(p.id)!; return own.length > 1 ? say(`Działki ${own.join(", ")}`, `Plots ${own.join(", ")}`) : say(`Działka ${own[0]}`, `Plot ${own[0]}`); };
   const titleOf = (p: ListedProject) => p.name || plotsText(p);
+  const follow = (event: MouseEvent) => {
+    const { href } = (event.target as Element).closest("a") ?? {};
+    if (!app || !href || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    const { pathname, searchParams } = new URL(href);
+    const tab = pathname.split("/").at(-1)!;
+    app.onGo({ ...(tab !== "projects" && { tab }), ...Object.fromEntries(searchParams) });
+  };
   const hrefOf = (p: ListedProject, step?: Step) => link("/", { parcel: p.id, ...(p.shapes.length > 0 && { variant: String(p.variant), step: "design" }), ...(step && { step }) });
 
   const tasks = all.flatMap((p) => p.tasks.map((task): ListedTask => ({ task, id: p.id, title: titleOf(p), href: hrefOf(p, task.step) })));
@@ -70,8 +82,11 @@ export function Projects({ place, embedded, hub, account }: Props) {
   };
   const rename = (p: ListedProject) => <ProjectName key={p.id} project={p.id} back={renamed} name={p.name} title={titleOf(p)} onSave={(name) => save(p.id, { name })} />;
 
-  const broken = all.filter((p) => p.state.kind === "broken");
+  const broken = all.filter(isWaiting);
   const counting = all.filter((p) => p.state.kind === "counting").length;
+  useReload(host.version, again);
+  const number = projects && !counting ? broken.length : null;
+  useEffect(() => { if (app && number !== null) host.changed(); }, [number]);
   const asked = words.trim().toLocaleLowerCase(localeOf(language));
   const first = asked ? undefined : broken[0] ?? all[0];
   const rest = all.filter((p) => p !== first && [p.name, p.commune, ...p.plots, ...short.get(p.id)!].some((text) => text.toLocaleLowerCase(localeOf(language)).includes(asked)));
@@ -98,7 +113,7 @@ export function Projects({ place, embedded, hub, account }: Props) {
     </header>
   );
   const problem = error && <p className="error" role="alert">{error} <button type="button" className="s" onClick={stuck || !projects ? again : () => setError("")}>{stuck || !projects ? say("Spróbuj ponownie", "Try again") : say("Ukryj", "Hide")}</button></p>;
-  const page = (content: ReactNode) => <div className="projects">{header}{problem}<main ref={box}>{content}</main></div>;
+  const page = (content: ReactNode) => <div className="projects" onClick={follow}>{app ? null : header}{problem}<main ref={box}>{content}</main></div>;
   if (!projects) return page(!error && <p role="status">{say("Wczytuję projekty…", "Loading the projects…")}</p>);
   const ready = <p ref={status} className="told" role="status" tabIndex={-1}>{told}</p>;
 
@@ -128,7 +143,7 @@ export function Projects({ place, embedded, hub, account }: Props) {
     <>
       <div className="head">
         <div>
-          <h1>{broken.length ? counted(broken.length, ["projekt łamie zasady", "projekty łamią zasady", "projektów łamie zasady"], ["project breaks the rules", "projects break the rules"]) : counting ? say("Projekty działek", "Plot projects") : say("Nic nie czeka na poprawę", "Nothing waits for a correction")}</h1>
+          <h1>{counting ? say("Projekty działek", "Plot projects") : broken.length ? counted(broken.length, ["projekt łamie zasady", "projekty łamią zasady", "projektów łamie zasady"], ["project breaks the rules", "projects break the rules"]) : say("Nic nie czeka na poprawę", "Nothing waits for a correction")}</h1>
           <p>{counted(all.length, ["projekt", "projekty", "projektów"], ["project", "projects"])}, {say("ostatnia zmiana", "last change")} {day(all[0]!.changed, "long")}<span role="status">{counting > 0 && !stuck && `. ${say("Liczę zasady…", "Counting the rules…")}`}</span></p>
         </div>
         <input type="search" aria-label={say("Szukaj projektu", "Search the projects")} placeholder={say("Nazwa, numer albo miejscowość", "Name, number or place")} value={words} onChange={(e) => setWords(e.target.value)} />

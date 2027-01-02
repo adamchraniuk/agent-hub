@@ -1,7 +1,5 @@
-"use client";
-
 import { useSay } from "language/react";
-import { useMemo, useRef, useState } from "react";
+import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { useUnsaved } from "ui/react";
 import { EMPTY_VALUES, limitsNow, mainArea, movedLimits } from "@/lib/agent/zoning";
 import { alike } from "@/lib/alike";
@@ -13,6 +11,7 @@ import type { Project, ProjectPatch } from "@/lib/project";
 import { tellOfChange } from "@/lib/projectChanges";
 import { planAreas } from "@/lib/zoneAreas";
 import { siteTitle } from "@/lib/site";
+import { plotNumbers } from "@/lib/parcelId";
 import { api, num } from "./api";
 import { BriefTab } from "./BriefTab";
 import { CardTab } from "./CardTab";
@@ -25,13 +24,19 @@ import { SitePlots } from "./SitePlots";
 import { Steps } from "./Steps";
 import { TopBar } from "./TopBar";
 import { countOf, useChecks } from "./useChecks";
-import { useHost } from "./useHost";
+import type { Host, View } from "./useHost";
 import { useProject } from "./useProject";
 import { useReload } from "./useReload";
 import { useSite } from "./useSite";
 import { useVariant } from "./useVariant";
 
-export function Workspace({ hub }: { hub: string }) {
+interface Props {
+  host: Host;
+  /** The editor is a page of the app in the hub, which has its address. Another `turn` asks for the step and the variant of `view`. */
+  app?: { view: View; turn: number; onMoved: (view: View) => void; mayLeave: RefObject<() => Promise<boolean>> };
+}
+
+export function Workspace({ host, app: inApp }: Props) {
   const say = useSay();
   const [step, setStep] = useState<Step>("card");
   const [active, setActive] = useState(0);
@@ -42,13 +47,17 @@ export function Workspace({ hub }: { hub: string }) {
   /** Another number is another visit to a plot, which starts with nothing chosen. */
   const [visit, setVisit] = useState(0);
   const forget = useRef(() => {});
-  const changed = useRef(() => {});
   /** A link names a variant and a step for the first plot. Later the person is the one who chooses. Kept here, because the address of the page changes before the plot is there. */
-  const asked = useRef<string | null>(typeof location === "undefined" ? "" : location.search);
+  const [search] = useState(() => inApp && `?${new URLSearchParams({ embed: "app", ...inApp.view })}`);
+  const asked = useRef<string | null>(search ?? (typeof location === "undefined" ? "" : location.search));
+  /** The person has just chosen the plot for a project, which is more than looking at it. */
+  const begins = useRef(false);
 
   const plot = useProject({
     onLeave: () => { setStep("card"); setComparing(false); setPicking(null); setVisit((v) => v + 1); setActive(0); },
-    onLoaded: ({ variants: made, zoning }: Project, kept, before) => {
+    onLoaded: ({ variants: made, zoning, version }: Project, kept, before) => {
+      if (begins.current && !version) plot.save({ name: "" });
+      begins.current = false;
       setMap(null);
       const newVariants = !before || !alike(before.variants, made);
       if (newVariants) forget.current();
@@ -62,12 +71,40 @@ export function Workspace({ hub }: { hub: string }) {
       if (made.length) { if (newVariants) setStep("design"); }
       else if (zoning && !zoning.confirmed && !alike(before?.zoning, zoning)) setStep("plan");
     },
-    onSaved: () => { changed.current(); tellOfChange(); },
-  });
+    onSaved: () => { host.changed(); tellOfChange(); },
+  }, search);
   const { app, card, busy, error, setError, unsaved, save } = plot;
   const project = useMemo(() => plot.project && card && { ...plot.project, zoning: limitsNow(plot.project.zoning, card) }, [plot.project, card]);
-  const host = useHost(hub, card ? { parcel: card.id, variant: active } : null);
-  changed.current = host.changed;
+  const numbers = card && plotNumbers(card.plots.map((p) => p.id));
+  const title = project && numbers && (project.name?.trim() || (numbers.length > 1 ? say(`Działki ${numbers.join(", ")}`, `Plots ${numbers.join(", ")}`) : say(`Działka ${numbers[0]}`, `Plot ${numbers[0]}`)));
+  const parcel = card?.id;
+  const hasVariants = !!project?.variants.length;
+  useEffect(() => host.opened(parcel ? { parcel, variant: active, ...(inApp && title && { title }) } : null), [parcel, active, title]);
+  useEffect(() => { if (parcel) inApp?.onMoved({ parcel, ...(hasVariants && { variant: String(active) }), step }); }, [parcel, hasVariants, active, step]);
+  const go = (next: Step) => {
+    setStep(next);
+    setComparing(false);
+    setPicking(null);
+  };
+  const turned = useRef(inApp?.turn);
+  useEffect(() => {
+    if (!inApp || inApp.turn === turned.current) return;
+    turned.current = inApp.turn;
+    const count = plot.project?.variants.length ?? 0;
+    const wanted = new URLSearchParams(inApp.view).toString();
+    setActive(askedVariant(wanted, count));
+    const named = askedStep(wanted, count);
+    if (named) go(named);
+  }, [inApp?.turn]);
+  useEffect(() => {
+    if (!inApp) return;
+    inApp.mayLeave.current = async () => {
+      // The hub has asked already about what it knows to be unsaved.
+      if (unsaved) { plot.forget(); return true; }
+      return plot.saved().then(() => true, () => false);
+    };
+    return () => { inApp.mayLeave.current = async () => true; };
+  });
   useReload(host.version, () => { const id = plot.isOpen(); if (id) void plot.open(id, false, true); });
   const variants = useVariant({ card, project, active, setActive, locked: busy === "layouts" || busy === "revise" || host.busy, save });
   forget.current = variants.forget;
@@ -80,7 +117,7 @@ export function Workspace({ hub }: { hub: string }) {
   const opened = () => { setMap(null); setVisit((v) => v + 1); };
   const choose = (plots: string[]) => {
     const main = plots[0]!;
-    const show = () => { if (card || !host.pick(main)) void plot.open(main); };
+    const show = () => { if (!card && host.pick(main)) return; begins.current = !!inApp; void plot.open(main); };
     if (map === "site") void site.change(plots, false, opened);
     else if (plots.length === 1) show();
     else void site.change(plots, false, show, true);
@@ -90,17 +127,12 @@ export function Workspace({ hub }: { hub: string }) {
     <main className={frame}>
       {!host.framed && <TopBar app={app} title={say("Wybierz działkę", "Choose a plot")}>{say("Dowolną w Polsce. Agent zmierzy ją, sprawdzi plan i ułoży na niej dom, usługi albo ogród.", "Any plot in Poland. The agent measures it, checks the plan and lays out a house, services or a garden on it.")}</TopBar>}
       {problem}
-      <MapPicker start={plot.start} busy={busy !== null || host.busy} parcels={host.framed ? [] : app.parcels} onPick={choose} />
+      <MapPicker start={plot.start} busy={busy !== null || (host.busy && !inApp)} parcels={host.framed ? [] : app.parcels} onPick={choose} />
       {site.dialog}
     </main>
   );
   if (!app || !card || !project) return <main className="loading">{error ? <p className="error" role="alert">{error}</p> : <p>{say("Wczytuję działkę…", "Loading the plot…")}</p>}</main>;
 
-  const go = (next: Step) => {
-    setStep(next);
-    setComparing(false);
-    setPicking(null);
-  };
   const addTask = (title: string, about: string) => {
     if (!project.tasks.some((t) => t.about === about && !t.done)) save({ tasks: [...project.tasks, { id: crypto.randomUUID(), title, about, step, person: app.team[0] ?? "", due: "", done: false, result: "" }] });
     go("decision");
@@ -156,8 +188,9 @@ export function Workspace({ hub }: { hub: string }) {
 
   return (
     <main className={frame}>
-      {host.busy && <p className="working" role="status">{say("Agent pracuje nad tą działką w czacie. Edycja wróci, gdy skończy.", "The agent is working on this plot in the chat. You can edit again when it finishes.")}</p>}
+      {host.busy && <p className="working" role="status">{say("Agent pracuje w rozmowie. Edycja wróci, gdy skończy.", "The agent is working in a conversation. Editing comes back when it ends.")}</p>}
       {!host.framed && <TopBar app={app} title={project.name?.trim() || siteTitle(card.plots.map((p) => p.id))}>{[project.name?.trim() && siteTitle(card.plots.map((p) => p.id)), card.region, card.commune, `${num(card.measurements.area, 0)} m²`].filter(Boolean).join(", ")}</TopBar>}
+      {inApp && <header className="plot-name"><h1>{title}</h1><p>{[project.name?.trim() && siteTitle(card.plots.map((p) => p.id)), card.commune, `${num(card.measurements.area, 0)} m²`].filter(Boolean).join(", ")}</p></header>}
       <Steps step={step} onStep={go} onOther={host.framed ? undefined : () => setMap("other")}
         done={{ card: true, plan: Boolean(project.zoning?.confirmed), brief: project.variants.length > 0, design: project.variants.length > 0, decision: project.decision !== null }} />
       {notSaved}

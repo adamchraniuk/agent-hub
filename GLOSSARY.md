@@ -41,7 +41,7 @@ An open conversation, **Artifact** or **Trail** at the top of the hub. Closing i
 _Avoid_: Card, window, page
 
 **App**:
-An agent with places of its own in the hub, such as **Invoices**: its screen on the whole page, its places and its conversations in the column, and a field that writes only to it. In Polish "aplikacja".
+An agent with places of its own in the hub, such as **Invoices** or the plots: its screen on the whole page, its places and its conversations in the column, and a field that writes only to it. In Polish "aplikacja".
 _Avoid_: Module, section, tool, window
 
 **Start**:

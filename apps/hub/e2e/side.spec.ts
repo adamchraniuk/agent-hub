@@ -178,7 +178,7 @@ test("the column works from the keyboard in the order in which it is seen, and t
     } else await fold.focus();
     await expect(talk(page, "Potrzebuję 37 ryz papieru A4")).toBeVisible();
     const drop = list(page).getByRole("button", { name: /^Usuń z listy/ });
-    for (const next of [side(page).getByRole("link", { name: "Nowa rozmowa" }), side(page).getByRole("link", { name: "Biurko" }), side(page).getByRole("link", { name: "Artefakty" }), side(page).getByRole("navigation", { name: "Aplikacje" }).getByRole("link", { name: "Faktury" }), talk(page, "Potrzebuję 37 ryz papieru A4"), drop, list(page).getByRole("link", { name: "Wszystkie rozmowy" }), side(page).locator(".account > summary")]) {
+    for (const next of [side(page).getByRole("link", { name: "Nowa rozmowa" }), side(page).getByRole("link", { name: "Biurko" }), side(page).getByRole("link", { name: "Artefakty" }), side(page).getByRole("navigation", { name: "Aplikacje" }).getByRole("link", { name: "Faktury" }), side(page).getByRole("navigation", { name: "Aplikacje" }).getByRole("link", { name: "Działki" }), talk(page, "Potrzebuję 37 ryz papieru A4"), drop, list(page).getByRole("link", { name: "Wszystkie rozmowy" }), side(page).locator(".account > summary")]) {
       await page.keyboard.press("Tab");
       await expect(next).toBeFocused();
       if (next === drop) await expect(drop).toHaveCSS("opacity", "1");

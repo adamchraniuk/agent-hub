@@ -45,7 +45,7 @@ import { START } from "./TimeBar";
 import { ToolBar } from "./ToolBar";
 import { useArmed } from "./useArmed";
 import { countOf } from "./useChecks";
-import type { useHost } from "./useHost";
+import type { Host } from "./useHost";
 import { useNotice } from "./useNotice";
 import { usePlanLayer } from "./usePlanLayer";
 import { type PavingMode, usePaving } from "./usePaving";
@@ -70,7 +70,7 @@ interface Props {
   skill: Skill | null;
   garden: boolean;
   step: Step;
-  host: ReturnType<typeof useHost>;
+  host: Host;
   /** The step beside the drawing. Null in the design, where the drawing takes all the room. */
   side: ReactNode;
   comparing: boolean;
@@ -299,7 +299,7 @@ export function Design({ plot, variants, checks, checkOf, skill, garden, step, h
     onComparing(false);
   };
   const revise = async () => { if (await onRevise(words.trim())) setWords(""); };
-  const task = (n: Note) => onTask(`Sprawdź: ${n.title}`, `${n.source}, ${n.title}`);
+  const task = locked ? undefined : (n: Note) => onTask(`Sprawdź: ${n.title}`, `${n.source}, ${n.title}`);
 
   useShortcuts({
     onEscape: () => {
@@ -340,6 +340,8 @@ export function Design({ plot, variants, checks, checkOf, skill, garden, step, h
   useEffect(() => { 
     if (!locked) return;
     setMenu(null);
+    letGo();
+    if (picking) onPicked(null);
     if (panel?.kind === "trial" && !trial.done) setNotice(say("Projekt się zmienia, więc próba się skończyła. Nic z niej nie zostało zapisane.", "The project is changing, so the trial has ended. Nothing of it was saved."));
     trial.end();
   }, [locked]);
@@ -360,8 +362,8 @@ export function Design({ plot, variants, checks, checkOf, skill, garden, step, h
   };
   return (
     <>
-      <div ref={box} id="step" role="tabpanel" aria-labelledby={`step-${step}`} className={side ? "columns beside" : `columns ${shown ? "with-panel" : ""} ${pave ? "with-paving" : ""}`} inert={host.busy} aria-busy={busy}>
-        {side && <div className="side">{side}</div>}
+      <div ref={box} id="step" role="tabpanel" aria-labelledby={`step-${step}`} className={side ? "columns beside" : `columns ${shown ? "with-panel" : ""} ${pave ? "with-paving" : ""}`} aria-busy={locked}>
+        {side && <div className="side"><fieldset className="lock" disabled={host.busy}>{side}</fieldset></div>}
         <div className="work">
           {pave && <PavingBar paving={paving} disabled={locked} onMode={startPaving} onEnd={endPaving} />}
           {editing && !pave && (
@@ -382,12 +384,12 @@ export function Design({ plot, variants, checks, checkOf, skill, garden, step, h
             </div>
             {shown && check && variant && (
               <Panel key={shown.kind} title={titles[shown.kind]} takesFocus={shown.byButton} back={shown.fromParts ? { label: say("Wszystkie elementy", "All elements"), onClick: () => { setSelected(null); setPanel({ kind: "parts", byButton: true }); } } : undefined} onClose={shut}>
-                {shown.kind === "element" && element && <ElementPanel key={shown.choosing ?? 0} choosing={shown.choosing !== undefined} element={element} busy={busy} onTry={garden ? () => tryPlace(element.id) : undefined} onReshape={garden && canReshape(element) ? () => startPaving("fix", true, element.id) : undefined} onMove={variants.move} onReplace={variants.replace} onRemove={remove} onCount={(id, i, by) => setNotice(variants.count(id, i, by) ? "" : say("Rabata jest pełna, więcej roślin się nie zmieści.", "The bed is full, no more plants fit in it."))} />}
+                {shown.kind === "element" && element && <ElementPanel key={shown.choosing ?? 0} choosing={shown.choosing !== undefined} element={element} busy={locked} onTry={garden ? () => tryPlace(element.id) : undefined} onReshape={garden && canReshape(element) ? () => startPaving("fix", true, element.id) : undefined} onMove={variants.move} onReplace={variants.replace} onRemove={remove} onCount={(id, i, by) => setNotice(variants.count(id, i, by) ? "" : say("Rabata jest pełna, więcej roślin się nie zmieści.", "The bed is full, no more plants fit in it."))} />}
                 {shown.kind === "trial" && <TrialPanel card={card} trial={trial} elements={elements} check={check} onCancel={shut} />}
                 {shown.kind === "paving" && numbers && <PavingPanel card={card} paving={paving} numbers={numbers} check={check} disabled={locked} onRemove={remove} />}
                 {shown.kind === "rules" && <RulesPanel garden={garden} zoning={project.zoning} check={check} misplaced={misplaced} onShow={(id) => { show(id); drawing.current?.focus(id); }} onTask={task} />}
                 {shown.kind === "parts" && <PartsPanel garden={garden} variant={variant} selected={selected} onSelect={(id) => show(id, true)} />}
-                {shown.kind === "edits" && <EditsPanel edits={edits} busy={busy} ready={app.model.ready} withWords={words.trim() !== ""} onRestore={variants.restore} onFit={() => void revise()} />}
+                {shown.kind === "edits" && <EditsPanel edits={edits} busy={locked} ready={app.model.ready} withWords={words.trim() !== ""} onRestore={variants.restore} onFit={() => void revise()} />}
               </Panel>
             )}
             {comparison && <Compare card={card} garden={garden} skills={app.skills} variants={project.variants} checks={checks} active={active} photo={shownLayers.photo} onTake={work} />}
@@ -395,7 +397,7 @@ export function Design({ plot, variants, checks, checkOf, skill, garden, step, h
           {!comparison && (
             <div className="below">
               {editing && garden && palette === "plants" && (
-                <Palette armed={species} bed={isBed(element) ? element : null} disabled={busy} onPlant={(s, bed) => plant(s.id, insideOf(bed))} onClose={() => { setPalette(null); letGo(); }}
+                <Palette armed={species} bed={isBed(element) ? element : null} disabled={locked} onPlant={(s, bed) => plant(s.id, insideOf(bed))} onClose={() => { setPalette(null); letGo(); }}
                   onArm={(s, byKey) => {
                     setNotice("");
                     setMark(null);
@@ -404,7 +406,7 @@ export function Design({ plot, variants, checks, checkOf, skill, garden, step, h
                   }} />
               )}
               {editing && garden && palette === "pieces" && (
-                <PiecePalette armed={piece} disabled={busy} onClose={() => { setPalette(null); letGo(); }}
+                <PiecePalette armed={piece} disabled={locked} onClose={() => { setPalette(null); letGo(); }}
                   onArm={(p, byKey) => {
                     setNotice("");
                     setMark(null);
@@ -415,6 +417,7 @@ export function Design({ plot, variants, checks, checkOf, skill, garden, step, h
               {editing && garden && moment && <SunBar card={card} moment={moment} layer={sunLayer} onMoment={setMoment} onLayer={setSunLayer} />}
               <ToolBar garden={garden} hasPlan={Boolean(card.localPlan && card.localPlan.drawing !== false)} planState={planLayer} layers={shownLayers} zoom={zoom} onLayers={(change) => setLayers((l) => ({ ...l, ...change }))}
                 onZoom={(factor) => drawing.current?.zoom(factor)} onWhole={() => drawing.current?.whole()}
+                locked={locked}
                 design={editing ? {
                   adding: menu?.above === true, onAdd: (screen) => { trial.end(); paving.end(); letGo(); setMark(null); setMenu(menu ? null : { screen, at: null, element: null, above: true }); },
                   canUndo: (pave && paving.draft.length > 0) || (variants.canUndo && !locked && !trial.on), canRedo: variants.canRedo && !locked && !trial.on && !paving.draft.length, paving: pave, onPaving: (byKey) => (pave ? endPaving() : startPaving("area", byKey)), garden, palette, sun: moment !== null, onUndo: () => (pave && paving.draft.length ? paving.undoPoint() : undo()), onRedo: () => step2(variants.redo),
