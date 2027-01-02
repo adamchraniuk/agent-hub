@@ -122,6 +122,8 @@ test.describe("in an Office of its own", () => {
     await expect.poll(() => at(page)).toBe("/apps/invoices/list company");
     await places(page).getByRole("link", { name: /^Do sprawdzenia/ }).click();
     await expect(matter).toContainText(`w całym biurze: ${all - 1}`);
+    const colors = await matter.locator(".prog span").evaluate((line) => [line, line.querySelector("small")!].map((one) => getComputedStyle(one).color));
+    expect(colors[1]).toBe(colors[0]);
     await expect(count).toHaveText(String(all - 1));
 
     await page.setViewportSize({ width: 380, height: 800 });

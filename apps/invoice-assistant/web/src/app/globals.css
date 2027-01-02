@@ -183,6 +183,7 @@ button.gap { min-height: 28px; padding: 0 6px; border: 0; border-radius: 4px; fo
 .step > .end { width: 100%; justify-content: center; }
 .prog { display: flex; align-items: center; gap: 12px; font-size: var(--t2); }
 .prog span { flex: none; }
+.prog small { color: inherit; }
 .prog progress { flex: 1; height: 6px; border: 0; border-radius: 3px; background: var(--line); appearance: none; overflow: hidden; }
 .prog progress::-webkit-progress-bar { background: var(--line); }
 .prog progress::-webkit-progress-value { background: var(--act); }
