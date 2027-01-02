@@ -14,15 +14,15 @@ test("as an app of the hub the screen has no views of its own, says each place a
   const said = await listen(page);
   const entries = await page.evaluate(() => history.length);
 
-  await host(page, { version: "1", showing: { key: "a", view: {} } });
+  await host(page, { version: "1", showing: { key: "a", view: { tab: "list" } } });
   await expect(rows(screen).first()).toBeVisible();
-  await expect.poll(() => said("place")).toEqual([{ type: "place", how: "replaceState" }]);
+  await expect.poll(() => said("place")).toEqual([{ type: "place", how: "replaceState", tab: "list" }]);
   await companyOf(screen).selectOption({ label: "Kwarcowa Piekarnia" });
   await invoices(screen).first().getByRole("button").click();
   await expect.poll(() => said("place")).toEqual([
-    { type: "place", how: "replaceState" },
-    { type: "place", how: "replaceState", company: expect.any(String) },
-    { type: "place", how: "pushState", company: expect.any(String), invoice: expect.any(String) },
+    { type: "place", how: "replaceState", tab: "list" },
+    { type: "place", how: "replaceState", tab: "list", company: expect.any(String) },
+    { type: "place", how: "pushState", tab: "list", company: expect.any(String), invoice: expect.any(String) },
   ]);
   expect(await page.evaluate(() => history.length)).toBe(entries);
 

@@ -67,8 +67,9 @@ test("a decided card does not wait, and neither does one whose conversation was 
 });
 
 test("the things of an agent come with the place where they open, for a guest too", async () => {
-  agentSays({ things: [DUPLICATE], matters: 7 });
-  const { view, ...thing } = DUPLICATE;
+  const said = { ...DUPLICATE, matters: ["i1", "i2"] };
+  agentSays({ things: [said], matters: 7 });
+  const { view, ...thing } = said;
   for (const [id, role] of [["ola", "user"], ["gosia", "guest"]] as const) {
     const response = await asked(id, "invoices", role);
     expect([response.status, await response.json()]).toEqual([200, { things: [{ ...thing, opens: { view } }], matters: 7 }]);

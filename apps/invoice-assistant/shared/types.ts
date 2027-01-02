@@ -290,6 +290,48 @@ export interface View {
   tab?: "queue" | "add";
 }
 
+/** An Invoice that a sum of the start may hold more than once, until a person rejects one or closes the Finding. */
+export type Twice = Pick<InvoiceSummary, "id" | "partner" | "number">;
+/** Invoices that the assistant does not check and never counts in its sums, each currency apart. No currency: the amount was not read. */
+export interface Outside { currency: string | null; gross: number; invoices: number }
+type OnStart = Pick<InvoiceSummary, "id" | "companyId" | "partner" | "number" | "gross">;
+export interface DueDay {
+  dueOn: string;
+  gross: number;
+  invoices: OnStart[];
+}
+/** What the start shows beside the matters. Only cost Invoices are in the payments and in the costs. */
+export interface StartSums {
+  /** The day in Poland. */
+  today: string;
+  /** Those without a noted payment. Whether they are paid, nobody knows here. */
+  payments: {
+    /** From the earliest. Those before `today` are late. */
+    days: DueDay[];
+    late: number;
+    /** The document gives no day of payment. */
+    undated: number;
+    /** Not here until a person fills in what was not read. */
+    waiting: number;
+    outside: Outside[];
+    twice: Twice[];
+  };
+  costs: {
+    /** YYYY-MM, or null when no month has a cost. */
+    month: string | null;
+    /** Those with a cost, from the newest. */
+    months: string[];
+    /** Only those with a cost in this month, from the largest. */
+    companies: { id: string; gross: number; categories: { category: Category; gross: number }[] }[];
+    gross: number;
+    waiting: number;
+    outside: Outside[];
+    twice: Twice[];
+  };
+  /** The last ones that came from a file, KSeF or Northdesk, from the newest. */
+  added: (OnStart & Pick<InvoiceSummary, "source" | "currency" | "unsure">)[];
+}
+
 /** Something that only a person can move on, as the desk of the hub shows it. The texts are ready, so the hub need not know Invoices. */
 export interface WaitingThing {
   id: string;
@@ -315,6 +357,8 @@ export interface WaitingThing {
   answer?: { asked: string; until: string };
   /** Things with the same key can be one row. `name` is what tells this one from the others. */
   alike?: { key: string; name: string; title: string; detail: string; view: View };
+  /** The keys of the matters that this row stands for. A draft and an import are none. */
+  matters?: string[];
 }
 export interface WaitingThings {
   things: WaitingThing[];

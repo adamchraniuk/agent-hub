@@ -6,8 +6,8 @@ const at = (address: string) => { const { pathname, searchParams } = new URL(add
 test("an address of an app is read and written back, and one with something unknown leads to the first place without it", () => {
   const whole = "/apps/invoices/queue?company=k1&month=2026-12&finding=missing%3Ak1&c=talk";
   expect(addressIn(at(whole)!)).toBe(whole);
-  expect(addressIn(at("/apps/invoices?company=k1&embed=1&to=https://x&tab=queue")!)).toBe("/apps/invoices/list?company=k1");
-  expect(addressIn(at("/apps/invoices/nowhere")!)).toBe("/apps/invoices/list");
+  expect(addressIn(at("/apps/invoices?company=k1&embed=1&to=https://x&tab=queue")!)).toBe("/apps/invoices/start?company=k1");
+  expect(addressIn(at("/apps/invoices/nowhere")!)).toBe("/apps/invoices/start");
   expect(addressIn(at(`/apps/invoices/list?company=${"x".repeat(300)}`)!)).toBe("/apps/invoices/list");
   for (const outside of ["/", "/apps", "/apps/plots/list", "/apps/invoices/list/more", "/artifacts/apps"]) expect(at(outside)).toBeNull();
 });

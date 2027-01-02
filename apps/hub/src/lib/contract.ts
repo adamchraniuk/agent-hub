@@ -153,6 +153,8 @@ export interface WaitingThing {
   alike?: { key: string; name: string; title: string; detail: string; opens: Opens };
   /** The person put it off until this day. */
   later?: { until: string };
+  /** Which of the matters of its agent it stands for. The desk shows one such row for an app of the hub, and the way to the rest. */
+  matters?: string[];
 }
 
 export interface InvoicesData {

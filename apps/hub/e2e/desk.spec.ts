@@ -252,3 +252,50 @@ test("on a phone the desk is one column that does not go sideways, and the keybo
   await page.goBack();
   await expect(things(page).nth(1).getByRole("button")).toBeFocused();
 });
+
+test("of the matters of an app the desk shows the first one, which is done there, and the way to the rest with the number of the app", async ({ page }) => {
+  const late = { ...MANY.find(({ id }) => id === "late")!, matters: ["i2"] };
+  const double = waits({ id: "double", matters: ["i1", "i2"], fine: { reasons: ["Dwie różne dostawy"] } });
+  const many = { ...MANY.find(({ id }) => id === "all-bakery")!, matters: Array.from({ length: 9 }, (_, n) => `n${n}`) };
+  const letter = MANY.find(({ id }) => id === "letter")!;
+  await agentHas(page, { things: [late, double, many, letter], matters: 11, plots: [plotWaits()] });
+  await page.goto("/");
+  await expect(title(page)).toHaveText("Czeka na Ciebie 13 rzeczy");
+  await expect(page.getByRole("navigation", { name: "Główna" }).getByRole("link", { name: /^Biurko/ })).toContainText("czeka: 13");
+  expect(await names(page)).toEqual(["Niewysłana wiadomość", "Po terminie: Energia Modrzew", "Złamane zasady: działka 16/9"]);
+  await expect(page.getByRole("button", { name: /^Pokaż wszystkie/ })).toHaveCount(0);
+  const way = page.getByRole("link", { name: "Przejdź do Faktur (11)" });
+  await expect(way).toHaveCount(1);
+
+  await things(page).nth(1).locator("summary", { hasText: "Odłóż" }).click();
+  await things(page).nth(1).getByRole("button", { name: "Do jutra" }).click();
+  await expect(things(page).getByRole("heading")).toHaveText(["Duplikat: Chmurnik Software", "Niewysłana wiadomość", "Złamane zasady: działka 16/9"]);
+  await expect(title(page)).toHaveText("Czeka na Ciebie 13 rzeczy");
+  await things(page).first().getByRole("button", { name: "W porządku…" }).click();
+  await page.getByRole("button", { name: "Dwie różne dostawy" }).click();
+  await expect(things(page).last().getByRole("heading")).toHaveText("Faktury do sprawdzenia: 9");
+  await expect(title(page)).toHaveText("Czeka na Ciebie 11 rzeczy");
+  await expect(things(page).last().getByRole("link", { name: /^Przejdź do Faktur/ })).toBeVisible();
+
+  await page.setViewportSize({ width: 380, height: 800 });
+  expect(await sideways(page)).toBeLessThanOrEqual(0);
+  expect((await way.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await way.click();
+  await expect(page).toHaveURL(/\/apps\/invoices\/start$/);
+});
+
+test("the way to an app stays when its matters are put off, and the desk says why the app has the higher number", async ({ page }) => {
+  const only = waits({ id: "only", matters: ["i1"] });
+  await agentHas(page, { things: [only], matters: 1 });
+  await page.goto("/");
+  const why = page.getByText(/^Przy aplikacji Faktury jest 1, bo liczą się tam też sprawy odłożone/);
+  await expect(title(page)).toHaveText("Czeka na Ciebie jedna rzecz");
+  await expect(why).toHaveCount(0);
+  await things(page).first().locator("summary", { hasText: "Odłóż" }).click();
+  await things(page).first().getByRole("button", { name: "Do jutra" }).click();
+  await expect(title(page)).toHaveText("Nic na Ciebie nie czeka");
+  await expect(page.locator("details.away", { hasText: "Odłożone (1)" })).toBeVisible();
+  await expect(why).toBeVisible();
+  await page.getByRole("link", { name: "Przejdź do Faktur (1)" }).click();
+  await expect(page).toHaveURL(/\/apps\/invoices\/start$/);
+});

@@ -11,6 +11,7 @@ interface App {
   name: Both<string>;
   ask: Both<string>;
   talks: Both<string>;
+  go: Both<string>;
   /** The first one opens when the address names none. */
   places: readonly [AppPlace, ...AppPlace[]];
   add: { id: string; name: Both<string> };
@@ -21,8 +22,9 @@ export type AppId = (typeof APP_IDS)[number];
 export const APPS: Record<AppId, App> = {
   invoices: {
     agent: "invoices", role: "guest", icon: "layers",
-    name: { pl: "Faktury", en: "Invoices" }, ask: { pl: "Zapytaj o faktury", en: "Ask about the invoices" }, talks: { pl: "Rozmowy o fakturach", en: "Conversations about invoices" },
+    name: { pl: "Faktury", en: "Invoices" }, ask: { pl: "Zapytaj o faktury", en: "Ask about the invoices" }, talks: { pl: "Rozmowy o fakturach", en: "Conversations about invoices" }, go: { pl: "Przejdź do Faktur", en: "Go to the Invoices" },
     places: [
+      { id: "start", name: { pl: "Start", en: "Start" }, icon: "desk" },
       { id: "list", name: { pl: "Faktury", en: "Invoices" }, icon: "list" },
       { id: "queue", name: { pl: "Do sprawdzenia", en: "To check" }, icon: "check", counts: "matters" },
       { id: "messages", name: { pl: "Wiadomości", en: "Messages" }, icon: "chat", counts: "message" },

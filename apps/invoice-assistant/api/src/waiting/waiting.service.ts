@@ -93,7 +93,7 @@ function ofFindings(findings: Finding[], invoices: InvoiceSummary[], nameOf: (id
     return {
       id, kind: STOPS_APPROVAL.includes(one.kind) ? "blocking" : "finding", company: nameOf(companyId), title: `${tag}: ${title}`, detail, amount, many: 1, since: sinceOf(one), action: say("Sprawdź uwagę", "Check the finding"),
       view: { company: companyId, ...(month && { month }), ...(invoice ? { invoice } : { finding: id }) }, ...(invoice && { invoice }),
-      fine: { reasons: reasonsFor(one.kind) }, ...(answer && { answer }),
+      matters: one.invoices.length ? one.invoices : [id], fine: { reasons: reasonsFor(one.kind) }, ...(answer && { answer }),
       alike: { key: `${one.kind} ${companyId} ${month}`, name: title, title: findingName(say)[one.kind], detail: monthName(month), view: { ...inQueue(companyId, month), finding: id } },
     };
   });
@@ -124,7 +124,7 @@ function ofInvoices(invoices: InvoiceSummary[], open: Finding[], nameOf: (id: st
     const month = monthOf(group[0]!) || null;
     return {
       id: `invoices-${companyId}-${month}`, kind: "invoices", title: say(`Faktury do sprawdzenia: ${group.length}`, `Invoices to check: ${group.length}`), company: nameOf(companyId), detail: monthName(month), amount: "",
-      many: group.length, since: month && earliest(group.map(({ issuedOn }) => issuedOn)), action: oneByOne(), view: inQueue(companyId, month),
+      many: group.length, matters: group.map(({ id }) => id), since: month && earliest(group.map(({ issuedOn }) => issuedOn)), action: oneByOne(), view: inQueue(companyId, month),
     };
   });
 }

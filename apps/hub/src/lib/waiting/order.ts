@@ -1,3 +1,4 @@
+import type { AppId } from "../apps";
 import { WAITING_KINDS, type WaitingThing } from "../contract";
 
 /** What one source has said: the hub itself or an agent. `things` stay from its last answer while it is silent. */
@@ -26,7 +27,7 @@ export const sorted = (things: WaitingThing[]) => ({
 });
 
 /** One row of the desk. Without a pile it is a single thing. */
-export interface Row { key: string; things: WaitingThing[]; pile?: "alike" | "plots" }
+export interface Row { key: string; things: WaitingThing[]; pile?: "alike" | "plots"; /** The app that has the other matters. */ app?: AppId }
 
 /** How many rows there are before the person opens any. A pile is one, however many it holds. */
 export const countOf = (things: WaitingThing[]) => rowsOf(things, new Set()).length;
@@ -47,4 +48,20 @@ export function rowsOf(things: WaitingThing[], opened: ReadonlySet<string>): Row
     if (!key || pile.length < 2 || opened.has(key)) return [{ key: `${thing.kind} ${thing.id}`, things: [thing] }];
     return pile[0] === thing ? [{ key, things: pile, pile: key === "plots" ? "plots" : "alike" }] : [];
   });
+}
+
+/** What the agent of an app waits with, in the order in which the person meets it there. */
+export interface AppThings { app: AppId; things: WaitingThing[] }
+
+/** The rows of the desk, how many things wait, and how many of them are matters of each app. Of the matters of an app only the first has a row, and the app has the rest. All of them are in the number. */
+export function deskOf(mine: WaitingThing[], apps: AppThings[], opened: ReadonlySet<string> = new Set()): { rows: Row[]; count: number; matters: Map<AppId, number> } {
+  const own = apps.map(({ app, things }) => ({ app, things: things.filter((thing) => thing.matters?.length && mine.includes(thing)) })).filter(({ things }) => things.length);
+  const inApps = new Set(own.flatMap(({ things }) => things));
+  const firsts = new Map(own.map(({ app, things }) => [things[0]!, app]));
+  const matters = new Map(own.map(({ app, things }) => [app, new Set(things.flatMap(({ matters }) => matters!)).size]));
+  return {
+    rows: rowsOf(mine.filter((thing) => !inApps.has(thing) || firsts.has(thing)), opened).map((row) => { const app = firsts.get(row.things[0]!); return app ? { ...row, app } : row; }),
+    count: countOf(mine.filter((thing) => !inApps.has(thing))) + [...matters.values()].reduce((sum, one) => sum + one, 0),
+    matters,
+  };
 }

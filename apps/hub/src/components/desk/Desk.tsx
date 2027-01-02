@@ -6,12 +6,14 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "ui/react";
+import { APPS } from "@/lib/apps";
 import { agentNames, type WaitingThing } from "@/lib/contract";
-import { countOf, type Row, rowsByDay, rowsOf } from "@/lib/waiting/order";
+import { deskOf, type Row, rowsByDay } from "@/lib/waiting/order";
 import { dated, messageOf } from "../api";
+import { useAppCount } from "../AppPlaces";
 import { useThings } from "../Things";
 import { Aside } from "./Aside";
-import { Thing } from "./Thing";
+import { Thing, WayTo } from "./Thing";
 import { dayOf, saidOf, wholeOf } from "./words";
 
 const SHOWN = 6;
@@ -40,7 +42,7 @@ interface Done { text: string; reason?: string; things: WaitingThing[]; undo: ()
 export function Desk({ examples, onAsk, onOpen, strip }: Props) {
   const say = useSay();
   const { talks, artifacts, waiting } = useThings();
-  const { mine, asked, later, complete, asking, silent, retry, settle, putOff } = waiting;
+  const { mine, asked, later, apps, complete, asking, silent, retry, settle, putOff } = waiting;
   useEffect(() => { waiting.askOnce(); if (artifacts.data) artifacts.reload(); }, []);
   const comeBack = useRef(() => {});
   comeBack.current = () => { waiting.ask(); talks.reload(); artifacts.reload(); };
@@ -56,6 +58,7 @@ export function Desk({ examples, onAsk, onOpen, strip }: Props) {
     return () => { document.removeEventListener("visibilitychange", back); window.removeEventListener("focus", back); };
   }, []);
 
+  const countIn = useAppCount();
   const [all, setAll] = useState(false);
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   const [done, setDone] = useState<Done | null>(null);
@@ -67,8 +70,7 @@ export function Desk({ examples, onAsk, onOpen, strip }: Props) {
   const recent = (artifacts.data ?? []).filter(({ kind }) => kind === "pcBuilds" || kind === "text").slice(0, RECENT);
   const isNew = talks.data?.length === 0 && artifacts.data?.length === 0;
   const begins = isNew && !mine.length && !asked.length && !later.length;
-  const rows = rowsOf(mine, opened);
-  const count = countOf(mine);
+  const { rows, count, matters } = deskOf(mine, apps, opened);
   const listed = all ? rows : rows.slice(0, SHOWN);
   useEffect(() => {
     if (!goTo) return;
@@ -113,11 +115,11 @@ export function Desk({ examples, onAsk, onOpen, strip }: Props) {
           <button type="button" className="shut" aria-label={say("Zamknij", "Close")} onClick={() => { setDone(null); title.current?.focus({ preventScroll: true }); }}><Icon name="close" /></button></p>, strip)}
       {problem && <p className="problem" role="alert">{problem}</p>}
       {listed.length > 0 && <ul className="things" ref={list} aria-label={say("Co na Ciebie czeka", "What waits for you")}>{listed.map((row, at) => {
-        const { key, things, pile } = row;
-        return <Thing key={key} things={things} pile={pile} onOpen={onOpen} onApart={() => open(key, things)} onLater={awayFrom(at, row)} onFine={fine(at, things[0]!)} />;
+        const { key, things, pile, app } = row;
+        return <Thing key={key} things={things} pile={pile} app={app} onOpen={onOpen} onApart={() => open(key, things)} onLater={awayFrom(at, row)} onFine={fine(at, things[0]!)} />;
       })}</ul>}
       {(rows.length > SHOWN || opened.size > 0) && (
-        <button type="button" className="more" aria-expanded={all} onClick={() => { setAll(!all); setOpened(new Set()); }}>{all ? say("Pokaż mniej", "Show fewer") : complete ? say(`Pokaż wszystkie (${count})`, `Show all (${count})`) : say("Pokaż wszystkie", "Show all")}</button>
+        <button type="button" className="more" aria-expanded={all} onClick={() => { setAll(!all); setOpened(new Set()); }}>{all ? say("Pokaż mniej", "Show fewer") : complete ? say(`Pokaż wszystkie (${rows.length})`, `Show all (${rows.length})`) : say("Pokaż wszystkie", "Show all")}</button>
       )}
       {silent.map(({ source, hasOld, asking }) => (
         <div className="silent" role="status" key={source}>
@@ -129,6 +131,16 @@ export function Desk({ examples, onAsk, onOpen, strip }: Props) {
         does={({ things, pile }) => (pile ? say("Przejrzyj po kolei", "Go one by one") : things[0]!.action)} onDo={(row) => onOpen(wholeOf(say, row))} />
       <Aside title={say("Odłożone", "Put off")} rows={rowsByDay(later, ({ later }) => later!.until)} when={({ kind, later }) => say(`wróci ${dayOf(later!.until)}${kind === "order" ? ", niewysłane" : ""}`, `comes back on ${dayOf(later!.until)}${kind === "order" ? ", not sent" : ""}`)}
         does={() => say("Przywróć", "Bring back")} onDo={({ things }) => void change(things[0]!.id, () => putOff(things, null), null)} />
+      {apps.map(({ app }) => {
+        const [there, here] = [countIn(app) ?? 0, matters.get(app) ?? 0];
+        const { name } = APPS[app];
+        return there > here && (
+          <div className="app-rest" key={app}>
+            {!here && <WayTo app={app} />}
+            <p>{say(`Przy aplikacji ${name.pl} jest ${there}, bo liczą się tam też sprawy odłożone, czekające na odpowiedź firmy i te z niewysłanych wiadomości.`, `The app ${name.en} says ${there}, because it also counts what was put off, what waits for an answer of a company, and what is in messages that are not sent.`)}</p>
+          </div>
+        );
+      })}
       {recent.length > 0 && (
         <section className="recent" aria-label={say("Ostatnio", "Recently")}>
           <h2>{say("Ostatnio", "Recently")}</h2>

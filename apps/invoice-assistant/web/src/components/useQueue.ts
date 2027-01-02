@@ -35,7 +35,8 @@ export function useQueue(cases: Case[] | null, scope: string) {
     index,
     total,
     left: list.length,
-    begin: (finding: string) => { const index = list.findIndex(({ open }) => open.some(({ id }) => id === finding)); if (index >= 0) setAt({ scope, key: list[index]!.key, index }); },
+    /** At a matter, or at the one with this Finding. */
+    begin: (id: string) => { const index = list.findIndex(({ key, open }) => key === id || open.some((one) => one.id === id)); if (index >= 0) setAt({ scope, key: list[index]!.key, index }); },
     later: () => { const next = list[(index + 1) % list.length]; if (next) setAt({ scope, key: next.key, index: (index + 1) % list.length }); },
   };
 }
