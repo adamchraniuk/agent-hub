@@ -1,3 +1,4 @@
+import { STEP_IDS, type Step } from "./asked";
 import { say } from "language";
 import { z } from "zod";
 import { cornersOf, crossingsOf, FARTHEST, LARGEST, lighter, LONGEST, MOST_CORNERS, MOST_LINE_POINTS, plantsIn, TALLEST } from "./rules/size";
@@ -18,6 +19,8 @@ export interface Task {
   due: string;
   /** Card field, rule or assumption that the task is about. */
   about: string;
+  /** Where in the editor it was added. */
+  step?: Step;
   done: boolean;
   result: string;
 }
@@ -128,7 +131,7 @@ export const projectPatch = z.object({
   skillId: text(80).nullable(), skillReason: text(500),
   variants: z.array(z.object({ layout: layoutSchema, corrections: z.number().int().min(0), edited: z.boolean(), base: elementsSchema.optional() })).max(4),
   decision: z.object({ verdict: z.enum(["continue", "hold", "reject"]), reason: text(1500).trim().min(1, { error: () => say("Podaj powód decyzji.", "Give a reason for the decision.") }), person: text(100), at: text(40), variant: text(80).optional(), plots: z.array(text(60)).max(6).optional() }).nullable(),
-  tasks: z.array(z.object({ id: text(60), title: text(300).trim().min(1, { error: () => say("Zadanie musi mieć treść.", "A task needs a text.") }), person: text(100), due: text(20), about: text(200), done: z.boolean(), result: text(1500) })
+  tasks: z.array(z.object({ id: text(60), title: text(300).trim().min(1, { error: () => say("Zadanie musi mieć treść.", "A task needs a text.") }), person: text(100), due: text(20), about: text(200), step: z.enum(STEP_IDS).optional(), done: z.boolean(), result: text(1500) })
     .refine((t) => !t.done || t.result.trim(), { error: () => say("Zamknięcie zadania wymaga wpisania wyniku.", "A task closes only with a result.") })).max(100),
 }).partial();
 

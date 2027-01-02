@@ -4,6 +4,7 @@ import { localeOf } from "language";
 import { useLanguage, useSay } from "language/react";
 import { type ReactNode, useRef, useState } from "react";
 import { Icon } from "ui/react";
+import type { Step } from "@/lib/asked";
 import { counted } from "@/lib/counted";
 import { named, VERDICTS } from "@/lib/names";
 import { plotNumbers } from "@/lib/parcelId";
@@ -54,9 +55,9 @@ export function Projects({ place, embedded, hub, account }: Props) {
   const short = new Map(all.map((p) => [p.id, numbers.splice(0, p.plots.length)]));
   const plotsText = (p: ListedProject) => { const own = short.get(p.id)!; return own.length > 1 ? say(`Działki ${own.join(", ")}`, `Plots ${own.join(", ")}`) : say(`Działka ${own[0]}`, `Plot ${own[0]}`); };
   const titleOf = (p: ListedProject) => p.name || plotsText(p);
-  const hrefOf = (p: ListedProject) => link("/", { parcel: p.id, ...(p.shapes.length > 0 && { variant: String(p.variant) }) });
+  const hrefOf = (p: ListedProject, step?: Step) => link("/", { parcel: p.id, ...(p.shapes.length > 0 && { variant: String(p.variant), step: "design" }), ...(step && { step }) });
 
-  const tasks = all.flatMap((p) => p.tasks.map((task): ListedTask => ({ task, id: p.id, title: titleOf(p), href: hrefOf(p) })));
+  const tasks = all.flatMap((p) => p.tasks.map((task): ListedTask => ({ task, id: p.id, title: titleOf(p), href: hrefOf(p, task.step) })));
   const open = tasks.filter(({ task }) => !task.done).sort(byDate);
   const done = tasks.filter(({ task }) => task.done).sort(byDate).reverse();
   const change = async ({ id, task }: ListedTask, next: Partial<Task>) => {
@@ -142,7 +143,7 @@ export function Projects({ place, embedded, hub, account }: Props) {
               {first.area !== null && <div><dt>{say("Powierzchnia", "Area")}</dt><dd>{num(first.area, 0)} m²</dd></div>}
               <div><dt>{say("Zmiana", "Changed")}</dt><dd>{day(first.changed, "short")}</dd></div>
             </dl>
-            {first.state.kind === "broken" ? <p className="mark"><b>{first.state.rule}</b><span>{first.state.detail}</span>{first.state.fails > 1 && <small>{say(`Wszystkich złamanych zasad: ${first.state.fails}`, `Broken rules in all: ${first.state.fails}`)}</small>}</p> : <p>{stateOf(first)}</p>}
+            {first.state.kind === "broken" ? <p className="mark"><small>{first.state.fails > 1 ? say(`Złamane zasady: ${first.state.fails}. Pierwsza: „${first.state.rule}”`, `Broken rules: ${first.state.fails}. The first: “${first.state.rule}”`) : say(`Złamana zasada: „${first.state.rule}”`, `Broken rule: “${first.state.rule}”`)}</small><b>{first.state.detail}</b></p> : <p>{stateOf(first)}</p>}
           </div>
         </article>
       )}

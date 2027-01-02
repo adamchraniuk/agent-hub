@@ -5,7 +5,7 @@ import { useMemo, useRef, useState } from "react";
 import { useUnsaved } from "ui/react";
 import { EMPTY_VALUES, limitsNow, mainArea, movedLimits } from "@/lib/agent/zoning";
 import { alike } from "@/lib/alike";
-import { askedVariant } from "@/lib/askedVariant";
+import { askedStep, askedVariant, type Step } from "@/lib/asked";
 import { emptyGarden } from "@/lib/garden/handmade";
 import { variantName } from "@/lib/names";
 import { zoneAllows } from "@/lib/rules/check";
@@ -22,7 +22,7 @@ import { MapDialog, Replace } from "./Dialogs";
 import { MapPicker } from "./MapPicker";
 import { PlanTab } from "./PlanTab";
 import { SitePlots } from "./SitePlots";
-import { type Step, Steps } from "./Steps";
+import { Steps } from "./Steps";
 import { TopBar } from "./TopBar";
 import { countOf, useChecks } from "./useChecks";
 import { useHost } from "./useHost";
@@ -43,8 +43,8 @@ export function Workspace({ hub }: { hub: string }) {
   const [visit, setVisit] = useState(0);
   const forget = useRef(() => {});
   const changed = useRef(() => {});
-  /** The hub names a variant for the first plot of its frame. Later the person is the one who chooses. */
-  const asked = useRef(true);
+  /** A link names a variant and a step for the first plot. Later the person is the one who chooses. Kept here, because the address of the page changes before the plot is there. */
+  const asked = useRef<string | null>(typeof location === "undefined" ? "" : location.search);
 
   const plot = useProject({
     onLeave: () => { setStep("card"); setComparing(false); setPicking(null); setVisit((v) => v + 1); setActive(0); },
@@ -53,8 +53,11 @@ export function Workspace({ hub }: { hub: string }) {
       const newVariants = !before || !alike(before.variants, made);
       if (newVariants) forget.current();
       if (active >= made.length) setActive(0);
-      if (asked.current) setActive(askedVariant(location.search, made.length));
-      asked.current = false;
+      const link = asked.current;
+      asked.current = null;
+      if (link !== null) setActive(askedVariant(link, made.length));
+      const named = link !== null && askedStep(link, made.length);
+      if (named) return setStep(named);
       if (!kept) return;
       if (made.length) { if (newVariants) setStep("design"); }
       else if (zoning && !zoning.confirmed && !alike(before?.zoning, zoning)) setStep("plan");
@@ -99,7 +102,7 @@ export function Workspace({ hub }: { hub: string }) {
     setPicking(null);
   };
   const addTask = (title: string, about: string) => {
-    if (!project.tasks.some((t) => t.about === about && !t.done)) save({ tasks: [...project.tasks, { id: crypto.randomUUID(), title, about, person: app.team[0] ?? "", due: "", done: false, result: "" }] });
+    if (!project.tasks.some((t) => t.about === about && !t.done)) save({ tasks: [...project.tasks, { id: crypto.randomUUID(), title, about, step, person: app.team[0] ?? "", due: "", done: false, result: "" }] });
     go("decision");
   };
   const generate = async () => {

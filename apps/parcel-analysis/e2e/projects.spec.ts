@@ -48,7 +48,8 @@ test.describe(() => {
     const first = page.getByTestId("first");
     await expect(first.getByRole("heading")).toHaveText("Działka 2010.9/36");
     await expect(first.locator(".mark")).toContainText("Wszystko mieści się na działce");
-    await expect(first.locator(".marked")).toHaveCount(1);
+    await expect(first.locator(".mark")).toHaveText("Złamane zasady: 2. Pierwsza: „Wszystko mieści się na działce”Stół: 2,0 m² poza działką");
+    await expect(first.locator(".off")).toHaveCount(1);
     await expect(page.getByTestId("project")).toHaveCount(3);
     await expect(sheet(page, "Dom dla rodziców")).toContainText("Działki 4119.16/9, 4119.16/10");
     await expect(sheet(page, "Dom dla rodziców").locator(".parts")).toHaveCount(1);
@@ -66,9 +67,57 @@ test.describe(() => {
     await expect(page.getByText("Żaden projekt nie pasuje")).toBeVisible();
     await search.fill("");
     await first.getByRole("heading").getByRole("link").click();
-    await page.getByRole("tab", { name: /Projekt/ }).click();
+    await expect(page.getByRole("tab", { name: /Projekt/ })).toHaveAttribute("aria-selected", "true");
     await expect(page.getByTestId("rules-state")).toContainText("Naruszone");
     expect(outside).toEqual([]);
+  });
+});
+
+test.describe(() => {
+  test.use({ storageState: ownState(60) });
+  const seen = async (page: Page, what: string) => {
+    const [map, mark, block] = await Promise.all([".map", what, ".block"].map((css) => page.getByTestId("first").locator(css).boundingBox()));
+    expect(mark!.x).toBeGreaterThanOrEqual(map!.x);
+    expect(mark!.y).toBeGreaterThanOrEqual(map!.y);
+    expect(mark!.x + mark!.width).toBeLessThanOrEqual(map!.x + map!.width);
+    expect(mark!.y + mark!.height).toBeLessThanOrEqual(map!.y + map!.height);
+    expect(mark!.x + mark!.width <= block!.x || mark!.y + mark!.height <= block!.y).toBe(true);
+  };
+  test("what breaks the rule is seen on the large sheet: fitted in, or pointed at when it is far, and never too small", async ({ page }) => {
+    for (const [x, fitted] of [[100, true], [400, false], [-300, false]] as const) {
+      await put(page, WIDE, { skillId: "garden", variants: [garden(x)] });
+      for (const width of [1440, 380]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto("/projects");
+        await expect(page.getByTestId("first").locator(".mark")).toContainText("Stół");
+        await expect(page.getByTestId("first").locator(".off")).toHaveCount(fitted ? 0 : 1);
+        await seen(page, fitted ? ".marked" : ".off");
+      }
+    }
+    const tiny = garden(100);
+    await put(page, WIDE, { variants: [{ ...tiny, layout: { ...tiny.layout, elements: tiny.layout.elements.map((e) => (e.id === "table" ? { ...e, width: 0.5, depth: 0.5 } : e)) } }] });
+    await page.goto("/projects");
+    await expect(page.getByTestId("first").locator(".spot")).toHaveCount(1);
+  });
+});
+
+test.describe(() => {
+  test.use({ storageState: ownState(61) });
+  test("a link opens the variant of the sheet in the design, and a link of a task the step where it was added", async ({ page }) => {
+    const worse = garden(400, "Gorszy");
+    worse.layout.elements.push({ id: "bare", kind: "bed", label: "Pusta rabata", x: 380, y: 30, width: 5, depth: 2, rotation: 0, plants: [] });
+    await put(page, SERVICE, { skillId: "garden", variants: [worse, garden(400, "Lepszy")], tasks: [task("map", "Sprawdzić granice", "2099-01-15", { step: "card" }), task("rule", "Zapytać urząd", "2099-01-16")] });
+    const tab = (name: RegExp) => page.getByRole("tab", { name });
+    const open = async (click: () => Promise<void>) => { await page.goto("/projects"); await expect(page.getByTestId("first").locator(".mark")).toBeVisible(); await click(); };
+    await page.goto("/projects");
+    await expect(page.getByTestId("first").getByRole("heading").getByRole("link")).toHaveAttribute("href", /variant=1&step=design/);
+    await open(() => page.getByTestId("first").getByRole("heading").getByRole("link").click());
+    await expect(tab(/Projekt/)).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("button", { name: "Lepszy", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await open(() => page.getByTestId("task").filter({ hasText: "Sprawdzić granice" }).getByRole("link").click());
+    await expect(tab(/Działka/)).toHaveAttribute("aria-selected", "true");
+    await open(() => page.getByTestId("task").filter({ hasText: "Zapytać urząd" }).getByRole("link").click());
+    await expect(tab(/Projekt/)).toHaveAttribute("aria-selected", "true");
   });
 });
 
