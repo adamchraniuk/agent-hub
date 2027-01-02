@@ -1,10 +1,12 @@
 name: CI
 
 # No secrets and no model calls: runs on a real model use paid quota, so they stay out.
+# Only for main: waiting for it before every merge to staging was too slow, so staging relies on the tests run locally.
 on:
   push:
-    branches: [staging, main]
+    branches: [main]
   pull_request:
+    branches: [main]
 
 permissions:
   contents: read

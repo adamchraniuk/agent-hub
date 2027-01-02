@@ -89,7 +89,7 @@ apps/invoice-assistant          invoices of an accounting office         :3060, 
 packages/                       database, login check, graphs, languages, models, model costs, evaluations, opening of documents, the drawing of a computer, look: shared by the apps
 ```
 
-`bun run test`, `bun run typecheck` and `bun run test:e2e` check everything, and so does GitHub Actions in every pull request and after every push to `staging` and `main`. It also builds the Docker image and starts it.
+`bun run test`, `bun run typecheck` and `bun run test:e2e` check everything. Run them before a merge to `staging`, because GitHub Actions does it only for `main`: in a pull request to it and after every push. There it also builds the Docker image and starts it.
 
 More: [how it works](docs/how-it-works.md) · [protocol for a new agent](apps/hub/docs/protocol.md)
 
