@@ -149,7 +149,7 @@ test("the owner marks an answer, but the list to fix is for admins", async () =>
 test("pages lead a visitor to a session, and away from what is not for them", async () => {
   const go = async (who: string, path: string, host = "127.0.0.1:3040") => {
     const response = await proxy(new NextRequest(`http://${host}${path}`, { headers: { host, ...people[who] } }));
-    return response.headers.get("location") ?? response.status;
+    return response.headers.get("location") ?? response.headers.get("refresh") ?? response.status;
   };
   const back = (path: string) => encodeURIComponent(`http://127.0.0.1:3040${path}`);
   expect(await go("nobody", "/?c=1")).toBe(`${login.url}/guest?to=${back("/?c=1")}`);
@@ -162,7 +162,7 @@ test("pages lead a visitor to a session, and away from what is not for them", as
     expect(await go("jan", path)).toBe("http://127.0.0.1:3040/");
     expect(await go("admin", path)).toBe(200);
   }
-  expect(await go("admin", "/skills", "localhost:3040")).toBe("http://127.0.0.1:3040/skills");
+  expect(await go("admin", "/skills", "localhost:3040")).toBe("0; url=http://127.0.0.1:3040/skills");
   expect(await go("admin", "/", "evil.example")).toBe(403);
 });
 
