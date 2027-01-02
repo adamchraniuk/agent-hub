@@ -135,8 +135,8 @@ export function Chat({ id, exists, head, parcelAgent, invoicesAgent, onChanged }
   const textBefore = useMemo(() => (textAnswer ? beforeAnswer(messages, textAnswer) : null), [messages, textAnswer]);
   /** The agent changes the last plot of the conversation, and the window may show an earlier one. */
   const plotIsCurrent = plot?.key === lastPlot?.key;
-  /** Another plot or another agent has a frame of its own, and the one that is there goes away. So do the typed quantities. */
-  const takesFrame = (next: Shown) => !!shown && placeOf(shown) === "shop" ? placeOf(next) !== "shop" : !!shown && placeOf(shown) === "frame" && (placeOf(next) !== "frame" || "plot" in shown !== "plot" in next || ("plot" in next && next.key !== shown.key));
+  /** Another plot or another agent has a frame of its own, and the one that is there goes away. So do the typed quantities, and the choices in a text. */
+  const takesFrame = (next: Shown) => text ? !("text" in next) || next.key !== text.key || next.picked !== text.picked : !!shown && placeOf(shown) === "shop" ? placeOf(next) !== "shop" : !!shown && placeOf(shown) === "frame" && (placeOf(next) !== "frame" || "plot" in shown !== "plot" in next || ("plot" in next && next.key !== shown.key));
   const show = (next: Shown) => {
     if (takesFrame(next) && !mayDropFrame(say)) return;
     followed.current = null;
@@ -191,6 +191,16 @@ export function Chat({ id, exists, head, parcelAgent, invoicesAgent, onChanged }
   const shopWork = work("northdesk");
   const showShop = (tab: ShopTab, request?: string) => show({ key: "shop", shop: tab, request });
   const textIsCurrent = !!text && !text.picked && text.key === lastText?.key;
+  /** Grows when the person drops their choices in a text, which then begins anew. */
+  const [dropped, setDropped] = useState(0);
+  const askAboutText = async (words: string) => {
+    const isLost = isLostInPage();
+    if (isLost && !mayDropFrame(say)) return false;
+    const sent = await ask(words, "writing", undefined, true);
+    if (sent && isLost) setDropped((n) => n + 1);
+    return sent;
+  };
+  const saveText = (words: string, data: Record<string, unknown>) => ask(words, "writing", undefined, true, { agentId: "writing", data });
   const choose = (name: string) => setVariants((v) => ({ ...v, pc: { card: pcCard!, name } }));
   const invoicesWork = work("invoices");
   const files = useFiles(place !== "full" || !!invoices);
@@ -381,9 +391,10 @@ export function Chat({ id, exists, head, parcelAgent, invoicesAgent, onChanged }
       )}
       {text && (
         <ArtifactWindow key="window" {...inWindow} name={say("Okno tekstu", "Text window")} title={text.picked ? say(`Tekst, wersja ${text.picked}`, `Text, version ${text.picked}`) : text.text.title}
-          field={say("Co zrobić z tekstem", "What to do with the text")} example={say("Np. a teraz po angielsku", "E.g. now in English")} note={textWork.note} onAsk={(asked) => ask(asked, "writing", undefined, true)}
+          field={say("Co zrobić z tekstem", "What to do with the text")} example={say("Np. a teraz po angielsku", "E.g. now in English")} note={textWork.note} onAsk={askAboutText}
           instead={!textIsCurrent && lastText && <p>{say("Agent pracuje na ostatnim tekście z rozmowy.", "The agent works on the last text of the conversation.")} <button type="button" onClick={() => show(lastText)}>{say("Pokaż go", "Show it")}</button></p>}>
-          <div className="pane"><TextWindow key={text.key} data={text.text} artifact={textAnswer && artifactIn(textAnswer)} before={textBefore} picked={text.picked} onPick={(picked) => setShown({ ...text, picked })} onAsk={textIsCurrent && !textWork.busy && !sending ? (asked) => void ask(asked, "writing", undefined, true) : undefined} /></div>
+          <div className="pane"><TextWindow key={`${text.key} ${dropped}`} data={text.text} artifact={textAnswer && artifactIn(textAnswer)} before={textBefore} picked={text.picked} onPick={(picked) => { if (mayDropFrame(say)) setShown({ ...text, picked }); }}
+            onAsk={textIsCurrent ? askAboutText : undefined} onSave={textIsCurrent ? saveText : undefined} busy={textWork.busy || sending} answered={textWork.version} /></div>
         </ArtifactWindow>
       )}
       {shopping && (

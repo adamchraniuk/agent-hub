@@ -10,6 +10,7 @@ import { WhoProvider } from "@/components/Who";
 import { LIST_COOKIE, SHELL } from "@/components/places";
 import { auth } from "@/lib/access";
 import "ui/style.css";
+import "@fontsource-variable/newsreader/opsz.css";
 import "agent-graph/style.css";
 import "./globals.css";
 import "./chat.css";
@@ -21,6 +22,7 @@ import "pc-drawing/style.css";
 import "./builds.css";
 import "./desk.css";
 import "./shop.css";
+import "./text.css";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: "Agent Hub", description: sayIn(languageOf(await headers()))("Jeden czat i jeden panel dla wszystkich agentów", "One chat and one panel for all agents") };

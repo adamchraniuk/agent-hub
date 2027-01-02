@@ -32,11 +32,11 @@ export const agents: AgentAdapter[] = [
   }),
   localAgent({
     id: "writing", url: config.writing,
-    offers: { pl: "tłumaczy między polskim a angielskim i poprawia błędy, z powodem każdej zmiany", en: "translates between Polish and English and corrects mistakes, with a reason for each change" },
-    description: "Works on a text that the user gives: translates it between Polish and English, or corrects its spelling, punctuation, grammar and style. The text may be about anything, also about paper, computers or plots.",
+    offers: { pl: "tłumaczy między polskim a angielskim, poprawia błędy, z powodem każdej zmiany, i pisze tekst krócej albo oficjalnie", en: "translates between Polish and English, corrects mistakes, with a reason for each change, and writes a text shorter or more formally" },
+    description: "Works on a text that the user gives: translates it between Polish and English, corrects its spelling, punctuation, grammar and style, or writes it shorter or more formally. The text may be about anything, also about paper, computers or plots.",
     examples: {
-      pl: ["Przetłumacz na angielski: Spotkanie przełożone na piątek", "Popraw błędy: Wczoraj poszłem do sklepu", "A teraz po angielsku"],
-      en: ["Translate into Polish: The meeting has been moved to Friday", "Correct the mistakes: Yesterday I goed to the shop", "And now in Polish"],
+      pl: ["Przetłumacz na angielski: Spotkanie przełożone na piątek", "Popraw błędy: Wczoraj poszłem do sklepu", "A teraz po angielsku", "Napisz to krócej"],
+      en: ["Translate into Polish: The meeting has been moved to Friday", "Correct the mistakes: Yesterday I goed to the shop", "And now in Polish", "Write it more formally"],
     },
     notFor: ["writing a new text", "languages other than Polish and English"],
     evals: () => Promise.all([

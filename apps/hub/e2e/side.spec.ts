@@ -52,6 +52,7 @@ test("a conversation is opened, found and deleted from the list, and only the op
   await drop("Potrzebuję 24 ryz papieru A4").focus();
   await page.keyboard.press("Enter");
   await expect.poll(() => asked).toEqual([expect.stringContaining("Usunąć tę rozmowę i jej przebiegi z huba?")]);
+  expect(asked[0]).toContain("Przy poprawionym tekście zostanie też to, jak brzmiał przed poprawkami.");
   await expect(talk(page, "Potrzebuję 24 ryz papieru A4")).toBeVisible();
   yes = true;
   await page.keyboard.press("Enter");

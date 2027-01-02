@@ -72,12 +72,15 @@ export interface PcBuildsData {
 export interface TextData {
   title: string;
   result: string;
-  changes: { before: string; after: string; reason: string; blocked: string }[];
+  /** In the order of the text. A `blocked` one is not in the result, because something would be lost. Nor is one that the person `left`. */
+  changes: { before: string; after: string; reason: string; blocked: string; left?: boolean }[];
+  /** What the agent corrected and where each change stands in it. Missing in other texts, and in cards saved before the agent sent it. `id` names this state of the card, for the act that changes it. */
+  source?: { id: string; text: string; at: number[] };
   notes: string;
   /** What the source has and the result lost. */
   warnings: string[];
 }
-/** The text on which the agent worked. The card does not have it, so the hub takes it from the conversation. */
+/** The text on which the agent worked: from the card when it has it, otherwise from the conversation. */
 export interface TextBefore {
   text: string;
   /** False when it is the whole message, with the request in it. */

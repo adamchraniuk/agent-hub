@@ -1,6 +1,6 @@
 {
   "compilerOptions": {
-    "target": "ES2023", "lib": ["ES2023", "DOM"], "module": "esnext", "moduleResolution": "bundler", "jsx": "react-jsx", "noEmit": true,
+    "target": "ES2023", "lib": ["ES2023", "DOM", "DOM.Iterable"], "module": "esnext", "moduleResolution": "bundler", "jsx": "react-jsx", "noEmit": true,
     "strict": true, "noUncheckedIndexedAccess": true, "skipLibCheck": true, "verbatimModuleSyntax": true, "types": ["bun", "node"]
   },
   "include": ["src"]

@@ -7,6 +7,7 @@ The look of every app: colours for the light and the dark mode, type, spacing an
 | Styles | import `ui/style.css` in the layout, before the app's own styles |
 | Only the variables | `ui/tokens.css` |
 | A sheet of paper on the desk, a stamp and a note in its margin | `ui/paper.css`, after `ui/style.css`: `doc`, `stamp`, `margin` |
+| Notes level with their places in a text, with lines to them on a wide page and as strips under it on a narrow one | the classes `margined` and `spread` of `ui/paper.css` with `useMargin(ref)` from `ui/react`. A place has `data-of`, its note `data-note` and an `h3`. The invoices and the corrected texts use it |
 | Mode on a server | `<html data-mode={modeOf(headers)}>` |
 | Mode in a page that no server draws | `applyMode()` from `ui/browser` before the first drawing |
 | Hearing a change of the mode, e.g. to tell a page in a frame | `watchMode()` from `ui/browser` |

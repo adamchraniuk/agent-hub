@@ -21,6 +21,12 @@ const CASES: Case[] = [
   ["Jutro wolne. Translate this into English, please", "translate", "Jutro wolne.", "en"],
   ["now in English", "translate", "Jutro wolne.", "en", "Jutro wolne."],
   ["Write an email to my boss about a holiday", "other"],
+  ["napisz to krócej", "shorter", "Jutro wolne, bo mamy święto.", undefined, "Jutro wolne, bo mamy święto."],
+  ["make it formal", "formal", "Jutro wolne.", undefined, "Jutro wolne."],
+  ["Skróć: W dniu jutrzejszym biuro będzie nieczynne z powodu święta.", "shorter", "W dniu jutrzejszym biuro będzie nieczynne z powodu święta."],
+  ["Napisz to oficjalnie: Hej, podeślij mi tę umowę do piątku", "formal", "Hej, podeślij mi tę umowę do piątku"],
+  ["Popraw: Napisz to krócej, bo nikt tego nie pszeczyta", "correct", "Napisz to krócej, bo nikt tego nie pszeczyta"],
+  ["Streść to w trzech punktach", "other", undefined, undefined, "Jutro wolne, bo mamy święto."],
 ];
 evalUsage();
 const resolved = resolveModel(process.env.TRANSLATE_MODEL?.trim() || "claude-code:haiku", "TRANSLATE_MODEL", process.env);

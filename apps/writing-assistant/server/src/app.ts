@@ -117,15 +117,13 @@ export function createApp(deps: AppDeps): (request: Request) => Promise<Response
       const who = await admit(headers, "agent");
       if (who instanceof Response) return who;
       const { model } = deps;
-      return Response.json({ protocol: 1, id: "writing", name: say("Tłumaczenie i korekta", "Translation and correction"), model: { ready: model.ok, name: model.ok ? model.spec : "", message: model.ok ? "" : inSpoken(model.reason) }, skills: true, graph: GRAPH, example: null });
+      return Response.json({ protocol: 1, id: "writing", name: say("Tłumaczenie i korekta", "Translation and correction"), model: { ready: model.ok, name: model.ok ? model.spec : "", message: model.ok ? "" : inSpoken(model.reason) }, skills: true, acts: true, graph: GRAPH, example: null });
     }
     if (pathname === "/api/agent/chat" && request.method === "POST") {
       if (!fromLocalProgram(request.headers)) return error(say("Przyjmuję zapytania tylko od programów na tym komputerze.", "Requests are accepted only from programs on this computer."), 403);
       const who = await admit(headers, "agent");
       if (who instanceof Response) return who;
-      if (!deps.model.ok) return error(inSpoken(deps.model.reason), 503);
-      const { model } = deps.model;
-      return (await asUsage(fromRequest(who, request.headers), () => chatResponse(request, model, deps.rules, (work) => places.forPerson(who.id, () => places.run(work, { signal: request.signal })), deps.timeoutMs))) ?? error(say("Nieprawidłowe dane.", "Invalid data."), 400);
+      return (await asUsage(fromRequest(who, request.headers), () => chatResponse(request, deps.model, deps.rules, (work) => places.forPerson(who.id, () => places.run(work, { signal: request.signal })), deps.timeoutMs))) ?? error(say("Nieprawidłowe dane.", "Invalid data."), 400);
     }
 
     if (pathname === "/api/stop" && request.method === "POST" && originAllowed(request.headers.get("origin"), deps.extensionId)) {

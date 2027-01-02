@@ -1,0 +1,94 @@
+/* A text as an editor's correction: a page on the desk, in a serif, with the editor's notes beside it. */
+.window .pane:has(.text-compare), .artifact > section:has(.text-compare) { background: var(--desk); color: var(--on-desk); }
+.artifact > section:has(.text-compare) { padding: 20px; border-radius: 2px; }
+.artifact:has(.text-compare) { grid-template-columns: minmax(0, 1fr); }
+.artifact > section:has(.text-compare) > .split .quiet { color: var(--on-desk-2); }
+.inside:has(.text-compare), .artifact > section:has(.text-compare) { container: text / inline-size; }
+
+.text-compare { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; width: 100%; max-width: 1180px; margin: 0 auto; }
+.text-compare :is(h3, h4, p) { margin: 0; }
+.text-compare .quiet { color: var(--on-desk-2); }
+.text-compare :is(header, footer, .what-if, .text-more) :focus-visible { outline-color: var(--on-desk); }
+.text-compare button:not(.main, .txt, [aria-pressed=true]) { color: var(--ink); }
+.text-compare > header .seg button { border-color: var(--on-desk-2); background: none; color: var(--on-desk); }
+.text-compare > header .seg button:hover { background: var(--desk-2); }
+.text-compare > header .seg button[aria-pressed=true] { border-color: var(--on-desk); background: var(--on-desk); color: var(--desk-2); }
+.text-compare > header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 10px 28px; }
+.text-compare .lead { flex: 1 1 340px; }
+.text-compare .lead h3 { font-size: var(--t5); }
+.text-compare .lead p { max-width: 68ch; margin-top: 4px; color: var(--on-desk-2); }
+.what-if { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.what-if b { margin-right: 6px; font-size: var(--t4); }
+.text-compare .what-if button { border: 1.5px solid var(--on-desk-2); border-radius: var(--pill); background: none; color: var(--on-desk); }
+.text-compare .what-if button:hover:not(:disabled) { background: var(--desk-2); }
+.text-compare .what-if button:disabled { color: var(--on-desk-2); }
+.what-if small { flex: 1 1 240px; color: var(--on-desk-2); }
+
+.manuscript { padding: clamp(20px, 5cqw, 52px) clamp(22px, 5cqw, 56px); }
+.prose { max-width: 62ch; font: 400 clamp(19px, 2.2cqw, 24px)/1.95 "Newsreader Variable", Georgia, serif; font-optical-sizing: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.both .prose { font-size: clamp(18px, 1.9cqw, 21px); line-height: 1.75; }
+.text-compare del { color: var(--soft); text-decoration: line-through 2px var(--thread); }
+.text-compare ins { color: var(--thread-ink); font-weight: 600; text-decoration: none; border-bottom: 2px solid var(--thread); }
+.text-compare del + ins { margin-left: .25em; }
+.prose mark { padding: 0 2px; border-radius: 0; background: var(--mark); color: var(--ink); }
+.fix { border-radius: 2px; cursor: pointer; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.fix.mine { border-bottom: 2px dotted var(--edge); }
+.fix.empty { display: inline-block; width: .55em; height: 1em; vertical-align: text-bottom; }
+.fix:is(:hover, .lit) { background: var(--note); }
+.fix[aria-disabled=true] { cursor: default; }
+
+.manuscript .margin { display: grid; gap: 3px; background: var(--note); }
+.manuscript .margin.off { background: var(--paper); }
+.manuscript .margin.stop { background: var(--mark); }
+.manuscript .margin h3 { font: 600 var(--t4)/1.3 "Newsreader Variable", Georgia, serif; white-space: pre-wrap; overflow-wrap: anywhere; }
+.manuscript .margin .row { justify-content: space-between; gap: 2px 12px; }
+.manuscript .margin .row strong { font-weight: 600; }
+.manuscript .margin .txt { min-height: var(--tap); }
+.manuscript .margin.lit { outline: 2px solid var(--thread); outline-offset: -2px; }
+.manuscript [data-notes] { margin-top: 20px; }
+.manuscript [data-notes] .margin { margin-top: 0; margin-bottom: 0; }
+.manuscript [data-notes] .margin + .margin { box-shadow: inset 0 1px var(--line); }
+@container sheet (min-width: 740px) {
+  .margined .manuscript { min-height: 220px; }
+  .margined .manuscript [data-notes] .margin { box-shadow: var(--rest); }
+  .margined .manuscript .margin .txt { min-height: var(--ctl-s); }
+}
+
+.both { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 28px; align-items: start; }
+.both .manuscript { padding: 24px 28px; }
+.both h3 { margin-bottom: 8px; color: var(--soft); font-size: var(--t2); }
+.reasons { display: grid; gap: 10px; }
+.reasons ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 14px; }
+.reasons .doc { padding: 12px 14px; background: var(--note); font-size: var(--t2); }
+.reasons .stop { background: var(--mark); }
+.reasons h4 { font: 600 var(--t4)/1.3 "Newsreader Variable", Georgia, serif; }
+.remark { max-width: 76ch; padding: 10px 14px; border-radius: 2px; background: var(--note); color: var(--ink); overflow-wrap: anywhere; }
+
+.text-compare > footer { position: sticky; bottom: -16px; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; margin: 0 -16px; padding: 10px 16px; background: var(--desk-2); }
+.artifact .text-compare > footer { bottom: 0; }
+.page > .stack:has(.text-compare) { padding-bottom: 0; }
+.artifact:has(.text-compare) { margin-bottom: 24px; }
+.text-compare > footer p:not(.quiet) { flex: 1 1 260px; font-size: var(--t2); }
+.text-compare > footer .row { margin-left: auto; gap: 8px 14px; }
+.text-compare > footer .main, .artifact > section:has(.text-compare) > .split .main { border-color: var(--on-desk); background: var(--on-desk); color: var(--desk-2); }
+.text-compare > footer .main:hover:not(:disabled), .artifact > section:has(.text-compare) > .split .main:hover:not(:disabled) { border-color: var(--on-desk-2); background: var(--on-desk-2); }
+.text-compare > footer .txt { color: var(--on-desk); }
+.text-compare > footer .main:disabled { border-color: var(--on-desk-2); background: none; color: var(--on-desk-2); }
+.text-more { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 20px 32px; }
+.text-more > section { display: grid; align-content: start; gap: 8px; }
+.text-more a { color: var(--on-desk); }
+.versions-list { display: grid; }
+.versions-list button { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 12px; width: 100%; min-height: 44px; }
+.text-compare .versions-list button { padding: 0 4px; border: 0; border-top: 1px solid var(--on-desk-2); border-radius: 0; background: none; color: var(--on-desk); }
+.text-compare .versions-list button:hover { text-decoration: underline; }
+.text-compare .versions-list button[aria-current] { box-shadow: inset 4px 0 var(--thread); padding-left: 14px; }
+.versions-list small { color: var(--on-desk-2); }
+@container text (max-width: 640px) {
+  .both { grid-template-columns: minmax(0, 1fr); }
+  .text-compare > header .seg { width: 100%; }
+  .text-compare > header .seg button { flex: 1; padding: 0 6px; }
+  .what-if b { flex: 1 0 100%; }
+  .text-compare > footer .row { flex: 1 1 100%; gap: 8px; }
+  .text-compare > footer .row button:not(.txt) { flex: 1 0 auto; padding: 0 10px; white-space: nowrap; }
+}
+@media (max-width: 760px) { :is(.text-card, .text-compare) button { min-height: 44px; } }

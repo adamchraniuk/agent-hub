@@ -44,6 +44,16 @@ _Avoid_: Sidebar, history, inbox
 The way of one matter through its documents, from the request and the order to the **Invoice**, the **Month Report** and the **Company Message**. It follows only stored links, and nothing of it is saved. In Polish "Nić".
 _Avoid_: Case, history, timeline, thread
 
+### Writing
+
+**Fix**:
+One change that the writing agent proposes in a corrected text, with its reason. The person takes it or leaves it, and every **Fix** starts as taken. In Polish "poprawka".
+_Avoid_: Correction, suggestion, edit, difference
+
+**Blocked Fix**:
+A **Fix** that would lose a number, an address or a name. Code leaves it out, and nobody can take it.
+_Avoid_: Rejected, skipped, left
+
 ### Accounting
 
 **Office**:

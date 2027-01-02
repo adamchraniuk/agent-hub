@@ -16,10 +16,13 @@ interface Props {
   picked: number | undefined;
   onPick: (version: number | undefined) => void;
   /** Only for the last text of the conversation, because the agent works on that one. */
-  onAsk?: (text: string) => void;
+  onAsk?: (text: string) => unknown;
+  onSave?: (words: string, act: Record<string, unknown>) => Promise<boolean>;
+  busy: boolean;
+  answered: string;
 }
 
-export function TextWindow({ data, artifact, before, picked, onPick, onAsk }: Props) {
+export function TextWindow({ data, artifact, before, picked, onPick, onAsk, onSave, busy, answered }: Props) {
   const say = useSay();
   const url = artifact?.id ? `/api/artifacts/${encodeURIComponent(artifact.id)}` : null;
   const list = useApi<ArtifactView>(url);
@@ -32,8 +35,8 @@ export function TextWindow({ data, artifact, before, picked, onPick, onAsk }: Pr
   const versions = (
     <>
       {onAsk && <section aria-label={say("Nowa wersja", "New version")}><h3>{say("Nowa wersja", "New version")}</h3><div className="row">
-        <button type="button" onClick={() => onAsk(say("Popraw to jeszcze raz", "Correct it again"))}>{say("Popraw jeszcze raz", "Correct again")}</button>
-        <button type="button" onClick={() => onAsk(say("A teraz przetłumacz to", "Now translate it"))}>{say("Przetłumacz", "Translate")}</button>
+        <button type="button" disabled={busy} onClick={() => onAsk(say("Popraw to jeszcze raz", "Correct it again"))}>{say("Popraw jeszcze raz", "Correct again")}</button>
+        <button type="button" disabled={busy} onClick={() => onAsk(say("A teraz przetłumacz to", "Now translate it"))}>{say("Przetłumacz", "Translate")}</button>
       </div></section>}
       {artifact?.id && <section aria-label={say("Wersje", "Versions")}><h3>{say("Wersje", "Versions")}</h3>
         {list.error && <p className="quiet">{list.error}</p>}
@@ -44,6 +47,6 @@ export function TextWindow({ data, artifact, before, picked, onPick, onAsk }: Pr
       </section>}
     </>
   );
-  if (picked && !other.data) return <>{other.error ? <p className="problem">{other.error}</p> : <p className="quiet" role="status">{say("Wczytuję wersję…", "Loading the version…")}</p>}<div className="text-compare"><aside>{versions}</aside></div></>;
-  return <TextCompare data={picked ? (other.data!.content as TextData) : data} before={before && !picked ? before : other.data ? other.data.before : asked && url && !other.error ? undefined : null}>{versions}</TextCompare>;
+  if (picked && !other.data) return <>{other.error ? <p className="problem">{other.error}</p> : <p className="quiet" role="status">{say("Wczytuję wersję…", "Loading the version…")}</p>}<div className="text-compare"><div className="text-more">{versions}</div></div></>;
+  return <TextCompare key={picked ?? "now"} onAsk={onAsk} onSave={onSave} busy={busy} answered={answered} data={picked ? (other.data!.content as TextData) : data} before={before && !picked ? before : other.data ? other.data.before : asked && url && !other.error ? undefined : null}>{versions}</TextCompare>;
 }

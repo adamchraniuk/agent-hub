@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { HubMessage, TextData } from "./contract";
-import { beforeChanges, beforeVersion, wordsIn } from "./textChanges";
+import { beforeChanges, beforeVersion, correctionOf, textWith, wordsIn } from "./textChanges";
 
 const change = (before: string, after: string, blocked = "") => ({ before, after, reason: "", blocked });
 const found = (said: string, result: string, ...changes: TextData["changes"]) => beforeChanges(said, { result, changes });
@@ -59,3 +59,42 @@ test("before a version stood the person's text, their whole message, or the last
 });
 
 test("words are counted without the signs between them", () => expect([wordsIn("Udział kosztuje 120 zł – razem."), wordsIn(" ")]).toEqual([5, 0]));
+
+/** A card as the agent sends it now: with the text before and the places of the changes. */
+const corrected = (before: string, at: number[], changes: TextData["changes"], result: string): TextData => ({ ...text(result, ...changes), source: { id: "x", text: before, at } });
+
+test("taking and leaving every combination gives the right text, also side by side, for signs and for repeated words", () => {
+  const cases: [string, number[], TextData["changes"], string[]][] = [
+    ["ala ma kota i ala ma psa", [0, 14], [change("ala", "Ala"), change("ala", "Ala")], ["Ala ma kota i Ala ma psa", "ala ma kota i Ala ma psa", "Ala ma kota i ala ma psa", "ala ma kota i ala ma psa"]],
+    ["zle slowa", [0, 4], [change("zle", "złe"), change("slowa", "słowa")], ["złe słowa", "zle słowa", "złe slowa", "zle slowa"]],
+    ["abcd", [0, 2], [change("ab", "AB"), change("", "-")], ["AB-cd", "ab-cd", "ABcd", "abcd"]],
+    ["Wiem że to to jest", [4, 11], [change("", ","), change("to ", "")], ["Wiem, że to jest", "Wiem że to jest", "Wiem, że to to jest", "Wiem że to to jest"]],
+  ];
+  for (const [before, at, changes, results] of cases) {
+    const { pieces } = correctionOf(corrected(before, at, changes, results[0]!), null)!;
+    expect(results.map((_, mask) => textWith(pieces, new Set(changes.filter((_, i) => mask & (1 << i)))))).toEqual(results);
+  }
+});
+
+test("a change stands where the agent says and not at the first place that fits, and a saved choice comes back", () => {
+  const second = corrected("a, a a", [4], [change("", ",")], "a, a, a");
+  expect(correctionOf(second, null)!.pieces.map((p) => (typeof p === "string" ? p : "+"))).toEqual(["a, a", "+", " a"]);
+  const changes = [change("9:00", "10:00", "Pominięta"), { ...change("zle", "złe"), left: true }, change("slowa", "słowa")];
+  const saved = corrected("9:00 i 9:00 zle slowa", [7, 12, 16], changes, "9:00 i 9:00 zle słowa");
+  const { text: before, pieces } = correctionOf(saved, null)!;
+  expect([before, pieces[0], pieces[1]]).toEqual(["9:00 i 9:00 zle slowa", "9:00 i ", changes[0]!]);
+  expect(textWith(pieces, new Set())).toBe("9:00 i 9:00 złe słowa");
+});
+
+test("a card that does not agree with itself has nothing to take or leave", () => {
+  const good = [change("zle", "złe")];
+  for (const card of [corrected("zle", [1], good, "złe"), corrected("zle", [], good, "złe"), corrected("zle", [0], good, "inne"), corrected("zle zle", [4, 0], [...good, ...good], "złe złe")]) expect(correctionOf(card, { text: "zle", exact: true })).toBeNull();
+  expect(correctionOf(text("złe", ...good), { text: "zle", exact: true })!.pieces).toEqual(good);
+  expect(correctionOf(text("złe", ...good), { text: "Popraw: zle", exact: false })).toBeNull();
+  expect(correctionOf(text("złe", ...good), null)).toBeNull();
+});
+
+test("a card that has the text before needs no conversation", () => {
+  const card = corrected("zle", [0], [change("zle", "złe")], "złe");
+  expect(beforeVersion([answer("1", card, "a", 1, { continued: true }), answer("2", card, "a", 2)], "a", 2)).toEqual({ text: "zle", exact: true });
+});
