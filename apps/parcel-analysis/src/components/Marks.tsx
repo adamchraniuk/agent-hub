@@ -1,5 +1,6 @@
 import { useSay } from "language/react";
 import { useEffect, useRef } from "react";
+import type { Box, Point } from "@/lib/geo/polygon";
 import { named } from "@/lib/names";
 import type { Mark, Note } from "@/lib/rules/marks";
 import type { Place } from "./Drawing";
@@ -7,6 +8,12 @@ import type { Place } from "./Drawing";
 const EDGE = 18;
 const BUBBLE = { width: 292, height: 210 };
 const LIFT = 24;
+const SIGN_PX = 17;
+/** Where the signs lie on the plot, so that nothing is written under them. */
+export const signSpots = (marks: Mark[], perPixel: number, view: Box) => {
+  const inside = (v: number, from: number, to: number) => Math.min(Math.max(v, from + EDGE * perPixel), to - EDGE * perPixel);
+  return marks.map((m) => ({ at: [inside(m.at[0], view.minX, view.maxX), inside(m.at[1] + (m.elements.length > 1 ? 0 : LIFT) * perPixel, view.minY, view.maxY)] as Point, radius: SIGN_PX * perPixel }));
+};
 
 interface Props {
   place: Place;

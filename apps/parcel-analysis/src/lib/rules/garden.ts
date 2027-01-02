@@ -66,6 +66,10 @@ const housesOn = (card: ParcelCard) => card.buildings.filter((b) => b.onParcel).
 export const toRoofs = (card: ParcelCard, elements: LayoutElement[], e: LayoutElement) =>
   Math.min(Infinity, ...[...housesOn(card), ...elements.filter((x) => ROOFED.has(x.kind) && !x.existing).map((x): Polygon => [shapeOf(x)])].map((p) => polygonDistance([shapeOf(e)], p)));
 
+/** Fires that a thing with a roof stands too close to. */
+export const firesTooClose = (elements: LayoutElement[], e: LayoutElement) =>
+  ROOFED.has(e.kind) && !e.existing ? elements.filter((f) => f.id !== e.id && isFire(f) && tooClose(polygonDistance([shapeOf(f)], [shapeOf(e)]), f)) : [];
+
 export function checkGarden(card: ParcelCard, zoning: Zoning, skill: SkillRules, assumptions: Assumptions, layout: Layout): CheckResult {
   const results: RuleResult[] = [];
   const add: Add = (level, id, source, title, status, detail, elements = []) => results.push({ id, level, source, title, status, detail, elements });

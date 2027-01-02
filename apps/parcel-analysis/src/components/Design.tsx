@@ -127,6 +127,7 @@ export function Design({ plot, variants, checks, checkOf, skill, garden, step, h
   const misplaced = useMemo(() => (placed?.length ? wrongLight(card, placed, moment?.years) : []), [card, placed, moment?.years]);
   const notes = useMemo<Note[]>(() => [...(check?.results ?? []), ...lightNotes(misplaced)], [check, misplaced]);
   const marks = useMemo(() => (editing ? marksOf(notes, elements) : []), [editing, notes, elements]);
+  const signs = editing && !inHand && !surface && !trial.on ? marks : [];
   const marked = (status: Note["status"]) => new Set(notes.filter((n) => n.status === status).flatMap((n) => n.elements));
   const edits = variant ? editsSince(variant.base, variant.layout.elements) : [];
   const wrong = useMemo(() => (editing && garden && saved ? headline(card, saved, standing) : null), [editing, garden, card, saved, standing]);
@@ -330,10 +331,10 @@ export function Design({ plot, variants, checks, checkOf, skill, garden, step, h
           <div className="canvas">
             <div className="under" inert={comparison}>
               <Drawing ref={drawing} card={card} elements={elements} garden={garden} layers={shownLayers} planLayer={planLayer.found} zones={skill?.rules.zones} moment={moment} sunLayer={sunLayer}
-                failing={marked("fail")} verify={marked("verify")} selected={editing && !trial.done ? selected : null} access={project.assumptions.access} editable={editing} only={trial.on?.id ?? null} was={trial.on?.moved ? trial.on.was : trial.done?.was ?? null} measured={editing ? trial.on?.id ?? trial.done?.element.id ?? selected ?? wrong?.move ?? null : null} covered={covered} picking={picking !== null} armed={species ?? (piece && { id: piece.id, spread: Math.max(piece.width, piece.depth) })}
+                failing={marked("fail")} verify={marked("verify")} selected={editing && !trial.done ? selected : null} access={project.assumptions.access} editable={editing} only={trial.on?.id ?? null} was={trial.on?.moved ? trial.on.was : trial.done?.was ?? null} measured={editing ? trial.on?.id ?? trial.done?.element.id ?? selected ?? wrong?.move ?? null : null} covered={covered} marks={signs} picking={picking !== null} armed={species ?? (piece && { id: piece.id, spread: Math.max(piece.width, piece.depth) })}
                 surface={surface} onDraw={draw} onMenu={openMenu}
                 onZoom={setZoom} onPlant={put} onSelect={select} onMove={(id, change, gesture) => (trial.on ? trial.to([change.x ?? trial.on.element.x, change.y ?? trial.on.element.y]) : variants.move(id, change, gesture))} onRemove={remove} onPick={([x, y]) => onPicked([Math.round(x * 100) / 100, Math.round(y * 100) / 100])}>
-                {(place) => editing && !inHand && !surface && !trial.on && <Marks place={place} marks={marks} open={mark} canUndo={variants.canUndo} onOpen={setMark} onUndo={() => step2(variants.undo)} onTask={task} />}
+                {(place) => signs.length > 0 && <Marks place={place} marks={signs} open={mark} canUndo={variants.canUndo} onOpen={setMark} onUndo={() => step2(variants.undo)} onTask={task} />}
               </Drawing>
               {tip && !(surface && notice) ? <p className="tip arming" role="status">{tip}</p> : notice && <p className="tip notice" role="status">{notice}</p>}
             </div>

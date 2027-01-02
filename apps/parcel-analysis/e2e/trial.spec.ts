@@ -31,6 +31,11 @@ const trial = (page: Page | FrameLocator) => page.getByTestId("trial");
 const fire = (page: Page) => page.getByTestId("element-firepit");
 const metres = async (page: Page) => Number((await trial(page).getByTestId("to-boundary").locator("dd").innerText()).replace(",", ".").replace(" m", ""));
 const middle = async (page: Page) => { const b = (await fire(page).boundingBox())!; return [b.x + b.width / 2, b.y + b.height / 2] as const; };
+async function change(page: Page, edit: (elements: Element[]) => Element[]) {
+  const { project } = await (await page.request.get(`/api/parcel?id=${encodeURIComponent(PLOT)}`)).json() as { project: Saved };
+  const variants = project.variants.map((v) => ({ ...v, layout: { ...v.layout, elements: edit(v.layout.elements) } }));
+  expect((await page.request.put("/api/project", { data: { id: PLOT, patch: { variants }, version: project.version } })).status()).toBe(200);
+}
 function saves(page: Page) {
   const sent: string[] = [];
   page.on("request", (r) => { if (r.url().endsWith("/api/project") && r.method() === "PUT") sent.push(r.url()); });
@@ -183,18 +188,13 @@ test.describe(() => {
     await page.goto(HOST + framing(`${baseURL}/?embed=1&parcel=${encodeURIComponent(PLOT)}`));
     const editor = page.frameLocator("iframe");
     const tell = (busy: boolean, version: string) => page.evaluate(([busy, version]) => (window as unknown as { tell: (busy: boolean, version: string) => void }).tell(busy, version), [busy, version] as const);
-    const change = async (edit: (elements: Element[]) => Element[]) => {
-      const { project } = await (await page.request.get(`/api/parcel?id=${encodeURIComponent(PLOT)}`)).json() as { project: Saved };
-      const variants = project.variants.map((v) => ({ ...v, layout: { ...v.layout, elements: edit(v.layout.elements) } }));
-      expect((await page.request.put("/api/project", { data: { id: PLOT, patch: { variants }, version: project.version } })).status()).toBe(200);
-    };
     const begin = async () => {
       await editor.getByRole("button", { name: "Przesuń", exact: true }).click();
       await trial(editor).getByRole("slider").fill("5");
       await expect(trial(editor).getByRole("button", { name: "Przesuń tutaj" })).toBeVisible();
     };
     await begin();
-    await change((elements) => [...elements, { id: "new-bed", kind: "bed", label: "Warzywnik", x: 48.4, y: 47.7, width: 3, depth: 3, rotation: 0, plants: [{ name: "Tawuła", count: 4, spread: 1, height: 1 }] }]);
+    await change(page, (elements) => [...elements, { id: "new-bed", kind: "bed", label: "Warzywnik", x: 48.4, y: 47.7, width: 3, depth: 3, rotation: 0, plants: [{ name: "Tawuła", count: 4, spread: 1, height: 1 }] }]);
     const sent = saves(page);
     await tell(false, "2");
     await expect(trial(editor)).toHaveCount(0);
@@ -210,5 +210,30 @@ test.describe(() => {
     await expect(editor.getByRole("button", { name: "Przesuń", exact: true })).toBeEnabled();
     await expect(trial(editor)).toHaveCount(0);
     expect(sent).toEqual([]);
+  });
+});
+
+test.describe(() => {
+  test.use({ storageState: ownState(41) });
+  test("the distance can be read: no sign, side length or edge of the drawing covers it, also in a corner and on a narrow screen", async ({ page }) => {
+    await garden(page);
+    for (const at of [TOO_CLOSE, { x: 56.3, y: 56.3 }, { x: 3.2, y: 30.9 }]) {
+      await change(page, (elements) => elements.map((e) => (e.id === "firepit" ? { ...e, ...at } : e)));
+      for (const [width, height] of [[1440, 900], [380, 800]] as const) {
+        await page.setViewportSize({ width, height });
+        await open(page);
+        const readable = () => page.evaluate(() => {
+          const box = (e: globalThis.Element) => e.getBoundingClientRect();
+          const text = box(document.querySelector("[data-testid=measure] text")!);
+          const around = box(document.querySelector("[data-testid=drawing]")!);
+          const meet = (b: DOMRect) => b.left < text.right && b.right > text.left && b.top < text.bottom && b.bottom > text.top;
+          return { free: !meet(box(document.querySelector("[data-testid=element-firepit] .ground")!)), inside: text.left >= around.left && text.right <= around.right && text.top >= around.top && text.bottom <= around.bottom, under: [...document.querySelectorAll(".marks .mark")].filter((e) => meet(box(e))).map((e) => e.getAttribute("aria-label")) };
+        });
+        await expect.poll(readable).toEqual({ free: true, inside: true, under: [] });
+        await page.getByRole("button", { name: "Przesuń", exact: true }).click();
+        await expect.poll(readable).toEqual({ free: true, inside: true, under: [] });
+        await page.keyboard.press("Escape");
+      }
+    }
   });
 });

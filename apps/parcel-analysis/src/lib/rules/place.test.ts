@@ -8,7 +8,7 @@ import { dist, type Point, rectangle } from "../geo/polygon";
 import { parseSkill } from "../skills";
 import type { LayoutElement, ParcelCard } from "../types";
 import { checkLayout } from "./check";
-import { toBoundary } from "./garden";
+import { toBoundary, toRoofs } from "./garden";
 import { headline } from "./headline";
 import { atDistance, brokenIn, distanceFrom, farthestFrom, movedTo, nearestPlace, stoppedBy, wayToBoundary } from "./place";
 
@@ -27,7 +27,7 @@ function trial(elements: LayoutElement[], id: string, card = plot()) {
   const before = checkOf(elements);
   return {
     before,
-    stopped: (p: Point) => stoppedBy(before, checkOf(movedTo(elements, id, p)), id, skill).map((b) => b.key),
+    stopped: (p: Point) => stoppedBy(before, checkOf(movedTo(elements, id, p)), movedTo(elements, id, p), id, skill).map((b) => b.key),
     nearest: (from: Point) => {
       const search = nearestPlace({ card, skill, elements, id, from, checkOf });
       for (;;) { const next = search.next(); if (next.done) return next.value; }
@@ -58,6 +58,21 @@ describe("trying another place", () => {
     const elements = [fire({ x: 10 }), el({ id: "g", kind: "gazebo", item: undefined, label: "Altana", x: 30, y: 30, width: 3, depth: 3, height: 2.5 })];
     expect(trial(elements, "g").stopped([14, 30])).toEqual(["fire:fire"]);
     expect(trial(elements, "g").stopped([15.6, 30])).toEqual([]);
+  });
+  test("a gazebo may not stand by a fire that already broke its rule, and the nearest place keeps the whole distance", () => {
+    const gazebo = el({ id: "g", kind: "gazebo", item: undefined, label: "Altana", x: 30, y: 30, width: 3, depth: 3, height: 2.5 });
+    const elements = [fire(), gazebo];
+    const { before, nearest, stopped } = trial(elements, "g");
+    expect(brokenIn(before).map((b) => b.key)).toContain("fire:fire");
+    expect(stopped([5, 30])).toEqual(["fire:fire"]);
+    expect(stopped([30, 10])).toEqual([]);
+    const place = nearest([5, 30])!;
+    expect(stopped(place)).toEqual([]);
+    expect(toRoofs({ ...plot(), buildings: [] }, movedTo(elements, "g", place), fire())).toBeGreaterThanOrEqual(2.99);
+    expect(dist(place, [5, 30])).toBeLessThan(2);
+    const beside = trial([fire(), { ...gazebo, x: 5 }], "g");
+    expect(beside.stopped([5, 30])).toEqual(["fire:fire"]);
+    expect(beside.stopped([5, 31])).toEqual(["fire:fire"]);
   });
   test("what is broken elsewhere, or cannot be mended by moving, does not stop a move", () => {
     const elements = [el({ width: 0.1, depth: 0.1 }), el({ id: "a", x: 30, y: 5 }), el({ id: "b", x: 30.5, y: 5 })];

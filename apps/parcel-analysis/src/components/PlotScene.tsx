@@ -2,6 +2,7 @@ import { useSay } from "language/react";
 import { type CSSProperties, type PointerEvent, useDeferredValue, useId, useMemo } from "react";
 import type { Light } from "@/lib/garden/catalogue";
 import { allSides, dimensionText, placeSides } from "@/lib/garden/dimensions";
+import { covers, placeDistance, type Spot, textSpots } from "@/lib/garden/distanceLabel";
 import { lookOf, type Moment } from "@/lib/garden/growth";
 import { CORNERS, type Corner, cornerOf, hasCorners } from "@/lib/garden/handmade";
 import { labelPoints, sizeText } from "@/lib/garden/labels";
@@ -9,7 +10,7 @@ import { lowFirst } from "@/lib/garden/order";
 import { plantList } from "@/lib/garden/plants";
 import { lightFor, shadowOf, solidsOf, sunMap, sunOn, treeAt } from "@/lib/garden/sun";
 import { ORTHOPHOTO_MARGIN } from "@/lib/geo/photo";
-import { bounds, capsule, type Point, type Polygon, type Ring, union } from "@/lib/geo/polygon";
+import { type Box, bounds, capsule, type Point, type Polygon, type Ring, union } from "@/lib/geo/polygon";
 import { buildableArea, shapeOf } from "@/lib/rules/check";
 import { boundaryLimit, tooClose } from "@/lib/rules/garden";
 import { wayToBoundary } from "@/lib/rules/place";
@@ -72,9 +73,12 @@ interface Props extends SceneProps {
   editable?: boolean;
   /** The element can be moved, but not turned or made larger. */
   fixedShape?: boolean;
+  signs?: Spot[];
+  /** The part of the plot that is seen. */
+  view?: Box;
 }
 
-export function PlotScene({ card, elements, garden, layers, planLayer, zones: allowed, moment, sunLayer, failing, verify, selected, access, measured = null, was = null, perPixel, onGrab, editable = false, fixedShape = false }: Props) {
+export function PlotScene({ card, elements, garden, layers, planLayer, zones: allowed, moment, sunLayer, failing, verify, selected, access, measured = null, was = null, perPixel, onGrab, editable = false, fixedShape = false, signs = [], view }: Props) {
   const say = useSay();
   const id = useId();
   const unit = perPixel * UNIT_PX;
@@ -109,6 +113,20 @@ export function PlotScene({ card, elements, garden, layers, planLayer, zones: al
     const r = current.depth / 2 + unit * 2.4;
     return [current.x + Math.cos(t) * r, current.y + Math.sin(t) * r] as Point;
   })();
+  const plotSides = card.measurements.sides.filter((side) => side.length > unit * SHORT_SIDE).map((side) => {
+    const [p, q] = [card.polygon[0]![side.from]!, card.polygon[0]![side.to]!];
+    const mid: Point = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+    const normal: Point = [(q[1] - p[1]) / side.length, -(q[0] - p[0]) / side.length];
+    const outward = (mid[0] - center[0]) * normal[0] + (mid[1] - center[1]) * normal[1] > 0 ? 1 : -1;
+    const at: Point = [mid[0] + normal[0] * outward * unit * 1.3, mid[1] + normal[1] * outward * unit * 1.3];
+    const angle = upright((-Math.atan2(q[1] - p[1], q[0] - p[0]) * 180) / Math.PI);
+    const text = `${num(side.length)} m`;
+    return { key: side.from, text, at, angle, spots: textSpots(text, at, unit * 1.2, -angle) };
+  });
+  const distance = way && way.distance > 0.005 ? `${num(way.distance, 2)} m` : "";
+  const badges = layers.labels ? elements.filter((e) => !(fixedShape && e.id === selected)).map((e) => ({ at: points.get(e.id)!, radius: unit * 0.85 })) : [];
+  const distanceAt = way && distance ? placeDistance(distance, [way.from, way.to], unit * 1.5, { signs, texts: [...plotSides.flatMap((d) => d.spots), ...badges], shape: shapeOf(measuredElement!), view }) : null;
+  const written = distanceAt ? textSpots(distance, distanceAt, unit * 1.5) : [];
   const state = (e: LayoutElement) => `${failing.has(e.id) ? "fail" : verify.has(e.id) ? "verify" : ""} ${e.id === selected ? "selected" : ""}`;
   const grip = (e: LayoutElement) => ({
     "data-element": e.id,
@@ -164,7 +182,7 @@ export function PlotScene({ card, elements, garden, layers, planLayer, zones: al
           <g key={e.id} className="badge" transform={`translate(${x} ${-y})`}><circle r={unit * 0.75} /><text fontSize={unit * 0.9} textAnchor="middle" dominantBaseline="central">{i + 1}</text></g>
         );
       })}
-      {garden && layers.labels && lengths.map(({ id: about, text, at: [x, y], angle }, i) => (
+      {garden && layers.labels && lengths.filter((l) => !covers(written, textSpots(l.text, l.at, unit * 0.9, l.angle))).map(({ id: about, text, at: [x, y], angle }, i) => (
         <text key={i} x={x} y={-y} fontSize={unit * 0.9} strokeWidth={unit * 0.22} className="side" data-testid={about ? `side-${about}` : "side-house"} transform={`rotate(${-angle} ${x} ${-y})`} textAnchor="middle" dominantBaseline="central">{text}</text>
       ))}
       {!garden && ordered.map((e) => {
@@ -183,26 +201,15 @@ export function PlotScene({ card, elements, garden, layers, planLayer, zones: al
       {numbered.map(({ number, at: [x, y] }) => <text key={number} x={x} y={-y} fontSize={unit * 1.1} strokeWidth={unit * 0.25} className="plot-number" textAnchor="middle" dominantBaseline="central">{number}</text>)}
       <path d={path(card.polygon)} className="boundary" />
       {card.edges.filter((e) => e.road).map((e, i) => <line key={i} x1={e.segment[0][0]} y1={-e.segment[0][1]} x2={e.segment[1][0]} y2={-e.segment[1][1]} className="road-edge"><title>{say("Granica z drogą", "Boundary with a road")}</title></line>)}
-      {card.measurements.sides.filter((s) => s.length > unit * SHORT_SIDE).map((s) => {
-        const [p, q] = [card.polygon[0]![s.from]!, card.polygon[0]![s.to]!];
-        const mid: Point = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
-        const normal: Point = [(q[1] - p[1]) / s.length, -(q[0] - p[0]) / s.length];
-        const outward = (mid[0] - center[0]) * normal[0] + (mid[1] - center[1]) * normal[1] > 0 ? 1 : -1;
-        const at: Point = [mid[0] + normal[0] * outward * unit * 1.3, mid[1] + normal[1] * outward * unit * 1.3];
-        const angle = upright((-Math.atan2(q[1] - p[1], q[0] - p[0]) * 180) / Math.PI);
-        return <text key={s.from} x={at[0]} y={-at[1]} fontSize={unit * 1.2} className="dimension" transform={`rotate(${angle} ${at[0]} ${-at[1]})`} textAnchor="middle" dominantBaseline="middle">{num(s.length)} m</text>;
-      })}
-      {way && way.distance > 0.005 && (() => {
+      {plotSides.filter((d) => !covers(written, d.spots)).map((d) => <text key={d.key} x={d.at[0]} y={-d.at[1]} fontSize={unit * 1.2} className="dimension" transform={`rotate(${d.angle} ${d.at[0]} ${-d.at[1]})`} textAnchor="middle" dominantBaseline="middle">{d.text}</text>)}
+      {way && distanceAt && (() => {
         const [p, q] = [way.from, way.to];
         const [u, v] = [(q[0] - p[0]) / way.distance, (q[1] - p[1]) / way.distance];
         const tick = ([x, y]: Point) => `M${x - v * unit * 0.5},${-(y + u * unit * 0.5)}L${x + v * unit * 0.5},${-(y - u * unit * 0.5)}`;
-        const aside = unit * (1.2 + 3.2 * Math.abs(v));
-        const side = u < 0 || (u === 0 && v < 0) ? -1 : 1;
-        const at: Point = [(p[0] + q[0]) / 2 - v * aside * side, (p[1] + q[1]) / 2 + u * aside * side];
         return (
           <g className="measure" data-testid="measure">
             <path d={`M${p[0]},${-p[1]}L${q[0]},${-q[1]}${tick(p)}${tick(q)}`} />
-            <text x={at[0]} y={-at[1]} fontSize={unit * 1.5} strokeWidth={unit * 0.35} textAnchor="middle" dominantBaseline="central">{num(way.distance, 2)} m</text>
+            <text x={distanceAt[0]} y={-distanceAt[1]} fontSize={unit * 1.5} strokeWidth={unit * 0.35} textAnchor="middle" dominantBaseline="central">{distance}</text>
           </g>
         );
       })()}

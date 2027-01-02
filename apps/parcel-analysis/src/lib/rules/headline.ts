@@ -14,7 +14,7 @@ export function sentenceOf(card: ParcelCard, elements: LayoutElement[], { rule, 
     case "inside": return say(`${e.label} wychodzi poza działkę`, `${e.label} goes over the edge of the plot`);
     case "existing": return say(`${e.label} wchodzi na budynek`, `${e.label} stands on the building`);
     case "overlap": return other ? say(`${e.label} i ${other.label} nachodzą na siebie`, `${e.label} and ${other.label} overlap`) : named(rule.title);
-    case "fire": return tooClose(toBoundary(card, e), e) ? say(`${e.label} stoi za blisko granicy`, `${e.label} stands too close to the boundary`) : say(`${e.label} stoi za blisko budynku`, `${e.label} stands too close to a building`);
+    case "fire": return other ? say(`${other.label} i ${e.label} stoją za blisko siebie`, `${other.label} and ${e.label} stand too close to each other`) : tooClose(toBoundary(card, e), e) ? say(`${e.label} stoi za blisko granicy`, `${e.label} stands too close to the boundary`) : say(`${e.label} stoi za blisko budynku`, `${e.label} stands too close to a building`);
     case "access": return say(`${e.label}: auto tu nie dojedzie`, `${e.label}: a car cannot get here`);
     default: return `${e.label}: ${named(rule.title)}`;
   }

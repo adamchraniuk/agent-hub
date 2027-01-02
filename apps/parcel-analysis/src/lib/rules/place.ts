@@ -1,7 +1,7 @@
 import { bounds, closestOnSegment, dist, gap, type Point, pointInPolygon, type Ring, segments } from "../geo/polygon";
 import type { Edge, LayoutElement, ParcelCard } from "../types";
 import { type CheckResult, type RuleResult, shapeOf } from "./check";
-import { boundaryLimit, toBoundary } from "./garden";
+import { boundaryLimit, firesTooClose, toBoundary } from "./garden";
 import type { SkillRules } from "./skillRules";
 
 const cm = (v: number) => Math.round(v * 100) / 100;
@@ -26,9 +26,12 @@ const TOUCHING = new Set(["inside", "existing", "overlap", "gazebo-full", "fire"
 const aboutPlace = (id: string, skill: SkillRules) => TOUCHING.has(id) || id === "access" || /distance$/.test(skill.rules[Number(/^company-(\d+)$/.exec(id)?.[1])]?.type ?? "");
 
 /** What stops the element from standing where it is tried: rules that were not broken before, and those about its own place that still are. */
-export function stoppedBy(before: CheckResult, tried: CheckResult, id: string, skill: SkillRules): Broken[] {
+export function stoppedBy(before: CheckResult, tried: CheckResult, elements: LayoutElement[], id: string, skill: SkillRules): Broken[] {
   const known = new Set(brokenIn(before).map((b) => b.key));
-  return brokenIn(tried).filter((b) => !known.has(b.key) || (aboutPlace(b.rule.id, skill) && b.elements.includes(id)));
+  const moved = elements.find((e) => e.id === id);
+  /** The rule names only the fire, which may have been broken before for another reason. */
+  const fires = new Set(moved ? firesTooClose(elements, moved).map((f) => f.id) : []);
+  return brokenIn(tried).map((b) => (b.rule.id === "fire" && fires.has(b.elements[0]!) ? { ...b, elements: [b.elements[0]!, id] } : b)).filter((b) => !known.has(b.key) || (aboutPlace(b.rule.id, skill) && b.elements.includes(id)));
 }
 
 const MOST_POINTS = 40_000;
@@ -62,8 +65,9 @@ export function* nearestPlace({ card, skill, elements, id, from, checkOf }: Sear
     const all = movedTo(elements, id, p);
     const box = bounds(shapeOf({ ...moved, x: p[0], y: p[1] }));
     const near = new Set([id, ...others.filter((o) => gap(o.box, box) <= 0).map((o) => o.e.id)]);
-    if (stoppedBy(before, checkOf(all.filter((e) => near.has(e.id))), id, skill).some((b) => TOUCHING.has(b.rule.id))) return false;
-    return !stoppedBy(before, checkOf(all), id, skill).length;
+    const some = all.filter((e) => near.has(e.id));
+    if (stoppedBy(before, checkOf(some), some, id, skill).some((b) => TOUCHING.has(b.rule.id))) return false;
+    return !stoppedBy(before, checkOf(all), all, id, skill).length;
   };
   const around = (center: Point, step: number, box: ReturnType<typeof bounds>) => {
     const points: { p: Point; d: number }[] = [];

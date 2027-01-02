@@ -31,7 +31,7 @@ export function useTrial({ card, skill, variants, check, checkOf }: Props) {
   const id = on?.id;
   const elements = useMemo(() => (id && layout ? movedTo(layout.elements, id, [x, y]) : null), [id, layout, x, y]);
   const result = useMemo(() => (elements && layout && checkOf ? checkOf({ ...layout, elements }) : null), [elements, layout, checkOf]);
-  const stopped = useMemo(() => (id && check && result && skill ? stoppedBy(check, result, id, skill) : []), [id, check, result, skill]);
+  const stopped = useMemo(() => (id && check && result && elements && skill ? stoppedBy(check, result, elements, id, skill) : []), [id, check, result, elements, skill]);
 
   const [nearest, setNearest] = useState<{ of: LayoutElement[]; place: Point | null } | null>(null);
   const broken = stopped.length > 0;

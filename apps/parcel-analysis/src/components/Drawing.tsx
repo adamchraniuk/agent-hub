@@ -6,8 +6,10 @@ import { bounds, closestOnSegment, dist, type Point } from "@/lib/geo/polygon";
 import { between, type Corner, cornerOf, directionAt, largeEnough, type Surface } from "@/lib/garden/handmade";
 import { shapeOf } from "@/lib/rules/check";
 import { plotNumbers } from "@/lib/parcelId";
+import type { Mark } from "@/lib/rules/marks";
 import type { LayoutElement } from "@/lib/types";
 import { num } from "./api";
+import { signSpots } from "./Marks";
 import { PLANT_DRAG } from "./Palette";
 import { PlotScene, type SceneProps, wholePlot } from "./PlotScene";
 
@@ -44,6 +46,8 @@ interface Props extends SceneProps {
   /** Only this element can be moved now, and nothing else about it changed. */
   only?: string | null;
   covered: number;
+  /** Signs that lie over the drawing. */
+  marks?: Mark[];
   picking: boolean;
   armed: { id: string; spread: number } | null;
   /** Drawn from corner to corner. */
@@ -61,7 +65,7 @@ interface Props extends SceneProps {
   children?: (place: Place) => ReactNode;
 }
 
-export function Drawing({ ref, editable, only = null, covered, picking, armed, surface, onZoom, onPlant, onDraw, onMenu, onSelect, onMove, onRemove, onPick, children, ...scene }: Props) {
+export function Drawing({ ref, editable, only = null, covered, marks = [], picking, armed, surface, onZoom, onPlant, onDraw, onMenu, onSelect, onMove, onRemove, onPick, children, ...scene }: Props) {
   const { card, elements, garden, selected } = scene;
   const say = useSay();
   const box = useRef<HTMLDivElement>(null);
@@ -90,6 +94,7 @@ export function Drawing({ ref, editable, only = null, covered, picking, armed, s
   const left = camera.at[0] - width / 2;
   const top = -camera.at[1] - height / 2;
   const unit = perPixel * 12;
+  const view = { minX: left, maxX: left + width - covered * perPixel, minY: -top - height, maxY: -top };
   const bar = SCALE_BARS.find((s) => s <= perPixel * 160) ?? 0.5;
   const toScreen = ([x, y]: Point): Point => [(x - left) / perPixel, (-y - top) / perPixel];
 
@@ -286,7 +291,7 @@ export function Drawing({ ref, editable, only = null, covered, picking, armed, s
         onDragOver={(e) => { if (garden && e.dataTransfer.types.includes(PLANT_DRAG)) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; setOver(true); } }} onDragLeave={() => setOver(false)}
         onDrop={(e) => { const id = e.dataTransfer.getData(PLANT_DRAG); setOver(false); if (id) { e.preventDefault(); onPlant(id, toParcel(e)); } }}
         onKeyDown={key} onContextMenu={menu} onPointerDown={press} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop}>
-        <PlotScene {...scene} perPixel={perPixel} onGrab={start} editable={editable} fixedShape={only !== null} />
+        <PlotScene {...scene} signs={signSpots(marks, perPixel, view)} view={view} perPixel={perPixel} onGrab={start} editable={editable} fixedShape={only !== null} />
         {ghost && (
           <g className="ghost" data-testid="ghost">
             <polygon points={shapeOf({ id: "", kind: surface!, label: "", ...ghost }).map(([x, y]) => `${x},${-y}`).join(" ")} />
