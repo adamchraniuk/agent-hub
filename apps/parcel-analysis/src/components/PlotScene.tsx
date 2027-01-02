@@ -73,12 +73,14 @@ interface Props extends SceneProps {
   editable?: boolean;
   /** The element can be moved, but not turned or made larger. */
   fixedShape?: boolean;
+  /** The keyboard and the pointer reach only these elements. */
+  reach?: (e: LayoutElement) => boolean;
   signs?: Spot[];
   /** The part of the plot that is seen. */
   view?: Box;
 }
 
-export function PlotScene({ card, elements, garden, layers, planLayer, zones: allowed, moment, sunLayer, failing, verify, selected, access, measured = null, was = null, perPixel, onGrab, editable = false, fixedShape = false, signs = [], view }: Props) {
+export function PlotScene({ card, elements, garden, layers, planLayer, zones: allowed, moment, sunLayer, failing, verify, selected, access, measured = null, was = null, perPixel, onGrab, editable = false, fixedShape = false, reach, signs = [], view }: Props) {
   const say = useSay();
   const id = useId();
   const unit = perPixel * UNIT_PX;
@@ -131,7 +133,7 @@ export function PlotScene({ card, elements, garden, layers, planLayer, zones: al
   const grip = (e: LayoutElement) => ({
     "data-element": e.id,
     ...(onGrab && { "data-testid": `element-${e.id}`, onPointerDown: (event: PointerEvent) => onGrab(event, e, "move") }),
-    ...(editable && {
+    ...(editable && (!reach || reach(e)) && {
       tabIndex: 0, role: "button", "aria-pressed": e.id === selected,
       "aria-label": `${elements.indexOf(e) + 1}. ${e.label}, ${dimensionText(e)}${failing.has(e.id) ? say(", narusza regułę", ", breaks a rule") : verify.has(e.id) ? say(", do sprawdzenia", ", to check") : ""}`,
     }),

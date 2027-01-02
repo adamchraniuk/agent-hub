@@ -1,6 +1,6 @@
 import { say } from "language";
 import type { Note, Step } from "../flow/trace";
-import { describeEdits, type Edit, lostEdits, NUDGE } from "../edits";
+import { describeEdits, type Edit, lostEdits, NUDGE, PAVING } from "../edits";
 import { z } from "zod";
 import { largestRectangle } from "../geo/measure";
 import { area, bounds, type Polygon } from "../geo/polygon";
@@ -11,7 +11,7 @@ import { buildableArea, type CheckResult, checkLayout, zoneAllows } from "../rul
 import { LARGEST, layoutSize } from "../rules/size";
 import type { Skill } from "../skills";
 import type { Assumptions, Brief, Layout, ParcelCard, Zoning } from "../types";
-import { describeGarden, GARDEN_SYSTEM, gardenAnswer, gardenText, LABELS_LANGUAGE, outlineText, screenLanguage, toGarden } from "./garden";
+import { describeGarden, GARDEN_SYSTEM, gardenAnswer, gardenText, keepPaving, LABELS_LANGUAGE, outlineText, screenLanguage, toGarden } from "./garden";
 import { PieceBook } from "./pieces";
 import { PlantBook } from "./plants";
 import { zoningFromGeneralPlan } from "./zoning";
@@ -178,10 +178,11 @@ export async function runLayout(
   const ownWords = [brief.buildingType, brief.wishes, change?.request].filter(Boolean).join("\n");
   const task = garden ? describeGarden(card, zoning, skill, brief, assumptions, variant, photo !== undefined, book) : describeTask(card, zoning, skill, brief, assumptions, variant);
   const written = (layout: Layout) => (garden ? gardenText(layout.elements, book) : JSON.stringify(layout.elements));
+  const drawn = new Set(change?.request ? [] : (change?.edits ?? []).flatMap((e) => (e.after?.outline && PAVING.includes(e.after.kind) ? [e.id] : [])));
   const ask = async (text: string): Promise<{ layout: Layout; wrong: string[]; lost: string[]; usage: Usage }> => {
     if (garden) {
       const { value, usage } = await call({ system: GARDEN_SYSTEM, prompt: text, schema: gardenAnswer, images: photo && [{ data: photo, mediaType: "image/jpeg" }], signal });
-      return { ...toGarden(value, card, variant, book, ownWords, change?.layout.about, pieces), usage };
+      return { ...toGarden(value, card, variant, book, ownWords, change?.layout.about, pieces, (all) => keepPaving(change?.layout.elements ?? [], all, drawn)), usage };
     }
     const { value, usage } = await call({ system: SYSTEM, prompt: text, schema: layoutAnswer, signal });
     return { layout: clean(value, variant), wrong: [], lost: [], usage };

@@ -1,8 +1,9 @@
 import { say } from "language";
-import { bounds, dist, type Point } from "./geo/polygon";
-import { decimal } from "./names";
+import { area, bounds, dist, overlapArea, type Point } from "./geo/polygon";
+import { type Surface, SURFACE_NAMES } from "./garden/handmade";
+import { decimal, KIND_NAMES } from "./names";
 import { shapeOf } from "./rules/check";
-import type { LayoutElement } from "./types";
+import type { ElementKind, LayoutElement } from "./types";
 
 export interface Edit {
   id: string;
@@ -14,9 +15,16 @@ export interface Edit {
 }
 
 const KEYS = ["x", "y", "width", "depth", "rotation", "height"] as const;
+const kindOf = ({ kind }: LayoutElement) => (kind in SURFACE_NAMES ? SURFACE_NAMES[kind as Surface] : KIND_NAMES[kind]);
 const plantText = (e: LayoutElement) => (e.plants ?? []).map((p) => `${p.count} x ${p.name}`).join(", ");
+/** A corner can be pulled without a change of the box around the shape. */
+const sameShape = (a: LayoutElement, b: LayoutElement) => {
+  if (!a.outline && !b.outline) return true;
+  const [p, q] = [shapeOf(a), shapeOf(b)];
+  return p.length === q.length && p.every((at, i) => dist(at, q[i]!) < 0.02) && a.line?.width === b.line?.width && !a.line?.round === !b.line?.round;
+};
 const same = (a: LayoutElement, b: LayoutElement) =>
-  KEYS.every((key) => Math.abs((a[key] ?? 0) - (b[key] ?? 0)) < 0.02) && [...(a.openings ?? [])].sort().join() === [...(b.openings ?? [])].sort().join() && plantText(a) === plantText(b) && a.piece === b.piece;
+  a.kind === b.kind && sameShape(a, b) && KEYS.every((key) => Math.abs((a[key] ?? 0) - (b[key] ?? 0)) < 0.02) && [...(a.openings ?? [])].sort().join() === [...(b.openings ?? [])].sort().join() && plantText(a) === plantText(b) && a.piece === b.piece;
 
 /** What the user changed by hand since the agent returned `base`. */
 export function editsSince(base: LayoutElement[] | undefined, now: LayoutElement[]): Edit[] {
@@ -49,10 +57,12 @@ export function editText(e: Edit): string {
   if (!after) return say("usunięcie", "removed");
   if (!before) return say("dodane", "added");
   const moved = dist([before.x, before.y], [after.x, after.y]);
+  const shaped = (before.outline || after.outline) && !sameShape(before, { ...after, x: before.x, y: before.y });
   const parts = [
     moved > 0 && say(`przesunięcie o ${shown(moved)} m`, `moved by ${shown(moved)} m`),
     before.rotation !== after.rotation && say("obrót", "turned"),
-    (before.width !== after.width || before.depth !== after.depth) && say(`nowy rozmiar ${shown(after.width)} × ${shown(after.depth)} m`, `new size ${shown(after.width)} × ${shown(after.depth)} m`),
+    before.kind !== after.kind && say(`teraz: ${kindOf(after).pl}`, `now: ${kindOf(after).en}`),
+    shaped ? say("nowy kształt", "a new shape") : (before.width !== after.width || before.depth !== after.depth) && say(`nowy rozmiar ${shown(after.width)} × ${shown(after.depth)} m`, `new size ${shown(after.width)} × ${shown(after.depth)} m`),
     before.piece !== after.piece && say("inny model", "another model"),
     plantText(before) !== plantText(after) && say("inne rośliny", "other plants"),
   ].filter(Boolean);
@@ -63,7 +73,7 @@ export function describeEdits(edits: Edit[]): string {
   return edits.map((e) => {
     const { before, after } = e;
     const name = `${e.id} (${e.label}, ${(before ?? after)!.kind})`;
-    const place = (x: LayoutElement) => `(${n(x.x)}, ${n(x.y)}), ${n(x.width)} x ${n(x.depth)} m, rotation ${x.rotation}`;
+    const place = (x: LayoutElement) => `(${n(x.x)}, ${n(x.y)}), ${n(x.width)} x ${n(x.depth)} m, ${x.outline ? "a shape with corners, as in the current layout" : `rotation ${x.rotation}`}`;
     const plants = after && plantText(after) ? ` Plants now: ${plantText(after)}.` : "";
     const piece = after?.piece ? ` Piece now: ${after.piece}.` : "";
     if (!after) return `- ${name}: REMOVED. It was at (${n(before!.x)}, ${n(before!.y)}), ${n(before!.width)} x ${n(before!.depth)} m.`;
@@ -75,10 +85,22 @@ export function describeEdits(edits: Edit[]): string {
 /** Agreed room for the agent to straighten what was placed by hand. */
 export const NUDGE = 0.5;
 
-const middle = (e: LayoutElement): Point => {
+export const middle = (e: LayoutElement): Point => {
   const b = bounds(shapeOf(e));
   return [(b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2];
 };
+
+/** What a person draws by its corners or as a line. */
+export const PAVING: ElementKind[] = ["drive", "terrace", "path"];
+/** A rougher copy of the same shape differs by less than this part of its area. */
+const MOST_OTHER = 0.1;
+/** How much two shapes differ when one is laid on the middle of the other, as a part of the second one. */
+export function otherShape(a: LayoutElement, b: LayoutElement): number {
+  const [p, q] = [middle(a), middle(b)];
+  const [one, two] = [shapeOf(a).map(([x, y]): Point => [x + q[0] - p[0], y + q[1] - p[1]]), shapeOf(b)];
+  const whole = area([two]);
+  return whole ? (area([one]) + whole - 2 * overlapArea([[one]], [[two]])) / whole : Infinity;
+}
 
 /** What the user set by hand and the answer changed, with names for the user. A request in words may ask for it, so it is told and not refused. */
 export function takenBack(edits: Edit[], answer: LayoutElement[], sent: LayoutElement[]): string {
@@ -98,6 +120,8 @@ export function lostEdits(edits: Edit[], answer: LayoutElement[], sent: LayoutEl
     if (after.piece && after.piece !== before?.piece && found.piece !== after.piece) return [`- ${id}: the user chose the piece ${after.piece} for ${label} by hand, so keep it`];
     if (after.kind === "bed" || after.kind === "hedge") return [];
     const [x, y] = middle(after);
+    if (after.outline && PAVING.includes(after.kind) && dist(middle(found), [x, y]) <= NUDGE && otherShape(found, after) > MOST_OTHER)
+      return [`- ${id}: the user drew the shape of ${label} by hand, so return it with the same corners as in the current layout`];
     return dist(middle(found), [x, y]) > NUDGE || Math.abs(found.width - after.width) > NUDGE && !after.outline
       ? [`- ${id}: the user placed ${label} by hand with its centre at (${n(x)}, ${n(y)}), ${n(after.width)} x ${n(after.depth)} m. Put it back there, at most ${NUDGE} m away, and move other elements instead`]
       : [];

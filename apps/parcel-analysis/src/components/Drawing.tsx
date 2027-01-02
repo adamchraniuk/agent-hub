@@ -4,6 +4,7 @@ import { useSay } from "language/react";
 import { type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type RefObject, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { bounds, closestOnSegment, dist, type Point } from "@/lib/geo/polygon";
 import { between, type Corner, cornerOf, directionAt, largeEnough, type Surface } from "@/lib/garden/handmade";
+import { canReshape } from "@/lib/garden/paving";
 import { shapeOf } from "@/lib/rules/check";
 import { plotNumbers } from "@/lib/parcelId";
 import type { Mark } from "@/lib/rules/marks";
@@ -11,11 +12,15 @@ import type { LayoutElement } from "@/lib/types";
 import { num } from "./api";
 import { signSpots } from "./Marks";
 import { PLANT_DRAG } from "./Palette";
+import { PavingLayer } from "./PavingLayer";
 import { PlotScene, type SceneProps, wholePlot } from "./PlotScene";
+import type { Paving, Pointer } from "./usePaving";
 
 const MAX_ZOOM = 25;
 const SCALE_BARS = [50, 20, 10, 5, 2, 1, 0.5];
 const EDGE_PX = 28;
+/** Half of what the magnifier shows, at twice the size. */
+const LENS_PX = 33;
 const STEP_M = 0.5;
 const FINE_STEP_M = 0.1;
 const TURN_DEG = 5;
@@ -29,7 +34,7 @@ export interface DrawingHandle {
   whole: () => void;
   /** Lets the keyboard choose a place, starting at `from` or in the middle of the view. */
   aim: (from?: Point) => void;
-  focus: (element?: string) => void;
+  focus: (element?: string, corner?: number) => void;
 }
 
 export interface Place {
@@ -46,6 +51,8 @@ interface Props extends SceneProps {
   /** Only this element can be moved now, and nothing else about it changed. */
   only?: string | null;
   covered: number;
+  /** Takes the pointer and the keys while paving is drawn or corrected. */
+  paving?: Paving | null;
   /** Signs that lie over the drawing. */
   marks?: Mark[];
   picking: boolean;
@@ -65,7 +72,7 @@ interface Props extends SceneProps {
   children?: (place: Place) => ReactNode;
 }
 
-export function Drawing({ ref, editable, only = null, covered, marks = [], picking, armed, surface, onZoom, onPlant, onDraw, onMenu, onSelect, onMove, onRemove, onPick, children, ...scene }: Props) {
+export function Drawing({ ref, editable, only = null, covered, paving = null, marks = [], picking, armed, surface, onZoom, onPlant, onDraw, onMenu, onSelect, onMove, onRemove, onPick, children, ...scene }: Props) {
   const { card, elements, garden, selected } = scene;
   const say = useSay();
   const box = useRef<HTMLDivElement>(null);
@@ -124,10 +131,12 @@ export function Drawing({ ref, editable, only = null, covered, marks = [], picki
     const roads = card.edges.filter((x) => x.road);
     return (roads.length ? roads : card.edges).map((x) => closestOnSegment(p, x.segment)).toSorted((q, r) => dist(p, q) - dist(p, r))[0]!;
   };
-  const focus = (element?: string) => {
-    const found = element && [...svg.current!.querySelectorAll<SVGGElement>("[data-element]")].find((e) => e.dataset.element === element);
+  const focus = (element?: string, corner?: number) => {
+    const found = corner !== undefined ? svg.current!.querySelector<SVGGElement>(`[data-corner="${corner}"]`) : element && [...svg.current!.querySelectorAll<SVGGElement>("[data-element]")].find((e) => e.dataset.element === element);
     (found || svg.current)?.focus({ preventScroll: true });
   };
+  /** The pointer that the paving holds. */
+  const paver = useRef<number | null>(null);
   const waiting = picking || armed !== null || surface !== null;
   useEffect(() => { if (!waiting) setAim(null); }, [waiting]);
   useEffect(() => setSpan(null), [surface]);
@@ -160,8 +169,10 @@ export function Drawing({ ref, editable, only = null, covered, marks = [], picki
     return () => node?.removeEventListener("wheel", listen);
   }, []);
 
+  const pointer = (e: PointerEvent): Pointer => ({ perPixel, touch: e.pointerType === "touch", free: e.altKey, target: e.target as Element });
+
   const start = (e: PointerEvent, element: LayoutElement, mode: "move" | "turn" | "size", [u, v]: Corner = [1, 1]) => {
-    if (!editable || !mainButton(e) || waiting || fingers.current.size > 0 || (only !== null && (element.id !== only || mode !== "move"))) return;
+    if (!editable || paving || !mainButton(e) || waiting || fingers.current.size > 0 || (only !== null && (element.id !== only || mode !== "move"))) return;
     e.stopPropagation();
     fingers.current.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
     const p = toParcel(e);
@@ -171,6 +182,7 @@ export function Drawing({ ref, editable, only = null, covered, marks = [], picki
     svg.current?.setPointerCapture(e.pointerId);
   };
   const move = (e: PointerEvent) => {
+    if (paving && (paver.current === e.pointerId || (paving.drawing && !fingers.current.size && e.pointerType !== "touch"))) return paving.move(toParcel(e), pointer(e));
     const before = fingers.current.get(e.pointerId);
     if (before) fingers.current.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
     if (before && fingers.current.size === 2) {
@@ -207,6 +219,16 @@ export function Drawing({ ref, editable, only = null, covered, marks = [], picki
     fingers.current.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
     svg.current?.setPointerCapture(e.pointerId);
     drag.current = null;
+    if (paving) {
+      if (fingers.current.size === 1 && paving.down(toParcel(e), pointer(e))) {
+        paver.current = e.pointerId;
+        pan.current = null;
+        return;
+      }
+      // A second finger means zooming, so the first one puts nothing.
+      if (paver.current !== null) paving.cancel();
+      paver.current = null;
+    }
     if (surface) {
       const at = toParcel(e);
       pan.current = null;
@@ -217,7 +239,11 @@ export function Drawing({ ref, editable, only = null, covered, marks = [], picki
   const stop = (e: PointerEvent) => {
     if (!fingers.current.has(e.pointerId)) return;
     const held = drag.current;
-    if (span) {
+    if (paver.current === e.pointerId) {
+      paver.current = null;
+      if (e.type === "pointerup") paving?.up(toParcel(e), pointer(e));
+      else paving?.cancel();
+    } else if (span) {
       setSpan(null);
       if (e.type === "pointerup") onDraw(span.from, toParcel(e));
     } else if (held) {
@@ -235,7 +261,7 @@ export function Drawing({ ref, editable, only = null, covered, marks = [], picki
   const menu = (e: MouseEvent) => {
     if (!editable) return;
     e.preventDefault();
-    if (only !== null) return;
+    if (only !== null || paving) return;
     // A finger that rests before it drags is a long press, not a wish to stop.
     if (waiting && (e.nativeEvent as globalThis.PointerEvent).pointerType === "touch") return;
     fingers.current.clear();
@@ -251,6 +277,10 @@ export function Drawing({ ref, editable, only = null, covered, marks = [], picki
     const way = ARROWS[e.key];
     const by = e.shiftKey ? FINE_STEP_M : STEP_M;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (paving) {
+      if (paving.key(e, camera.at, perPixel)) e.preventDefault();
+      return;
+    }
     if (waiting) {
       if (way) {
         e.preventDefault();
@@ -282,16 +312,19 @@ export function Drawing({ ref, editable, only = null, covered, marks = [], picki
     e.preventDefault();
   };
 
+  /** A finger covers the place that it points at. */
+  const lens = paving?.touching ? (paving.aim?.at ?? (paving.corner !== null ? paving.drawn?.points[paving.corner] : undefined)) : undefined;
   const ghost = span && between(span.from, span.to, directionAt(card, span.from));
   const target = aim && (picking ? nearestEdge(aim) : aim);
   return (
     <div className="drawing" ref={box}>
-      <svg ref={svg} viewBox={`${left} ${top} ${width} ${height}`} data-testid="drawing" role="group" tabIndex={-1} className={waiting || over ? "plot picking" : "plot"}
-        aria-label={`${card.plots.length > 1 ? say(`Rzut terenu, działki ${plotNumbers(card.plots.map((p) => p.id)).join(", ")}`, `Drawing of the site, plots ${plotNumbers(card.plots.map((p) => p.id)).join(", ")}`) : say(`Rzut działki ${card.id}`, `Drawing of plot ${card.id}`)}${editable && elements.length ? say(". Tab przechodzi po elementach, strzałki przesuwają o pół metra, z Shift o 10 cm, R obraca, Shift z F10 otwiera menu, Delete usuwa.", ". Tab goes through the elements, arrows move by half a metre, with Shift by 10 cm, R turns, Shift with F10 opens the menu, Delete removes.") : ""}`}
+      <svg ref={svg} viewBox={`${left} ${top} ${width} ${height}`} data-testid="drawing" role="group" tabIndex={-1} className={waiting || over || paving?.drawing ? "plot picking" : "plot"}
+        aria-label={`${card.plots.length > 1 ? say(`Rzut terenu, działki ${plotNumbers(card.plots.map((p) => p.id)).join(", ")}`, `Drawing of the site, plots ${plotNumbers(card.plots.map((p) => p.id)).join(", ")}`) : say(`Rzut działki ${card.id}`, `Drawing of plot ${card.id}`)}${paving?.drawing ? say(". Strzałki przesuwają celownik, Enter stawia narożnik, K kończy kształt, Escape przerywa.", ". Arrows move the aim, Enter puts a corner, K finishes the shape, Escape stops.") : paving ? say(". Tab przechodzi po kostce i jej narożnikach, strzałki przesuwają narożnik.", ". Tab goes through the paving and its corners, arrows move a corner.") : editable && elements.length ? say(". Tab przechodzi po elementach, strzałki przesuwają o pół metra, z Shift o 10 cm, R obraca, Shift z F10 otwiera menu, Delete usuwa.", ". Tab goes through the elements, arrows move by half a metre, with Shift by 10 cm, R turns, Shift with F10 opens the menu, Delete removes.") : ""}`}
         onDragOver={(e) => { if (garden && e.dataTransfer.types.includes(PLANT_DRAG)) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; setOver(true); } }} onDragLeave={() => setOver(false)}
         onDrop={(e) => { const id = e.dataTransfer.getData(PLANT_DRAG); setOver(false); if (id) { e.preventDefault(); onPlant(id, toParcel(e)); } }}
-        onKeyDown={key} onContextMenu={menu} onPointerDown={press} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop}>
-        <PlotScene {...scene} signs={signSpots(marks, perPixel, view)} view={view} perPixel={perPixel} onGrab={start} editable={editable} fixedShape={only !== null} />
+        onKeyDown={key} onContextMenu={menu} onPointerDown={press} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop} onPointerLeave={() => paving?.leave()}>
+        <PlotScene {...scene} signs={signSpots(marks, perPixel, view)} view={view} perPixel={perPixel} onGrab={start} editable={editable} fixedShape={only !== null || paving !== null} reach={paving ? (e) => paving.mode === "fix" && canReshape(e) : undefined} />
+        {paving && <PavingLayer paving={paving} perPixel={perPixel} view={view} />}
         {ghost && (
           <g className="ghost" data-testid="ghost">
             <polygon points={shapeOf({ id: "", kind: surface!, label: "", ...ghost }).map(([x, y]) => `${x},${-y}`).join(" ")} />
@@ -312,6 +345,11 @@ export function Drawing({ ref, editable, only = null, covered, marks = [], picki
           <line x1={0} x2={bar} y1={0} y2={0} /><text x={bar / 2} y={-unit * 0.6} fontSize={unit * 1.05} textAnchor="middle">{num(bar, bar < 1 ? 1 : 0)} m</text>
         </g>
       </svg>
+      {lens && (
+        <svg className="plot lens" data-testid="lens" aria-hidden="true" viewBox={`${lens[0] - LENS_PX * perPixel} ${-lens[1] - LENS_PX * perPixel} ${2 * LENS_PX * perPixel} ${2 * LENS_PX * perPixel}`} style={toScreen(lens)[0] > (size[0] - covered) / 2 ? { left: 8 } : { right: 8 + covered }}>
+          <PlotScene {...scene} view={view} perPixel={perPixel} fixedShape /><PavingLayer paving={paving!} perPixel={perPixel} view={view} still />
+        </svg>
+      )}
       {children?.({ toScreen, size, covered })}
     </div>
   );

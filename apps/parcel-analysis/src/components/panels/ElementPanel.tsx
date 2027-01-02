@@ -25,9 +25,11 @@ interface Props {
   onRemove: (id: string) => void;
   /** Absent where a trial of another place is not offered. */
   onTry?: () => void;
+  /** Absent for everything that has no corners to pull. */
+  onReshape?: () => void;
 }
 
-export function ElementPanel({ element: e, busy, choosing = false, onMove, onReplace, onCount, onRemove, onTry }: Props) {
+export function ElementPanel({ element: e, busy, choosing = false, onMove, onReplace, onCount, onRemove, onTry, onReshape }: Props) {
   const say = useSay();
   const language = useLanguage();
   const visit = useRef(0);
@@ -42,8 +44,9 @@ export function ElementPanel({ element: e, busy, choosing = false, onMove, onRep
   return (
     <div className="inspector" data-testid="inspector">
       {onTry && <button type="button" disabled={busy} onClick={onTry}>{say("Przymierz inne miejsce", "Try another place")}</button>}
+      {onReshape && <button type="button" disabled={busy} onClick={onReshape}>{say("Popraw kształt", "Correct the shape")}</button>}
       <div className="pairs">
-        {field("x", say("Położenie X", "Position X"), "m")}{field("y", say("Położenie Y", "Position Y"), "m")}{field("width", say("Szerokość", "Width"), "m")}{field("depth", say("Głębokość", "Depth"), "m")}{field("rotation", say("Obrót", "Rotation"), "°")}
+        {field("x", say("Położenie X", "Position X"), "m")}{field("y", say("Położenie Y", "Position Y"), "m")}{!e.line && <>{field("width", say("Szerokość", "Width"), "m")}{field("depth", say("Głębokość", "Depth"), "m")}</>}{field("rotation", say("Obrót", "Rotation"), "°")}
         {(e.piece || ["building", "carport", "gazebo", "shed"].includes(e.kind)) && field("height", say("Wysokość", "Height"), "m")}
       </div>
       {(e.kind === "bed" || e.kind === "hedge") && <ul className="counts">{(e.plants ?? []).map((p, i) => <li key={`${p.name}-${i}`}><span>{p.name}</span><button type="button" className="s" disabled={busy} aria-label={say(`Mniej: ${p.name}`, `Fewer: ${p.name}`)} onClick={() => onCount(e.id, i, -1)}>−</button><strong>{p.count}</strong><button type="button" className="s" disabled={busy || p.count >= 300} aria-label={say(`Więcej: ${p.name}`, `More: ${p.name}`)} onClick={() => onCount(e.id, i, 1)}>+</button></li>)}</ul>}

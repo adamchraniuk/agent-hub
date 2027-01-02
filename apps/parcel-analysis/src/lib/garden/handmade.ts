@@ -1,5 +1,5 @@
 import { type Both, say } from "language";
-import { dist, overlapArea, type Point, pointInPolygon, pointToSegment, type Ring, segments } from "../geo/polygon";
+import { dist, overlapArea, type Point, pointInPolygon, pointToSegment, type Ring, type Segment, segments } from "../geo/polygon";
 import { OWN_GARDEN } from "../names";
 import type { Variant } from "../project";
 import { shapeOf } from "../rules/check";
@@ -28,12 +28,20 @@ const meeting = (a: Ring, b: Ring) => overlapArea([[a]], [[b]]);
 
 export type Box = Pick<LayoutElement, "x" | "y" | "width" | "depth" | "rotation">;
 
+/** The closest wall of a house or boundary. */
+export function nearestLine(card: ParcelCard, at: Point): { segment: Segment; house: boolean } | null {
+  const lines = [
+    ...card.buildings.filter((b) => b.onParcel).flatMap((b) => segments(b.polygon[0]!).map((segment) => ({ segment, house: true }))),
+    ...card.edges.map(({ segment }) => ({ segment, house: false })),
+  ].filter(({ segment: [a, b] }) => dist(a, b) >= LEAST_WALL);
+  return lines.toSorted((p, q) => pointToSegment(at, p.segment) - pointToSegment(at, q.segment))[0] ?? null;
+}
+
 /** Degrees between -45 and 45 that make a new surface parallel to the closest wall or boundary. */
 export function directionAt(card: ParcelCard, at: Point): number {
-  const lines = [...card.buildings.filter((b) => b.onParcel).flatMap((b) => segments(b.polygon[0]!)), ...card.edges.map((e) => e.segment)].filter(([a, b]) => dist(a, b) >= LEAST_WALL);
-  const nearest = lines.toSorted((p, q) => pointToSegment(at, p) - pointToSegment(at, q))[0];
+  const nearest = nearestLine(card, at);
   if (!nearest) return 0;
-  const [a, b] = nearest;
+  const [a, b] = nearest.segment;
   const angle = ((((Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI) % 90) + 90) % 90;
   return cm(angle > 45 ? angle - 90 : angle);
 }
@@ -55,8 +63,8 @@ export function cornerOf(e: Box, [u, v]: Corner): Point {
   const [a, b] = [(u * e.width) / 2, (v * e.depth) / 2];
   return [e.x + a * Math.cos(t) - b * Math.sin(t), e.y + a * Math.sin(t) + b * Math.cos(t)];
 }
-/** Things that are bought or grow have a size of their own, which the panel changes. */
-export const hasCorners = (e: LayoutElement) => !e.piece && !["tree", "furniture", "shed", "gazebo", "carport"].includes(e.kind);
+/** Things that are bought or grow have a size of their own, which the panel changes. A path drawn as a line has a width instead. */
+export const hasCorners = (e: LayoutElement) => !e.piece && !e.line && !["tree", "furniture", "shed", "gazebo", "carport"].includes(e.kind);
 
 export function drawSurface(card: ParcelCard, elements: LayoutElement[], kind: Surface, from: Point, to: Point, base: LayoutElement[] = []): Placed {
   const box = between(from, to, directionAt(card, from));

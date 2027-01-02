@@ -70,6 +70,24 @@ export const toRoofs = (card: ParcelCard, elements: LayoutElement[], e: LayoutEl
 export const firesTooClose = (elements: LayoutElement[], e: LayoutElement) =>
   ROOFED.has(e.kind) && !e.existing ? elements.filter((f) => f.id !== e.id && isFire(f) && tooClose(polygonDistance([shapeOf(f)], [shapeOf(e)]), f)) : [];
 
+/** How much of the plot is paved and how much stays green, in square metres. Shapes that lie on each other count once. */
+export function groundOf(card: ParcelCard, elements: LayoutElement[]): { paved: number; green: number } {
+  const shapes = (kinds: (kind: ElementKind) => boolean) => elements.filter((e) => kinds(e.kind)).map((e): Polygon => [shapeOf(e)]);
+  const hard = union([...housesOn(card), ...shapes((kind) => PAVED.has(kind) || ROOFED.has(kind) || kind === "waste")]);
+  return { paved: areaOf(intersect(union(shapes((kind) => PAVED.has(kind))), [card.polygon])), green: plotArea(card) - overlapArea(hard, plotGround(card)) };
+}
+
+const sourceOf = (card: ParcelCard, zoning: Zoning, key: "maxCoverage" | "minGreen") =>
+  !isAssumed(zoning, key) ? `plan nr ${card.localPlan?.plan ?? "?"}` : zoning.origin === "general-plan" ? "plan ogólny" : "założenie użytkownika";
+const GREEN_SLACK = 0.05;
+
+/** The least green area of this plot. Null when nothing says it. */
+export function greenLimit(card: ParcelCard, zoning: Zoning): { percent: number; area: number; source: string } | null {
+  const percent = zoning.values.minGreen;
+  return percent === null ? null : { percent, area: (plotArea(card) * percent) / 100, source: sourceOf(card, zoning, "minGreen") };
+}
+export const enoughGreen = (card: ParcelCard, green: number, limit: { percent: number }) => (green / plotArea(card)) * 100 >= limit.percent - GREEN_SLACK;
+
 export function checkGarden(card: ParcelCard, zoning: Zoning, skill: SkillRules, assumptions: Assumptions, layout: Layout): CheckResult {
   const results: RuleResult[] = [];
   const add: Add = (level, id, source, title, status, detail, elements = []) => results.push({ id, level, source, title, status, detail, elements });
@@ -184,29 +202,27 @@ export function checkGarden(card: ParcelCard, zoning: Zoning, skill: SkillRules,
   const sum = (kinds: Set<ElementKind>) => areaOf(intersect(union(elements.filter((e) => kinds.has(e.kind)).map(shape)), [card.polygon]));
   const roofed = sum(ROOFED);
   const footprint = areaOf(union([...houses, ...of("carport", "gazebo", "shed").map(shape)]));
-  const hard = union([...houses, ...elements.filter((e) => PAVED.has(e.kind) || ROOFED.has(e.kind) || e.kind === "waste").map(shape)]);
+  const ground = groundOf(card, elements);
   const covered = union([...houses, ...elements.filter((e) => GROUND.has(e.kind)).map(shape)]);
-  const plotShape = plotGround(card);
   const floors = card.buildings.filter((b) => b.onParcel).reduce((total, b) => total + overlapArea([b.polygon], [card.polygon]) * (b.storeys ?? 1), 0);
   const metrics = {
     plotArea: plot, footprint, coverage: (footprint / plot) * 100, floorAreaRatio: floors / plot,
-    green: Math.max(0, ((plot - overlapArea(hard, plotShape)) / plot) * 100),
+    green: Math.max(0, (ground.green / plot) * 100),
     spaces: cars.reduce((n, p) => n + (p.spaces ?? 1), 0), requiredSpaces: null, grossFloorArea: floors, usableArea: 0,
-    garden: { lawn: areaOf(subtract([card.polygon], covered)), planted: sum(new Set(["bed", "hedge"])), paved: sum(PAVED), roofed },
+    garden: { lawn: areaOf(subtract([card.polygon], covered)), planted: sum(new Set(["bed", "hedge"])), paved: ground.paved, roofed },
   };
 
   const v = zoning.values;
-  const source = (key: "maxCoverage" | "minGreen") =>
-    !isAssumed(zoning, key) ? `plan nr ${card.localPlan?.plan ?? "?"}` : zoning.origin === "general-plan" ? "plan ogólny" : "założenie użytkownika";
   if (v.maxCoverage !== null && roofs.length) {
     const limit = (plot * v.maxCoverage) / 100;
     const ok = footprint <= limit + 0.05;
-    add("plan", "plan-coverage", source("maxCoverage"), "Powierzchnia zabudowy z wiatą i altaną", ok ? "pass" : "verify",
+    add("plan", "plan-coverage", sourceOf(card, zoning, "maxCoverage"), "Powierzchnia zabudowy z wiatą i altaną", ok ? "pass" : "verify",
       ok ? say(`${sqm(footprint)}, maksimum ${sqm(limit)}.`, `${sqm(footprint)}, maximum ${sqm(limit)}.`) : say(`Dom i zadaszenia mają razem ${sqm(footprint)}, a limit to ${sqm(limit)}, czyli o ${sqm(footprint - limit)} za dużo. Ustal w urzędzie, czy wiata wlicza się do limitu.`, `The house and the roofs take ${sqm(footprint)} together, and the limit is ${sqm(limit)}, so ${sqm(footprint - limit)} too much. Ask the office whether a carport counts towards the limit.`), ok ? [] : roofs.map((e) => e.id));
   }
-  if (v.minGreen !== null) {
-    const ok = metrics.green >= v.minGreen - 0.05;
-    add("plan", "plan-green", source("minGreen"), "Powierzchnia biologicznie czynna", ok ? "pass" : "fail", `${pct(metrics.green)}, minimum ${pct(v.minGreen)}.`, ok ? [] : elements.filter((e) => PAVED.has(e.kind) && !e.existing).map((e) => e.id));
+  const least = greenLimit(card, zoning);
+  if (least) {
+    const ok = enoughGreen(card, ground.green, least);
+    add("plan", "plan-green", least.source, "Powierzchnia biologicznie czynna", ok ? "pass" : "fail", `${pct(metrics.green)}, minimum ${pct(least.percent)}.`, ok ? [] : elements.filter((e) => PAVED.has(e.kind) && !e.existing).map((e) => e.id));
   }
 
   const buildings: LayoutElement[] = [];
