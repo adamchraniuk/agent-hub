@@ -151,7 +151,7 @@ test.describe(() => {
     await editor.getByLabel("Nazwa projektu").fill("Zimowy dom");
     await expect(other.getByRole("heading", { name: "Zimowy dom" })).toBeVisible();
 
-    await other.route("**/api/projects/states", () => {});
+    await context.route("**/api/projects/states", () => {});
     await editor.goto(`/?parcel=${encodeURIComponent(WIDE)}`);
     await editor.getByLabel("Nazwa projektu").fill("Ogród");
     await expect(other.getByRole("heading", { name: "Ogród" })).toBeVisible();
