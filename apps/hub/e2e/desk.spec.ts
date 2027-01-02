@@ -269,7 +269,7 @@ test("of the matters of an app the desk shows the first one, which is done there
 
   await things(page).nth(1).locator("summary", { hasText: "Odłóż" }).click();
   await things(page).nth(1).getByRole("button", { name: "Do jutra" }).click();
-  expect(await names(page)).toEqual(["Duplikat: Chmurnik Software", "Niewysłana wiadomość", "Złamane zasady: działka 16/9"]);
+  await expect(things(page).getByRole("heading")).toHaveText(["Duplikat: Chmurnik Software", "Niewysłana wiadomość", "Złamane zasady: działka 16/9"]);
   await expect(title(page)).toHaveText("Czeka na Ciebie 13 rzeczy");
   await things(page).first().getByRole("button", { name: "W porządku…" }).click();
   await page.getByRole("button", { name: "Dwie różne dostawy" }).click();

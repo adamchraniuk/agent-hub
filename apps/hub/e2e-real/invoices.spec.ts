@@ -90,8 +90,7 @@ test("the desk asks for no Office of a new guest, and later shows the first real
   await expect.poll(total).toBe(before - 1);
 
   await putOffUntil(page, /^Faktury do sprawdzenia: \d+$/);
-  const count = async () => Number(/: (\d+)/.exec((await first(page).getByRole("heading").textContent())!)![1]);
-  const many = await count();
+  const many = await total();
   await first(page).getByRole("button", { name: /^Przejrzyj po kolei/ }).click();
   const screen = page.frameLocator("iframe");
   await expect(tab(screen, "Po kolei")).toHaveAttribute("aria-current", "page");
@@ -102,7 +101,7 @@ test("the desk asks for no Office of a new guest, and later shows the first real
   for (let left = 30; left && !(await matter.textContent())!.startsWith("Zatwierdzić"); left--) await screen.getByRole("button", { name: "Zostaw na później" }).click();
   await screen.getByRole("button", { name: "Zatwierdź", exact: true }).click();
   await page.keyboard.press("Escape");
-  await expect.poll(count).toBe(many - 1);
+  await expect.poll(total).toBe(many - 1);
   await page.context().close();
 });
 

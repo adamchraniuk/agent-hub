@@ -91,7 +91,7 @@ export function StartView({ cases, busy, quiet, everywhere, isEmpty, companies, 
               {rest.length > 0 && <ol className="todo" aria-label={say("Następne sprawy", "The next matters")}>{rest.slice(0, NEXT).map((one) => (
                 <li key={one.key}><button type="button" onClick={() => onCase(one.key)}><b lang="pl">{caseName(say, one)}</b><span>{caseLine(say, language, one)}</span></button></li>
               ))}</ol>}
-              {rest.length > NEXT && <p className="q">{say("i jeszcze", "and")} {casesName(say, rest.length - NEXT)}{say("", " more")}</p>}
+              {rest.length > NEXT && <p className="q">{say(`i jeszcze ${casesName(say, rest.length - NEXT)}`, `and ${rest.length - NEXT} more`)}</p>}
             </div>
           </div>
         )}

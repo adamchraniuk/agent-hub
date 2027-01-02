@@ -239,6 +239,7 @@ test.describe("the start", () => {
     const third = start.getByRole("list", { name: "Następne sprawy" }).getByRole("button").nth(1);
     const name = await third.locator("b").textContent();
     await third.click();
+    await expect.poll(() => at(page)).toBe("/apps/invoices/queue");
     await expect(queue).toContainText(`Sprawa 3 z ${all}`);
     await expect(queue.getByRole("heading", { level: 2 }).locator("xpath=ancestor::section[1]")).toContainText(name!);
 
