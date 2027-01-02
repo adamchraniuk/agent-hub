@@ -158,6 +158,30 @@ test("closing the page does not stop the agent, and Stop does", async () => {
   expect((await last(id)).metadata).toMatchObject({ stopped: true });
 });
 
+test("a message written in an app goes to its agent without the router, and nothing of another agent goes with it", async () => {
+  let chosen = 0;
+  await work({ choose: async (...asked) => { chosen++; return route(...asked); } });
+  const id = fresh();
+  // The words alone are an order of paper and a plot.
+  const runId = await tasks.ask({ id, text: "Zamów papier i pokaż działkę", context: { agentId: "parcel" }, owner: "ola", app: "invoices" });
+  await ends(runId, "ok");
+  expect(chosen).toBe(0);
+  expect((await last(id)).metadata).toMatchObject({ agentId: "invoices", runId });
+  expect(await store.messages(id)).toHaveLength(2);
+  expect((await store.conversations("ola", "invoices")).map((one) => one.id)).toContain(id);
+  const repeated = await tasks.again(runId);
+  await ends(repeated, "ok");
+  expect(chosen).toBe(0);
+  expect((await last(id)).metadata).toMatchObject({ agentId: "invoices", runId: repeated });
+  const act = { agentId: "pc-builder" as const, data: {} };
+  await expect(tasks.ask({ id, text: "Weź", act, context: {}, owner: "ola", app: "invoices" })).rejects.toThrow("innego agenta");
+  await expect(tasks.ask({ id, text: "Czytaj", files: [{ agentId: "parcel", id: "f", name: "a.pdf" }], context: {}, owner: "ola", app: "invoices" })).rejects.toThrow("innego agenta");
+  expect(await store.messages(id)).toHaveLength(2);
+  await ends(await tasks.ask({ id, text: "Potrzebuję 30 ryz papieru A4", context: {}, owner: "ola" }), "ok");
+  expect(chosen).toBe(1);
+  expect((await last(id)).metadata).toMatchObject({ agentId: "northdesk" });
+});
+
 test("two matters in one message: two answers in its order, each agent reads only its part", async () => {
   await work();
   const id = fresh();

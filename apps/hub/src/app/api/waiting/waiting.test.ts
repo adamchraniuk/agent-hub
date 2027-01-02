@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, expect, spyOn, test } from "bun:test";
 import { startTestAuth, type TestAuth } from "auth-client/testing";
 import { testDatabase } from "database/testing";
-import type { HubMessage, WaitingThing } from "../../../lib/contract";
+import type { HubMessage, WaitingAnswer } from "../../../lib/contract";
 import { answerWith } from "../../../lib/agents/waiting";
 import { store } from "../../../lib/store/db";
 import northdesk from "../../../testing/recorded/northdesk.json";
@@ -26,7 +26,7 @@ afterAll(async () => { process.env = before; await agents.stop(); await login.st
 beforeEach(() => agents.reset());
 
 const headers = (id: string, role: "guest" | "user" = "user") => ({ host: "127.0.0.1:3040", "accept-language": "pl", ...login.signIn({ id, role }) });
-const ownOf = async (id: string) => (await (await own(new Request("http://127.0.0.1:3040/api/waiting", { headers: headers(id) }))).json()) as WaitingThing[];
+const ownOf = async (id: string) => ((await (await own(new Request("http://127.0.0.1:3040/api/waiting", { headers: headers(id) }))).json()) as WaitingAnswer).things;
 const asked = (id: string, agentId = "invoices", role: "guest" | "user" = "user") => atAgent(new Request(`http://127.0.0.1:3040/api/waiting/${agentId}`, { headers: headers(id, role) }), { params: Promise.resolve({ agentId }) });
 
 /** A conversation with an order that waits for a click. */
@@ -67,11 +67,11 @@ test("a decided card does not wait, and neither does one whose conversation was 
 });
 
 test("the things of an agent come with the place where they open, for a guest too", async () => {
-  agentSays({ things: [DUPLICATE] });
+  agentSays({ things: [DUPLICATE], matters: 7 });
   const { view, ...thing } = DUPLICATE;
   for (const [id, role] of [["ola", "user"], ["gosia", "guest"]] as const) {
     const response = await asked(id, "invoices", role);
-    expect([response.status, await response.json()]).toEqual([200, [{ ...thing, opens: { view } }]]);
+    expect([response.status, await response.json()]).toEqual([200, { things: [{ ...thing, opens: { view } }], matters: 7 }]);
   }
   expect((await asked("ola", "writing")).status).toBe(404);
 });
@@ -92,7 +92,7 @@ test("the agent of plots names only plots, each with the variant to begin with",
   const { plot: id, variant, ...thing } = plot;
   agentSays({ plots: [plot] });
   const response = await asked("gosia", "parcel", "guest");
-  expect([response.status, await response.json()]).toEqual([200, [{ ...thing, opens: { plot: id, variant } }]]);
+  expect([response.status, await response.json()]).toEqual([200, { things: [{ ...thing, opens: { plot: id, variant } }] }]);
   await quietly(async () => {
     agentSays({ plots: [DUPLICATE] });
     expect((await asked("ola", "parcel")).status).toBe(502);
@@ -108,7 +108,7 @@ const fine = async (who: string, id: string, reason: unknown, agentId = "invoice
   const response = await settle(sent(who, { fine: reason }), { params: Promise.resolve({ agentId, id }) });
   return [response.status, await response.json()];
 };
-const seen = async (who: string, role: "guest" | "user" = "user") => (await (await asked(who, "invoices", role)).json()) as WaitingThing[];
+const seen = async (who: string, role: "guest" | "user" = "user") => ((await (await asked(who, "invoices", role)).json()) as WaitingAnswer).things;
 const tomorrow = () => after(polishDay(), 1);
 const PILE = { ...DUPLICATE, id: "pile", kind: "invoices", many: 5 };
 

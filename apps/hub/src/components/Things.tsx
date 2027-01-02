@@ -1,6 +1,8 @@
 "use client";
 
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { usePathname } from "next/navigation";
+import { appAt, APPS } from "@/lib/apps";
 import type { ArtifactRow } from "@/lib/contract";
 import { type Loaded, useApi } from "./api";
 import { useWaiting, type Waiting } from "./useWaiting";
@@ -10,9 +12,10 @@ interface Things { talks: Loaded<TalkRow[]>; artifacts: Loaded<ArtifactRow[]>; /
 const Known = createContext<Things | null>(null);
 const POLL_MS = 3000;
 
-/** The person's conversations and artifacts, for the tabs and the pages alike. */
+/** The person's conversations and artifacts, for the tabs and the pages alike. In an app these are the conversations with its agent. */
 export function ThingsProvider({ children }: { children: ReactNode }) {
-  const talks = useApi<TalkRow[]>("/api/conversations");
+  const app = appAt(usePathname(), new URLSearchParams())?.app;
+  const talks = useApi<TalkRow[]>(app ? `/api/conversations?agent=${APPS[app].agent}` : "/api/conversations");
   const artifacts = useApi<ArtifactRow[]>("/api/artifacts");
   const working = talks.data?.some((talk) => talk.active);
   useEffect(() => {

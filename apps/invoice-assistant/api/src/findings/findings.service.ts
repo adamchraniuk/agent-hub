@@ -1,6 +1,7 @@
 import { Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Database, Queries } from "database";
 import { say } from "language";
+import { casesOf } from "../../../shared/cases.ts";
 import type { Finding, FindingList } from "../../../shared/types.ts";
 import { polishDay } from "../core/polishDay.ts";
 import { type Clock, CLOCK, DATABASE } from "../core/tokens.ts";
@@ -21,8 +22,9 @@ export class FindingsService {
 
   async list(owner: string, { company, month }: FindingsQuery): Promise<FindingList> {
     await this.offices.ensure(owner);
-    const all = await this.db.together((on) => this.all(on, owner), { readOnly: true });
-    return { findings: all.filter((one) => (!company || one.companyId === company) && (!month || one.month === month)) };
+    const now = await this.db.together((on) => this.read(on, owner), { readOnly: true });
+    const all = this.found(now);
+    return { matters: casesOf(now.invoices, all).length, findings: all.filter((one) => (!company || one.companyId === company) && (!month || one.month === month)) };
   }
 
   close(owner: string, id: string, reason: string): Promise<Finding> {

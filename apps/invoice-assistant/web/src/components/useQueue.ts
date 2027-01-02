@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { Case } from "./cases";
+import type { Case } from "../../../shared/cases";
 
 /** Where the person is in the queue. It lives above the tabs, so that a look at the list does not lose the place. */
 export function useQueue(cases: Case[] | null, scope: string) {

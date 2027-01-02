@@ -6,7 +6,7 @@ import { type FindingList, type InvoiceList, type MessageList, type Office, SOUR
 import { Acts, type Open, type Told, useMakeActs } from "./acts";
 import { AddView, useSending, waitsForPerson } from "./AddView";
 import { Ask } from "./Ask";
-import { casesOf } from "./cases";
+import { casesOf } from "../../../shared/cases";
 import { type Filters, shownOf } from "./filters";
 import { FindingView } from "./FindingView";
 import { InvoiceView, type Point } from "./InvoiceView";
@@ -21,7 +21,7 @@ import { Scope, type ScopeProps } from "./Scope";
 import { Start } from "./Start";
 import { Toast } from "./Toast";
 import { TopBar } from "./TopBar";
-import { changeAddress, useAddress } from "./useAddress";
+import { changeAddress, leaveHistory, useAddress } from "./useAddress";
 import { useAnswer } from "./useAnswer";
 import { useHost } from "./useHost";
 import { useImports } from "./useImports";
@@ -43,12 +43,20 @@ function tabOf(address: URLSearchParams): Tab {
   if (address.get("import") || tab === "add") return "add";
   if (address.get("invoice") || (address.get("finding") && tab !== "queue")) return "month";
   if (address.get("message") || tab === "messages") return "messages";
-  if (address.get("report") === "1") return "report";
+  if (address.get("report") === "1" || tab === "report") return "report";
   return tab === "queue" ? "queue" : "month";
 }
 
-/** The address holds what is shown, so that a link, "back" and the hub can open the same view. `host` is the hub when the screen stands in its frame. */
-export function Workspace({ host }: { host: string | null }) {
+/** What the hub puts in its own address. */
+function placeOf(address: URLSearchParams): Record<string, string> {
+  const { embed: _, report: __, tab: ___, ...rest } = Object.fromEntries(address);
+  const tab = tabOf(address);
+  return { ...rest, ...(tab !== "month" && { tab }) };
+}
+const isSame = (a: Record<string, string>, b: Record<string, string>) => Object.keys({ ...a, ...b }).every((name) => a[name] === b[name]);
+
+/** The address holds what is shown, so that a link, "back" and the hub can open the same view. `host` is the hub when the screen stands in its frame, and with `isApp` the column of the hub has the places of this screen. */
+export function Workspace({ host, isApp }: { host: string | null; isApp: boolean }) {
   const say = useSay();
   const format = formats(useLanguage());
   const address = useAddress();
@@ -124,7 +132,23 @@ export function Workspace({ host }: { host: string | null }) {
     setSought("");
     go({ ...CLEAR, company: "", month: "", state: "", source: "", ...view, report: report ? "1" : "" }, how);
   });
-  const hub = useHost(host, { onAnswer: (busy) => latestAnswered.current(busy), onView: (view) => show(view, "replaceState") });
+  const hub = useHost(host, isApp, {
+    onAnswer: (busy) => latestAnswered.current(busy), onView: (view) => show(view, "replaceState"),
+    onPlace: (place) => {
+      if (isSame(place, placeOf(new URLSearchParams(location.search)))) return;
+      setAsked(true);
+      setPoint(null);
+      setFrom(null);
+      setTold(null);
+      changeAddress(new URLSearchParams([["embed", "app"], ...Object.entries(place)]), "replaceState");
+    },
+  });
+  const latestHub = useRef(hub);
+  latestHub.current = hub;
+  useLayoutEffect(() => (isApp ? leaveHistory((how) => latestHub.current?.place(placeOf(new URLSearchParams(location.search)), how)) : undefined), [isApp]);
+  const hasOffice = !!found.body;
+  // The first visit opens the Office, and the hub has asked before that what waits in it.
+  useEffect(() => { if (isApp && hasOffice) latestHub.current?.changed(); }, [isApp, hasOffice]);
   const acts = useMakeActs({ refresh, tell: setTold, open, isStale: list.stale });
 
   // A report of a guest that went to an account with an Office of its own names a Company that is not there.
@@ -189,10 +213,10 @@ export function Workspace({ host }: { host: string | null }) {
     <Acts.Provider value={acts}>
       <div className={host ? "workspace framed" : "workspace"}>
         {!host && <TopBar />}
-        <nav className="tabs" aria-label={say("Widok", "View")}>
+        {isApp ? <p className="slip">{busy ? <span role="status">{say("Czytam pliki", "Reading files")}: {busy}</span> : null}<small className="demo">{say("Dane są zmyślone", "All data is made up")}</small></p> : <nav className="tabs" aria-label={say("Widok", "View")}>
           {(Object.keys(names) as Tab[]).map((one) => <button key={one} type="button" aria-current={tab === one ? "page" : undefined} onClick={() => turn(one)}>{names[one]}{counts[one]}</button>)}
           <small className="demo">{say("Dane są zmyślone", "All data is made up")}</small>
-        </nav>
+        </nav>}
         {problem && <p role="alert" className="error bar">{problem} <button type="button" className="s" onClick={refresh}>{say("Spróbuj ponownie", "Try again")}</button></p>}
         <main>
           {tab === "month" ? (
@@ -223,7 +247,7 @@ export function Workspace({ host }: { host: string | null }) {
               </div>
             </div>
           ) : tab === "queue" ? (
-            <QueueView queue={queue} title={title} companies={companies} version={version} loading={!cases} quiet={asked} letterOf={letters.letterOf} onReport={() => turn("report")} onList={() => turn("month")} />
+            <QueueView queue={queue} title={title} everywhere={company || month ? found.body?.matters ?? null : null} companies={companies} version={version} loading={!cases} quiet={asked} letterOf={letters.letterOf} onReport={() => turn("report")} onList={() => turn("month")} />
           ) : tab === "report" ? (
             <ReportView path={company && month ? `reports?${scope}` : null} version={version} quiet={asked} host={hub}><Scope {...pair} /></ReportView>
           ) : tab === "add" ? (

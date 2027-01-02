@@ -4,7 +4,7 @@ import type { Say } from "language";
 import { useSay } from "language/react";
 import { generateId } from "ai";
 import Link from "next/link";
-import { type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, type RefObject, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { api, messageOf, seconds, useApi } from "./api";
 import { ArtifactWindow } from "./ArtifactWindow";
 import { BadForm } from "./BadForm";
@@ -13,7 +13,7 @@ import { invoicesCardOf, isInvoicesPart } from "./invoicesCards";
 import { AddFiles, pasteFiles, PickedFiles } from "./FilesField";
 import { useDraft } from "./drafts";
 import { mayDropFrame } from "./leaving";
-import { InvoicesFrame, type MadeInWindow } from "./InvoicesFrame";
+import { InvoicesFrame } from "./InvoicesFrame";
 import { PcCard } from "./PcCard";
 import { PcWindow } from "./PcWindow";
 import { ShopWindow } from "./ShopWindow";
@@ -27,12 +27,14 @@ import { useWindow } from "./useWindow";
 import { useWho } from "./Who";
 import { FIELD } from "./places";
 import { useThings } from "./Things";
+import { useKeep } from "./useKeep";
 import { useTalk } from "./useTalk";
 import type { Taken } from "pc-drawing";
 import { isLostInPage } from "ui/browser";
 import { useUnsaved } from "ui/react";
 import type { SalesMessage, SalesPart } from "@/lib/agents/vendor/northdesk/salesChat";
-import { AGENT_IDS, confirmedOrder, agentNames, type AgentId, type ArtifactSaved, type CardAct, linkTo, type HubMessage, type InvoicesView, type MapData, type PcBuildsData, type RunRecord, type TaskView, type TextData, type WaitingThing } from "@/lib/contract";
+import { AGENT_IDS, confirmedOrder, agentNames, type AgentId, type CardAct, linkTo, type HubMessage, type InvoicesView, type MapData, type PcBuildsData, type RunRecord, type TaskView, type TextData, type WaitingThing } from "@/lib/contract";
+import { type AppId, APPS } from "@/lib/apps";
 import { limitsOf } from "@/lib/files";
 import { isWaiting, partKey, shopOf, type ShopTab } from "@/lib/northdeskShop";
 import { fits } from "@/lib/router/rules";
@@ -66,9 +68,11 @@ interface Props {
   parcelAgent: string;
   invoicesAgent: string;
   onChanged: () => void;
+  /** The chat stands beside an app, and each message is for its agent. `onShow` leads its screen to what an answer is about, and `asker` sends a question from that screen. */
+  app?: { id: AppId; onShow: (view: InvoicesView) => void; asker: RefObject<(text: string) => Promise<boolean>> };
 }
 
-export function Chat({ id, exists, head, parcelAgent, invoicesAgent, onChanged }: Props) {
+export function Chat({ id, exists, head, parcelAgent, invoicesAgent, onChanged, app }: Props) {
   const say = useSay();
   const names = agentNames(say);
   const decided = decidedIn(say);
@@ -81,8 +85,7 @@ export function Chat({ id, exists, head, parcelAgent, invoicesAgent, onChanged }
   const followed = useRef<number | null>(null);
   /** A plot picked on the map, maybe while the agent still finishes its answer. */
   const [picked, setPicked] = useState<string | null>(null);
-  /** The result that the person has just saved in the window of Invoices. */
-  const [kept, setKept] = useState<ArtifactSaved | "saving" | { problem: string } | null>(null);
+  const { keep, said: saidOfKept, forget } = useKeep("invoices");
   const { may } = useWho();
   const [explaining, setExplaining] = useState<string | null>(null);
   const [marks, setMarks] = useState<Record<string, Mark | null>>({});
@@ -98,7 +101,7 @@ export function Chat({ id, exists, head, parcelAgent, invoicesAgent, onChanged }
   const lastTop = useRef(0);
   const { messages, tasks, offline, connect } = useTalk(id, exists);
   const begun = exists || messages.length > 0;
-  const [draft, setDraft] = useDraft(id, begun);
+  const [draft, setDraft] = useDraft(id, begun, app?.id);
   const history = useApi<RunRecord[]>(exists ? `/api/runs?conversation=${encodeURIComponent(id)}` : null);
 
   /** An answer written again has a new run, and its card is a new one. */
@@ -144,7 +147,7 @@ export function Chat({ id, exists, head, parcelAgent, invoicesAgent, onChanged }
     openWindow();
   };
   /** Each click is a new key, so that the window shows the Invoice also when the user has gone elsewhere in it. */
-  const showInvoices = (card: string, view: InvoicesView, title: string) => show({ key: `${card} ${generateId()}`, view, title });
+  const showInvoices = (card: string, view: InvoicesView, title: string) => app ? app.onShow(view) : show({ key: `${card} ${generateId()}`, view, title });
   const { ask: askWaiting } = useThings().waiting;
   const openWaiting = ({ id, title, company, opens }: WaitingThing) => {
     if ("view" in opens) showInvoices(id, opens.view, [title, company].filter(Boolean).join(" · "));
@@ -157,19 +160,7 @@ export function Chat({ id, exists, head, parcelAgent, invoicesAgent, onChanged }
     if (!takesFrame(newest) || !isLostInPage()) setShown(newest);
   }, [cards, place]);
   const shownInvoices = invoices?.key;
-  useEffect(() => setKept(null), [shownInvoices]);
-  /** One after another, because a message may be edited and sent while the hub still saves the edit. */
-  const keeping = useRef<Promise<unknown>>(Promise.resolve());
-  const keep = (made: MadeInWindow) => {
-    setKept("saving");
-    const saving = keeping.current.then(() => api<ArtifactSaved>("/api/artifacts", { method: "POST", body: { agentId: "invoices", ...made } })).then((saved) => { setKept(saved); return saved; }, (e: unknown) => { setKept({ problem: messageOf(e) }); return null; });
-    keeping.current = saving;
-    return saving;
-  };
-  const saidOfKept = kept === "saving" ? <p className="quiet">{say("Zapisuję w Artefaktach…", "Saving in Artifacts…")}</p>
-    : !kept ? null
-    : "problem" in kept ? <p className="problem">{kept.problem}</p>
-    : <p className="kept">{kept.added ? say("Zapisane w Artefaktach:", "Saved in Artifacts:") : say("Nic się nie zmieniło, więc nie ma nowej wersji:", "Nothing has changed, so there is no new version:")} <Link href={`/artifacts/${kept.id}?v=${kept.version}`}>{kept.name}</Link> · v{kept.version}</p>;
+  useEffect(forget, [shownInvoices]);
   // Each new or finished answer of an agent makes the window load its data again.
   const work = (agentId: AgentId) => {
     const task = tasks.find((t) => t.agentId === agentId);
@@ -203,7 +194,8 @@ export function Chat({ id, exists, head, parcelAgent, invoicesAgent, onChanged }
   const saveText = (words: string, data: Record<string, unknown>) => ask(words, "writing", undefined, true, { agentId: "writing", data });
   const choose = (name: string) => setVariants((v) => ({ ...v, pc: { card: pcCard!, name } }));
   const invoicesWork = work("invoices");
-  const files = useFiles(place !== "full" || !!invoices);
+  const allFiles = useFiles(place !== "full" || !!invoices);
+  const files = app ? { ...allFiles, offers: allFiles.offers.filter(({ agentId }) => agentId === APPS[app.id].agent) } : allFiles;
   useUnsaved(files.picked.length > 0, true);
   const act = async (work: () => Promise<unknown>) => {
     try {
@@ -222,18 +214,19 @@ export function Chat({ id, exists, head, parcelAgent, invoicesAgent, onChanged }
     followed.current = inWindow ? cards : null;
     setSending(true);
     const own = text === draft;
-    const agentId = chosen ?? (agent || undefined);
+    const agentId = chosen ?? (app ? APPS[app.id].agent : agent || undefined);
     const refs = added?.ready ? await added.pass({ chosen: agentId, worded: fits(text), present: place && plot ? "parcel" : activeAgent(messages) }) : [];
     if (added?.ready && !refs.length) {
       setSending(false);
       return false;
     }
-    const sent = await act(() => api("/api/chat", { method: "POST", body: { id, text: text.trim(), files: refs, act: button, context: { agentId, pcVariant, parcelVariant: variants.parcel && variants.parcel.key === lastPlot?.key ? variants.parcel.at : 0, parcelOpen: !!place && !!plot && plotIsCurrent } } }));
+    const sent = await act(() => api("/api/chat", { method: "POST", body: { id, text: text.trim(), files: refs, act: button, app: app && agentId === APPS[app.id].agent ? app.id : undefined, context: { agentId, pcVariant, parcelVariant: variants.parcel && variants.parcel.key === lastPlot?.key ? variants.parcel.at : 0, parcelOpen: !!place && !!plot && plotIsCurrent } } }));
     if (sent && own) setDraft("");
     if (sent) added?.sent(refs);
     setSending(false);
     return sent;
   };
+  useImperativeHandle(app?.asker, () => (text: string) => ask(text));
   useEffect(() => {
     if (!picked || parcelBusy || sending) return;
     setPicked(null);
@@ -320,7 +313,7 @@ export function Chat({ id, exists, head, parcelAgent, invoicesAgent, onChanged }
     const task = taskOf(message);
     /** The hub needs the user to point to an agent. */
     const asks = agentId === "hub" && decision?.decision !== "self" && decision?.decision !== "none";
-    const others = recent.has(message.id) && !filesOf(messages.findLast((m) => m.role === "user")).length && !waits(message) && !confirmedOrder(message) && <div className="row">{AGENT_IDS.filter((a) => a !== agentId).map((a) => <button type="button" key={a} className="round" onClick={() => void again(meta!.runId, a)}>{names[a]}</button>)}</div>;
+    const others = !app && recent.has(message.id) && !filesOf(messages.findLast((m) => m.role === "user")).length && !waits(message) && !confirmedOrder(message) && <div className="row">{AGENT_IDS.filter((a) => a !== agentId).map((a) => <button type="button" key={a} className="round" onClick={() => void again(meta!.runId, a)}>{names[a]}</button>)}</div>;
     return (
       <article key={message.id} className={`message agent-${agentId}`} aria-label={names[agentId]}>
         <div className="parts">
@@ -354,8 +347,8 @@ export function Chat({ id, exists, head, parcelAgent, invoicesAgent, onChanged }
   return (
     <div className={`talk ${files.over ? "dropping" : ""}`}>
       <section className="chat" aria-label={say("Czat", "Chat")}>
-        <div className={begun ? "paper" : "blank"}>{head}<div className="messages" ref={list} onScroll={(e) => follow(e.currentTarget)}><div>
-          {!begun && (
+        <div className={begun ? "paper" : app ? "bare" : "blank"}>{head}<div className="messages" ref={list} onScroll={(e) => follow(e.currentTarget)}><div>
+          {!begun && !app && (
             <Desk examples={examplesIn(say)} onAsk={(example) => void ask(example)} onOpen={openWaiting} strip={strip} />
           )}
           {messages.map(drawn)}
@@ -364,13 +357,14 @@ export function Chat({ id, exists, head, parcelAgent, invoicesAgent, onChanged }
         </div></div></div>
         <div className="done" role="status" ref={setStrip} />
         <form className="composer" onSubmit={submit}>
+          {app && !begun && problem && <p className="problem" role="alert">{problem}</p>}
           <PickedFiles files={files} onTaker={(taker) => void ask(draft, taker, files)} />
-          <div className="composer-box"><AddFiles files={files} /><textarea ref={input} id={FIELD} aria-label={say("Wiadomość", "Message")} rows={1} maxLength={4000} value={draft} placeholder={say("Napisz wiadomość…", "Write a message…")} onChange={(e) => setDraft(e.target.value)}
+          <div className="composer-box"><AddFiles files={files} /><textarea ref={input} id={FIELD} aria-label={say("Wiadomość", "Message")} rows={1} maxLength={4000} value={draft} placeholder={!app ? say("Napisz wiadomość…", "Write a message…") : begun ? say("Pisz dalej w tej rozmowie…", "Go on in this conversation…") : `${say(APPS[app.id].ask.pl, APPS[app.id].ask.en)}…`} onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void ask(draft, undefined, files); } }} onPaste={pasteFiles(files)} />
             <button type="submit" className="main" disabled={(!draft.trim() && !files.ready) || sending}>{say("Wyślij", "Send")}</button>
           </div>
           <div className="under"><span>{say("Enter wysyła · Shift+Enter to nowa linia", "Enter sends · Shift+Enter makes a new line")}{!files.picked.length && files.offers.length > 0 && <span className="limits"> · {say("Pliki", "Files")}: {limitsOf(say, ...files.offers)}</span>}</span>
-            <label>Agent: <select value={agent} onChange={(e) => setAgent(e.target.value as AgentId | "")}><option value="">{say("wybierz automatycznie", "choose automatically")}</option>{AGENT_IDS.map((a) => <option key={a} value={a}>{names[a]}</option>)}</select></label>
+            {!app && <label>Agent: <select value={agent} onChange={(e) => setAgent(e.target.value as AgentId | "")}><option value="">{say("wybierz automatycznie", "choose automatically")}</option>{AGENT_IDS.map((a) => <option key={a} value={a}>{names[a]}</option>)}</select></label>}
           </div>
         </form>
       </section>

@@ -2,7 +2,7 @@ import { useLanguage, useSay } from "language/react";
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import type { Company, Invoice } from "../../../shared/types";
 import { useActs } from "./acts";
-import type { Case } from "./cases";
+import type { Case } from "../../../shared/cases";
 import { caseQuestion } from "./caseWords";
 import { DecideBar } from "./DecideBar";
 import { EmptySheet } from "./EmptySheet";
@@ -18,6 +18,8 @@ import { numberName } from "./words";
 interface Props {
   queue: ReturnType<typeof useQueue>;
   title: string;
+  /** In the whole Office, as the hub counts them, when this queue is only of a Company or a month. */
+  everywhere: number | null;
   companies: Company[];
   version: number;
   loading: boolean;
@@ -28,7 +30,7 @@ interface Props {
 }
 
 /** One matter at a time, until none is left. */
-export function QueueView({ queue, title, companies, version, loading, quiet, letterOf, onReport, onList }: Props) {
+export function QueueView({ queue, title, everywhere, companies, version, loading, quiet, letterOf, onReport, onList }: Props) {
   const say = useSay();
   const { current, done, index, total, left } = queue;
   const view = useRef<HTMLElement>(null);
@@ -43,9 +45,10 @@ export function QueueView({ queue, title, companies, version, loading, quiet, le
   if (loading) return <div className="sk" role="status" aria-label={say("Wczytuję sprawy", "Loading the matters")}><i /><i /><i /></div>;
 
   const at = done + index;
+  const rest = everywhere !== null ? say(`w całym biurze: ${everywhere}`, `in the whole office: ${everywhere}`) : done ? say(`zostało: ${left}`, `left: ${left}`) : "";
   const progress = (
     <div className="prog">
-      <span>{current ? `${say("Sprawa", "Matter")} ${at + 1} ${say("z", "of")} ${total}` : say("Gotowe", "Done")}</span>
+      <span>{current ? `${say("Sprawa", "Matter")} ${at + 1} ${say("z", "of")} ${total}` : say("Gotowe", "Done")}{rest && <small> · {rest}</small>}</span>
       <progress aria-label={say("Załatwione sprawy", "Settled matters")} max={Math.max(1, total)} value={current ? done : Math.max(1, total)} />
     </div>
   );

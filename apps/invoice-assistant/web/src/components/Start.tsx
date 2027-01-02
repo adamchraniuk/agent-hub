@@ -3,7 +3,7 @@ import { type Category, type InvoiceSummary, STOPS_APPROVAL } from "../../../sha
 import { isCounted } from "../../../shared/counted";
 import { useActs } from "./acts";
 import { Bars } from "./Bars";
-import type { Case } from "./cases";
+import type { Case } from "../../../shared/cases";
 import { caseLine, caseName } from "./caseWords";
 import { casesName, categoryName } from "./words";
 

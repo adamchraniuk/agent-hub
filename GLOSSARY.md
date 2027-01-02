@@ -36,6 +36,10 @@ _Avoid_: Waiting, history
 An open conversation, **Artifact** or **Trail** at the top of the hub. Closing it deletes nothing.
 _Avoid_: Card, window, page
 
+**App**:
+An agent with places of its own in the hub, such as **Invoices**: its screen on the whole page, its places and its conversations in the column, and a field that writes only to it. In Polish "aplikacja".
+_Avoid_: Module, section, tool, window
+
 **Conversation List**:
 The person's own conversations in the column on the left of the hub, the newest first. Deleting a conversation there deletes it for good, unlike closing a **Tab**. In Polish "Twoje rozmowy".
 _Avoid_: Sidebar, history, inbox

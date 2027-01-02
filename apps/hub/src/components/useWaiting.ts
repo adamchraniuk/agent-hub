@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { sourceOf, WAITING_AGENTS, type WaitingSource, type WaitingThing } from "@/lib/contract";
+import { sourceOf, WAITING_AGENTS, type WaitingAnswer, type WaitingSource, type WaitingThing } from "@/lib/contract";
 import { countOf, joined, type Part, sorted } from "@/lib/waiting/order";
 import { api } from "./api";
 import type { TalkRow } from "./Things";
@@ -24,7 +24,7 @@ export function useWaiting(talks: TalkRow[] | null) {
     for (const source of sources) {
       const turn = (turns.current[source] = (turns.current[source] ?? 0) + 1);
       const settle = (next: (before: Part | undefined) => Part) => { if (turns.current[source] === turn) setParts((all) => ({ ...all, [source]: next(all[source]) })); };
-      api<WaitingThing[]>(addressOf(source)).then((things) => settle(() => ({ things, silent: false })), () => settle((before) => ({ things: before?.things ?? null, silent: true })));
+      api<WaitingAnswer>(addressOf(source)).then((answer) => settle(() => ({ ...answer, silent: false })), () => settle((before) => ({ ...before, things: before?.things ?? null, silent: true })));
     }
   }, []);
   const askOnce = useCallback(() => { if (performance.now() - askedAt.current > TWICE_MS) ask(); }, [ask]);
@@ -50,7 +50,7 @@ export function useWaiting(talks: TalkRow[] | null) {
       /** Null when a source is silent, because the number would not be true. */
       count: complete ? countOf(mine) : null,
       silent: SOURCES.filter((source) => partOf(source).silent).map((source) => ({ source, hasOld: !!partOf(source).things?.length, asking: !!parts[source]?.again })),
-      ask, askOnce,
+      partOf, ask, askOnce,
       retry: (source: WaitingSource) => {
         setParts((all) => ({ ...all, [source]: { ...partOf(source), again: true } }));
         ask([source]);

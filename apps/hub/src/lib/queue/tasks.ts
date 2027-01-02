@@ -2,6 +2,7 @@ import { generateId } from "ai";
 import { Queue } from "bullmq";
 import { say, spoken } from "language";
 import type { Redis } from "ioredis";
+import { type AppId, APPS } from "../apps";
 import { config } from "../config";
 import { type AgentId, type CardAct, type FileRef, type HubLoad, isActive, type RunRecord, type TalkEvent, type TurnContext } from "../contract";
 import { Conflict, NotFound, Unavailable } from "../respond";
@@ -81,9 +82,11 @@ export class Tasks {
     return { id: generateId(), agentId: "hub", route: null, status: "queued", startedAt: new Date().toISOString(), ms: 0, steps: [], language: spoken(), ...rest };
   }
 
-  async ask({ id, text, files = [], act, context, owner }: { id: string; text: string; files?: FileRef[]; act?: CardAct; context: TurnContext; owner: string }): Promise<string> {
+  async ask({ id, text, files = [], act, context, owner, app }: { id: string; text: string; files?: FileRef[]; act?: CardAct; context: TurnContext; owner: string; /** Written in it, so the message is for its agent and nobody has to choose. */ app?: AppId }): Promise<string> {
+    const agentId = app && APPS[app].agent;
+    if (agentId && [...files, ...(act ? [act] : [])].some((one) => one.agentId !== agentId)) throw new Conflict(say("To jest dla innego agenta niż ta aplikacja.", "This is for another agent than that of this app."));
     await this.ready();
-    const run = this.create({ conversationId: id, messageId: generateId(), context, request: requestOf(say, text, files).slice(0, MAX_REQUEST) });
+    const run = this.create({ conversationId: id, messageId: generateId(), context, ...(agentId && { agentId, route: { decision: "stay", agentId, by: "rule", reason: say("Wiadomość napisana w aplikacji tego agenta.", "A message written in the app of this agent."), ms: 0 } }), request: requestOf(say, text, files).slice(0, MAX_REQUEST) });
     await this.store.ask(run, { id: generateId(), role: "user", parts: [...(text ? [{ type: "text" as const, text }] : []), ...(files.length ? [{ type: "data-files" as const, data: files }] : []), ...(act ? [{ type: "data-act" as const, data: act }] : [])] }, titleOf(text, files).slice(0, TITLE), owner);
     return this.start(run);
   }

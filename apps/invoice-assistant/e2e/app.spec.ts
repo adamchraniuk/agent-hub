@@ -117,8 +117,11 @@ test("an unknown Invoice says so, a month that is none is left out, and the pers
   // Next.js keeps an empty alert of its own on every page.
   const refused = (text: string) => page.getByRole("alert").filter({ hasText: text });
   await page.goto("/?invoice=nothing");
-  await expect(refused("Nie ma takiej faktury.")).toBeVisible();
+  await expect(refused("Tej faktury już nie ma")).toBeVisible();
   await expect(rows(page).first()).toBeVisible();
+  await page.getByRole("button", { name: "Wróć do listy" }).click();
+  await expect(refused("Tej faktury już nie ma")).toHaveCount(0);
+  await expect(page).not.toHaveURL(/invoice=/);
   await page.goto("/?month=never");
   await expect(rows(page).first()).toBeVisible();
   await expect(monthOf(page).locator("option:checked")).toHaveText("Wszystkie miesiące");

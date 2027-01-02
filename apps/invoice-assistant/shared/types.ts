@@ -211,6 +211,8 @@ export type Finding = DuplicateFinding | SumsFinding | TaxIdFinding | MissingFin
 
 export interface FindingList {
   findings: Finding[];
+  /** Of the whole Office, whatever Company and month were asked about. */
+  matters: number;
 }
 
 /** As in KSeF, for an e-invoice without attachments. */
@@ -316,6 +318,8 @@ export interface WaitingThing {
 }
 export interface WaitingThings {
   things: WaitingThing[];
+  /** How many there are to go through one by one. Alike ones are not put together, and a draft does not hide the Findings that it is about. */
+  matters: number;
 }
 
 /** An answer of the agent as a card, with ready texts, so that the hub can draw it without knowing Invoices. */

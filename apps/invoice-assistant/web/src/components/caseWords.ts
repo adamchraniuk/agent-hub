@@ -1,6 +1,6 @@
 import type { Language } from "language";
 import { type InvoiceState, STOPS_APPROVAL } from "../../../shared/types";
-import type { Case } from "./cases";
+import type { Case } from "../../../shared/cases";
 import { findingLine, findingTitle, formats } from "./words";
 
 type Say = (pl: string, en: string) => string;

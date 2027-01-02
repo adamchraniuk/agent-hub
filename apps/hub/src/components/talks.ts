@@ -2,6 +2,7 @@ import type { Say } from "language";
 import { useSay } from "language/react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { addressIn, appAt } from "@/lib/apps";
 import { api, messageOf } from "./api";
 import { keepDraft } from "./drafts";
 import { mayLeave } from "./leaving";
@@ -34,6 +35,7 @@ export const matching = <T extends Pick<TalkRow, "title">>(talks: T[], typed: st
 
 const question = (say: Say) => say("Usunąć tę rozmowę i jej przebiegi z huba? Artefakty, które w niej powstały, zostaną razem z danymi, które w nich są. Przy poprawionym tekście zostanie też to, jak brzmiał przed poprawkami. Usuniesz je na stronie „Artefakty”. Wysłane pliki zostaną u agenta, który je czytał.", "Delete this conversation and its runs from the hub? The artifacts made in it stay, together with the data in them. A corrected text also keeps what it was before the correction. You can delete them on the page “Artifacts”. The files that you sent stay with the agent that read them.");
 
+const appHere = () => appAt(location.pathname, new URLSearchParams(location.search));
 /** Deletes a conversation after a question. True when it is gone. */
 export function useRemoveTalk() {
   const say = useSay();
@@ -41,7 +43,7 @@ export function useRemoveTalk() {
   const { talks } = useThings();
   const [problem, setProblem] = useState("");
   const remove = async (id: string): Promise<boolean> => {
-    const isOpen = () => location.pathname === "/" && new URLSearchParams(location.search).get("c") === id;
+    const isOpen = () => (location.pathname === "/" || !!appHere()) && new URLSearchParams(location.search).get("c") === id;
     if ((isOpen() && !mayLeave(say)) || !confirm(question(say))) return false;
     try {
       await api(`/api/conversations/${encodeURIComponent(id)}`, { method: "DELETE" });
@@ -50,7 +52,9 @@ export function useRemoveTalk() {
       return false;
     }
     setProblem("");
-    if (isOpen() && !goInPage("/")) router.push("/");
+    const app = appHere();
+    const without = app ? addressIn({ ...app, talk: null }) : "/";
+    if (isOpen() && !goInPage(without)) router.push(without);
     keepDraft(id, "");
     talks.reload();
     return true;

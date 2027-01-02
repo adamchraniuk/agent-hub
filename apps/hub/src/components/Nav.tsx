@@ -8,7 +8,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Mode } from "ui";
 import { Icon, type IconName, Menu, ModeSwitch } from "ui/react";
 import type { Role } from "auth-client";
-import { guardLinks, mayLeave } from "./leaving";
+import { addressIn, appAt, APPS } from "@/lib/apps";
+import { guardLinks, mayDropTalk, mayLeave } from "./leaving";
 import { SideList } from "./SideList";
 import { goInPage, TalkLink } from "./TalkLink";
 import { same, split, type Tab, useTabs } from "./tabs";
@@ -23,9 +24,9 @@ const TAB = 150;
 const REST = 88;
 const NOBODY: string[] = [];
 
-const addressOf = ({ kind, id }: Pick<Tab, "kind" | "id">) => (kind === "chat" ? `/?c=${encodeURIComponent(id)}` : kind === "trail" ? `/trails/${id.split("/").map(encodeURIComponent).join("/")}` : `/artifacts/${encodeURIComponent(id)}`);
+const outside = ({ kind, id }: Pick<Tab, "kind" | "id">) => (kind === "chat" ? `/?c=${encodeURIComponent(id)}` : kind === "trail" ? `/trails/${id.split("/").map(encodeURIComponent).join("/")}` : `/artifacts/${encodeURIComponent(id)}`);
 const openAt = (path: string, talk: string | null): Pick<Tab, "kind" | "id"> | null => {
-  if (path === "/") return talk ? { kind: "chat", id: talk } : null;
+  if (path === "/" || appAt(path, new URLSearchParams())) return talk ? { kind: "chat", id: talk } : null;
   const trail = path.match(/^\/trails\/((?:order|invoice)\/[^/]+)$/)?.[1];
   if (trail) return { kind: "trail", id: decodeURIComponent(trail) };
   const id = path.match(/^\/artifacts\/([^/]+)$/)?.[1];
@@ -38,7 +39,9 @@ const openNow = () => openAt(location.pathname, new URLSearchParams(location.sea
 /** `login` is the address of the login service, `home` the hub's own: a person comes back to the page they left. */
 export function Nav({ login, home, mode, folded }: { login: string; home: string; mode?: Mode; folded: boolean }) {
   const path = usePathname();
-  const talk = useSearchParams().get("c");
+  const query = useSearchParams();
+  const app = appAt(path, query);
+  const talk = query.get("c");
   const router = useRouter();
   const say = useSay();
   const { who, may } = useWho();
@@ -60,7 +63,8 @@ export function Nav({ login, home, mode, folded }: { login: string; home: string
     if (known) visit(current);
     else if (current.kind !== "trail") (current.kind === "chat" ? talks : artifacts).reload();
   }, [here, known, visit]);
-  const named = tabs.filter((tab) => nameOf(tab) !== undefined);
+  const named = tabs.filter((tab) => nameOf(tab) !== undefined && (!app || tab.kind === "chat"));
+  const addressOf = (tab: Pick<Tab, "kind" | "id">) => (app && tab.kind === "chat" ? addressIn({ ...app, talk: tab.id }) : outside(tab));
   const some = named.length > 0;
   useLayoutEffect(() => {
     if (!some) return;
@@ -74,11 +78,11 @@ export function Nav({ login, home, mode, folded }: { login: string; home: string
 
   const shut = (tab: Tab) => {
     const own = same(openNow(), tab);
-    if (own && !mayLeave(say)) return;
+    if (own && !(app ? mayDropTalk : mayLeave)(say)) return;
     const at = named.indexOf(tab);
     const next = named[at + 1] ?? named[at - 1];
     close(tab);
-    const to = next ? addressOf(next) : "/";
+    const to = next ? addressOf(next) : app ? addressIn({ ...app, talk: null }) : "/";
     if (own && !goInPage(to)) router.push(to);
     requestAnimationFrame(() => {
       // The closed button took the focus with it, unless the person has already put it somewhere else.
@@ -106,10 +110,11 @@ export function Nav({ login, home, mode, folded }: { login: string; home: string
   );
   return (
     <>
-      <SideList path={path} talk={talk} folded={folded} over={over} onOver={setOver} opener={opener} account={account} />
-      <header className="top">
+      <SideList path={path} app={app} talk={talk} folded={folded} over={over} onOver={setOver} opener={opener} account={account} />
+      <header className={`top ${app && !some ? "bare" : ""}`}>
         <div>
           <button ref={opener} type="button" className="drawer" aria-expanded={over} aria-label={say("Menu i rozmowy", "Menu and conversations")} onClick={() => setOver(true)}><Icon name="list" /></button>
+          {app && <b className="app-name">{say(APPS[app.app].name.pl, APPS[app.app].name.en)}</b>}
           <nav ref={place} className="open" aria-label={say("Otwarte", "Open")} hidden={!some}>
             {shown.length > 0 && <ul>{shown.map(row)}</ul>}
             {width > 0 && rest.length > 0 && (

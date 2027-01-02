@@ -34,7 +34,7 @@ interface Props {
 
 export function InvoiceView({ id, companies, version, point, quiet, back, isFar, onBack, onDeleted, letterOf, next }: Props) {
   const say = useSay();
-  const { body: invoice, error, again } = useInvoice(id, version);
+  const { body: invoice, error, missing, again } = useInvoice(id, version);
   const view = useRef<HTMLElement>(null);
   const [editing, setEditing] = useState(false);
   const [trial, setTrial] = useState(false);
@@ -43,6 +43,8 @@ export function InvoiceView({ id, companies, version, point, quiet, back, isFar,
   useEffect(() => {
     if (shown && !(point && pointAt(view.current, point.kind)) && !quiet) view.current?.querySelector<HTMLElement>("h2")?.focus();
   }, [shown, point, quiet]);
+  const absent = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { if (missing && !quiet) absent.current?.focus(); }, [missing, quiet]);
   const state = invoice?.state;
   const before = useRef(state);
   const due = useRef(false);
@@ -60,8 +62,15 @@ export function InvoiceView({ id, companies, version, point, quiet, back, isFar,
   return (
     <section ref={view} className="paper on-desk" aria-label={say("Faktura", "Invoice")}>
       <div className="pad">
-        <button type="button" className={isFar ? "txt back far" : "txt back"} onClick={onBack}>{back}</button>
-        {error && <p role="alert" className="error">{error} <button type="button" className="s" onClick={again}>{say("Spróbuj ponownie", "Try again")}</button></p>}
+        {!missing && <button type="button" className={isFar ? "txt back far" : "txt back"} onClick={onBack}>{back}</button>}
+        {missing && (
+          <>
+            <div className="head" role="alert"><h2 ref={absent} tabIndex={-1}>{say("Tej faktury już nie ma", "This invoice is not there any more")}</h2></div>
+            <p>{say("Mogła zostać usunięta razem z plikiem.", "It may have been deleted with its file.")}</p>
+            <p><button type="button" className="s" onClick={onBack}>{back}</button></p>
+          </>
+        )}
+        {error && !missing && <p role="alert" className="error">{error} <button type="button" className="s" onClick={again}>{say("Spróbuj ponownie", "Try again")}</button></p>}
         {!invoice && !error && <p className="q">{say("Wczytuję fakturę…", "Loading the invoice…")}</p>}
         {invoice && (
           <>
