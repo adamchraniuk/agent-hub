@@ -115,6 +115,7 @@ test.describe(() => {
     const editor = page.frameLocator("iframe");
     await expect(editor.getByRole("group", { name: "Wariant" }).getByRole("button").nth(1)).toHaveAttribute("aria-pressed", "true");
     await expect(editor.getByTestId("rules-state")).toBeVisible();
+    await expect(editor.getByTestId("headline").getByRole("heading")).toContainText("wychodzi poza działkę");
     await page.getByRole("button", { name: "Z prawej" }).click();
     await editor.locator(".design-bar").getByRole("button", { name: "Elementy" }).click();
     await editor.locator(".parts button").first().click();
