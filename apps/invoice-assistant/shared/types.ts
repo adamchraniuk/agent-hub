@@ -99,6 +99,11 @@ export interface Undone {
   skipped: { id: string; number: string; why: "undecided" | "taken"; other?: string }[];
 }
 
+/** What went together with one file. */
+export interface Removed {
+  invoices: string[];
+}
+
 /** One click of a person. After taking a decision back the Invoice is `to_check` again. */
 export interface Decision {
   before: InvoiceState;

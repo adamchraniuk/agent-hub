@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { Company, FindingKind } from "../../../shared/types";
 import { useActs } from "./acts";
 import { DecideBar } from "./DecideBar";
+import { DeleteInvoice } from "./DeleteInvoice";
 import { InvoiceBody, pointAt } from "./InvoiceBody";
 import { StateTag } from "./Tags";
 import { useInvoice } from "./useInvoice";
@@ -25,12 +26,13 @@ interface Props {
   /** Leads somewhere else than to the list, which stands beside. */
   isFar: boolean;
   onBack: () => void;
+  onDeleted: () => void;
   letterOf: LetterOf;
   /** Where to go after the decision. */
   next: ReactNode;
 }
 
-export function InvoiceView({ id, companies, version, point, quiet, back, isFar, onBack, letterOf, next }: Props) {
+export function InvoiceView({ id, companies, version, point, quiet, back, isFar, onBack, onDeleted, letterOf, next }: Props) {
   const say = useSay();
   const { body: invoice, error, again } = useInvoice(id, version);
   const view = useRef<HTMLElement>(null);
@@ -68,6 +70,7 @@ export function InvoiceView({ id, companies, version, point, quiet, back, isFar,
               <StateTag state={invoice.state} />
             </div>
             <InvoiceBody invoice={invoice} companies={companies} view={view} editing={editable} trial={trial} onEdit={setEditing} letter={letterOf(invoice.companyId, invoice.unsure.includes("issuedOn") ? null : invoice.issuedOn.slice(0, 7))} />
+            {!editable && invoice.source === "file" && invoice.original && <section className="office"><DeleteInvoice id={invoice.id} onDeleted={onDeleted} /></section>}
           </>
         )}
       </div>

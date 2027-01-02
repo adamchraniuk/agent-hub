@@ -208,6 +208,14 @@ export function Workspace({ host }: { host: string | null }) {
               <div className="d">
                 {invoice ? (
                   <InvoiceView key={invoice} id={invoice} companies={companies} version={version} point={point} quiet={asked} {...back} letterOf={letters.letterOf}
+                    onDeleted={() => {
+                      setAsked(false);
+                      setFrom(null);
+                      go({ invoice: "", finding: "" }, "replaceState");
+                      imports.again();
+                      setTold({ text: say("Faktura i plik są usunięte.", "The invoice and the file are deleted.") });
+                      refresh();
+                    }}
                     next={next && <button type="button" className="main next" onClick={() => (next.invoice ? open(next.key) : move({ ...CLEAR, finding: next.key }))}>{say("Następna sprawa", "The next matter")}: <span lang="pl">{(next.invoice ?? next.finding).partner || say("bez nazwy", "no name")}</span></button>} />
                 ) : finding ? (
                   found.body && <FindingView finding={found.body.findings.find(({ id }) => id === finding)} company={companies.find(({ id }) => id === found.body!.findings.find((one) => one.id === finding)?.companyId)?.name} {...back} letterOf={letters.letterOf} />
