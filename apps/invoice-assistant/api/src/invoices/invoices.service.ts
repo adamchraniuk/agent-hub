@@ -4,7 +4,7 @@ import type { AuditLog } from "audit-log";
 import type { Identity } from "auth-client";
 import { type Database, json, type Queries } from "database";
 import { say } from "language";
-import { type Company, type Correction, type Decided, type Decision, type Direction, type Finding, type Invoice, type InvoiceList, type InvoiceState, type InvoiceSummary, type Line, type OutOfScope, STOPS_APPROVAL, type Undone } from "../../../shared/types.ts";
+import { type Company, type Correction, type Decided, type Decision, type Direction, type Finding, type Invoice, type InvoiceList, type InvoiceState, type InvoiceSummary, type Line, type OutOfScope, type Removed, STOPS_APPROVAL, type Undone } from "../../../shared/types.ts";
 import { Originals } from "../core/originals.ts";
 import { polishDay } from "../core/polishDay.ts";
 import { AUDIT, type Clock, CLOCK, DATABASE } from "../core/tokens.ts";
@@ -192,6 +192,34 @@ export class InvoicesService {
       await this.audit.write({ event: "corrected", who, things: ids }, on);
     }, { lock: owner });
     return this.one(owner, id);
+  }
+
+  /**
+   * Under the lock of the Office. With the Invoice go its files and whatever else came from them: the copy of the other Company,
+   * and a second file of the same Invoice. What was read from them stays nowhere in this schema but in messages.
+   */
+  remove(who: Identity, id: string): Promise<Removed> {
+    const owner = who.id;
+    return this.db.together(async (on) => {
+      const one = await on.one<{ id: string; isFile: boolean }>("SELECT id, source = 'file' AND import_id IS NOT NULL AS \"isFile\" FROM invoices WHERE owner = $1 AND id::text = $2", [owner, id]);
+      if (!one) throw unknown();
+      if (!one.isFile) throw new ConflictException(say("Usunąć można tylko fakturę z wgranego pliku.", "Only an invoice from an uploaded file can be deleted."));
+      let [invoices, files]: [string[], string[]] = [[one.id], []];
+      for (let before = 0; before < invoices.length; ) {
+        before = invoices.length;
+        files = (await on.all<{ id: string }>("SELECT id FROM imports WHERE owner = $1 AND (invoice_ids && $2::uuid[] OR id IN (SELECT import_id FROM invoices WHERE owner = $1 AND id = ANY ($2::uuid[])))", [owner, invoices])).map((file) => file.id);
+        invoices = (await on.all<{ id: string }>("SELECT id FROM invoices WHERE owner = $1 AND (id = ANY ($2::uuid[]) OR import_id = ANY ($3::uuid[]))", [owner, invoices, files])).map((invoice) => invoice.id);
+      }
+      // A rejected Invoice has no Findings, but reasons of those closed before the rejection are still saved.
+      await on.run("UPDATE invoices SET state = 'to_check', source_key = id::text WHERE id = ANY ($1::uuid[])", [invoices]);
+      const findings = await this.findings.all(on, owner);
+      await on.run("DELETE FROM invoices WHERE id = ANY ($1::uuid[])", [invoices]);
+      await on.run("DELETE FROM imports WHERE id = ANY ($1::uuid[])", [files]);
+      const left = new Set((await this.findings.all(on, owner)).map((finding) => finding.id));
+      await on.run("DELETE FROM closed_findings WHERE owner = $1 AND finding = ANY ($2)", [owner, findings.map((finding) => finding.id).filter((finding) => !left.has(finding))]);
+      await this.audit.write({ event: "invoice-deleted", who, things: invoices }, on);
+      return { invoices };
+    }, { lock: owner });
   }
 
   async pay(who: Identity, id: string, paid: boolean): Promise<Invoice> {

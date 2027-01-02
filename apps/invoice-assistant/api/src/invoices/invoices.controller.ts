@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Inject, Param, Post, Query, Res } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Inject, Param, Post, Query, Res } from "@nestjs/common";
 import type { AuditLog } from "audit-log";
 import type { Identity } from "auth-client";
 import { Access, Who } from "auth-client/nest";
@@ -54,6 +54,11 @@ export class InvoicesController {
   @Post(":id/paid")
   pay(@Who() who: Identity, @Param("id") id: string, @Body({ schema: paying }) { paid }: Paying) {
     return this.invoices.pay(who, id, paid);
+  }
+
+  @Delete(":id")
+  remove(@Who() who: Identity, @Param("id") id: string) {
+    return this.invoices.remove(who, id);
   }
 
   @Get(":id/original")
