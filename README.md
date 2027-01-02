@@ -74,6 +74,21 @@ docker compose exec agent-hub bun run --cwd apps/auth admin you@example.com   # 
 
 It is a local tool: only your computer can open it. To run it without Docker, see [how it works](docs/how-it-works.md#start).
 
+### Save the key of the invoices
+
+The files of uploaded invoices are encrypted in the database. You do not have to make the key: the program makes one at its first start. **Save a copy of it in your password manager.** Without the key nobody can open those files again, and it is in no backup.
+
+```sh
+cat apps/invoice-assistant/.local/originals.key                                # without Docker
+docker compose exec agent-hub cat /data/invoice-assistant/originals.key        # with Docker
+```
+
+- **Never put it in git or in a chat.** The `.local` folders are already outside git.
+- **Lost the file?** Put the saved key back in the same place and start the system again. The program makes no new key while there are files that need the old one.
+- **Without the key** the list, the sums and the answers still work, but new files wait and the originals do not open.
+
+What is encrypted and what is not: [invoice assistant](apps/invoice-assistant/README.md#imports). Encrypted backups of everything, on macOS: [database](packages/database/README.md#backups).
+
 ## What it is built with
 
 Bun, TypeScript, Next.js, NestJS, Vue, AI SDK, BullMQ on Redis, Postgres, Better Auth.
